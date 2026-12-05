@@ -114,6 +114,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 ?? UiSizeOptions.First(o => o.Percent == 100);
             SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Id == saved.ThemeId) ?? ThemeOptions[0];
             SelectedPosterSize = PosterSizeOptions.First(o => o.Size == saved.PosterSize);
+            TileSizePercent = Sizing.UiSizes.EffectivePosterSizePercent(saved);
             GrowWithWindow = saved.GrowWithWindow;
             ScrollLongText = saved.ScrollLongText;
             ShowSeriesEpisodeCounts = saved.ShowSeriesEpisodeCounts;
@@ -821,6 +822,24 @@ public sealed partial class SettingsViewModel : PageViewModel
     public partial PosterSizeOption? SelectedPosterSize { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TileSizeLabel))]
+    [NotifyPropertyChangedFor(nameof(CanResetTileSize))]
+    public partial double TileSizePercent { get; set; } = 100;
+
+    public string TileSizeLabel => $"{Math.Round(TileSizePercent).ToString("0", CultureInfo.InvariantCulture)}%";
+
+    public bool CanResetTileSize => Math.Abs(TileSizePercent - 100) >= 1;
+
+    [ObservableProperty]
+    public partial bool ShowsTileSize { get; set; }
+
+    [RelayCommand]
+    private void ToggleTileSize() => ShowsTileSize = !ShowsTileSize;
+
+    [RelayCommand]
+    private void ResetTileSize() => TileSizePercent = 100;
+
+    [ObservableProperty]
     public partial bool GrowWithWindow { get; set; }
 
     partial void OnSelectedUiSizeChanged(UiSizeOption? oldValue, UiSizeOption? newValue)
@@ -830,7 +849,13 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnSelectedPosterSizeChanged(PosterSizeOption? oldValue, PosterSizeOption? newValue)
     {
-        if (newValue is not null) SaveChoice(s => s with { PosterSize = newValue.Size }, v => SelectedPosterSize = v, newValue, oldValue);
+        if (newValue is not null) SaveChoice(s => s with { PosterSize = newValue.Size, PosterSizePercent = null }, v => SelectedPosterSize = v, newValue, oldValue);
+    }
+
+    partial void OnTileSizePercentChanged(double oldValue, double newValue)
+    {
+        var percent = Math.Clamp((int)Math.Round(newValue), Sizing.UiSizes.MinPosterSizePercent, Sizing.UiSizes.MaxPosterSizePercent);
+        SaveChoice(s => s with { PosterSizePercent = percent }, v => TileSizePercent = v, newValue, oldValue);
     }
 
     public string ScrollLabel => "Scroll long text";

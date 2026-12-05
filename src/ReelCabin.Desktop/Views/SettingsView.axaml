@@ -25,7 +25,7 @@
             <StackPanel Spacing="20" HorizontalAlignment="Left">
                 <StackPanel Spacing="10">
                     <TextBlock Classes="rowTitle" Text="{Binding DisplayTitle}" />
-                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="8">
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="8">
                         <TextBlock Text="UI size" VerticalAlignment="Center" />
                         <ComboBox Grid.Column="1" MinWidth="140" ItemsSource="{Binding UiSizeOptions}"
                                   SelectedItem="{Binding SelectedUiSize}" AutomationProperties.Name="UI size">
@@ -35,17 +35,8 @@
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
-                        <TextBlock Grid.Row="1" Text="Poster size" VerticalAlignment="Center" />
-                        <ComboBox Grid.Row="1" Grid.Column="1" MinWidth="140" ItemsSource="{Binding PosterSizeOptions}"
-                                  SelectedItem="{Binding SelectedPosterSize}" AutomationProperties.Name="Poster size">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="vm:PosterSizeOption">
-                                    <TextBlock Text="{Binding Label}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <TextBlock Grid.Row="2" Text="Theme" VerticalAlignment="Center" />
-                        <ComboBox Grid.Row="2" Grid.Column="1" MinWidth="140" ItemsSource="{Binding ThemeOptions}"
+                        <TextBlock Grid.Row="1" Text="Theme" VerticalAlignment="Center" />
+                        <ComboBox Grid.Row="1" Grid.Column="1" MinWidth="140" ItemsSource="{Binding ThemeOptions}"
                                   SelectedItem="{Binding SelectedTheme}" AutomationProperties.Name="Theme">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ThemeOption">
@@ -58,6 +49,51 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                     </Grid>
+                    <StackPanel Spacing="10">
+                        <Button x:Name="TileSizeToggle" Classes="headingLink" HorizontalAlignment="Left"
+                                Command="{Binding ToggleTileSizeCommand}" AutomationProperties.Name="Tile size">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="Tile size" VerticalAlignment="Center" />
+                                <TextBlock Classes="muted" Text="{Binding TileSizeLabel}" VerticalAlignment="Center" />
+                                <Viewbox Classes="headingChevron" Height="{DynamicResource BodyFontSize}">
+                                    <Path Classes="headingChevron" Classes.open="{Binding ShowsTileSize}" RenderTransformOrigin="50%,50%" />
+                                </Viewbox>
+                            </StackPanel>
+                        </Button>
+                        <StackPanel x:Name="TileSizePanel" Spacing="12" IsVisible="{Binding ShowsTileSize}">
+                            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                <Slider x:Name="TileSizeSlider" Width="220" Minimum="60" Maximum="160"
+                                        TickFrequency="5" IsSnapToTickEnabled="True"
+                                        Value="{Binding TileSizePercent}"
+                                        VerticalAlignment="Center" AutomationProperties.Name="Tile size" />
+                                <TextBlock Text="{Binding TileSizeLabel}" MinWidth="40" VerticalAlignment="Center" />
+                                <Button x:Name="TileSizeResetButton" Classes="plain" Content="Reset"
+                                        Command="{Binding ResetTileSizeCommand}" IsEnabled="{Binding CanResetTileSize}"
+                                        VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel x:Name="TileSizePreview" Orientation="Horizontal" Spacing="{DynamicResource PosterGap}"
+                                        HorizontalAlignment="Left" IsHitTestVisible="False">
+                                <StackPanel Width="{DynamicResource PosterWidth}" Spacing="6" VerticalAlignment="Top">
+                                    <Border Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}"
+                                            CornerRadius="8" Background="{DynamicResource PosterPlaceholderBrush}"
+                                            BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1">
+                                        <Viewbox Width="44" Height="44" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.35">
+                                            <Canvas Width="160" Height="136">
+                                                <Path Data="{StaticResource AppMarkRoof}" Stroke="{DynamicResource MutedTextBrush}"
+                                                      StrokeThickness="10" StrokeLineCap="Round" StrokeJoin="Round" />
+                                                <Path Data="{StaticResource AppMarkReel}" Fill="{DynamicResource MutedTextBrush}" />
+                                            </Canvas>
+                                        </Viewbox>
+                                    </Border>
+                                    <TextBlock Text="Sample title" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="muted" Text="2024" FontSize="{DynamicResource SmallFontSize}" />
+                                </StackPanel>
+                                <Border Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}"
+                                        CornerRadius="8" Background="{DynamicResource PosterPlaceholderBrush}" Opacity="0.3"
+                                        VerticalAlignment="Top" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
                     <CheckBox Content="{Binding GrowLabel}" IsChecked="{Binding GrowWithWindow}" />
                     <ToggleSwitch x:Name="ScrollTextSwitch" IsChecked="{Binding ScrollLongText}" OnContent="{Binding ScrollLabel}"
                                   OffContent="{Binding ScrollLabel}" AutomationProperties.Name="{Binding ScrollLabel}"

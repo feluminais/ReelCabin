@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -1007,6 +1008,56 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await vm.SaveMpcCommand.ExecuteAsync(null);
         Assert.Equal("Saved", vm.FollowStatus);
+    }
+
+    [AvaloniaFact]
+    public void TileSize_ExpandsSliderAndPreview_SavesPercentAndResets()
+    {
+        var store = Store;
+        store.Save(new AppSettings { PosterSize = PosterSize.Large });
+        var vm = Create(store);
+        Assert.Equal(125, vm.TileSizePercent);
+        Assert.Equal("125%", vm.TileSizeLabel);
+        Assert.False(vm.ShowsTileSize);
+
+        var view = new SettingsView { DataContext = vm };
+        var window = new Window { Width = 900, Height = 800, Content = view };
+        window.Show();
+        Ui.Flush();
+        try
+        {
+            var toggle = view.FindControl<Button>("TileSizeToggle")!;
+            var panel = view.FindControl<StackPanel>("TileSizePanel")!;
+            var slider = view.FindControl<Slider>("TileSizeSlider")!;
+            var preview = view.FindControl<StackPanel>("TileSizePreview")!;
+
+            Assert.False(panel.IsVisible);
+            var boundsBefore = toggle.TranslatePoint(default, window)!.Value;
+
+            toggle.Command!.Execute(null);
+            Ui.Flush();
+
+            Assert.True(panel.IsVisible);
+            Assert.True(preview.IsEffectivelyVisible);
+            Assert.False(preview.IsHitTestVisible);
+            Assert.Equal(boundsBefore, toggle.TranslatePoint(default, window)!.Value);
+
+            slider.Value = 140;
+            Ui.Flush();
+            Assert.Equal(140, store.Load().PosterSizePercent);
+            Assert.Equal("140%", vm.TileSizeLabel);
+            Assert.True(vm.CanResetTileSize);
+
+            vm.ResetTileSizeCommand.Execute(null);
+            Ui.Flush();
+            Assert.Equal(100, store.Load().PosterSizePercent);
+            Assert.Equal("100%", vm.TileSizeLabel);
+            Assert.False(vm.CanResetTileSize);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [Fact]

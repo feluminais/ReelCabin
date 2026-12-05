@@ -83,4 +83,16 @@ public class UiSizesTests
         Assert.False(sizes.Motion);
         Assert.False(sizes.SmoothScrolling);
     }
+
+    [Fact]
+    public void PosterSizePercent_OverridesEnum_AndClamps()
+    {
+        var custom = UiSizes.For(new AppSettings { PosterSize = PosterSize.Small, PosterSizePercent = 135 }, 1200);
+        var clampedLow = UiSizes.For(new AppSettings { PosterSizePercent = 10 }, 1200);
+        var clampedHigh = UiSizes.For(new AppSettings { PosterSizePercent = 300 }, 1200);
+
+        Assert.Equal(216, custom.PosterWidth); // 160 * 1.35
+        Assert.Equal(96, clampedLow.PosterWidth); // 160 * 0.60
+        Assert.Equal(256, clampedHigh.PosterWidth); // 160 * 1.60
+    }
 }

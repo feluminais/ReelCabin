@@ -20,6 +20,17 @@ public sealed record UiSizes(
     /// <summary>The UI size choices on the Settings page, in percent.</summary>
     public static readonly IReadOnlyList<int> UiSizeChoices = [90, 100, 115, 130, 150];
 
+    public const int MinPosterSizePercent = 60;
+    public const int MaxPosterSizePercent = 160;
+
+    public static int EffectivePosterSizePercent(AppSettings settings) =>
+        Math.Clamp(settings.PosterSizePercent ?? settings.PosterSize switch
+        {
+            PosterSize.Small => 80,
+            PosterSize.Large => 125,
+            _ => 100,
+        }, MinPosterSizePercent, MaxPosterSizePercent);
+
     // Each step makes text 12% and posters 15% larger: posters carry a wide window, text only has to stay readable
     // from further away.
     private const double TextPerStep = 0.12;
@@ -65,12 +76,7 @@ public sealed record UiSizes(
         var motion = animations && !settings.LowSpec.NoMotion;
         var step = StepFor(windowWidth, settings.GrowWithWindow);
         var text = Math.Clamp(settings.UiSizePercent, 50, 300) / 100.0 * (1 + TextPerStep * step);
-        var poster = (1 + PosterPerStep * step) * settings.PosterSize switch
-        {
-            PosterSize.Small => 0.8,
-            PosterSize.Large => 1.25,
-            _ => 1.0,
-        };
+        var poster = (1 + PosterPerStep * step) * (EffectivePosterSizePercent(settings) / 100.0);
 
         return new UiSizes(
             TextScale: text,

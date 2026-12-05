@@ -112,6 +112,9 @@ public sealed record AppSettings
     /// <summary>The size of the poster cards in the grids and Home rows.</summary>
     public PosterSize PosterSize { get; init; } = PosterSize.Medium;
 
+    /// <summary>Poster tile size in percent of the default (100%). Null falls back to <see cref="PosterSize"/>.</summary>
+    public int? PosterSizePercent { get; init; }
+
     /// <summary>How the Continue watching page lays out its titles.</summary>
     public ListLook ContinueWatchingLook { get; init; } = ListLook.List;
 
