@@ -62,7 +62,7 @@
                         </Button>
                         <StackPanel x:Name="TileSizePanel" Spacing="12" IsVisible="{Binding ShowsTileSize}">
                             <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                                <Slider x:Name="TileSizeSlider" Width="220" Minimum="60" Maximum="160"
+                                <Slider x:Name="TileSizeSlider" Width="220" Minimum="75" Maximum="135"
                                         TickFrequency="5" IsSnapToTickEnabled="True"
                                         Value="{Binding TileSizePercent}"
                                         VerticalAlignment="Center" AutomationProperties.Name="Tile size" />

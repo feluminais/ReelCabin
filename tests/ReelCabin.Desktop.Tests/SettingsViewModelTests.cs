@@ -1042,10 +1042,10 @@ public sealed class SettingsViewModelTests : IDisposable
             Assert.False(preview.IsHitTestVisible);
             Assert.Equal(boundsBefore, toggle.TranslatePoint(default, window)!.Value);
 
-            slider.Value = 140;
+            slider.Value = 130;
             Ui.Flush();
-            Assert.Equal(140, store.Load().PosterSizePercent);
-            Assert.Equal("140%", vm.TileSizeLabel);
+            Assert.Equal(130, store.Load().PosterSizePercent);
+            Assert.Equal("130%", vm.TileSizeLabel);
             Assert.True(vm.CanResetTileSize);
 
             vm.ResetTileSizeCommand.Execute(null);

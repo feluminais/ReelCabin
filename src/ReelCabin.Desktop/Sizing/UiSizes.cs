@@ -20,8 +20,8 @@ public sealed record UiSizes(
     /// <summary>The UI size choices on the Settings page, in percent.</summary>
     public static readonly IReadOnlyList<int> UiSizeChoices = [90, 100, 115, 130, 150];
 
-    public const int MinPosterSizePercent = 60;
-    public const int MaxPosterSizePercent = 160;
+    public const int MinPosterSizePercent = 75;
+    public const int MaxPosterSizePercent = 135;
 
     public static int EffectivePosterSizePercent(AppSettings settings) =>
         Math.Clamp(settings.PosterSizePercent ?? settings.PosterSize switch
@@ -80,7 +80,7 @@ public sealed record UiSizes(
 
         return new UiSizes(
             TextScale: text,
-            PosterWidth: Even(160 * poster),
+            PosterWidth: Even(176 * poster),
             PosterGap: Math.Round(16 * (1 + PosterPerStep * step)),
             SidebarWidth: Math.Round(220 * text),
             PageGutter: 32 + 8 * step,

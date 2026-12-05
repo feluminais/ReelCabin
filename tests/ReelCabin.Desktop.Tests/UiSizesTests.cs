@@ -40,8 +40,8 @@ public class UiSizesTests
 
         UiSizes.For(new AppSettings { PosterSize = PosterSize.Large }, 1920).Apply(resources, renderScaling: 1.5);
 
-        // 260 px wide (160 x 1.25 x 1.3) at 150% is 390 pixels, rounded up to 400.
-        Assert.Equal(400, resources["PosterDecodeWidth"]);
+        // 286 px wide (176 x 1.25 x 1.3) at 150% is 429 pixels, rounded up to 440.
+        Assert.Equal(440, resources["PosterDecodeWidth"]);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class UiSizesTests
 
         var resources = new ResourceDictionary();
         sizes.Apply(resources, renderScaling: 1.5);
-        Assert.Equal(160, resources["PosterDecodeWidth"]); // the 160 px it is drawn at, before the 150%
+        Assert.Equal(200, resources["PosterDecodeWidth"]); // 176 px drawn width rounded up to 40 px, before the 150%
     }
 
     [Fact]
@@ -87,12 +87,12 @@ public class UiSizesTests
     [Fact]
     public void PosterSizePercent_OverridesEnum_AndClamps()
     {
-        var custom = UiSizes.For(new AppSettings { PosterSize = PosterSize.Small, PosterSizePercent = 135 }, 1200);
+        var custom = UiSizes.For(new AppSettings { PosterSize = PosterSize.Small, PosterSizePercent = 120 }, 1200);
         var clampedLow = UiSizes.For(new AppSettings { PosterSizePercent = 10 }, 1200);
         var clampedHigh = UiSizes.For(new AppSettings { PosterSizePercent = 300 }, 1200);
 
-        Assert.Equal(216, custom.PosterWidth); // 160 * 1.35
-        Assert.Equal(96, clampedLow.PosterWidth); // 160 * 0.60
-        Assert.Equal(256, clampedHigh.PosterWidth); // 160 * 1.60
+        Assert.Equal(212, custom.PosterWidth); // Even(176 * 1.20)
+        Assert.Equal(132, clampedLow.PosterWidth); // 176 * 0.75
+        Assert.Equal(238, clampedHigh.PosterWidth); // Even(176 * 1.35)
     }
 }
