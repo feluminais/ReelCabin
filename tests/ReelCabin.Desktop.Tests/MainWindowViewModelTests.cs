@@ -364,7 +364,7 @@ public partial class MainWindowViewModelTests
     [AvaloniaTheory]
     [InlineData(650, false)]
     [InlineData(230, true)]
-    public void ActivityPanel_RatingLinksAreUnderlinedAndHaveRoom(int width, bool wraps)
+    public void ActivityPanel_RatingLinksHaveNoTextUnderlineAndHaveRoom(int width, bool wraps)
     {
         var model = new ActivityPanelViewModel(_hub, _ => { });
         const string warning = "Better Call Saul is missing the IMDb rating of S02E06.";
@@ -390,7 +390,8 @@ public partial class MainWindowViewModelTests
             {
                 Assert.True(b.IsEffectivelyVisible);
                 Assert.NotNull(b.Command);
-                Assert.NotEmpty(((TextBlock)b.Content!).TextDecorations!);
+                var decorations = ((TextBlock)b.Content!).TextDecorations;
+                Assert.True(decorations is null || decorations.Count == 0);
             });
 
             // Each link sits in its own item container, so they are compared where they stand in the panel.

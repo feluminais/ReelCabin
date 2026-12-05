@@ -17,8 +17,8 @@
     </UserControl.Resources>
 
     <DockPanel>
-        <Button x:Name="BackButton" DockPanel.Dock="Top" Classes="textLink" Command="{Binding CloseCollectionCommand}"
-                IsVisible="{Binding ShowCollectionActions}" HorizontalAlignment="Left" Margin="0,0,0,12">
+        <Button x:Name="BackButton" DockPanel.Dock="Top" Classes="textLink backLink" Command="{Binding CloseCollectionCommand}"
+                IsVisible="{Binding ShowCollectionActions}" HorizontalAlignment="Left" Margin="-6,-6,0,6">
             <StackPanel Orientation="Horizontal" Spacing="2">
                 <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" Margin="-5,0,0,0" />
                 <TextBlock Text="Back" VerticalAlignment="Center" />

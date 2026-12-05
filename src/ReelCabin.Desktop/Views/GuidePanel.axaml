@@ -190,7 +190,7 @@
                                     IsVisible="{Binding Link, Converter={x:Static ObjectConverters.IsNotNull}}"
                                     Command="{Binding $parent[views:GuidePanel].((vm:GuideViewModel)DataContext).FollowCommand}"
                                     CommandParameter="{Binding Link}">
-                                <TextBlock Text="{Binding Link.Label, FallbackValue=''}" TextDecorations="Underline" />
+                                <TextBlock Text="{Binding Link.Label, FallbackValue=''}" />
                             </Button>
                         </StackPanel>
                     </DataTemplate>

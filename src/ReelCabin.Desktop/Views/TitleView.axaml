@@ -16,7 +16,7 @@
         </DataTemplate>
     </UserControl.DataTemplates>
     <UserControl.Styles>
-        <!-- A genre or actor under the description: plain text that opens its page, underlined under the pointer. -->
+        <!-- A genre or actor under the description: plain text that opens its page, tinted under the pointer. -->
         <Style Selector="Button.fact">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -26,9 +26,6 @@
         <Style Selector="Button.fact:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
-        </Style>
-        <Style Selector="Button.fact:pointerover TextBlock">
-            <Setter Property="TextDecorations" Value="Underline" />
         </Style>
         <Style Selector="Button.fact.genre TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource LinkTextBrush}" />
@@ -209,7 +206,8 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
                     <StackPanel Spacing="20" Margin="0,0,0,8">
-                        <Button Classes="textLink" Command="{Binding BackCommand}" HorizontalAlignment="Left">
+                        <Button x:Name="BackButton" Classes="textLink backLink" Command="{Binding BackCommand}"
+                                HorizontalAlignment="Left" Margin="-6,-6,0,-6">
                             <StackPanel Orientation="Horizontal" Spacing="2">
                                 <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" Margin="-5,0,0,0" />
                                 <TextBlock Text="Back" VerticalAlignment="Center" />

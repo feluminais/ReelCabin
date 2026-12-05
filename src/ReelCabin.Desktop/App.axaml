@@ -906,8 +906,19 @@
         <Style Selector="Button.textLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
-        <Style Selector="Button.textLink:pointerover TextBlock">
-            <Setter Property="TextDecorations" Value="Underline" />
+        <Style Selector="Button.backLink">
+            <Setter Property="Padding" Value="6,6,12,6" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="MinWidth" Value="76" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+        </Style>
+        <Style Selector="Button.backLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        </Style>
+        <Style Selector="Button.backLink:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
         </Style>
         <!-- A switch between two views of one thing: boxed buttons side by side, the one in use filled. -->
         <Style Selector="Button.modeTab">

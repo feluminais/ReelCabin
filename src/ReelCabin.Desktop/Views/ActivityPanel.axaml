@@ -16,7 +16,6 @@
             <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
         </Style>
         <Style Selector="Button.activityAction TextBlock">
-            <Setter Property="TextDecorations" Value="Underline" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector="Button.panelHeader">

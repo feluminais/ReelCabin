@@ -29,7 +29,7 @@
                 <StackPanel Grid.Column="1" Spacing="2">
                     <SelectableTextBlock IsTabStop="False" TextWrapping="Wrap" Text="Create a free account and sign in." />
                     <Button x:Name="TmdbSignUpLink" Classes="textLink" Command="{Binding OpenTmdbSignUpCommand}">
-                        <TextBlock Text="Open TMDB sign-up" TextDecorations="Underline" />
+                        <TextBlock Text="Open TMDB sign-up" />
                     </Button>
                 </StackPanel>
 
@@ -37,7 +37,7 @@
                 <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2">
                     <SelectableTextBlock IsTabStop="False" TextWrapping="Wrap" Text="On TMDB, open Settings &gt; API and request a key. Choose Developer and fill in the form for personal use." />
                     <Button x:Name="TmdbApiLink" Classes="textLink" Command="{Binding OpenHelpLinkCommand}">
-                        <TextBlock Text="Open API settings" TextDecorations="Underline" />
+                        <TextBlock Text="Open API settings" />
                     </Button>
                 </StackPanel>
 
@@ -67,7 +67,7 @@
                 <StackPanel Grid.Column="1" Spacing="2">
                     <SelectableTextBlock IsTabStop="False" TextWrapping="Wrap" Text="Choose FREE (1,000 requests a day) and enter your email." />
                     <Button x:Name="OmdbKeyLink" Classes="textLink" Command="{Binding OpenOmdbHelpCommand}">
-                        <TextBlock Text="Open OMDb key page" TextDecorations="Underline" />
+                        <TextBlock Text="Open OMDb key page" />
                     </Button>
                 </StackPanel>
 

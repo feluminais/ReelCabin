@@ -148,7 +148,7 @@
                     </TextBox>
                     <StackPanel Orientation="Horizontal" Spacing="16">
                         <Button Classes="textLink" Command="{Binding OpenOmdbHelpCommand}">
-                            <TextBlock Text="{Binding OmdbHelpLinkText}" TextDecorations="Underline" />
+                            <TextBlock Text="{Binding OmdbHelpLinkText}" />
                         </Button>
                         <TextBlock Classes="muted" Text="{Binding OmdbKeyStatus}" VerticalAlignment="Center" />
                     </StackPanel>
@@ -169,11 +169,11 @@
                     </TextBox>
                     <StackPanel Orientation="Horizontal" Spacing="16">
                         <Button Classes="textLink" Command="{Binding OpenHelpLinkCommand}">
-                            <TextBlock Text="{Binding HelpLinkText}" TextDecorations="Underline" />
+                            <TextBlock Text="{Binding HelpLinkText}" />
                         </Button>
                         <Button x:Name="SetupGuideLink" Classes="textLink" Command="{Binding OpenKeyGuideCommand}"
                                 IsVisible="{Binding CanOpenKeyGuide}">
-                            <TextBlock Text="Key guide" TextDecorations="Underline" />
+                            <TextBlock Text="Key guide" />
                         </Button>
                         <TextBlock Classes="muted" Text="{Binding KeyStatus}" VerticalAlignment="Center" />
                     </StackPanel>
@@ -293,7 +293,7 @@
                     <SelectableTextBlock Classes="muted" Text="{Binding InUseDetail}" TextTrimming="CharacterEllipsis"
                                          IsVisible="{Binding InUseDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <Button Classes="textLink" Command="{Binding BrowsePlayerCommand}" HorizontalAlignment="Left">
-                        <TextBlock Text="{Binding BrowseLabel}" TextDecorations="Underline" />
+                        <TextBlock Text="{Binding BrowseLabel}" />
                     </Button>
                 </StackPanel>
 
