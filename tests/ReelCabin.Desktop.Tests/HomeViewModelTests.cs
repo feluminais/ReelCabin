@@ -439,6 +439,43 @@ public class HomeViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task ShelfTypeFilters_MatchThemeFontAndAlignWithHeading()
+    {
+        _library.Recent.Add(FakeLibrary.Card(1, "Coco"));
+        var (shell, _) = await LoadedHome();
+        var window = new MainWindow { DataContext = shell, Width = 1000, Height = 700 };
+        window.Show();
+        Ui.Flush();
+        try
+        {
+            var heading = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Recently added");
+            var filter = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "RecentTypes");
+            var items = filter.GetVisualDescendants().OfType<ListBoxItem>().ToList();
+            Assert.Equal(3, items.Count);
+
+            var selected = items[0];
+            var unselected = items[1];
+            Assert.True(selected.IsSelected);
+            Assert.Equal(heading.FontFamily, selected.FontFamily);
+            Assert.Equal(heading.FontFamily, unselected.FontFamily);
+
+            var selectedPresenter = selected.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().Single();
+            Assert.True(window.TryFindResource("SelectedNavBrush", window.ActualThemeVariant, out var navBrush));
+            Assert.True(window.TryFindResource("MutedTextBrush", window.ActualThemeVariant, out var mutedBrush));
+            Assert.Same(navBrush, selectedPresenter.Background);
+            Assert.Same(mutedBrush, unselected.Foreground);
+
+            var headingCenterY = heading.TranslatePoint(new Point(0, heading.Bounds.Height / 2), window)!.Value.Y;
+            var pillCenterY = selected.TranslatePoint(new Point(0, selected.Bounds.Height / 2), window)!.Value.Y;
+            Assert.InRange(Math.Abs(pillCenterY - headingCenterY), 0, 2);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task RecentCard_Remove_DropsItFromTheRowOnly()
     {
         _library.Recent.Add(FakeLibrary.Card(1, "Klaus"));

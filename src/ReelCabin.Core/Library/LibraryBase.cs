@@ -89,6 +89,10 @@ internal sealed class LibraryBase
                 PickedByHand = r.Source is "user" or "rule",
             })
             .ToList();
+        var episodeCounts = connection.Query<(long TitleId, int Count)>(
+                "SELECT title_id, COUNT(*) FROM episodes WHERE season > 0 GROUP BY title_id")
+            .ToDictionary(r => (int)r.TitleId, r => r.Count);
+
         var titles = connection.Query<TitleDto>(
                 """
                 SELECT t.id, t.tmdb_id AS TmdbId, t.kind, t.name, t.year, t.end_year AS EndYear, t.overview,
@@ -99,10 +103,16 @@ internal sealed class LibraryBase
                 FROM titles t
                 LEFT JOIN title_cache c ON c.scope = 'library' AND c.kind = t.kind AND c.tmdb_id = t.tmdb_id
                 """)
-            .Select(r => new TitleRow(
-                (int)r.Id, (int?)r.TmdbId, r.Kind == "show" ? TitleKind.Show : TitleKind.Movie, r.Name, (int?)r.Year,
-                (int?)r.EndYear, r.Overview, r.Rating, r.PosterPath, null, FactsJson.Read(r.Facts),
-                r.TmdbRating, r.ImdbRating, TitleStore.ParseSource(r.RatingSource)) { TmdbVotes = r.TmdbVotes, ImdbVotes = r.ImdbVotes })
+            .Select(r =>
+            {
+                var id = (int)r.Id;
+                var kind = r.Kind == "show" ? TitleKind.Show : TitleKind.Movie;
+                var facts = WithFallbackEpisodeCount(kind, FactsJson.Read(r.Facts), id, episodeCounts);
+                return new TitleRow(
+                    id, (int?)r.TmdbId, kind, r.Name, (int?)r.Year,
+                    (int?)r.EndYear, r.Overview, r.Rating, r.PosterPath, null, facts,
+                    r.TmdbRating, r.ImdbRating, TitleStore.ParseSource(r.RatingSource)) { TmdbVotes = r.TmdbVotes, ImdbVotes = r.ImdbVotes };
+            })
             .ToDictionary(t => t.Id);
 
         var byId = files.ToDictionary(f => f.Id);
@@ -129,6 +139,14 @@ internal sealed class LibraryBase
             folders, files, titles, overrides, collections.All(),
             collections.Members().ToLookup(m => m.CollectionId), collections.Saved().ToLookup(s => s.CollectionId),
             new TitleOrderStore(db).All());
+    }
+
+    private static TitleFacts? WithFallbackEpisodeCount(
+        TitleKind kind, TitleFacts? facts, int titleId, Dictionary<int, int> episodeCounts)
+    {
+        if (kind != TitleKind.Show || facts?.EpisodeCount is > 0) return facts;
+        if (!episodeCounts.TryGetValue(titleId, out var count) || count <= 0) return facts;
+        return facts is null ? new TitleFacts([], [], [], EpisodeCount: count) : facts with { EpisodeCount = count };
     }
 
     private sealed class FolderRowDto

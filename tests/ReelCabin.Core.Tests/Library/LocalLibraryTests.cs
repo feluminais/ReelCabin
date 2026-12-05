@@ -1810,4 +1810,24 @@ public sealed class LocalLibraryTests : IDisposable
 
         Assert.Equal(start + 5, _changed);
     }
+
+    [Fact]
+    public async Task ShowCards_FallBackToCachedEpisodeCount_WhenFactsOmitIt()
+    {
+        var show = _titles.Upsert(new TitleDetails(501, TitleKind.Show, "Older Show", 2020, null, null, 8.0, null, 45, [1]));
+        _titles.UpsertEpisodes(show, new SeasonDetails(0, [new EpisodeDetails(0, 1, "Special", 45, null)]));
+        _titles.UpsertEpisodes(show, new SeasonDetails(1, [
+            new EpisodeDetails(1, 1, "One", 45, null),
+            new EpisodeDetails(1, 2, "Two", 45, null),
+            new EpisodeDetails(1, 3, "Three", 45, null),
+        ]));
+        var file = await Linked(@"Older\S01E01.mkv", show);
+        Played(file, 120, 2700, false, 9);
+
+        var card = Assert.Single(_library.RecentlyAdded(10));
+        var resume = Assert.Single(_library.ContinueWatching(10));
+
+        Assert.Equal(3, card.Facts?.EpisodeCount);
+        Assert.Equal(3, resume.EpisodeCount);
+    }
 }

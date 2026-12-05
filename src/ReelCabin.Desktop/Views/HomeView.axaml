@@ -11,6 +11,7 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,1,0,0" />
             <Setter Property="ItemsPanel">
                 <ItemsPanelTemplate>
                     <StackPanel Orientation="Horizontal" Spacing="2" />
@@ -18,15 +19,34 @@
             </Setter>
             <Setter Property="ItemTemplate">
                 <DataTemplate x:DataType="vm:HomeShelfType">
-                    <TextBlock Text="{Binding Label}" />
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
                 </DataTemplate>
             </Setter>
         </Style>
         <Style Selector="ListBox.shelfTypes ListBoxItem">
-            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+            <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Padding" Value="10,4" />
             <Setter Property="MinHeight" Value="26" />
-            <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="CornerRadius" Value="{StaticResource ChipRadius}" />
+        </Style>
+        <Style Selector="ListBox.shelfTypes ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+        <Style Selector="ListBox.shelfTypes ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+        <Style Selector="ListBox.shelfTypes ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.shelfTypes ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.shelfTypes ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.shelfTypes ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
         </Style>
     </UserControl.Styles>
     <UserControl.DataTemplates>
@@ -90,8 +110,8 @@
                                 <Path Classes="icon" Data="M8 4.5 L13.5 10 L8 15.5" />
                             </Button>
                         </StackPanel>
-                        <WrapPanel ItemSpacing="12" LineSpacing="4">
-                            <Button Classes="headingLink" HorizontalAlignment="Left" ToolTip.Tip="Open all"
+                        <WrapPanel ItemSpacing="12" LineSpacing="4" VerticalAlignment="Center">
+                            <Button Classes="headingLink" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="Open all"
                                     Command="{Binding OpenContinueAllCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="2">
                                     <TextBlock Classes="pageTitle" Text="Continue watching" VerticalAlignment="Center" />
@@ -140,8 +160,8 @@
                                 <Path Classes="icon" Data="M8 4.5 L13.5 10 L8 15.5" />
                             </Button>
                         </StackPanel>
-                        <WrapPanel ItemSpacing="12" LineSpacing="4">
-                            <Button Classes="headingLink" HorizontalAlignment="Left" ToolTip.Tip="Open all"
+                        <WrapPanel ItemSpacing="12" LineSpacing="4" VerticalAlignment="Center">
+                            <Button Classes="headingLink" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="Open all"
                                     Command="{Binding OpenRecentAllCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="2">
                                     <TextBlock Classes="pageTitle" Text="Recently added" VerticalAlignment="Center" />
