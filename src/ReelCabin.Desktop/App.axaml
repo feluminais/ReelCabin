@@ -988,7 +988,7 @@
             <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
         </Style>
 
-        <!-- Poster cards: a flat button; the frame takes an accent ring on hover or keyboard focus, and a faded look when hidden or missing. -->
+        <!-- Poster cards: a flat button; the frame takes an accent ring on keyboard focus, and a faded look when hidden or missing. -->
         <Style Selector="Button.card">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -1015,9 +1015,6 @@
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Button.card:pointerover Border.frame">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-        </Style>
         <Style Selector="Button.card:focus-visible Border.frame">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
@@ -1029,9 +1026,6 @@
                     <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
                 </Transitions>
             </Setter>
-        </Style>
-        <Style Selector="Button.card:pointerover controls|FolderShape.frame">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
         <Style Selector="Button.card:focus-visible controls|FolderShape.frame">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
