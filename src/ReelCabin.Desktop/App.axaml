@@ -1049,6 +1049,13 @@
         <Style Selector="Border.floating">
             <Setter Property="BoxShadow" Value="0 16 40 0 #66000000" />
         </Style>
+        <Style Selector="ToolTip">
+            <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />
+        </Style>
         <Style Selector="controls|Marquee">
             <Setter Property="IsScrolling" Value="{DynamicResource ScrollLongText}" />
         </Style>
