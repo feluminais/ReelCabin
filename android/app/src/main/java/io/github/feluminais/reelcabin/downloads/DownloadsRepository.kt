@@ -83,6 +83,8 @@ public class DownloadsRepository(
         )
     }
 
+    override fun has(fileId: Int): Boolean = all.value.any { it.fileId == fileId }
+
     override suspend fun rememberPlace(fileId: Int, positionS: Double?, durationS: Double, watched: Boolean?) {
         keepDetails({ rows -> rows.firstOrNull { it.fileId == fileId }?.titleId }) { saved ->
             saved?.withPlace(fileId, positionS, durationS, watched)

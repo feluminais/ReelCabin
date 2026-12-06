@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -313,6 +314,126 @@ public class ComboBoxSearchTests
         Assert.Equal("Movies", ComboBoxSearch.LabelOf(MatchFilter.Movies));
         Assert.Equal("Plain", ComboBoxSearch.LabelOf("Plain"));
         Assert.Equal("Row", ComboBoxSearch.LabelOf(new ComboBoxItem { Content = "Row" }));
+    }
+
+    [AvaloniaFact]
+    public void ComboBoxDropdown_CapsMaxHeight_ClampsInsideShortWindow_AndFlipsAboveNearBottom()
+    {
+        var items = Enumerable.Range(1, 50).Select(i => $"Language {i:D2}").ToArray();
+        var box = new ComboBox { ItemsSource = items, SelectedIndex = 0, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+        var host = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { box } };
+        var window = new Window { Width = 480, Height = 440, Content = host };
+        window.Show();
+        Ui.Flush();
+        try
+        {
+            // Global style caps default dropdown height to 240.
+            Assert.Equal(ComboBoxDropdown.DefaultMaxDropDownHeight, box.MaxDropDownHeight);
+
+            // Near the bottom of the window (less room below than above): flips upward and clamps height inside window.
+            box.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom;
+            box.Margin = new Avalonia.Thickness(0, 0, 0, 40);
+            Ui.Flush();
+            window.UpdateLayout();
+
+            box.IsDropDownOpen = true;
+            Ui.Flush();
+            var popup = box.GetVisualDescendants().OfType<Popup>().First(p => p.Name == "PART_Popup");
+            Assert.Equal(PlacementMode.TopEdgeAlignedLeft, popup.Placement);
+            Assert.InRange(box.MaxDropDownHeight, 96, ComboBoxDropdown.DefaultMaxDropDownHeight);
+
+            box.IsDropDownOpen = false;
+            Ui.Flush();
+            Assert.Equal(ComboBoxDropdown.DefaultMaxDropDownHeight, box.MaxDropDownHeight);
+
+            // With constrained vertical room below, clamps below height cleanly.
+            box.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
+            box.Margin = new Avalonia.Thickness(0, 120, 0, 0);
+            Ui.Flush();
+            window.UpdateLayout();
+            box.IsDropDownOpen = true;
+            Ui.Flush();
+            Assert.Equal(PlacementMode.BottomEdgeAlignedLeft, popup.Placement);
+            Assert.InRange(box.MaxDropDownHeight, 96, ComboBoxDropdown.DefaultMaxDropDownHeight);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ComboBoxDropdown_RightClickAnywhere_ClosesOpenDropdownWithoutSelecting_AndDoesNotOpenClosed()
+    {
+        var box = new ComboBox
+        {
+            ItemsSource = Genres,
+            SelectedIndex = 0,
+            Width = 200,
+            Margin = new Avalonia.Thickness(20),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+        };
+        var host = new Grid { Children = { box } };
+        WithWindow(host, window =>
+        {
+            // Right-clicking a closed ComboBox does not open it.
+            var triggerCenter = box.TranslatePoint(new Avalonia.Point(box.Bounds.Width / 2, box.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(triggerCenter, MouseButton.Right);
+            window.MouseUp(triggerCenter, MouseButton.Right);
+            Ui.Flush();
+            Assert.False(box.IsDropDownOpen);
+            Assert.Equal("Any", box.SelectedItem);
+
+            // Right-clicking an open item closes without changing selection.
+            box.IsDropDownOpen = true;
+            Ui.Flush();
+            var item = box.GetVisualDescendants().OfType<ComboBoxItem>()
+                .FirstOrDefault(i => Equals(ComboBoxSearch.LabelOf(i.Content), "Comedy"))
+                ?? (box.GetVisualDescendants().OfType<Popup>().First(p => p.Name == "PART_Popup").Child as Control)?
+                    .GetVisualDescendants().OfType<ComboBoxItem>()
+                    .First(i => Equals(ComboBoxSearch.LabelOf(i.Content), "Comedy"));
+            Assert.NotNull(item);
+            var itemPoint = item!.TranslatePoint(new Avalonia.Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window);
+            if (itemPoint is { } p)
+            {
+                window.MouseDown(p, MouseButton.Right);
+                window.MouseUp(p, MouseButton.Right);
+            }
+            else
+            {
+                item.RaiseEvent(new PointerPressedEventArgs(
+                    item,
+                    new Pointer(1, PointerType.Mouse, true),
+                    window,
+                    new Avalonia.Point(4, 4),
+                    0,
+                    new PointerPointProperties(RawInputModifiers.RightMouseButton, PointerUpdateKind.RightButtonPressed),
+                    KeyModifiers.None));
+            }
+            Ui.Flush();
+            Assert.False(box.IsDropDownOpen);
+            Assert.Equal("Any", box.SelectedItem);
+
+            // Right-clicking the ComboBox trigger while open closes it.
+            box.IsDropDownOpen = true;
+            Ui.Flush();
+            window.MouseDown(triggerCenter, MouseButton.Right);
+            window.MouseUp(triggerCenter, MouseButton.Right);
+            Ui.Flush();
+            Assert.False(box.IsDropDownOpen);
+            Assert.Equal("Any", box.SelectedItem);
+
+            // Right-clicking outside the popup in the host window while open closes it.
+            box.IsDropDownOpen = true;
+            Ui.Flush();
+            var outsidePoint = new Avalonia.Point(window.Bounds.Width - 20, window.Bounds.Height - 20);
+            window.MouseDown(outsidePoint, MouseButton.Right);
+            window.MouseUp(outsidePoint, MouseButton.Right);
+            Ui.Flush();
+            Assert.False(box.IsDropDownOpen);
+            Assert.Equal("Any", box.SelectedItem);
+        });
     }
 
     private static void WithWindow(Control content, Action<Window> run)

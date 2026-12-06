@@ -3,10 +3,12 @@
              xmlns:vm="using:ReelCabin.Desktop.ViewModels"
              x:Class="ReelCabin.Desktop.Views.ImdbDataPanel"
              x:DataType="vm:ImdbDataViewModel">
-    <StackPanel Spacing="10">
-        <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="IMDb pack" />
-        <SelectableTextBlock IsTabStop="False" Classes="muted" TextWrapping="Wrap"
-                   Text="IMDb ratings for films, shows and episodes. Needs a TMDB or OMDb key." />
+    <StackPanel Spacing="8">
+        <StackPanel Spacing="3">
+            <SelectableTextBlock IsTabStop="False" FontWeight="SemiBold" Text="IMDb pack" />
+            <SelectableTextBlock IsTabStop="False" Classes="muted" FontSize="{DynamicResource MetaFontSize}" TextWrapping="Wrap"
+                                 Text="IMDb ratings for films, shows and episodes. Needs a TMDB or OMDb key." />
+        </StackPanel>
         <SelectableTextBlock IsTabStop="False" x:Name="ImdbDataStatus" Text="{Binding Status}" TextWrapping="Wrap" />
         <WrapPanel ItemSpacing="8" LineSpacing="8">
             <Button x:Name="ImdbDataDownload" Classes="accent" Content="{Binding ActionLabel}" Command="{Binding DownloadCommand}"
@@ -15,13 +17,13 @@
                     Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}">
                 <Path Classes="icon" Data="{StaticResource IconDelete}" />
             </Button>
-            <SelectableTextBlock IsTabStop="False" x:Name="ImdbDataProgress" Classes="muted" Text="{Binding ProgressText}" VerticalAlignment="Center"
-                       IsVisible="{Binding IsBusy}" />
+            <SelectableTextBlock IsTabStop="False" x:Name="ImdbDataProgress" Classes="muted" FontSize="{DynamicResource MetaFontSize}" Text="{Binding ProgressText}" VerticalAlignment="Center"
+                                 IsVisible="{Binding IsBusy}" />
             <Button x:Name="ImdbDataCancel" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" />
         </WrapPanel>
         <SelectableTextBlock IsTabStop="False" x:Name="ImdbDataProblem" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorTextBrush}"
-                   IsVisible="{Binding ShowProblem}" />
-        <SelectableTextBlock Classes="muted" Text="{Binding Credit}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}"
+                             IsVisible="{Binding ShowProblem}" />
+        <SelectableTextBlock Classes="muted" Text="{Binding Credit}" TextWrapping="Wrap" FontSize="{DynamicResource MetaFontSize}"
                              IsTabStop="False" />
     </StackPanel>
 </UserControl>

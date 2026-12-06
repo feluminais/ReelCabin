@@ -179,11 +179,11 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     public bool ShowRows => !ShowError && IsLoaded && !HasNoFolders;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ContinueEmptyText))]
+    [NotifyPropertyChangedFor(nameof(ContinueEmptyText), nameof(ReserveContinueSpace))]
     public partial HomeShelfType ContinueType { get; set; } = ShelfTypes[0];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RecentEmptyText))]
+    [NotifyPropertyChangedFor(nameof(RecentEmptyText), nameof(ReserveRecentSpace))]
     public partial HomeShelfType RecentType { get; set; } = ShelfTypes[0];
 
     public string ContinueEmptyText => ContinueType.Kind switch
@@ -202,22 +202,20 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
 
     partial void OnContinueTypeChanged(HomeShelfType value)
     {
-        if (value.Kind is { } kind) ContinueWatching = [.. ContinueWatching.Where(card => card.Kind == kind)];
         if (IsLoaded) _ = RefreshAsync();
     }
 
     partial void OnRecentTypeChanged(HomeShelfType value)
     {
-        if (value.Kind is { } kind) RecentlyAdded = [.. RecentlyAdded.Where(card => card.Kind == kind)];
         if (IsLoaded) _ = RefreshAsync();
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NothingInProgress))]
+    [NotifyPropertyChangedFor(nameof(NothingInProgress), nameof(ReserveContinueSpace))]
     public partial IReadOnlyList<PosterCardViewModel> ContinueWatching { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NothingAdded), nameof(ShowNothingAdded), nameof(ShowBusy))]
+    [NotifyPropertyChangedFor(nameof(NothingAdded), nameof(ShowNothingAdded), nameof(ShowBusy), nameof(ReserveRecentSpace))]
     public partial IReadOnlyList<PosterCardViewModel> RecentlyAdded { get; private set; } = [];
 
     /// <summary>"Scanning folders…" or "Identifying 3 files…" while the library is filling; null otherwise.</summary>
@@ -229,7 +227,11 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
 
     public bool NothingInProgress => ContinueWatching.Count == 0;
 
+    public bool ReserveContinueSpace => !NothingInProgress || ContinueType.Kind is not null;
+
     public bool NothingAdded => RecentlyAdded.Count == 0;
+
+    public bool ReserveRecentSpace => !NothingAdded || RecentType.Kind is not null;
 
     /// <summary>"Recently added" is empty and nothing is on its way.</summary>
     public bool ShowNothingAdded => NothingAdded && BusyTitle is null;

@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using ReelCabin.Desktop.Controls;
 using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Views;
@@ -93,9 +95,23 @@ public partial class TitleView : UserControl
     {
         if (ReferenceEquals(page, _page)) return;
 
-        if (_page is not null) _page.ScrollRequested -= OnScrollRequested;
+        if (_page is not null)
+        {
+            _page.ScrollRequested -= OnScrollRequested;
+            _page.PropertyChanged -= OnPageChanged;
+        }
         _page = page;
-        if (_page is not null) _page.ScrollRequested += OnScrollRequested;
+        if (_page is not null)
+        {
+            _page.ScrollRequested += OnScrollRequested;
+            _page.PropertyChanged += OnPageChanged;
+        }
+    }
+
+    private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TitleViewModel.ListedSeason))
+            QuickSwap.Pulse(List, fromOpacity: 0.65, ms: 100);
     }
 
     // The viewer pressed an episode in the graph: its season is listed now, so bring its row into view.

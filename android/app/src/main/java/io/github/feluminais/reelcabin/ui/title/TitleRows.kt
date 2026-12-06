@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -62,6 +63,8 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.downloads.Download
+import io.github.feluminais.reelcabin.downloads.DownloadBadge
+import io.github.feluminais.reelcabin.downloads.DownloadState
 import io.github.feluminais.reelcabin.library.FileStatus
 import io.github.feluminais.reelcabin.library.PlayTarget
 import io.github.feluminais.reelcabin.library.Poster
@@ -69,6 +72,7 @@ import io.github.feluminais.reelcabin.library.timeText
 import io.github.feluminais.reelcabin.net.SeasonView
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.ui.downloads.DownloadButton
+import io.github.feluminais.reelcabin.ui.downloads.DownloadedTag
 import io.github.feluminais.reelcabin.ui.downloads.downloadText
 import io.github.feluminais.reelcabin.ui.library.PosterImage
 import io.github.feluminais.reelcabin.ui.library.statusText
@@ -82,7 +86,12 @@ import java.util.Locale
  * reaches up under the status bar.
  */
 @Composable
-internal fun TitleHero(title: TitleDetailsView, images: ImageLoader, modifier: Modifier = Modifier) {
+internal fun TitleHero(
+    title: TitleDetailsView,
+    images: ImageLoader,
+    modifier: Modifier = Modifier,
+    downloadBadge: DownloadBadge = DownloadBadge.None,
+) {
     val surface = MaterialTheme.colorScheme.surface
     Box(modifier.fillMaxWidth()) {
         val poster = remember(title.posterPath) { Poster.of(title.posterPath) }
@@ -115,6 +124,9 @@ internal fun TitleHero(title: TitleDetailsView, images: ImageLoader, modifier: M
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Ratings(title)
+                if (downloadBadge != DownloadBadge.None) {
+                    DownloadedTag(partial = downloadBadge == DownloadBadge.Partial)
+                }
             }
         }
     }
@@ -280,12 +292,13 @@ internal class RowActions(
     val onOpenElsewhere: ((fileId: Int) -> Unit)?,
     val onWatchTogether: ((fileId: Int) -> Unit)?,
     val onDownload: ((fileId: Int) -> Unit)?,
+    val onRemoveDownload: ((fileId: Int) -> Unit)? = null,
 )
 
 /**
  * An episode or a file: a tile with its [number] that shows whether it was watched or how far it got, its name and what
- * it says about the file. Tapping the row plays it; the rest is in the menu beside it. A download under way or done
- * shows beside the menu.
+ * it says about the file. Tapping the row plays it; the rest is in the menu beside it. A finished download shows a
+ * [DownloadedTag]; one under way or failed shows its button beside the menu.
  */
 @Composable
 internal fun FileRow(
@@ -299,9 +312,12 @@ internal fun FileRow(
     modifier: Modifier = Modifier,
     detail: String? = null,
     download: Download? = null,
+    online: Boolean = true,
 ) {
-    val playable = fileId != null && status != FileStatus.Missing
+    val downloaded = download?.state == DownloadState.Done
+    val playable = fileId != null && status != FileStatus.Missing && (online || downloaded)
     val play = actions.onPlay.takeIf { playable }
+    val dimmed = !online && !downloaded && fileId != null && status != FileStatus.Missing
     Row(
         modifier
             .fillMaxWidth()
@@ -311,24 +327,38 @@ internal fun FileRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NumberTile(number, status, progress)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        NumberTile(number, status, progress, Modifier.alpha(if (dimmed) OFFLINE_ROW_ALPHA else 1f))
+        Column(
+            Modifier
+                .weight(1f)
+                .alpha(if (dimmed) OFFLINE_ROW_ALPHA else 1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val line = listOfNotNull(statusText(status), detail, download?.let { downloadText(it) }).joinToString(" · ")
-            if (line.isNotEmpty()) {
-                Text(
-                    line,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            val downloadNote = download?.takeUnless { it.state == DownloadState.Done }?.let { downloadText(it) }
+            val line = listOfNotNull(statusText(status), detail, downloadNote).joinToString(" · ")
+            if (line.isNotEmpty() || downloaded) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (downloaded) DownloadedTag()
+                    if (line.isNotEmpty()) {
+                        Text(
+                            line,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
         if (fileId != null) {
             val onDownload = actions.onDownload
-            if (download != null && onDownload != null) DownloadButton(download, onDownload = { onDownload(fileId) })
-            RowMenu(fileId, watched, playable, download == null, actions)
+            if (download != null && !downloaded && onDownload != null) DownloadButton(download, onDownload = { onDownload(fileId) })
+            RowMenu(fileId, watched, playable, canDownload = online && download == null, downloaded = downloaded, online = online, actions = actions)
         }
     }
 }
@@ -379,13 +409,15 @@ private fun NumberTile(number: Int, status: FileStatus, progress: Float, modifie
     }
 }
 
-/** The row's other actions: the watched mark, Download, Watch together, Open in another player. */
+/** The row's other actions: the watched mark, Download, Watch together, Open in another player, Delete download. */
 @Composable
 private fun RowMenu(
     fileId: Int,
     watched: Boolean,
     playable: Boolean,
     canDownload: Boolean,
+    downloaded: Boolean,
+    online: Boolean,
     actions: RowActions,
     modifier: Modifier = Modifier,
 ) {
@@ -401,8 +433,11 @@ private fun RowMenu(
             }
             if (playable) {
                 actions.onDownload?.takeIf { canDownload }?.let { MenuItem(R.string.downloads_download, close) { it(fileId) } }
-                actions.onWatchTogether?.let { MenuItem(R.string.party_watch_together, close) { it(fileId) } }
+                actions.onWatchTogether?.takeIf { online }?.let { MenuItem(R.string.party_watch_together, close) { it(fileId) } }
                 actions.onOpenElsewhere?.let { MenuItem(R.string.external_open, close) { it(fileId) } }
+            }
+            if (downloaded) {
+                actions.onRemoveDownload?.let { MenuItem(R.string.downloads_delete, close) { it(fileId) } }
             }
         }
     }
@@ -424,6 +459,7 @@ private const val SEASON = "season"
 private const val BACKDROP_ALPHA = 0.55f
 private const val TOP_SHADE = 0.35f
 private const val STARTED_ALPHA = 0.45f
+private const val OFFLINE_ROW_ALPHA = 0.55f
 private val BACKDROP_BLUR = 28.dp
 private val HERO_POSTER = 120.dp
 private val BELOW_BACK_BUTTON = 56.dp

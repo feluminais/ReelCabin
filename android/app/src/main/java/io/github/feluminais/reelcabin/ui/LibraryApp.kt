@@ -71,6 +71,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.core.Outcome
+import io.github.feluminais.reelcabin.downloads.DownloadBadge
 import io.github.feluminais.reelcabin.downloads.DownloadProblem
 import io.github.feluminais.reelcabin.downloads.DownloadsEvent
 import io.github.feluminais.reelcabin.downloads.DownloadsViewModel
@@ -83,6 +84,7 @@ import io.github.feluminais.reelcabin.library.Gestures
 import io.github.feluminais.reelcabin.library.GridViewModel
 import io.github.feluminais.reelcabin.library.HomeViewModel
 import io.github.feluminais.reelcabin.library.LibrarySession
+import io.github.feluminais.reelcabin.library.Link
 import io.github.feluminais.reelcabin.library.MediaKind
 import io.github.feluminais.reelcabin.library.PlaybackSettingsActions
 import io.github.feluminais.reelcabin.library.SearchViewModel
@@ -250,8 +252,15 @@ private fun Pages(
             access.contentUri,
         ),
     )
-    val downloads: DownloadsViewModel =
-        viewModel(factory = DownloadsViewModel.factory(session.downloads, session.downloadSource, access.notifications))
+    val downloads: DownloadsViewModel = viewModel(
+        factory = DownloadsViewModel.factory(
+            session.downloads,
+            session.downloadSource,
+            access.notifications,
+            titleDetails = session.cache::readTitle,
+            detailsRevision = session.cache.detailsRevision,
+        ),
+    )
     val party: PartyBarViewModel = viewModel(factory = PartyBarViewModel.factory(session.party, session.parties))
     val bar by party.bar.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
@@ -290,6 +299,7 @@ private fun Pages(
                 val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(session.library))
                 val query by search.query.collectAsStateWithLifecycle()
                 val results by search.results.collectAsStateWithLifecycle()
+                val badges by downloads.badges.collectAsStateWithLifecycle()
                 SearchScreen(
                     query = query,
                     results = results,
@@ -297,10 +307,17 @@ private fun Pages(
                     onQueryChange = search::onQueryChanged,
                     onOpen = { navController.navigate(TitleRoute(it)) },
                     onBack = { navController.navigateUp() },
+                    downloadBadges = badges,
                 )
             }
             composable<TitleRoute> { backStackEntry ->
-                TitlePage(navController, session, Shared(external, downloads, party), backStackEntry.toRoute<TitleRoute>().id)
+                TitlePage(
+                    navController,
+                    session,
+                    Shared(external, downloads, party),
+                    backStackEntry.toRoute<TitleRoute>().id,
+                    online = current.value.link != Link.Unreachable,
+                )
             }
             composable<PlayerRoute> { backStackEntry ->
                 PlayerPage(navController, session, Shared(external, downloads, party), backStackEntry.toRoute())
@@ -310,13 +327,15 @@ private fun Pages(
 }
 
 @Composable
-private fun TitlePage(navController: NavHostController, session: LibrarySession, shared: Shared, id: Int) {
-    val title: TitleViewModel = viewModel(factory = TitleViewModel.factory(session.library, id, session.progress.pending))
+private fun TitlePage(navController: NavHostController, session: LibrarySession, shared: Shared, id: Int, online: Boolean) {
+    val title: TitleViewModel =
+        viewModel(factory = TitleViewModel.factory(session.library, id, session.progress.pending, session.progress))
     val state by title.state.collectAsStateWithLifecycle()
     // Back from the player: the page reads where the film stopped.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { title.onShown() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { title.onHidden() }
     val byFile by shared.downloads.byFile.collectAsStateWithLifecycle()
+    val badges by shared.downloads.badges.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
     val notSaved = stringResource(R.string.title_mark_not_saved)
     LaunchedEffect(title) {
@@ -339,6 +358,9 @@ private fun TitlePage(navController: NavHostController, session: LibrarySession,
         downloads = byFile,
         onDownload = { fileIds -> shared.downloads.onDownload(id, fileIds) },
         onWatchTogether = shared.party::onWatchTogether,
+        online = online,
+        downloadBadge = badges[id] ?: DownloadBadge.None,
+        onRemoveDownload = shared.downloads::onRemove,
     )
 }
 
@@ -438,6 +460,7 @@ private fun NavGraphBuilder.tabs(
     composable<HomeRoute> {
         val home: HomeViewModel = viewModel(factory = HomeViewModel.factory(session.library, session.progress.pending))
         val state by home.state.collectAsStateWithLifecycle()
+        val badges by shared.downloads.badges.collectAsStateWithLifecycle()
         // Back from the player or another tab: Continue watching reads where the film stopped.
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { home.onShown() }
         val rooms by shared.party.rooms.collectAsStateWithLifecycle()
@@ -454,11 +477,13 @@ private fun NavGraphBuilder.tabs(
             rooms = rooms,
             onJoin = shared.party::onJoin,
             status = status.value,
+            downloadBadges = badges,
         )
     }
     composable<MoviesRoute> {
         val movies: GridViewModel = viewModel(factory = GridViewModel.factory(session.library, MediaKind.Movie))
         val state by movies.state.collectAsStateWithLifecycle()
+        val badges by shared.downloads.badges.collectAsStateWithLifecycle()
         GridScreen(
             title = stringResource(R.string.tab_movies),
             empty = stringResource(R.string.library_no_movies),
@@ -468,11 +493,13 @@ private fun NavGraphBuilder.tabs(
             onSearch = search,
             onRetry = movies::onRetry,
             status = status.value,
+            downloadBadges = badges,
         )
     }
     composable<ShowsRoute> {
         val shows: GridViewModel = viewModel(factory = GridViewModel.factory(session.library, MediaKind.Show))
         val state by shows.state.collectAsStateWithLifecycle()
+        val badges by shared.downloads.badges.collectAsStateWithLifecycle()
         GridScreen(
             title = stringResource(R.string.tab_shows),
             empty = stringResource(R.string.library_no_shows),
@@ -482,6 +509,7 @@ private fun NavGraphBuilder.tabs(
             onSearch = search,
             onRetry = shows::onRetry,
             status = status.value,
+            downloadBadges = badges,
         )
     }
     composable<DownloadsRoute> {
@@ -493,6 +521,7 @@ private fun NavGraphBuilder.tabs(
             onRetry = shared.downloads::onRetry,
             onRemove = shared.downloads::onRemove,
             status = status.value,
+            onOpen = open,
         )
     }
     composable<SettingsRoute> { SettingsPage(session, players, shareLog, status.value) }

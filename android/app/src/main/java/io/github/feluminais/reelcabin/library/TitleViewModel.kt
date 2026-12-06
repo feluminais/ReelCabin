@@ -10,6 +10,8 @@ import io.github.feluminais.reelcabin.net.EpisodeRow
 import io.github.feluminais.reelcabin.net.SeasonView
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.player.PendingProgress
+import io.github.feluminais.reelcabin.player.ProgressOutbox
+import io.github.feluminais.reelcabin.player.WatchRules
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +55,7 @@ public class TitleViewModel(
     private val library: LibraryRepository,
     private val titleId: Int,
     private val waiting: StateFlow<Map<Int, PendingProgress>> = MutableStateFlow(emptyMap()),
+    private val outbox: ProgressOutbox? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(TitleState())
     public val state: StateFlow<TitleState> = _state.asStateFlow()
@@ -105,8 +108,13 @@ public class TitleViewModel(
         _state.update { it.copy(season = number) }
     }
 
-    /** Shown at once, then sent; the title is read again either way. */
+    /** Shown at once, then queued through [outbox] (survives offline and resolves by UTC clock) or sent directly. */
     public fun onWatchedChanged(fileId: Int, watched: Boolean) {
+        if (outbox != null) {
+            outbox.setWatched(fileId, watched)
+            show()
+            return
+        }
         loaded = loaded?.marked(fileId, watched)
         show()
         viewModelScope.launch {
@@ -118,6 +126,18 @@ public class TitleViewModel(
     private fun load() {
         loading?.cancel()
         loading = viewModelScope.launch {
+            if (loaded == null) {
+                val cached = library.cachedTitle(titleId)
+                if (cached != null) {
+                    loaded = cached
+                    _state.value = TitleState(
+                        cached.withWaiting(waiting.value),
+                        seasonToList(cached.seasons, chosen, nextFileId = null),
+                        nextFileId = null,
+                        loading = false,
+                    )
+                }
+            }
             when (val outcome = library.title(titleId)) {
                 is Outcome.Err -> _state.update { it.copy(loading = false, failed = it.title == null) }
                 is Outcome.Ok -> {
@@ -151,8 +171,9 @@ public class TitleViewModel(
             library: LibraryRepository,
             titleId: Int,
             waiting: StateFlow<Map<Int, PendingProgress>>,
+            outbox: ProgressOutbox? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { TitleViewModel(library, titleId, waiting) }
+            initializer { TitleViewModel(library, titleId, waiting, outbox) }
         }
     }
 }
@@ -182,13 +203,27 @@ private fun TitleDetailsView.withWaiting(waiting: Map<Int, PendingProgress>): Ti
             season.copy(
                 episodes = season.episodes.map { episode ->
                     val entry = episode.fileId?.let(waiting::get) ?: return@map episode
-                    episode.copy(positionS = entry.positionS ?: episode.positionS, watched = entry.watched ?: episode.watched)
+                    val duration = entry.durationS.takeIf { it > 0 } ?: episode.durationS
+                    val rawPosition = entry.positionS ?: episode.positionS
+                    val position = if (entry.watched == false && entry.positionS == null && WatchRules.isWatched(rawPosition, duration)) {
+                        0.0
+                    } else {
+                        rawPosition
+                    }
+                    episode.copy(positionS = position, durationS = duration, watched = entry.watched ?: episode.watched)
                 },
             )
         },
         files = files.map { file ->
             val entry = waiting[file.fileId] ?: return@map file
-            file.copy(positionS = entry.positionS ?: file.positionS, watched = entry.watched ?: file.watched)
+            val duration = entry.durationS.takeIf { it > 0 } ?: file.durationS
+            val rawPosition = entry.positionS ?: file.positionS
+            val position = if (entry.watched == false && entry.positionS == null && WatchRules.isWatched(rawPosition, duration)) {
+                0.0
+            } else {
+                rawPosition
+            }
+            file.copy(positionS = position, durationS = duration, watched = entry.watched ?: file.watched)
         },
     )
 }
@@ -251,9 +286,12 @@ public data class PlayTarget(val fileId: Int, val label: String?, val positionS:
 /**
  * The file the main button plays: the one the server says is next, else the first started and unwatched, else the
  * first with a file on disk. Null when nothing can play.
+ *
+ * When [downloadedFileIds] is non-null (offline), only files in that set are considered playable.
  */
-public fun playTarget(title: TitleDetailsView, nextFileId: Int?): PlayTarget? {
-    val episodes = title.seasons.flatMap { it.episodes }.filter { it.fileId != null && !it.missing }
+public fun playTarget(title: TitleDetailsView, nextFileId: Int?, downloadedFileIds: Set<Int>? = null): PlayTarget? {
+    val allowed: (Int) -> Boolean = { id -> downloadedFileIds == null || id in downloadedFileIds }
+    val episodes = title.seasons.flatMap { it.episodes }.filter { ep -> ep.fileId != null && !ep.missing && allowed(ep.fileId) }
     if (episodes.isNotEmpty()) {
         val episode = episodes.firstOrNull { it.fileId == nextFileId }
             ?: episodes.firstOrNull { it.positionS > 0 && !it.watched }
@@ -262,7 +300,7 @@ public fun playTarget(title: TitleDetailsView, nextFileId: Int?): PlayTarget? {
         val label = String.format(Locale.ROOT, "S%02dE%02d", episode.season, episode.number)
         return PlayTarget(checkNotNull(episode.fileId), label, if (episode.watched) 0.0 else episode.positionS)
     }
-    val files = title.files.filter { !it.missing }
+    val files = title.files.filter { !it.missing && allowed(it.fileId) }
     val file = files.firstOrNull { it.fileId == nextFileId }
         ?: files.firstOrNull { it.positionS > 0 && !it.watched }
         ?: files.firstOrNull()

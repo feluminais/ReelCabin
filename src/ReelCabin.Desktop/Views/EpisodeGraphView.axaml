@@ -178,7 +178,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:CardRating">
                                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                                <controls:RatingLabel Value="{Binding Pick.Value}" Source="{Binding Pick.Icon}" IsEdited="{Binding Pick.IsEdited}" />
+                                                <controls:RatingLabel Value="{Binding Pick.Value}" Source="{Binding Pick.Icon}" ColoredSource="{Binding Pick.ColoredIcon}" IsEdited="{Binding Pick.IsEdited}" />
                                                 <TextBlock Classes="muted" Text="{Binding Origin}" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </DataTemplate>

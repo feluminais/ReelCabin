@@ -44,6 +44,13 @@ public class GridViewModel(private val library: LibraryRepository, private val k
     private fun load() {
         loading?.cancel()
         loading = viewModelScope.launch {
+            if (!read) {
+                val cached = library.cachedTitles(kind)
+                if (cached != null) {
+                    read = true
+                    _state.update { it.copy(titles = cached, loading = false, failed = false) }
+                }
+            }
             val outcome = library.titles(kind)
             read = read || outcome is Outcome.Ok
             _state.update {

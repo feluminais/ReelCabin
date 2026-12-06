@@ -273,6 +273,7 @@
     <string name="downloads_running">Downloading, %1$d%%</string>
     <string name="downloads_paused">Paused until the server answers</string>
     <string name="downloads_done">Downloaded</string>
+    <string name="downloads_partial">Partly downloaded</string>
     <string name="downloads_locked">Sign in again to play this</string>
     <string name="downloads_off">Downloads are off for this account</string>
     <string name="downloads_no_space">Not enough space on the phone</string>

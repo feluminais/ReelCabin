@@ -1,6 +1,7 @@
 package io.github.feluminais.reelcabin.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +58,7 @@ public fun DownloadsScreen(
     onRemove: (fileId: Int) -> Unit,
     modifier: Modifier = Modifier,
     status: ConnectionStatus? = null,
+    onOpen: ((titleId: Int) -> Unit)? = null,
 ) {
     Scaffold(
         modifier,
@@ -79,7 +81,7 @@ public fun DownloadsScreen(
             contentPadding = padding,
         ) {
             items(state.titles, key = DownloadedTitle::titleId) { title ->
-                TitleDownloads(title, images, onPlay, onRetry, onRemove)
+                TitleDownloads(title, images, onPlay, onRetry, onRemove, onOpen)
                 ReelCabinRule(Modifier.padding(horizontal = 16.dp))
             }
         }
@@ -93,8 +95,10 @@ private fun TitleDownloads(
     onPlay: (titleId: Int, fileId: Int) -> Unit,
     onRetry: (fileId: Int) -> Unit,
     onRemove: (fileId: Int) -> Unit,
+    onOpen: ((titleId: Int) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val openTitle = onOpen?.let { open -> Modifier.clickable { open(title.titleId) } } ?: Modifier
     Row(modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         AsyncImage(
             model = title.poster,
@@ -105,12 +109,15 @@ private fun TitleDownloads(
                 .width(72.dp)
                 .aspectRatio(POSTER_RATIO)
                 .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .then(openTitle),
         )
         Column(Modifier.weight(1f)) {
-            Text(title.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            yearsText(title.year, title.endYear)?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.fillMaxWidth().then(openTitle)) {
+                Text(title.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                yearsText(title.year, title.endYear)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             title.files.forEach { file ->
                 DownloadRow(

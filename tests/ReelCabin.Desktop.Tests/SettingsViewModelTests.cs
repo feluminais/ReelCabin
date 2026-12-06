@@ -170,31 +170,32 @@ public sealed class SettingsViewModelTests : IDisposable
     public void RatingSource_ShowsTheSavedChoice_WithoutSavingIt()
     {
         var store = Store;
-        store.Save(new AppSettings { RatingSource = RatingSource.Imdb, OmdbKey = "abc" });
+        store.Save(new AppSettings { RatingSource = RatingSource.Tmdb, OmdbKey = "abc" });
         var changes = 0;
         store.Changed += _ => changes++;
 
         var vm = Create(store);
 
-        Assert.True(vm.ImdbRatings);
+        Assert.True(vm.TmdbRatingsFirst);
         Assert.Equal("abc", vm.OmdbKey);
         Assert.Equal(0, changes);
     }
 
     [Fact]
-    public void TurningOnImdbRatings_SavesWhichRatingIsShownFirst()
+    public void TurningOnTmdbRatingsFirst_SavesWhichRatingIsShownFirst()
     {
         var store = Store;
         var vm = Create(store);
         Assert.True(vm.ShowOmdbKey); // the OMDb key is there with or without the choice
+        Assert.False(vm.TmdbRatingsFirst); // IMDb leads by default
 
-        vm.ImdbRatings = true;
-
-        Assert.Equal(RatingSource.Imdb, store.Load().RatingSource);
-
-        vm.ImdbRatings = false;
+        vm.TmdbRatingsFirst = true;
 
         Assert.Equal(RatingSource.Tmdb, store.Load().RatingSource);
+
+        vm.TmdbRatingsFirst = false;
+
+        Assert.Equal(RatingSource.Imdb, store.Load().RatingSource);
     }
 
     [Fact]
@@ -307,14 +308,33 @@ public sealed class SettingsViewModelTests : IDisposable
     public void TheIconSwitches_LoadAndSaveTheirOwnChoice()
     {
         var store = Store;
-        store.Save(new AppSettings { Ratings = new RatingVisibility { TmdbIcon = false } });
+        store.Save(new AppSettings { Ratings = new RatingVisibility { TmdbIcon = false, ColoredIcons = true } });
         var vm = Create(store);
-        Assert.Equal((false, true), (vm.TmdbIconOn, vm.ImdbIconOn));
+        Assert.Equal((false, true, true), (vm.TmdbIconOn, vm.ImdbIconOn, vm.ColoredIconsOn));
 
         vm.TmdbIconOn = true;
         vm.ImdbIconOn = false;
+        vm.ColoredIconsOn = false;
 
-        Assert.Equal(new RatingVisibility { ImdbIcon = false }, store.Load().Ratings);
+        Assert.Equal(new RatingVisibility { ImdbIcon = false, ColoredIcons = false }, store.Load().Ratings);
+    }
+
+    [Fact]
+    public void ColoredIconsSwitch_HidesWhenBothSourceIconsAreOff()
+    {
+        var store = Store;
+        store.Save(new AppSettings { TmdbKey = "tmdb", OmdbKey = "omdb" });
+        var vm = Create(store);
+        Assert.True(vm.ShowColoredIconsSwitch);
+
+        vm.TmdbIconOn = false;
+        Assert.True(vm.ShowColoredIconsSwitch);
+
+        vm.ImdbIconOn = false;
+        Assert.False(vm.ShowColoredIconsSwitch);
+
+        vm.ImdbIconOn = true;
+        Assert.True(vm.ShowColoredIconsSwitch);
     }
 
     [Theory]
@@ -875,7 +895,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         using (new ReadOnlyFile(SettingsFile))
         {
-            vm.ImdbRatings = !vm.ImdbRatings;
+            vm.TmdbRatingsFirst = !vm.TmdbRatingsFirst;
             vm.TmdbRatingsOn = !vm.TmdbRatingsOn;
             vm.ImdbRatingsOn = !vm.ImdbRatingsOn;
             vm.ContinueWatchingRatings = !vm.ContinueWatchingRatings;
@@ -904,7 +924,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         static object[] Shown(SettingsViewModel vm) =>
         [
-            vm.ImdbRatings, vm.TmdbRatingsOn, vm.ImdbRatingsOn, vm.ContinueWatchingRatings, vm.RecentlyAddedRatings, vm.MovieRatings,
+            vm.TmdbRatingsFirst, vm.TmdbRatingsOn, vm.ImdbRatingsOn, vm.ContinueWatchingRatings, vm.RecentlyAddedRatings, vm.MovieRatings,
             vm.ShowsRatings, vm.TmdbIconOn, vm.ImdbIconOn, vm.FollowOtherPlayers, vm.GrowWithWindow, vm.ScrollLongText,
             vm.LowSpecOn, vm.StillMotion, vm.DisableSmoothScrolling, vm.LightPosters, vm.CheckForUpdates,
             vm.SelectedUiSize!, vm.SelectedPosterSize!,
@@ -1011,36 +1031,37 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void TileSize_ExpandsSliderAndPreview_SavesPercentAndResets()
+    public void TileSize_ShowsSliderAndLivePreview_SavesPercentAndResets()
     {
         var store = Store;
         store.Save(new AppSettings { PosterSize = PosterSize.Large });
         var vm = Create(store);
         Assert.Equal(125, vm.TileSizePercent);
         Assert.Equal("125%", vm.TileSizeLabel);
-        Assert.False(vm.ShowsTileSize);
 
         var view = new SettingsView { DataContext = vm };
-        var window = new Window { Width = 900, Height = 800, Content = view };
+        var window = new Window { Width = 1040, Height = 800, Content = view };
         window.Show();
         Ui.Flush();
         try
         {
-            var toggle = view.FindControl<Button>("TileSizeToggle")!;
-            var panel = view.FindControl<StackPanel>("TileSizePanel")!;
             var slider = view.FindControl<Slider>("TileSizeSlider")!;
-            var preview = view.FindControl<StackPanel>("TileSizePreview")!;
+            var preview = view.FindControl<StackPanel>("TitleCardPreview")!;
+            var showButton = view.FindControl<Button>("PreviewShowButton")!;
 
-            Assert.False(panel.IsVisible);
-            var boundsBefore = toggle.TranslatePoint(default, window)!.Value;
-
-            toggle.Command!.Execute(null);
-            Ui.Flush();
-
-            Assert.True(panel.IsVisible);
             Assert.True(preview.IsEffectivelyVisible);
             Assert.False(preview.IsHitTestVisible);
-            Assert.Equal(boundsBefore, toggle.TranslatePoint(default, window)!.Value);
+            Assert.True(vm.IsPreviewMovie);
+            Assert.Contains("2h 19m", vm.PreviewCardSubtitle);
+
+            showButton.Command!.Execute(showButton.CommandParameter);
+            Ui.Flush();
+            Assert.True(vm.IsPreviewShow);
+            Assert.DoesNotContain("episodes", vm.PreviewCardSubtitle);
+
+            vm.ShowSeriesEpisodeCounts = true;
+            Ui.Flush();
+            Assert.Contains("16 episodes", vm.PreviewCardSubtitle);
 
             slider.Value = 130;
             Ui.Flush();
@@ -1125,5 +1146,298 @@ public sealed class SettingsViewModelTests : IDisposable
         vm.OmdbKey = "bad";
         await vm.SaveOmdbKeyCommand.ExecuteAsync(null);
         Assert.Equal("Saved, but OMDb rejected this key.", vm.OmdbKeyStatus);
+    }
+
+    [Fact]
+    public void FilterAndResetToDefaults_MatchSections_AndPreserveKeys()
+    {
+        var store = Store;
+        store.Save(new AppSettings
+        {
+            TmdbKey = "keep-tmdb",
+            OmdbKey = "keep-omdb",
+            ThemeId = Appearance.StarPlatinumId,
+            UiSizePercent = 115,
+            GrowWithWindow = false,
+            RatingSource = RatingSource.Tmdb,
+            Ratings = new RatingVisibility { ColoredIcons = true, ShowVoteCounts = true },
+            LowSpec = new LowSpecSettings { On = true },
+        });
+        var vm = Create(store);
+
+        Assert.True(vm.ShowDisplaySection);
+        Assert.True(vm.ShowPerformanceSection);
+        Assert.True(vm.ModifiedCount >= 3);
+        Assert.True(vm.CanResetToDefaults);
+
+        vm.FilterQuery = "color icons";
+        Assert.True(vm.ShowTitleCardsSection);
+        Assert.False(vm.ShowDisplaySection);
+        Assert.False(vm.ShowAboutSection);
+        Assert.Single(vm.OutlineItems, i => i.IsVisible);
+
+        vm.FilterQuery = "zzzz-no-such-setting";
+        Assert.True(vm.ShowNoMatches);
+        Assert.DoesNotContain(vm.OutlineItems, i => i.IsVisible);
+
+        vm.ClearFilterCommand.Execute(null);
+        Assert.False(vm.ShowNoMatches);
+
+        vm.Reveal(SettingsPart.TmdbKey);
+        Assert.Equal("", vm.FilterQuery);
+        Assert.True(vm.ShowKeysSection);
+        Assert.True(vm.ShowsKeys);
+
+        vm.ResetToDefaultsCommand.Execute(null);
+        Assert.Equal(0, vm.ModifiedCount);
+        Assert.False(vm.CanResetToDefaults);
+        Assert.Equal(Appearance.DefaultId, vm.SelectedTheme!.Id);
+        Assert.Equal(100, vm.SelectedUiSize!.Percent);
+        Assert.True(vm.GrowWithWindow);
+        Assert.False(vm.TmdbRatingsFirst);
+        Assert.False(vm.ColoredIconsOn);
+        Assert.False(vm.ShowVoteCounts);
+        Assert.False(vm.LowSpecOn);
+
+        var reloaded = store.Load();
+        Assert.Equal("keep-tmdb", reloaded.TmdbKey);
+        Assert.Equal("keep-omdb", reloaded.OmdbKey);
+        Assert.Equal(new AppSettings { TmdbKey = "keep-tmdb", OmdbKey = "keep-omdb" }, reloaded);
+    }
+
+    [Fact]
+    public void FoldingDefaults_KeepSetupBlocksCompactOnceConfigured_AndAutoOpenOnSearch()
+    {
+        var unconfigured = Create();
+        Assert.True(unconfigured.ShowsKeys);
+        Assert.False(unconfigured.ShowsOtherPlayersDetails);
+        Assert.Equal("Not set", unconfigured.KeysSummary);
+        Assert.Equal("On", unconfigured.OtherPlayersSummary);
+
+        var store = Store;
+        store.Save(new AppSettings { TmdbKey = "tmdb", OmdbKey = "omdb" });
+        var configured = Create(store);
+        Assert.False(configured.ShowsKeys);
+        Assert.False(configured.ShowsOtherPlayersDetails);
+        Assert.Equal("TMDB · OMDb", configured.KeysSummary);
+
+        configured.FilterQuery = "vlc";
+        Assert.True(configured.ShowPlaybackSection);
+        Assert.True(configured.ShowsOtherPlayersDetails);
+
+        configured.FilterQuery = "tmdb key";
+        Assert.True(configured.ShowKeysSection);
+        Assert.True(configured.ShowsKeys);
+    }
+
+    [AvaloniaFact]
+    public void SettingsView_HasExpectedSectionOrder_ScaledPreviewMark_AndInlineOutline()
+    {
+        var store = Store;
+        store.Save(new AppSettings { ThemeId = Appearance.StarPlatinumId, LowSpec = new LowSpecSettings { On = true } });
+        var vm = Create(store);
+        Assert.Equal(
+            [
+                SettingsSectionId.Display,
+                SettingsSectionId.Playback,
+                SettingsSectionId.Ratings,
+                SettingsSectionId.Keys,
+                SettingsSectionId.EditedRatings,
+                SettingsSectionId.TitleCards,
+                SettingsSectionId.AntiSpoiler,
+                SettingsSectionId.Performance,
+                SettingsSectionId.Account,
+                SettingsSectionId.Connect,
+                SettingsSectionId.About,
+            ],
+            vm.OutlineItems.Select(i => i.Id).ToArray());
+
+        var view = new SettingsView { DataContext = vm };
+        var window = new Window { Width = 1040, Height = 760, Content = view };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            window.UpdateLayout();
+            var sections = view.FindControl<StackPanel>("SectionsPanel")!;
+            var display = view.FindControl<StackPanel>("DisplaySection")!;
+            var outline = view.FindControl<Border>("OutlineRail")!;
+            var mark = view.FindControl<Viewbox>("PreviewMark")!;
+            var labelClips = outline.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("outlineLabelClip")).ToList();
+
+            Assert.True(outline.IsVisible);
+            Assert.DoesNotContain("expanded", outline.Classes);
+            Assert.NotEmpty(labelClips);
+            Assert.All(labelClips, clip => Assert.False(clip.IsHitTestVisible));
+            Assert.Contains(view.GetVisualDescendants().OfType<SelectableTextBlock>(), t => t.Text == "Title cards" && !t.IsTabStop);
+
+            // Display places Theme first, then UI size with Grow right below it.
+            var themePos = view.FindControl<ItemsControl>("ThemePicker")!.TranslatePoint(default, display)!.Value.Y;
+            var uiSizePos = view.FindControl<ItemsControl>("UiSizePicker")!.TranslatePoint(default, display)!.Value.Y;
+            var growPos = display.GetVisualDescendants().OfType<CheckBox>().Single().TranslatePoint(default, display)!.Value.Y;
+            Assert.True(themePos < uiSizePos && uiSizePos < growPos);
+
+            // Preview card placeholder icon scales proportionally with PosterWidth.
+            var resources = Application.Current!.Resources;
+            var oldWidth = resources["PosterWidth"];
+            var oldHeight = resources["PosterHeight"];
+            try
+            {
+                resources["PosterWidth"] = 140.0;
+                resources["PosterHeight"] = 210.0;
+                Ui.Flush();
+                window.UpdateLayout();
+                var smallMarkWidth = mark.Bounds.Width;
+
+                resources["PosterWidth"] = 240.0;
+                resources["PosterHeight"] = 360.0;
+                Ui.Flush();
+                window.UpdateLayout();
+                Assert.True(mark.Bounds.Width > smallMarkWidth);
+            }
+            finally
+            {
+                resources["PosterWidth"] = oldWidth;
+                resources["PosterHeight"] = oldHeight;
+            }
+
+            AssertCleanRules(sections);
+
+            Assert.Contains(view.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>(), p => p.Classes.Contains("sectionIcon"));
+
+            // Filtering to non-adjacent sections must keep exactly one hairline rule between them.
+            vm.FilterQuery = "ratings";
+            Ui.Flush();
+            window.UpdateLayout();
+            AssertCleanRules(sections);
+            vm.ClearFilterCommand.Execute(null);
+            Ui.Flush();
+            window.UpdateLayout();
+
+            // Very narrow window hides the right-edge tick rail.
+            window.Width = 460;
+            Ui.Flush();
+            window.UpdateLayout();
+            Assert.False(outline.IsVisible);
+
+            // Normal window brings it back; empty filter hides it cleanly.
+            window.Width = 1040;
+            vm.FilterQuery = "no-match-here";
+            Ui.Flush();
+            window.UpdateLayout();
+            Assert.False(outline.IsVisible);
+            AssertCleanRules(sections);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        static void AssertCleanRules(StackPanel panel)
+        {
+            var visible = panel.Children.Where(c => c.IsVisible).ToList();
+            if (visible.Count == 0) return;
+            Assert.False(IsRule(visible[0]), "Leading hairline rule should not be visible.");
+            Assert.False(IsRule(visible[^1]), "Trailing hairline rule should not be visible.");
+            for (var i = 1; i < visible.Count; i++)
+                Assert.False(IsRule(visible[i - 1]) && IsRule(visible[i]), "Two hairline rules met back to back.");
+        }
+
+        static bool IsRule(Control c) => c is Border b && b.Classes.Contains("rule");
+    }
+
+    [AvaloniaFact]
+    public void OutlineRail_ClosesOnPointerExitEvenAfterClickingCategoryFocusedButton()
+    {
+        var store = Store;
+        var vm = Create(store);
+        var view = new SettingsView { DataContext = vm };
+        var window = new Window { Width = 1040, Height = 760, Content = view };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            window.UpdateLayout();
+            var outline = view.FindControl<Border>("OutlineRail")!;
+            var railPoint = outline.TranslatePoint(new Avalonia.Point(outline.Bounds.Width / 2, outline.Bounds.Height / 2), window)!.Value;
+
+            // Moving onto OutlineRail expands it.
+            window.MouseMove(railPoint);
+            Ui.Flush();
+            window.UpdateLayout();
+            Assert.Contains("expanded", outline.Classes);
+
+            // Clicking a category button focuses it inside OutlineRail.
+            var targetButton = outline.GetVisualDescendants().OfType<Button>().ElementAt(2);
+            var buttonPoint = targetButton.TranslatePoint(new Avalonia.Point(targetButton.Bounds.Width / 2, targetButton.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(buttonPoint, Avalonia.Input.MouseButton.Left);
+            window.MouseUp(buttonPoint, Avalonia.Input.MouseButton.Left);
+            Ui.Flush();
+
+            // Moving pointer away closes the rail unconditionally, even if the clicked button kept focus.
+            window.MouseMove(new Avalonia.Point(20, 20));
+            Ui.Flush();
+            Assert.DoesNotContain("expanded", outline.Classes);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OutlineRail_TracksImaginaryScrollDot_ReachesAboutAtBottom_AndStepsOnOverscroll()
+    {
+        var store = Store;
+        var vm = Create(store);
+        var view = new SettingsView { DataContext = vm };
+        var window = new Window { Width = 1040, Height = 760, Content = view };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            window.UpdateLayout();
+            var scroller = view.FindControl<ScrollViewer>("SettingsScroller")!;
+
+            // At top-most position, Display is active.
+            Assert.Equal(SettingsSectionId.Display, vm.ActiveOutlineSection);
+
+            // Scrolling down jumps toward the lowest newly visible section (not stuck on Display), and back to top returns to Display.
+            scroller.Offset = new Avalonia.Vector(0, 420);
+            Ui.Flush();
+            Assert.NotEqual(SettingsSectionId.Display, vm.ActiveOutlineSection);
+
+            scroller.Offset = new Avalonia.Vector(0, 0);
+            Ui.Flush();
+            Assert.Equal(SettingsSectionId.Display, vm.ActiveOutlineSection);
+
+            // Scrolling all the way to bottom reaches About.
+            var maxScroll = Math.Max(0, scroller.Extent.Height - scroller.Viewport.Height);
+            scroller.Offset = new Avalonia.Vector(0, maxScroll);
+            await Ui.WaitForFramesUntil(() => vm.ActiveOutlineSection == SettingsSectionId.About);
+            Assert.Equal(SettingsSectionId.About, vm.ActiveOutlineSection);
+
+            // Clicking a bottom section (Performance) keeps it active even when clamped at maxScroll; wheeling down steps toward About.
+            var perfItem = vm.VisibleOutlineItems.First(i => i.Id == SettingsSectionId.Performance);
+            vm.JumpToSectionCommand.Execute(perfItem);
+            Ui.Flush();
+            Assert.Equal(SettingsSectionId.Performance, vm.ActiveOutlineSection);
+
+            scroller.RaiseEvent(new Avalonia.Input.PointerWheelEventArgs(
+                scroller,
+                new Avalonia.Input.Pointer(1, Avalonia.Input.PointerType.Mouse, true),
+                window,
+                new Avalonia.Point(200, 200),
+                0,
+                new Avalonia.Input.PointerPointProperties(Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PointerUpdateKind.Other),
+                Avalonia.Input.KeyModifiers.None,
+                new Avalonia.Vector(0, -1)));
+            Ui.Flush();
+            Assert.Equal(SettingsSectionId.About, vm.ActiveOutlineSection);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 }

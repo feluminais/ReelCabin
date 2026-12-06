@@ -31,17 +31,99 @@ public sealed class ThemeListTests : IDisposable
         try
         {
             Ui.Flush();
-            var list = view.GetVisualDescendants().OfType<ComboBox>().Single(c => ReferenceEquals(c.ItemsSource, settings.ThemeOptions));
-            list.IsDropDownOpen = true;
-            Ui.Flush();
+            var list = view.FindControl<ItemsControl>("ThemePicker")!;
+            Assert.Same(settings.ThemeOptions, list.ItemsSource);
 
-            var tiles = list.GetLogicalDescendants().OfType<ThemeTile>().Select(t => t.ThemeId).Distinct().Order().ToArray();
+            var tiles = list.GetVisualDescendants().OfType<ThemeTile>().Select(t => t.ThemeId).Distinct().Order().ToArray();
             Assert.Equal(settings.ThemeOptions.Select(o => o.Id).Order().ToArray(), tiles);
-            Assert.All(list.GetLogicalDescendants().OfType<ThemeTile>(), t => Assert.True(t.Bounds.Width > 0));
+            Assert.All(list.GetVisualDescendants().OfType<ThemeTile>(), t => Assert.True(t.Bounds.Width > 0 && t.Bounds.Height > 0));
+
+            // Clicking a theme swatch selects and persists it.
+            var starPlatinum = list.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is ThemeOption { Id: Appearance.StarPlatinumId });
+            starPlatinum.Command!.Execute(starPlatinum.CommandParameter);
+            Ui.Flush();
+            Assert.Equal(Appearance.StarPlatinumId, settings.SelectedTheme?.Id);
+            Assert.Contains("selected", starPlatinum.Classes);
+
+            // UI size segmented selector exposes all five sizes directly.
+            var sizes = view.FindControl<ItemsControl>("UiSizePicker")!;
+            var sizeButtons = sizes.GetVisualDescendants().OfType<Button>().ToArray();
+            Assert.Equal(settings.UiSizeOptions.Count, sizeButtons.Length);
+            var larger = sizeButtons.Single(b => b.DataContext is UiSizeOption { Percent: 115 });
+            larger.Command!.Execute(larger.CommandParameter);
+            Ui.Flush();
+            Assert.Equal(115, settings.SelectedUiSize?.Percent);
+            Assert.Contains("selected", larger.Classes);
         }
         finally
         {
             window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1000)]
+    [InlineData(500)]
+    public void EveryThemeOption_HasTheSameSize(double windowWidth)
+    {
+        var store = new SettingsStore(Path.Combine(_dir, "settings.json"));
+        var settings = new SettingsViewModel(store, new PlayerDetector(_ => false, () => [], _hub), _hub,
+            browsePlayer: () => Task.FromResult<string?>(null), openUrl: _ => { });
+        var view = new SettingsView { DataContext = settings };
+        var window = new Window { Width = windowWidth, Height = 700, Content = view };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            var list = view.FindControl<ItemsControl>("ThemePicker")!;
+            var buttons = list.GetVisualDescendants().OfType<Button>().ToArray();
+            Assert.Equal(settings.ThemeOptions.Count, buttons.Length);
+
+            var expectedWidth = buttons[0].Bounds.Width;
+            var expectedHeight = buttons[0].Bounds.Height;
+            Assert.True(expectedWidth > 0 && expectedHeight > 0);
+            Assert.All(buttons, b =>
+            {
+                Assert.Equal(expectedWidth, b.Bounds.Width, precision: 1);
+                Assert.Equal(expectedHeight, b.Bounds.Height, precision: 1);
+            });
+
+            var tiles = list.GetVisualDescendants().OfType<ThemeTile>().ToArray();
+            Assert.Equal(settings.ThemeOptions.Count, tiles.Length);
+            Assert.All(tiles, t =>
+            {
+                Assert.Equal(tiles[0].Bounds.Width, t.Bounds.Width, precision: 1);
+                Assert.Equal(tiles[0].Bounds.Height, t.Bounds.Height, precision: 1);
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void EveryThemeTile_ShowsThreeDistinctColors()
+    {
+        Avalonia.Styling.ThemeVariant[] themes = [Avalonia.Styling.ThemeVariant.Light, Avalonia.Styling.ThemeVariant.Dark, .. Appearance.Named];
+        foreach (var theme in themes)
+        {
+            var brushes = ThemeTile.Colours(theme);
+            Assert.Equal(3, brushes.Length);
+            var colors = brushes.Select(b => Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(b).Color).ToList();
+            Assert.Equal(3, colors.Distinct().Count());
+            Assert.True(Avalonia.Application.Current!.TryGetResource("PageBrush", theme, out var page));
+            Assert.True(Avalonia.Application.Current!.TryGetResource("AccentBrush", theme, out var accent));
+            Assert.Equal(((Avalonia.Media.ISolidColorBrush)page!).Color, colors[0]);
+            Assert.Equal(((Avalonia.Media.ISolidColorBrush)accent!).Color, colors[1]);
+
+            if (theme == Appearance.StarPlatinum)
+                Assert.Equal(Avalonia.Media.Color.Parse("#F2C230"), colors[2]);
+            else
+            {
+                Assert.True(Avalonia.Application.Current!.TryGetResource("SystemControlForegroundBaseHighBrush", theme, out var ink));
+                Assert.Equal(((Avalonia.Media.ISolidColorBrush)ink!).Color, colors[2]);
+            }
         }
     }
 }

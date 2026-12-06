@@ -345,12 +345,12 @@ public class CardGestureTests
             var add = menu.Items.OfType<MenuItem>().Single(i => (string?)i.Header == "Add to collection");
             add.IsSelected = true;
             add.IsSubMenuOpen = true;
-            foreach (var (variant, page, panel) in new[]
+            foreach (var (variant, page, menuSurface) in new[]
             {
-                (Avalonia.Styling.ThemeVariant.Dark, "#171A20", "#252A32"),
-                (Appearance.StarPlatinum, "#0D1024", "#191E3E"),
-                (Appearance.Haze, "#000000", "#0E0818"),
-                (Appearance.Gruvbox, "#1D2021", "#32302F"),
+                (Avalonia.Styling.ThemeVariant.Dark, "#171A20", "#1D2128"),
+                (Appearance.StarPlatinum, "#0D1024", "#131733"),
+                (Appearance.Haze, "#000000", "#0A0612"),
+                (Appearance.Gruvbox, "#1D2021", "#252626"),
                 (Avalonia.Styling.ThemeVariant.Light, "#F7F8FA", "#FFFFFF"),
             })
             {
@@ -359,7 +359,7 @@ public class CardGestureTests
                 Assert.Equal(Avalonia.Media.Color.Parse(page), ((Avalonia.Media.ISolidColorBrush)window.Background!).Color);
                 Assert.True(add.IsSubMenuOpen);
                 Assert.Contains(menu.GetVisualDescendants().OfType<Border>(), b =>
-                    b.Background is Avalonia.Media.ISolidColorBrush brush && brush.Color == Avalonia.Media.Color.Parse(panel));
+                    b.Background is Avalonia.Media.ISolidColorBrush brush && brush.Color == Avalonia.Media.Color.Parse(menuSurface));
             }
             menu.Close();
         }

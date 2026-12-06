@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import io.github.feluminais.reelcabin.R
+import io.github.feluminais.reelcabin.downloads.DownloadBadge
 import io.github.feluminais.reelcabin.library.GridState
 import io.github.feluminais.reelcabin.ui.library.ConnectionStatus
 import io.github.feluminais.reelcabin.ui.library.PageLoading
@@ -36,6 +37,7 @@ public fun GridScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     status: ConnectionStatus? = null,
+    downloadBadges: Map<Int, DownloadBadge> = emptyMap(),
 ) {
     Scaffold(
         modifier,
@@ -65,6 +67,7 @@ public fun GridScreen(
                         posterPath = card.posterPath,
                         images = images,
                         onClick = { onOpen(card.titleId) },
+                        downloadBadge = downloadBadges[card.titleId] ?: DownloadBadge.None,
                     )
                 }
             }

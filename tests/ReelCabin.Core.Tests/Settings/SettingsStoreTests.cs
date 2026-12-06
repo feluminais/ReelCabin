@@ -38,11 +38,11 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public void Defaults_are_tmdb_and_no_omdb_key()
+    public void Defaults_are_imdb_and_no_omdb_key()
     {
         var settings = new AppSettings();
 
-        Assert.Equal(RatingSource.Tmdb, settings.RatingSource);
+        Assert.Equal(RatingSource.Imdb, settings.RatingSource);
         Assert.Null(settings.OmdbKey);
     }
 

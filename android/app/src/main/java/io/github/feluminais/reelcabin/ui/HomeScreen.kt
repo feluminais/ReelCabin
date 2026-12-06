@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import io.github.feluminais.reelcabin.R
+import io.github.feluminais.reelcabin.downloads.DownloadBadge
 import io.github.feluminais.reelcabin.library.HomeState
 import io.github.feluminais.reelcabin.net.ContinueItem
 import io.github.feluminais.reelcabin.net.TitleCard
@@ -52,6 +53,7 @@ public fun HomeScreen(
     rooms: List<PartyRoomRow> = emptyList(),
     onJoin: (id: String) -> Unit = {},
     status: ConnectionStatus? = null,
+    downloadBadges: Map<Int, DownloadBadge> = emptyMap(),
 ) {
     Scaffold(
         modifier,
@@ -65,7 +67,7 @@ public fun HomeScreen(
             state.failed -> PageMessage(stringResource(R.string.library_load_failed), page, onRetry)
             state.isEmpty && rooms.isEmpty() -> PageMessage(stringResource(R.string.library_nothing_shared), page)
             state.loading && state.continueWatching.isEmpty() && state.recent.isEmpty() -> PageLoading(page)
-            else -> HomeRows(state, images, onOpen, padding, rooms, onJoin)
+            else -> HomeRows(state, images, onOpen, padding, rooms, onJoin, downloadBadges)
         }
     }
 }
@@ -78,6 +80,7 @@ private fun HomeRows(
     padding: PaddingValues,
     rooms: List<PartyRoomRow>,
     onJoin: (id: String) -> Unit,
+    downloadBadges: Map<Int, DownloadBadge>,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -91,7 +94,12 @@ private fun HomeRows(
             item(key = KEY_CONTINUE, contentType = TYPE_SECTION) {
                 Section(stringResource(R.string.library_continue)) {
                     items(state.continueWatching, key = { it.fileId }, contentType = { TYPE_CONTINUE }) { item ->
-                        ContinueCard(item, images, onClick = { onOpen(item.titleId) })
+                        ContinueCard(
+                            item,
+                            images,
+                            onClick = { onOpen(item.titleId) },
+                            downloadBadge = downloadBadges[item.titleId] ?: DownloadBadge.None,
+                        )
                     }
                 }
             }
@@ -105,7 +113,12 @@ private fun HomeRows(
             item(key = KEY_RECENT, contentType = TYPE_SECTION) {
                 Section(stringResource(R.string.library_recent)) {
                     items(state.recent, key = { it.titleId }, contentType = { TYPE_CARD }) { card ->
-                        RecentCard(card, images, onClick = { onOpen(card.titleId) })
+                        RecentCard(
+                            card,
+                            images,
+                            onClick = { onOpen(card.titleId) },
+                            downloadBadge = downloadBadges[card.titleId] ?: DownloadBadge.None,
+                        )
                     }
                 }
             }
@@ -131,7 +144,13 @@ private fun Section(
 }
 
 @Composable
-private fun ContinueCard(item: ContinueItem, images: ImageLoader, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ContinueCard(
+    item: ContinueItem,
+    images: ImageLoader,
+    onClick: () -> Unit,
+    downloadBadge: DownloadBadge,
+    modifier: Modifier = Modifier,
+) {
     PosterCard(
         name = item.titleName,
         detail = item.episodeLabel,
@@ -140,6 +159,7 @@ private fun ContinueCard(item: ContinueItem, images: ImageLoader, onClick: () ->
         onClick = onClick,
         modifier = modifier.width(CARD_WIDTH),
         progress = if (item.durationS > 0 && item.positionS > 0) (item.positionS / item.durationS).toFloat() else null,
+        downloadBadge = downloadBadge,
     )
 }
 
@@ -164,7 +184,13 @@ private fun RoomRow(room: PartyRoomRow, onJoin: (id: String) -> Unit, modifier: 
 }
 
 @Composable
-private fun RecentCard(card: TitleCard, images: ImageLoader, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun RecentCard(
+    card: TitleCard,
+    images: ImageLoader,
+    onClick: () -> Unit,
+    downloadBadge: DownloadBadge,
+    modifier: Modifier = Modifier,
+) {
     PosterCard(
         name = card.name,
         detail = yearsText(card.year, card.endYear),
@@ -172,6 +198,7 @@ private fun RecentCard(card: TitleCard, images: ImageLoader, onClick: () -> Unit
         images = images,
         onClick = onClick,
         modifier = modifier.width(CARD_WIDTH),
+        downloadBadge = downloadBadge,
     )
 }
 

@@ -1,9 +1,12 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using ReelCabin.Core.Settings;
+using ReelCabin.Desktop.Controls;
 
 namespace ReelCabin.Desktop.Tests;
 
@@ -35,9 +38,11 @@ public class AppearanceTests
     [AvaloniaTheory]
     [InlineData("SystemControlForegroundBaseHighBrush", "PageBrush")]
     [InlineData("SystemControlForegroundBaseHighBrush", "PanelBrush")]
+    [InlineData("SystemControlForegroundBaseHighBrush", "MenuSurfaceBrush")]
     [InlineData("SystemControlForegroundBaseHighBrush", "SelectedNavBrush")]
     [InlineData("MutedTextBrush", "PageBrush")]
     [InlineData("MutedTextBrush", "PanelBrush")]
+    [InlineData("MutedTextBrush", "MenuSurfaceBrush")]
     [InlineData("MutedTextBrush", "SelectedNavBrush")]
     [InlineData("ErrorTextBrush", "PanelBrush")]
     [InlineData("WarningTextBrush", "PanelBrush")]
@@ -78,7 +83,7 @@ public class AppearanceTests
     }
 
     [AvaloniaFact]
-    public void FocusedTextBox_KeepsOnePixelOutline()
+    public void FocusedTextBox_KeepsBottomHairline()
     {
         var box = new TextBox { Width = 200, PlaceholderText = "Search title" };
         var window = new Window { Width = 260, Height = 80, Content = box };
@@ -88,7 +93,7 @@ public class AppearanceTests
             box.Focus();
             window.UpdateLayout();
             var border = box.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_BorderElement");
-            Assert.Equal(new Thickness(1), border.BorderThickness);
+            Assert.Equal(new Thickness(0, 0, 0, 1), border.BorderThickness);
         }
         finally
         {
@@ -115,6 +120,49 @@ public class AppearanceTests
         finally
         {
             window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(RatingSource.Imdb, false, "IMDb")]
+    [InlineData(RatingSource.Tmdb, false, "TMDB")]
+    [InlineData(RatingSource.Imdb, true, "IMDb")]
+    [InlineData(RatingSource.Tmdb, true, "TMDB")]
+    public void SourcePill_UsesOutlineOrOfficialColorsWithoutTmdbPill_OnEveryTheme(RatingSource source, bool colored, string expectedName)
+    {
+        foreach (var variant in Every)
+        {
+            var pill = SourcePill.For(source, colored);
+            var window = new Window { Content = pill, RequestedThemeVariant = variant };
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                Assert.Equal(expectedName, AutomationProperties.GetName(pill));
+                var paths = pill.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().ToList();
+                var mark = Assert.Single(paths);
+                Assert.DoesNotContain(pill.GetVisualDescendants().OfType<Border>(), b => b != pill); // no trailing dot/pill on TMDB
+
+                if (colored)
+                {
+                    var expectedBg = source == RatingSource.Imdb ? Color.Parse("#F5C518") : Color.Parse("#0D253F");
+                    Assert.Equal(expectedBg, ((ISolidColorBrush)pill.Background!).Color);
+                    Assert.Equal(new Thickness(0), pill.BorderThickness);
+                    Assert.Null(mark.Stroke);
+                }
+                else
+                {
+                    Assert.Equal(Colors.Transparent, ((ISolidColorBrush)pill.Background!).Color);
+                    Assert.Equal(new Thickness(1), pill.BorderThickness);
+                    Assert.Equal(Colour("ButtonBorderBrush", variant), ((ISolidColorBrush)pill.BorderBrush!).Color);
+                    Assert.Null(mark.Stroke);
+                    Assert.Equal(Colour("MutedTextBrush", variant), ((ISolidColorBrush)mark.Fill!).Color);
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
         }
     }
 

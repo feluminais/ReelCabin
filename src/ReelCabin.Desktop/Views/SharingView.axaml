@@ -177,7 +177,7 @@
                 <!-- The switch, and the connection settings behind it. -->
                 <StackPanel Spacing="10">
                     <DockPanel>
-                        <ToggleSwitch x:Name="Switch" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,-12,0"
+                        <ToggleSwitch x:Name="Switch" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0"
                                       OnContent="" OffContent="" IsChecked="{Binding IsOn}"
                                       AutomationProperties.Name="Sharing" />
                         <StackPanel Spacing="2" VerticalAlignment="Center">

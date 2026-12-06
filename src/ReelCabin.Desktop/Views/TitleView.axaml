@@ -353,7 +353,7 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="metadata:RatingPick">
-                                                <controls:RatingLabel Value="{Binding Value}" Source="{Binding Icon}" IsEdited="{Binding IsEdited}"
+                                                <controls:RatingLabel Value="{Binding Value}" Source="{Binding Icon}" ColoredSource="{Binding ColoredIcon}" IsEdited="{Binding IsEdited}"
                                                                       Votes="{Binding Votes}" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -596,7 +596,7 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:RatingSlot">
-                                                    <controls:RatingLabel Value="{Binding Pick.Value}" Source="{Binding Pick.Icon}" IsEdited="{Binding Pick.IsEdited}"
+                                                    <controls:RatingLabel Value="{Binding Pick.Value}" Source="{Binding Pick.Icon}" ColoredSource="{Binding Pick.ColoredIcon}" IsEdited="{Binding Pick.IsEdited}"
                                                                           AlignInRows="True" Opacity="{Binding Opacity}" IsHitTestVisible="{Binding !IsBlank}" />
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>

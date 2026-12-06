@@ -6,9 +6,9 @@
         Width="400" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
     <StackPanel Margin="24,4,24,24" Spacing="12" KeyboardNavigation.TabNavigation="Cycle">
-        <StackPanel Spacing="4">
+        <StackPanel Spacing="3">
             <TextBlock Text="Player" />
-            <ComboBox x:Name="PlayerBox" AutomationProperties.Name="Player" HorizontalAlignment="Left" MinWidth="200">
+            <ComboBox x:Name="PlayerBox" AutomationProperties.Name="Player" HorizontalAlignment="Left" Width="220">
                 <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="players:PlayerInfo">
                         <TextBlock Text="{Binding Name}" />

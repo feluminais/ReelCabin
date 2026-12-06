@@ -9,7 +9,7 @@ public sealed record AppSettings
     public string? TmdbKey { get; init; }
 
     /// <summary>Which rating is shown first when both sources are at hand. With one, that one's rating is (<see cref="LeadRating"/>).</summary>
-    public RatingSource RatingSource { get; init; } = RatingSource.Tmdb;
+    public RatingSource RatingSource { get; init; } = RatingSource.Imdb;
 
     /// <summary>
     /// The OMDb API key. With a TMDB key as well it adds IMDb ratings; on its own, titles, posters and episodes come

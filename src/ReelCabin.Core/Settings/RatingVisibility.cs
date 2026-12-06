@@ -29,6 +29,9 @@ public sealed record RatingVisibility
 
     public bool ImdbIcon { get; init; } = true;
 
+    /// <summary>Draw the IMDb and TMDB badges with their official brand colours instead of monochrome outlines.</summary>
+    public bool ColoredIcons { get; init; }
+
     public bool ShowVoteCounts { get; init; }
 
     /// <summary>The Home row and its full list.</summary>
@@ -55,6 +58,7 @@ public sealed record RatingVisibility
         ratings.Where(r => Allows(r.Source, place)).Select(r => r with
         {
             HideIcon = r.HideIcon || Icon(r.Source) is null,
+            ColoredIcon = ColoredIcons,
             Votes = ShowVoteCounts ? r.Votes : 0,
         }).ToList();
 

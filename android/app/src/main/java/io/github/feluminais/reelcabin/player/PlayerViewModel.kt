@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.DateTimeException
+import java.time.Instant
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -299,9 +301,17 @@ public class PlayerViewModel(
     }
 
     private suspend fun loadEpisodes() {
-        if (!library.connected) return
-        val details = (library.title(titleId) as? Outcome.Ok)?.value ?: return
-        val choices = episodesOf(details)
+        val details = if (library.connected) {
+            (library.title(titleId) as? Outcome.Ok)?.value
+        } else {
+            library.cachedTitle(titleId)
+        } ?: return
+        val all = episodesOf(details)
+        val choices = if (library.connected) {
+            all
+        } else {
+            withContext(io) { all.filter { it.fileId == fileId || downloads.local(it.fileId) != null } }
+        }
         if (choices.isEmpty()) return
         val index = choices.indexOfFirst { it.fileId == fileId }
         val next = if (index >= 0 && index + 1 < choices.size) choices[index + 1].fileId else null
@@ -362,9 +372,15 @@ public class PlayerViewModel(
         viewModelScope.launch {
             // Sent first: asked before the server knows this one is watched, it would answer with this one.
             outbox.flush()
-            val next = (library.next(titleId) as? Outcome.Ok)?.value
+            val next = (library.next(titleId) as? Outcome.Ok)?.value ?: nextLocalEpisode()
             if (next != null && next != fileId) _state.update { it.copy(nextFileId = next) }
         }
+    }
+
+    private fun nextLocalEpisode(): Int? {
+        val choices = _state.value.episodes
+        val index = choices.indexOfFirst { it.fileId == fileId }
+        return if (index >= 0 && index + 1 < choices.size) choices[index + 1].fileId else null
     }
 
     private fun close(problem: PlayerProblem) {
@@ -408,9 +424,21 @@ public class PlayerViewModel(
     }
 }
 
-/** Where to start: the saved place, the newer one waiting to be sent if there is one, or the start once watched. */
-internal fun resumeAt(file: FileReply, waiting: PendingProgress?): Double =
-    resumeAt(file.saved?.positionS, file.saved?.watched, waiting)
+/**
+ * Where to start: whichever of the server's saved place and the unsent [waiting] progress is newer by UTC clock,
+ * or the start once watched.
+ */
+internal fun resumeAt(file: FileReply, waiting: PendingProgress?): Double {
+    val serverAt = file.saved?.lastPlayed?.let(::parseInstantOrNull)
+    val useWaiting = waiting != null && (serverAt == null || !waiting.at.isBefore(serverAt))
+    return resumeAt(file.saved?.positionS, file.saved?.watched, if (useWaiting) waiting else null)
+}
+
+private fun parseInstantOrNull(text: String): Instant? = try {
+    Instant.parse(text)
+} catch (_: DateTimeException) {
+    null
+}
 
 /** The same for a downloaded file with no connection: the place saved with the download stands for the server's. */
 internal fun resumeAt(local: LocalVideo, waiting: PendingProgress?): Double = resumeAt(local.positionS, local.watched, waiting)

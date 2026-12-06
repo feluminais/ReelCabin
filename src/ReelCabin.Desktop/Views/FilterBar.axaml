@@ -11,7 +11,27 @@
     </UserControl.DataTemplates>
 
     <StackPanel Orientation="Horizontal" Spacing="12">
-        <TextBox x:Name="FilterBox" Classes="searchField" Width="200" PlaceholderText="Search title" Text="{Binding Text}" KeyDown="OnFilterKeyDown" />
+        <Border BorderThickness="0,0,0,1" VerticalAlignment="Center">
+            <Border.Styles>
+                <Style Selector="Border">
+                    <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                </Style>
+                <Style Selector="Border:pointerover">
+                    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+                </Style>
+                <Style Selector="Border:focus-within">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                </Style>
+                <Style Selector="Border:pointerover Path.findIcon, Border:focus-within Path.findIcon">
+                    <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
+                </Style>
+            </Border.Styles>
+            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Path Classes="icon findIcon" Data="{StaticResource IconSearch}" VerticalAlignment="Center" IsHitTestVisible="False" />
+                <TextBox x:Name="FilterBox" Classes="bare" Width="180" PlaceholderText="Search title" Text="{Binding Text}" KeyDown="OnFilterKeyDown"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
         <Button x:Name="FiltersButton" Classes="tool" Classes.active="{Binding HasActive}" AutomationProperties.Name="{Binding ButtonText}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <Path Classes="icon" Data="{StaticResource IconFilter}" />

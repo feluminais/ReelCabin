@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -31,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import io.github.feluminais.reelcabin.R
+import io.github.feluminais.reelcabin.downloads.DownloadBadge
+import io.github.feluminais.reelcabin.ui.downloads.DownloadBadgeTag
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinMark
 
@@ -94,10 +97,19 @@ internal fun PosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     progress: Float? = null,
+    downloadBadge: DownloadBadge = DownloadBadge.None,
 ) {
     Column(modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)) {
             PosterImage(posterPath, images, Modifier.fillMaxWidth())
+            if (downloadBadge != DownloadBadge.None) {
+                DownloadBadgeTag(
+                    downloadBadge,
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp),
+                )
+            }
             if (progress != null) ProgressEdge(progress, Modifier.align(Alignment.BottomStart))
         }
         Text(

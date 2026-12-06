@@ -200,6 +200,8 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName is nameof(MainWindowViewModel.CurrentPage) or nameof(MainWindowViewModel.IsPageCovered))
         {
+            if (e.PropertyName == nameof(MainWindowViewModel.CurrentPage) && PageHost.IsEffectivelyVisible)
+                QuickSwap.Pulse(PageHost, fromOpacity: 0.80, ms: 100);
             FocusNewPage();
             return;
         }

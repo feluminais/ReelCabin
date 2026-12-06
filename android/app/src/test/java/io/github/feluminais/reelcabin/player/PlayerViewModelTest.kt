@@ -449,6 +449,16 @@ class PlayerViewModelTest {
         return downloads
     }
 
+    @Test
+    fun ResumeAt_PicksNewerOfServerAndPendingByUtcClock() {
+        val serverLater = file(Progress(FILE_ID, 2400.0, DURATION, watched = false, lastPlayed = "2026-12-03T19:00:00Z"))
+        val olderPending = PendingProgress(FILE_ID, 900.0, DURATION, watched = null, at = Instant.parse("2026-12-03T18:30:00Z"))
+        val newerPending = PendingProgress(FILE_ID, 3100.0, DURATION, watched = null, at = Instant.parse("2026-12-03T19:30:00Z"))
+
+        assertEquals(2400.0, resumeAt(serverLater, olderPending))
+        assertEquals(3100.0, resumeAt(serverLater, newerPending))
+    }
+
     private fun TestScope.world(saved: Progress?, extras: String = "[]", sends: Boolean = true): World {
         val test = TestLibrary(this).also(libraries::add)
         test.routes.on("files/$FILE_ID") { json(file(saved)) }

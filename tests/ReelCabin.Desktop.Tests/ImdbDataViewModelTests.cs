@@ -147,6 +147,10 @@ public sealed class ImdbDataViewModelTests : IDisposable
         Ui.Flush();
 
         var panel = view.GetVisualDescendants().OfType<ImdbDataPanel>().Single();
+        Assert.False(panel.IsEffectivelyVisible); // folded once a key is saved
+        view.FindControl<Button>("KeysHeading")!.Command!.Execute(null);
+        Ui.Flush();
+
         Assert.True(panel.IsEffectivelyVisible);
         Assert.Equal("Download", panel.FindControl<Button>("ImdbDataDownload")!.Content);
         Assert.Equal("Not downloaded", panel.FindControl<TextBlock>("ImdbDataStatus")!.Text);

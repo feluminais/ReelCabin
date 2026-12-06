@@ -58,7 +58,12 @@ internal static class Playback
             {
                 // Only an entry that says watched needs the read: most entries are a player's position.
                 var finishing = entry.Watched == true && !IsWatched(shared, who.Account.Id, id);
-                if (shared.Progress.SaveIfNewer(who.Account.Id, id, entry) && finishing) LogFinished(log, who.Account.Id, file.Title);
+                var stored = shared.Progress.SaveIfNewer(who.Account.Id, id, entry);
+                if (stored)
+                {
+                    shared.Owner.ForViewer(who.Viewer).NotifyProgressChanged();
+                    if (finishing) LogFinished(log, who.Account.Id, file.Title);
+                }
 
                 return Results.NoContent();
             }

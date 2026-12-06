@@ -95,7 +95,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         _applying = true; // showing the saved choices must not save them again
         try
         {
-            ImdbRatings = saved.RatingSource == RatingSource.Imdb;
+            TmdbRatingsFirst = saved.RatingSource == RatingSource.Tmdb;
             TmdbRatingsOn = saved.Ratings.Tmdb;
             ImdbRatingsOn = saved.Ratings.Imdb;
             ContinueWatchingRatings = saved.Ratings.ContinueWatching;
@@ -104,6 +104,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             ShowsRatings = saved.Ratings.Shows;
             TmdbIconOn = saved.Ratings.TmdbIcon;
             ImdbIconOn = saved.Ratings.ImdbIcon;
+            ColoredIconsOn = saved.Ratings.ColoredIcons;
             ShowVoteCounts = saved.Ratings.ShowVoteCounts;
             SelectedGrid = GridOptions.First(o => o.Value == saved.GridRatings);
             FollowOtherPlayers = saved.FollowOtherPlayers;
@@ -129,6 +130,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         {
             _applying = false;
         }
+
+        InitNavigation();
     }
 
     private bool ShowsOwnerParts { get; }
@@ -306,12 +309,12 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// </summary>
     public bool ShowRatingSource => ShowsOwnerParts && _savedKeys.Tmdb && _imdbRatings;
 
-    /// <summary>IMDb's rating is shown first, where a title has one, instead of TMDB's.</summary>
+    /// <summary>TMDB's rating is shown first, where a title has one, instead of IMDb's.</summary>
     [ObservableProperty]
-    public partial bool ImdbRatings { get; set; }
+    public partial bool TmdbRatingsFirst { get; set; }
 
-    partial void OnImdbRatingsChanged(bool value) =>
-        SaveChoice(s => s with { RatingSource = value ? RatingSource.Imdb : RatingSource.Tmdb }, v => ImdbRatings = v, value, !value);
+    partial void OnTmdbRatingsFirstChanged(bool value) =>
+        SaveChoice(s => s with { RatingSource = value ? RatingSource.Tmdb : RatingSource.Imdb }, v => TmdbRatingsFirst = v, value, !value);
 
     // ---- Where ratings come from ----
 
@@ -366,6 +369,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>Scrolls the page to <paramref name="part"/> once it is on screen.</summary>
     public void Reveal(SettingsPart part)
     {
+        if (HasFilterQuery) ClearFilter();
+        ShowsKeys = true;
         PendingReveal = part;
         RevealRequested?.Invoke();
     }
@@ -390,14 +395,16 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public bool ShowImdbIconSwitch => !ShowsOwnerParts || ((_savedKeys.Tmdb, _imdbRatings) is (true, true) ? ImdbRatingsOn : (_savedKeys.Tmdb, _imdbRatings) is not (true, false));
 
+    public bool ShowColoredIconsSwitch => (ShowImdbIconSwitch && ImdbIconOn) || (ShowTmdbIconSwitch && TmdbIconOn);
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowTmdbIconSwitch))]
+    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowTmdbIconSwitch), nameof(ShowColoredIconsSwitch))]
     public partial bool TmdbRatingsOn { get; set; }
 
     partial void OnTmdbRatingsOnChanged(bool value) => SaveRatings(r => r with { Tmdb = value }, v => TmdbRatingsOn = v, value);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowImdbIconSwitch))]
+    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowImdbIconSwitch), nameof(ShowColoredIconsSwitch))]
     public partial bool ImdbRatingsOn { get; set; }
 
     partial void OnImdbRatingsOnChanged(bool value) => SaveRatings(r => r with { Imdb = value }, v => ImdbRatingsOn = v, value);
@@ -423,14 +430,21 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnShowsRatingsChanged(bool value) => SaveRatings(r => r with { Shows = value }, v => ShowsRatings = v, value);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowColoredIconsSwitch))]
     public partial bool TmdbIconOn { get; set; }
 
     partial void OnTmdbIconOnChanged(bool value) => SaveRatings(r => r with { TmdbIcon = value }, v => TmdbIconOn = v, value);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowColoredIconsSwitch))]
     public partial bool ImdbIconOn { get; set; }
 
     partial void OnImdbIconOnChanged(bool value) => SaveRatings(r => r with { ImdbIcon = value }, v => ImdbIconOn = v, value);
+
+    [ObservableProperty]
+    public partial bool ColoredIconsOn { get; set; }
+
+    partial void OnColoredIconsOnChanged(bool value) => SaveRatings(r => r with { ColoredIcons = value }, v => ColoredIconsOn = v, value);
 
     [ObservableProperty]
     public partial bool ShowVoteCounts { get; set; }
@@ -522,6 +536,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         OnPropertyChanged(nameof(ShowRatingOrder));
         OnPropertyChanged(nameof(ShowTmdbIconSwitch));
         OnPropertyChanged(nameof(ShowImdbIconSwitch));
+        OnPropertyChanged(nameof(ShowColoredIconsSwitch));
         OnPropertyChanged(nameof(ShowImdbCredit));
         OnPropertyChanged(nameof(KeyGuideCloseText));
         OnPropertyChanged(nameof(TmdbSourceStatus));
@@ -529,6 +544,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         OnPropertyChanged(nameof(PackSourceStatus));
         OnPropertyChanged(nameof(SourceOrder));
         OnPropertyChanged(nameof(HasSourceOrder));
+        RefreshNavigation();
     }
 
     [RelayCommand]
@@ -618,6 +634,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         {
             _applying = false;
         }
+
+        RefreshNavigation();
     });
 
     public override void Opened()
@@ -805,7 +823,14 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnSelectedThemeChanged(ThemeOption? oldValue, ThemeOption? newValue)
     {
+        foreach (var option in ThemeOptions) option.IsSelected = ReferenceEquals(option, newValue);
         if (newValue is not null) SaveChoice(s => s with { ThemeId = newValue.Id }, v => SelectedTheme = v, newValue, oldValue);
+    }
+
+    [RelayCommand]
+    private void PickTheme(ThemeOption? option)
+    {
+        if (option is not null) SelectedTheme = option;
     }
 
     public IReadOnlyList<PosterSizeOption> PosterSizeOptions { get; } =
@@ -844,7 +869,14 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnSelectedUiSizeChanged(UiSizeOption? oldValue, UiSizeOption? newValue)
     {
+        foreach (var option in UiSizeOptions) option.IsSelected = ReferenceEquals(option, newValue);
         if (newValue is not null) SaveChoice(s => s with { UiSizePercent = newValue.Percent }, v => SelectedUiSize = v, newValue, oldValue);
+    }
+
+    [RelayCommand]
+    private void PickUiSize(UiSizeOption? option)
+    {
+        if (option is not null) SelectedUiSize = option;
     }
 
     partial void OnSelectedPosterSizeChanged(PosterSizeOption? oldValue, PosterSizeOption? newValue)
@@ -949,6 +981,81 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnCheckForUpdatesChanged(bool value) =>
         SaveChoice(s => s with { CheckForUpdates = value }, v => CheckForUpdates = v, value, !value);
 
+    [RelayCommand]
+    private void ResetToDefaults()
+    {
+        var defaults = new AppSettings();
+        if (!Update(s => s with
+        {
+            ThemeId = defaults.ThemeId,
+            UiSizePercent = defaults.UiSizePercent,
+            GrowWithWindow = defaults.GrowWithWindow,
+            PosterSize = defaults.PosterSize,
+            PosterSizePercent = defaults.PosterSizePercent,
+            ScrollLongText = defaults.ScrollLongText,
+            ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts,
+            ShowCastEpisodeCount = defaults.ShowCastEpisodeCount,
+            RatingSource = defaults.RatingSource,
+            GridRatings = defaults.GridRatings,
+            Ratings = defaults.Ratings,
+            LowSpec = defaults.LowSpec,
+            CheckForUpdates = defaults.CheckForUpdates,
+            PlaybackTracks = defaults.PlaybackTracks,
+            FollowOtherPlayers = defaults.FollowOtherPlayers,
+            MpcWebPort = defaults.MpcWebPort,
+            VlcWebPort = defaults.VlcWebPort,
+            VlcWebPassword = defaults.VlcWebPassword,
+            DefaultPlayerId = defaults.DefaultPlayerId,
+            CustomPlayerPath = defaults.CustomPlayerPath,
+        }))
+            return;
+
+        _applying = true;
+        try
+        {
+            SelectedTheme = ThemeOptions[0];
+            SelectedUiSize = UiSizeOptions.First(o => o.Percent == defaults.UiSizePercent);
+            GrowWithWindow = defaults.GrowWithWindow;
+            SelectedPosterSize = PosterSizeOptions.First(o => o.Size == defaults.PosterSize);
+            TileSizePercent = Sizing.UiSizes.EffectivePosterSizePercent(defaults);
+            ScrollLongText = defaults.ScrollLongText;
+            ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts;
+            ShowCastEpisodeCount = defaults.ShowCastEpisodeCount;
+            TmdbRatingsFirst = defaults.RatingSource == RatingSource.Tmdb;
+            TmdbRatingsOn = defaults.Ratings.Tmdb;
+            ImdbRatingsOn = defaults.Ratings.Imdb;
+            ContinueWatchingRatings = defaults.Ratings.ContinueWatching;
+            RecentlyAddedRatings = defaults.Ratings.RecentlyAdded;
+            MovieRatings = defaults.Ratings.Movies;
+            ShowsRatings = defaults.Ratings.Shows;
+            TmdbIconOn = defaults.Ratings.TmdbIcon;
+            ImdbIconOn = defaults.Ratings.ImdbIcon;
+            ColoredIconsOn = defaults.Ratings.ColoredIcons;
+            ShowVoteCounts = defaults.Ratings.ShowVoteCounts;
+            SelectedGrid = GridOptions.First(o => o.Value == defaults.GridRatings);
+            TrackPreferences.Audio = TrackPreferences.AudioOptions[0];
+            TrackPreferences.Subtitles = TrackPreferences.SubtitleOptions[0];
+            SelectedPlayer = null;
+            FollowOtherPlayers = defaults.FollowOtherPlayers;
+            MpcPort = defaults.MpcWebPort.ToString(CultureInfo.InvariantCulture);
+            VlcPort = defaults.VlcWebPort.ToString(CultureInfo.InvariantCulture);
+            VlcPassword = defaults.VlcWebPassword ?? "";
+            FollowStatus = "";
+            LowSpecOn = defaults.LowSpec.On;
+            StillMotion = defaults.LowSpec.StillMotion;
+            DisableSmoothScrolling = defaults.LowSpec.DisableSmoothScrolling;
+            LightPosters = defaults.LowSpec.LightPosters;
+            CheckForUpdates = defaults.CheckForUpdates;
+        }
+        finally
+        {
+            _applying = false;
+        }
+
+        RefreshNavigation();
+        if (Players.Count > 0) _ = LoadPlayersAsync();
+    }
+
     // ---- Saving ----
 
     /// <summary>Why the switch or choice just changed went back to what it was; null once a save works.</summary>
@@ -1037,7 +1144,21 @@ public sealed record FollowChecks(
     public static FollowChecks ThisPc { get; } = new(PlayerWatcher.CheckVlcAsync, PlayerWatcher.CheckMpcAsync);
 }
 
-public sealed record UiSizeOption(int Percent, string Label);
+public sealed partial class UiSizeOption : ObservableObject
+{
+    public UiSizeOption(int percent, string label)
+    {
+        Percent = percent;
+        Label = label;
+    }
+
+    public int Percent { get; }
+
+    public string Label { get; }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+}
 
 public sealed partial class ThemeOption : ObservableObject
 {
@@ -1051,6 +1172,9 @@ public sealed partial class ThemeOption : ObservableObject
 
     [ObservableProperty]
     public partial string Label { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
 
     public static string DefaultLabel(Avalonia.Platform.PlatformThemeVariant? windows) => windows switch
     {

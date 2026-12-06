@@ -8,6 +8,7 @@ import io.github.feluminais.reelcabin.downloads.KeptPlaces
 import io.github.feluminais.reelcabin.net.Api
 import io.github.feluminais.reelcabin.net.ApiErrorCode
 import io.github.feluminais.reelcabin.net.ConnectionState
+import io.github.feluminais.reelcabin.net.FileReply
 import io.github.feluminais.reelcabin.net.ProgressEntry
 import io.github.feluminais.reelcabin.net.WatchedRequest
 import io.github.feluminais.reelcabin.net.apiCall
@@ -110,35 +111,58 @@ public class ProgressOutbox(
         entries[fileId]
     }
 
-    /** Sends what's waiting, one flush at a time. What can't be sent now stays for the next. */
-    public suspend fun flush() {
-        sending.withLock {
-            val batch = synchronized(gate) {
-                readFile()
-                if (unwritten) write()
-                entries.values.toList()
-            }
-            for (entry in batch) {
-                when (val sent = apiCall { put(entry) }) {
-                    is Outcome.Ok -> {
-                        forget(entry)
-                        places.rememberPlace(entry.fileId, entry.positionS, entry.durationS, entry.watched)
-                    }
-                    // Gone from what this viewer can reach, or never sound: asking again can't change the answer.
-                    is Outcome.Err -> if (isFinal(sent.error)) forget(entry) else return@withLock
+    /** Sends what's waiting, one flush at a time. What can't be sent now stays for the next. Returns whether any entry reached the server. */
+    public suspend fun flush(): Boolean = sending.withLock {
+        val batch = synchronized(gate) {
+            readFile()
+            if (unwritten) write()
+            entries.values.toList()
+        }
+        var sentAny = false
+        for (entry in batch) {
+            when (val sent = apiCall { put(entry) }) {
+                is Outcome.Ok -> {
+                    forget(entry)
+                    sentAny = true
+                    syncPlace(entry)
                 }
+                // Gone from what this viewer can reach, or never sound: asking again can't change the answer.
+                is Outcome.Err -> if (isFinal(sent.error)) forget(entry) else return@withLock sentAny
+            }
+        }
+        sentAny
+    }
+
+    /**
+     * Flushes whenever [connection] becomes Connected, and after every change while it is, until the caller ends.
+     * [onFlushed] runs after a flush that sent at least one entry, so the library can reload the server's merged state.
+     */
+    public suspend fun run(connection: StateFlow<ConnectionState>, onFlushed: (suspend () -> Unit)? = null) {
+        coroutineScope {
+            launch {
+                connection.collect {
+                    if (it == ConnectionState.Connected && flush()) onFlushed?.invoke()
+                }
+            }
+            while (true) {
+                changes.receive()
+                if (connection.value == ConnectionState.Connected && flush()) onFlushed?.invoke()
             }
         }
     }
 
-    /** Flushes whenever [connection] becomes Connected, and after every change while it is, until the caller ends. */
-    public suspend fun run(connection: StateFlow<ConnectionState>) {
-        coroutineScope {
-            launch { connection.collect { if (it == ConnectionState.Connected) flush() } }
-            while (true) {
-                changes.receive()
-                if (connection.value == ConnectionState.Connected) flush()
-            }
+    // For a downloaded file, read back the server's winning place: if another device updated the file more recently,
+    // the server kept that newer status and the phone must not overwrite its saved place with the stale entry.
+    private suspend fun syncPlace(entry: PendingProgress) {
+        if (!places.has(entry.fileId)) {
+            places.rememberPlace(entry.fileId, entry.positionS, entry.durationS, entry.watched)
+            return
+        }
+        val saved = (apiCall { api.get<FileReply>("files/${entry.fileId}") } as? Outcome.Ok)?.value?.saved
+        if (saved != null) {
+            places.rememberPlace(entry.fileId, saved.positionS, saved.durationS, saved.watched)
+        } else {
+            places.rememberPlace(entry.fileId, entry.positionS, entry.durationS, entry.watched)
         }
     }
 

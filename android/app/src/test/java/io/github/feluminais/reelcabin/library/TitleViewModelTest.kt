@@ -189,6 +189,42 @@ class TitleViewModelTest {
         assertNull(playTarget(show(season(1, episode(1, 1, fileId = null))), nextFileId = null))
     }
 
+    @Test
+    fun PlayTarget_Offline_PicksOnlyDownloadedEpisodes() {
+        val title = show(
+            season(
+                1,
+                episode(1, 1, fileId = 11),
+                episode(1, 2, fileId = 12).copy(positionS = 300.0),
+                episode(1, 3, fileId = 13),
+            ),
+        )
+
+        assertEquals(PlayTarget(12, "S01E02", 300.0), playTarget(title, nextFileId = 11, downloadedFileIds = setOf(12, 13)))
+        assertNull(playTarget(title, nextFileId = 11, downloadedFileIds = emptySet()))
+    }
+
+    @Test
+    fun WatchedOffline_QueuesInOutboxWithTimestamp_AndResetsFinishedPosition() = runTest(main) {
+        val test = TestLibrary(this).also(libraries::add)
+        val finished = episode(1, 1, fileId = 11).copy(watched = true, positionS = 3500.0, durationS = 3600.0)
+        test.routes.on("titles/7") { json(show(season(1, finished))) }
+            .on("titles/7/next") { json(NextReply(11)) }
+        val at = Instant.parse("2026-12-03T18:30:00Z")
+        val outbox = ProgressOutbox(test.api, folder.root.resolve("offline-watched.json")) { at }
+        val vm = viewModels.add(TitleViewModel(test.library, 7, outbox.pending, outbox))
+        vm.state.first { !it.loading }
+
+        test.server.shutdown()
+        vm.onWatchedChanged(11, watched = false)
+
+        val ep = vm.state.value.episodes.single()
+        assertEquals(false, ep.watched)
+        assertEquals(0.0, ep.positionS)
+        assertEquals(at, outbox.waiting(11)?.at)
+        assertEquals(false, outbox.waiting(11)?.watched)
+    }
+
     private fun show(vararg seasons: SeasonView) = TitleDetailsView(
         titleId = 7,
         kind = TitleKind.Show,

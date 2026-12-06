@@ -430,6 +430,33 @@ public sealed class ProgressEndpointTests
     }
 
     [Fact]
+    public async Task Progress_Put_NotifiesProgressChanged_OnlyWhenEntryIsNewer()
+    {
+        await using var world = await World.StartAsync();
+        var notified = new List<int>();
+        world.Fixture.Owner.ProgressChanged += notified.Add;
+        try
+        {
+            await world.PutProgressAsync(Entry(200, Start));
+            Assert.Equal([world.Sam.Id], notified);
+
+            // Older timestamp from another device loses to Start and raises no spurious change.
+            await world.PutProgressAsync(Entry(50, Start.AddMinutes(-5)), world.Laptop.Token);
+            Assert.Equal([world.Sam.Id], notified);
+            Assert.Equal(200, world.Saved!.PositionS);
+
+            // Newer timestamp wins and notifies listeners.
+            await world.PutProgressAsync(Entry(900, Start.AddMinutes(5)), world.Laptop.Token);
+            Assert.Equal([world.Sam.Id, world.Sam.Id], notified);
+            Assert.Equal(900, world.Saved!.PositionS);
+        }
+        finally
+        {
+            world.Fixture.Owner.ProgressChanged -= notified.Add;
+        }
+    }
+
+    [Fact]
     public async Task Watched_Put_SetsTheFlag_AndClearingKeepsAMidwayPosition()
     {
         await using var world = await World.StartAsync();

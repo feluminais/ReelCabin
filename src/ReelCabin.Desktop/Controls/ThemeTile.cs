@@ -26,12 +26,11 @@ public sealed class ThemeTile : Control
 
     public override void Render(DrawingContext context)
     {
-        var size = Math.Min(Bounds.Width, Bounds.Height);
-        if (size <= 0) return;
+        if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
 
-        // Square corners and bands inside the outline: at list-row size a rounded corner or an outline drawn over the
+        // Square corners and bands inside the outline: at tile size a rounded corner or an outline drawn over the
         // bands would hide the narrow highlight band at the edge.
-        var tile = new Rect(0, 0, size, size);
+        var tile = new Rect(0, 0, Bounds.Width, Bounds.Height);
         var inside = tile.Deflate(1);
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         var theme = Appearance.Resolve(ThemeId);
@@ -51,10 +50,8 @@ public sealed class ThemeTile : Control
             context.DrawRectangle(null, new Pen(edge, 1), tile.Deflate(0.5));
     }
 
-    // Widths of the page, panel, accent and highlight bands, as parts of the tile.
-    private static readonly double[] Bands = [0.34, 0.22, 0.24, 0.2];
-
-    private static readonly string[] HighlightKeys = ["NavIndicatorBrush", "LinkTextBrush"];
+    // Equal thirds for page, accent, and one genuinely distinct contrast colour (text ink or distinct highlight).
+    private static readonly double[] Bands = [1.0 / 3, 1.0 / 3, 1.0 / 3];
 
     // Band edges fall on whole screen pixels, also at 125% or 150%, so no blended sliver shows between two colours.
     private static void Draw(DrawingContext context, Rect area, double scale, ThemeVariant theme, double top, double height)
@@ -70,18 +67,40 @@ public sealed class ThemeTile : Control
         }
     }
 
-    // The highlight is the selected-item marker where it has its own colour (Star Platinum's gold), else the link colour
-    // where that differs from the accent (Purple Haze's light purple), else the text (Hierophant Green's cream).
-    private static IBrush?[] Colours(ThemeVariant theme)
+    internal static IBrush?[] Colours(ThemeVariant theme)
     {
         var accent = Brush("AccentBrush", theme);
-        var highlight = HighlightKeys.Select(key => Brush(key, theme))
-            .FirstOrDefault(b => !SameColour(b, accent)) ?? Brush("SystemControlForegroundBaseHighBrush", theme);
-        return [Brush("PageBrush", theme), Brush("PanelBrush", theme), accent, highlight];
+        var nav = Brush("NavIndicatorBrush", theme);
+        var third = DistinctHue(nav, accent) ? nav : Brush("SystemControlForegroundBaseHighBrush", theme);
+        return [Brush("PageBrush", theme), accent, third];
     }
 
-    private static bool SameColour(IBrush? a, IBrush? b) =>
-        a is ISolidColorBrush x && b is ISolidColorBrush y ? x.Color == y.Color : ReferenceEquals(a, b);
+    private static bool DistinctHue(IBrush? a, IBrush? b)
+    {
+        if (a is not ISolidColorBrush x || b is not ISolidColorBrush y) return false;
+        if (!TryHue(x.Color, out var hueA) || !TryHue(y.Color, out var hueB)) return false;
+
+        var diff = Math.Abs(hueA - hueB);
+        if (diff > 180) diff = 360 - diff;
+        return diff >= 35;
+    }
+
+    private static bool TryHue(Color c, out double hue)
+    {
+        double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0;
+        var max = Math.Max(r, Math.Max(g, b));
+        var min = Math.Min(r, Math.Min(g, b));
+        var chroma = max - min;
+        if (chroma < 0.15)
+        {
+            hue = 0;
+            return false;
+        }
+
+        var sector = max == r ? (g - b) / chroma : max == g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
+        hue = ((sector * 60) % 360 + 360) % 360;
+        return true;
+    }
 
     private static double Snap(double value, double scale) => Math.Round(value * scale) / scale;
 

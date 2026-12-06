@@ -5,435 +5,871 @@
              xmlns:views="using:ReelCabin.Desktop.Views"
              xmlns:desktop="using:ReelCabin.Desktop"
              xmlns:controls="using:ReelCabin.Desktop.Controls"
+             x:Name="Root"
              x:Class="ReelCabin.Desktop.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
+    <UserControl.Styles>
+        <!-- Borderless inline search: magnifier and bare text sitting directly on the column hairline. -->
+        <Style Selector="Border.bareFind">
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.bareFind:focus-within">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Border.bareFind:pointerover Path.findIcon, Border.bareFind:focus-within Path.findIcon">
+            <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="Button.clearFind">
+            <Setter Property="MinWidth" Value="24" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="2" />
+        </Style>
+        <Style Selector="Path.sectionIcon">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+        </Style>
+        <Style Selector="Button.headingLink:pointerover Path.sectionIcon">
+            <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+
+        <!-- Unified 3-step type scale in Settings: rowTitle (17), subLabel (14 SemiBold), hint (13 Muted). -->
+        <Style Selector=":is(TextBlock).subLabel">
+            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector=":is(TextBlock).hint">
+            <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+
+        <!-- Inline morphing right-edge scroll rail: silent horizontal lines at rest that rotate/morph inline into labels on hover. -->
+        <Style Selector="Border.outlineHost">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="14,10,4,10" />
+        </Style>
+        <Style Selector="Button.outlineItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="0,2" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="HorizontalContentAlignment" Value="Right" />
+        </Style>
+        <Style Selector="Border.outlineHost.expanded Button.outlineItem">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="6,2" />
+        </Style>
+        <Style Selector="Button.outlineItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.outlineHost.expanded Button.outlineItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        </Style>
+        <Style Selector="Button.outlineItem:pressed">
+            <Setter Property="RenderTransform" Value="none" />
+        </Style>
+        <Style Selector="Border.outlineLine">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="2" />
+            <Setter Property="CornerRadius" Value="1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource ButtonBorderBrush}" />
+            <Setter Property="Opacity" Value="0.65" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Width" Duration="0:0:0.22" Easing="CubicEaseOut" />
+                    <DoubleTransition Property="Height" Duration="0:0:0.22" Easing="CubicEaseOut" />
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18" />
+                    <BrushTransition Property="Background" Duration="0:0:0.18" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.outlineLine.active">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="2.5" />
+            <Setter Property="CornerRadius" Value="1.25" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Border.outlineHost.expanded Border.outlineLine">
+            <Setter Property="Width" Value="2" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="CornerRadius" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+        <Style Selector="Border.outlineHost.expanded Border.outlineLine.active">
+            <Setter Property="Width" Value="2" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="CornerRadius" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Border.outlineLabelClip">
+            <Setter Property="Width" Value="0" />
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Width" Duration="0:0:0.22" Easing="CubicEaseOut" />
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.outlineHost.expanded Border.outlineLabelClip">
+            <Setter Property="Width" Value="168" />
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+        <Style Selector="TextBlock.outlineLabel">
+            <Setter Property="Padding" Value="10,0,6,0" />
+            <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="RenderTransform" Value="translateX(12px)" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.outlineHost.expanded TextBlock.outlineLabel">
+            <Setter Property="RenderTransform" Value="none" />
+        </Style>
+        <Style Selector="TextBlock.outlineLabel.active">
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Border.outlineHost.expanded Button.outlineItem:pointerover TextBlock.outlineLabel">
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+
+        <!-- Compact segmented selector (UI size and Movie/Show preview switch). -->
+        <Style Selector="Border.segmentRail">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Button.segment">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="Button.segment /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="Button.segment:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+        <Style Selector="Button.segment.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+        <Style Selector="Button.segment:pressed">
+            <Setter Property="RenderTransform" Value="none" />
+        </Style>
+        <!-- Horizontal theme swatch strip: quiet outline at rest, calm accent outline + SelectedNavBrush when chosen. -->
+        <Style Selector="Button.themePick">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+            <Setter Property="Padding" Value="8,7" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+        <Style Selector="Button.themePick /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+        <Style Selector="Button.themePick:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+        </Style>
+        <Style Selector="Button.themePick.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Button.themePick:pressed">
+            <Setter Property="RenderTransform" Value="none" />
+        </Style>
+    </UserControl.Styles>
+
     <DockPanel>
-    <!-- Above the scrolling page, so it shows whichever switch went back. -->
-    <TextBlock x:Name="SaveProblemText" DockPanel.Dock="Top" Margin="0,0,0,12" TextWrapping="Wrap"
-               Text="{Binding SaveProblem}" IsVisible="{Binding HasSaveProblem}"
-               Foreground="{DynamicResource ErrorTextBrush}" />
-    <ScrollViewer Classes="page">
-        <!-- One column, as wide as a page of text at most. The settings keep the width they need; the list of edited ratings fills it. -->
-        <Grid Margin="0,0,0,16">
+        <!-- Above the scrolling page, so it shows whichever switch went back. -->
+        <SelectableTextBlock x:Name="SaveProblemText" IsTabStop="False" DockPanel.Dock="Top" Margin="0,0,0,12" TextWrapping="Wrap"
+                             Text="{Binding SaveProblem}" IsVisible="{Binding HasSaveProblem}"
+                             Foreground="{DynamicResource ErrorTextBrush}" />
+
+        <!-- Pinned heading + bare inline filter and optional reset link, aligned to the settings column width. -->
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MaxWidth="{DynamicResource ReadingWidth}" />
+                <ColumnDefinition Width="*" MaxWidth="720" />
             </Grid.ColumnDefinitions>
-            <StackPanel Spacing="20">
-            <TextBlock Classes="pageTitle" Text="{Binding Title}" />
-
-            <!-- Parts with a rule between them, as on Sharing. A part that can hide takes its rule with it. -->
-            <StackPanel Spacing="20" HorizontalAlignment="Left">
-                <StackPanel Spacing="10">
-                    <TextBlock Classes="rowTitle" Text="{Binding DisplayTitle}" />
-                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="8">
-                        <TextBlock Text="UI size" VerticalAlignment="Center" />
-                        <ComboBox Grid.Column="1" MinWidth="140" ItemsSource="{Binding UiSizeOptions}"
-                                  SelectedItem="{Binding SelectedUiSize}" AutomationProperties.Name="UI size">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="vm:UiSizeOption">
-                                    <TextBlock Text="{Binding Label}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <TextBlock Grid.Row="1" Text="Theme" VerticalAlignment="Center" />
-                        <ComboBox Grid.Row="1" Grid.Column="1" MinWidth="140" ItemsSource="{Binding ThemeOptions}"
-                                  SelectedItem="{Binding SelectedTheme}" AutomationProperties.Name="Theme">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ThemeOption">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <controls:ThemeTile ThemeId="{Binding Id}" VerticalAlignment="Center"
-                                                            Width="{DynamicResource EmptyTitleFontSize}" Height="{DynamicResource EmptyTitleFontSize}" />
-                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </Grid>
-                    <StackPanel Spacing="10">
-                        <Button x:Name="TileSizeToggle" Classes="headingLink" HorizontalAlignment="Left"
-                                Command="{Binding ToggleTileSizeCommand}" AutomationProperties.Name="Tile size">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBlock Text="Tile size" VerticalAlignment="Center" />
-                                <TextBlock Classes="muted" Text="{Binding TileSizeLabel}" VerticalAlignment="Center" />
-                                <Viewbox Classes="headingChevron" Height="{DynamicResource BodyFontSize}">
-                                    <Path Classes="headingChevron" Classes.open="{Binding ShowsTileSize}" RenderTransformOrigin="50%,50%" />
-                                </Viewbox>
-                            </StackPanel>
-                        </Button>
-                        <StackPanel x:Name="TileSizePanel" Spacing="12" IsVisible="{Binding ShowsTileSize}">
-                            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                                <Slider x:Name="TileSizeSlider" Width="220" Minimum="75" Maximum="135"
-                                        TickFrequency="5" IsSnapToTickEnabled="True"
-                                        Value="{Binding TileSizePercent}"
-                                        VerticalAlignment="Center" AutomationProperties.Name="Tile size" />
-                                <TextBlock Text="{Binding TileSizeLabel}" MinWidth="40" VerticalAlignment="Center" />
-                                <Button x:Name="TileSizeResetButton" Classes="plain" Content="Reset"
-                                        Command="{Binding ResetTileSizeCommand}" IsEnabled="{Binding CanResetTileSize}"
-                                        VerticalAlignment="Center" />
-                            </StackPanel>
-                            <StackPanel x:Name="TileSizePreview" Orientation="Horizontal" Spacing="{DynamicResource PosterGap}"
-                                        HorizontalAlignment="Left" IsHitTestVisible="False">
-                                <StackPanel Width="{DynamicResource PosterWidth}" Spacing="6" VerticalAlignment="Top">
-                                    <Border Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}"
-                                            CornerRadius="8" Background="{DynamicResource PosterPlaceholderBrush}"
-                                            BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1">
-                                        <Viewbox Width="44" Height="44" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.35">
-                                            <Canvas Width="160" Height="136">
-                                                <Path Data="{StaticResource AppMarkRoof}" Stroke="{DynamicResource MutedTextBrush}"
-                                                      StrokeThickness="10" StrokeLineCap="Round" StrokeJoin="Round" />
-                                                <Path Data="{StaticResource AppMarkReel}" Fill="{DynamicResource MutedTextBrush}" />
-                                            </Canvas>
-                                        </Viewbox>
-                                    </Border>
-                                    <TextBlock Text="Sample title" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Classes="muted" Text="2024" FontSize="{DynamicResource SmallFontSize}" />
-                                </StackPanel>
-                                <Border Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}"
-                                        CornerRadius="8" Background="{DynamicResource PosterPlaceholderBrush}" Opacity="0.3"
-                                        VerticalAlignment="Top" />
-                            </StackPanel>
-                        </StackPanel>
-                    </StackPanel>
-                    <CheckBox Content="{Binding GrowLabel}" IsChecked="{Binding GrowWithWindow}" />
-                    <ToggleSwitch x:Name="ScrollTextSwitch" IsChecked="{Binding ScrollLongText}" OnContent="{Binding ScrollLabel}"
-                                  OffContent="{Binding ScrollLabel}" AutomationProperties.Name="{Binding ScrollLabel}"
-                                  IsEnabled="{Binding CanScrollLongText}" />
-                    <ToggleSwitch x:Name="SeriesEpisodeCountsSwitch" IsChecked="{Binding ShowSeriesEpisodeCounts}"
-                                  OnContent="{Binding ShowSeriesEpisodeCountsLabel}" OffContent="{Binding ShowSeriesEpisodeCountsLabel}"
-                                  AutomationProperties.Name="{Binding ShowSeriesEpisodeCountsLabel}" />
-                </StackPanel>
-
-                <Border Classes="rule" />
-
-                <StackPanel Spacing="10">
-                    <TextBlock Classes="rowTitle" Text="{Binding AntiSpoilerTitle}" />
-                    <ToggleSwitch x:Name="CastEpisodeCountSwitch" IsChecked="{Binding ShowCastEpisodeCount}"
-                                  OnContent="{Binding ShowCastEpisodeCountLabel}"
-                                  OffContent="{Binding ShowCastEpisodeCountLabel}"
-                                  AutomationProperties.Name="{Binding ShowCastEpisodeCountLabel}" />
-                </StackPanel>
-
-                <Border Classes="rule" />
-
-                <StackPanel Spacing="10" IsVisible="{Binding ShowAccount}">
-                    <TextBlock Classes="rowTitle" Text="Account" />
-                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="4">
-                        <TextBlock Classes="muted" Text="Server" />
-                        <TextBlock Grid.Column="1" Text="{Binding Account.ServerName}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Row="1" Classes="muted" Text="Signed in as" />
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Account.AccountName}" TextTrimming="CharacterEllipsis" />
-                    </Grid>
-                    <TextBlock Classes="muted" Text="{Binding Account.PendingNameNote}" TextWrapping="Wrap"
-                               IsVisible="{Binding Account.HasPendingName}" />
-
-                    <StackPanel Spacing="8" IsVisible="{Binding Account.IsChangingName}">
-                        <StackPanel.KeyBindings>
-                            <KeyBinding Gesture="Enter" Command="{Binding Account.SaveNameCommand}" />
-                            <KeyBinding Gesture="Escape" Command="{Binding Account.CancelChangeNameCommand}" />
-                        </StackPanel.KeyBindings>
-                        <TextBox x:Name="AccountNameBox" Text="{Binding Account.NewName}" MaxLength="64"
-                                 IsReadOnly="{Binding Account.IsBusy}" PlaceholderText="Name" AutomationProperties.Name="Account name" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Classes="accent" Content="Save name" Command="{Binding Account.SaveNameCommand}" />
-                            <Button Classes="plain" Content="Cancel" Command="{Binding Account.CancelChangeNameCommand}" />
-                        </StackPanel>
-                    </StackPanel>
-                    <TextBlock Text="{Binding Account.NameMessage}" TextWrapping="Wrap" IsVisible="{Binding Account.HasNameMessage}" />
-
-                    <StackPanel Spacing="8" IsVisible="{Binding Account.IsChangingPassword}">
-                        <StackPanel.KeyBindings>
-                            <KeyBinding Gesture="Enter" Command="{Binding Account.SavePasswordCommand}" />
-                            <KeyBinding Gesture="Escape" Command="{Binding Account.CancelChangePasswordCommand}" />
-                        </StackPanel.KeyBindings>
-                        <TextBox x:Name="CurrentPasswordBox" Text="{Binding Account.CurrentPassword}" PasswordChar="&#x2022;" IsUndoEnabled="False"
-                                 IsReadOnly="{Binding Account.IsBusy}" PlaceholderText="Current password" AutomationProperties.Name="Current password" />
-                        <TextBox Text="{Binding Account.NewPassword}" PasswordChar="&#x2022;" IsUndoEnabled="False"
-                                 IsReadOnly="{Binding Account.IsBusy}" PlaceholderText="New password" AutomationProperties.Name="New password" />
-                        <TextBox Text="{Binding Account.RepeatPassword}" PasswordChar="&#x2022;" IsUndoEnabled="False"
-                                 IsReadOnly="{Binding Account.IsBusy}" PlaceholderText="New password again" AutomationProperties.Name="New password again" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Classes="accent" Content="Save password" Command="{Binding Account.SavePasswordCommand}" />
-                            <Button Classes="plain" Content="Cancel" Command="{Binding Account.CancelChangePasswordCommand}" />
-                        </StackPanel>
-                    </StackPanel>
-                    <TextBlock Text="{Binding Account.PasswordMessage}" TextWrapping="Wrap" IsVisible="{Binding Account.HasPasswordMessage}" />
-
-                    <WrapPanel>
-                        <Button x:Name="ChangeNameButton" Content="Change name" Margin="0,0,8,8" Command="{Binding Account.BeginChangeNameCommand}"
-                                IsVisible="{Binding !Account.IsChangingName}" />
-                        <Button x:Name="ChangePasswordButton" Content="Change password" Margin="0,0,8,8" Command="{Binding Account.BeginChangePasswordCommand}"
-                                IsVisible="{Binding !Account.IsChangingPassword}" />
-                        <Button Classes="plain" Content="Sign out" Margin="0,0,8,8" Command="{Binding Account.SignOutCommand}" />
-                        <Button Classes="plain" Content="Use this PC's library" Margin="0,0,8,8" Command="{Binding Account.UseThisPcCommand}" />
-                    </WrapPanel>
-                    <TextBlock Text="{Binding Account.LeaveMessage}" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}"
-                               IsVisible="{Binding Account.HasLeaveMessage}" />
-                </StackPanel>
-
-                <Border Classes="rule" IsVisible="{Binding ShowAccount}" />
-
-                <StackPanel x:Name="OmdbKeyPart" Spacing="10" IsVisible="{Binding ShowOmdbKey}">
-                    <TextBlock Classes="rowTitle" Text="OMDb key" />
-                    <TextBlock Classes="muted" TextWrapping="Wrap"
-                               Text="Adds IMDb ratings. Without a TMDB key, titles, posters and episodes come from OMDb." />
-                    <TextBox x:Name="OmdbKeyBox" Text="{Binding OmdbKey}" PasswordChar="&#x2022;"
-                             PlaceholderText="Paste your OMDb key" AutomationProperties.Name="OMDb key">
-                        <TextBox.InnerRightContent>
-                            <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveOmdbKeyCommand}" />
-                        </TextBox.InnerRightContent>
-                    </TextBox>
-                    <StackPanel Orientation="Horizontal" Spacing="16">
-                        <Button Classes="textLink" Command="{Binding OpenOmdbHelpCommand}">
-                            <TextBlock Text="{Binding OmdbHelpLinkText}" />
-                        </Button>
-                        <TextBlock Classes="muted" Text="{Binding OmdbKeyStatus}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel x:Name="TmdbKeyPart" Spacing="10" IsVisible="{Binding ShowTmdbKey}">
-                    <TextBlock Classes="rowTitle" Text="TMDB key" />
-                    <TextBlock Classes="muted" TextWrapping="Wrap"
-                               Text="Finds titles, posters, episodes and TMDB ratings." />
-                    <TextBox x:Name="KeyBox" Text="{Binding TmdbKey}" PasswordChar="{Binding KeyMask}"
-                             PlaceholderText="Paste your key">
-                        <TextBox.InnerRightContent>
-                            <StackPanel Orientation="Horizontal">
-                                <ToggleButton Classes="inField" Content="{Binding ShowKeyText}" IsChecked="{Binding ShowKey}" />
-                                <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveKeyCommand}" />
-                            </StackPanel>
-                        </TextBox.InnerRightContent>
-                    </TextBox>
-                    <StackPanel Orientation="Horizontal" Spacing="16">
-                        <Button Classes="textLink" Command="{Binding OpenHelpLinkCommand}">
-                            <TextBlock Text="{Binding HelpLinkText}" />
-                        </Button>
-                        <Button x:Name="SetupGuideLink" Classes="textLink" Command="{Binding OpenKeyGuideCommand}"
-                                IsVisible="{Binding CanOpenKeyGuide}">
-                            <TextBlock Text="Key guide" />
-                        </Button>
-                        <TextBlock Classes="muted" Text="{Binding KeyStatus}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </StackPanel>
-
-                <views:ImdbDataPanel x:Name="ImdbDataPanel" DataContext="{Binding ImdbData}" IsVisible="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ShowImdbData}" />
-
-                <Border Classes="rule">
-                    <Border.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                            <Binding Path="ShowTmdbKey" />
-                            <Binding Path="ShowOmdbKey" />
-                        </MultiBinding>
-                    </Border.IsVisible>
-                </Border>
-
-                <StackPanel Spacing="10">
-                    <TextBlock Classes="rowTitle" Text="Rating sources" />
-                    <!-- Each source and whether this PC has it set up. -->
-                    <Grid x:Name="SourceList" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="4"
-                          IsVisible="{Binding ShowSourceList}">
-                        <TextBlock Text="OMDb API" />
-                        <TextBlock Grid.Column="1" Classes="muted" Text="{Binding OmdbSourceStatus}" />
-                        <TextBlock Grid.Row="1" Text="TMDB API" />
-                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="muted" Text="{Binding TmdbSourceStatus}" />
-                        <TextBlock Grid.Row="2" Text="IMDb pack" />
-                        <TextBlock Grid.Row="2" Grid.Column="1" Classes="muted" Text="{Binding PackSourceStatus}" />
-                    </Grid>
-                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SourceOrder}" IsVisible="{Binding HasSourceOrder}" />
-                    <StackPanel Spacing="10" IsVisible="{Binding ShowRatingSource}">
-                        <ToggleSwitch x:Name="ImdbRatingsOnSwitch" IsChecked="{Binding ImdbRatingsOn}" OnContent="IMDb ratings"
-                                      OffContent="IMDb ratings" AutomationProperties.Name="IMDb ratings" />
-                        <ToggleSwitch x:Name="TmdbRatingsSwitch" IsChecked="{Binding TmdbRatingsOn}" OnContent="TMDB ratings"
-                                      OffContent="TMDB ratings" AutomationProperties.Name="TMDB ratings" />
-                        <ToggleSwitch x:Name="ImdbRatingsSwitch" IsChecked="{Binding ImdbRatings}" OnContent="Show IMDb ratings first"
-                                      OffContent="Show IMDb ratings first" AutomationProperties.Name="Show IMDb ratings first"
-                                      IsVisible="{Binding ShowRatingOrder}" />
-                    </StackPanel>
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-                        <TextBlock Text="Episode graph ratings" VerticalAlignment="Center" />
-                        <ComboBox x:Name="GridSourceBox" Grid.Column="1" MinWidth="140" ItemsSource="{Binding GridOptions}"
-                                  SelectedItem="{Binding SelectedGrid}" AutomationProperties.Name="Episode graph ratings">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="vm:GridOption">
-                                    <TextBlock Text="{Binding Label}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </Grid>
-                    <ToggleSwitch x:Name="ImdbIconSwitch" IsChecked="{Binding ImdbIconOn}" OnContent="IMDb icon"
-                                  OffContent="IMDb icon" AutomationProperties.Name="IMDb icon"
-                                  IsVisible="{Binding ShowImdbIconSwitch}" />
-                    <ToggleSwitch x:Name="TmdbIconSwitch" IsChecked="{Binding TmdbIconOn}" OnContent="TMDB icon"
-                                  OffContent="TMDB icon" AutomationProperties.Name="TMDB icon"
-                                  IsVisible="{Binding ShowTmdbIconSwitch}" />
-                    <ToggleSwitch x:Name="VoteCountsSwitch" IsChecked="{Binding ShowVoteCounts}" OnContent="Show vote counts"
-                                  OffContent="Show vote counts" AutomationProperties.Name="Show vote counts" />
-                    <TextBlock Classes="muted" Text="{Binding RatingPlacesTitle}" />
-                    <ToggleSwitch x:Name="ContinueWatchingRatingsSwitch" IsChecked="{Binding ContinueWatchingRatings}" OnContent="Continue watching"
-                                  OffContent="Continue watching" AutomationProperties.Name="Continue watching" />
-                    <ToggleSwitch x:Name="RecentlyAddedRatingsSwitch" IsChecked="{Binding RecentlyAddedRatings}" OnContent="Recently added"
-                                  OffContent="Recently added" AutomationProperties.Name="Recently added" />
-                    <ToggleSwitch x:Name="MovieRatingsSwitch" IsChecked="{Binding MovieRatings}" OnContent="Movies"
-                                  OffContent="Movies" AutomationProperties.Name="Movies" />
-                    <ToggleSwitch x:Name="ShowsRatingsSwitch" IsChecked="{Binding ShowsRatings}" OnContent="Shows"
-                                  OffContent="Shows" AutomationProperties.Name="Shows" />
-                </StackPanel>
-            </StackPanel>
-
-            <!-- Fills the column, unlike the parts around it; its list scrolls inside a fixed height. -->
-            <StackPanel Spacing="12" IsVisible="{Binding HasEditedRatings}">
-                <Button x:Name="EditedRatingsHeading" Classes="headingLink" HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Left" Command="{Binding ToggleEditedRatingsCommand}"
-                        AutomationProperties.Name="Edited ratings">
-                    <StackPanel Orientation="Horizontal" Spacing="2">
-                        <TextBlock Classes="rowTitle" Text="Edited ratings" VerticalAlignment="Center" />
-                        <Viewbox Classes="headingChevron">
-                            <Path Classes="headingChevron" Classes.open="{Binding ShowsEditedRatings}" RenderTransformOrigin="50%,50%" />
-                        </Viewbox>
-                    </StackPanel>
-                </Button>
-                <ScrollViewer x:Name="EditedRatingsScroller" MaxHeight="360" IsVisible="{Binding ShowsEditedRatings}"
-                              HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                    <views:EditedRatingsView DataContext="{Binding EditedRatings}" Margin="0,0,16,0" />
-                </ScrollViewer>
-            </StackPanel>
-
-            <StackPanel Spacing="20" HorizontalAlignment="Left">
-                <Border Classes="rule" />
-
-                <StackPanel Spacing="10">
-                    <TextBlock Classes="rowTitle" Text="Player" />
-                    <ComboBox ItemsSource="{Binding Players}" SelectedItem="{Binding SelectedPlayer}"
-                              HorizontalAlignment="Stretch" PlaceholderText="Choose a player">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="players:PlayerInfo">
-                                <Grid ColumnDefinitions="Auto,Auto,*">
-                                    <Image Classes="playerIcon" Source="{Binding ExePath, Converter={x:Static desktop:PlayerIcons.FromPath}}" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="2" Classes="muted" Margin="16,0,0,0" VerticalAlignment="Center"
-                                               HorizontalAlignment="Right" TextTrimming="LeadingCharacterEllipsis"
-                                               Text="{Binding Converter={x:Static vm:SettingsViewModel.PlayerPlace}}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                        <ComboBox.SelectionBoxItemTemplate>
-                            <DataTemplate x:DataType="players:PlayerInfo">
-                                <StackPanel Orientation="Horizontal">
-                                    <Image Classes="playerIcon" Source="{Binding ExePath, Converter={x:Static desktop:PlayerIcons.FromPath}}" />
-                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ComboBox.SelectionBoxItemTemplate>
-                    </ComboBox>
-                    <TextBlock Text="{Binding InUse}" TextWrapping="Wrap"
-                               IsVisible="{Binding InUse, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <SelectableTextBlock Classes="muted" Text="{Binding InUseDetail}" TextTrimming="CharacterEllipsis"
-                                         IsVisible="{Binding InUseDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <Button Classes="textLink" Command="{Binding BrowsePlayerCommand}" HorizontalAlignment="Left">
-                        <TextBlock Text="{Binding BrowseLabel}" />
-                    </Button>
-                </StackPanel>
-
-                <StackPanel Spacing="10">
-                    <TextBlock Classes="rowTitle" Text="Playback defaults" />
-                    <TextBlock Classes="muted" Text="For MPC-HC, MPC-BE, mpv, mpv.net and VLC." TextWrapping="Wrap" />
-                    <views:TrackPreferencesView DataContext="{Binding TrackPreferences}" />
-                </StackPanel>
-
-                <StackPanel Spacing="10" IsVisible="{Binding ShowOtherPlayers}">
-                    <TextBlock Classes="rowTitle" Text="{Binding FollowTitle}" />
-                    <CheckBox Content="{Binding FollowLabel}" IsChecked="{Binding FollowOtherPlayers}" />
-                    <DockPanel Margin="0,6,0,0">
-                        <Image Classes="playerIcon" DockPanel.Dock="Left" VerticalAlignment="Top"
-                               Source="{Binding MpvIconPath, Converter={x:Static desktop:PlayerIcons.FromPathOr}, ConverterParameter={StaticResource PlayerIconMpv}}" />
-                        <StackPanel Spacing="10">
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding MpvHint}" />
-                            <SelectableTextBlock Text="{Binding MpvLine}" FontFamily="Consolas" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel Margin="0,6,0,0">
-                        <Image Classes="playerIcon" DockPanel.Dock="Left" VerticalAlignment="Top"
-                               Source="{Binding MpcIconPath, Converter={x:Static desktop:PlayerIcons.FromPathOr}, ConverterParameter={StaticResource PlayerIconMpc}}" />
-                        <StackPanel Spacing="10">
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding MpcHint}" />
-                            <TextBox Width="180" HorizontalAlignment="Left" Text="{Binding MpcPort}"
-                                     PlaceholderText="MPC port" AutomationProperties.Name="MPC-HC port">
-                                <TextBox.InnerRightContent>
-                                    <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveMpcCommand}" />
-                                </TextBox.InnerRightContent>
-                            </TextBox>
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel Margin="0,6,0,0">
-                        <Image Classes="playerIcon" DockPanel.Dock="Left" VerticalAlignment="Top"
-                               Source="{Binding VlcIconPath, Converter={x:Static desktop:PlayerIcons.FromPathOr}, ConverterParameter={StaticResource PlayerIconVlc}}" />
-                        <StackPanel Spacing="10">
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding VlcHint}" />
+            <StackPanel Spacing="10">
+                <SelectableTextBlock IsTabStop="False" Classes="pageTitle" Text="{Binding Title}" />
+                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                    <DockPanel>
+                        <Button x:Name="ResetDefaultsButton" DockPanel.Dock="Right" Classes="plain"
+                                FontSize="{DynamicResource MetaFontSize}"
+                                Content="Reset to default" Command="{Binding ResetToDefaultsCommand}"
+                                IsVisible="{Binding CanResetToDefaults}" VerticalAlignment="Center" Margin="8,0,0,2" />
+                        <Border Classes="bareFind" Margin="0,0,8,-1">
                             <DockPanel>
-                                <TextBox DockPanel.Dock="Left" Width="180" Margin="0,0,8,0" Text="{Binding VlcPort}"
-                                         PlaceholderText="VLC port" AutomationProperties.Name="VLC port" />
-                                <TextBox Text="{Binding VlcPassword}" PasswordChar="&#x2022;"
-                                         PlaceholderText="VLC password" AutomationProperties.Name="VLC password">
-                                    <TextBox.InnerRightContent>
-                                        <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveVlcCommand}" />
-                                    </TextBox.InnerRightContent>
-                                </TextBox>
+                                <Path DockPanel.Dock="Left" Classes="icon findIcon" Data="{StaticResource IconSearch}"
+                                      Margin="0,0,4,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                                <Button x:Name="ClearFilterButton" DockPanel.Dock="Right" Classes="icon clearFind"
+                                        IsVisible="{Binding HasFilterQuery}" Command="{Binding ClearFilterCommand}"
+                                        ToolTip.Tip="Clear search" AutomationProperties.Name="Clear search">
+                                    <Path Classes="icon" Data="{StaticResource IconClose}" />
+                                </Button>
+                                <TextBox x:Name="FilterBox" Classes="bare" Text="{Binding FilterQuery}"
+                                         PlaceholderText="Search settings" AutomationProperties.Name="Search settings"
+                                         VerticalAlignment="Center" />
                             </DockPanel>
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding FollowStatus}"
-                               IsVisible="{Binding FollowStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                </StackPanel>
-
-                <Border Classes="rule" />
-
-                <StackPanel Spacing="10">
-                    <TextBlock Classes="rowTitle" Text="{Binding PerformanceTitle}" />
-                    <ToggleSwitch x:Name="LowSpecSwitch" IsChecked="{Binding LowSpecOn}" OnContent="{Binding LowSpecLabel}"
-                                  OffContent="{Binding LowSpecLabel}" AutomationProperties.Name="{Binding LowSpecLabel}" />
-                    <StackPanel Spacing="10" Margin="24,0,0,0" IsVisible="{Binding LowSpecOn}">
-                        <CheckBox Content="{Binding StillMotionLabel}" IsChecked="{Binding StillMotion}" />
-                        <CheckBox Content="{Binding DisableSmoothScrollingLabel}" IsChecked="{Binding DisableSmoothScrolling}" />
-                        <CheckBox Content="{Binding LightPostersLabel}" IsChecked="{Binding LightPosters}" />
-                    </StackPanel>
-                </StackPanel>
-
-                <Border Classes="rule" />
-
-                <StackPanel Spacing="10" IsVisible="{Binding CanConnectToServer}">
-                    <TextBlock Classes="rowTitle" Text="Join a shared library" />
-                    <TextBlock Classes="muted" TextWrapping="Wrap"
-                               Text="Watch a library someone shares with you. You need their invite or code." />
-                    <Button Content="Connect" Command="{Binding ConnectToServerCommand}" />
-                    <TextBlock Text="{Binding ConnectMessage}" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}"
-                               IsVisible="{Binding HasConnectMessage}" />
-                </StackPanel>
-
-                <Border Classes="rule" IsVisible="{Binding CanConnectToServer}" />
-
-                <StackPanel Spacing="10">
-                    <TextBlock Classes="rowTitle" Text="About" />
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="{Binding AppName}" FontWeight="SemiBold" />
-                        <SelectableTextBlock Classes="muted" Text="{Binding Version}" />
-                    </StackPanel>
-                    <StackPanel Spacing="2">
-                        <ToggleSwitch x:Name="UpdateSwitch" IsChecked="{Binding CheckForUpdates}" OnContent="Check for new versions"
-                                      OffContent="Check for new versions" AutomationProperties.Name="Check for new versions" />
-                        <TextBlock Classes="muted" TextWrapping="Wrap"
-                                   Text="Asks GitHub for the latest release once a day. You download and install it yourself." />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Border Classes="tag" Padding="10,4" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding TmdbMark}" FontWeight="Bold" />
                         </Border>
-                        <TextBlock Text="{Binding TmdbAttribution}" TextWrapping="Wrap" MaxWidth="480"
-                                   VerticalAlignment="Center" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding ImdbCredit}" IsVisible="{Binding ShowImdbCredit}" Classes="muted" />
-                </StackPanel>
-            </StackPanel>
+                    </DockPanel>
+                </Border>
             </StackPanel>
         </Grid>
-    </ScrollViewer>
+
+        <Panel>
+            <ScrollViewer x:Name="SettingsScroller" Classes="page">
+                <!-- User-flow order: Display -> Playback -> Rating sources -> API keys -> Edited ratings -> Title cards -> Anti-spoiler -> Performance -> Account/Connect -> About. -->
+                <Grid Margin="0,0,44,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MaxWidth="720" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel x:Name="SectionsPanel" Spacing="20">
+                        <StackPanel x:Name="NoMatchesPanel" Spacing="8" IsVisible="{Binding ShowNoMatches}">
+                            <SelectableTextBlock IsTabStop="False" Classes="muted" Text="No matching settings." />
+                            <Button Classes="plain" HorizontalAlignment="Left" Content="Clear search" Command="{Binding ClearFilterCommand}" />
+                        </StackPanel>
+
+                        <!-- 1. Display: Theme first, then UI size + Grow grouped directly below it. -->
+                        <StackPanel x:Name="DisplaySection" Spacing="14" IsVisible="{Binding ShowDisplaySection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsDisplay}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="{Binding DisplayTitle}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Spacing="18">
+                                <StackPanel Spacing="6">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                            <Button x:Name="ThemePrevButton" Classes="icon clearFind" IsVisible="False"
+                                                    ToolTip.Tip="Previous themes" AutomationProperties.Name="Previous themes">
+                                                <Path Classes="icon" Data="M12 5.5 L7.5 10 L12 14.5" />
+                                            </Button>
+                                            <Button x:Name="ThemeNextButton" Classes="icon clearFind" IsVisible="False"
+                                                    ToolTip.Tip="More themes" AutomationProperties.Name="More themes">
+                                                <Path Classes="icon" Data="M8 5.5 L12.5 10 L8 14.5" />
+                                            </Button>
+                                        </StackPanel>
+                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Theme" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <ScrollViewer x:Name="ThemeScroller" Classes="row"
+                                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                                  Margin="-2,0,-2,0" Padding="2,2,2,8">
+                                        <ItemsControl x:Name="ThemePicker" ItemsSource="{Binding ThemeOptions}"
+                                                      AutomationProperties.Name="Theme">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Rows="1" ColumnSpacing="8" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:ThemeOption">
+                                                    <Button Classes="themePick" Classes.selected="{Binding IsSelected}"
+                                                            Command="{Binding #Root.((vm:SettingsViewModel)DataContext).PickThemeCommand}"
+                                                            CommandParameter="{Binding}">
+                                                        <StackPanel Spacing="6">
+                                                            <controls:ThemeTile ThemeId="{Binding Id}" MinWidth="68" Height="18"
+                                                                                HorizontalAlignment="Stretch" />
+                                                            <TextBlock Text="{Binding Label}" FontSize="{DynamicResource SmallFontSize}"
+                                                                       HorizontalAlignment="Left" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </StackPanel>
+                                <StackPanel Spacing="10">
+                                    <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                                        <SelectableTextBlock IsTabStop="False" Text="UI size" VerticalAlignment="Center" />
+                                        <Border Classes="segmentRail">
+                                            <ItemsControl x:Name="UiSizePicker" ItemsSource="{Binding UiSizeOptions}"
+                                                          AutomationProperties.Name="UI size">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" Spacing="2" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:UiSizeOption">
+                                                        <Button Classes="segment" Classes.selected="{Binding IsSelected}"
+                                                                Content="{Binding Label}"
+                                                                Command="{Binding #Root.((vm:SettingsViewModel)DataContext).PickUiSizeCommand}"
+                                                                CommandParameter="{Binding}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Border>
+                                    </StackPanel>
+                                    <CheckBox HorizontalAlignment="Left" Content="{Binding GrowLabel}" IsChecked="{Binding GrowWithWindow}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforePlayback" Classes="rule" />
+
+                        <!-- 2. Playback: Player, Playback defaults, and folded Other players unified in one section. -->
+                        <StackPanel x:Name="PlaybackSection" Spacing="14" IsVisible="{Binding ShowPlaybackSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsPlayback}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Playback" VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="18">
+                                <StackPanel Spacing="8" HorizontalAlignment="Left">
+                                    <StackPanel Spacing="4">
+                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Player" />
+                                        <ComboBox ItemsSource="{Binding Players}" SelectedItem="{Binding SelectedPlayer}"
+                                                  HorizontalAlignment="Left" Width="220" PlaceholderText="Choose a player">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="players:PlayerInfo">
+                                                    <Grid ColumnDefinitions="Auto,Auto,*">
+                                                        <Image Classes="playerIcon" Source="{Binding ExePath, Converter={x:Static desktop:PlayerIcons.FromPath}}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="2" Classes="muted" Margin="16,0,0,0" VerticalAlignment="Center"
+                                                                   HorizontalAlignment="Right" TextTrimming="LeadingCharacterEllipsis"
+                                                                   Text="{Binding Converter={x:Static vm:SettingsViewModel.PlayerPlace}}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                            <ComboBox.SelectionBoxItemTemplate>
+                                                <DataTemplate x:DataType="players:PlayerInfo">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Image Classes="playerIcon" Source="{Binding ExePath, Converter={x:Static desktop:PlayerIcons.FromPath}}" />
+                                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ComboBox.SelectionBoxItemTemplate>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Spacing="2">
+                                        <SelectableTextBlock IsTabStop="False" Text="{Binding InUse}" TextWrapping="Wrap"
+                                                             IsVisible="{Binding InUse, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding InUseDetail}" TextTrimming="CharacterEllipsis"
+                                                             IsVisible="{Binding InUseDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    </StackPanel>
+                                    <Button Classes="textLink" Command="{Binding BrowsePlayerCommand}" HorizontalAlignment="Left">
+                                        <TextBlock Text="{Binding BrowseLabel}" />
+                                    </Button>
+                                </StackPanel>
+
+                                <StackPanel Spacing="10" HorizontalAlignment="Left">
+                                    <StackPanel Spacing="3">
+                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Playback defaults" />
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="For MPC-HC, MPC-BE, mpv, mpv.net and VLC." TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <views:TrackPreferencesView DataContext="{Binding TrackPreferences}" />
+                                </StackPanel>
+
+                                <StackPanel x:Name="OtherPlayersBlock" Spacing="10" IsVisible="{Binding ShowOtherPlayers}">
+                                    <Button x:Name="OtherPlayersHeading" Classes="headingLink" HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left" Command="{Binding ToggleOtherPlayersCommand}"
+                                            AutomationProperties.Name="{Binding FollowTitle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Classes="subLabel" Text="{Binding FollowTitle}" VerticalAlignment="Center" />
+                                            <TextBlock Classes="hint" Text="{Binding OtherPlayersSummary}" VerticalAlignment="Center" />
+                                            <Viewbox Height="14" VerticalAlignment="Center">
+                                                <Path Classes="headingChevron" Classes.open="{Binding ShowsOtherPlayersDetails}" RenderTransformOrigin="50%,50%" />
+                                            </Viewbox>
+                                        </StackPanel>
+                                    </Button>
+                                    <StackPanel x:Name="OtherPlayersBody" Spacing="12" HorizontalAlignment="Left" IsVisible="{Binding ShowsOtherPlayersDetails}">
+                                        <CheckBox Content="{Binding FollowLabel}" IsChecked="{Binding FollowOtherPlayers}" />
+                                        <DockPanel>
+                                            <Image Classes="playerIcon" DockPanel.Dock="Left" VerticalAlignment="Top"
+                                                   Source="{Binding MpvIconPath, Converter={x:Static desktop:PlayerIcons.FromPathOr}, ConverterParameter={StaticResource PlayerIconMpv}}" />
+                                            <StackPanel Spacing="8">
+                                                <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding MpvHint}" />
+                                                <SelectableTextBlock IsTabStop="False" Text="{Binding MpvLine}" FontFamily="Consolas" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel>
+                                            <Image Classes="playerIcon" DockPanel.Dock="Left" VerticalAlignment="Top"
+                                                   Source="{Binding MpcIconPath, Converter={x:Static desktop:PlayerIcons.FromPathOr}, ConverterParameter={StaticResource PlayerIconMpc}}" />
+                                            <StackPanel Spacing="8">
+                                                <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding MpcHint}" />
+                                                <TextBox Width="180" HorizontalAlignment="Left" Text="{Binding MpcPort}"
+                                                         PlaceholderText="MPC port" AutomationProperties.Name="MPC-HC port">
+                                                    <TextBox.InnerRightContent>
+                                                        <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveMpcCommand}" />
+                                                    </TextBox.InnerRightContent>
+                                                </TextBox>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel>
+                                            <Image Classes="playerIcon" DockPanel.Dock="Left" VerticalAlignment="Top"
+                                                   Source="{Binding VlcIconPath, Converter={x:Static desktop:PlayerIcons.FromPathOr}, ConverterParameter={StaticResource PlayerIconVlc}}" />
+                                            <StackPanel Spacing="8">
+                                                <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding VlcHint}" />
+                                                <DockPanel>
+                                                    <TextBox DockPanel.Dock="Left" Width="180" Margin="0,0,8,0" Text="{Binding VlcPort}"
+                                                             PlaceholderText="VLC port" AutomationProperties.Name="VLC port" />
+                                                    <TextBox Text="{Binding VlcPassword}" PasswordChar="&#x2022;"
+                                                             PlaceholderText="VLC password" AutomationProperties.Name="VLC password">
+                                                        <TextBox.InnerRightContent>
+                                                            <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveVlcCommand}" />
+                                                        </TextBox.InnerRightContent>
+                                                    </TextBox>
+                                                </DockPanel>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding FollowStatus}"
+                                                             IsVisible="{Binding FollowStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeRatings" Classes="rule" />
+
+                        <!-- 3. Rating sources -->
+                        <StackPanel x:Name="RatingsSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowRatingSourcesSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsRatings}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Rating sources" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Spacing="18">
+                                <!-- Each source and whether this PC has it set up. -->
+                                <StackPanel Spacing="6">
+                                    <Grid x:Name="SourceList" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="4"
+                                          IsVisible="{Binding ShowSourceList}">
+                                        <SelectableTextBlock IsTabStop="False" Text="OMDb API" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Column="1" Classes="hint" Text="{Binding OmdbSourceStatus}" VerticalAlignment="Center" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Row="1" Text="TMDB API" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Row="1" Grid.Column="1" Classes="hint" Text="{Binding TmdbSourceStatus}" VerticalAlignment="Center" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Row="2" Text="IMDb pack" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Row="2" Grid.Column="1" Classes="hint" Text="{Binding PackSourceStatus}" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding SourceOrder}" IsVisible="{Binding HasSourceOrder}" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="8" IsVisible="{Binding ShowRatingSource}">
+                                    <ToggleSwitch x:Name="ImdbRatingsOnSwitch" IsChecked="{Binding ImdbRatingsOn}" OnContent="IMDb ratings"
+                                                  OffContent="IMDb ratings" AutomationProperties.Name="IMDb ratings" />
+                                    <ToggleSwitch x:Name="TmdbRatingsSwitch" IsChecked="{Binding TmdbRatingsOn}" OnContent="TMDB ratings"
+                                                  OffContent="TMDB ratings" AutomationProperties.Name="TMDB ratings" />
+                                    <ToggleSwitch x:Name="TmdbRatingsFirstSwitch" IsChecked="{Binding TmdbRatingsFirst}" OnContent="Show TMDB first"
+                                                  OffContent="Show TMDB first" AutomationProperties.Name="Show TMDB first"
+                                                  IsVisible="{Binding ShowRatingOrder}" />
+                                </StackPanel>
+
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                                    <SelectableTextBlock IsTabStop="False" Text="Episode graph ratings" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="GridSourceBox" Grid.Column="1" HorizontalAlignment="Left" Width="220"
+                                              ItemsSource="{Binding GridOptions}" SelectedItem="{Binding SelectedGrid}"
+                                              AutomationProperties.Name="Episode graph ratings">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:GridOption">
+                                                <TextBlock Text="{Binding Label}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Grid>
+
+                                <StackPanel Spacing="8">
+                                    <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="{Binding RatingPlacesTitle}" />
+                                    <StackPanel Spacing="8">
+                                        <ToggleSwitch x:Name="ContinueWatchingRatingsSwitch" IsChecked="{Binding ContinueWatchingRatings}" OnContent="Continue watching"
+                                                      OffContent="Continue watching" AutomationProperties.Name="Continue watching" />
+                                        <ToggleSwitch x:Name="RecentlyAddedRatingsSwitch" IsChecked="{Binding RecentlyAddedRatings}" OnContent="Recently added"
+                                                      OffContent="Recently added" AutomationProperties.Name="Recently added" />
+                                        <ToggleSwitch x:Name="MovieRatingsSwitch" IsChecked="{Binding MovieRatings}" OnContent="Movies"
+                                                      OffContent="Movies" AutomationProperties.Name="Movies" />
+                                        <ToggleSwitch x:Name="ShowsRatingsSwitch" IsChecked="{Binding ShowsRatings}" OnContent="Shows"
+                                                      OffContent="Shows" AutomationProperties.Name="Shows" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeKeys" Classes="rule" />
+
+                        <!-- 4. API keys & IMDb pack: grouped directly under Rating sources, open until a key is saved. -->
+                        <StackPanel x:Name="KeysSection" Spacing="14" IsVisible="{Binding ShowKeysSection}">
+                            <Button x:Name="KeysHeading" Classes="headingLink" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left" Command="{Binding ToggleKeysCommand}"
+                                    AutomationProperties.Name="API keys">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsKeys}" />
+                                    <TextBlock Classes="rowTitle" Text="API keys" VerticalAlignment="Center" />
+                                    <TextBlock Classes="hint" Text="{Binding KeysSummary}" VerticalAlignment="Center" />
+                                    <Viewbox Classes="headingChevron">
+                                        <Path Classes="headingChevron" Classes.open="{Binding ShowsKeys}" RenderTransformOrigin="50%,50%" />
+                                    </Viewbox>
+                                </StackPanel>
+                            </Button>
+                            <StackPanel x:Name="KeysBody" Spacing="18" HorizontalAlignment="Left" IsVisible="{Binding ShowsKeys}">
+                                <StackPanel x:Name="OmdbKeyPart" Spacing="8" IsVisible="{Binding ShowOmdbKey}">
+                                    <StackPanel Spacing="3">
+                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="OMDb key" />
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
+                                                             Text="Adds IMDb ratings. Without a TMDB key, titles, posters and episodes come from OMDb." />
+                                    </StackPanel>
+                                    <TextBox x:Name="OmdbKeyBox" Text="{Binding OmdbKey}" PasswordChar="&#x2022;"
+                                             PlaceholderText="Paste your OMDb key" AutomationProperties.Name="OMDb key">
+                                        <TextBox.InnerRightContent>
+                                            <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveOmdbKeyCommand}" />
+                                        </TextBox.InnerRightContent>
+                                    </TextBox>
+                                    <StackPanel Orientation="Horizontal" Spacing="16">
+                                        <Button Classes="textLink" Command="{Binding OpenOmdbHelpCommand}">
+                                            <TextBlock Text="{Binding OmdbHelpLinkText}" />
+                                        </Button>
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding OmdbKeyStatus}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel x:Name="TmdbKeyPart" Spacing="8" IsVisible="{Binding ShowTmdbKey}">
+                                    <StackPanel Spacing="3">
+                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="TMDB key" />
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
+                                                             Text="Finds titles, posters, episodes and TMDB ratings." />
+                                    </StackPanel>
+                                    <TextBox x:Name="KeyBox" Text="{Binding TmdbKey}" PasswordChar="{Binding KeyMask}"
+                                             PlaceholderText="Paste your key">
+                                        <TextBox.InnerRightContent>
+                                            <StackPanel Orientation="Horizontal">
+                                                <ToggleButton Classes="inField" Content="{Binding ShowKeyText}" IsChecked="{Binding ShowKey}" />
+                                                <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveKeyCommand}" />
+                                            </StackPanel>
+                                        </TextBox.InnerRightContent>
+                                    </TextBox>
+                                    <StackPanel Orientation="Horizontal" Spacing="16">
+                                        <Button Classes="textLink" Command="{Binding OpenHelpLinkCommand}">
+                                            <TextBlock Text="{Binding HelpLinkText}" />
+                                        </Button>
+                                        <Button x:Name="SetupGuideLink" Classes="textLink" Command="{Binding OpenKeyGuideCommand}"
+                                                IsVisible="{Binding CanOpenKeyGuide}">
+                                            <TextBlock Text="Key guide" />
+                                        </Button>
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding KeyStatus}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <views:ImdbDataPanel x:Name="ImdbDataPanel" DataContext="{Binding ImdbData}" IsVisible="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ShowImdbData}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeEditedRatings" Classes="rule" />
+
+                        <!-- 5. Edited ratings: completes the rating/metadata cluster. -->
+                        <StackPanel x:Name="EditedRatingsSection" Spacing="14" IsVisible="{Binding ShowEditedRatingsSection}">
+                            <Button x:Name="EditedRatingsHeading" Classes="headingLink" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left" Command="{Binding ToggleEditedRatingsCommand}"
+                                    AutomationProperties.Name="Edited ratings">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsEditedRatings}" />
+                                    <TextBlock Classes="rowTitle" Text="Edited ratings" VerticalAlignment="Center" />
+                                    <Viewbox Classes="headingChevron">
+                                        <Path Classes="headingChevron" Classes.open="{Binding ShowsEditedRatings}" RenderTransformOrigin="50%,50%" />
+                                    </Viewbox>
+                                </StackPanel>
+                            </Button>
+                            <ScrollViewer x:Name="EditedRatingsScroller" MaxHeight="360" IsVisible="{Binding ShowsEditedRatings}"
+                                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                <views:EditedRatingsView DataContext="{Binding EditedRatings}" Margin="0,0,16,0" />
+                            </ScrollViewer>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeTitleCards" Classes="rule" />
+
+                        <!-- 6. Title cards: deeper customization studio with live Movie / Show preview card. -->
+                        <StackPanel x:Name="TitleCardsSection" Spacing="14" IsVisible="{Binding ShowTitleCardsSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsTitleCards}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Title cards" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
+                                <StackPanel Grid.Column="0" Spacing="18" VerticalAlignment="Top">
+                                    <StackPanel Spacing="6">
+                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Tile size" />
+                                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                            <Slider x:Name="TileSizeSlider" Width="210" Minimum="75" Maximum="135"
+                                                    TickFrequency="5" IsSnapToTickEnabled="True"
+                                                    Value="{Binding TileSizePercent}"
+                                                    VerticalAlignment="Center" AutomationProperties.Name="Tile size" />
+                                            <SelectableTextBlock IsTabStop="False" Text="{Binding TileSizeLabel}" MinWidth="40" VerticalAlignment="Center" />
+                                            <Button x:Name="TileSizeResetButton" Classes="plain" FontSize="{DynamicResource MetaFontSize}"
+                                                    Content="Reset" Command="{Binding ResetTileSizeCommand}"
+                                                    IsEnabled="{Binding CanResetTileSize}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Spacing="8">
+                                        <ToggleSwitch x:Name="ScrollTextSwitch" IsChecked="{Binding ScrollLongText}" OnContent="{Binding ScrollLabel}"
+                                                      OffContent="{Binding ScrollLabel}" AutomationProperties.Name="{Binding ScrollLabel}"
+                                                      IsEnabled="{Binding CanScrollLongText}" />
+                                        <ToggleSwitch x:Name="SeriesEpisodeCountsSwitch" IsChecked="{Binding ShowSeriesEpisodeCounts}"
+                                                      OnContent="{Binding ShowSeriesEpisodeCountsLabel}" OffContent="{Binding ShowSeriesEpisodeCountsLabel}"
+                                                      AutomationProperties.Name="{Binding ShowSeriesEpisodeCountsLabel}" />
+                                        <ToggleSwitch x:Name="ImdbIconSwitch" IsChecked="{Binding ImdbIconOn}" OnContent="IMDb icon"
+                                                      OffContent="IMDb icon" AutomationProperties.Name="IMDb icon"
+                                                      IsVisible="{Binding ShowImdbIconSwitch}" />
+                                        <ToggleSwitch x:Name="TmdbIconSwitch" IsChecked="{Binding TmdbIconOn}" OnContent="TMDB icon"
+                                                      OffContent="TMDB icon" AutomationProperties.Name="TMDB icon"
+                                                      IsVisible="{Binding ShowTmdbIconSwitch}" />
+                                        <ToggleSwitch x:Name="ColoredIconsSwitch" IsChecked="{Binding ColoredIconsOn}" OnContent="Color icons"
+                                                      OffContent="Color icons" AutomationProperties.Name="Color icons"
+                                                      IsVisible="{Binding ShowColoredIconsSwitch}" />
+                                        <ToggleSwitch x:Name="VoteCountsSwitch" IsChecked="{Binding ShowVoteCounts}" OnContent="Show vote counts"
+                                                      OffContent="Show vote counts" AutomationProperties.Name="Show vote counts" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <!-- Live Title Card reference with Movie / Show switch directly above the card. -->
+                                <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Top" HorizontalAlignment="Center">
+                                    <Border Classes="segmentRail" HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                            <Button x:Name="PreviewMovieButton" Classes="segment" Classes.selected="{Binding IsPreviewMovie}"
+                                                    Content="Movie" Command="{Binding PickPreviewKindCommand}">
+                                                <Button.CommandParameter>
+                                                    <x:Boolean>False</x:Boolean>
+                                                </Button.CommandParameter>
+                                            </Button>
+                                            <Button x:Name="PreviewShowButton" Classes="segment" Classes.selected="{Binding IsPreviewShow}"
+                                                    Content="Show" Command="{Binding PickPreviewKindCommand}">
+                                                <Button.CommandParameter>
+                                                    <x:Boolean>True</x:Boolean>
+                                                </Button.CommandParameter>
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <StackPanel x:Name="TitleCardPreview" Width="{DynamicResource PosterWidth}"
+                                                HorizontalAlignment="Center" IsHitTestVisible="False">
+                                        <Border Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}"
+                                                CornerRadius="8" Background="{DynamicResource PosterPlaceholderBrush}"
+                                                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1">
+                                            <Grid ColumnDefinitions="25*,50*,25*">
+                                                <Viewbox x:Name="PreviewMark" Grid.Column="1" Stretch="Uniform"
+                                                         HorizontalAlignment="Stretch" VerticalAlignment="Center" Opacity="0.45">
+                                                    <Canvas Width="160" Height="136">
+                                                        <Path Data="{StaticResource AppMarkRoof}" Stroke="{DynamicResource MutedTextBrush}"
+                                                              StrokeThickness="10" StrokeLineCap="Round" StrokeJoin="Round" />
+                                                        <Path Data="{StaticResource AppMarkReel}" Fill="{DynamicResource MutedTextBrush}" />
+                                                    </Canvas>
+                                                </Viewbox>
+                                            </Grid>
+                                        </Border>
+                                        <controls:Marquee Margin="0,8,0,0" Tip="{Binding PreviewCardTitle}">
+                                            <TextBlock Text="{Binding PreviewCardTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        </controls:Marquee>
+                                        <controls:Marquee Margin="0,4,0,0" Tip="{Binding PreviewCardSubtitle}">
+                                            <TextBlock Classes="muted" Text="{Binding PreviewCardSubtitle}"
+                                                       FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis" />
+                                        </controls:Marquee>
+                                        <controls:Marquee Margin="0,6,0,0" IsVisible="{Binding HasPreviewRatings}">
+                                            <controls:RatingLine Ratings="{Binding PreviewCardRatings}"
+                                                                 TextElement.Foreground="{DynamicResource MutedTextBrush}"
+                                                                 TextElement.FontSize="{DynamicResource SmallFontSize}" />
+                                        </controls:Marquee>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeAntiSpoiler" Classes="rule" />
+
+                        <!-- 7. Anti-spoiler: naturally follows card details. -->
+                        <StackPanel x:Name="AntiSpoilerSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowAntiSpoilerSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconHide}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="{Binding AntiSpoilerTitle}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="CastEpisodeCountSwitch" IsChecked="{Binding ShowCastEpisodeCount}"
+                                          OnContent="{Binding ShowCastEpisodeCountLabel}"
+                                          OffContent="{Binding ShowCastEpisodeCountLabel}"
+                                          AutomationProperties.Name="{Binding ShowCastEpisodeCountLabel}" />
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforePerformance" Classes="rule" />
+
+                        <!-- 8. Performance -->
+                        <StackPanel x:Name="PerformanceSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowPerformanceSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsPerformance}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="{Binding PerformanceTitle}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Spacing="10">
+                                <ToggleSwitch x:Name="LowSpecSwitch" IsChecked="{Binding LowSpecOn}" OnContent="{Binding LowSpecLabel}"
+                                              OffContent="{Binding LowSpecLabel}" AutomationProperties.Name="{Binding LowSpecLabel}" />
+                                <StackPanel Spacing="8" Margin="24,0,0,0" IsVisible="{Binding LowSpecOn}">
+                                    <CheckBox Content="{Binding StillMotionLabel}" IsChecked="{Binding StillMotion}" />
+                                    <CheckBox Content="{Binding DisableSmoothScrollingLabel}" IsChecked="{Binding DisableSmoothScrolling}" />
+                                    <CheckBox Content="{Binding LightPostersLabel}" IsChecked="{Binding LightPosters}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeAccount" Classes="rule" />
+
+                        <!-- 9. Account (viewer only) -->
+                        <StackPanel x:Name="AccountSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowAccountSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsAccount}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Account" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="4">
+                                    <SelectableTextBlock IsTabStop="False" Classes="hint" Text="Server" VerticalAlignment="Center" />
+                                    <SelectableTextBlock IsTabStop="False" Grid.Column="1" Text="{Binding Account.ServerName}" TextTrimming="CharacterEllipsis" />
+                                    <SelectableTextBlock IsTabStop="False" Grid.Row="1" Classes="hint" Text="Signed in as" VerticalAlignment="Center" />
+                                    <SelectableTextBlock IsTabStop="False" Grid.Row="1" Grid.Column="1" Text="{Binding Account.AccountName}" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                                <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding Account.PendingNameNote}" TextWrapping="Wrap"
+                                                     IsVisible="{Binding Account.HasPendingName}" />
+
+                                <StackPanel Spacing="8" IsVisible="{Binding Account.IsChangingName}">
+                                    <StackPanel.KeyBindings>
+                                        <KeyBinding Gesture="Enter" Command="{Binding Account.SaveNameCommand}" />
+                                        <KeyBinding Gesture="Escape" Command="{Binding Account.CancelChangeNameCommand}" />
+                                    </StackPanel.KeyBindings>
+                                    <TextBox x:Name="AccountNameBox" Text="{Binding Account.NewName}" MaxLength="64"
+                                             IsReadOnly="{Binding Account.IsBusy}" PlaceholderText="Name" AutomationProperties.Name="Account name" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Classes="accent" Content="Save name" Command="{Binding Account.SaveNameCommand}" />
+                                        <Button Classes="plain" Content="Cancel" Command="{Binding Account.CancelChangeNameCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <SelectableTextBlock IsTabStop="False" Text="{Binding Account.NameMessage}" TextWrapping="Wrap" IsVisible="{Binding Account.HasNameMessage}" />
+
+                                <StackPanel Spacing="8" IsVisible="{Binding Account.IsChangingPassword}">
+                                    <StackPanel.KeyBindings>
+                                        <KeyBinding Gesture="Enter" Command="{Binding Account.SavePasswordCommand}" />
+                                        <KeyBinding Gesture="Escape" Command="{Binding Account.CancelChangePasswordCommand}" />
+                                    </StackPanel.KeyBindings>
+                                    <TextBox x:Name="CurrentPasswordBox" Text="{Binding Account.CurrentPassword}" PasswordChar="&#x2022;" IsUndoEnabled="False"
+                                             IsReadOnly="{Binding Account.IsBusy}" PlaceholderText="Current password" AutomationProperties.Name="Current password" />
+                                    <TextBox Text="{Binding Account.NewPassword}" PasswordChar="&#x2022;" IsUndoEnabled="False"
+                                             IsReadOnly="{Binding Account.IsBusy}" PlaceholderText="New password" AutomationProperties.Name="New password" />
+                                    <TextBox Text="{Binding Account.RepeatPassword}" PasswordChar="&#x2022;" IsUndoEnabled="False"
+                                             IsReadOnly="{Binding Account.IsBusy}" PlaceholderText="New password again" AutomationProperties.Name="New password again" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Classes="accent" Content="Save password" Command="{Binding Account.SavePasswordCommand}" />
+                                        <Button Classes="plain" Content="Cancel" Command="{Binding Account.CancelChangePasswordCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <SelectableTextBlock IsTabStop="False" Text="{Binding Account.PasswordMessage}" TextWrapping="Wrap" IsVisible="{Binding Account.HasPasswordMessage}" />
+
+                                <WrapPanel>
+                                    <Button x:Name="ChangeNameButton" Content="Change name" Margin="0,0,8,8" Command="{Binding Account.BeginChangeNameCommand}"
+                                            IsVisible="{Binding !Account.IsChangingName}" />
+                                    <Button x:Name="ChangePasswordButton" Content="Change password" Margin="0,0,8,8" Command="{Binding Account.BeginChangePasswordCommand}"
+                                            IsVisible="{Binding !Account.IsChangingPassword}" />
+                                    <Button Classes="plain" Content="Sign out" Margin="0,0,8,8" Command="{Binding Account.SignOutCommand}" />
+                                    <Button Classes="plain" Content="Use this PC's library" Margin="0,0,8,8" Command="{Binding Account.UseThisPcCommand}" />
+                                </WrapPanel>
+                                <SelectableTextBlock IsTabStop="False" Text="{Binding Account.LeaveMessage}" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}"
+                                                     IsVisible="{Binding Account.HasLeaveMessage}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeConnect" Classes="rule" />
+
+                        <!-- 10. Join a shared library (owner only) -->
+                        <StackPanel x:Name="ConnectSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowConnectSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsConnect}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Join a shared library" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Spacing="10">
+                                <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
+                                                     Text="Watch a library someone shares with you. You need their invite or code." />
+                                <Button Content="Connect" HorizontalAlignment="Left" Command="{Binding ConnectToServerCommand}" />
+                                <SelectableTextBlock IsTabStop="False" Text="{Binding ConnectMessage}" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}"
+                                                     IsVisible="{Binding HasConnectMessage}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeAbout" Classes="rule" />
+
+                        <!-- 11. About -->
+                        <StackPanel x:Name="AboutSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowAboutSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsAbout}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="About" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Spacing="12">
+                                <StackPanel Spacing="3">
+                                    <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="{Binding AppName}" />
+                                    <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding Version}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <ToggleSwitch x:Name="UpdateSwitch" IsChecked="{Binding CheckForUpdates}" OnContent="Check for new versions"
+                                                  OffContent="Check for new versions" AutomationProperties.Name="Check for new versions" />
+                                    <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
+                                                         Text="Asks GitHub for the latest release once a day. You download and install it yourself." />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Border Classes="tag" Padding="10,4" VerticalAlignment="Center">
+                                        <SelectableTextBlock IsTabStop="False" Text="{Binding TmdbMark}" FontWeight="Bold" />
+                                    </Border>
+                                    <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding TmdbAttribution}" TextWrapping="Wrap" MaxWidth="480"
+                                                         VerticalAlignment="Center" />
+                                </StackPanel>
+                                <SelectableTextBlock IsTabStop="False" Text="{Binding ImdbCredit}" IsVisible="{Binding ShowImdbCredit}" Classes="hint" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+
+            <!-- Inline morphing right-edge scroll rail: silent lines at rest that become an inline vertical rail + labels on hover. -->
+            <Border x:Name="OutlineRail" Classes="outlineHost" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Margin="0,0,22,0">
+                <ItemsControl x:Name="OutlineList" ItemsSource="{Binding VisibleOutlineItems}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="2" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SettingsOutlineItem">
+                            <Button Classes="outlineItem" Classes.active="{Binding IsActive}" Height="24"
+                                    Command="{Binding #Root.((vm:SettingsViewModel)DataContext).JumpToSectionCommand}"
+                                    CommandParameter="{Binding}">
+                                <Grid ColumnDefinitions="Auto,Auto" VerticalAlignment="Center">
+                                    <Border Grid.Column="0" Classes="outlineLine" Classes.active="{Binding IsActive}" />
+                                    <Border Grid.Column="1" Classes="outlineLabelClip" ClipToBounds="True">
+                                        <TextBlock Classes="outlineLabel" Classes.active="{Binding IsActive}"
+                                                   Text="{Binding Title}" VerticalAlignment="Center" />
+                                    </Border>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </Panel>
     </DockPanel>
 </UserControl>

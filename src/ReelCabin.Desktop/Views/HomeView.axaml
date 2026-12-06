@@ -19,34 +19,45 @@
             </Setter>
             <Setter Property="ItemTemplate">
                 <DataTemplate x:DataType="vm:HomeShelfType">
-                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                    <Path Classes="icon filterGlyph" Tag="{Binding Label}" />
                 </DataTemplate>
             </Setter>
         </Style>
         <Style Selector="ListBox.shelfTypes ListBoxItem">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
-            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
-            <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
-            <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="Padding" Value="10,4" />
-            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="Padding" Value="7,5" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="MinHeight" Value="28" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="CornerRadius" Value="{StaticResource ChipRadius}" />
+            <Setter Property="ToolTip.Tip" Value="{ReflectionBinding Label}" />
+            <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Label}" />
+        </Style>
+        <Style Selector="Path.filterGlyph[Tag=All]">
+            <Setter Property="Data" Value="{StaticResource IconTiles}" />
+        </Style>
+        <Style Selector="Path.filterGlyph[Tag=Movies]">
+            <Setter Property="Data" Value="M4 4.5 H16 Q16.5 4.5 16.5 5 V15 Q16.5 15.5 16 15.5 H4 Q3.5 15.5 3.5 15 V5 Q3.5 4.5 4 4.5 Z M7.5 4.5 V15.5 M12.5 4.5 V15.5 M3.5 8 H7.5 M3.5 12 H7.5 M12.5 8 H16.5 M12.5 12 H16.5" />
+        </Style>
+        <Style Selector="Path.filterGlyph[Tag=Series]">
+            <Setter Property="Data" Value="M4 5.5 H16 Q16.5 5.5 16.5 6 V13.5 Q16.5 14 16 14 H4 Q3.5 14 3.5 13.5 V6 Q3.5 5.5 4 5.5 Z M7.5 16.5 H12.5" />
         </Style>
         <Style Selector="ListBox.shelfTypes ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+        <Style Selector="ListBox.shelfTypes ListBoxItem:pointerover Path.filterGlyph, ListBox.shelfTypes ListBoxItem:selected Path.filterGlyph">
+            <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
         </Style>
         <Style Selector="ListBox.shelfTypes ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
         </Style>
         <Style Selector="ListBox.shelfTypes ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.shelfTypes ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.shelfTypes ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.shelfTypes ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+        <Style Selector="Panel.shelfHost.reserved">
+            <Setter Property="MinHeight" Value="{DynamicResource PosterCellHeight}" />
         </Style>
     </UserControl.Styles>
     <UserControl.DataTemplates>
@@ -125,27 +136,30 @@
                                      AutomationProperties.Name="Continue watching filter" />
                         </WrapPanel>
                     </DockPanel>
-                    <TextBlock Classes="muted" Text="{Binding ContinueEmptyText}" IsVisible="{Binding NothingInProgress}" />
-                    <Panel x:Name="ContinueEdges" Background="Transparent" IsVisible="{Binding !NothingInProgress}">
-                        <ScrollViewer x:Name="ContinueRow" Classes="row" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-                            <ItemsControl x:Name="ContinueItems" ItemsSource="{Binding ContinueWatching}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource PosterGap}" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                        </ScrollViewer>
-                        <!-- As tall as the posters, so the strips line up with them. -->
-                        <Panel Height="{DynamicResource PosterHeight}" VerticalAlignment="Top">
-                            <Button x:Name="ContinueEdgePrevious" Classes="rowEdge previous" HorizontalAlignment="Left"
-                                    AutomationProperties.Name="Previous">
-                                <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" />
-                            </Button>
-                            <Button x:Name="ContinueEdgeNext" Classes="rowEdge next" HorizontalAlignment="Right"
-                                    AutomationProperties.Name="Next">
-                                <Path Classes="icon" Data="M8 4.5 L13.5 10 L8 15.5" />
-                            </Button>
+                    <Panel x:Name="ContinueShelfHost" Classes="shelfHost" Classes.reserved="{Binding ReserveContinueSpace}">
+                        <TextBlock Classes="muted" Text="{Binding ContinueEmptyText}" VerticalAlignment="Top"
+                                   IsVisible="{Binding NothingInProgress}" />
+                        <Panel x:Name="ContinueEdges" Background="Transparent" IsVisible="{Binding !NothingInProgress}">
+                            <ScrollViewer x:Name="ContinueRow" Classes="row" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                                <ItemsControl x:Name="ContinueItems" ItemsSource="{Binding ContinueWatching}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource PosterGap}" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <!-- As tall as the posters, so the strips line up with them. -->
+                            <Panel Height="{DynamicResource PosterHeight}" VerticalAlignment="Top">
+                                <Button x:Name="ContinueEdgePrevious" Classes="rowEdge previous" HorizontalAlignment="Left"
+                                        AutomationProperties.Name="Previous">
+                                    <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" />
+                                </Button>
+                                <Button x:Name="ContinueEdgeNext" Classes="rowEdge next" HorizontalAlignment="Right"
+                                        AutomationProperties.Name="Next">
+                                    <Path Classes="icon" Data="M8 4.5 L13.5 10 L8 15.5" />
+                                </Button>
+                            </Panel>
                         </Panel>
                     </Panel>
                 </StackPanel>
@@ -175,31 +189,34 @@
                                      AutomationProperties.Name="Recently added filter" />
                         </WrapPanel>
                     </DockPanel>
-                    <TextBlock Classes="muted" Text="{Binding RecentEmptyText}" IsVisible="{Binding ShowNothingAdded}" />
-                    <StackPanel Spacing="2" IsVisible="{Binding ShowBusy}">
-                        <TextBlock Text="{Binding BusyTitle}" />
-                        <TextBlock Classes="muted" Text="{Binding BusyLine}" />
-                    </StackPanel>
-                    <Panel x:Name="RecentEdges" Background="Transparent" IsVisible="{Binding !NothingAdded}">
-                        <ScrollViewer x:Name="RecentRow" Classes="row" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-                            <ItemsControl x:Name="RecentItems" ItemsSource="{Binding RecentlyAdded}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource PosterGap}" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                        </ScrollViewer>
-                        <!-- As tall as the posters, so the strips line up with them. -->
-                        <Panel Height="{DynamicResource PosterHeight}" VerticalAlignment="Top">
-                            <Button x:Name="RecentEdgePrevious" Classes="rowEdge previous" HorizontalAlignment="Left"
-                                    AutomationProperties.Name="Previous">
-                                <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" />
-                            </Button>
-                            <Button x:Name="RecentEdgeNext" Classes="rowEdge next" HorizontalAlignment="Right"
-                                    AutomationProperties.Name="Next">
-                                <Path Classes="icon" Data="M8 4.5 L13.5 10 L8 15.5" />
-                            </Button>
+                    <Panel x:Name="RecentShelfHost" Classes="shelfHost" Classes.reserved="{Binding ReserveRecentSpace}">
+                        <TextBlock Classes="muted" Text="{Binding RecentEmptyText}" VerticalAlignment="Top"
+                                   IsVisible="{Binding ShowNothingAdded}" />
+                        <StackPanel Spacing="2" VerticalAlignment="Top" IsVisible="{Binding ShowBusy}">
+                            <TextBlock Text="{Binding BusyTitle}" />
+                            <TextBlock Classes="muted" Text="{Binding BusyLine}" />
+                        </StackPanel>
+                        <Panel x:Name="RecentEdges" Background="Transparent" IsVisible="{Binding !NothingAdded}">
+                            <ScrollViewer x:Name="RecentRow" Classes="row" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                                <ItemsControl x:Name="RecentItems" ItemsSource="{Binding RecentlyAdded}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource PosterGap}" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <!-- As tall as the posters, so the strips line up with them. -->
+                            <Panel Height="{DynamicResource PosterHeight}" VerticalAlignment="Top">
+                                <Button x:Name="RecentEdgePrevious" Classes="rowEdge previous" HorizontalAlignment="Left"
+                                        AutomationProperties.Name="Previous">
+                                    <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" />
+                                </Button>
+                                <Button x:Name="RecentEdgeNext" Classes="rowEdge next" HorizontalAlignment="Right"
+                                        AutomationProperties.Name="Next">
+                                    <Path Classes="icon" Data="M8 4.5 L13.5 10 L8 15.5" />
+                                </Button>
+                            </Panel>
                         </Panel>
                     </Panel>
                 </StackPanel>

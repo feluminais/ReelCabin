@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.downloads.Download
+import io.github.feluminais.reelcabin.downloads.DownloadBadge
+import io.github.feluminais.reelcabin.downloads.DownloadState
 import io.github.feluminais.reelcabin.library.TitleState
 import io.github.feluminais.reelcabin.library.playTarget
 import io.github.feluminais.reelcabin.library.statusOf
@@ -62,6 +64,9 @@ public fun TitleScreen(
     downloads: Map<Int, Download> = emptyMap(),
     onDownload: ((fileIds: List<Int>) -> Unit)? = null,
     onWatchTogether: ((fileId: Int) -> Unit)? = null,
+    online: Boolean = true,
+    downloadBadge: DownloadBadge = DownloadBadge.None,
+    onRemoveDownload: ((fileId: Int) -> Unit)? = null,
 ) {
     val actions = RowActions(
         onWatchedChange,
@@ -69,7 +74,9 @@ public fun TitleScreen(
         onOpenElsewhere,
         onWatchTogether,
         onDownload?.let { download -> { fileId -> download(listOf(fileId)) } },
+        onRemoveDownload,
     )
+    val downloadedIds = downloads.filterValues { it.state == DownloadState.Done }.keys
     // The page reaches under the status bar; the back button keeps clear of it.
     Scaffold(
         modifier,
@@ -89,11 +96,21 @@ public fun TitleScreen(
                 state.failed -> PageMessage(stringResource(R.string.library_load_failed), page, onRetry)
                 title == null -> PageLoading(page)
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
-                    top(title, state, images, onPlay, onWatchTogether, onOpenElsewhere, onDownload)
+                    top(
+                        title,
+                        state,
+                        images,
+                        onPlay,
+                        onWatchTogether.takeIf { online },
+                        onOpenElsewhere,
+                        onDownload.takeIf { online },
+                        downloadedIds = if (online) null else downloadedIds,
+                        downloadBadge = downloadBadge,
+                    )
                     if (title.seasons.isNotEmpty()) {
-                        episodes(title, state, onSeasonPick, actions, downloads)
+                        episodes(title, state, onSeasonPick, actions, downloads, online)
                     } else {
-                        files(title, actions, downloads)
+                        files(title, actions, downloads, online)
                     }
                 }
             }
@@ -118,10 +135,12 @@ private fun LazyListScope.top(
     onWatchTogether: ((fileId: Int) -> Unit)?,
     onOpenElsewhere: ((fileId: Int) -> Unit)?,
     onDownload: ((fileIds: List<Int>) -> Unit)?,
+    downloadedIds: Set<Int>?,
+    downloadBadge: DownloadBadge,
 ) {
-    item(key = KEY_HERO, contentType = KEY_HERO) { TitleHero(title, images) }
+    item(key = KEY_HERO, contentType = KEY_HERO) { TitleHero(title, images, downloadBadge = downloadBadge) }
     item(key = KEY_ACTIONS, contentType = KEY_ACTIONS) {
-        val target = playTarget(title, state.nextFileId)
+        val target = playTarget(title, state.nextFileId, downloadedIds)
         // A show downloads the season listed, a movie its files.
         val toDownload = if (title.seasons.isNotEmpty()) {
             state.episodes.filter { !it.missing }.mapNotNull { it.fileId }
@@ -149,6 +168,7 @@ private fun LazyListScope.episodes(
     onSeasonPick: (Int) -> Unit,
     actions: RowActions,
     downloads: Map<Int, Download>,
+    online: Boolean,
 ) {
     item(key = KEY_SEASONS, contentType = KEY_SEASONS) { SeasonTabs(title.seasons, state.season, onSeasonPick) }
     itemsIndexed(state.episodes, key = { _, episode -> episode.episodeId }, contentType = { _, _ -> TYPE_ROW }) { index, episode ->
@@ -163,11 +183,12 @@ private fun LazyListScope.episodes(
             actions = actions,
             detail = episode.runtimeMin?.let { stringResource(R.string.title_minutes, it) },
             download = episode.fileId?.let(downloads::get),
+            online = online,
         )
     }
 }
 
-private fun LazyListScope.files(title: TitleDetailsView, actions: RowActions, downloads: Map<Int, Download>) {
+private fun LazyListScope.files(title: TitleDetailsView, actions: RowActions, downloads: Map<Int, Download>, online: Boolean) {
     if (title.files.isEmpty()) return
     item(key = KEY_FILES, contentType = KEY_FILES) {
         Text(
@@ -187,6 +208,7 @@ private fun LazyListScope.files(title: TitleDetailsView, actions: RowActions, do
             progress = progressOf(file.positionS, file.durationS),
             actions = actions,
             download = downloads[file.fileId],
+            online = online,
         )
     }
 }

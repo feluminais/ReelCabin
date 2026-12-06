@@ -48,6 +48,16 @@
             <StreamGeometry x:Key="IconMoreDots">M4.7 10 A1.3 1.3 0 1 0 7.3 10 A1.3 1.3 0 1 0 4.7 10 Z M8.7 10 A1.3 1.3 0 1 0 11.3 10 A1.3 1.3 0 1 0 8.7 10 Z M12.7 10 A1.3 1.3 0 1 0 15.3 10 A1.3 1.3 0 1 0 12.7 10 Z</StreamGeometry>
             <StreamGeometry x:Key="IconWatchlist">M5.5 3.5 H14.5 Q15.5 3.5 15.5 4.5 V16.8 L10 13.2 L4.5 16.8 V4.5 Q4.5 3.5 5.5 3.5 Z</StreamGeometry>
             <StreamGeometry x:Key="IconSearch">M9 3.8 A5.2 5.2 0 1 0 9 14.2 A5.2 5.2 0 1 0 9 3.8 Z M12.9 12.9 L16.3 16.3</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsDisplay">M4.2 4.5 H15.8 Q16.5 4.5 16.5 5.2 V12.3 Q16.5 13 15.8 13 H4.2 Q3.5 13 3.5 12.3 V5.2 Q3.5 4.5 4.2 4.5 Z M7.5 16 H12.5 M10 13 V16 M6.5 11 L13.5 6.5</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsPlayback">M4.2 4.5 H15.8 Q16.5 4.5 16.5 5.2 V14.8 Q16.5 15.5 15.8 15.5 H4.2 Q3.5 15.5 3.5 14.8 V5.2 Q3.5 4.5 4.2 4.5 Z M8.2 7.2 L13 10 L8.2 12.8 Z</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsRatings">M10 3.2 L12.1 7.6 L16.9 8.3 L13.4 11.7 L14.2 16.5 L10 14.2 L5.8 16.5 L6.6 11.7 L3.1 8.3 L7.9 7.6 Z</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsKeys">M7.2 7 A3.2 3.2 0 1 0 7.2 13.4 A3.2 3.2 0 1 0 7.2 7 Z M10.4 10.2 H16.8 V12.8 M14.2 10.2 V12.4</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsEditedRatings">M12.2 4.2 L15.2 7.2 L7.8 14.6 H4.8 V11.6 Z M10.5 5.9 L13.5 8.9 M11.5 15.8 H16.5</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsTitleCards">M5.5 3 H14.5 Q15.2 3 15.2 3.7 V13 Q15.2 13.7 14.5 13.7 H5.5 Q4.8 13.7 4.8 13 V3.7 Q4.8 3 5.5 3 Z M5.2 15.8 H13.5 M5.2 17.8 H10.5</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsPerformance">M4.2 14.2 A6.8 6.8 0 1 1 15.8 14.2 M10 12 L13.4 8.2 M9.4 12 A0.8 0.8 0 1 0 10.6 12</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsAccount">M10 4 A2.8 2.8 0 1 0 10 9.6 A2.8 2.8 0 1 0 10 4 Z M4.5 16.2 C4.5 12.8 6.9 11.6 10 11.6 C13.1 11.6 15.5 12.8 15.5 16.2</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsConnect">M8.2 11.8 L11.8 8.2 M6.2 9.4 L4.6 11 A2.6 2.6 0 0 0 8.3 14.7 L9.9 13.1 M10.1 6.9 L11.7 5.3 A2.6 2.6 0 0 1 15.4 9 L13.8 10.6</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsAbout">M10 3.5 A6.5 6.5 0 1 0 10 16.5 A6.5 6.5 0 1 0 10 3.5 Z M10 9.2 V14 M10 6.5 V6.7</StreamGeometry>
             <!-- Player icons in colour, on a 20 by 20 canvas, for a player that is not on this PC to give its own. -->
             <DrawingImage x:Key="PlayerIconMpv">
                 <DrawingGroup>
@@ -190,6 +200,7 @@
                     <SolidColorBrush x:Key="SidebarBrush" Color="#EDF0F4" />
                     <SolidColorBrush x:Key="StripBrush" Color="#EDF0F4" />
                     <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="MenuSurfaceBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="FieldBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="DividerBrush" Color="#D6DBE2" />
                     <SolidColorBrush x:Key="SelectedNavBrush" Color="#D5E5FA" />
@@ -211,15 +222,15 @@
                     <SolidColorBrush x:Key="FolderBrush" Color="#B6C8DD" />
 
                     <!-- Fluent's own keys, pointed at the same palette so stock controls match. -->
-                    <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F1F4F8" />
-                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#DFE6EF" />
+                    <SolidColorBrush x:Key="ButtonBackground" Color="Transparent" />
+                    <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SelectedNavBrush" />
                     <SolidColorBrush x:Key="ButtonBorderBrush" Color="#C1CBD7" />
                     <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#788697" />
                     <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#788697" />
-                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#F1F4F8" />
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#DFE6EF" />
+                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="Transparent" />
+                    <StaticResource x:Key="ToggleButtonBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ToggleButtonBackgroundPressed" ResourceKey="SelectedNavBrush" />
                     <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#C1CBD7" />
                     <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#788697" />
                     <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#788697" />
@@ -232,22 +243,30 @@
                     <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="Transparent" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushPointerOver" Color="Transparent" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushPressed" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#C1CBD7" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#788697" />
+                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                    <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="FieldBrush" />
+                    <StaticResource x:Key="TextControlBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="ButtonBorderBrush" />
                     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#5B8EC9" />
-                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#F1F4F8" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="Transparent" />
+                    <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="HoverBrush" />
                     <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#DFE6EF" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#C1CBD7" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#788697" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#C1CBD7" />
+                    <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="ButtonBorderBrush" />
+                    <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="SystemControlForegroundBaseHighBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="SystemControlForegroundBaseHighBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="SystemControlForegroundBaseHighBrush" />
                     <SolidColorBrush x:Key="ProgressBarBackground" Color="#D6DBE2" />
-                    <SolidColorBrush x:Key="ToolTipBackground" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#C1CBD7" />
+                    <StaticResource x:Key="ToolTipBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="DividerBrush" />
                     <!-- Keyboard focus: a 2 px accent ring over a 1 px page-colour gap, in place of Fluent's black and white pair. -->
                     <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#165EB5" />
                     <SolidColorBrush x:Key="PageBrush" Color="#F7F8FA" />
@@ -258,8 +277,8 @@
                     <StaticResource x:Key="MenuFlyoutItemForegroundPressed" ResourceKey="SystemControlForegroundBaseHighBrush" />
 
                     <StaticResource x:Key="NavIndicatorBrush" ResourceKey="AccentBrush" />
-                    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="PanelBrush" />
-                    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="ButtonBorderBrush" />
+                    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="DividerBrush" />
                     <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="SelectedNavBrush" />
                     <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="ButtonBackgroundPointerOver" />
                     <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" ResourceKey="MutedTextBrush" />
@@ -271,6 +290,7 @@
                     <SolidColorBrush x:Key="SidebarBrush" Color="#1C2026" />
                     <SolidColorBrush x:Key="StripBrush" Color="#1C2026" />
                     <SolidColorBrush x:Key="PanelBrush" Color="#252A32" />
+                    <SolidColorBrush x:Key="MenuSurfaceBrush" Color="#1D2128" />
                     <SolidColorBrush x:Key="FieldBrush" Color="#1B2027" />
                     <SolidColorBrush x:Key="DividerBrush" Color="#39414C" />
                     <SolidColorBrush x:Key="SelectedNavBrush" Color="#293F58" />
@@ -289,18 +309,18 @@
                     <SolidColorBrush x:Key="PosterPlaceholderBrush" Color="#293F58" />
                     <SolidColorBrush x:Key="FolderBrush" Color="#405670" />
 
-                    <SolidColorBrush x:Key="ButtonBackground" Color="#303741" />
-                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#3B4552" />
-                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#252C35" />
-                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#505D6E" />
+                    <SolidColorBrush x:Key="ButtonBackground" Color="Transparent" />
+                    <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#434D5B" />
                     <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#8291A5" />
-                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#505D6E" />
-                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="#303741" />
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#3B4552" />
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#252C35" />
-                    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#505D6E" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#434D5B" />
+                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="Transparent" />
+                    <StaticResource x:Key="ToggleButtonBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ToggleButtonBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#434D5B" />
                     <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#8291A5" />
-                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#505D6E" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#434D5B" />
                     <SolidColorBrush x:Key="AccentButtonBackground" Color="#196BC8" />
                     <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#1763BC" />
                     <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#12539E" />
@@ -310,22 +330,30 @@
                     <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="Transparent" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushPointerOver" Color="Transparent" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushPressed" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlBackground" Color="#1B2027" />
-                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#1B2027" />
-                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1B2027" />
-                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#505D6E" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#8291A5" />
+                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                    <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="FieldBrush" />
+                    <StaticResource x:Key="TextControlBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="ButtonBorderBrush" />
                     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#548AC7" />
-                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#303741" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#3B4552" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="Transparent" />
+                    <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="HoverBrush" />
                     <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#252C35" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#505D6E" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#8291A5" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#343C47" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#505D6E" />
+                    <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="ButtonBorderBrush" />
+                    <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="SystemControlForegroundBaseHighBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="SystemControlForegroundBaseHighBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="SystemControlForegroundBaseHighBrush" />
                     <SolidColorBrush x:Key="ProgressBarBackground" Color="#414B58" />
-                    <SolidColorBrush x:Key="ToolTipBackground" Color="#303741" />
-                    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#505D6E" />
+                    <StaticResource x:Key="ToolTipBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="DividerBrush" />
                     <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#91C6FF" />
                     <SolidColorBrush x:Key="PageBrush" Color="#171A20" />
                     <SolidColorBrush x:Key="SystemControlForegroundBaseHighBrush" Color="#F2F5F9" />
@@ -335,8 +363,8 @@
                     <StaticResource x:Key="MenuFlyoutItemForegroundPressed" ResourceKey="SystemControlForegroundBaseHighBrush" />
 
                     <StaticResource x:Key="NavIndicatorBrush" ResourceKey="SystemControlFocusVisualPrimaryBrush" />
-                    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="PanelBrush" />
-                    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="ButtonBorderBrush" />
+                    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="DividerBrush" />
                     <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="SelectedNavBrush" />
                     <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="ButtonBackgroundPointerOver" />
                     <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" ResourceKey="MutedTextBrush" />
@@ -351,6 +379,7 @@
                     <SolidColorBrush x:Key="SidebarBrush" Color="#050208" />
                     <SolidColorBrush x:Key="StripBrush" Color="#050208" />
                     <SolidColorBrush x:Key="PanelBrush" Color="#0E0818" />
+                    <SolidColorBrush x:Key="MenuSurfaceBrush" Color="#0A0612" />
                     <SolidColorBrush x:Key="FieldBrush" Color="#0A0612" />
                     <SolidColorBrush x:Key="DividerBrush" Color="#251840" />
                     <SolidColorBrush x:Key="SelectedNavBrush" Color="#1C1030" />
@@ -369,18 +398,18 @@
                     <SolidColorBrush x:Key="PosterPlaceholderBrush" Color="#1C1030" />
                     <SolidColorBrush x:Key="FolderBrush" Color="#2E1F4D" />
 
-                    <SolidColorBrush x:Key="ButtonBackground" Color="#1A1028" />
-                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#251638" />
-                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#120A1E" />
-                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#3A2A58" />
+                    <SolidColorBrush x:Key="ButtonBackground" Color="Transparent" />
+                    <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#342450" />
                     <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#55408A" />
-                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#3A2A58" />
-                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="#1A1028" />
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#251638" />
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#120A1E" />
-                    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#3A2A58" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#342450" />
+                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="Transparent" />
+                    <StaticResource x:Key="ToggleButtonBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ToggleButtonBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#342450" />
                     <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#55408A" />
-                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#3A2A58" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#342450" />
                     <SolidColorBrush x:Key="AccentButtonBackground" Color="#9B3DFF" />
                     <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#8C2EF5" />
                     <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#781BE0" />
@@ -390,22 +419,30 @@
                     <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="Transparent" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushPointerOver" Color="Transparent" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushPressed" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlBackground" Color="#0A0612" />
-                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#0A0612" />
-                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#0A0612" />
-                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#3A2A58" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#55408A" />
+                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                    <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="FieldBrush" />
+                    <StaticResource x:Key="TextControlBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="ButtonBorderBrush" />
                     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#7A52B8" />
-                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#1A1028" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#251638" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="Transparent" />
+                    <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="HoverBrush" />
                     <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#120A1E" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#3A2A58" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#55408A" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#140B22" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#3A2A58" />
+                    <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="ButtonBorderBrush" />
+                    <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="SystemControlForegroundBaseHighBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="SystemControlForegroundBaseHighBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="SystemControlForegroundBaseHighBrush" />
                     <SolidColorBrush x:Key="ProgressBarBackground" Color="#2A1D44" />
-                    <SolidColorBrush x:Key="ToolTipBackground" Color="#1A1028" />
-                    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#3A2A58" />
+                    <StaticResource x:Key="ToolTipBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="DividerBrush" />
                     <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#C59BFF" />
                     <SolidColorBrush x:Key="PageBrush" Color="#000000" />
                     <SolidColorBrush x:Key="SystemControlForegroundBaseHighBrush" Color="#F6F0FF" />
@@ -415,8 +452,8 @@
                     <StaticResource x:Key="MenuFlyoutItemForegroundPressed" ResourceKey="SystemControlForegroundBaseHighBrush" />
 
                     <StaticResource x:Key="NavIndicatorBrush" ResourceKey="AccentBrush" />
-                    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="PanelBrush" />
-                    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="ButtonBorderBrush" />
+                    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="DividerBrush" />
                     <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="SelectedNavBrush" />
                     <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="ButtonBackgroundPointerOver" />
                     <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" ResourceKey="MutedTextBrush" />
@@ -431,6 +468,7 @@
                     <SolidColorBrush x:Key="SidebarBrush" Color="#282828" />
                     <SolidColorBrush x:Key="StripBrush" Color="#282828" />
                     <SolidColorBrush x:Key="PanelBrush" Color="#32302F" />
+                    <SolidColorBrush x:Key="MenuSurfaceBrush" Color="#252626" />
                     <SolidColorBrush x:Key="FieldBrush" Color="#1D2021" />
                     <SolidColorBrush x:Key="DividerBrush" Color="#3C3836" />
                     <SolidColorBrush x:Key="SelectedNavBrush" Color="#46403C" />
@@ -448,18 +486,18 @@
                     <SolidColorBrush x:Key="PosterPlaceholderBrush" Color="#3C3836" />
                     <SolidColorBrush x:Key="FolderBrush" Color="#504945" />
 
-                    <SolidColorBrush x:Key="ButtonBackground" Color="#3C3836" />
-                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#504945" />
-                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#32302F" />
-                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#665C54" />
+                    <SolidColorBrush x:Key="ButtonBackground" Color="Transparent" />
+                    <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#5A5049" />
                     <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#7C6F64" />
-                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#665C54" />
-                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="#3C3836" />
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#504945" />
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#32302F" />
-                    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#665C54" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#5A5049" />
+                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="Transparent" />
+                    <StaticResource x:Key="ToggleButtonBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ToggleButtonBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#5A5049" />
                     <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#7C6F64" />
-                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#665C54" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#5A5049" />
                     <SolidColorBrush x:Key="AccentButtonBackground" Color="#8EC07C" />
                     <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#7DAF73" />
                     <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#689D6A" />
@@ -469,24 +507,32 @@
                     <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="Transparent" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushPointerOver" Color="Transparent" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushPressed" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlBackground" Color="#1D2021" />
-                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#1D2021" />
-                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1D2021" />
-                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#665C54" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#7C6F64" />
+                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                    <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="FieldBrush" />
+                    <StaticResource x:Key="TextControlBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="ButtonBorderBrush" />
                     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#689D6A" />
                     <!-- Gruvbox's own selection colour: cream text stays readable on it, which it would not on the light aqua. -->
                     <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#665C54" />
-                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#3C3836" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#504945" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="Transparent" />
+                    <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="HoverBrush" />
                     <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#32302F" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#665C54" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#7C6F64" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#3C3836" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#665C54" />
+                    <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="ButtonBorderBrush" />
+                    <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="SystemControlForegroundBaseHighBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="SystemControlForegroundBaseHighBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="SystemControlForegroundBaseHighBrush" />
                     <SolidColorBrush x:Key="ProgressBarBackground" Color="#504945" />
-                    <SolidColorBrush x:Key="ToolTipBackground" Color="#3C3836" />
-                    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#665C54" />
+                    <StaticResource x:Key="ToolTipBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="DividerBrush" />
                     <!-- Marks Fluent draws on the accent: white on the light aqua would read at 2:1. -->
                     <StaticResource x:Key="CheckBoxCheckGlyphForegroundChecked" ResourceKey="OnAccentBrush" />
                     <StaticResource x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" ResourceKey="OnAccentBrush" />
@@ -506,8 +552,8 @@
                     <StaticResource x:Key="MenuFlyoutItemForegroundPressed" ResourceKey="SystemControlForegroundBaseHighBrush" />
 
                     <StaticResource x:Key="NavIndicatorBrush" ResourceKey="AccentBrush" />
-                    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="PanelBrush" />
-                    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="ButtonBorderBrush" />
+                    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="DividerBrush" />
                     <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="SelectedNavBrush" />
                     <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="ButtonBackgroundPointerOver" />
                     <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" ResourceKey="MutedTextBrush" />
@@ -523,6 +569,7 @@
                     <SolidColorBrush x:Key="SidebarBrush" Color="#121631" />
                     <SolidColorBrush x:Key="StripBrush" Color="#121631" />
                     <SolidColorBrush x:Key="PanelBrush" Color="#191E3E" />
+                    <SolidColorBrush x:Key="MenuSurfaceBrush" Color="#131733" />
                     <SolidColorBrush x:Key="FieldBrush" Color="#10132B" />
                     <SolidColorBrush x:Key="DividerBrush" Color="#2A3160" />
                     <SolidColorBrush x:Key="SelectedNavBrush" Color="#283378" />
@@ -541,18 +588,18 @@
                     <SolidColorBrush x:Key="PosterPlaceholderBrush" Color="#283378" />
                     <SolidColorBrush x:Key="FolderBrush" Color="#36428A" />
 
-                    <SolidColorBrush x:Key="ButtonBackground" Color="#222850" />
-                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#2C3466" />
-                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#1A1F3E" />
-                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#3A4380" />
+                    <SolidColorBrush x:Key="ButtonBackground" Color="Transparent" />
+                    <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#333C73" />
                     <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#5663B0" />
-                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#3A4380" />
-                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="#222850" />
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#2C3466" />
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#1A1F3E" />
-                    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#3A4380" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#333C73" />
+                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="Transparent" />
+                    <StaticResource x:Key="ToggleButtonBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ToggleButtonBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#333C73" />
                     <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#5663B0" />
-                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#3A4380" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#333C73" />
                     <SolidColorBrush x:Key="AccentButtonBackground" Color="#4A5EE8" />
                     <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#5468F2" />
                     <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#4155DC" />
@@ -562,22 +609,30 @@
                     <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="Transparent" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushPointerOver" Color="Transparent" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushPressed" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlBackground" Color="#10132B" />
-                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#10132B" />
-                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#10132B" />
-                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#3A4380" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#5663B0" />
+                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                    <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="FieldBrush" />
+                    <StaticResource x:Key="TextControlBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="ButtonBorderBrush" />
                     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#6A79D6" />
-                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#222850" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#2C3466" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="Transparent" />
+                    <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="HoverBrush" />
                     <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#1A1F3E" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#3A4380" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#5663B0" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#1F2550" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#3A4380" />
+                    <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="ButtonBorderBrush" />
+                    <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="DividerBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="HoverBrush" />
+                    <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="SelectedNavBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="SystemControlForegroundBaseHighBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="SystemControlForegroundBaseHighBrush" />
+                    <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="SystemControlForegroundBaseHighBrush" />
                     <SolidColorBrush x:Key="ProgressBarBackground" Color="#2A3160" />
-                    <SolidColorBrush x:Key="ToolTipBackground" Color="#222850" />
-                    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#3A4380" />
+                    <StaticResource x:Key="ToolTipBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="DividerBrush" />
                     <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#A3B1FF" />
                     <SolidColorBrush x:Key="PageBrush" Color="#0D1024" />
                     <SolidColorBrush x:Key="SystemControlForegroundBaseHighBrush" Color="#EEF0FF" />
@@ -587,8 +642,8 @@
                     <StaticResource x:Key="MenuFlyoutItemForegroundPressed" ResourceKey="SystemControlForegroundBaseHighBrush" />
 
                     <SolidColorBrush x:Key="NavIndicatorBrush" Color="#F2C230" />
-                    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="PanelBrush" />
-                    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="ButtonBorderBrush" />
+                    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="MenuSurfaceBrush" />
+                    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="DividerBrush" />
                     <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="SelectedNavBrush" />
                     <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="ButtonBackgroundPointerOver" />
                     <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" ResourceKey="MutedTextBrush" />
@@ -618,10 +673,37 @@
             <Setter Property="SelectionForegroundBrush" Value="{DynamicResource SelectedTextBrush}" />
         </Style>
         <Style Selector="TextBox.searchField">
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
         </Style>
         <Style Selector="TextBox.searchField:pointerover:not(:focus) /template/ Border#PART_BorderElement">
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+        </Style>
+        <!-- Form text fields: flat bottom hairline instead of a heavy surrounding box. Search fields keep their frame. -->
+        <Style Selector="TextBox:not(.searchField):not(.bare)">
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="CornerRadius" Value="5,5,0,0" />
+            <Setter Property="Padding" Value="6,6,8,6" />
+        </Style>
+        <Style Selector="TextBox:not(.searchField):not(.bare):pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style Selector="TextBox:not(.searchField):not(.bare):focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
+        </Style>
+        <!-- Borderless inline search inputs sitting flush under a hairline. -->
+        <Style Selector="TextBox.bare">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="4,5" />
+            <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+        </Style>
+        <Style Selector="TextBox.bare /template/ Border#PART_BorderElement, TextBox.bare:pointerover /template/ Border#PART_BorderElement, TextBox.bare:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
         <Style Selector="SelectableTextBlock">
             <Setter Property="SelectionForegroundBrush" Value="{DynamicResource SelectedTextBrush}" />
@@ -629,7 +711,7 @@
         <Style Selector=":is(TextBlock).muted">
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
         </Style>
-        <Style Selector="TextBlock.pageTitle">
+        <Style Selector=":is(TextBlock).pageTitle">
             <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
             <Setter Property="FontSize" Value="{DynamicResource PageTitleFontSize}" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -811,6 +893,40 @@
         <Style Selector="ComboBox.sort:pointerover Path.icon, ComboBox.sort:focus-visible Path.icon">
             <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
         </Style>
+        <!-- Quiet unboxed dropdowns: flat bottom hairline at rest, subtle hover fill, and bounded subtle menu surface. -->
+        <Style Selector="ComboBox">
+            <Setter Property="MaxDropDownHeight" Value="240" />
+        </Style>
+        <Style Selector="ComboBox:not(.sort)">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="CornerRadius" Value="4,4,0,0" />
+            <Setter Property="Padding" Value="4,5,6,5" />
+            <Setter Property="MinHeight" Value="28" />
+        </Style>
+        <Style Selector="ComboBox:not(.sort):pointerover /template/ Border#Background">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+        </Style>
+        <Style Selector="ComboBox:not(.sort):pressed /template/ Border#Background, ComboBox:not(.sort):dropdownopen /template/ Border#Background, ComboBox:not(.sort):focus-visible /template/ Border#Background">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="ComboBox:not(.sort) /template/ PathIcon#DropDownGlyph">
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="ComboBox:not(.sort):pointerover /template/ PathIcon#DropDownGlyph, ComboBox:not(.sort):dropdownopen /template/ PathIcon#DropDownGlyph">
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+        <Style Selector="ComboBox /template/ Border#PopupBorder">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="0,3" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="ComboBox /template/ Popup#PART_Popup">
+            <Setter Property="Placement" Value="BottomEdgeAlignedLeft" />
+        </Style>
         <!-- Rows of a dropdown or menu sit inside its rounded frame with rounded corners of their own, so a highlighted
              row follows the frame's shape. -->
         <Style Selector="ComboBoxItem, MenuItem">
@@ -819,6 +935,8 @@
         </Style>
         <!-- Keyboard-focused dropdown row (arrows or type-to-search): rounded highlight matching the frame, no square adorner. -->
         <Style Selector="ComboBoxItem">
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="CornerRadius" Value="5" />
             <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="BorderBrush" Value="Transparent" />
@@ -853,7 +971,8 @@
 
         <!-- Buttons -->
         <Style Selector="Button">
-            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="Padding" Value="11,5" />
+            <Setter Property="MinHeight" Value="0" />
         </Style>
         <Style Selector="Button.small">
             <Setter Property="Padding" Value="10,4" />
@@ -872,11 +991,15 @@
         </Style>
         <Style Selector="Button.inField /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.inField /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource LinkTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.inField:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
         <Style Selector="Button.inField:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.inField:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
         </Style>
         <!-- A row of actions has one boxed button at most. The others are plain, so the row reads as one set of choices. -->
         <Style Selector="Button.plain /template/ ContentPresenter#PART_ContentPresenter">
@@ -1134,8 +1257,100 @@
         </Style>
 
         <Style Selector="FlyoutPresenter">
-            <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+            <Setter Property="Background" Value="{DynamicResource MenuSurfaceBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+        </Style>
+
+        <!-- Refined architectural toggle switch: slim 34x18 rounded-square track with a 12x12 inner block,
+             keeping PART_SwitchKnob / PART_MovingKnobs for drag behavior and LowSpec StillMotion. -->
+        <Style Selector="ToggleSwitch">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+            <Setter Property="KnobTransitions">
+                <Transitions>
+                    <DoubleTransition Property="(Canvas.Left)" Duration="0:0:0.15" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                        <Border x:Name="SwitchTrack" Grid.Column="0" Width="34" Height="18" CornerRadius="5"
+                                BorderThickness="1" VerticalAlignment="Center" Cursor="Hand">
+                            <Canvas x:Name="PART_SwitchKnob" Width="16" Height="16" HorizontalAlignment="Left"
+                                    ClipToBounds="False">
+                                <Grid x:Name="PART_MovingKnobs" Width="16" Height="16"
+                                      Transitions="{TemplateBinding KnobTransitions}">
+                                    <Border x:Name="SwitchThumb" Width="12" Height="12" CornerRadius="3"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Grid>
+                            </Canvas>
+                        </Border>
+                        <Panel Grid.Column="1" VerticalAlignment="Center">
+                            <Border x:Name="OffContentHost">
+                                <ContentPresenter x:Name="PART_OffContentPresenter"
+                                                  Margin="10,0,0,0"
+                                                  Content="{TemplateBinding OffContent}"
+                                                  ContentTemplate="{TemplateBinding OffContentTemplate}"
+                                                  IsVisible="{TemplateBinding OffContent, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                  VerticalAlignment="Center" />
+                            </Border>
+                            <Border x:Name="OnContentHost">
+                                <ContentPresenter x:Name="PART_OnContentPresenter"
+                                                  Margin="10,0,0,0"
+                                                  Content="{TemplateBinding OnContent}"
+                                                  ContentTemplate="{TemplateBinding OnContentTemplate}"
+                                                  IsVisible="{TemplateBinding OnContent, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                  VerticalAlignment="Center" />
+                            </Border>
+                        </Panel>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleSwitch:unchecked /template/ Border#OnContentHost">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="ToggleSwitch:checked /template/ Border#OffContentHost">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="ToggleSwitch /template/ Border#SwitchTrack">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+        </Style>
+        <Style Selector="ToggleSwitch /template/ Border#SwitchThumb">
+            <Setter Property="Background" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="Opacity" Value="0.72" />
+        </Style>
+        <Style Selector="ToggleSwitch:pointerover /template/ Border#SwitchTrack">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrushPointerOver}" />
+        </Style>
+        <Style Selector="ToggleSwitch:pointerover /template/ Border#SwitchThumb">
+            <Setter Property="Opacity" Value="0.95" />
+        </Style>
+        <Style Selector="ToggleSwitch:checked /template/ Border#SwitchTrack">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="ToggleSwitch:checked /template/ Border#SwitchThumb">
+            <Setter Property="Background" Value="{DynamicResource LinkTextBrush}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="ToggleSwitch:checked:pointerover /template/ Border#SwitchTrack">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LinkTextBrush}" />
+        </Style>
+        <Style Selector="ToggleSwitch:checked:pointerover /template/ Border#SwitchThumb">
+            <Setter Property="Background" Value="{DynamicResource LinkTextBrush}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="ToggleSwitch:pressed /template/ Border#SwitchThumb">
+            <Setter Property="Width" Value="14" />
+        </Style>
+        <Style Selector="ToggleSwitch:disabled /template/ Border#SwitchTrack, ToggleSwitch:disabled /template/ Border#SwitchThumb">
+            <Setter Property="Opacity" Value="0.45" />
         </Style>
 
         <!-- Pages are flat: headings and space group them, and a hairline splits repeated rows. A surface is only for

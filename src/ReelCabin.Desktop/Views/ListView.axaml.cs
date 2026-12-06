@@ -49,7 +49,11 @@ public partial class ListView : UserControl
     // The other look starts at the top: a place in the rows is no place among the tiles.
     private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ListViewModel.Look)) Scroller.Offset = new Vector(Scroller.Offset.X, 0);
+        if (e.PropertyName == nameof(ListViewModel.Look))
+        {
+            Scroller.Offset = new Vector(Scroller.Offset.X, 0);
+            QuickSwap.Pulse(Scroller, fromOpacity: 0.65, ms: 100);
+        }
     }
 
     // Where the focus goes after an edit: the card with the key, else the one now at its place.

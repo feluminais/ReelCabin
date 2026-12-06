@@ -43,6 +43,7 @@ public class HomeViewModel(
     private var loading: Job? = null
     private var read = false
     private var shownBefore = false
+    private var loadedContinue: List<ContinueItem> = emptyList()
 
     init {
         load()
@@ -50,6 +51,7 @@ public class HomeViewModel(
         viewModelScope.launch {
             var before = waiting.value
             waiting.collect { now ->
+                showContinue()
                 // The server has a file's progress now: its rows read it. The server says so too, but only seconds later.
                 if ((before.keys - now.keys).isNotEmpty()) load()
                 before = now
@@ -70,13 +72,30 @@ public class HomeViewModel(
     private fun load() {
         loading?.cancel()
         loading = viewModelScope.launch {
+            if (!read) {
+                val cachedContinue = library.cachedContinue()
+                val cachedRecent = library.cachedRecent()
+                if (cachedContinue != null || cachedRecent != null) {
+                    read = true
+                    if (cachedContinue != null) loadedContinue = cachedContinue
+                    _state.update {
+                        it.copy(
+                            continueWatching = loadedContinue.withWaiting(waiting.value),
+                            recent = cachedRecent ?: it.recent,
+                            loading = false,
+                            failed = false,
+                        )
+                    }
+                }
+            }
             val continuing = async { library.continueWatching() }
             val recent = library.recent()
             val playing = continuing.await()
             read = read || playing is Outcome.Ok || recent is Outcome.Ok
+            (playing as? Outcome.Ok)?.value?.let { loadedContinue = it }
             _state.update {
                 it.copy(
-                    continueWatching = (playing as? Outcome.Ok)?.value ?: it.continueWatching,
+                    continueWatching = loadedContinue.withWaiting(waiting.value),
                     recent = (recent as? Outcome.Ok)?.value ?: it.recent,
                     loading = false,
                     failed = !read,
@@ -85,10 +104,26 @@ public class HomeViewModel(
         }
     }
 
+    private fun showContinue() {
+        if (loadedContinue.isEmpty()) return
+        _state.update { it.copy(continueWatching = loadedContinue.withWaiting(waiting.value)) }
+    }
+
     public companion object {
         public fun factory(library: LibraryRepository, waiting: StateFlow<Map<Int, PendingProgress>>): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer { HomeViewModel(library, waiting) }
             }
+    }
+}
+
+private fun List<ContinueItem>.withWaiting(waiting: Map<Int, PendingProgress>): List<ContinueItem> {
+    if (waiting.isEmpty()) return this
+    return map { item ->
+        val entry = waiting[item.fileId] ?: return@map item
+        item.copy(
+            positionS = entry.positionS ?: item.positionS,
+            durationS = entry.durationS.takeIf { it > 0 } ?: item.durationS,
+        )
     }
 }

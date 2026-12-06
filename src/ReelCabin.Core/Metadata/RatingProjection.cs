@@ -8,6 +8,9 @@ public readonly record struct RatingPick(double Value, RatingSource Source, bool
 {
     public int Votes { get; init; }
 
+    /// <summary>Draw the source icon with its brand colours instead of an outline.</summary>
+    public bool ColoredIcon { get; init; }
+
     /// <summary>The source to label the rating with; null for no icon.</summary>
     public RatingSource? Icon => HideIcon ? null : Source;
 }

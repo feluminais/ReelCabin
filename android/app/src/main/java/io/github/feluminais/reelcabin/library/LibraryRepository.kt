@@ -16,13 +16,17 @@ import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
 import io.github.feluminais.reelcabin.net.WatchedRequest
 import io.github.feluminais.reelcabin.net.apiCall
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.URLEncoder
+import java.util.Locale
 
 /** The two lists of the library. */
 public enum class MediaKind(public val wire: TitleKind) {
@@ -40,33 +44,34 @@ public data class SearchHit(
 )
 
 /**
- * The library of the server this phone joined. Every call goes over the network; a failure comes back as an
- * [Outcome.Err] and is told to the [monitor], which shows the states that hold.
+ * The library of the server this phone joined. Every call goes over the network when reachable; a failure comes back
+ * as an [Outcome.Err] and is told to the [monitor], which shows the states that hold.
  *
- * A read that finds the server out of reach gives the last answer it had, so the pages a viewer has opened stay usable
- * while the connection is down. Each place the server gives or takes is told to [places], so a downloaded file starts
- * there offline too.
+ * A read that finds the server out of reach gives the last answer kept in [cache] (persisted on disk across restarts)
+ * or [savedTitle] (kept beside downloaded files), so Home, Movies, Shows, Search and title pages stay usable while
+ * offline. Each place the server gives or takes is told to [places], so a downloaded file starts there offline too.
  *
  * Keep in step with RemoteLibrary.cs: the routes and what a missing title reads as.
  *
  * @param scope listens to the [monitor] for as long as the session lasts.
+ * @param onReconnected runs once the connection returns after a drop, before [changed] is emitted (e.g. to flush
+ *   pending progress first so pages reload the merged server state).
  */
 public class LibraryRepository(
     private val api: Api,
     private val monitor: ConnectionMonitor,
     scope: CoroutineScope,
     private val places: KeptPlaces = KeptPlaces.None,
+    public val cache: LibraryCache = LibraryCache(),
+    private val savedTitle: (Int) -> TitleDetailsView? = { null },
+    private val onReconnected: (suspend () -> Unit)? = null,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     // Only that something changed matters, and one signal covers any number of changes.
     private val _changed = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** The library changed on the server, or the connection came back after missing whatever changed meanwhile. */
     public val changed: SharedFlow<Unit> = _changed.asSharedFlow()
-
-    private val lastContinue = LastAnswers<Unit, List<ContinueItem>>(1)
-    private val lastRecent = LastAnswers<Unit, List<TitleCard>>(1)
-    private val lastTitles = LastAnswers<MediaKind, List<TitleCard>>(MediaKind.entries.size)
-    private val lastTitle = LastAnswers<Int, TitleDetailsView>(KEPT_TITLES)
 
     init {
         scope.launch {
@@ -78,7 +83,10 @@ public class LibraryRepository(
             monitor.state.collect { state ->
                 when {
                     state == ConnectionState.Connected -> {
-                        if (down) _changed.tryEmit(Unit)
+                        if (down) {
+                            onReconnected?.invoke()
+                            _changed.tryEmit(Unit)
+                        }
                         down = false
                         connected = true
                     }
@@ -97,34 +105,83 @@ public class LibraryRepository(
     public val connected: Boolean
         get() = monitor.state.value == ConnectionState.Connected
 
+    /** Tells every open screen to reload from the server (or cache). */
+    public fun notifyChanged() {
+        _changed.tryEmit(Unit)
+    }
+
+    public suspend fun cachedContinue(): List<ContinueItem>? = cache.continueWatching()
+
+    public suspend fun cachedRecent(): List<TitleCard>? = cache.recent()
+
+    public suspend fun cachedTitles(kind: MediaKind): List<TitleCard>? = cache.titles(kind)
+
+    public suspend fun cachedTitle(id: Int): TitleDetailsView? =
+        cache.title(id) ?: withContext(io) { savedTitle(id) }
+
     public suspend fun continueWatching(): Outcome<List<ContinueItem>> =
-        kept(lastContinue, Unit) { api.get<List<ContinueItem>>("continue?limit=$ROW_LIMIT") }
+        kept(read = { cache.continueWatching() }, write = { cache.saveContinueWatching(it) }) {
+            api.get<List<ContinueItem>>("continue?limit=$ROW_LIMIT")
+        }
 
     public suspend fun recent(): Outcome<List<TitleCard>> =
-        kept(lastRecent, Unit) { api.get<List<TitleCard>>("recent?limit=$ROW_LIMIT") }
+        kept(read = { cache.recent() }, write = { cache.saveRecent(it) }) {
+            api.get<List<TitleCard>>("recent?limit=$ROW_LIMIT")
+        }
 
     /** In the server's order, by name. */
     public suspend fun titles(kind: MediaKind): Outcome<List<TitleCard>> =
-        kept(lastTitles, kind) { api.get<List<TitleCard>>("titles?kind=${kind.wire.name}") }
+        kept(read = { cache.titles(kind) }, write = { cache.saveTitles(kind, it) }) {
+            api.get<List<TitleCard>>("titles?kind=${kind.wire.name}")
+        }
 
     /** Null when the title is no longer shared with this account. */
     public suspend fun title(id: Int): Outcome<TitleDetailsView?> {
-        val outcome = kept(lastTitle, id) { api.get<TitleDetailsView>("titles/$id").also { places.rememberTitle(it) } }
+        val outcome = kept(
+            read = { cachedTitle(id) },
+            write = { details ->
+                cache.saveTitle(details)
+                places.rememberTitle(details)
+            },
+        ) {
+            api.get<TitleDetailsView>("titles/$id")
+        }
         if (!outcome.isNotFound()) return outcome
-        lastTitle.forget(id)
+        cache.forgetTitle(id)
         return Outcome.Ok(null)
+    }
+
+    /** Re-reads each title from the server into the cache and downloads folder, ignoring ones that fail. */
+    public suspend fun refreshTitles(ids: Collection<Int>) {
+        for (id in ids.distinct()) {
+            val outcome = told(apiCall { api.get<TitleDetailsView>("titles/$id") })
+            if (outcome is Outcome.Ok) {
+                cache.saveTitle(outcome.value)
+                places.rememberTitle(outcome.value)
+            }
+        }
     }
 
     /** Titles in the library whose name matches [text]; blank text matches nothing and asks nothing. */
     public suspend fun search(text: String): Outcome<List<SearchHit>> {
         val query = text.trim()
         if (query.isEmpty()) return Outcome.Ok(emptyList())
+        if (monitor.state.value == ConnectionState.Unreachable) {
+            cachedSearch(query)?.let { return Outcome.Ok(it) }
+        }
         val route = "search/local?q=${URLEncoder.encode(query, Charsets.UTF_8.name())}&limit=$SEARCH_LIMIT"
-        return told(apiCall { api.get<List<TitleCard>>(route) }.map { cards -> cards.map(::hitOf) })
+        val outcome = told(apiCall { api.get<List<TitleCard>>(route) }.map { cards -> cards.map(::hitOf) })
+        if (outcome is Outcome.Err && outcome.error is AppError.Unreachable) {
+            cachedSearch(query)?.let { return Outcome.Ok(it) }
+        }
+        return outcome
     }
 
     /** The file of the episode to play next, or null when there is none or the title is gone. */
     public suspend fun next(titleId: Int): Outcome<Int?> {
+        if (monitor.state.value == ConnectionState.Unreachable) {
+            return Outcome.Err(AppError.Unreachable(nothingListens = false))
+        }
         val outcome = told(apiCall { api.get<NextReply>("titles/$titleId/next") })
         return if (outcome.isNotFound()) Outcome.Ok(null) else outcome.map { it.fileId }
     }
@@ -148,11 +205,31 @@ public class LibraryRepository(
         return outcome
     }
 
-    private suspend fun <K, T> kept(answers: LastAnswers<K, T>, key: K, call: suspend () -> T): Outcome<T> =
-        when (val outcome = told(apiCall { call() })) {
-            is Outcome.Ok -> outcome.also { answers.keep(key, it.value) }
-            is Outcome.Err -> answers.get(key)?.takeIf { outcome.error is AppError.Unreachable }?.let { Outcome.Ok(it) } ?: outcome
+    private suspend fun cachedSearch(query: String): List<SearchHit>? {
+        val movies = cache.titles(MediaKind.Movie)
+        val shows = cache.titles(MediaKind.Show)
+        if (movies == null && shows == null) return null
+        val needle = query.lowercase(Locale.ROOT)
+        return (movies.orEmpty() + shows.orEmpty())
+            .filter { it.name.lowercase(Locale.ROOT).contains(needle) }
+            .sortedWith(compareBy<TitleCard>({ !it.name.lowercase(Locale.ROOT).startsWith(needle) }, { it.name.lowercase(Locale.ROOT) }))
+            .take(SEARCH_LIMIT)
+            .map(::hitOf)
+    }
+
+    private suspend fun <T> kept(
+        read: suspend () -> T?,
+        write: suspend (T) -> Unit,
+        call: suspend () -> T,
+    ): Outcome<T> {
+        if (monitor.state.value == ConnectionState.Unreachable) {
+            read()?.let { return Outcome.Ok(it) }
         }
+        return when (val outcome = told(apiCall { call() })) {
+            is Outcome.Ok -> outcome.also { write(it.value) }
+            is Outcome.Err -> read()?.takeIf { outcome.error is AppError.Unreachable }?.let { Outcome.Ok(it) } ?: outcome
+        }
+    }
 
     private fun <T> told(outcome: Outcome<T>): Outcome<T> {
         if (outcome is Outcome.Err) monitor.report(outcome.error)
@@ -165,9 +242,6 @@ public class LibraryRepository(
         // As many as a row on Home shows. Keep in step with RowLimit in PageViewModels.cs, so both ends show the same rows.
         const val ROW_LIMIT = 20
         const val SEARCH_LIMIT = 50
-
-        // Title pages a viewer may go back to while the server is away.
-        const val KEPT_TITLES = 32
     }
 }
 
@@ -179,26 +253,3 @@ private fun <T, R> Outcome<T>.map(transform: (T) -> R): Outcome<R> = when (this)
 }
 
 private fun hitOf(card: TitleCard): SearchHit = SearchHit(card.titleId, card.kind, card.name, card.year, card.posterPath)
-
-/** The newest answers to a few questions, the least recently given dropped first. */
-private class LastAnswers<K, V>(private val most: Int) {
-    private val answers = LinkedHashMap<K, V>(most, LOAD_FACTOR, true)
-
-    @Synchronized
-    fun keep(key: K, value: V) {
-        answers[key] = value
-        if (answers.size > most) answers.remove(answers.keys.first())
-    }
-
-    @Synchronized
-    fun get(key: K): V? = answers[key]
-
-    @Synchronized
-    fun forget(key: K) {
-        answers.remove(key)
-    }
-
-    private companion object {
-        const val LOAD_FACTOR = 0.75f
-    }
-}

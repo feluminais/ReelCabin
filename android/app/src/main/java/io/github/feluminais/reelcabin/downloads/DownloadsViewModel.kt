@@ -6,13 +6,16 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.feluminais.reelcabin.core.Outcome
+import io.github.feluminais.reelcabin.net.TitleDetailsView
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -51,6 +54,8 @@ public class DownloadsViewModel(
     private val downloads: DownloadsRepository,
     private val source: DownloadSource,
     private val notifications: () -> Boolean,
+    private val titleDetails: (Int) -> TitleDetailsView? = { downloads.savedTitle(it).details },
+    detailsRevision: StateFlow<Int> = MutableStateFlow(0),
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     public val state: StateFlow<DownloadsState> = downloads.all
@@ -61,6 +66,13 @@ public class DownloadsViewModel(
     /** Each file's download, by file id, for the title page. */
     public val byFile: StateFlow<Map<Int, Download>> = downloads.all
         .map { rows -> rows.associateBy(Download::fileId) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** Each downloaded title's badge (partial or full), by title id, for Movies, Shows and Home. */
+    public val badges: StateFlow<Map<Int, DownloadBadge>> = combine(downloads.all, detailsRevision) { rows, _ ->
+        downloadBadgesByTitle(rows) { id -> titleDetails(id) ?: downloads.savedTitle(id).details }
+    }
+        .flowOn(io)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     private val _events = MutableSharedFlow<DownloadsEvent>(extraBufferCapacity = 1)
@@ -103,6 +115,10 @@ public class DownloadsViewModel(
             downloads: DownloadsRepository,
             source: DownloadSource,
             notifications: () -> Boolean,
-        ): ViewModelProvider.Factory = viewModelFactory { initializer { DownloadsViewModel(downloads, source, notifications) } }
+            titleDetails: (Int) -> TitleDetailsView? = { downloads.savedTitle(it).details },
+            detailsRevision: StateFlow<Int> = MutableStateFlow(0),
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { DownloadsViewModel(downloads, source, notifications, titleDetails, detailsRevision) }
+        }
     }
 }

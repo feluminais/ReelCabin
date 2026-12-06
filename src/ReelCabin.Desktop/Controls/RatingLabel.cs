@@ -12,7 +12,7 @@ using ReelCabin.Core.Settings;
 namespace ReelCabin.Desktop.Controls;
 
 /// <summary>
-/// A rating as the app shows it: an outlined star, the value with one decimal, and a small pill in the colours of the
+/// A rating as the app shows it: an outlined star, the value with one decimal, and a small outlined tag naming the
 /// source it came from. Hidden while <see cref="Value"/> is null. The star and the number take the text colour around it.
 /// </summary>
 public sealed class RatingLabel : StackPanel
@@ -20,6 +20,8 @@ public sealed class RatingLabel : StackPanel
     public static readonly StyledProperty<double?> ValueProperty = AvaloniaProperty.Register<RatingLabel, double?>(nameof(Value));
 
     public static readonly StyledProperty<RatingSource?> SourceProperty = AvaloniaProperty.Register<RatingLabel, RatingSource?>(nameof(Source));
+
+    public static readonly StyledProperty<bool> ColoredSourceProperty = AvaloniaProperty.Register<RatingLabel, bool>(nameof(ColoredSource));
 
     /// <summary>Off where the star would repeat, as in the second rating of a pair.</summary>
     public static readonly StyledProperty<bool> ShowStarProperty = AvaloniaProperty.Register<RatingLabel, bool>(nameof(ShowStar), true);
@@ -45,6 +47,7 @@ public sealed class RatingLabel : StackPanel
     {
         ValueProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
         SourceProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
+        ColoredSourceProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
         ShowStarProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
         IsEditedProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
         AlignInRowsProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
@@ -69,6 +72,12 @@ public sealed class RatingLabel : StackPanel
     {
         get => GetValue(SourceProperty);
         set => SetValue(SourceProperty, value);
+    }
+
+    public bool ColoredSource
+    {
+        get => GetValue(ColoredSourceProperty);
+        set => SetValue(ColoredSourceProperty, value);
     }
 
     public bool ShowStar
@@ -137,7 +146,7 @@ public sealed class RatingLabel : StackPanel
         }
 
         Children.Add(_valueText);
-        if (Source is { } source) Children.Add(SourcePill.For(source));
+        if (Source is { } source) Children.Add(SourcePill.For(source, ColoredSource));
         if (IsEdited)
         {
             var pencil = new Avalonia.Controls.Shapes.Path
@@ -229,47 +238,95 @@ public sealed class RatingLine : WrapPanel
     {
         Children.Clear();
         foreach (var rating in Ratings ?? [])
-            Children.Add(new RatingLabel { Value = rating.Value, Source = rating.Icon, IsEdited = rating.IsEdited, Votes = rating.Votes });
+            Children.Add(new RatingLabel { Value = rating.Value, Source = rating.Icon, ColoredSource = rating.ColoredIcon, IsEdited = rating.IsEdited, Votes = rating.Votes });
     }
 }
 
-/// <summary>The name of a rating source in that source's own colours: TMDB's navy with its teal-to-blue lettering, IMDb's yellow with black.</summary>
+/// <summary>The official IMDb and TMDB source badges, rendered either as theme-tinted outlines or brand colours.</summary>
 public static class SourcePill
 {
-    private static readonly IBrush TmdbBackground = new SolidColorBrush(Color.Parse("#0D253F"));
-
-    private static readonly IBrush TmdbText = new LinearGradientBrush
+    private static readonly IBrush ImdbGold = new SolidColorBrush(Color.Parse("#F5C518"));
+    private static readonly IBrush TmdbNavy = new SolidColorBrush(Color.Parse("#0D253F"));
+    private static readonly IBrush TmdbGradient = new LinearGradientBrush
     {
         StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
         EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
-        GradientStops = { new GradientStop(Color.Parse("#90CEA1"), 0), new GradientStop(Color.Parse("#01B4E4"), 1) },
+        GradientStops =
+        [
+            new GradientStop(Color.Parse("#90CEA1"), 0),
+            new GradientStop(Color.Parse("#01B4E4"), 1),
+        ],
     };
 
-    private static readonly IBrush ImdbBackground = new SolidColorBrush(Color.Parse("#F5C518"));
+    // Condensed heavy IMDb wordmark on a 42 by 14 box (EvenOdd counters for D and b).
+    private static readonly Geometry ImdbWordmark = Geometry.Parse(
+        "F0 M2,1 H5.5 V13 H2 Z " +
+        "M7,1 H10.6 L13,8.2 L15.4,1 H19 V13 H16.1 V5.8 L14.1,13 H11.9 L9.9,5.8 V13 H7 Z " +
+        "M20.6,1 H25.6 Q29.8,1 29.8,4.6 V9.4 Q29.8,13 25.6,13 H20.6 Z " +
+        "M23.8,3.6 V10.4 H25.2 Q26.6,10.4 26.6,8.8 V5.2 Q26.6,3.6 25.2,3.6 Z " +
+        "M31.2,1 H34.4 V5.2 C35.1,4.6 35.9,4.4 36.8,4.4 C39.2,4.4 40.0,5.8 40.0,8.7 C40.0,11.6 39.1,13 36.8,13 C35.7,13 35.0,12.7 34.4,12.2 V13 H31.2 Z " +
+        "M34.4,7.2 V10.4 C34.8,10.8 35.3,11 36.0,11 C36.9,11 37.3,10.3 37.3,8.8 C37.3,7.3 36.9,6.6 36.0,6.6 C35.3,6.6 34.8,6.8 34.4,7.2 Z");
+
+    // Wide geometric uppercase TMDB wordmark on a 48 by 14 box (EvenOdd counters for D and B, no pill).
+    private static readonly Geometry TmdbWordmark = Geometry.Parse(
+        "F0 M2,1.5 H11.6 V4.2 H8.3 V12.5 H5.3 V4.2 H2 Z " +
+        "M13,1.5 H16.2 L18.7,8.0 L21.2,1.5 H24.4 V12.5 H21.6 V6.1 L19.6,11.8 H17.8 L15.8,6.1 V12.5 H13 Z " +
+        "M26.2,1.5 H30.6 C33.8,1.5 35.4,3.7 35.4,7 C35.4,10.3 33.8,12.5 30.6,12.5 H26.2 Z " +
+        "M29.1,4.0 V10.0 H30.5 C32.0,10.0 32.5,8.9 32.5,7 C32.5,5.1 32.0,4.0 30.5,4.0 Z " +
+        "M37.0,1.5 H41.8 C44.2,1.5 45.6,2.7 45.6,4.5 C45.6,5.8 44.8,6.6 43.7,6.9 C45.0,7.2 46.0,8.1 46.0,9.6 C46.0,11.5 44.4,12.5 42.0,12.5 H37.0 Z " +
+        "M39.8,3.7 V5.9 H41.5 C42.4,5.9 42.8,5.4 42.8,4.8 C42.8,4.1 42.4,3.7 41.5,3.7 Z " +
+        "M39.8,8.0 V10.3 H41.7 C42.7,10.3 43.1,9.8 43.1,9.15 C43.1,8.5 42.7,8.0 41.7,8.0 Z");
 
     public static string Name(RatingSource source) => source == RatingSource.Imdb ? "IMDb" : "TMDB";
 
-    public static Border For(RatingSource source)
+    public static Border For(RatingSource source, bool colored = false)
     {
         var imdb = source == RatingSource.Imdb;
-        var text = new TextBlock
+        var canvasWidth = imdb ? 42.0 : 48.0;
+        var mark = new Avalonia.Controls.Shapes.Path
         {
-            Text = Name(source),
-            FontWeight = imdb ? FontWeight.Black : FontWeight.Bold,
-            LetterSpacing = imdb ? 0 : 0.6,
-            Foreground = imdb ? Brushes.Black : TmdbText,
-            VerticalAlignment = VerticalAlignment.Center,
+            Data = imdb ? ImdbWordmark : TmdbWordmark,
         };
-        text[!TextBlock.FontSizeProperty] = new DynamicResourceExtension("CaptionFontSize");
 
-        return new Border
+        if (colored)
         {
-            Background = imdb ? ImdbBackground : TmdbBackground,
-            CornerRadius = new CornerRadius(3),
-            Padding = new Thickness(4, 0, 4, 1),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = text,
-            [ToolTip.TipProperty] = imdb ? "Rating from IMDb" : "Rating from TMDB",
+            mark.Fill = imdb ? Brushes.Black : TmdbGradient;
+        }
+        else
+        {
+            // Solid glyph fill inside a bordered frame avoids subpixel stroke mush on 11 px badges.
+            mark[!Avalonia.Controls.Shapes.Shape.FillProperty] = new DynamicResourceExtension("MutedTextBrush");
+        }
+
+        var canvas = new Canvas
+        {
+            Width = canvasWidth,
+            Height = 14,
+            Children = { mark },
         };
+
+        var viewbox = new Viewbox
+        {
+            Stretch = Stretch.Uniform,
+            Child = canvas,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        viewbox[!Layoutable.HeightProperty] = new DynamicResourceExtension("CaptionFontSize");
+
+        var badge = new Border
+        {
+            Background = colored ? (imdb ? ImdbGold : TmdbNavy) : Brushes.Transparent,
+            BorderThickness = colored ? new Thickness(0) : new Thickness(1),
+            CornerRadius = new CornerRadius(3),
+            Padding = new Thickness(4, 1.5),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = viewbox,
+            [ToolTip.TipProperty] = imdb ? "Rating from IMDb" : "Rating from TMDB",
+            [AutomationProperties.NameProperty] = Name(source),
+        };
+        if (!colored)
+            badge[!Border.BorderBrushProperty] = new DynamicResourceExtension("ButtonBorderBrush");
+        return badge;
     }
 }

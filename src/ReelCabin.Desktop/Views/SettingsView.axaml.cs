@@ -1,8 +1,11 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ReelCabin.Desktop.Sizing;
 using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Views;
@@ -11,10 +14,46 @@ public partial class SettingsView : UserControl
 {
     private AccountViewModel? _account;
     private SettingsViewModel? _model;
+    private (SettingsSectionId Id, Control Section, Border? RuleBefore)[] _sections = [];
+    private double _lastScrollY;
+    private SettingsSectionId? _cascadeTarget;
+    private DispatcherTimer? _cascadeTimer;
+    private bool _suppressNextScrollSync;
 
     public SettingsView()
     {
         InitializeComponent();
+        _sections =
+        [
+            (SettingsSectionId.Display, DisplaySection, null),
+            (SettingsSectionId.Playback, PlaybackSection, RuleBeforePlayback),
+            (SettingsSectionId.Ratings, RatingsSection, RuleBeforeRatings),
+            (SettingsSectionId.Keys, KeysSection, RuleBeforeKeys),
+            (SettingsSectionId.EditedRatings, EditedRatingsSection, RuleBeforeEditedRatings),
+            (SettingsSectionId.TitleCards, TitleCardsSection, RuleBeforeTitleCards),
+            (SettingsSectionId.AntiSpoiler, AntiSpoilerSection, RuleBeforeAntiSpoiler),
+            (SettingsSectionId.Performance, PerformanceSection, RuleBeforePerformance),
+            (SettingsSectionId.Account, AccountSection, RuleBeforeAccount),
+            (SettingsSectionId.Connect, ConnectSection, RuleBeforeConnect),
+            (SettingsSectionId.About, AboutSection, RuleBeforeAbout),
+        ];
+        SettingsScroller.ScrollChanged += (_, _) => UpdateActiveFromScroll();
+        SettingsScroller.AddHandler(InputElement.PointerWheelChangedEvent, OnSettingsWheel, RoutingStrategies.Tunnel, handledEventsToo: true);
+        ThemeScroller.ScrollChanged += (_, _) => UpdateThemeScrollButtons();
+        ThemePrevButton.Click += (_, _) => ScrollThemes(-240);
+        ThemeNextButton.Click += (_, _) => ScrollThemes(240);
+        OutlineRail.PointerEntered += (_, _) => OutlineRail.Classes.Set("expanded", true);
+        OutlineRail.PointerExited += (_, _) => OutlineRail.Classes.Set("expanded", false);
+        SizeChanged += (_, _) =>
+        {
+            UpdateOutlineVisibility();
+            UpdateThemeScrollButtons();
+        };
+        ResourcesChanged += (_, _) =>
+        {
+            UpdateOutlineVisibility();
+            UpdateThemeScrollButtons();
+        };
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -22,17 +61,246 @@ public partial class SettingsView : UserControl
         if (_account is not null) _account.PropertyChanged -= OnAccountChanged;
         _account = (DataContext as SettingsViewModel)?.Account;
         if (_account is not null) _account.PropertyChanged += OnAccountChanged;
-        if (_model is not null) _model.RevealRequested -= ShowReveal;
+
+        if (_model is not null)
+        {
+            _model.RevealRequested -= ShowReveal;
+            _model.SectionsChanged -= OnSectionsChanged;
+            _model.JumpRequested -= OnJumpRequested;
+        }
         _model = DataContext as SettingsViewModel;
-        if (_model is not null) _model.RevealRequested += ShowReveal;
+        if (_model is not null)
+        {
+            _model.RevealRequested += ShowReveal;
+            _model.SectionsChanged += OnSectionsChanged;
+            _model.JumpRequested += OnJumpRequested;
+        }
+
         base.OnDataContextChanged(e);
+        OnSectionsChanged();
         ShowReveal();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        OnSectionsChanged();
         ShowReveal();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _cascadeTimer?.Stop();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    // One hairline between each pair of visible sections: never two hairlines back to back, never one at the top or bottom.
+    private void OnSectionsChanged()
+    {
+        var seenVisible = false;
+        foreach (var (_, section, rule) in _sections)
+        {
+            if (rule is not null) rule.IsVisible = section.IsVisible && seenVisible;
+            if (section.IsVisible) seenVisible = true;
+        }
+
+        UpdateOutlineVisibility();
+        Dispatcher.UIThread.Post(() => UpdateActiveFromScroll(force: true), DispatcherPriority.Loaded);
+    }
+
+    private void UpdateOutlineVisibility()
+    {
+        var hasRoom = Bounds.Width <= 0 || Bounds.Width >= 520;
+        var show = hasRoom && (_model?.HasVisibleSections ?? false);
+        OutlineRail.IsVisible = show;
+        if (!show) OutlineRail.Classes.Set("expanded", false);
+    }
+
+    private void ScrollThemes(double delta)
+    {
+        var max = Math.Max(0, ThemeScroller.Extent.Width - ThemeScroller.Viewport.Width);
+        var target = Math.Clamp(ThemeScroller.Offset.X + delta, 0, max);
+        ThemeScroller.SetCurrentValue(ScrollViewer.OffsetProperty, ThemeScroller.Offset.WithX(target));
+        UpdateThemeScrollButtons();
+    }
+
+    private void UpdateThemeScrollButtons()
+    {
+        var max = Math.Max(0, ThemeScroller.Extent.Width - ThemeScroller.Viewport.Width);
+        var overflows = max > 1;
+        ThemePrevButton.IsVisible = overflows;
+        ThemeNextButton.IsVisible = overflows;
+        ThemePrevButton.IsEnabled = overflows && ThemeScroller.Offset.X > 1;
+        ThemeNextButton.IsEnabled = overflows && ThemeScroller.Offset.X < max - 1;
+    }
+
+    private List<(SettingsSectionId Id, Control Section)> VisibleSections()
+    {
+        var visible = new List<(SettingsSectionId, Control)>(_sections.Length);
+        foreach (var (id, section, _) in _sections)
+        {
+            if (section.IsVisible) visible.Add((id, section));
+        }
+        return visible;
+    }
+
+    private void OnJumpRequested(SettingsSectionId id)
+    {
+        var match = _sections.FirstOrDefault(s => s.Id == id);
+        if (match.Section is not { IsVisible: true } target) return;
+
+        _cascadeTimer?.Stop();
+        _cascadeTarget = null;
+        _suppressNextScrollSync = true;
+        _model?.SetActiveOutlineSection(id);
+
+        UpdateLayout();
+        if (target.TranslatePoint(default, SettingsScroller.Presenter ?? (Control)SettingsScroller) is { } at)
+        {
+            var maxScroll = Math.Max(0, SettingsScroller.Extent.Height - SettingsScroller.Viewport.Height);
+            SettingsScroller.Offset = SettingsScroller.Offset.WithY(Math.Clamp(SettingsScroller.Offset.Y + at.Y, 0, maxScroll));
+        }
+        _lastScrollY = SettingsScroller.Offset.Y;
+        Dispatcher.UIThread.Post(() => _suppressNextScrollSync = false, DispatcherPriority.Loaded);
+    }
+
+    private void OnSettingsWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (_model is null || !this.IsAttachedToVisualTree()) return;
+        if (e.Source is Visual src && src.FindAncestorOfType<ScrollViewer>() is { } inner && inner != SettingsScroller) return;
+
+        var visible = VisibleSections();
+        if (visible.Count == 0) return;
+
+        var scrollY = SettingsScroller.Offset.Y;
+        var maxScroll = Math.Max(0, SettingsScroller.Extent.Height - SettingsScroller.Viewport.Height);
+        var curIdx = visible.FindIndex(v => v.Id == _model.ActiveOutlineSection);
+        if (curIdx < 0) curIdx = 0;
+
+        if (e.Delta.Y < 0 && scrollY >= maxScroll - 1)
+        {
+            var nextIdx = Math.Min(visible.Count - 1, curIdx + 1);
+            if (nextIdx != curIdx) AnimateActiveOutlineTo(visible[nextIdx].Id, visible);
+        }
+        else if (e.Delta.Y > 0 && scrollY <= 1)
+        {
+            var prevIdx = Math.Max(0, curIdx - 1);
+            if (prevIdx != curIdx) AnimateActiveOutlineTo(visible[prevIdx].Id, visible);
+        }
+    }
+
+    private void UpdateActiveFromScroll(bool force = false)
+    {
+        if (_model is null || !this.IsAttachedToVisualTree()) return;
+        var scrollY = SettingsScroller.Offset.Y;
+        var delta = scrollY - _lastScrollY;
+        _lastScrollY = scrollY;
+        if (_suppressNextScrollSync) return;
+        if (!force && Math.Abs(delta) < 0.5) return;
+        if (force && _cascadeTarget is not null) return;
+
+        var maxScroll = Math.Max(0, SettingsScroller.Extent.Height - SettingsScroller.Viewport.Height);
+        var scrollingDown = delta > 0.5 || (Math.Abs(delta) <= 0.5 && maxScroll > 1 && scrollY >= maxScroll - 1);
+
+        var visible = VisibleSections();
+        if (PickActiveSectionForScroll(visible, scrollingDown) is { } active)
+            AnimateActiveOutlineTo(active, visible);
+    }
+
+    private SettingsSectionId? PickActiveSectionForScroll(List<(SettingsSectionId Id, Control Section)> visible, bool scrollingDown)
+    {
+        if (visible.Count == 0) return null;
+
+        var scrollY = SettingsScroller.Offset.Y;
+        var viewportH = SettingsScroller.Viewport.Height;
+        var maxScroll = Math.Max(0, SettingsScroller.Extent.Height - viewportH);
+
+        if (viewportH <= 0 || scrollY <= 1) return visible[0].Id;
+        if (scrollingDown && maxScroll > 1 && scrollY >= maxScroll - 1) return visible[^1].Id;
+
+        var host = SettingsScroller.Presenter ?? (Control)SettingsScroller;
+
+        if (scrollingDown)
+        {
+            SettingsSectionId? chosen = null;
+            SettingsSectionId? centerMatch = null;
+            SettingsSectionId? topPassed = null;
+            foreach (var (id, section) in visible)
+            {
+                if (section.TranslatePoint(default, host) is not { } at) continue;
+                var top = at.Y;
+                var bottom = at.Y + section.Bounds.Height;
+                if (top <= 24) topPassed = id;
+                if (top <= viewportH * 0.5 && bottom >= viewportH * 0.5) centerMatch = id;
+
+                var fullyVisible = top >= -2 && bottom <= viewportH + 2;
+                var dominatesViewport = top <= viewportH * 0.45 && bottom > viewportH;
+                if (fullyVisible || dominatesViewport) chosen = id;
+            }
+            return chosen ?? centerMatch ?? topPassed ?? visible[0].Id;
+        }
+
+        SettingsSectionId? firstVisible = null;
+        foreach (var (id, section) in visible)
+        {
+            if (section.TranslatePoint(default, host) is not { } at) continue;
+            var top = at.Y;
+            var bottom = at.Y + section.Bounds.Height;
+            var fullyVisible = top >= -2 && bottom <= viewportH + 2;
+            var dominatesViewport = top <= 24 && bottom >= viewportH * 0.45;
+            if (fullyVisible || dominatesViewport) return id;
+            if (firstVisible is null && bottom > 24) firstVisible = id;
+        }
+        return firstVisible ?? visible[0].Id;
+    }
+
+    private void AnimateActiveOutlineTo(SettingsSectionId target, List<(SettingsSectionId Id, Control Section)> visible)
+    {
+        if (_model is null) return;
+
+        var curIdx = visible.FindIndex(v => v.Id == _model.ActiveOutlineSection);
+        var targetIdx = visible.FindIndex(v => v.Id == target);
+        if (curIdx < 0 || targetIdx < 0 || curIdx == targetIdx || Math.Abs(targetIdx - curIdx) <= 1 || StillMotion.On)
+        {
+            _cascadeTimer?.Stop();
+            _cascadeTarget = null;
+            _model.SetActiveOutlineSection(target);
+            return;
+        }
+
+        _cascadeTarget = target;
+        var nextIdx = curIdx + Math.Sign(targetIdx - curIdx);
+        _model.SetActiveOutlineSection(visible[nextIdx].Id);
+
+        if (_cascadeTimer is null)
+        {
+            _cascadeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(55) };
+            _cascadeTimer.Tick += (_, _) =>
+            {
+                if (_model is null || _cascadeTarget is not { } goal || !this.IsAttachedToVisualTree())
+                {
+                    _cascadeTimer?.Stop();
+                    return;
+                }
+                var list = VisibleSections();
+                var cur = list.FindIndex(v => v.Id == _model.ActiveOutlineSection);
+                var end = list.FindIndex(v => v.Id == goal);
+                if (cur < 0 || end < 0 || cur == end)
+                {
+                    _cascadeTarget = null;
+                    _cascadeTimer?.Stop();
+                    return;
+                }
+                var step = cur + Math.Sign(end - cur);
+                _model.SetActiveOutlineSection(list[step].Id);
+                if (step == end)
+                {
+                    _cascadeTarget = null;
+                    _cascadeTimer?.Stop();
+                }
+            };
+        }
+        _cascadeTimer.Start();
     }
 
     // Another page sent the viewer to a part of this one: scroll it to the top of the view once the page is laid out.

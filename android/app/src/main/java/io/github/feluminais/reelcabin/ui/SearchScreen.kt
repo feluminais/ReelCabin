@@ -41,8 +41,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import io.github.feluminais.reelcabin.R
+import io.github.feluminais.reelcabin.downloads.DownloadBadge
 import io.github.feluminais.reelcabin.library.SearchHit
 import io.github.feluminais.reelcabin.library.SearchResults
+import io.github.feluminais.reelcabin.ui.downloads.DownloadedTag
 import io.github.feluminais.reelcabin.ui.library.BackButton
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
@@ -61,6 +63,7 @@ public fun SearchScreen(
     onOpen: (titleId: Int) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    downloadBadges: Map<Int, DownloadBadge> = emptyMap(),
 ) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -126,7 +129,12 @@ public fun SearchScreen(
                 ) {
                     itemsIndexed(results.hits, key = { _, hit -> hit.titleId }, contentType = { _, _ -> HIT }) { index, hit ->
                         if (index > 0) ReelCabinRule(Modifier.padding(start = 88.dp))
-                        HitRow(hit, images, onClick = { onOpen(hit.titleId) })
+                        HitRow(
+                            hit,
+                            images,
+                            onClick = { onOpen(hit.titleId) },
+                            downloadBadge = downloadBadges[hit.titleId] ?: DownloadBadge.None,
+                        )
                     }
                 }
             }
@@ -135,7 +143,13 @@ public fun SearchScreen(
 }
 
 @Composable
-private fun HitRow(hit: SearchHit, images: ImageLoader, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun HitRow(
+    hit: SearchHit,
+    images: ImageLoader,
+    onClick: () -> Unit,
+    downloadBadge: DownloadBadge,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier
             .fillMaxWidth()
@@ -145,10 +159,15 @@ private fun HitRow(hit: SearchHit, images: ImageLoader, onClick: () -> Unit, mod
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PosterImage(hit.posterPath, images, Modifier.width(56.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(hit.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            hit.year?.let {
-                Text(it.toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                hit.year?.let {
+                    Text(it.toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (downloadBadge != DownloadBadge.None) {
+                    DownloadedTag(partial = downloadBadge == DownloadBadge.Partial)
+                }
             }
         }
     }

@@ -224,11 +224,17 @@ public class ExternalPlaybackViewModel(
         _events.tryEmit(ExternalEvent.Start(player, urls.first(), title, startS, urls.drop(1)))
     }
 
-    // Starts where the built-in player would with no connection. The answer is saved as for a stream.
-    private fun startLocal(wanted: Request, player: ExternalPlayer, video: LocalVideo) {
+    // Starts where the built-in player would: asks the server for its latest place when reachable so the newer of
+    // phone and PC wins; offline, uses the outbox or the place saved with the download.
+    private suspend fun startLocal(wanted: Request, player: ExternalPlayer, video: LocalVideo) {
+        val file = if (library.connected) (library.file(wanted.fileId) as? Outcome.Ok)?.value else null
         letGo()
-        val startS = wanted.startS ?: resumeAt(video, outbox.waiting(wanted.fileId))
-        handed = Handed(wanted.fileId, player, emptyList(), video.durationS)
+        val startS = wanted.startS ?: if (file != null) {
+            resumeAt(file, outbox.waiting(wanted.fileId))
+        } else {
+            resumeAt(video, outbox.waiting(wanted.fileId))
+        }
+        handed = Handed(wanted.fileId, player, emptyList(), file?.durationS ?: video.durationS)
         val title = listOfNotNull(video.title, video.episodeLabel).joinToString(" ")
         _events.tryEmit(ExternalEvent.Start(player, contentUri(video.file), title, startS, video.subtitles.map(contentUri)))
     }

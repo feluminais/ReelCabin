@@ -65,11 +65,23 @@ public class LibrarySession(
         ServerLocator(finder, fingerprint, scope, reached = { account.remember(fingerprint, it) }),
     )
     public val monitor: ConnectionMonitor = ConnectionMonitor(api)
-    public val library: LibraryRepository = LibraryRepository(api, monitor, scope, places = downloads)
-    public val signOut: SignOut = SignOut(api, monitor, account, downloads, scope)
-    public val streams: StreamProxy = StreamProxy(api, onListening = playing)
+    public val cache: LibraryCache = LibraryCache(LibraryCache.folderIn(outboxes, fingerprint, connection.accountName))
     public val progress: ProgressOutbox =
         ProgressOutbox(api, ProgressOutbox.fileIn(outboxes, fingerprint, connection.accountName), places = downloads, clock = Instant::now)
+    public val library: LibraryRepository = LibraryRepository(
+        api,
+        monitor,
+        scope,
+        places = downloads,
+        cache = cache,
+        savedTitle = { downloads.savedTitle(it).details },
+        onReconnected = {
+            progress.flush()
+            refreshDownloadedTitles()
+        },
+    )
+    public val signOut: SignOut = SignOut(api, monitor, account, downloads, scope, onSignedOut = { cache.clear() })
+    public val streams: StreamProxy = StreamProxy(api, onListening = playing)
     public val downloadSource: DownloadSource = DownloadSource(api, Owner(connection.accountName, fingerprint))
     public val parties: PartyService = RemotePartyService(api, monitor, scope)
 
@@ -99,8 +111,18 @@ public class LibrarySession(
             signOut.progress.first { it == SignOutProgress.SignedOut }
             watching.cancel()
         }
-        scope.launch { progress.run(monitor.state) }
+        scope.launch {
+            progress.run(monitor.state, onFlushed = {
+                refreshDownloadedTitles()
+                library.notifyChanged()
+            })
+        }
         scope.launch { followDownloads() }
+    }
+
+    private suspend fun refreshDownloadedTitles() {
+        val ids = downloads.all.value.map { it.titleId }.distinct()
+        if (ids.isNotEmpty()) library.refreshTitles(ids)
     }
 
     // Signed out by the server, not from this phone: the files stay, locked until the same account signs in again.

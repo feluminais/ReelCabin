@@ -1,10 +1,15 @@
 package io.github.feluminais.reelcabin.player
 
+import io.github.feluminais.reelcabin.downloads.KeptPlaces
 import io.github.feluminais.reelcabin.library.TestLibrary
 import io.github.feluminais.reelcabin.library.eventually
+import io.github.feluminais.reelcabin.library.json
 import io.github.feluminais.reelcabin.net.ApiJson
 import io.github.feluminais.reelcabin.net.ConnectionState
+import io.github.feluminais.reelcabin.net.FileReply
+import io.github.feluminais.reelcabin.net.Progress
 import io.github.feluminais.reelcabin.net.ProgressEntry
+import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.WatchedRequest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -150,6 +155,41 @@ class ProgressOutboxTest {
         outbox.save(FILE_ID, 610.0, 6000.0)
         eventually { test.routes.count(PROGRESS) == 2 }
         assertEquals(610.0, sent(test).positionS)
+    }
+
+    // When the server kept a newer update from another device, flushing a downloaded file stores the server's winning
+    // place rather than overwriting the phone's saved place with the stale entry.
+    @Test
+    fun FlushOfDownloadedFile_KeepsServersNewerWinningPlace() = runTest {
+        val test = TestLibrary(this).also(libraries::add)
+        test.routes.on(PROGRESS) { noContent() }
+            .on("files/$FILE_ID") {
+                json(
+                    FileReply(
+                        fileId = FILE_ID,
+                        fileName = "Heat.mkv",
+                        title = "Heat",
+                        durationS = 6000.0,
+                        saved = Progress(FILE_ID, positionS = 4200.0, durationS = 6000.0, watched = true, lastPlayed = "2026-12-03T19:00:00Z"),
+                        missing = false,
+                    ),
+                )
+            }
+        var remembered: Triple<Double?, Double, Boolean?>? = null
+        val places = object : KeptPlaces {
+            override fun has(fileId: Int): Boolean = fileId == FILE_ID
+
+            override suspend fun rememberPlace(fileId: Int, positionS: Double?, durationS: Double, watched: Boolean?) {
+                remembered = Triple(positionS, durationS, watched)
+            }
+
+            override suspend fun rememberTitle(details: TitleDetailsView) = Unit
+        }
+        val outbox = ProgressOutbox(test.api, file, places = places) { now }
+        outbox.save(FILE_ID, 600.0, 6000.0)
+
+        assertTrue(outbox.flush())
+        assertEquals(Triple(4200.0, 6000.0, true), remembered)
     }
 
     // The desktop's name for the same pair, from Composition.cs's Outbox.

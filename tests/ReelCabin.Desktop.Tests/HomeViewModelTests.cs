@@ -439,35 +439,47 @@ public class HomeViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task ShelfTypeFilters_MatchThemeFontAndAlignWithHeading()
+    public async Task ShelfTypeFilters_UseIconsOnly_AlignWithHeading_AndKeepRecentShelfSteady()
     {
+        _library.Continue.Add(FakeLibrary.Resume(1, "Coco"));
         _library.Recent.Add(FakeLibrary.Card(1, "Coco"));
-        var (shell, _) = await LoadedHome();
+        var (shell, home) = await LoadedHome();
         var window = new MainWindow { DataContext = shell, Width = 1000, Height = 700 };
         window.Show();
         Ui.Flush();
         try
         {
             var heading = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Recently added");
-            var filter = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "RecentTypes");
-            var items = filter.GetVisualDescendants().OfType<ListBoxItem>().ToList();
+            var continueFilter = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "ContinueTypes");
+            var recentFilter = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "RecentTypes");
+            var items = recentFilter.GetVisualDescendants().OfType<ListBoxItem>().ToList();
             Assert.Equal(3, items.Count);
+            Assert.All(items, item =>
+            {
+                Assert.Empty(item.GetVisualDescendants().OfType<TextBlock>());
+                Assert.Single(item.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>());
+            });
+            Assert.Equal(["All", "Movies", "Series"], items.Select(ToolTip.GetTip).ToArray());
 
             var selected = items[0];
             var unselected = items[1];
             Assert.True(selected.IsSelected);
-            Assert.Equal(heading.FontFamily, selected.FontFamily);
-            Assert.Equal(heading.FontFamily, unselected.FontFamily);
-
-            var selectedPresenter = selected.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().Single();
             Assert.True(window.TryFindResource("SelectedNavBrush", window.ActualThemeVariant, out var navBrush));
-            Assert.True(window.TryFindResource("MutedTextBrush", window.ActualThemeVariant, out var mutedBrush));
+            var selectedPresenter = selected.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().Single();
             Assert.Same(navBrush, selectedPresenter.Background);
-            Assert.Same(mutedBrush, unselected.Foreground);
 
             var headingCenterY = heading.TranslatePoint(new Point(0, heading.Bounds.Height / 2), window)!.Value.Y;
-            var pillCenterY = selected.TranslatePoint(new Point(0, selected.Bounds.Height / 2), window)!.Value.Y;
-            Assert.InRange(Math.Abs(pillCenterY - headingCenterY), 0, 2);
+            var iconCenterY = selected.TranslatePoint(new Point(0, selected.Bounds.Height / 2), window)!.Value.Y;
+            Assert.InRange(Math.Abs(iconCenterY - headingCenterY), 0, 2);
+
+            // Switching Continue watching to Series (0 matching items) must not jump Recently added vertically.
+            var recentYBefore = heading.TranslatePoint(default, window)!.Value.Y;
+            continueFilter.SetCurrentValue(ListBox.SelectedItemProperty, HomeViewModel.ShelfTypes[2]);
+            await Ui.WaitUntil(() => home.ContinueWatching.Count == 0);
+            Ui.Flush();
+            window.UpdateLayout();
+            var recentYAfter = heading.TranslatePoint(default, window)!.Value.Y;
+            Assert.Equal(recentYBefore, recentYAfter, 0.5);
         }
         finally
         {

@@ -36,6 +36,7 @@ public class SignOut(
     private val account: Account,
     private val downloads: StoredDownloads,
     private val scope: CoroutineScope,
+    private val onSignedOut: (suspend () -> Unit)? = null,
 ) {
     private val gate = Mutex()
     private val _progress = MutableStateFlow(SignOutProgress.SignedIn)
@@ -58,6 +59,7 @@ public class SignOut(
             if (signedOut is Outcome.Ok) {
                 // Signed out even when a file stays: its row stays too, so the next account to sign in is asked to delete it.
                 if (deleteDownloads && downloads.removeAll() is Outcome.Err) Log.w(TAG, "A download couldn't be deleted.")
+                onSignedOut?.invoke()
                 _progress.value = SignOutProgress.SignedOut
             }
             signedOut

@@ -40,6 +40,9 @@ public fun interface LocalDownloads {
  * watched. Each call does nothing for a file or title that isn't downloaded, and a place that can't be saved is skipped.
  */
 public interface KeptPlaces {
+    /** Whether [fileId] is kept on this phone and needs its saved place kept in step with the server. */
+    public fun has(fileId: Int): Boolean = false
+
     /** The server took or gave this place for [fileId]. A null [positionS] or [watched], or a [durationS] of 0, keeps what is saved. */
     public suspend fun rememberPlace(fileId: Int, positionS: Double?, durationS: Double, watched: Boolean?)
 

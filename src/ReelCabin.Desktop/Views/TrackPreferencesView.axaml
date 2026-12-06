@@ -8,17 +8,17 @@
             <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
         </DataTemplate>
     </UserControl.Resources>
-    <StackPanel Spacing="10" MaxWidth="360" HorizontalAlignment="Left">
-        <StackPanel Spacing="4">
-            <TextBlock Text="Audio language" />
+    <StackPanel Spacing="12" MaxWidth="360" HorizontalAlignment="Left">
+        <StackPanel Spacing="3">
+            <SelectableTextBlock IsTabStop="False" Text="Audio language" />
             <ComboBox ItemsSource="{Binding AudioOptions}" SelectedItem="{Binding Audio}"
-                      MinWidth="200" HorizontalAlignment="Stretch" AutomationProperties.Name="Audio language"
+                      Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Audio language"
                       ItemTemplate="{StaticResource TrackName}" />
         </StackPanel>
-        <StackPanel Spacing="4">
-            <TextBlock Text="Subtitles" />
+        <StackPanel Spacing="3">
+            <SelectableTextBlock IsTabStop="False" Text="Subtitles" />
             <ComboBox ItemsSource="{Binding SubtitleOptions}" SelectedItem="{Binding Subtitles}"
-                      MinWidth="200" HorizontalAlignment="Stretch" AutomationProperties.Name="Subtitles"
+                      Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Subtitles"
                       ItemTemplate="{StaticResource TrackName}" />
         </StackPanel>
     </StackPanel>
