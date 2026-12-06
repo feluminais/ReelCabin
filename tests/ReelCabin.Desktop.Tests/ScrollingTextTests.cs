@@ -191,7 +191,7 @@ public class ScrollingTextTests
         var smallScrolling = UiSizes.For(new AppSettings { PosterSize = PosterSize.Small }, 1200);
         var smallStill = UiSizes.For(new AppSettings { PosterSize = PosterSize.Small, ScrollLongText = false }, 1200);
 
-        Assert.Equal(240 + 86, medium.PosterCellHeight); // two ratings fit a medium card
+        Assert.Equal(medium.PosterHeight + 86, medium.PosterCellHeight); // two ratings fit a medium card
         Assert.Equal(smallScrolling.PosterHeight + 86, smallScrolling.PosterCellHeight);
         Assert.Equal(smallStill.PosterHeight + 106, smallStill.PosterCellHeight);
     }

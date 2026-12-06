@@ -15,7 +15,7 @@ using SkiaSharp;
 
 namespace ReelCabin.Desktop.Tests;
 
-/// <summary>The hover and keyboard focus outline of a collection tile follows the whole folder, tab included.</summary>
+/// <summary>The keyboard focus outline of a collection tile follows the whole folder, tab included.</summary>
 public class CollectionTileShapeTests
 {
     private static readonly Color Accent = Color.Parse("#3B82F6");
@@ -60,6 +60,8 @@ public class CollectionTileShapeTests
             var origin = frame.TranslatePoint(default, window)!.Value;
             var ox = (int)Math.Round(origin.X);
             var oy = (int)Math.Round(origin.Y);
+            var width = (int)Math.Round(frame.Bounds.Width);
+            var height = (int)Math.Round(frame.Bounds.Height);
 
             using var bitmap = Assert.IsAssignableFrom<Bitmap>(window.CaptureRenderedFrame());
             using var png = new MemoryStream();
@@ -78,8 +80,8 @@ public class CollectionTileShapeTests
             // Body top edge to the right of the tab, plus left, right, and bottom edges.
             Assert.True(IsAccent(pixels.GetPixel(ox + 100, oy + 13)), "body top edge should carry the accent outline");
             Assert.True(IsAccent(pixels.GetPixel(ox + 1, oy + 120)), "folder left edge should carry the accent outline");
-            Assert.True(IsAccent(pixels.GetPixel(ox + 158, oy + 120)), "folder right edge should carry the accent outline");
-            Assert.True(IsAccent(pixels.GetPixel(ox + 80, oy + 238)), "folder bottom edge should carry the accent outline");
+            Assert.True(IsAccent(pixels.GetPixel(ox + width - 2, oy + height / 2)), "folder right edge should carry the accent outline");
+            Assert.True(IsAccent(pixels.GetPixel(ox + width / 2, oy + height - 2)), "folder bottom edge should carry the accent outline");
 
             // Empty cutout above the body to the right of the tab has no outline.
             Assert.False(IsAccent(pixels.GetPixel(ox + 100, oy + 4)), "cutout beside tab must stay empty");
