@@ -1261,9 +1261,14 @@
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
         </Style>
 
+        <Style Selector="CheckBox">
+            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        </Style>
+
         <!-- Refined architectural toggle switch: slim 34x18 rounded-square track with a 12x12 inner block,
              keeping PART_SwitchKnob / PART_MovingKnobs for drag behavior and LowSpec StillMotion. -->
         <Style Selector="ToggleSwitch">
+            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="HorizontalAlignment" Value="Left" />

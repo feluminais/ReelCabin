@@ -1440,4 +1440,65 @@ public sealed class SettingsViewModelTests : IDisposable
             window.Close();
         }
     }
+
+    [AvaloniaFact]
+    public void SettingsView_UsesUniformBodyFontSize_AndAlignsSourceStatusBaselines()
+    {
+        var store = Store;
+        store.Save(new AppSettings
+        {
+            OmdbKey = "omdb-key",
+            TmdbKey = "tmdb-key",
+            LowSpec = new LowSpecSettings { On = true },
+        });
+        var vm = Create(store);
+        var view = new SettingsView { DataContext = vm };
+        var window = new Window { Width = 1040, Height = 820, Content = view };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            window.UpdateLayout();
+
+            var bodySize = (double)Application.Current!.Resources["BodyFontSize"]!;
+            var sections = view.FindControl<StackPanel>("SectionsPanel")!;
+
+            foreach (var toggle in sections.GetVisualDescendants().OfType<ToggleSwitch>())
+                Assert.Equal(bodySize, toggle.FontSize, 2);
+
+            foreach (var check in sections.GetVisualDescendants().OfType<CheckBox>())
+                Assert.Equal(bodySize, check.FontSize, 2);
+
+            foreach (var combo in sections.GetVisualDescendants().OfType<ComboBox>())
+                Assert.Equal(bodySize, combo.FontSize, 2);
+
+            foreach (var label in sections.GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => t.Classes.Contains("subLabel") || t.Classes.Contains("hint")))
+            {
+                Assert.Equal(bodySize, label.FontSize, 2);
+            }
+
+            // SourceList left labels and right statuses share exact font size, height, and vertical position.
+            var sourceList = view.FindControl<Grid>("SourceList")!;
+            for (var row = 0; row < 3; row++)
+            {
+                var rowControls = sourceList.Children
+                    .OfType<TextBlock>()
+                    .Where(c => Grid.GetRow(c) == row)
+                    .OrderBy(Grid.GetColumn)
+                    .ToList();
+                Assert.Equal(2, rowControls.Count);
+                Assert.Equal(bodySize, rowControls[0].FontSize, 2);
+                Assert.Equal(bodySize, rowControls[1].FontSize, 2);
+                Assert.Equal(rowControls[0].Bounds.Height, rowControls[1].Bounds.Height, 1);
+                var leftY = rowControls[0].TranslatePoint(default, sourceList)!.Value.Y;
+                var rightY = rowControls[1].TranslatePoint(default, sourceList)!.Value.Y;
+                Assert.InRange(Math.Abs(leftY - rightY), 0, 0.01);
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }

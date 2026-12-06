@@ -33,13 +33,13 @@
             <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
         </Style>
 
-        <!-- Unified 3-step type scale in Settings: rowTitle (17), subLabel (14 SemiBold), hint (13 Muted). -->
+        <!-- Unified 2-step type scale in Settings: rowTitle (17), subLabel (14 SemiBold), hint (14 Muted). -->
         <Style Selector=":is(TextBlock).subLabel">
             <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style Selector=":is(TextBlock).hint">
-            <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
         </Style>
 
@@ -161,7 +161,7 @@
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="Padding" Value="10,4" />
             <Setter Property="MinHeight" Value="0" />
-            <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
         </Style>
         <Style Selector="Button.segment /template/ ContentPresenter#PART_ContentPresenter">
@@ -227,7 +227,6 @@
                 <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
                     <DockPanel>
                         <Button x:Name="ResetDefaultsButton" DockPanel.Dock="Right" Classes="plain"
-                                FontSize="{DynamicResource MetaFontSize}"
                                 Content="Reset to default" Command="{Binding ResetToDefaultsCommand}"
                                 IsVisible="{Binding CanResetToDefaults}" VerticalAlignment="Center" Margin="8,0,0,2" />
                         <Border Classes="bareFind" Margin="0,0,8,-1">
@@ -239,7 +238,7 @@
                                         ToolTip.Tip="Clear search" AutomationProperties.Name="Clear search">
                                     <Path Classes="icon" Data="{StaticResource IconClose}" />
                                 </Button>
-                                <TextBox x:Name="FilterBox" Classes="bare" Text="{Binding FilterQuery}"
+                                <TextBox x:Name="FilterBox" Classes="bare" FontSize="{DynamicResource BodyFontSize}" Text="{Binding FilterQuery}"
                                          PlaceholderText="Search settings" AutomationProperties.Name="Search settings"
                                          VerticalAlignment="Center" />
                             </DockPanel>
@@ -464,11 +463,11 @@
                                 <StackPanel Spacing="6">
                                     <Grid x:Name="SourceList" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="4"
                                           IsVisible="{Binding ShowSourceList}">
-                                        <SelectableTextBlock IsTabStop="False" Text="OMDb API" />
+                                        <SelectableTextBlock IsTabStop="False" Text="OMDb API" VerticalAlignment="Center" />
                                         <SelectableTextBlock IsTabStop="False" Grid.Column="1" Classes="hint" Text="{Binding OmdbSourceStatus}" VerticalAlignment="Center" />
-                                        <SelectableTextBlock IsTabStop="False" Grid.Row="1" Text="TMDB API" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Row="1" Text="TMDB API" VerticalAlignment="Center" />
                                         <SelectableTextBlock IsTabStop="False" Grid.Row="1" Grid.Column="1" Classes="hint" Text="{Binding TmdbSourceStatus}" VerticalAlignment="Center" />
-                                        <SelectableTextBlock IsTabStop="False" Grid.Row="2" Text="IMDb pack" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Row="2" Text="IMDb pack" VerticalAlignment="Center" />
                                         <SelectableTextBlock IsTabStop="False" Grid.Row="2" Grid.Column="1" Classes="hint" Text="{Binding PackSourceStatus}" VerticalAlignment="Center" />
                                     </Grid>
                                     <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding SourceOrder}" IsVisible="{Binding HasSourceOrder}" />
@@ -523,7 +522,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsKeys}" />
                                     <TextBlock Classes="rowTitle" Text="API keys" VerticalAlignment="Center" />
-                                    <TextBlock Classes="hint" Text="{Binding KeysSummary}" VerticalAlignment="Center" />
+                                    <TextBlock Classes="hint" Text="{Binding KeysSummary}" VerticalAlignment="Bottom" Margin="0,0,0,1" />
                                     <Viewbox Classes="headingChevron">
                                         <Path Classes="headingChevron" Classes.open="{Binding ShowsKeys}" RenderTransformOrigin="50%,50%" />
                                     </Viewbox>
@@ -620,7 +619,7 @@
                                                     Value="{Binding TileSizePercent}"
                                                     VerticalAlignment="Center" AutomationProperties.Name="Tile size" />
                                             <SelectableTextBlock IsTabStop="False" Text="{Binding TileSizeLabel}" MinWidth="40" VerticalAlignment="Center" />
-                                            <Button x:Name="TileSizeResetButton" Classes="plain" FontSize="{DynamicResource MetaFontSize}"
+                                            <Button x:Name="TileSizeResetButton" Classes="plain"
                                                     Content="Reset" Command="{Binding ResetTileSizeCommand}"
                                                     IsEnabled="{Binding CanResetTileSize}" VerticalAlignment="Center" />
                                         </StackPanel>
@@ -742,9 +741,9 @@
                             <StackPanel Spacing="12">
                                 <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="4">
                                     <SelectableTextBlock IsTabStop="False" Classes="hint" Text="Server" VerticalAlignment="Center" />
-                                    <SelectableTextBlock IsTabStop="False" Grid.Column="1" Text="{Binding Account.ServerName}" TextTrimming="CharacterEllipsis" />
+                                    <SelectableTextBlock IsTabStop="False" Grid.Column="1" Text="{Binding Account.ServerName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                     <SelectableTextBlock IsTabStop="False" Grid.Row="1" Classes="hint" Text="Signed in as" VerticalAlignment="Center" />
-                                    <SelectableTextBlock IsTabStop="False" Grid.Row="1" Grid.Column="1" Text="{Binding Account.AccountName}" TextTrimming="CharacterEllipsis" />
+                                    <SelectableTextBlock IsTabStop="False" Grid.Row="1" Grid.Column="1" Text="{Binding Account.AccountName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                 </Grid>
                                 <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding Account.PendingNameNote}" TextWrapping="Wrap"
                                                      IsVisible="{Binding Account.HasPendingName}" />
@@ -828,7 +827,7 @@
                                     <ToggleSwitch x:Name="UpdateSwitch" IsChecked="{Binding CheckForUpdates}" OnContent="Check for new versions"
                                                   OffContent="Check for new versions" AutomationProperties.Name="Check for new versions" />
                                     <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
-                                                         Text="Asks GitHub for the latest release once a day. You download and install it yourself." />
+                                                         Text="Asks GitHub for the latest release once a day." />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Spacing="12">
                                     <Border Classes="tag" Padding="10,4" VerticalAlignment="Center">
