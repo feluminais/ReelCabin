@@ -39,10 +39,10 @@
             <Setter Property="Data" Value="{StaticResource IconTiles}" />
         </Style>
         <Style Selector="Path.filterGlyph[Tag=Movies]">
-            <Setter Property="Data" Value="M4 4.5 H16 Q16.5 4.5 16.5 5 V15 Q16.5 15.5 16 15.5 H4 Q3.5 15.5 3.5 15 V5 Q3.5 4.5 4 4.5 Z M7.5 4.5 V15.5 M12.5 4.5 V15.5 M3.5 8 H7.5 M3.5 12 H7.5 M12.5 8 H16.5 M12.5 12 H16.5" />
+            <Setter Property="Data" Value="{StaticResource IconMovies}" />
         </Style>
         <Style Selector="Path.filterGlyph[Tag=Series]">
-            <Setter Property="Data" Value="M4 5.5 H16 Q16.5 5.5 16.5 6 V13.5 Q16.5 14 16 14 H4 Q3.5 14 3.5 13.5 V6 Q3.5 5.5 4 5.5 Z M7.5 16.5 H12.5" />
+            <Setter Property="Data" Value="{StaticResource IconSeries}" />
         </Style>
         <Style Selector="ListBox.shelfTypes ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource HoverBrush}" />

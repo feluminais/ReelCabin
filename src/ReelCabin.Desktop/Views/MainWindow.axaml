@@ -120,10 +120,10 @@
             <Setter Property="Data" Value="M3.5 9.2 L10 3.8 L16.5 9.2 M5.2 8 V15.8 Q5.2 16.2 5.6 16.2 H8.6 V11.8 H11.4 V16.2 H14.4 Q14.8 16.2 14.8 15.8 V8" />
         </Style>
         <Style Selector="Path.icon[Tag=Movies]">
-            <Setter Property="Data" Value="M4 4.5 H16 Q16.5 4.5 16.5 5 V15 Q16.5 15.5 16 15.5 H4 Q3.5 15.5 3.5 15 V5 Q3.5 4.5 4 4.5 Z M7.5 4.5 V15.5 M12.5 4.5 V15.5 M3.5 8 H7.5 M3.5 12 H7.5 M12.5 8 H16.5 M12.5 12 H16.5" />
+            <Setter Property="Data" Value="{StaticResource IconMovies}" />
         </Style>
         <Style Selector="Path.icon[Tag=Shows]">
-            <Setter Property="Data" Value="M4 5.5 H16 Q16.5 5.5 16.5 6 V13.5 Q16.5 14 16 14 H4 Q3.5 14 3.5 13.5 V6 Q3.5 5.5 4 5.5 Z M7.5 16.5 H12.5" />
+            <Setter Property="Data" Value="{StaticResource IconSeries}" />
         </Style>
         <Style Selector="Path.icon[Tag=Watchlist]">
             <Setter Property="Data" Value="M6 3.8 H14 Q14.5 3.8 14.5 4.3 V16.2 L10 13.2 L5.5 16.2 V4.3 Q5.5 3.8 6 3.8 Z" />

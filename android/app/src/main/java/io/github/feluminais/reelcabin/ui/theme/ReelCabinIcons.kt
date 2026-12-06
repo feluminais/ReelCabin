@@ -87,27 +87,40 @@ internal object ReelCabinIcons {
 
     val Movies: ImageVector by lazy {
         strokeIcon("Movies") {
-            roundedRect(3.5f, 4.5f, 16.5f, 15.5f, 0.5f)
-            moveTo(7.5f, 4.5f)
-            verticalLineTo(15.5f)
-            moveTo(12.5f, 4.5f)
-            verticalLineTo(15.5f)
             moveTo(3.5f, 8f)
-            horizontalLineTo(7.5f)
-            moveTo(3.5f, 12f)
-            horizontalLineTo(7.5f)
-            moveTo(12.5f, 8f)
             horizontalLineTo(16.5f)
-            moveTo(12.5f, 12f)
-            horizontalLineTo(16.5f)
+            verticalLineTo(14.8f)
+            quadTo(16.5f, 16f, 15.3f, 16f)
+            horizontalLineTo(4.7f)
+            quadTo(3.5f, 16f, 3.5f, 14.8f)
+            close()
+
+            moveTo(3.5f, 8f)
+            lineTo(2.8f, 5f)
+            lineTo(15.5f, 2.3f)
+            lineTo(16.2f, 5.3f)
+            close()
+            moveTo(6.8f, 4.15f)
+            lineTo(9f, 6.83f)
+            moveTo(11f, 3.26f)
+            lineTo(13.2f, 5.94f)
+            moveTo(7f, 12f)
+            horizontalLineTo(13f)
         }
     }
 
     val Shows: ImageVector by lazy {
         strokeIcon("Shows") {
-            roundedRect(3.5f, 5.5f, 16.5f, 14f, 0.5f)
-            moveTo(7.5f, 16.5f)
-            horizontalLineTo(12.5f)
+            roundedRect(3.5f, 7.3f, 14.5f, 16.5f, 1f)
+            moveTo(7.2f, 9.7f)
+            lineTo(11f, 11.9f)
+            lineTo(7.2f, 14.1f)
+            close()
+
+            moveTo(6.7f, 3.8f)
+            horizontalLineTo(16.8f)
+            quadTo(17.8f, 3.8f, 17.8f, 4.8f)
+            verticalLineTo(13.5f)
         }
     }
 
