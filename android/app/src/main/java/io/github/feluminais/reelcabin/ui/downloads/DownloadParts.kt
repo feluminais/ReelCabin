@@ -137,7 +137,11 @@ internal fun DownloadBadgeTag(badge: DownloadBadge, modifier: Modifier = Modifie
 internal fun DownloadedTag(modifier: Modifier = Modifier, partial: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(TAG_RADIUS)
-    val fill = if (partial) colors.surfaceContainerHigh.copy(alpha = TAG_PARTIAL_FILL_ALPHA) else colors.primary.copy(alpha = TAG_FULL_FILL_ALPHA)
+    val fill = if (partial) {
+        colors.surfaceContainerHigh.copy(alpha = TAG_PARTIAL_FILL_ALPHA)
+    } else {
+        colors.primary.copy(alpha = TAG_FULL_FILL_ALPHA)
+    }
     val border = if (partial) colors.outlineVariant else colors.primary.copy(alpha = TAG_FULL_BORDER_ALPHA)
     val tint = if (partial) colors.onSurfaceVariant else colors.primary
     Row(

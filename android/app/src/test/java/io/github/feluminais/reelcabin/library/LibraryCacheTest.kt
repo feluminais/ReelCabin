@@ -124,7 +124,13 @@ class LibraryCacheTest {
         savedTitle: (Int) -> TitleDetailsView? = { null },
     ): LibraryRepository {
         val api = testApi(backgroundScope, server.address, token = "device-token")
-        return LibraryRepository(api, ConnectionMonitor(api, testScheduler.timeSource), backgroundScope, cache = cache, savedTitle = savedTitle)
+        return LibraryRepository(
+            api,
+            ConnectionMonitor(api, testScheduler.timeSource),
+            backgroundScope,
+            cache = cache,
+            savedTitle = savedTitle,
+        )
     }
 
     private fun server(routes: Routes): MockWebServer = httpsServer().also {

@@ -328,37 +328,46 @@ internal fun FileRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NumberTile(number, status, progress, Modifier.alpha(if (dimmed) OFFLINE_ROW_ALPHA else 1f))
-        Column(
-            Modifier
-                .weight(1f)
-                .alpha(if (dimmed) OFFLINE_ROW_ALPHA else 1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val downloadNote = download?.takeUnless { it.state == DownloadState.Done }?.let { downloadText(it) }
-            val line = listOfNotNull(statusText(status), detail, downloadNote).joinToString(" · ")
-            if (line.isNotEmpty() || downloaded) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (downloaded) DownloadedTag()
-                    if (line.isNotEmpty()) {
-                        Text(
-                            line,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
+        FileRowDetails(name, status, detail, download, Modifier.weight(1f).alpha(if (dimmed) OFFLINE_ROW_ALPHA else 1f))
         if (fileId != null) {
             val onDownload = actions.onDownload
             if (download != null && !downloaded && onDownload != null) DownloadButton(download, onDownload = { onDownload(fileId) })
-            RowMenu(fileId, watched, playable, canDownload = online && download == null, downloaded = downloaded, online = online, actions = actions)
+            RowMenu(
+                fileId,
+                watched,
+                playable,
+                canDownload = online && download == null,
+                downloaded = downloaded,
+                online = online,
+                actions = actions,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FileRowDetails(name: String, status: FileStatus, detail: String?, download: Download?, modifier: Modifier = Modifier) {
+    val downloaded = download?.state == DownloadState.Done
+    val downloadNote = download?.takeUnless { downloaded }?.let { downloadText(it) }
+    val line = listOfNotNull(statusText(status), detail, downloadNote).joinToString(" · ")
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (line.isNotEmpty() || downloaded) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (downloaded) DownloadedTag()
+                if (line.isNotEmpty()) {
+                    Text(
+                        line,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

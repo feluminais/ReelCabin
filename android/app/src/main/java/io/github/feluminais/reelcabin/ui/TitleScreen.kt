@@ -96,16 +96,15 @@ public fun TitleScreen(
                 state.failed -> PageMessage(stringResource(R.string.library_load_failed), page, onRetry)
                 title == null -> PageLoading(page)
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
-                    top(
+                    item(key = KEY_HERO, contentType = KEY_HERO) { TitleHero(title, images, downloadBadge = downloadBadge) }
+                    titleDetails(
                         title,
                         state,
-                        images,
                         onPlay,
                         onWatchTogether.takeIf { online },
                         onOpenElsewhere,
                         onDownload.takeIf { online },
                         downloadedIds = if (online) null else downloadedIds,
-                        downloadBadge = downloadBadge,
                     )
                     if (title.seasons.isNotEmpty()) {
                         episodes(title, state, onSeasonPick, actions, downloads, online)
@@ -126,19 +125,15 @@ public fun TitleScreen(
     }
 }
 
-/** The hero, the actions and the overview. */
-private fun LazyListScope.top(
+private fun LazyListScope.titleDetails(
     title: TitleDetailsView,
     state: TitleState,
-    images: ImageLoader,
     onPlay: ((fileId: Int) -> Unit)?,
     onWatchTogether: ((fileId: Int) -> Unit)?,
     onOpenElsewhere: ((fileId: Int) -> Unit)?,
     onDownload: ((fileIds: List<Int>) -> Unit)?,
     downloadedIds: Set<Int>?,
-    downloadBadge: DownloadBadge,
 ) {
-    item(key = KEY_HERO, contentType = KEY_HERO) { TitleHero(title, images, downloadBadge = downloadBadge) }
     item(key = KEY_ACTIONS, contentType = KEY_ACTIONS) {
         val target = playTarget(title, state.nextFileId, downloadedIds)
         // A show downloads the season listed, a movie its files.

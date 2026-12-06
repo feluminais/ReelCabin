@@ -170,7 +170,13 @@ class ProgressOutboxTest {
                         fileName = "Heat.mkv",
                         title = "Heat",
                         durationS = 6000.0,
-                        saved = Progress(FILE_ID, positionS = 4200.0, durationS = 6000.0, watched = true, lastPlayed = "2026-12-03T19:00:00Z"),
+                        saved = Progress(
+                            FILE_ID,
+                            positionS = 4200.0,
+                            durationS = 6000.0,
+                            watched = true,
+                            lastPlayed = "2026-12-03T19:00:00Z",
+                        ),
                         missing = false,
                     ),
                 )

@@ -294,35 +294,40 @@ private fun Pages(
                 .padding(padding)
                 .consumeWindowInsets(padding),
         ) {
-            tabs(navController, session, players, Shared(external, downloads, party), shareLog, current)
-            composable<SearchRoute> {
-                val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(session.library))
-                val query by search.query.collectAsStateWithLifecycle()
-                val results by search.results.collectAsStateWithLifecycle()
-                val badges by downloads.badges.collectAsStateWithLifecycle()
-                SearchScreen(
-                    query = query,
-                    results = results,
-                    images = session.images,
-                    onQueryChange = search::onQueryChanged,
-                    onOpen = { navController.navigate(TitleRoute(it)) },
-                    onBack = { navController.navigateUp() },
-                    downloadBadges = badges,
-                )
-            }
+            val shared = Shared(external, downloads, party)
+            tabs(navController, session, players, shared, shareLog, current)
+            searchPage(navController, session, downloads)
             composable<TitleRoute> { backStackEntry ->
                 TitlePage(
                     navController,
                     session,
-                    Shared(external, downloads, party),
+                    shared,
                     backStackEntry.toRoute<TitleRoute>().id,
                     online = current.value.link != Link.Unreachable,
                 )
             }
             composable<PlayerRoute> { backStackEntry ->
-                PlayerPage(navController, session, Shared(external, downloads, party), backStackEntry.toRoute())
+                PlayerPage(navController, session, shared, backStackEntry.toRoute())
             }
         }
+    }
+}
+
+private fun NavGraphBuilder.searchPage(navController: NavHostController, session: LibrarySession, downloads: DownloadsViewModel) {
+    composable<SearchRoute> {
+        val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(session.library))
+        val query by search.query.collectAsStateWithLifecycle()
+        val results by search.results.collectAsStateWithLifecycle()
+        val badges by downloads.badges.collectAsStateWithLifecycle()
+        SearchScreen(
+            query = query,
+            results = results,
+            images = session.images,
+            onQueryChange = search::onQueryChanged,
+            onOpen = { navController.navigate(TitleRoute(it)) },
+            onBack = { navController.navigateUp() },
+            downloadBadges = badges,
+        )
     }
 }
 
