@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Settings;
@@ -54,6 +55,60 @@ public sealed class ThemeListTests : IDisposable
             Ui.Flush();
             Assert.Equal(115, settings.SelectedUiSize?.Percent);
             Assert.Contains("selected", larger.Classes);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void DefaultWindow_FitsAllSixThemes_AndScrollsWhenTheStripOverflows()
+    {
+        using var stack = new ShellStack();
+        var shell = stack.Services.GetRequiredService<MainWindowViewModel>();
+        var window = new MainWindow { DataContext = shell };
+        window.Show();
+        try
+        {
+            shell.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+            Ui.Flush();
+            window.UpdateLayout();
+            Ui.Flush();
+            var view = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            var list = view.FindControl<ItemsControl>("ThemePicker")!;
+            var scroller = view.FindControl<ScrollViewer>("ThemeScroller")!;
+            var previous = view.FindControl<Button>("ThemePrevButton")!;
+            var next = view.FindControl<Button>("ThemeNextButton")!;
+            Assert.Equal(6, list.ItemCount);
+            Assert.True(scroller.Viewport.Width > 0);
+            Assert.InRange(scroller.Extent.Width - scroller.Viewport.Width, -1, 1);
+            Assert.False(previous.IsVisible);
+            Assert.False(next.IsVisible);
+
+            var themes = Assert.IsType<SettingsViewModel>(view.DataContext).ThemeOptions;
+            list.ItemsSource = themes.Append(new ThemeOption("new-theme", "New theme")).ToArray();
+            window.UpdateLayout();
+            Ui.Flush();
+            Assert.True(previous.IsVisible);
+            Assert.False(previous.IsEnabled);
+            Assert.True(next.IsVisible);
+            Assert.True(next.IsEnabled);
+            next.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Ui.Flush();
+            Assert.True(scroller.Offset.X > 0);
+            Assert.True(previous.IsEnabled);
+
+            list.ItemsSource = themes;
+            window.Width = window.MinWidth;
+            window.UpdateLayout();
+            Ui.Flush();
+            Assert.True(next.IsVisible);
+            window.Width = 1200;
+            window.UpdateLayout();
+            Ui.Flush();
+            Assert.False(next.IsVisible);
+            Assert.Equal(0, scroller.Offset.X);
         }
         finally
         {

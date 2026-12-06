@@ -185,7 +185,7 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
-            <Setter Property="Padding" Value="8,7" />
+            <Setter Property="Padding" Value="6,7" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
@@ -250,7 +250,6 @@
 
         <Panel>
             <ScrollViewer x:Name="SettingsScroller" Classes="page">
-                <!-- User-flow order: Display -> Playback -> Rating sources -> API keys -> Edited ratings -> Title cards -> Anti-spoiler -> Performance -> Account/Connect -> About. -->
                 <Grid Margin="0,0,44,16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" MaxWidth="720" />
@@ -284,8 +283,9 @@
                                     </DockPanel>
                                     <ScrollViewer x:Name="ThemeScroller" Classes="row"
                                                   HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                                                  Margin="-2,0,-2,0" Padding="2">
+                                                  Padding="2">
                                         <ItemsControl x:Name="ThemePicker" ItemsSource="{Binding ThemeOptions}"
+                                                      FontSize="{DynamicResource SmallFontSize}"
                                                       AutomationProperties.Name="Theme">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
@@ -294,13 +294,13 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:ThemeOption">
-                                                    <Button Classes="themePick" Classes.selected="{Binding IsSelected}"
+                                                    <Button Classes="themePick" Classes.selected="{Binding IsSelected}" AutomationProperties.Name="{Binding Label}"
                                                             Command="{Binding #Root.((vm:SettingsViewModel)DataContext).PickThemeCommand}"
                                                             CommandParameter="{Binding}">
                                                         <StackPanel Spacing="6">
                                                             <controls:ThemeTile ThemeId="{Binding Id}" MinWidth="68" Height="18"
                                                                                 HorizontalAlignment="Stretch" />
-                                                            <TextBlock Text="{Binding Label}" FontSize="{DynamicResource SmallFontSize}"
+                                                            <TextBlock Text="{Binding Label}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis"
                                                                        HorizontalAlignment="Left" />
                                                         </StackPanel>
                                                     </Button>
@@ -448,160 +448,9 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <Border x:Name="RuleBeforeRatings" Classes="rule" />
-
-                        <!-- 3. Rating sources -->
-                        <StackPanel x:Name="RatingsSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowRatingSourcesSection}">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsRatings}" />
-                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Rating sources" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <StackPanel Spacing="18">
-                                <!-- Each source and whether this PC has it set up. -->
-                                <StackPanel Spacing="6">
-                                    <Grid x:Name="SourceList" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="4"
-                                          IsVisible="{Binding ShowSourceList}">
-                                        <SelectableTextBlock IsTabStop="False" Text="OMDb API" VerticalAlignment="Center" />
-                                        <SelectableTextBlock IsTabStop="False" Grid.Column="1" Classes="hint" Text="{Binding OmdbSourceStatus}" VerticalAlignment="Center" />
-                                        <SelectableTextBlock IsTabStop="False" Grid.Row="1" Text="TMDB API" VerticalAlignment="Center" />
-                                        <SelectableTextBlock IsTabStop="False" Grid.Row="1" Grid.Column="1" Classes="hint" Text="{Binding TmdbSourceStatus}" VerticalAlignment="Center" />
-                                        <SelectableTextBlock IsTabStop="False" Grid.Row="2" Text="IMDb pack" VerticalAlignment="Center" />
-                                        <SelectableTextBlock IsTabStop="False" Grid.Row="2" Grid.Column="1" Classes="hint" Text="{Binding PackSourceStatus}" VerticalAlignment="Center" />
-                                    </Grid>
-                                    <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding SourceOrder}" IsVisible="{Binding HasSourceOrder}" />
-                                </StackPanel>
-
-                                <StackPanel Spacing="8" IsVisible="{Binding ShowRatingSource}">
-                                    <ToggleSwitch x:Name="ImdbRatingsOnSwitch" IsChecked="{Binding ImdbRatingsOn}" OnContent="IMDb ratings"
-                                                  OffContent="IMDb ratings" AutomationProperties.Name="IMDb ratings" />
-                                    <ToggleSwitch x:Name="TmdbRatingsSwitch" IsChecked="{Binding TmdbRatingsOn}" OnContent="TMDB ratings"
-                                                  OffContent="TMDB ratings" AutomationProperties.Name="TMDB ratings" />
-                                    <ToggleSwitch x:Name="TmdbRatingsFirstSwitch" IsChecked="{Binding TmdbRatingsFirst}" OnContent="Show TMDB first"
-                                                  OffContent="Show TMDB first" AutomationProperties.Name="Show TMDB first"
-                                                  IsVisible="{Binding ShowRatingOrder}" />
-                                </StackPanel>
-
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-                                    <SelectableTextBlock IsTabStop="False" Text="Episode graph ratings" VerticalAlignment="Center" />
-                                    <ComboBox x:Name="GridSourceBox" Grid.Column="1" HorizontalAlignment="Left" Width="220"
-                                              ItemsSource="{Binding GridOptions}" SelectedItem="{Binding SelectedGrid}"
-                                              AutomationProperties.Name="Episode graph ratings">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:GridOption">
-                                                <TextBlock Text="{Binding Label}" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </Grid>
-
-                                <StackPanel Spacing="8">
-                                    <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="{Binding RatingPlacesTitle}" />
-                                    <StackPanel Spacing="8">
-                                        <ToggleSwitch x:Name="ContinueWatchingRatingsSwitch" IsChecked="{Binding ContinueWatchingRatings}" OnContent="Continue watching"
-                                                      OffContent="Continue watching" AutomationProperties.Name="Continue watching" />
-                                        <ToggleSwitch x:Name="RecentlyAddedRatingsSwitch" IsChecked="{Binding RecentlyAddedRatings}" OnContent="Recently added"
-                                                      OffContent="Recently added" AutomationProperties.Name="Recently added" />
-                                        <ToggleSwitch x:Name="MovieRatingsSwitch" IsChecked="{Binding MovieRatings}" OnContent="Movies"
-                                                      OffContent="Movies" AutomationProperties.Name="Movies" />
-                                        <ToggleSwitch x:Name="ShowsRatingsSwitch" IsChecked="{Binding ShowsRatings}" OnContent="Shows"
-                                                      OffContent="Shows" AutomationProperties.Name="Shows" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </StackPanel>
-                        </StackPanel>
-
-                        <Border x:Name="RuleBeforeKeys" Classes="rule" />
-
-                        <!-- 4. API keys & IMDb pack: grouped directly under Rating sources, open until a key is saved. -->
-                        <StackPanel x:Name="KeysSection" Spacing="14" IsVisible="{Binding ShowKeysSection}">
-                            <Button x:Name="KeysHeading" Classes="headingLink" HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Left" Command="{Binding ToggleKeysCommand}"
-                                    AutomationProperties.Name="API keys">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsKeys}" />
-                                    <TextBlock Classes="rowTitle" Text="API keys" VerticalAlignment="Center" />
-                                    <TextBlock Classes="hint" Text="{Binding KeysSummary}" VerticalAlignment="Bottom" Margin="0,0,0,1" />
-                                    <Viewbox Classes="headingChevron">
-                                        <Path Classes="headingChevron" Classes.open="{Binding ShowsKeys}" RenderTransformOrigin="50%,50%" />
-                                    </Viewbox>
-                                </StackPanel>
-                            </Button>
-                            <StackPanel x:Name="KeysBody" Spacing="18" HorizontalAlignment="Left" IsVisible="{Binding ShowsKeys}">
-                                <StackPanel x:Name="OmdbKeyPart" Spacing="8" IsVisible="{Binding ShowOmdbKey}">
-                                    <StackPanel Spacing="3">
-                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="OMDb key" />
-                                        <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
-                                                             Text="Adds IMDb ratings. Without a TMDB key, titles, posters and episodes come from OMDb." />
-                                    </StackPanel>
-                                    <TextBox x:Name="OmdbKeyBox" Text="{Binding OmdbKey}" PasswordChar="&#x2022;"
-                                             PlaceholderText="Paste your OMDb key" AutomationProperties.Name="OMDb key">
-                                        <TextBox.InnerRightContent>
-                                            <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveOmdbKeyCommand}" />
-                                        </TextBox.InnerRightContent>
-                                    </TextBox>
-                                    <StackPanel Orientation="Horizontal" Spacing="16">
-                                        <Button Classes="textLink" Command="{Binding OpenOmdbHelpCommand}">
-                                            <TextBlock Text="{Binding OmdbHelpLinkText}" />
-                                        </Button>
-                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding OmdbKeyStatus}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <StackPanel x:Name="TmdbKeyPart" Spacing="8" IsVisible="{Binding ShowTmdbKey}">
-                                    <StackPanel Spacing="3">
-                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="TMDB key" />
-                                        <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
-                                                             Text="Finds titles, posters, episodes and TMDB ratings." />
-                                    </StackPanel>
-                                    <TextBox x:Name="KeyBox" Text="{Binding TmdbKey}" PasswordChar="{Binding KeyMask}"
-                                             PlaceholderText="Paste your key">
-                                        <TextBox.InnerRightContent>
-                                            <StackPanel Orientation="Horizontal">
-                                                <ToggleButton Classes="inField" Content="{Binding ShowKeyText}" IsChecked="{Binding ShowKey}" />
-                                                <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveKeyCommand}" />
-                                            </StackPanel>
-                                        </TextBox.InnerRightContent>
-                                    </TextBox>
-                                    <StackPanel Orientation="Horizontal" Spacing="16">
-                                        <Button Classes="textLink" Command="{Binding OpenHelpLinkCommand}">
-                                            <TextBlock Text="{Binding HelpLinkText}" />
-                                        </Button>
-                                        <Button x:Name="SetupGuideLink" Classes="textLink" Command="{Binding OpenKeyGuideCommand}"
-                                                IsVisible="{Binding CanOpenKeyGuide}">
-                                            <TextBlock Text="Key guide" />
-                                        </Button>
-                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding KeyStatus}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <views:ImdbDataPanel x:Name="ImdbDataPanel" DataContext="{Binding ImdbData}" IsVisible="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ShowImdbData}" />
-                            </StackPanel>
-                        </StackPanel>
-
-                        <Border x:Name="RuleBeforeEditedRatings" Classes="rule" />
-
-                        <!-- 5. Edited ratings: completes the rating/metadata cluster. -->
-                        <StackPanel x:Name="EditedRatingsSection" Spacing="14" IsVisible="{Binding ShowEditedRatingsSection}">
-                            <Button x:Name="EditedRatingsHeading" Classes="headingLink" HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Left" Command="{Binding ToggleEditedRatingsCommand}"
-                                    AutomationProperties.Name="Edited ratings">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsEditedRatings}" />
-                                    <TextBlock Classes="rowTitle" Text="Edited ratings" VerticalAlignment="Center" />
-                                    <Viewbox Classes="headingChevron">
-                                        <Path Classes="headingChevron" Classes.open="{Binding ShowsEditedRatings}" RenderTransformOrigin="50%,50%" />
-                                    </Viewbox>
-                                </StackPanel>
-                            </Button>
-                            <ScrollViewer x:Name="EditedRatingsScroller" MaxHeight="360" IsVisible="{Binding ShowsEditedRatings}"
-                                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                <views:EditedRatingsView DataContext="{Binding EditedRatings}" Margin="0,0,16,0" />
-                            </ScrollViewer>
-                        </StackPanel>
-
                         <Border x:Name="RuleBeforeTitleCards" Classes="rule" />
 
-                        <!-- 6. Title cards: deeper customization studio with live Movie / Show preview card. -->
+                        <!-- Title card appearance and rating visibility share the preview. -->
                         <StackPanel x:Name="TitleCardsSection" Spacing="14" IsVisible="{Binding ShowTitleCardsSection}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsTitleCards}" />
@@ -640,6 +489,17 @@
                                                       IsVisible="{Binding ShowColoredIconsSwitch}" />
                                         <ToggleSwitch x:Name="VoteCountsSwitch" IsChecked="{Binding ShowVoteCounts}" OnContent="Show vote counts"
                                                       OffContent="Show vote counts" AutomationProperties.Name="Show vote counts" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="8">
+                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="{Binding RatingPlacesTitle}" />
+                                        <ToggleSwitch x:Name="ContinueWatchingRatingsSwitch" IsChecked="{Binding ContinueWatchingRatings}" OnContent="Continue watching"
+                                                      OffContent="Continue watching" AutomationProperties.Name="Continue watching" />
+                                        <ToggleSwitch x:Name="RecentlyAddedRatingsSwitch" IsChecked="{Binding RecentlyAddedRatings}" OnContent="Recently added"
+                                                      OffContent="Recently added" AutomationProperties.Name="Recently added" />
+                                        <ToggleSwitch x:Name="MovieRatingsSwitch" IsChecked="{Binding MovieRatings}" OnContent="Movies"
+                                                      OffContent="Movies" AutomationProperties.Name="Movies" />
+                                        <ToggleSwitch x:Name="ShowsRatingsSwitch" IsChecked="{Binding ShowsRatings}" OnContent="Shows"
+                                                      OffContent="Shows" AutomationProperties.Name="Shows" />
                                     </StackPanel>
                                 </StackPanel>
 
@@ -695,9 +555,56 @@
                             </Grid>
                         </StackPanel>
 
+                        <Border x:Name="RuleBeforeRatings" Classes="rule" />
+
+                        <StackPanel x:Name="RatingsSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowRatingSourcesSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsRatings}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Rating sources" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Spacing="18">
+                                <!-- Each source and whether this PC has it set up. -->
+                                <StackPanel Spacing="6">
+                                    <Grid x:Name="SourceList" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="4"
+                                          IsVisible="{Binding ShowSourceList}">
+                                        <SelectableTextBlock IsTabStop="False" Text="OMDb API" VerticalAlignment="Center" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Column="1" Classes="hint" Text="{Binding OmdbSourceStatus}" VerticalAlignment="Center" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Row="1" Text="TMDB API" VerticalAlignment="Center" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Row="1" Grid.Column="1" Classes="hint" Text="{Binding TmdbSourceStatus}" VerticalAlignment="Center" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Row="2" Text="IMDb pack" VerticalAlignment="Center" />
+                                        <SelectableTextBlock IsTabStop="False" Grid.Row="2" Grid.Column="1" Classes="hint" Text="{Binding PackSourceStatus}" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding SourceOrder}" IsVisible="{Binding HasSourceOrder}" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="8" IsVisible="{Binding ShowRatingSource}">
+                                    <ToggleSwitch x:Name="ImdbRatingsOnSwitch" IsChecked="{Binding ImdbRatingsOn}" OnContent="IMDb ratings"
+                                                  OffContent="IMDb ratings" AutomationProperties.Name="IMDb ratings" />
+                                    <ToggleSwitch x:Name="TmdbRatingsSwitch" IsChecked="{Binding TmdbRatingsOn}" OnContent="TMDB ratings"
+                                                  OffContent="TMDB ratings" AutomationProperties.Name="TMDB ratings" />
+                                    <ToggleSwitch x:Name="TmdbRatingsFirstSwitch" IsChecked="{Binding TmdbRatingsFirst}" OnContent="Show TMDB first"
+                                                  OffContent="Show TMDB first" AutomationProperties.Name="Show TMDB first"
+                                                  IsVisible="{Binding ShowRatingOrder}" />
+                                </StackPanel>
+
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                                    <SelectableTextBlock IsTabStop="False" Text="Episode graph ratings" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="GridSourceBox" Grid.Column="1" HorizontalAlignment="Left" Width="220"
+                                              ItemsSource="{Binding GridOptions}" SelectedItem="{Binding SelectedGrid}"
+                                              AutomationProperties.Name="Episode graph ratings">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:GridOption">
+                                                <TextBlock Text="{Binding Label}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Grid>
+
+                            </StackPanel>
+                        </StackPanel>
+
                         <Border x:Name="RuleBeforeAntiSpoiler" Classes="rule" />
 
-                        <!-- 7. Anti-spoiler: naturally follows card details. -->
                         <StackPanel x:Name="AntiSpoilerSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowAntiSpoilerSection}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Path Classes="icon sectionIcon" Data="{StaticResource IconHide}" />
@@ -806,6 +713,93 @@
                                 <SelectableTextBlock IsTabStop="False" Text="{Binding ConnectMessage}" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}"
                                                      IsVisible="{Binding HasConnectMessage}" />
                             </StackPanel>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeKeys" Classes="rule" />
+
+                        <!-- API keys and the IMDb pack stay open until a key is saved. -->
+                        <StackPanel x:Name="KeysSection" Spacing="14" IsVisible="{Binding ShowKeysSection}">
+                            <Button x:Name="KeysHeading" Classes="headingLink" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left" Command="{Binding ToggleKeysCommand}"
+                                    AutomationProperties.Name="API keys">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsKeys}" />
+                                    <TextBlock Classes="rowTitle" Text="API keys" VerticalAlignment="Center" />
+                                    <Viewbox Classes="headingChevron">
+                                        <Path Classes="headingChevron" Classes.open="{Binding ShowsKeys}" RenderTransformOrigin="50%,50%" />
+                                    </Viewbox>
+                                </StackPanel>
+                            </Button>
+                            <StackPanel x:Name="KeysBody" Spacing="18" HorizontalAlignment="Left" IsVisible="{Binding ShowsKeys}">
+                                <StackPanel x:Name="OmdbKeyPart" Spacing="8" IsVisible="{Binding ShowOmdbKey}">
+                                    <StackPanel Spacing="3">
+                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="OMDb key" />
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
+                                                             Text="Adds IMDb ratings. Without a TMDB key, titles, posters and episodes come from OMDb." />
+                                    </StackPanel>
+                                    <TextBox x:Name="OmdbKeyBox" Text="{Binding OmdbKey}" PasswordChar="&#x2022;"
+                                             PlaceholderText="Paste your OMDb key" AutomationProperties.Name="OMDb key">
+                                        <TextBox.InnerRightContent>
+                                            <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveOmdbKeyCommand}" />
+                                        </TextBox.InnerRightContent>
+                                    </TextBox>
+                                    <StackPanel Orientation="Horizontal" Spacing="16">
+                                        <Button Classes="textLink" Command="{Binding OpenOmdbHelpCommand}">
+                                            <TextBlock Text="{Binding OmdbHelpLinkText}" />
+                                        </Button>
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding OmdbKeyStatus}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel x:Name="TmdbKeyPart" Spacing="8" IsVisible="{Binding ShowTmdbKey}">
+                                    <StackPanel Spacing="3">
+                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="TMDB key" />
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
+                                                             Text="Finds titles, posters, episodes and TMDB ratings." />
+                                    </StackPanel>
+                                    <TextBox x:Name="KeyBox" Text="{Binding TmdbKey}" PasswordChar="{Binding KeyMask}"
+                                             PlaceholderText="Paste your key">
+                                        <TextBox.InnerRightContent>
+                                            <StackPanel Orientation="Horizontal">
+                                                <ToggleButton Classes="inField" Content="{Binding ShowKeyText}" IsChecked="{Binding ShowKey}" />
+                                                <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveKeyCommand}" />
+                                            </StackPanel>
+                                        </TextBox.InnerRightContent>
+                                    </TextBox>
+                                    <StackPanel Orientation="Horizontal" Spacing="16">
+                                        <Button Classes="textLink" Command="{Binding OpenHelpLinkCommand}">
+                                            <TextBlock Text="{Binding HelpLinkText}" />
+                                        </Button>
+                                        <Button x:Name="SetupGuideLink" Classes="textLink" Command="{Binding OpenKeyGuideCommand}"
+                                                IsVisible="{Binding CanOpenKeyGuide}">
+                                            <TextBlock Text="Key guide" />
+                                        </Button>
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding KeyStatus}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <views:ImdbDataPanel x:Name="ImdbDataPanel" DataContext="{Binding ImdbData}" IsVisible="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ShowImdbData}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeEditedRatings" Classes="rule" />
+
+                        <StackPanel x:Name="EditedRatingsSection" Spacing="14" IsVisible="{Binding ShowEditedRatingsSection}">
+                            <Button x:Name="EditedRatingsHeading" Classes="headingLink" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left" Command="{Binding ToggleEditedRatingsCommand}"
+                                    AutomationProperties.Name="Edited ratings">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsEditedRatings}" />
+                                    <TextBlock Classes="rowTitle" Text="Edited ratings" VerticalAlignment="Center" />
+                                    <Viewbox Classes="headingChevron">
+                                        <Path Classes="headingChevron" Classes.open="{Binding ShowsEditedRatings}" RenderTransformOrigin="50%,50%" />
+                                    </Viewbox>
+                                </StackPanel>
+                            </Button>
+                            <ScrollViewer x:Name="EditedRatingsScroller" MaxHeight="360" IsVisible="{Binding ShowsEditedRatings}"
+                                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                <views:EditedRatingsView DataContext="{Binding EditedRatings}" Margin="0,0,16,0" />
+                            </ScrollViewer>
                         </StackPanel>
 
                         <Border x:Name="RuleBeforeAbout" Classes="rule" />

@@ -10,14 +10,14 @@ public enum SettingsSectionId
 {
     Display,
     Playback,
-    Ratings,
-    Keys,
-    EditedRatings,
     TitleCards,
+    Ratings,
     AntiSpoiler,
     Performance,
     Account,
     Connect,
+    Keys,
+    EditedRatings,
     About,
 }
 
@@ -119,18 +119,6 @@ public sealed partial class SettingsViewModel
     [RelayCommand]
     private void ToggleKeys() => ShowsKeys = !ShowsKeys;
 
-    public string KeysSummary
-    {
-        get
-        {
-            var parts = new List<string>(3);
-            if (_savedKeys.Tmdb) parts.Add("TMDB");
-            if (_savedKeys.Omdb) parts.Add("OMDb");
-            if (ImdbData?.IsLoaded == true) parts.Add("IMDb pack");
-            return parts.Count > 0 ? string.Join(" · ", parts) : "Not set";
-        }
-    }
-
     /// <summary>Other players (external playback tracking) disclosure: folded by default, auto-opens when searched.</summary>
     [ObservableProperty]
     public partial bool ShowsOtherPlayersDetails { get; set; }
@@ -230,22 +218,14 @@ public sealed partial class SettingsViewModel
                 "playback player default video mpv vlc mpc potplayer kodi media player movies tv browse other program audio language subtitles track preferences other players follow external ipc port password",
                 () => true,
                 IsPlaybackModified),
-            new(SettingsSectionId.Ratings, "Rating sources",
-                "rating sources imdb tmdb ratings order show tmdb first episode graph continue watching recently added movies shows",
-                () => true,
-                IsRatingsModified),
-            new(SettingsSectionId.Keys, "API keys",
-                "api keys omdb key tmdb key imdb pack ratings file download database",
-                () => ShowOmdbKey || ShowTmdbKey || ShowImdbData,
-                () => false),
-            new(SettingsSectionId.EditedRatings, "Edited ratings",
-                "edited ratings manual score reset provider",
-                () => HasEditedRatings,
-                () => false),
             new(SettingsSectionId.TitleCards, "Title cards",
-                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview imdb icon tmdb icon color icons colored outline vote counts",
+                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview imdb icon tmdb icon color icons colored outline vote counts show ratings in continue watching recently added movies shows",
                 () => true,
                 IsTitleCardsModified),
+            new(SettingsSectionId.Ratings, "Rating sources",
+                "rating sources imdb tmdb ratings order show tmdb first episode graph",
+                () => true,
+                IsRatingsModified),
             new(SettingsSectionId.AntiSpoiler, "Anti-spoiler",
                 "anti-spoiler spoiler cast episode count actor",
                 () => true,
@@ -262,6 +242,14 @@ public sealed partial class SettingsViewModel
                 "join shared library connect server invite code",
                 () => CanConnectToServer,
                 () => false),
+            new(SettingsSectionId.Keys, "API keys",
+                "api keys omdb key tmdb key imdb pack ratings file download database",
+                () => ShowOmdbKey || ShowTmdbKey || ShowImdbData,
+                () => false),
+            new(SettingsSectionId.EditedRatings, "Edited ratings",
+                "edited ratings manual score reset provider",
+                () => HasEditedRatings,
+                () => false),
             new(SettingsSectionId.About, "About",
                 "about version update github check new versions tmdb attribution imdb credit",
                 () => true,
@@ -271,7 +259,6 @@ public sealed partial class SettingsViewModel
         OutlineItems = _sectionSpecs.Select(s => new SettingsOutlineItem(s.Id, s.Title)).ToList();
         PropertyChanged += OnNavigationInputChanged;
         TrackPreferences.PropertyChanged += (_, _) => RefreshNavigation();
-        if (ImdbData is not null) ImdbData.PropertyChanged += (_, _) => OnPropertyChanged(nameof(KeysSummary));
         RefreshNavigation();
     }
 
@@ -284,7 +271,7 @@ public sealed partial class SettingsViewModel
             or nameof(ShowAccountSection) or nameof(ShowKeysSection) or nameof(ShowRatingSourcesSection) or nameof(ShowEditedRatingsSection)
             or nameof(ShowPerformanceSection) or nameof(ShowConnectSection) or nameof(ShowAboutSection)
             or nameof(ShowsTileSize) or nameof(ShowsEditedRatings) or nameof(ShowsKeys) or nameof(ShowsOtherPlayersDetails)
-            or nameof(KeysSummary) or nameof(OtherPlayersSummary) or nameof(VisibleOutlineItems)
+            or nameof(OtherPlayersSummary) or nameof(VisibleOutlineItems)
             or nameof(PreviewAsShow) or nameof(IsPreviewMovie) or nameof(IsPreviewShow)
             or nameof(PreviewCardTitle) or nameof(PreviewCardSubtitle) or nameof(PreviewCardRatings) or nameof(HasPreviewRatings))
             return;
@@ -315,17 +302,17 @@ public sealed partial class SettingsViewModel
         || TmdbIconOn != Defaults.Ratings.TmdbIcon
         || ImdbIconOn != Defaults.Ratings.ImdbIcon
         || ColoredIconsOn != Defaults.Ratings.ColoredIcons
-        || ShowVoteCounts != Defaults.Ratings.ShowVoteCounts;
+        || ShowVoteCounts != Defaults.Ratings.ShowVoteCounts
+        || ContinueWatchingRatings != Defaults.Ratings.ContinueWatching
+        || RecentlyAddedRatings != Defaults.Ratings.RecentlyAdded
+        || MovieRatings != Defaults.Ratings.Movies
+        || ShowsRatings != Defaults.Ratings.Shows;
 
     private bool IsRatingsModified() =>
         TmdbRatingsFirst != (Defaults.RatingSource == RatingSource.Tmdb)
         || (SelectedGrid?.Value ?? Defaults.GridRatings) != Defaults.GridRatings
         || TmdbRatingsOn != Defaults.Ratings.Tmdb
-        || ImdbRatingsOn != Defaults.Ratings.Imdb
-        || ContinueWatchingRatings != Defaults.Ratings.ContinueWatching
-        || RecentlyAddedRatings != Defaults.Ratings.RecentlyAdded
-        || MovieRatings != Defaults.Ratings.Movies
-        || ShowsRatings != Defaults.Ratings.Shows;
+        || ImdbRatingsOn != Defaults.Ratings.Imdb;
 
     private bool IsPlaybackModified()
     {
@@ -402,7 +389,6 @@ public sealed partial class SettingsViewModel
             else if (activeStillVisible)
                 SetActiveOutlineSection(_activeSection);
 
-            OnPropertyChanged(nameof(KeysSummary));
             OnPropertyChanged(nameof(OtherPlayersSummary));
             OnPropertyChanged(nameof(PreviewCardRatings));
             OnPropertyChanged(nameof(HasPreviewRatings));

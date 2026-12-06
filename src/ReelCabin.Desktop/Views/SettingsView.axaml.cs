@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -12,6 +13,10 @@ namespace ReelCabin.Desktop.Views;
 
 public partial class SettingsView : UserControl
 {
+    private const int MaxVisibleThemes = 6;
+    private const double MinThemeTileWidth = 110;
+    private const double ThemeLabelBaseSize = 12;
+
     private AccountViewModel? _account;
     private SettingsViewModel? _model;
     private (SettingsSectionId Id, Control Section, Border? RuleBefore)[] _sections = [];
@@ -27,33 +32,29 @@ public partial class SettingsView : UserControl
         [
             (SettingsSectionId.Display, DisplaySection, null),
             (SettingsSectionId.Playback, PlaybackSection, RuleBeforePlayback),
-            (SettingsSectionId.Ratings, RatingsSection, RuleBeforeRatings),
-            (SettingsSectionId.Keys, KeysSection, RuleBeforeKeys),
-            (SettingsSectionId.EditedRatings, EditedRatingsSection, RuleBeforeEditedRatings),
             (SettingsSectionId.TitleCards, TitleCardsSection, RuleBeforeTitleCards),
+            (SettingsSectionId.Ratings, RatingsSection, RuleBeforeRatings),
             (SettingsSectionId.AntiSpoiler, AntiSpoilerSection, RuleBeforeAntiSpoiler),
             (SettingsSectionId.Performance, PerformanceSection, RuleBeforePerformance),
             (SettingsSectionId.Account, AccountSection, RuleBeforeAccount),
             (SettingsSectionId.Connect, ConnectSection, RuleBeforeConnect),
+            (SettingsSectionId.Keys, KeysSection, RuleBeforeKeys),
+            (SettingsSectionId.EditedRatings, EditedRatingsSection, RuleBeforeEditedRatings),
             (SettingsSectionId.About, AboutSection, RuleBeforeAbout),
         ];
         SettingsScroller.ScrollChanged += (_, _) => UpdateActiveFromScroll();
         SettingsScroller.AddHandler(InputElement.PointerWheelChangedEvent, OnSettingsWheel, RoutingStrategies.Tunnel, handledEventsToo: true);
-        ThemeScroller.ScrollChanged += (_, _) => UpdateThemeScrollButtons();
+        ThemeScroller.ScrollChanged += (_, _) => UpdateThemeStrip();
+        ThemePicker.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ItemsControl.ItemCountProperty || e.Property == FontSizeProperty) UpdateThemeStrip();
+        };
         ThemePrevButton.Click += (_, _) => ScrollThemes(-240);
         ThemeNextButton.Click += (_, _) => ScrollThemes(240);
         OutlineRail.PointerEntered += (_, _) => OutlineRail.Classes.Set("expanded", true);
         OutlineRail.PointerExited += (_, _) => OutlineRail.Classes.Set("expanded", false);
-        SizeChanged += (_, _) =>
-        {
-            UpdateOutlineVisibility();
-            UpdateThemeScrollButtons();
-        };
-        ResourcesChanged += (_, _) =>
-        {
-            UpdateOutlineVisibility();
-            UpdateThemeScrollButtons();
-        };
+        SizeChanged += (_, _) => UpdateOutlineVisibility();
+        ResourcesChanged += (_, _) => UpdateOutlineVisibility();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -121,6 +122,23 @@ public partial class SettingsView : UserControl
         var max = Math.Max(0, ThemeScroller.Extent.Width - ThemeScroller.Viewport.Width);
         var target = Math.Clamp(ThemeScroller.Offset.X + delta, 0, max);
         ThemeScroller.SetCurrentValue(ScrollViewer.OffsetProperty, ThemeScroller.Offset.WithX(target));
+        UpdateThemeScrollButtons();
+    }
+
+    private void UpdateThemeStrip()
+    {
+        var viewport = ThemeScroller.Viewport.Width - ThemeScroller.Padding.Left - ThemeScroller.Padding.Right;
+        var count = ThemePicker.ItemCount;
+        if (viewport > 0 && count > 0 && ThemePicker.ItemsPanelRoot is UniformGrid panel)
+        {
+            var visible = Math.Min(count, MaxVisibleThemes);
+            var gap = panel.ColumnSpacing;
+            var fitWidth = (viewport - (visible - 1) * gap) / visible;
+            var minWidth = MinThemeTileWidth * ThemePicker.FontSize / ThemeLabelBaseSize;
+            var tileWidth = Math.Max(fitWidth, minWidth);
+            ThemePicker.Width = Math.Max(viewport, count * tileWidth + (count - 1) * gap);
+        }
+
         UpdateThemeScrollButtons();
     }
 

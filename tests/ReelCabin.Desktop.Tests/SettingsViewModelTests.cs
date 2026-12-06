@@ -1224,7 +1224,6 @@ public sealed class SettingsViewModelTests : IDisposable
         var unconfigured = Create();
         Assert.True(unconfigured.ShowsKeys);
         Assert.False(unconfigured.ShowsOtherPlayersDetails);
-        Assert.Equal("Not set", unconfigured.KeysSummary);
         Assert.Equal("On", unconfigured.OtherPlayersSummary);
 
         var store = Store;
@@ -1232,7 +1231,6 @@ public sealed class SettingsViewModelTests : IDisposable
         var configured = Create(store);
         Assert.False(configured.ShowsKeys);
         Assert.False(configured.ShowsOtherPlayersDetails);
-        Assert.Equal("TMDB · OMDb", configured.KeysSummary);
 
         configured.FilterQuery = "vlc";
         Assert.True(configured.ShowPlaybackSection);
@@ -1253,14 +1251,14 @@ public sealed class SettingsViewModelTests : IDisposable
             [
                 SettingsSectionId.Display,
                 SettingsSectionId.Playback,
-                SettingsSectionId.Ratings,
-                SettingsSectionId.Keys,
-                SettingsSectionId.EditedRatings,
                 SettingsSectionId.TitleCards,
+                SettingsSectionId.Ratings,
                 SettingsSectionId.AntiSpoiler,
                 SettingsSectionId.Performance,
                 SettingsSectionId.Account,
                 SettingsSectionId.Connect,
+                SettingsSectionId.Keys,
+                SettingsSectionId.EditedRatings,
                 SettingsSectionId.About,
             ],
             vm.OutlineItems.Select(i => i.Id).ToArray());
@@ -1278,6 +1276,20 @@ public sealed class SettingsViewModelTests : IDisposable
             var mark = view.FindControl<Viewbox>("PreviewMark")!;
             var labelClips = outline.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("outlineLabelClip")).ToList();
 
+            var titleCards = view.FindControl<StackPanel>("TitleCardsSection")!;
+            var ratings = view.FindControl<StackPanel>("RatingsSection")!;
+            var keys = view.FindControl<StackPanel>("KeysSection")!;
+            var edited = view.FindControl<StackPanel>("EditedRatingsSection")!;
+            var about = view.FindControl<StackPanel>("AboutSection")!;
+            var keysHeading = view.FindControl<Button>("KeysHeading")!;
+            var headingContent = Assert.IsType<StackPanel>(keysHeading.Content);
+            Assert.Equal("API keys", Assert.Single(headingContent.Children.OfType<TextBlock>()).Text);
+            Assert.True(sections.Children.IndexOf(titleCards) < sections.Children.IndexOf(ratings));
+            Assert.True(sections.Children.IndexOf(ratings) < sections.Children.IndexOf(keys));
+            Assert.True(sections.Children.IndexOf(keys) < sections.Children.IndexOf(edited));
+            Assert.True(sections.Children.IndexOf(edited) < sections.Children.IndexOf(about));
+            Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "MovieRatingsSwitch");
+
             Assert.True(outline.IsVisible);
             Assert.DoesNotContain("expanded", outline.Classes);
             Assert.NotEmpty(labelClips);
@@ -1289,6 +1301,7 @@ public sealed class SettingsViewModelTests : IDisposable
             var uiSizePos = view.FindControl<ItemsControl>("UiSizePicker")!.TranslatePoint(default, display)!.Value.Y;
             var growPos = display.GetVisualDescendants().OfType<CheckBox>().Single().TranslatePoint(default, display)!.Value.Y;
             Assert.True(themePos < uiSizePos && uiSizePos < growPos);
+            Capture(window, "settings-theme-strip");
 
             // Preview card placeholder icon scales proportionally with PosterWidth.
             var resources = Application.Current!.Resources;
@@ -1319,6 +1332,9 @@ public sealed class SettingsViewModelTests : IDisposable
             Assert.Contains(view.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>(), p => p.Classes.Contains("sectionIcon"));
 
             // Filtering to non-adjacent sections must keep exactly one hairline rule between them.
+            vm.FilterQuery = "recently added";
+            Assert.True(vm.ShowTitleCardsSection);
+            Assert.False(vm.ShowRatingSourcesSection);
             vm.FilterQuery = "ratings";
             Ui.Flush();
             window.UpdateLayout();
@@ -1340,6 +1356,16 @@ public sealed class SettingsViewModelTests : IDisposable
             window.UpdateLayout();
             Assert.False(outline.IsVisible);
             AssertCleanRules(sections);
+
+            if (Environment.GetEnvironmentVariable("REELCABIN_TRACK_PREVIEW") is not null)
+            {
+                vm.ClearFilterCommand.Execute(null);
+                Ui.Flush();
+                window.UpdateLayout();
+                vm.JumpToSectionCommand.Execute(vm.VisibleOutlineItems.Single(i => i.Id == SettingsSectionId.TitleCards));
+                Ui.Flush();
+                Capture(window, "settings-title-cards");
+            }
         }
         finally
         {
@@ -1430,7 +1456,7 @@ public sealed class SettingsViewModelTests : IDisposable
             await Ui.WaitForFramesUntil(() => vm.ActiveOutlineSection == SettingsSectionId.About);
             Assert.Equal(SettingsSectionId.About, vm.ActiveOutlineSection);
 
-            // Clicking a bottom section (Performance) keeps it active even when clamped at maxScroll; wheeling down steps toward About.
+            // Clicking a bottom section keeps it active at the scroll limit; a wheel tick advances one visible section.
             var perfItem = vm.VisibleOutlineItems.First(i => i.Id == SettingsSectionId.Performance);
             vm.JumpToSectionCommand.Execute(perfItem);
             Ui.Flush();
@@ -1446,7 +1472,7 @@ public sealed class SettingsViewModelTests : IDisposable
                 Avalonia.Input.KeyModifiers.None,
                 new Avalonia.Vector(0, -1)));
             Ui.Flush();
-            Assert.Equal(SettingsSectionId.About, vm.ActiveOutlineSection);
+            Assert.Equal(SettingsSectionId.Keys, vm.ActiveOutlineSection);
         }
         finally
         {
