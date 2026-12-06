@@ -18,7 +18,9 @@ public static class ComboBoxDropdown
     public const double DefaultMaxDropDownHeight = 240;
 
     private static readonly ConditionalWeakTable<ComboBox, DropdownState> States = new();
+    private static readonly ConditionalWeakTable<Control, object> WheelGuardedPopups = new();
     private static readonly HashSet<ComboBox> OpenBoxes = [];
+    private static bool _forwardingWheel;
     private static bool _installed;
 
     /// <summary>Registers class handlers on <see cref="ComboBox"/> once for the lifetime of the app.</summary>
@@ -28,6 +30,7 @@ public static class ComboBoxDropdown
         _installed = true;
 
         InputElement.PointerPressedEvent.AddClassHandler<TopLevel>(OnTopLevelPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        InputElement.PointerWheelChangedEvent.AddClassHandler<TopLevel>(OnTopLevelPointerWheelChanged, RoutingStrategies.Tunnel, handledEventsToo: true);
         InputElement.PointerPressedEvent.AddClassHandler<ComboBox>(OnPointerPressed, RoutingStrategies.Tunnel);
         InputElement.PointerPressedEvent.AddClassHandler<ComboBoxItem>(OnItemPointerPressed, RoutingStrategies.Tunnel);
         InputElement.PointerReleasedEvent.AddClassHandler<ComboBoxItem>(OnItemPointerReleased, RoutingStrategies.Tunnel);
@@ -54,6 +57,103 @@ public static class ComboBoxDropdown
             anyClosed = true;
         }
         if (anyClosed) e.Handled = true;
+    }
+
+    private static void OnTopLevelPointerWheelChanged(TopLevel topLevel, PointerWheelEventArgs e)
+    {
+        if (_forwardingWheel || OpenBoxes.Count == 0) return;
+
+        var pos = e.GetPosition(topLevel);
+        var insidePopup = false;
+
+        if (topLevel is PopupRoot)
+        {
+            if (new Rect(topLevel.Bounds.Size).Contains(pos)) insidePopup = true;
+        }
+        else
+        {
+            foreach (var open in OpenBoxes.ToArray())
+            {
+                if (!open.IsDropDownOpen)
+                {
+                    OpenBoxes.Remove(open);
+                    continue;
+                }
+                if (FindPopup(open)?.Child is not Control child || !child.IsEffectivelyVisible) continue;
+                if (e.Source is Visual src && (src == child || child.IsVisualAncestorOf(src)))
+                {
+                    insidePopup = true;
+                    break;
+                }
+                if (child.TranslatePoint(default, topLevel) is { } origin && new Rect(origin, child.Bounds.Size).Contains(pos))
+                {
+                    insidePopup = true;
+                    break;
+                }
+            }
+        }
+
+        if (insidePopup) return;
+
+        TopLevel? ownerTop = null;
+        Point ownerPt = default;
+        if (topLevel is PopupRoot)
+        {
+            foreach (var open in OpenBoxes)
+            {
+                if (!open.IsDropDownOpen) continue;
+                ownerTop = TopLevel.GetTopLevel(open);
+                if (ownerTop is not null)
+                {
+                    ownerPt = ownerTop.PointToClient(topLevel.PointToScreen(pos));
+                    break;
+                }
+            }
+        }
+        else
+        {
+            ownerTop = topLevel;
+            ownerPt = pos;
+        }
+
+        var anyClosed = false;
+        foreach (var open in OpenBoxes.ToArray())
+        {
+            if (!open.IsDropDownOpen)
+            {
+                OpenBoxes.Remove(open);
+                continue;
+            }
+            open.SetCurrentValue(ComboBox.IsDropDownOpenProperty, false);
+            anyClosed = true;
+        }
+        if (!anyClosed) return;
+
+        e.Handled = true;
+        if (ownerTop is null) return;
+
+        Interactive? target = ownerTop.InputHitTest(ownerPt) is Interactive hit && hit.GetType().Name != "LightDismissOverlayLayer"
+            ? hit
+            : ownerTop.GetVisualsAt(ownerPt).OfType<Interactive>().FirstOrDefault(v => v.GetType().Name != "LightDismissOverlayLayer");
+        if (target is null) return;
+
+        _forwardingWheel = true;
+        try
+        {
+            target.RaiseEvent(new PointerWheelEventArgs(
+                target,
+                e.Pointer,
+                ownerTop,
+                ownerPt,
+                e.Timestamp,
+                e.GetCurrentPoint(ownerTop).Properties,
+                e.KeyModifiers,
+                e.Delta));
+        }
+        finally
+        {
+            _forwardingWheel = false;
+        }
     }
 
     private static void OnPointerPressed(ComboBox box, PointerPressedEventArgs e)
@@ -114,6 +214,16 @@ public static class ComboBoxDropdown
 
         var cap = Math.Min(state.OriginalMaxDropDownHeight, DefaultMaxDropDownHeight);
         var popup = FindPopup(box);
+        if (popup?.Child is Control popupChild)
+        {
+            foreach (var sv in popupChild.GetVisualDescendants().OfType<ScrollViewer>())
+                ScrollViewer.SetIsScrollChainingEnabled(sv, false);
+            if (!WheelGuardedPopups.TryGetValue(popupChild, out _))
+            {
+                WheelGuardedPopups.Add(popupChild, new object());
+                popupChild.AddHandler(InputElement.PointerWheelChangedEvent, (_, wheel) => wheel.Handled = true, RoutingStrategies.Bubble);
+            }
+        }
         var top = TopLevel.GetTopLevel(box);
 
         if (top is Window window && window.Bounds.Height > 0 && box.TranslatePoint(default, window) is { } pos)

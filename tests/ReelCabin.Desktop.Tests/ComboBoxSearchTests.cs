@@ -436,6 +436,83 @@ public class ComboBoxSearchTests
         });
     }
 
+    [AvaloniaFact]
+    public async Task ComboBoxDropdown_WheelInsideKeepsOpenAndDoesNotScrollPage_WheelOutsideDismissesAndPassesScrollThrough()
+    {
+        var longBox = new ComboBox
+        {
+            ItemsSource = Enumerable.Range(1, 30).Select(i => $"Option {i}").ToArray(),
+            SelectedIndex = 0,
+            Width = 200,
+        };
+        var shortBox = new ComboBox
+        {
+            ItemsSource = new[] { "Auto", "IMDb", "TMDB" },
+            SelectedIndex = 0,
+            Width = 200,
+        };
+        var content = new StackPanel
+        {
+            Spacing = 24,
+            Margin = new Avalonia.Thickness(20),
+            Height = 1200,
+            Children = { longBox, shortBox },
+        };
+        var scroller = new ScrollViewer
+        {
+            Content = content,
+        };
+        var window = new Window { Width = 520, Height = 440, Content = scroller };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            window.UpdateLayout();
+
+            // 1. Scrollable long dropdown: wheel inside keeps it open and does not scroll page; wheel outside closes + scrolls page on first tick.
+            longBox.IsDropDownOpen = true;
+            Ui.Flush();
+            window.UpdateLayout();
+
+            var popupChild = longBox.GetVisualDescendants().OfType<Popup>().First(p => p.Name == "PART_Popup").Child as Control;
+            Assert.NotNull(popupChild);
+            var insidePopup = popupChild!.TranslatePoint(new Point(popupChild.Bounds.Width / 2, popupChild.Bounds.Height / 2), window)!.Value;
+            window.MouseWheel(insidePopup, new Vector(0, -1));
+            Ui.Flush();
+            Assert.True(longBox.IsDropDownOpen);
+            Assert.Equal(0, scroller.Offset.Y);
+
+            var outsidePopup = scroller.TranslatePoint(new Point(scroller.Bounds.Width - 40, scroller.Bounds.Height / 2), window)!.Value;
+            window.MouseWheel(outsidePopup, new Vector(0, -1));
+            Ui.Flush();
+            Assert.False(longBox.IsDropDownOpen);
+            await Ui.WaitForFramesUntil(() => scroller.Offset.Y > 0);
+            var afterLongDismiss = scroller.Offset.Y;
+
+            // 2. Short non-scrollable dropdown: wheel inside keeps it open and does not leak to page; wheel outside closes + scrolls page further.
+            shortBox.IsDropDownOpen = true;
+            Ui.Flush();
+            window.UpdateLayout();
+
+            var shortPopupChild = shortBox.GetVisualDescendants().OfType<Popup>().First(p => p.Name == "PART_Popup").Child as Control;
+            Assert.NotNull(shortPopupChild);
+            var insideShort = shortPopupChild!.TranslatePoint(new Point(shortPopupChild.Bounds.Width / 2, shortPopupChild.Bounds.Height / 2), window)!.Value;
+            window.MouseWheel(insideShort, new Vector(0, -1));
+            Ui.Flush();
+            Assert.True(shortBox.IsDropDownOpen);
+            Assert.Equal(afterLongDismiss, scroller.Offset.Y);
+
+            window.MouseWheel(outsidePopup, new Vector(0, -1));
+            Ui.Flush();
+            Assert.False(shortBox.IsDropDownOpen);
+            await Ui.WaitForFramesUntil(() => scroller.Offset.Y > afterLongDismiss);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static void WithWindow(Control content, Action<Window> run)
     {
         var window = new Window { Width = 500, Height = 500, Content = content };
