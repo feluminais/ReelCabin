@@ -347,7 +347,7 @@
 
                             <StackPanel Spacing="18">
                                 <StackPanel Spacing="8" HorizontalAlignment="Left">
-                                    <StackPanel Spacing="4">
+                                    <StackPanel Spacing="8">
                                         <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Player" />
                                         <ComboBox ItemsSource="{Binding Players}" SelectedItem="{Binding SelectedPlayer}"
                                                   HorizontalAlignment="Left" Width="220" PlaceholderText="Choose a player">
@@ -372,19 +372,17 @@
                                             </ComboBox.SelectionBoxItemTemplate>
                                         </ComboBox>
                                     </StackPanel>
-                                    <StackPanel Spacing="2">
-                                        <SelectableTextBlock IsTabStop="False" Text="{Binding InUse}" TextWrapping="Wrap"
-                                                             IsVisible="{Binding InUse, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding InUseDetail}" TextTrimming="CharacterEllipsis"
-                                                             IsVisible="{Binding InUseDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                    </StackPanel>
+                                    <SelectableTextBlock IsTabStop="False" Text="{Binding PlayerStatus}" TextWrapping="Wrap"
+                                                         IsVisible="{Binding PlayerStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding InUseDetail}" TextTrimming="CharacterEllipsis"
+                                                         IsVisible="{Binding InUseDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     <Button Classes="textLink" Command="{Binding BrowsePlayerCommand}" HorizontalAlignment="Left">
                                         <TextBlock Text="{Binding BrowseLabel}" />
                                     </Button>
                                 </StackPanel>
 
-                                <StackPanel Spacing="10" HorizontalAlignment="Left">
-                                    <StackPanel Spacing="3">
+                                <StackPanel Spacing="12" HorizontalAlignment="Left">
+                                    <StackPanel Spacing="8">
                                         <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Playback defaults" />
                                         <SelectableTextBlock IsTabStop="False" Classes="hint" Text="For MPC-HC, MPC-BE, mpv, mpv.net and VLC." TextWrapping="Wrap" />
                                     </StackPanel>

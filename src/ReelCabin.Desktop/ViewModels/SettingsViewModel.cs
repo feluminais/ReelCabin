@@ -578,9 +578,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty]
     public partial PlayerInfo? SelectedPlayer { get; set; }
 
-    /// <summary>"Using MPC-HC", or why there is no player.</summary>
+    /// <summary>The active program or a message when the picker has no selection.</summary>
     [ObservableProperty]
-    public partial string InUse { get; private set; } = "";
+    public partial string PlayerStatus { get; private set; } = "";
 
     /// <summary>The path of the player in use.</summary>
     [ObservableProperty]
@@ -627,7 +627,12 @@ public sealed partial class SettingsViewModel : PageViewModel
             SelectedPlayer = data.InUse is { Id: not PlayerDetector.CustomId } chosen
                 ? data.Detected.FirstOrDefault(p => p.Id == chosen.Id)
                 : null;
-            InUse = data.InUse is null ? "No player found. Install MPC-HC, or choose a program." : $"Using {data.InUse.Name}";
+            PlayerStatus = data.InUse switch
+            {
+                null => "No player found. Install MPC-HC, or choose a program.",
+                var player when SelectedPlayer is null => player.Name,
+                _ => "",
+            };
             InUseDetail = data.InUse is null ? "" : PlaceOf(data.InUse);
         }
         finally

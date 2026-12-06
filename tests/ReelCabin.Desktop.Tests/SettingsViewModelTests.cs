@@ -105,19 +105,30 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void PlaybackDefaults_AreEditableInTheSettingsView()
+    public async Task PlaybackDefaults_AreEditableInTheSettingsView()
     {
-        var view = new SettingsView { DataContext = Create() };
+        _existingFiles.Add(Path.Combine(ProgramFiles, "MPC-HC", "mpc-hc64.exe"));
+        var model = Create();
+        await LoadAsync(model);
+        var view = new SettingsView { DataContext = model };
         var window = new Window { Width = 680, Height = 720, Content = view };
         window.Show();
         try
         {
             Ui.Flush();
             var tracks = view.GetVisualDescendants().OfType<TrackPreferencesView>().Single();
-            tracks.BringIntoView();
+            view.FindControl<StackPanel>("PlaybackSection")!.BringIntoView();
             Ui.Flush();
             var pickers = tracks.GetVisualDescendants().OfType<ComboBox>().ToArray();
+            var labels = tracks.GetVisualDescendants().OfType<SelectableTextBlock>().ToArray();
             Assert.Equal(2, pickers.Length);
+            Assert.Equal(2, labels.Length);
+            for (var index = 0; index < pickers.Length; index++)
+            {
+                var labelBottom = labels[index].TranslatePoint(new Point(0, labels[index].Bounds.Height), tracks)!.Value.Y;
+                var pickerTop = pickers[index].TranslatePoint(default, tracks)!.Value.Y;
+                Assert.True(pickerTop - labelBottom >= 8, $"{labels[index].Text} needs space above its picker.");
+            }
             pickers[0].SelectedItem = pickers[0].Items.Cast<TrackOption>().Single(o => o.Code == "ja");
             pickers[1].SelectedItem = pickers[1].Items.Cast<TrackOption>().Single(o => o.Code == "en");
             Ui.Flush();
@@ -729,19 +740,20 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Assert.Equal(["MPC-HC", "mpv"], vm.Players.Select(p => p.Name));
         Assert.Equal("MPC-HC", vm.SelectedPlayer?.Name); // the default when nothing was chosen
-        Assert.Equal("Using MPC-HC", vm.InUse);
+        Assert.Empty(vm.PlayerStatus);
         Assert.Equal("Other program…", vm.BrowseLabel);
 
         // Choosing a detected player saves it.
         vm.SelectedPlayer = vm.Players[1];
         Assert.Equal("mpv", store.Load().DefaultPlayerId);
-        await Ui.WaitUntil(() => vm.InUse == "Using mpv");
+        await Ui.WaitUntil(() => vm.InUseDetail == Path.Combine(ProgramFiles, "mpv", "mpv.exe"));
+        Assert.Empty(vm.PlayerStatus);
 
         // Browsing to a program makes it the custom player.
         _existingFiles.Add(@"D:\Tools\Player\fancy.exe");
         _browsed = @"D:\Tools\Player\fancy.exe";
         await vm.BrowsePlayerCommand.ExecuteAsync(null);
-        await Ui.WaitUntil(() => vm.InUse == "Using fancy");
+        Assert.Equal("fancy", vm.PlayerStatus);
 
         var saved = store.Load();
         Assert.Equal(PlayerDetector.CustomId, saved.DefaultPlayerId);
@@ -762,7 +774,8 @@ public sealed class SettingsViewModelTests : IDisposable
         await vm.BrowsePlayerCommand.ExecuteAsync(null);
 
         Assert.Null(store.Load().DefaultPlayerId);
-        Assert.Equal("Using MPC-HC", vm.InUse);
+        Assert.Equal("MPC-HC", vm.SelectedPlayer?.Name);
+        Assert.Empty(vm.PlayerStatus);
     }
 
     [AvaloniaFact]
@@ -774,7 +787,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Assert.Empty(vm.Players);
         Assert.Null(vm.SelectedPlayer);
-        Assert.StartsWith("No player found", vm.InUse);
+        Assert.StartsWith("No player found", vm.PlayerStatus);
     }
 
     [Fact]

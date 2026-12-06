@@ -9,13 +9,13 @@
         </DataTemplate>
     </UserControl.Resources>
     <StackPanel Spacing="12" MaxWidth="360" HorizontalAlignment="Left">
-        <StackPanel Spacing="3">
+        <StackPanel Spacing="8">
             <SelectableTextBlock IsTabStop="False" Text="Audio language" />
             <ComboBox ItemsSource="{Binding AudioOptions}" SelectedItem="{Binding Audio}"
                       Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Audio language"
                       ItemTemplate="{StaticResource TrackName}" />
         </StackPanel>
-        <StackPanel Spacing="3">
+        <StackPanel Spacing="8">
             <SelectableTextBlock IsTabStop="False" Text="Subtitles" />
             <ComboBox ItemsSource="{Binding SubtitleOptions}" SelectedItem="{Binding Subtitles}"
                       Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Subtitles"
