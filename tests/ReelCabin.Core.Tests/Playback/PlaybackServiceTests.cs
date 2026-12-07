@@ -24,6 +24,7 @@ public sealed class PlaybackServiceTests : IDisposable
     private readonly ProgressStore _progress;
     private readonly LocalPlaybackSource _source;
     private readonly ActivityHub _hub = new();
+    private readonly SteppedClock _clock = new();
     private readonly SettingsStore _settings;
     private readonly PlaybackService _service;
     private readonly int _folderId;
@@ -49,7 +50,8 @@ public sealed class PlaybackServiceTests : IDisposable
                 StartedIn.Add(player.Id);
                 StartedWith.Add(tracks);
                 return session;
-            });
+            },
+            _clock);
     }
 
     /// <summary>The player of each session, in order.</summary>
@@ -352,6 +354,7 @@ public sealed class PlaybackServiceTests : IDisposable
         await _service.PlayAsync(id, fromStart: false, CancellationToken.None);
         Assert.Empty(asked);
 
+        _clock.Advance(TimeSpan.FromMinutes(1));
         Session.Raise(new PlaybackEvent.Closed());
 
         Assert.Equal([(id, "Movie")], asked);
@@ -377,6 +380,7 @@ public sealed class PlaybackServiceTests : IDisposable
 
         await _service.PlayAsync(missing, fromStart: false, CancellationToken.None); // returns without starting: the first player stays
 
+        _clock.Advance(TimeSpan.FromMinutes(1));
         Session.Raise(new PlaybackEvent.Closed());
 
         Assert.Equal([(playing, "Movie")], asked);
@@ -408,6 +412,7 @@ public sealed class PlaybackServiceTests : IDisposable
         _service.AskFinished += (file, title) => asked.Add((file, title));
         var id = await Play("Movie (2020).mkv");
 
+        _clock.Advance(TimeSpan.FromMinutes(1));
         Session.Raise(new PlaybackEvent.Closed());
 
         Assert.Equal([(id, "Movie")], asked);
@@ -417,6 +422,88 @@ public sealed class PlaybackServiceTests : IDisposable
         Assert.StartsWith("Your position wasn't saved. ", entry.Hint);
         Assert.Contains(check, entry.Hint);
         Assert.Null(_progress.Get(Owner, id));
+    }
+
+    [Fact]
+    public async Task TrackingPlayer_ClosedRightAfterOpening_LogsNothing_AndDoesNotAskFinished()
+    {
+        var asked = new List<(int, string)>();
+        _service.AskFinished += (file, title) => asked.Add((file, title));
+        await Play("Movie (2020).mkv");
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        Session.Raise(new PlaybackEvent.Closed());
+
+        Assert.Empty(asked);
+        Assert.Empty(_hub.Recent);
+        Assert.False(_service.EndedWithNews);
+    }
+
+    [Fact]
+    public async Task TrackingPlayer_ThatReportedNothing_ClosedTooSoonToFinish_SaysSo_ButDoesNotAskFinished()
+    {
+        var id = AddFile("Movie (2020).mkv");
+        _progress.Save(Owner, id, 0, Hour);
+        var asked = new List<(int, string)>();
+        _service.AskFinished += (file, title) => asked.Add((file, title));
+        await _service.PlayAsync(id, fromStart: false, CancellationToken.None);
+
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        Session.Raise(new PlaybackEvent.Closed());
+
+        Assert.Empty(asked);
+        Assert.True(_service.EndedWithNews);
+        Assert.Single(_hub.Recent, e => e.Message == "mpv reported no progress");
+    }
+
+    [Fact]
+    public async Task LaunchOnly_ClosedRightAfterOpening_DoesNotAskFinished()
+    {
+        _settings.Save(new AppSettings { DefaultPlayerId = "custom", CustomPlayerPath = @"C:\Tools\viewer.exe" });
+        var id = AddFile("Movie (2020).mkv");
+        var asked = new List<(int, string)>();
+        _service.AskFinished += (file, title) => asked.Add((file, title));
+        await _service.PlayAsync(id, fromStart: false, CancellationToken.None);
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        Session.Raise(new PlaybackEvent.Closed());
+
+        Assert.Empty(asked);
+        Assert.False(_service.EndedWithNews);
+    }
+
+    [Fact]
+    public async Task LaunchOnly_ClosedTooSoonToFinish_DoesNotAskFinished()
+    {
+        _settings.Save(new AppSettings { DefaultPlayerId = "custom", CustomPlayerPath = @"C:\Tools\viewer.exe" });
+        var id = AddFile("Movie (2020).mkv");
+        _progress.Save(Owner, id, 0, Hour);
+        var asked = new List<(int, string)>();
+        _service.AskFinished += (file, title) => asked.Add((file, title));
+        await _service.PlayAsync(id, fromStart: false, CancellationToken.None);
+
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        Session.Raise(new PlaybackEvent.Closed());
+
+        Assert.Empty(asked);
+        Assert.False(_service.EndedWithNews);
+    }
+
+    [Fact]
+    public async Task LaunchOnly_ResumedNearEnd_AsksFinishedAfterShortWatch()
+    {
+        _settings.Save(new AppSettings { DefaultPlayerId = "custom", CustomPlayerPath = @"C:\Tools\viewer.exe" });
+        var id = AddFile("Movie (2020).mkv");
+        _progress.Save(Owner, id, 5300, Hour);
+        var asked = new List<(int, string)>();
+        _service.AskFinished += (file, title) => asked.Add((file, title));
+        await _service.PlayAsync(id, fromStart: false, CancellationToken.None);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Session.Raise(new PlaybackEvent.Closed());
+
+        Assert.Equal([(id, "Movie")], asked);
+        Assert.True(_service.EndedWithNews);
     }
 
     [Fact]

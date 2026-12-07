@@ -82,7 +82,9 @@ public sealed class CardMenu
     public IReadOnlyList<PlayerChoice> Players { get; private set; } = [];
 
     /// <summary>Looks for the players again. Call on the UI thread.</summary>
-    public Task RefreshPlayersAsync() => _playersQuery.RunAsync(_s.Players, found => Players = found);
+    public Task RefreshPlayersAsync() => Task.WhenAll(
+        _playersQuery.RunAsync(_s.Players, found => Players = found),
+        _s.RefreshEditedTracksAsync());
 
     /// <summary>The menu of one title card.</summary>
     public IReadOnlyList<MenuEntry> ForCard(PosterCardViewModel card, ICardPage page)
@@ -99,14 +101,24 @@ public sealed class CardMenu
         if (card.State.CanPlay)
         {
             var play = card.State.Resumes ? "Resume" : "Play";
-            entries.Add(new MenuEntry(play, () => PlayAsync(card)));
-            entries.AddRange(PlayerChoice.Menu(Players, play + " in", player => PlayAsync(card, player)));
+            var playIn = PlayerChoice.Menu(Players, play + " in", player => PlayAsync(card, player)).FirstOrDefault();
+            entries.Add(new MenuEntry(play, () => PlayAsync(card)) { Split = playIn });
+            if (card.State.Resumes)
+                entries.Add(new MenuEntry("Play from start", () => PlayAsync(card, fromStart: true)));
             if (Players.Any(p => p.SupportsTrackPreferences))
-                entries.Add(new MenuEntry("Audio and subtitles…", () => PlayAsync(card.FileId, card.TitleId, chooseTracks: true)));
+            {
+                entries.Add(new MenuEntry("Set audio & subtitles…", () => _s.EditTitleTracksAsync(card.TitleId, card.Name, card.FileId))
+                {
+                    Badge = _s.HasEditedTracks(card.TitleId) ? "edited" : null,
+                });
+            }
         }
 
         entries.AddRange(WatchedEntries(cards, page, one: true));
         entries.AddRange(ResetEntries(cards, page));
+
+        if (_s.FilesHere && (card.FileId is not null || card.State.OnDisk))
+            entries.Add(new MenuEntry("Media info", () => _s.ShowMediaInfoAsync(card.TitleId, card.Name, card.FileId)));
 
         // A Continue watching card stands for its file; any other for every file of the title.
         if (_s.FilesHere && (card.FileId is not null || card.State.OnDisk || card.State.CanRemoveMissing))
@@ -449,10 +461,11 @@ public sealed class CardMenu
     /// <summary>Plays or resumes a title, as its menu's Play does: a film's file, or a show's next episode.</summary>
     public Task PlayTitleAsync(int titleId) => PlayAsync(null, titleId);
 
-    private Task PlayAsync(PosterCardViewModel card, string? playerId = null) => PlayAsync(card.FileId, card.TitleId, playerId);
+    private Task PlayAsync(PosterCardViewModel card, string? playerId = null, bool fromStart = false) =>
+        PlayAsync(card.FileId, card.TitleId, playerId, fromStart: fromStart);
 
     /// <param name="playerId">The player for this one start; null for the chosen one.</param>
-    private async Task PlayAsync(int? fileId, int titleId, string? playerId = null, bool chooseTracks = false)
+    private async Task PlayAsync(int? fileId, int titleId, string? playerId = null, bool chooseTracks = false, bool fromStart = false)
     {
         try
         {
@@ -465,7 +478,7 @@ public sealed class CardMenu
                 else await Dialogs.Message("Nothing to play");
             }
             else if (player is null) _openSettings();
-            else if (file is { } id) await _s.Launcher.PlayAsync(id, playerId);
+            else if (file is { } id) await _s.Launcher.PlayAsync(id, playerId, fromStart);
             else await Dialogs.Message("Nothing to play");
         }
         catch (Exception e)

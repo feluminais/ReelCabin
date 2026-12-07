@@ -10,6 +10,17 @@ public sealed record PlaybackTracks(string? AudioLanguage = null, string? Subtit
 
     internal string? SubtitleCode => Subtitles is On or Off ? null : LanguageCode(Subtitles);
 
-    private static string? LanguageCode(string? value) =>
-        value is { Length: 2 or 3 } && value.All(char.IsAsciiLetter) ? value.ToLowerInvariant() : null;
+    public bool IsEmpty => AudioLanguage is null && Subtitles is null;
+
+    /// <summary>Merges a per-title override over the global Settings defaults, field by field.</summary>
+    public static PlaybackTracks Resolve(PlaybackTracks? title, PlaybackTracks? global) => new(
+        title?.AudioLanguage ?? global?.AudioLanguage,
+        title?.Subtitles ?? global?.Subtitles);
+
+    private static string? LanguageCode(string? value)
+    {
+        if (value is not { Length: 2 or 3 } || !value.All(char.IsAsciiLetter)) return null;
+        var code = value.ToLowerInvariant();
+        return code is "ru" or "rus" ? null : code;
+    }
 }

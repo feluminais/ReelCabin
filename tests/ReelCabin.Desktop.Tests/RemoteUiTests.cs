@@ -83,9 +83,9 @@ public sealed class RemoteUiTests : IDisposable
         return (shell, panel, monitor);
     }
 
-    private SettingsViewModel NewSettings(AppCapabilities? capabilities = null, Func<Task<string?>>? connectToServer = null) => new(
+    private SettingsViewModel NewSettings(AppCapabilities? capabilities = null) => new(
         new SettingsStore(SettingsPath), new PlayerDetector(_ => false, () => [], _hub), _hub,
-        () => Task.FromResult<string?>(null), _ => { }, capabilities, null, connectToServer);
+        () => Task.FromResult<string?>(null), _ => { }, capabilities, null);
 
     private static IReadOnlyList<string> ButtonsShown(Control view) =>
         view.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => b.Content).OfType<string>().ToList();
@@ -265,9 +265,9 @@ public sealed class RemoteUiTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void Settings_ThisPc_OffersAServer_AndNoAccount()
+    public void Settings_ThisPc_HasOwnerParts_AndNoAccountOrConnect()
     {
-        var settings = NewSettings(connectToServer: () => Task.FromResult<string?>(null));
+        var settings = NewSettings();
 
         var window = Show(new SettingsView { DataContext = settings });
         var view = (Control)window.Content!;
@@ -278,7 +278,8 @@ public sealed class RemoteUiTests : IDisposable
         Assert.True(settings.ShowTmdbKey);
         Assert.Null(settings.Account);
         Assert.Contains("TMDB key", shown);
-        Assert.Contains("Connect", buttons);
+        Assert.DoesNotContain("Connect", buttons);
+        Assert.DoesNotContain("Join a shared library", shown);
         Assert.DoesNotContain("Sign out", buttons);
     }
 
@@ -1674,6 +1675,7 @@ public sealed class RemoteUiTests : IDisposable
         rig.Tray.HideToTray();
         Ui.Flush();
 
+        viewer.PlaybackClock.Advance(TimeSpan.FromHours(1));
         viewer.Player.Raise(new PlaybackEvent.Closed());
 
         await Ui.WaitUntil(() => rig.Window.IsVisible);

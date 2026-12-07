@@ -47,7 +47,7 @@ public sealed record FilterOptions(
             genres.UnionWith(facts.Genres);
             actors.UnionWith(facts.Cast.Select(p => p.Name));
             directors.UnionWith(facts.Directors.Select(p => p.Name));
-            if (facts.Language is { } language) languages.Add(language);
+            if (facts.Language is { } language && !language.Equals("ru", StringComparison.OrdinalIgnoreCase)) languages.Add(language);
         }
 
         return new FilterOptions(

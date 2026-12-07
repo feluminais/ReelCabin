@@ -52,7 +52,6 @@
             <StreamGeometry x:Key="IconSearch">M9 3.8 A5.2 5.2 0 1 0 9 14.2 A5.2 5.2 0 1 0 9 3.8 Z M12.9 12.9 L16.3 16.3</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsDisplay">M4.2 4.5 H15.8 Q16.5 4.5 16.5 5.2 V12.3 Q16.5 13 15.8 13 H4.2 Q3.5 13 3.5 12.3 V5.2 Q3.5 4.5 4.2 4.5 Z M7.5 16 H12.5 M10 13 V16 M6.5 11 L13.5 6.5</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsPlayback">M4.2 4.5 H15.8 Q16.5 4.5 16.5 5.2 V14.8 Q16.5 15.5 15.8 15.5 H4.2 Q3.5 15.5 3.5 14.8 V5.2 Q3.5 4.5 4.2 4.5 Z M8.2 7.2 L13 10 L8.2 12.8 Z</StreamGeometry>
-            <StreamGeometry x:Key="IconSettingsRatings">M10 3.2 L12.1 7.6 L16.9 8.3 L13.4 11.7 L14.2 16.5 L10 14.2 L5.8 16.5 L6.6 11.7 L3.1 8.3 L7.9 7.6 Z</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsKeys">M7.2 7 A3.2 3.2 0 1 0 7.2 13.4 A3.2 3.2 0 1 0 7.2 7 Z M10.4 10.2 H16.8 V12.8 M14.2 10.2 V12.4</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsEditedRatings">M12.2 4.2 L15.2 7.2 L7.8 14.6 H4.8 V11.6 Z M10.5 5.9 L13.5 8.9 M11.5 15.8 H16.5</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsTitleCards">M5.5 3 H14.5 Q15.2 3 15.2 3.7 V13 Q15.2 13.7 14.5 13.7 H5.5 Q4.8 13.7 4.8 13 V3.7 Q4.8 3 5.5 3 Z M5.2 15.8 H13.5 M5.2 17.8 H10.5</StreamGeometry>
@@ -1086,17 +1085,20 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
-        <!-- Center the chevron on the visible letters, below the center of the font's line box. -->
+        <!-- Center the chevron on the lowercase letters (x-height), below the center of the font's line box.
+             Viewbox scales the 16x16 path to Height=FontSize, so 2.625 local units = 0.164 * FontSize (Segoe UI's exact x-height center offset). -->
         <Style Selector="Viewbox.headingChevron">
             <Setter Property="Height" Value="{DynamicResource RowTitleFontSize}" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="RenderTransform" Value="translateY(1px)" />
         </Style>
         <Style Selector="Viewbox.headingChevron.pageTitle">
             <Setter Property="Height" Value="{DynamicResource PageTitleFontSize}" />
         </Style>
+        <Style Selector="Viewbox.headingChevron.subLabel">
+            <Setter Property="Height" Value="{DynamicResource BodyFontSize}" />
+        </Style>
         <Style Selector="Path.headingChevron">
-            <Setter Property="Data" Value="M5.5,4 L9.5,8 L5.5,12" />
+            <Setter Property="Data" Value="M6,4 L10,8 L6,12" />
             <Setter Property="Width" Value="16" />
             <Setter Property="Height" Value="16" />
             <Setter Property="Stretch" Value="None" />
@@ -1104,10 +1106,11 @@
             <Setter Property="StrokeLineCap" Value="Round" />
             <Setter Property="StrokeJoin" Value="Round" />
             <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="RenderTransform" Value="translateY(2.625px)" />
         </Style>
         <!-- A heading that opens its part in place points down while open. -->
         <Style Selector="Path.headingChevron.open">
-            <Setter Property="RenderTransform" Value="rotate(90deg)" />
+            <Setter Property="RenderTransform" Value="translateY(2.625px) rotate(90deg)" />
         </Style>
         <Style Selector="Button.headingLink:pointerover Path.headingChevron">
             <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
@@ -1258,6 +1261,59 @@
             <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
         </Style>
 
+        <!-- Split context menu row (e.g. Resume | Resume in >) -->
+        <Style Selector="MenuItem.menuSplitHost">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Name="PART_HeaderPresenter"
+                                      Content="{TemplateBinding Header}"
+                                      HorizontalAlignment="Stretch" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Grid.menuSplit">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Button.menuSplitPrimary">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+            <Setter Property="Foreground" Value="{DynamicResource MenuFlyoutItemForeground}" />
+            <Setter Property="Padding" Value="11,0,10,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.menuSplitPrimary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MenuFlyoutItemBackgroundPointerOver}" />
+            <Setter Property="Foreground" Value="{DynamicResource MenuFlyoutItemForegroundPointerOver}" />
+        </Style>
+        <Style Selector="Button.menuSplitPrimary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MenuFlyoutItemBackgroundPressed}" />
+            <Setter Property="Foreground" Value="{DynamicResource MenuFlyoutItemForegroundPressed}" />
+        </Style>
+        <Style Selector="Border.menuSplitDivider">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Margin" Value="0,6" />
+            <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="MenuItem.menuSplitSub">
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="TextBlock.menuBadge">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+
         <Style Selector="FlyoutPresenter">
             <Setter Property="Background" Value="{DynamicResource MenuSurfaceBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
@@ -1268,7 +1324,9 @@
         </Style>
 
         <!-- Refined architectural toggle switch: slim 34x18 rounded-square track with a 12x12 inner block,
-             keeping PART_SwitchKnob / PART_MovingKnobs for drag behavior and LowSpec StillMotion. -->
+             keeping PART_SwitchKnob / PART_MovingKnobs for drag behavior and LowSpec StillMotion.
+             Leave PART_MovingKnobs.Transitions unset here: Avalonia's ToggleSwitch applies KnobTransitions in
+             OnLoaded, after initial layout places already-checked knobs, so opening Settings does not animate them. -->
         <Style Selector="ToggleSwitch">
             <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
             <Setter Property="MinWidth" Value="0" />
@@ -1287,8 +1345,7 @@
                                 BorderThickness="1" VerticalAlignment="Center" Cursor="Hand">
                             <Canvas x:Name="PART_SwitchKnob" Width="16" Height="16" HorizontalAlignment="Left"
                                     ClipToBounds="False">
-                                <Grid x:Name="PART_MovingKnobs" Width="16" Height="16"
-                                      Transitions="{TemplateBinding KnobTransitions}">
+                                <Grid x:Name="PART_MovingKnobs" Width="16" Height="16">
                                     <Border x:Name="SwitchThumb" Width="12" Height="12" CornerRadius="3"
                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Grid>

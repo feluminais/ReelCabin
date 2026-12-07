@@ -9,11 +9,27 @@ public sealed record TrackOption(string? Code, string Name);
 public sealed partial class TrackPreferencesViewModel : ObservableObject
 {
     private static readonly TrackOption PlayerDefault = new(null, "Player default");
-    private static readonly IReadOnlyList<TrackOption> Languages = CultureInfo.GetCultures(CultureTypes.NeutralCultures)
-        .Where(c => c.Name.Equals(c.TwoLetterISOLanguageName, StringComparison.OrdinalIgnoreCase))
-        .Select(c => new TrackOption(c.TwoLetterISOLanguageName, c.DisplayName))
-        .OrderBy(option => option.Name, StringComparer.CurrentCulture)
-        .ToList();
+    private static readonly string[] TopLanguageCodes = ["en", "uk", "es", "fr", "de", "ja", "ko", "zh", "it", "pt", "pl"];
+    private static readonly IReadOnlyList<TrackOption> Languages = BuildLanguages();
+
+    private static List<TrackOption> BuildLanguages()
+    {
+        var byCode = CultureInfo.GetCultures(CultureTypes.NeutralCultures)
+            .Where(c => c.Name.Equals(c.TwoLetterISOLanguageName, StringComparison.OrdinalIgnoreCase)
+                && !c.TwoLetterISOLanguageName.Equals("ru", StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(c => c.TwoLetterISOLanguageName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(c => c.TwoLetterISOLanguageName, c => new TrackOption(c.TwoLetterISOLanguageName, c.DisplayName),
+                StringComparer.OrdinalIgnoreCase);
+
+        var result = new List<TrackOption>(byCode.Count);
+        foreach (var code in TopLanguageCodes)
+        {
+            if (byCode.Remove(code, out var option)) result.Add(option);
+        }
+
+        result.AddRange(byCode.Values.OrderBy(option => option.Name, StringComparer.CurrentCulture));
+        return result;
+    }
 
     private readonly Action<Func<PlaybackTracks, PlaybackTracks>, Action<TrackOption?>, TrackOption?, TrackOption?>? _save;
 

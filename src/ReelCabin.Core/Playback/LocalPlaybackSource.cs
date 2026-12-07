@@ -4,7 +4,8 @@ using ReelCabin.Core.Storage;
 namespace ReelCabin.Core.Playback;
 
 /// <summary>This PC's library and the owner's progress, as <see cref="PlaybackService"/> sees them.</summary>
-public sealed class LocalPlaybackSource(FileStore files, ProgressStore progress) : IPlaybackSource, IProgressSink
+public sealed class LocalPlaybackSource(FileStore files, ProgressStore progress, TitleTracksStore? titleTracks = null)
+    : IPlaybackSource, IProgressSink
 {
     // Playback happens at this PC, so it is the owner who watches.
     private static readonly int OwnerId = Viewer.Owner.UserId;
@@ -35,7 +36,8 @@ public sealed class LocalPlaybackSource(FileStore files, ProgressStore progress)
         progress.SetWatched(OwnerId, fileId, watched);
 
     private PlayTarget ToTarget(MediaFileRow file, string locator, bool missing) =>
-        new(file.Id, locator, TitleOf(file), file.DurationS, progress.Get(OwnerId, file.Id), missing);
+        new(file.Id, locator, TitleOf(file), file.DurationS, progress.Get(OwnerId, file.Id), missing,
+            titleTracks?.GetForFile(file.Id));
 
     private static string TitleOf(MediaFileRow file) =>
         string.IsNullOrWhiteSpace(file.Parsed.Title) ? Path.GetFileNameWithoutExtension(file.RelPath) : file.Parsed.Title;

@@ -1,9 +1,11 @@
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ReelCabin.Desktop.Sizing;
@@ -24,6 +26,7 @@ public partial class SettingsView : UserControl
     private SettingsSectionId? _cascadeTarget;
     private DispatcherTimer? _cascadeTimer;
     private bool _suppressNextScrollSync;
+    private bool _scrollReady;
 
     public SettingsView()
     {
@@ -33,16 +36,18 @@ public partial class SettingsView : UserControl
             (SettingsSectionId.Display, DisplaySection, null),
             (SettingsSectionId.Playback, PlaybackSection, RuleBeforePlayback),
             (SettingsSectionId.TitleCards, TitleCardsSection, RuleBeforeTitleCards),
-            (SettingsSectionId.Ratings, RatingsSection, RuleBeforeRatings),
             (SettingsSectionId.AntiSpoiler, AntiSpoilerSection, RuleBeforeAntiSpoiler),
             (SettingsSectionId.Performance, PerformanceSection, RuleBeforePerformance),
             (SettingsSectionId.Account, AccountSection, RuleBeforeAccount),
-            (SettingsSectionId.Connect, ConnectSection, RuleBeforeConnect),
             (SettingsSectionId.Keys, KeysSection, RuleBeforeKeys),
             (SettingsSectionId.EditedRatings, EditedRatingsSection, RuleBeforeEditedRatings),
             (SettingsSectionId.About, AboutSection, RuleBeforeAbout),
         ];
-        SettingsScroller.ScrollChanged += (_, _) => UpdateActiveFromScroll();
+        SettingsScroller.ScrollChanged += (_, _) =>
+        {
+            if (_scrollReady && _model is not null) _model.ScrollOffset = SettingsScroller.Offset.Y;
+            UpdateActiveFromScroll();
+        };
         SettingsScroller.AddHandler(InputElement.PointerWheelChangedEvent, OnSettingsWheel, RoutingStrategies.Tunnel, handledEventsToo: true);
         ThemeScroller.ScrollChanged += (_, _) => UpdateThemeStrip();
         ThemePicker.PropertyChanged += (_, e) =>
@@ -72,6 +77,7 @@ public partial class SettingsView : UserControl
         _model = DataContext as SettingsViewModel;
         if (_model is not null)
         {
+            _model.ExpireViewStateIfDue();
             _model.RevealRequested += ShowReveal;
             _model.SectionsChanged += OnSectionsChanged;
             _model.JumpRequested += OnJumpRequested;
@@ -79,18 +85,20 @@ public partial class SettingsView : UserControl
 
         base.OnDataContextChanged(e);
         OnSectionsChanged();
-        ShowReveal();
+        if (this.IsAttachedToVisualTree()) RestoreOrReveal();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         OnSectionsChanged();
-        ShowReveal();
+        RestoreOrReveal();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (_scrollReady && _model is not null) _model.ScrollOffset = SettingsScroller.Offset.Y;
+        _scrollReady = false;
         _cascadeTimer?.Stop();
         base.OnDetachedFromVisualTree(e);
     }
@@ -106,7 +114,10 @@ public partial class SettingsView : UserControl
         }
 
         UpdateOutlineVisibility();
-        Dispatcher.UIThread.Post(() => UpdateActiveFromScroll(force: true), DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_scrollReady) SyncActiveOutlineImmediate();
+        }, DispatcherPriority.Loaded);
     }
 
     private void UpdateOutlineVisibility()
@@ -115,6 +126,46 @@ public partial class SettingsView : UserControl
         var show = hasRoom && (_model?.HasVisibleSections ?? false);
         OutlineRail.IsVisible = show;
         if (!show) OutlineRail.Classes.Set("expanded", false);
+        UpdateOutlineMetrics();
+    }
+
+    private void UpdateOutlineMetrics()
+    {
+        var fontSize = this.TryFindResource("SmallFontSize", ActualThemeVariant, out var value) && value is double d && d > 0
+            ? d
+            : 12.0;
+
+        var typeface = new Typeface(FontFamily, FontStyle.Normal, FontWeight.SemiBold);
+        var maxLabelWidth = 0.0;
+        if (_model is not null)
+        {
+            foreach (var item in _model.VisibleOutlineItems)
+            {
+                var ft = new FormattedText(item.Title, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface, fontSize, Brushes.Black);
+                if (ft.WidthIncludingTrailingWhitespace > maxLabelWidth)
+                    maxLabelWidth = ft.WidthIncludingTrailingWhitespace;
+            }
+        }
+
+        // 2px left + 10px right label padding + 6px safety margin so SemiBold/subpixel rounding never clips.
+        var labelClipWidth = Math.Ceiling(Math.Max(64, maxLabelWidth) + 18);
+        if (Bounds.Width > 0)
+            labelClipWidth = Math.Min(labelClipWidth, Math.Max(64, Bounds.Width - 96));
+
+        var lineExpandedHeight = Math.Max(14, Math.Round(fontSize * 1.15));
+        OutlineRail.Resources["OutlineLabelWidth"] = labelClipWidth;
+        OutlineRail.Resources["OutlineLineExpandedHeight"] = lineExpandedHeight;
+
+        // Paint a solid menu surface over settings controls whenever the expanded rail would touch or overlap them.
+        const double railChromeWidth = 28; // 2px line + 12px button padding + 12px host padding + 2px border
+        const double railRightMargin = 16;
+        const double clearGap = 16;
+        var expandedRailWidth = labelClipWidth + railChromeWidth;
+        var contentRight = Bounds.Width > 0
+            ? Math.Min(720, Math.Max(0, Bounds.Width - 44))
+            : 720;
+        var overlapsContent = Bounds.Width > 0 && Bounds.Width - railRightMargin - expandedRailWidth < contentRight + clearGap;
+        OutlineRail.Classes.Set("floating", overlapsContent);
     }
 
     private void ScrollThemes(double delta)
@@ -179,6 +230,7 @@ public partial class SettingsView : UserControl
             SettingsScroller.Offset = SettingsScroller.Offset.WithY(Math.Clamp(SettingsScroller.Offset.Y + at.Y, 0, maxScroll));
         }
         _lastScrollY = SettingsScroller.Offset.Y;
+        if (_model is not null) _model.ScrollOffset = SettingsScroller.Offset.Y;
         Dispatcher.UIThread.Post(() => _suppressNextScrollSync = false, DispatcherPriority.Loaded);
     }
 
@@ -209,7 +261,7 @@ public partial class SettingsView : UserControl
 
     private void UpdateActiveFromScroll(bool force = false)
     {
-        if (_model is null || !this.IsAttachedToVisualTree()) return;
+        if (_model is null || !this.IsAttachedToVisualTree() || !_scrollReady) return;
         var scrollY = SettingsScroller.Offset.Y;
         var delta = scrollY - _lastScrollY;
         _lastScrollY = scrollY;
@@ -321,11 +373,64 @@ public partial class SettingsView : UserControl
         _cascadeTimer.Start();
     }
 
+    // Restores the saved scroll position when returning to Settings within the retention window,
+    // or scrolls to a part requested by another page (Reveal takes precedence).
+    private void RestoreOrReveal()
+    {
+        _scrollReady = false;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!this.IsAttachedToVisualTree() || _model is null) return;
+
+            if (_model.TakeReveal() is { } part)
+            {
+                ScrollToPart(part);
+            }
+            else if (_model.ScrollOffset > 0)
+            {
+                UpdateLayout();
+                var maxScroll = Math.Max(0, SettingsScroller.Extent.Height - SettingsScroller.Viewport.Height);
+                var target = Math.Clamp(_model.ScrollOffset, 0, maxScroll);
+                _suppressNextScrollSync = true;
+                SettingsScroller.Offset = SettingsScroller.Offset.WithY(target);
+                UpdateLayout();
+                _lastScrollY = SettingsScroller.Offset.Y;
+                _suppressNextScrollSync = false;
+            }
+            else
+            {
+                _lastScrollY = SettingsScroller.Offset.Y;
+                SyncActiveOutlineImmediate();
+            }
+
+            _scrollReady = true;
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void SyncActiveOutlineImmediate()
+    {
+        if (_model is null || !this.IsAttachedToVisualTree()) return;
+        var visible = VisibleSections();
+        var maxScroll = Math.Max(0, SettingsScroller.Extent.Height - SettingsScroller.Viewport.Height);
+        var atBottom = maxScroll > 1 && SettingsScroller.Offset.Y >= maxScroll - 1;
+        if (PickActiveSectionForScroll(visible, scrollingDown: atBottom) is { } active)
+        {
+            _cascadeTimer?.Stop();
+            _cascadeTarget = null;
+            _model.SetActiveOutlineSection(active);
+        }
+    }
+
     // Another page sent the viewer to a part of this one: scroll it to the top of the view once the page is laid out.
     private void ShowReveal() => Dispatcher.UIThread.Post(() =>
     {
         if (!this.IsAttachedToVisualTree() || _model?.TakeReveal() is not { } part) return;
+        ScrollToPart(part);
+        _scrollReady = true;
+    }, DispatcherPriority.Loaded);
 
+    private void ScrollToPart(SettingsPart part)
+    {
         Control target = part switch
         {
             SettingsPart.TmdbKey => TmdbKeyPart,
@@ -334,8 +439,17 @@ public partial class SettingsView : UserControl
         };
         UpdateLayout();
         if (target.FindAncestorOfType<ScrollViewer>() is { } scroller && target.TranslatePoint(default, scroller.Presenter ?? (Control)scroller) is { } at)
-            scroller.Offset = scroller.Offset.WithY(Math.Max(0, scroller.Offset.Y + at.Y));
-    }, DispatcherPriority.Loaded);
+        {
+            _suppressNextScrollSync = true;
+            var maxScroll = Math.Max(0, scroller.Extent.Height - scroller.Viewport.Height);
+            scroller.Offset = scroller.Offset.WithY(Math.Clamp(scroller.Offset.Y + at.Y, 0, maxScroll));
+            UpdateLayout();
+            _lastScrollY = scroller.Offset.Y;
+            if (_model is not null) _model.ScrollOffset = scroller.Offset.Y;
+            SyncActiveOutlineImmediate();
+            _suppressNextScrollSync = false;
+        }
+    }
 
     // The password form opens and closes under the focus, and its Save button is disabled during a request. Either would
     // leave the keyboard in something hidden.

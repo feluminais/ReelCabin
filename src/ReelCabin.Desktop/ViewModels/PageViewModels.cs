@@ -4,7 +4,6 @@ using CommunityToolkit.Mvvm.Input;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
-using ReelCabin.Core.Party;
 using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Desktop.ViewModels;
@@ -74,7 +73,7 @@ public sealed record PageActions(Action<int> OpenTitle, Action<int> PlayFile, Ac
 public sealed record HomeShelfType(string Label, TitleKind? Kind);
 
 /// <summary>
-/// Home: the rooms to watch together in, the "Continue watching" and "Recently added" rows, the first-run prompts when there is no folder ("Add a
+/// Home: the "Continue watching" and "Recently added" rows, the first-run prompts when there is no folder ("Add a
 /// folder", and "Add TMDB key" while there is no key), or why the library can't be opened. Nothing shows until the first load, which runs once the database is open.
 /// </summary>
 public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPage
@@ -93,15 +92,11 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     private readonly ActivityHub _hub;
     private readonly CardMenu? _menu;
     private readonly RatingSwitches? _ratings;
-    private readonly PartyBarViewModel? _party;
     private IReadOnlyDictionary<string, PosterCardViewModel> _known = new Dictionary<string, PosterCardViewModel>();
-    private IReadOnlyList<PartySummary> _rooms = [];
-    private int _roomsQueued;
-    private int _roomsLoad;
 
     public HomeViewModel(
         ILibrary library, ActivityHub hub, PosterLoader posters, PageActions actions, Action addFolder, Action addKey,
-        AppCapabilities? capabilities = null, CardMenu? menu = null, RatingSwitches? ratings = null, PartyBarViewModel? party = null)
+        AppCapabilities? capabilities = null, CardMenu? menu = null, RatingSwitches? ratings = null)
         : base("Home")
     {
         _library = library;
@@ -112,32 +107,10 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
         _addKey = addKey;
         _menu = menu;
         _ratings = ratings;
-        _party = party;
         _query = new BackgroundQuery(hub, "Home", NoteLoadFailed, capabilities);
         SyncStatus(hub.Current);
         _ = new StatusFeed(hub, SyncStatus);
-        if (party is not null)
-        {
-            party.Service.Changed += OnRoomsChanged;
-            party.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(PartyBarViewModel.RoomId)) ShowRooms();
-            };
-        }
     }
-
-    /// <summary>The rooms this device can join, one row each; the room it is in has none.</summary>
-    public BulkObservableCollection<PartyRow> Parties { get; } = [];
-
-    [ObservableProperty]
-    public partial bool RoomsFailed { get; private set; }
-
-    internal event Action? RoomsChanging;
-
-    [RelayCommand]
-    private void RetryRooms() => QueueRooms();
-
-    public bool HasParties => Parties.Count > 0;
 
     public event Action<string?, int>? FocusRequested;
 
@@ -263,13 +236,10 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     public override void Opened()
     {
         if (IsLoaded) _ = RefreshAsync();
-        QueueRooms();
     }
 
     public override Task RefreshAsync()
     {
-        // Rooms come with the first load and then whenever the rooms change, so a library change asks the server nothing.
-        if (_roomsLoad == 0) QueueRooms();
         var known = _known;
         var continueKind = ContinueType.Kind;
         var recentKind = RecentType.Kind;
@@ -304,59 +274,6 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     {
         if (_menu is { } menu) card.Menu = () => menu.ForCard(card, this);
         return card;
-    }
-
-    // Raised on a request or network thread: one load is posted however many changes come before it runs.
-    private void OnRoomsChanged() => QueueRooms();
-
-    private void QueueRooms()
-    {
-        if (_party is null || Interlocked.Exchange(ref _roomsQueued, 1) == 1) return;
-
-        Dispatcher.UIThread.Post(() =>
-        {
-            Volatile.Write(ref _roomsQueued, 0);
-            _ = LoadRoomsAsync(_party);
-        });
-    }
-
-    // On the UI thread. Only the newest load is shown: an older answer can arrive after a newer one.
-    private async Task LoadRoomsAsync(PartyBarViewModel party)
-    {
-        var load = ++_roomsLoad;
-        var rooms = await Task.Run(party.ListRoomsAsync);
-        if (load != _roomsLoad) return;
-
-        if (!party.Service.Available) rooms = [];
-        if (rooms is null)
-        {
-            RoomsFailed = true;
-            return;
-        }
-
-        _rooms = rooms;
-        ShowRooms();
-        RoomsFailed = false;
-    }
-
-    private void ShowRooms()
-    {
-        if (_party is not { } party) return;
-
-        var known = Parties.ToDictionary(row => row.Id);
-        var rows = new List<PartyRow>();
-        foreach (var room in _rooms)
-        {
-            if (room.Id == party.RoomId) continue;
-            var row = known.GetValueOrDefault(room.Id) ?? new PartyRow(room.Id, party.JoinRoomAsync);
-            row.Text = $"{room.HostName} is watching {room.Title}";
-            rows.Add(row);
-        }
-
-        if (!RoomsFailed && Parties.SequenceEqual(rows)) return;
-        RoomsChanging?.Invoke();
-        CollectionUpdate.Apply(Parties, rows);
-        OnPropertyChanged(nameof(HasParties));
     }
 
     private sealed record HomeData(bool NoFolders, IReadOnlyList<PosterCardViewModel> ContinueWatching, IReadOnlyList<PosterCardViewModel> RecentlyAdded);

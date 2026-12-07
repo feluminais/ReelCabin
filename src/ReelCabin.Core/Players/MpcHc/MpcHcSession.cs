@@ -512,7 +512,7 @@ public sealed class MpcHcSession : IControllablePlayer
     {
         lock (_gate)
         {
-            if (_playState == state) return;
+            if (_disposed || _playState == state) return;
             _playState = state;
             if (state == MpcPlayState.Play)
             {
@@ -574,16 +574,16 @@ public sealed class MpcHcSession : IControllablePlayer
 
     private void OnProcessExited()
     {
-        var exitCode = PlayerLaunch.ExitCodeOrZero(_process);
-
-        PlaybackEvent exit;
+        bool answered;
+        IPlayerProcess? process;
         lock (_gate)
         {
             if (_disposed) return;
-            // A CMD_DISCONNECT before the exit has already raised the final Closed, so a crash code after it is moot.
-            exit = PlayerLaunch.ExitEvent(Name, exitCode, answered: _playerWindow != 0, _sinceStart.Elapsed);
+            (answered, process) = (_playerWindow != 0, _process);
         }
 
+        // A CMD_DISCONNECT before the exit has already raised the final Closed, so a crash code after it is moot.
+        var exit = PlayerLaunch.ExitEvent(Name, PlayerLaunch.ExitCodeOrZero(process), answered, _sinceStart.Elapsed);
         StopPolling();
         Raise(exit);
     }

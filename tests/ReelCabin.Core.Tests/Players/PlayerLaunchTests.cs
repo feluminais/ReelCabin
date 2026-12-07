@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using ReelCabin.Core.Players;
 
 namespace ReelCabin.Core.Tests.Players;
@@ -56,7 +57,10 @@ public class PlayerLaunchTests
 
         Assert.Equal(3, PlayerLaunch.ExitCodeOrZero(_process));
         Assert.Equal(0, PlayerLaunch.ExitCodeOrZero(null));
-        Assert.Equal(0, PlayerLaunch.ExitCodeOrZero(new UnreadableExitCodeProcess()));
+        Assert.Equal(0, PlayerLaunch.ExitCodeOrZero(new UnreadableExitCodeProcess(new InvalidOperationException("No exit code yet"))));
+        Assert.Equal(0, PlayerLaunch.ExitCodeOrZero(new UnreadableExitCodeProcess(new ObjectDisposedException("Process"))));
+        Assert.Equal(0, PlayerLaunch.ExitCodeOrZero(new UnreadableExitCodeProcess(new Win32Exception(6, "The handle is invalid."))));
+        Assert.Equal(0, PlayerLaunch.ExitCodeOrZero(new UnreadableExitCodeProcess(Marshal.GetExceptionForHR(unchecked((int)0x80070006))!)));
     }
 
     [Theory]
@@ -127,13 +131,13 @@ public class PlayerLaunchTests
         Assert.True(_process.Disposed);
     }
 
-    /// <summary>A process whose exit code cannot be read, as <see cref="Process.ExitCode"/> before the process has exited.</summary>
-    private sealed class UnreadableExitCodeProcess : IPlayerProcess
+    /// <summary>A process whose exit code cannot be read, as <see cref="Process.ExitCode"/> before exit or racing with disposal.</summary>
+    private sealed class UnreadableExitCodeProcess(Exception failure) : IPlayerProcess
     {
         public int Id => 1;
         public Task Exited => Task.CompletedTask;
         public bool HasExited => true;
-        public int ExitCode => throw new InvalidOperationException("No exit code yet");
+        public int ExitCode => throw failure;
 
         public void CloseMainWindow()
         {

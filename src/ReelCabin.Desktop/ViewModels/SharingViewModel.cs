@@ -54,11 +54,15 @@ public sealed record SharingServices(
 /// <param name="ShowPanel">Shows the modal panel and finishes when it has closed.</param>
 /// <param name="Copy">Puts text on the clipboard.</param>
 /// <param name="ShowGuide">Opens "Sharing security" in the guide, for a port.</param>
+/// <param name="ConnectToServer">Opens the Connect dialog to join another shared library.</param>
+/// <param name="SaveTextFile">Asks where to save a text file; null when cancelled.</param>
 public sealed record SharingDialogs(
     Func<string, string, bool, Task<bool>> Confirm,
     Func<SharingPanel, Task> ShowPanel,
     Func<string, Task> Copy,
-    Func<int, Task> ShowGuide);
+    Func<int, Task> ShowGuide,
+    Func<Task<string?>>? ConnectToServer = null,
+    Func<string, string, Task<string?>>? SaveTextFile = null);
 
 /// <summary>
 /// The owner's page: the switch and its connection settings, who is watching, the people and their access, and the log.
@@ -116,6 +120,23 @@ public sealed partial class SharingViewModel : PageViewModel
     /// for a stream.
     /// </summary>
     public event Action<PersonRow?>? RowsRemoved;
+
+    // ---- Join a shared library ----
+
+    public bool CanConnectToServer => _dialogs.ConnectToServer is not null;
+
+    /// <summary>Why the switch to a server didn't happen; null when it went ahead.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasConnectMessage))]
+    public partial string? ConnectMessage { get; private set; }
+
+    public bool HasConnectMessage => ConnectMessage is not null;
+
+    [RelayCommand]
+    private async Task ConnectToServerAsync()
+    {
+        if (_dialogs.ConnectToServer is { } connect) ConnectMessage = await connect();
+    }
 
     // ---- The switch ----
 
@@ -325,6 +346,16 @@ public sealed partial class SharingViewModel : PageViewModel
 
     public bool HasNoActivity => IsLoaded && Activity.Count == 0;
 
+    public bool HasActivity => Activity.Count > 0;
+
+    public bool CanExportActivity => _dialogs.SaveTextFile is not null && HasActivity;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActivityMessage))]
+    public partial string? ActivityMessage { get; private set; }
+
+    public bool HasActivityMessage => ActivityMessage is not null;
+
     /// <summary>How many files links keep from people, or null when none are.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasLinksNote))]
@@ -408,6 +439,8 @@ public sealed partial class SharingViewModel : PageViewModel
         IsLoaded = true;
         LoadProblem = null;
         OnPropertyChanged(nameof(HasNoActivity));
+        OnPropertyChanged(nameof(HasActivity));
+        OnPropertyChanged(nameof(CanExportActivity));
         if (removedNear is { } near) RowsRemoved?.Invoke(near.Row);
     }
 
@@ -1103,8 +1136,13 @@ public sealed partial class SharingViewModel : PageViewModel
         device is null ? Task.CompletedTask : ActAsync(People.FirstOrDefault(row => row.Id == device.UserId), () => InTurnAsync(() => _s.Accounts.SignOutDevice(device.Id)));
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task CancelInvitesAsync(PersonRow? row) =>
-        row is null ? Task.CompletedTask : ActAsync(row, () => InTurnAsync(() => CancelInvitesOf(row.Id)));
+    private async Task CancelInvitesAsync(PersonRow? row)
+    {
+        if (row is null) return;
+
+        await ActAsync(row, () => InTurnAsync(() => CancelInvitesOf(row.Id)));
+        if (row.IsOwner) RowsRemoved?.Invoke(row);
+    }
 
     // Thread pool.
     private void CancelInvitesOf(int userId)
@@ -1198,8 +1236,58 @@ public sealed partial class SharingViewModel : PageViewModel
     private Task ShowAllActivityAsync() => ActAsync(null, async () =>
     {
         var rows = await InTurnAsync(() => ReadActivity(_s.People.All(), SharingLog.Cap).Select(e => ActivityRow(e.Entry, e.Name)).ToList());
-        await ShowAsync(new SharingPanel { Step = new ActivityStep(rows) });
+        await ShowAsync(new SharingPanel { Step = new ActivityStep(rows, _dialogs.SaveTextFile is null ? null : ExportLogAsync) });
     });
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ExportActivityAsync()
+    {
+        if (_acting || _dialogs.SaveTextFile is null) return;
+
+        _acting = true;
+        ActivityMessage = null;
+        try
+        {
+            await ExportLogAsync();
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            ActivityMessage = "Couldn't export the log.";
+        }
+        finally
+        {
+            _acting = false;
+        }
+    }
+
+    private async Task<bool> ExportLogAsync()
+    {
+        if (_dialogs.SaveTextFile is null) return false;
+
+        var today = Local(_s.Time.GetUtcNow().UtcDateTime).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var path = await _dialogs.SaveTextFile("Export sharing log", $"reelcabin-sharing-log-{today}.txt");
+        if (string.IsNullOrWhiteSpace(path)) return false;
+
+        try
+        {
+            await InTurnAsync(() =>
+            {
+                var lines = ReadActivity(_s.People.All(), SharingLog.Cap)
+                    .Select(e => FormatExportLine(e.Entry, e.Name))
+                    .ToList();
+                File.WriteAllLines(path, lines);
+            });
+            return true;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Report(e, "Couldn't export the sharing log.");
+            throw;
+        }
+    }
+
+    private string FormatExportLine(SharingLogEntry entry, string? name) =>
+        $"{Local(entry.At).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}  {Words(entry, name)}";
 
     private SharingActivityRow ActivityRow(SharingLogEntry entry, string? name) => new(entry.Id, WhenText(entry.At), Words(entry, name));
 

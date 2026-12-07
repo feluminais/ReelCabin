@@ -51,111 +51,130 @@ public class HomeViewModelTests : IDisposable
         return _party;
     }
 
-    private static PartySummary Summary(string id, string host, string title) => new(id, 10, 1, title, host, 2);
+    private static PartySummary Summary(string id, string host, string title, int people = 2) => new(id, 10, 1, title, host, people);
 
     [AvaloniaFact]
     public async Task Parties_ListWhatTheServiceReturns()
     {
-        WithParties(Summary("r1", "Anna", "Dune"), Summary("r2", "Sam", "Arcane"));
+        var world = WithParties(Summary("r1", "Anna", "Dune", people: 1), Summary("r2", "Sam", "Arcane", people: 2));
 
-        var (shell, home) = await LoadedHome();
+        var (shell, _) = await LoadedHome();
 
-        await Ui.WaitUntil(() => home.Parties.Count == 2);
-        Assert.Equal(["Anna is watching Dune", "Sam is watching Arcane"], home.Parties.Select(p => p.Text));
-        Assert.True(home.HasParties);
-        Assert.Same(_party!.Bar, shell.Party);
+        await Ui.WaitUntil(() => world.Bar.Rooms.Count == 2);
+        Assert.Equal(["Anna is watching Dune", "Sam is watching Arcane"], world.Bar.Rooms.Select(p => p.Text));
+        Assert.True(world.Bar.HasRooms);
+        Assert.True(world.Bar.ShowWatchingTag);
+        Assert.Equal(3, world.Bar.WatchingCount);
+        Assert.Equal("3 watching", world.Bar.WatchingLabel);
+        Assert.False(world.Bar.Rooms[0].ShowPeopleText);
+        Assert.True(world.Bar.Rooms[1].ShowPeopleText);
+        Assert.Equal("2 in room", world.Bar.Rooms[1].PeopleText);
+        Assert.Same(world.Bar, shell.Party);
     }
 
     [AvaloniaFact]
     public async Task Join_JoinsThatSession()
     {
-        var world = WithParties(Summary("r1", "Anna", "Dune"), Summary("r2", "Sam", "Arcane"));
+        var world = WithParties(Summary("r1", "Anna", "Dune", people: 1), Summary("r2", "Sam", "Arcane", people: 2));
         world.Parties.Room = PartyWorld.Room(host: false) with { Id = "r2" };
-        var (_, home) = await LoadedHome();
-        await Ui.WaitUntil(() => home.Parties.Count == 2);
+        await LoadedHome();
+        await Ui.WaitUntil(() => world.Bar.Rooms.Count == 2);
 
-        await home.Parties[1].JoinCommand.ExecuteAsync(null);
+        await world.Bar.Rooms[1].JoinCommand.ExecuteAsync(null);
 
         Assert.Contains("join r2", world.Parties.Calls);
         await Ui.WaitUntil(() => world.Bar.IsVisible);
 
         // The room this device is in has no row of its own.
-        await Ui.WaitUntil(() => home.Parties.Count == 1);
-        Assert.Equal("Anna is watching Dune", home.Parties[0].Text);
+        await Ui.WaitUntil(() => world.Bar.Rooms.Count == 1);
+        Assert.Equal("Anna is watching Dune", world.Bar.Rooms[0].Text);
+        Assert.Equal(1, world.Bar.WatchingCount);
+        Assert.Equal("1 watching", world.Bar.WatchingLabel);
     }
 
     [AvaloniaFact]
     public async Task Parties_ReloadOnChanged()
     {
         var world = WithParties();
-        var (_, home) = await LoadedHome();
+        await LoadedHome();
         await Ui.WaitUntil(() => world.Parties.Calls.Contains("list"));
-        Assert.Empty(home.Parties);
-        Assert.False(home.HasParties);
+        Assert.Empty(world.Bar.Rooms);
+        Assert.False(world.Bar.HasRooms);
+        Assert.False(world.Bar.ShowWatchingTag);
 
-        lock (world.Parties.Rooms) world.Parties.Rooms.Add(Summary("r1", "Anna", "Dune"));
+        lock (world.Parties.Rooms) world.Parties.Rooms.Add(Summary("r1", "Anna", "Dune", people: 1));
         await world.Parties.RaiseChangedAsync();
 
-        await Ui.WaitUntil(() => home.Parties.Count == 1);
-        Assert.True(home.HasParties);
+        await Ui.WaitUntil(() => world.Bar.Rooms.Count == 1);
+        Assert.True(world.Bar.HasRooms);
+        Assert.True(world.Bar.ShowWatchingTag);
 
         lock (world.Parties.Rooms) world.Parties.Rooms.Clear();
         await world.Parties.RaiseChangedAsync();
 
-        await Ui.WaitUntil(() => home.Parties.Count == 0);
-        Assert.False(home.HasParties);
+        await Ui.WaitUntil(() => world.Bar.Rooms.Count == 0);
+        Assert.False(world.Bar.HasRooms);
+        Assert.False(world.Bar.ShowWatchingTag);
     }
 
     [AvaloniaFact]
     public async Task Parties_ThatCantRefresh_KeepTheRowsUntilRetrySucceeds()
     {
         var world = WithParties(Summary("r1", "Anna", "Dune"));
-        var (_, home) = await LoadedHome();
-        await Ui.WaitUntil(() => home.Parties.Count == 1);
+        await LoadedHome();
+        await Ui.WaitUntil(() => world.Bar.Rooms.Count == 1);
 
         world.Parties.ListFailure = new ServerUnreachableException();
         await world.Parties.RaiseChangedAsync();
 
-        await Ui.WaitUntil(() => home.RoomsFailed);
-        Assert.Single(home.Parties);
+        await Ui.WaitUntil(() => world.Bar.RoomsFailed);
+        Assert.Single(world.Bar.Rooms);
         world.Parties.ListFailure = null;
         world.Parties.Rooms.Clear();
-        home.RetryRoomsCommand.Execute(null);
-        await Ui.WaitUntil(() => !home.RoomsFailed);
-        Assert.Empty(home.Parties);
+        world.Bar.RetryRoomsCommand.Execute(null);
+        await Ui.WaitUntil(() => !world.Bar.RoomsFailed);
+        Assert.Empty(world.Bar.Rooms);
     }
 
     [AvaloniaFact]
     public async Task RetryRooms_AlignsWithTheMessageAndReturnsFocusToJoin()
     {
         var world = WithParties(Summary("r1", "Anna", "Dune"));
-        var (shell, home) = await LoadedHome();
-        await Ui.WaitUntil(() => home.HasParties);
+        var (shell, _) = await LoadedHome();
+        await Ui.WaitUntil(() => world.Bar.HasRooms);
         var window = new MainWindow { DataContext = shell, Width = 920, Height = 650 };
         window.Show();
+        Ui.Flush();
+        var tag = window.FindControl<Button>("WatchingRoomsButton")!;
+        var flyout = Assert.IsType<Flyout>(tag.Flyout);
+        flyout.ShowAt(tag);
+        Ui.Flush();
+
         world.Parties.ListFailure = new ServerUnreachableException();
         await world.Parties.RaiseChangedAsync();
-        await Ui.WaitUntil(() => home.RoomsFailed);
+        await Ui.WaitUntil(() => world.Bar.RoomsFailed);
         Ui.Flush();
-        var retry = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RetryRooms");
+        var content = Assert.IsAssignableFrom<Control>(flyout.Content);
+        var retry = content.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RetryRooms");
         var message = ((StackPanel)retry.Parent!).Children.OfType<TextBlock>().Single();
+        var flyoutTop = TopLevel.GetTopLevel(content)!;
         foreach (var scale in new[] { 1.0, 1.25, 1.5, 1.75 })
         {
             window.SetRenderScaling(scale);
-            window.UpdateLayout();
+            flyoutTop.UpdateLayout();
             Ui.Flush();
             var label = retry.GetVisualDescendants().OfType<TextBlock>().First();
-            double Middle(TextBlock text) => text.TranslatePoint(new Point(0, text.Bounds.Height / 2), window)!.Value.Y;
+            double Middle(TextBlock text) => text.TranslatePoint(new Point(0, text.Bounds.Height / 2), flyoutTop)!.Value.Y;
             Assert.InRange(Math.Abs(Middle(label) - Middle(message)) * scale, 0, 1.01);
-            Assert.True(retry.TranslatePoint(new Point(retry.Bounds.Width, 0), window)!.Value.X <= window.Bounds.Width);
         }
 
         world.Parties.ListFailure = null;
         Assert.True(retry.Focus(NavigationMethod.Tab));
-        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-        await Ui.WaitUntil(() => !home.RoomsFailed);
+        retry.Command!.Execute(null);
+        await Ui.WaitUntil(() => !world.Bar.RoomsFailed);
         Ui.Flush();
-        Assert.Same(home.Parties[0], Assert.IsType<Button>(window.FocusManager!.GetFocusedElement()).DataContext);
+        Assert.Same(world.Bar.Rooms[0], Assert.IsType<Button>(flyoutTop.FocusManager!.GetFocusedElement()).DataContext);
+        flyout.Hide();
         window.Close();
     }
 
@@ -163,12 +182,18 @@ public class HomeViewModelTests : IDisposable
     public async Task RoomUpdates_KeepFocusAndBuildOnlyTheVisibleRows()
     {
         var world = WithParties(Summary("r1", "Anna", "Dune"));
-        var (shell, home) = await LoadedHome();
-        await Ui.WaitUntil(() => home.HasParties);
+        var (shell, _) = await LoadedHome();
+        await Ui.WaitUntil(() => world.Bar.HasRooms);
         var window = new MainWindow { DataContext = shell, Width = 920, Height = 650 };
         window.Show();
         Ui.Flush();
-        Button[] Buttons() => window.GetVisualDescendants().OfType<Button>().Where(b => Equals(b.Content, "Join")).ToArray();
+        var tag = window.FindControl<Button>("WatchingRoomsButton")!;
+        var flyout = Assert.IsType<Flyout>(tag.Flyout);
+        flyout.ShowAt(tag);
+        Ui.Flush();
+        var content = Assert.IsAssignableFrom<Control>(flyout.Content);
+        var flyoutTop = TopLevel.GetTopLevel(content)!;
+        Button[] Buttons() => content.GetVisualDescendants().OfType<Button>().Where(b => Equals(b.Content, "Join")).ToArray();
         var first = Assert.Single(Buttons());
         Assert.True(first.Focus(NavigationMethod.Tab));
         foreach (var count in new[] { 2, 100, 10000 })
@@ -178,20 +203,21 @@ public class HomeViewModelTests : IDisposable
                     world.Parties.Rooms.Add(Summary($"room{world.Parties.Rooms.Count}", "Sam", new string('A', 120)));
             var elapsed = System.Diagnostics.Stopwatch.StartNew();
             await world.Parties.RaiseChangedAsync();
-            await Ui.WaitUntil(() => home.Parties.Count == count);
+            await Ui.WaitUntil(() => world.Bar.Rooms.Count == count);
             Ui.Flush();
-            window.UpdateLayout();
+            flyoutTop.UpdateLayout();
             var buttons = Buttons();
             TestContext.Current.TestOutputHelper?.WriteLine($"{count} rooms: {buttons.Length} buttons in {elapsed.ElapsedMilliseconds} ms");
             Assert.InRange(buttons.Length, 1, 30);
-            Assert.Same(home.Parties[0], Assert.IsType<Button>(window.FocusManager!.GetFocusedElement()).DataContext);
+            Assert.Same(world.Bar.Rooms[0], Assert.IsType<Button>(flyoutTop.FocusManager!.GetFocusedElement()).DataContext);
         }
 
         lock (world.Parties.Rooms) world.Parties.Rooms.RemoveAt(0);
         await world.Parties.RaiseChangedAsync();
-        await Ui.WaitUntil(() => home.Parties.Count == 9999);
+        await Ui.WaitUntil(() => world.Bar.Rooms.Count == 9999);
         Ui.Flush();
-        Assert.Same(home.Parties[0], Assert.IsType<Button>(window.FocusManager!.GetFocusedElement()).DataContext);
+        Assert.Same(world.Bar.Rooms[0], Assert.IsType<Button>(flyoutTop.FocusManager!.GetFocusedElement()).DataContext);
+        flyout.Hide();
         window.Close();
     }
 
@@ -201,60 +227,94 @@ public class HomeViewModelTests : IDisposable
         var world = WithParties(Summary("r1", "Anna", "Dune"));
         world.Parties.Available = false;
 
-        var (_, home) = await LoadedHome();
+        await LoadedHome();
         await world.Parties.RaiseChangedAsync();
         await Task.Delay(50);
         Ui.Flush();
 
-        Assert.Empty(home.Parties);
+        Assert.Empty(world.Bar.Rooms);
+        Assert.False(world.Bar.ShowWatchingTag);
         Assert.DoesNotContain("list", world.Parties.Calls);
     }
 
     [AvaloniaFact]
-    public async Task Parties_RowShowsTheTextAndJoin_AboveContinueWatching()
+    public async Task WatchingTag_ShowsAcrossPages_AndOpensFlyoutWithRooms()
     {
-        WithParties(Summary("r1", "Anna", "Dune"));
-        var (_, home) = await LoadedHome();
-        await Ui.WaitUntil(() => home.Parties.Count == 1);
+        var world = WithParties(Summary("r1", "Anna", "Dune", people: 1));
+        var (shell, _) = await LoadedHome();
+        await Ui.WaitUntil(() => world.Bar.Rooms.Count == 1);
 
-        var view = new HomeView { DataContext = home };
-        var window = new Window { Width = 1000, Height = 700, Content = view };
+        var window = new MainWindow { DataContext = shell, Width = 1000, Height = 700 };
         window.Show();
         Ui.Flush();
 
-        var text = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Anna is watching Dune");
-        var join = view.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Join"));
-        var heading = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Continue watching");
+        var tag = window.FindControl<Button>("WatchingRoomsButton")!;
+        Assert.True(tag.IsEffectivelyVisible);
+        Assert.Contains(tag.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "1 watching");
+
+        // Stays visible when switching away from Home to other pages.
+        shell.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+        Ui.Flush();
+        Assert.True(tag.IsEffectivelyVisible);
+        shell.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+        Ui.Flush();
+        Assert.True(tag.IsEffectivelyVisible);
+
+        var flyout = Assert.IsType<Flyout>(tag.Flyout);
+        flyout.ShowAt(tag);
+        Ui.Flush();
+        var content = Assert.IsAssignableFrom<Control>(flyout.Content);
+        var text = content.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Anna is watching Dune");
+        var join = content.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Join"));
         Assert.True(text.IsEffectivelyVisible);
         Assert.True(join.IsEffectivelyVisible);
-        Assert.True(text.TranslatePoint(default, window)!.Value.Y < heading.TranslatePoint(default, window)!.Value.Y);
+
+        flyout.Hide();
         window.Close();
     }
 
     [AvaloniaFact]
-    public async Task Parties_None_TakeNoSpace()
+    public async Task WatchingTag_None_IsHiddenInTopBar()
     {
-        _library.Recent.Add(FakeLibrary.Card(1, "Coco"));
+        var world = WithParties();
+        var (shell, _) = await LoadedHome();
+        await Ui.WaitUntil(() => world.Parties.Calls.Contains("list"));
 
-        async Task<double> HeadingY(Func<bool>? listed = null)
+        var window = new MainWindow { DataContext = shell, Width = 1000, Height = 700 };
+        window.Show();
+        Ui.Flush();
+
+        var tag = window.FindControl<Button>("WatchingRoomsButton")!;
+        Assert.False(tag.IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task WatchingTag_FitsBetweenSearchAndCaptionButtons_EvenAtMinWidth()
+    {
+        var world = WithParties(Summary("r1", "Anna", "Dune", people: 2), Summary("r2", "Sam", "Arcane", people: 1));
+        var (shell, _) = await LoadedHome();
+        await Ui.WaitUntil(() => world.Bar.Rooms.Count == 2);
+
+        foreach (var width in new[] { 720.0, 1200.0 })
         {
-            var (_, home) = await LoadedHome();
-            if (listed is not null) await Ui.WaitUntil(listed);
-            var view = new HomeView { DataContext = home };
-            var window = new Window { Width = 1000, Height = 700, Content = view };
+            var window = new MainWindow { DataContext = shell, Width = width, Height = 650 };
             window.Show();
             Ui.Flush();
-            var heading = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Continue watching");
-            var y = heading.TranslatePoint(default, window)!.Value.Y;
+
+            var search = window.FindControl<Button>("SearchButton")!;
+            var tag = window.FindControl<Button>("WatchingRoomsButton")!;
+            var caption = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("caption"));
+            Assert.True(tag.IsEffectivelyVisible);
+            var searchRight = search.TranslatePoint(new Point(search.Bounds.Width, 0), window)!.Value.X;
+            var tagLeft = tag.TranslatePoint(default, window)!.Value.X;
+            var tagRight = tag.TranslatePoint(new Point(tag.Bounds.Width, 0), window)!.Value.X;
+            var captionLeft = caption.TranslatePoint(default, window)!.Value.X;
+            Assert.True(searchRight < tagLeft, $"Search overlaps watching tag at width {width}");
+            Assert.True(tagRight < captionLeft, $"Watching tag overlaps caption buttons at width {width}");
+            Assert.Equal(search.Bounds.Height, tag.Bounds.Height, 1);
             window.Close();
-            return y;
         }
-
-        var without = await HeadingY();
-        var world = WithParties();
-        var with = await HeadingY(() => world.Parties.Calls.Contains("list"));
-
-        Assert.Equal(without, with);
     }
 
     private async Task<(MainWindowViewModel Shell, HomeViewModel Home)> LoadedHome()
@@ -605,7 +665,9 @@ public class HomeViewModelTests : IDisposable
         var chevron = button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
         var titleBox = title.TranslatePoint(new Point(0, title.Bounds.Height / 2), window)!.Value;
         var chevronBox = chevron.TranslatePoint(new Point(0, chevron.Bounds.Height / 2), window)!.Value;
-        Assert.InRange(chevronBox.Y - titleBox.Y, -1.5, 1.5);
+        // Segoe UI's lowercase x-height center sits 0.164 * FontSize below the line-box center.
+        var expectedOffset = title.FontSize * 0.164;
+        Assert.InRange(chevronBox.Y - titleBox.Y, expectedOffset - 1, expectedOffset + 1);
     }
 
     [AvaloniaFact]

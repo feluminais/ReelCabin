@@ -1,0 +1,54 @@
+using Dapper;
+using Microsoft.Data.Sqlite;
+using ReelCabin.Core.Storage;
+
+namespace ReelCabin.Core.Tests.Storage;
+
+public sealed class SchemaV21Tests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "reelcabin-test-" + Guid.NewGuid().ToString("N"));
+
+    private string DbPath => Path.Combine(_dir, "library.db");
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
+    }
+
+    /// <summary>Turns an open current-schema database into what a v20 file looked like: no title_tracks table.</summary>
+    internal static void DowngradeToV20(SqliteConnection connection) => connection.Execute(
+        """
+        DROP TABLE title_tracks;
+        PRAGMA user_version = 20;
+        """);
+
+    private void MakeV20File()
+    {
+        using (var connection = new LibraryDatabase(DbPath).Open())
+        {
+            DowngradeToV20(connection);
+        }
+
+        SqliteConnection.ClearAllPools();
+    }
+
+    [Fact]
+    public void SchemaV21_Upgrade_AddsTitleTracks_AndLeavesABackup()
+    {
+        MakeV20File();
+
+        using var connection = new LibraryDatabase(DbPath).Open();
+        Assert.Equal(21, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM title_tracks"));
+        Assert.True(File.Exists(Path.Combine(_dir, "library.v20.bak")));
+    }
+
+    [Fact]
+    public void MigratedFile_HasTheSameSchema_AsANewDatabase()
+    {
+        MakeV20File();
+
+        Assert.Equal(SchemaV4Tests.ShapeOf(Path.Combine(_dir, "fresh.db")), SchemaV4Tests.ShapeOf(DbPath));
+    }
+}

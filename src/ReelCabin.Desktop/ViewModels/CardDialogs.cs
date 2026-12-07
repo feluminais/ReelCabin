@@ -1,4 +1,5 @@
 using ReelCabin.Core.Metadata;
+using ReelCabin.Desktop.Views;
 
 namespace ReelCabin.Desktop.ViewModels;
 
@@ -19,6 +20,12 @@ public sealed record CardDialogs(
 {
     /// <summary>"Set episode" for one file: the episode and part picked, or null.</summary>
     public Func<EpisodePickerViewModel, Task<EpisodeAnswer?>> ChooseEpisode { get; init; } = _ => Task.FromResult<EpisodeAnswer?>(null);
+
+    /// <summary>"Set audio &amp; subtitles" for a title: the saved tracks, or null when cancelled.</summary>
+    public Func<TitleTracksViewModel, Task<TitleTracksDialogResult?>> EditTitleTracks { get; init; } = _ => Task.FromResult<TitleTracksDialogResult?>(null);
+
+    /// <summary>"Media info" for a file on disk.</summary>
+    public Func<MediaInfoViewModel, Task> ShowMediaInfo { get; init; } = _ => Task.CompletedTask;
 
     /// <summary>No window to ask in: every question goes unanswered.</summary>
     public static CardDialogs None { get; } = new(

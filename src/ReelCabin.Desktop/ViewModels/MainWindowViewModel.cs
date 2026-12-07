@@ -100,8 +100,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             },
             _capabilities,
             _cards,
-            titles.Ratings,
-            titles.Party);
+            titles.Ratings);
         _reviewCount = new BackgroundQuery(hub, "the review count");
         StatusBar = statusBar;
         Activity = activity;
@@ -172,6 +171,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         statusBar.PropertyChanged += OnStatusBarChanged;
         library.Changed += OnLibraryChanged;
         if (titles.Ratings is { } ratings) ratings.Changed += OnLibraryChanged; // the pages load again with the new switches
+        titles.Party?.RefreshRooms();
     }
 
     public StatusBarViewModel StatusBar { get; }

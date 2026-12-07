@@ -21,6 +21,7 @@ public sealed class Dialogs
 {
     private static readonly FilePickerFileType Programs = new("Programs") { Patterns = ["*.exe"] };
     private static readonly FilePickerFileType Pictures = new("Pictures") { Patterns = ["*.jpg", "*.jpeg", "*.png", "*.webp", "*.bmp"] };
+    private static readonly FilePickerFileType TextFiles = new("Text files") { Patterns = ["*.txt"] };
 
     // The dialog a file picker opens over, while one is open.
     private Window? _front;
@@ -97,6 +98,47 @@ public sealed class Dialogs
 
         DialogFrame.Apply(dialog, "ReelCabin");
         return await dialog.ShowDialog<bool>(owner);
+    }
+
+    /// <summary>Asks on window close while sharing is on, offering Hide to tray, Quit, or Cancel.</summary>
+    public async Task<Sharing.QuitAction> AskQuitOrTrayAsync(string question)
+    {
+        if (ShownOwner() is not { } owner) return Sharing.QuitAction.Cancel;
+
+        var dialog = new Window
+        {
+            Title = "ReelCabin",
+            Width = 440,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        var tray = new Button { Content = "Hide to tray", Classes = { "accent" }, MinWidth = 88, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
+        var quit = new Button { Content = "Quit", MinWidth = 88, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var cancel = new Button { Content = "Cancel", Classes = { "plain" }, MinWidth = 72, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
+        tray.Click += (_, _) => dialog.Close(Sharing.QuitAction.HideToTray);
+        quit.Click += (_, _) => dialog.Close(Sharing.QuitAction.Quit);
+        cancel.Click += (_, _) => dialog.Close(Sharing.QuitAction.Cancel);
+        dialog.Content = new StackPanel
+        {
+            Margin = new Thickness(24, 4, 24, 24),
+            Spacing = 20,
+            Children =
+            {
+                new TextBlock { Text = question, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Children = { cancel, quit, tray },
+                },
+            },
+        };
+
+        DialogFrame.Apply(dialog, "ReelCabin");
+        return await dialog.ShowDialog<Sharing.QuitAction>(owner);
     }
 
     /// <summary>
@@ -287,12 +329,51 @@ public sealed class Dialogs
         return await new TrackPreferencesDialog(players, preferredPlayer, defaults).ShowDialog<TrackStart?>(owner);
     }
 
+    public async Task<TitleTracksDialogResult?> EditTitleTracksAsync(TitleTracksViewModel model)
+    {
+        if (ShownOwner() is not { } owner) return null;
+
+        return await new TitleTracksDialog(model).ShowDialog<TitleTracksDialogResult?>(owner);
+    }
+
+    public async Task ShowMediaInfoAsync(MediaInfoViewModel model)
+    {
+        if (ShownOwner() is not { } owner) return;
+
+        await new MediaInfoDialog(model).ShowDialog(owner);
+    }
+
+    /// <summary>Where the user chose to save a text file, or null when they cancelled.</summary>
+    public async Task<string?> PickSaveTextFileAsync(string title, string suggestedFileName)
+    {
+        if ((_front ?? ShownOwner()) is not { StorageProvider: { } storage }) return null;
+
+        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = "txt",
+            FileTypeChoices = [TextFiles],
+            ShowOverwritePrompt = true,
+        });
+        return file?.TryGetLocalPath();
+    }
+
     /// <summary>Shows a Sharing page panel; finishes when it has closed.</summary>
     public async Task ShowSharingPanelAsync(SharingPanel panel)
     {
         if (ShownOwner() is not { } owner) return;
 
-        await new SharingDialog(panel).ShowDialog(owner);
+        var dialog = new SharingDialog(panel);
+        _front = dialog;
+        try
+        {
+            await dialog.ShowDialog(owner);
+        }
+        finally
+        {
+            _front = null;
+        }
     }
 
     /// <summary>The Connect screen, over the shell; finishes when it has closed. Success restarts the app.</summary>

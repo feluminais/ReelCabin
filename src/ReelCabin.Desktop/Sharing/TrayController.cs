@@ -29,7 +29,15 @@ public interface ITrayReason
     bool ShowsWhenOver { get; }
 }
 
-/// <summary>While sharing is on, the tray says so, and quitting asks while someone watches.</summary>
+/// <summary>The user's choice when closing the window while a tray reason is active.</summary>
+public enum QuitAction
+{
+    Cancel,
+    Quit,
+    HideToTray,
+}
+
+/// <summary>While sharing is on, the tray says so, and closing asks whether to quit or hide to the tray.</summary>
 public sealed class SharingTrayReason(SharingController sharing) : ITrayReason
 {
     public event Action? Changed
@@ -44,7 +52,7 @@ public sealed class SharingTrayReason(SharingController sharing) : ITrayReason
 
     public string? QuitQuestion => sharing.Watching switch
     {
-        0 => null,
+        0 => "Sharing is on. Quit and stop sharing?",
         1 => "Quit and stop 1 stream?",
         var watching => string.Create(CultureInfo.InvariantCulture, $"Quit and stop {watching} streams?"),
     };
@@ -110,6 +118,7 @@ public sealed class TrayController
     private readonly Window _window;
     private readonly IReadOnlyList<ITrayReason> _reasons;
     private readonly Func<string, Task<bool>> _confirmQuit;
+    private readonly Func<string, Task<QuitAction>>? _askOnClose;
     private IReadOnlyList<ITrayReason> _heldBy = [];
     private bool _settling;
     private bool _inTray;
@@ -119,12 +128,20 @@ public sealed class TrayController
 
     /// <param name="window">The main window.</param>
     /// <param name="reasons">What keeps the tray icon up and can ask before quitting.</param>
-    /// <param name="confirmQuit">Asks a reason's question; true to go ahead.</param>
-    public TrayController(Window window, IEnumerable<ITrayReason> reasons, Func<string, Task<bool>> confirmQuit, Action? openParty = null)
+    /// <param name="confirmQuit">Asks a reason's question when quitting from the tray; true to go ahead.</param>
+    /// <param name="openParty">Brings up the Watch Together window from the tray menu, when available.</param>
+    /// <param name="askOnClose">Asks when closing the window, offering Quit, Hide to tray, or Cancel.</param>
+    public TrayController(
+        Window window,
+        IEnumerable<ITrayReason> reasons,
+        Func<string, Task<bool>> confirmQuit,
+        Action? openParty = null,
+        Func<string, Task<QuitAction>>? askOnClose = null)
     {
         _window = window;
         _reasons = [.. reasons];
         _confirmQuit = confirmQuit;
+        _askOnClose = askOnClose;
 
         var open = new NativeMenuItem("Open");
         open.Click += (_, _) => ShowWindow();
@@ -197,7 +214,7 @@ public sealed class TrayController
         if (_quitting || e.CloseReason != WindowCloseReason.WindowClosing || !Questions().Any()) return false;
 
         e.Cancel = true;
-        Dispatcher.UIThread.Post(() => OnQuitClicked(null, EventArgs.Empty));
+        Dispatcher.UIThread.Post(() => OnWindowCloseAsked());
         return true;
     }
 
@@ -236,6 +253,52 @@ public sealed class TrayController
 
         _quitting = true;
         _window.Close();
+    }
+
+    /// <summary>Asks whatever the reasons need asked when closing the window, allowing Hide to tray, Quit, or Cancel.</summary>
+    public async Task ClosePromptAsync()
+    {
+        if (_asking || _quitting) return;
+        if (_askOnClose is null)
+        {
+            await QuitAsync();
+            return;
+        }
+
+        _asking = true;
+        try
+        {
+            foreach (var question in Questions().ToList())
+            {
+                if (!_window.IsVisible) ShowWindow();
+                var action = await _askOnClose(question);
+                if (action == QuitAction.HideToTray)
+                {
+                    HideToTray();
+                    return;
+                }
+                if (action != QuitAction.Quit) return;
+            }
+        }
+        finally
+        {
+            _asking = false;
+        }
+
+        _quitting = true;
+        _window.Close();
+    }
+
+    private async void OnWindowCloseAsked()
+    {
+        try
+        {
+            await ClosePromptAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceWarning($"Close prompt failed: {ex}");
+        }
     }
 
     private IEnumerable<string> Questions() =>

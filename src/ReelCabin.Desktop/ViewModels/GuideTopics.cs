@@ -455,13 +455,13 @@ public static class GuideTopics
                 new("On the same network",
                 [
                     "Ask the owner to choose Add nearby device on their Sharing page. A 6-digit code appears.",
-                    "In Settings, under Join a shared library, choose Connect, then Find on this network.",
+                    "In Sharing, under Join a shared library, choose Connect, then Find on this network.",
                     "Pick the library, type the code and choose a password.",
                 ], Numbered: true),
                 new("From anywhere else",
                 [
                     "Ask the owner for an invite.",
-                    "In Settings, under Join a shared library, choose Connect and paste the invite.",
+                    "In Sharing, under Join a shared library, choose Connect and paste the invite.",
                     "Choose a password.",
                 ], Numbered: true),
                 new("Notes",
@@ -471,7 +471,7 @@ public static class GuideTopics
                     "Use this PC's library, in Settings: returns to your own library.",
                 ]),
             ],
-            new("Open Settings", MainWindowViewModel.SettingsPage)),
+            new("Open Sharing", MainWindowViewModel.SharingPage)),
 
         new(GuidePage.WatchTogether, "Sharing", "Watch together",
             "Everyone connected to a shared library can watch one file at once, each in their own player.",
@@ -479,7 +479,7 @@ public static class GuideTopics
                 new(null,
                 [
                     "On a title's page, choose Watch together beside Play. For an episode, right-click it and choose Watch together.",
-                    "The others press Join on Home.",
+                    "The others open the watching tag in the top bar and press Join.",
                     "When the Watch Together window shows everyone Ready, the host presses Start.",
                 ], Numbered: true),
                 new("Room controls", [], Table: new(

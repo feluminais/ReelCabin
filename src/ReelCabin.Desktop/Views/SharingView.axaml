@@ -129,16 +129,21 @@
                     <Button Classes="small plain" Content="Rename"
                             Command="{Binding $parent[UserControl].((vm:SharingViewModel)DataContext).RenameCommand}"
                             CommandParameter="{Binding Row}" />
-                    <Button Classes="small plain more" Content="&#x22EF;" ToolTip.Tip="More actions" AutomationProperties.Name="More actions">
+                    <Button Classes="small plain" Content="Set password" IsVisible="{Binding Row.IsOwner}"
+                            ToolTip.Tip="For signing in from another PC."
+                            Command="{Binding $parent[UserControl].((vm:SharingViewModel)DataContext).SetPasswordCommand}"
+                            CommandParameter="{Binding Row}" />
+                    <Button Classes="small plain" Content="Cancel invites" IsVisible="{Binding Row.ShowOwnerCancelInvites}"
+                            ToolTip.Tip="{Binding Row.PendingInvites}"
+                            Command="{Binding $parent[UserControl].((vm:SharingViewModel)DataContext).CancelInvitesCommand}"
+                            CommandParameter="{Binding Row}" />
+                    <Button Classes="small plain more" Content="&#x22EF;" IsVisible="{Binding Row.CanManage}"
+                            ToolTip.Tip="More actions" AutomationProperties.Name="More actions">
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedLeft">
                                 <MenuItem Header="Cancel invites" IsVisible="{Binding Row.HasPendingInvites}"
                                           ToolTip.Tip="{Binding Row.PendingInvites}"
                                           Command="{Binding $parent[UserControl].((vm:SharingViewModel)DataContext).CancelInvitesCommand}"
-                                          CommandParameter="{Binding Row}" />
-                                <MenuItem Header="Set password" IsVisible="{Binding Row.IsOwner}"
-                                          ToolTip.Tip="For signing in from another PC."
-                                          Command="{Binding $parent[UserControl].((vm:SharingViewModel)DataContext).SetPasswordCommand}"
                                           CommandParameter="{Binding Row}" />
                                 <MenuItem Header="Reset password" IsVisible="{Binding Row.CanResetPassword}"
                                           ToolTip.Tip="Clears the password, signs out every device and makes a new invite."
@@ -368,16 +373,33 @@
                 <!-- Activity -->
                 <StackPanel Spacing="8">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Classes="textLink" VerticalAlignment="Center"
-                                Command="{Binding ShowAllActivityCommand}">
-                            <TextBlock Text="See all" />
-                        </Button>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                            <Button Classes="textLink" VerticalAlignment="Center"
+                                    IsVisible="{Binding CanExportActivity}"
+                                    Command="{Binding ExportActivityCommand}">
+                                <TextBlock Text="Export" />
+                            </Button>
+                            <Button Classes="textLink" VerticalAlignment="Center"
+                                    Command="{Binding ShowAllActivityCommand}">
+                                <TextBlock Text="See all" />
+                            </Button>
+                        </StackPanel>
                         <TextBlock Classes="rowTitle" Text="Sharing log" />
                     </DockPanel>
                     <SelectableTextBlock Text="{Binding FailedSignInsText}" TextWrapping="Wrap" IsTabStop="False"
                                          IsVisible="{Binding HasFailedSignIns}" />
+                    <TextBlock Text="{Binding ActivityMessage}" IsVisible="{Binding HasActivityMessage}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource ErrorTextBrush}" />
                     <TextBlock Classes="muted" Text="Nothing yet" IsVisible="{Binding HasNoActivity}" />
-                    <ItemsControl ItemsSource="{Binding Activity}">
+                    <!-- The log can hold 50 recent lines: it scrolls in a box instead of pushing the rest of the page down. -->
+                    <ItemsControl x:Name="ActivityList" ItemsSource="{Binding Activity}" MaxHeight="240" IsVisible="{Binding HasActivity}">
+                        <ItemsControl.Template>
+                            <ControlTemplate>
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <VirtualizingStackPanel />
@@ -394,6 +416,20 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                </StackPanel>
+
+                <Border Classes="rule" IsVisible="{Binding CanConnectToServer}" />
+
+                <!-- Join a shared library -->
+                <StackPanel x:Name="ConnectSection" Spacing="10" IsVisible="{Binding CanConnectToServer}">
+                    <TextBlock Classes="rowTitle" Text="Join a shared library" />
+                    <SelectableTextBlock IsTabStop="False" Classes="muted" TextWrapping="Wrap"
+                                         Text="Watch a library someone shares with you. You need their invite or code." />
+                    <Button x:Name="ConnectButton" Content="Connect" HorizontalAlignment="Left"
+                            Command="{Binding ConnectToServerCommand}" />
+                    <SelectableTextBlock IsTabStop="False" Text="{Binding ConnectMessage}" TextWrapping="Wrap"
+                                         Foreground="{DynamicResource WarningTextBrush}"
+                                         IsVisible="{Binding HasConnectMessage}" />
                 </StackPanel>
             </StackPanel>
         </StackPanel>

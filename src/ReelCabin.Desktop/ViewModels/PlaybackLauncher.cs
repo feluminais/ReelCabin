@@ -31,13 +31,14 @@ public sealed class PlaybackLauncher
         playback.AskFinished += OnAskFinished;
     }
 
-    /// <summary>Call on the UI thread. Resumes the file where the viewer left it. A failed start is logged, not thrown.</summary>
+    /// <summary>Call on the UI thread. Resumes the file where the viewer left it, or starts from the beginning when <paramref name="fromStart"/> is set. A failed start is logged, not thrown.</summary>
     /// <param name="playerId">The player for this one start; null for the chosen one.</param>
-    public Task PlayAsync(int fileId, string? playerId = null) => PlayAsync(fileId, playerId, prompt: false);
+    public Task PlayAsync(int fileId, string? playerId = null, bool fromStart = false) =>
+        PlayAsync(fileId, playerId, prompt: false, fromStart);
 
-    public Task PlayWithTracksAsync(int fileId) => PlayAsync(fileId, playerId: null, prompt: true);
+    public Task PlayWithTracksAsync(int fileId) => PlayAsync(fileId, playerId: null, prompt: true, fromStart: false);
 
-    private async Task PlayAsync(int fileId, string? playerId, bool prompt)
+    private async Task PlayAsync(int fileId, string? playerId, bool prompt, bool fromStart)
     {
         if (Interlocked.CompareExchange(ref _starting, 1, 0) != 0) return;
 
@@ -51,7 +52,7 @@ public sealed class PlaybackLauncher
                 if (choice is null) return;
             }
 
-            await Task.Run(() => _playback.PlayAsync(fileId, fromStart: false, CancellationToken.None,
+            await Task.Run(() => _playback.PlayAsync(fileId, fromStart, CancellationToken.None,
                 choice?.PlayerId ?? playerId, choice?.Tracks));
         }
         catch (Exception e)

@@ -3,6 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:chrome="using:Avalonia.Controls.Chrome"
+        xmlns:controls="using:ReelCabin.Desktop.Controls"
         xmlns:vm="using:ReelCabin.Desktop.ViewModels"
         xmlns:views="using:ReelCabin.Desktop.Views"
         mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="760"
@@ -178,6 +179,39 @@
             <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+
+        <!-- Active watch-together rooms tag in the title strip. -->
+        <Style Selector="Button.watchingTag">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Height" Value="{DynamicResource SearchPillHeight}" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.watchingTag /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="Button.watchingTag:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LinkTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource LinkTextBrush}" />
+        </Style>
+        <Style Selector="Button.watchingTag:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="FlyoutPresenter.watchingFlyout">
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="CornerRadius" Value="{StaticResource PanelRadius}" />
         </Style>
 
         <!-- Status bar -->
@@ -380,11 +414,11 @@
             </Border>
 
             <DockPanel>
-                <!-- Title strip: a drag area with search in the middle and the window buttons at the right. The window keeps
+                <!-- Title strip: a drag area with search in the middle, active watch-together tag, and the window buttons at the right. The window keeps
                      the system's border and resize edge; the title bar and its buttons are drawn here. -->
                 <Border DockPanel.Dock="Top" Height="40" Background="Transparent"
                         chrome:WindowDecorationProperties.ElementRole="TitleBar">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
                         <Button x:Name="SearchButton" Classes="searchPill" MaxWidth="420" Margin="24,0"
                                 Command="{Binding OpenSearchCommand}"
                                 ToolTip.Tip="Search movies, shows, actors, directors, genres, decades, or > for commands (Ctrl+F)"
@@ -399,7 +433,56 @@
                                 </StackPanel>
                             </DockPanel>
                         </Button>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button x:Name="WatchingRoomsButton" Grid.Column="1" Classes="watchingTag"
+                                DataContext="{Binding Party}" x:DataType="vm:PartyBarViewModel"
+                                Margin="0,0,8,0" VerticalAlignment="Center"
+                                IsVisible="{Binding ShowWatchingTag, FallbackValue=False}"
+                                ToolTip.Tip="Watch together"
+                                AutomationProperties.Name="{Binding WatchingLabel}"
+                                chrome:WindowDecorationProperties.ElementRole="User">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding WatchingLabel}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedRight"
+                                        FlyoutPresenterClasses="watchingFlyout">
+                                    <StackPanel Spacing="8" MinWidth="260" MaxWidth="360">
+                                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding RoomsFailed}">
+                                            <TextBlock Text="Couldn't refresh rooms." VerticalAlignment="Center" />
+                                            <Button x:Name="RetryRooms" Content="Retry" Classes="small" Command="{Binding RetryRoomsCommand}" />
+                                        </StackPanel>
+                                        <ScrollViewer MaxHeight="240" IsVisible="{Binding HasRooms}" HorizontalScrollBarVisibility="Disabled">
+                                            <ItemsControl x:Name="Rooms" ItemsSource="{Binding Rooms}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <VirtualizingStackPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:PartyRow">
+                                                        <DockPanel Margin="0,4">
+                                                            <Button DockPanel.Dock="Right" Classes="small" Content="Join" Margin="12,0,0,0"
+                                                                    VerticalAlignment="Center" Command="{Binding JoinCommand}"
+                                                                    Click="OnWatchingRoomJoined" />
+                                                            <StackPanel VerticalAlignment="Center" Spacing="1">
+                                                                <controls:Marquee Tip="{Binding Text}">
+                                                                    <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                                                </controls:Marquee>
+                                                                <TextBlock Classes="muted" FontSize="{DynamicResource CaptionFontSize}"
+                                                                           Text="{Binding PeopleText}"
+                                                                           IsVisible="{Binding ShowPeopleText}" />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal">
                             <Button Classes="caption" Click="OnToTray" ToolTip.Tip="Close to tray">
                                 <Path Data="M5.5 5.5 L12 12 M12 7.5 V12 H7.5 M15.5 9.5 V15.5 H9.5" />
                             </Button>

@@ -1,9 +1,11 @@
+using ReelCabin.Core.Players;
 using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Playback;
 
 /// <param name="Locator">What the player opens: a path, or a loopback URL.</param>
-public sealed record PlayTarget(int FileId, string Locator, string Title, double? DurationS, Progress? Saved, bool Missing);
+public sealed record PlayTarget(int FileId, string Locator, string Title, double? DurationS, Progress? Saved, bool Missing,
+    PlaybackTracks? TitleTracks = null);
 
 /// <summary>Where <see cref="PlaybackService"/> gets the files it plays: this PC's library, or a shared one.</summary>
 public interface IPlaybackSource

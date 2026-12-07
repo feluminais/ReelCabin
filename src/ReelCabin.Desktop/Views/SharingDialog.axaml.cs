@@ -55,6 +55,31 @@ public partial class SharingDialog : Window
         if (_pairing is not null) _pairing.PropertyChanged -= OnPairingChanged;
         _pairing = step as PairingStep;
         if (_pairing is not null) _pairing.PropertyChanged += OnPairingChanged;
+        ApplySizing(step);
+    }
+
+    private void ApplySizing(object? step)
+    {
+        if (step is ActivityStep)
+        {
+            CanResize = true;
+            SizeToContent = SizeToContent.Manual;
+            MaxHeight = double.PositiveInfinity;
+            MinWidth = 420;
+            MinHeight = 320;
+            Width = 720;
+            Height = 560;
+        }
+        else
+        {
+            CanResize = false;
+            SizeToContent = SizeToContent.Height;
+            MaxHeight = 640;
+            MinWidth = 0;
+            MinHeight = 0;
+            Width = 480;
+            Height = double.NaN;
+        }
     }
 
     // A code that ends or renews swaps the buttons. A focus left on one that went would be lost.

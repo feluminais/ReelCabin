@@ -34,10 +34,11 @@ public sealed class SettingsViewModelTests : IDisposable
 
     private PlayerDetector Detector => new(path => _existingFiles.Contains(path), () => _installed, _hub);
 
-    private SettingsViewModel Create(SettingsStore? store = null) => new(
+    private SettingsViewModel Create(SettingsStore? store = null, TimeProvider? timeProvider = null) => new(
         store ?? Store, Detector, _hub,
         browsePlayer: () => Task.FromResult(_browsed),
-        openUrl: _opened.Add);
+        openUrl: _opened.Add,
+        timeProvider: timeProvider);
 
     private static async Task LoadAsync(SettingsViewModel vm)
     {
@@ -102,6 +103,19 @@ public sealed class SettingsViewModelTests : IDisposable
 
         var reopened = Create();
         Assert.Equal(new PlaybackTracks("uk", PlaybackTracks.Off), reopened.TrackPreferences.Choice);
+    }
+
+    [Fact]
+    public void TrackPreferences_PutsCommonLanguagesFirst_AndExcludesRussian()
+    {
+        var model = Create();
+        var audioCodes = model.TrackPreferences.AudioOptions.Select(o => o.Code).ToList();
+        var subtitleCodes = model.TrackPreferences.SubtitleOptions.Select(o => o.Code).ToList();
+
+        Assert.Equal([null, "en", "uk", "es", "fr", "de"], audioCodes[..6]);
+        Assert.Equal([null, PlaybackTracks.Off, PlaybackTracks.On, "en", "uk", "es"], subtitleCodes[..6]);
+        Assert.DoesNotContain("ru", audioCodes, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("ru", subtitleCodes, StringComparer.OrdinalIgnoreCase);
     }
 
     [AvaloniaFact]
@@ -1292,11 +1306,9 @@ public sealed class SettingsViewModelTests : IDisposable
                 SettingsSectionId.Display,
                 SettingsSectionId.Playback,
                 SettingsSectionId.TitleCards,
-                SettingsSectionId.Ratings,
                 SettingsSectionId.AntiSpoiler,
                 SettingsSectionId.Performance,
                 SettingsSectionId.Account,
-                SettingsSectionId.Connect,
                 SettingsSectionId.Keys,
                 SettingsSectionId.EditedRatings,
                 SettingsSectionId.About,
@@ -1317,18 +1329,19 @@ public sealed class SettingsViewModelTests : IDisposable
             var labelClips = outline.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("outlineLabelClip")).ToList();
 
             var titleCards = view.FindControl<StackPanel>("TitleCardsSection")!;
-            var ratings = view.FindControl<StackPanel>("RatingsSection")!;
             var keys = view.FindControl<StackPanel>("KeysSection")!;
             var edited = view.FindControl<StackPanel>("EditedRatingsSection")!;
             var about = view.FindControl<StackPanel>("AboutSection")!;
             var keysHeading = view.FindControl<Button>("KeysHeading")!;
             var headingContent = Assert.IsType<StackPanel>(keysHeading.Content);
             Assert.Equal("API keys", Assert.Single(headingContent.Children.OfType<TextBlock>()).Text);
-            Assert.True(sections.Children.IndexOf(titleCards) < sections.Children.IndexOf(ratings));
-            Assert.True(sections.Children.IndexOf(ratings) < sections.Children.IndexOf(keys));
+            Assert.True(sections.Children.IndexOf(titleCards) < sections.Children.IndexOf(keys));
             Assert.True(sections.Children.IndexOf(keys) < sections.Children.IndexOf(edited));
             Assert.True(sections.Children.IndexOf(edited) < sections.Children.IndexOf(about));
             Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "MovieRatingsSwitch");
+            Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "ImdbRatingsOnSwitch");
+            Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "TmdbRatingsSwitch");
+            Assert.Contains(titleCards.GetVisualDescendants().OfType<ComboBox>(), combo => combo.Name == "GridSourceBox");
 
             Assert.True(outline.IsVisible);
             Assert.DoesNotContain("expanded", outline.Classes);
@@ -1374,7 +1387,7 @@ public sealed class SettingsViewModelTests : IDisposable
             // Filtering to non-adjacent sections must keep exactly one hairline rule between them.
             vm.FilterQuery = "recently added";
             Assert.True(vm.ShowTitleCardsSection);
-            Assert.False(vm.ShowRatingSourcesSection);
+            Assert.False(vm.ShowPlaybackSection);
             vm.FilterQuery = "ratings";
             Ui.Flush();
             window.UpdateLayout();
@@ -1465,6 +1478,81 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task OutlineRail_AlignsRight_ScalesWithFontSize_AndPaintsFloatingSurfaceWhenOverlapping()
+    {
+        var store = Store;
+        var vm = Create(store);
+        var view = new SettingsView { DataContext = vm };
+        var window = new Window { Width = 1040, Height = 760, Content = view };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            window.UpdateLayout();
+            var outline = view.FindControl<Border>("OutlineRail")!;
+            var sections = view.FindControl<StackPanel>("SectionsPanel")!;
+            var defaultLabelWidth = Assert.IsType<double>(outline.Resources["OutlineLabelWidth"]);
+
+            // Wide window: collapsed rail sits on the right without overlapping settings content.
+            Assert.DoesNotContain("floating", outline.Classes);
+            Capture(window, "outline-wide-collapsed");
+
+            // Expanding keeps the indicator line on the right of each label and clear of the 720px settings column.
+            outline.Classes.Set("expanded", true);
+            await Ui.WaitForFramesUntil(() =>
+                outline.GetVisualDescendants().OfType<Border>()
+                    .Where(b => b.Classes.Contains("outlineLabelClip"))
+                    .All(b => b.Bounds.Width >= defaultLabelWidth - 1));
+            window.UpdateLayout();
+
+            var firstButton = outline.GetVisualDescendants().OfType<Button>().First();
+            var firstClip = firstButton.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("outlineLabelClip"));
+            var firstLine = firstButton.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("outlineLine"));
+            var clipLeft = firstClip.TranslatePoint(default, window)!.Value.X;
+            var lineLeft = firstLine.TranslatePoint(default, window)!.Value.X;
+            Assert.True(lineLeft > clipLeft, $"Expected vertical line ({lineLeft}) to sit to the right of label ({clipLeft}).");
+
+            var sectionsRight = sections.TranslatePoint(new Avalonia.Point(sections.Bounds.Width, 0), window)!.Value.X;
+            var outlineLeft = outline.TranslatePoint(default, window)!.Value.X;
+            Assert.True(outlineLeft >= sectionsRight, $"Expected expanded rail ({outlineLeft}) to clear settings column ({sectionsRight}).");
+            Capture(window, "outline-wide-expanded");
+
+            // Narrower window where the expanded rail would overlap settings controls: paint a solid floating surface.
+            window.Width = 780;
+            Ui.Flush();
+            window.UpdateLayout();
+            Assert.Contains("floating", outline.Classes);
+            await Ui.WaitForFramesUntil(() => !Equals(outline.Background, Avalonia.Media.Brushes.Transparent));
+            Assert.NotEqual(Avalonia.Media.Brushes.Transparent, outline.Background);
+            Capture(window, "outline-narrow-floating");
+
+            // Larger UI scale grows the label width so section names stay unclipped.
+            var resources = Application.Current!.Resources;
+            var oldSmall = resources["SmallFontSize"];
+            try
+            {
+                window.Width = 1040;
+                resources["SmallFontSize"] = 18.0;
+                Ui.Flush();
+                window.UpdateLayout();
+                var scaledLabelWidth = Assert.IsType<double>(outline.Resources["OutlineLabelWidth"]);
+                Assert.True(scaledLabelWidth > defaultLabelWidth, $"Expected scaled width ({scaledLabelWidth}) > default ({defaultLabelWidth}).");
+                await Ui.WaitForFramesUntil(() => firstClip.Bounds.Width >= scaledLabelWidth - 1);
+                window.UpdateLayout();
+                Capture(window, "outline-scaled-150");
+            }
+            finally
+            {
+                resources["SmallFontSize"] = oldSmall;
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task OutlineRail_TracksImaginaryScrollDot_ReachesAboutAtBottom_AndStepsOnOverscroll()
     {
         var store = Store;
@@ -1521,7 +1609,7 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void SettingsView_UsesUniformBodyFontSize_AndAlignsSourceStatusBaselines()
+    public void SettingsView_UsesUniformBodyFontSize_AndInlinesRatingSourceAndIconSwitches()
     {
         var store = Store;
         store.Save(new AppSettings
@@ -1529,6 +1617,7 @@ public sealed class SettingsViewModelTests : IDisposable
             OmdbKey = "omdb-key",
             TmdbKey = "tmdb-key",
             LowSpec = new LowSpecSettings { On = true },
+            Ratings = new RatingVisibility { Imdb = true, Tmdb = true },
         });
         var vm = Create(store);
         var view = new SettingsView { DataContext = vm };
@@ -1557,23 +1646,263 @@ public sealed class SettingsViewModelTests : IDisposable
                 Assert.Equal(bodySize, label.FontSize, 2);
             }
 
-            // SourceList left labels and right statuses share exact font size, height, and vertical position.
-            var sourceList = view.FindControl<Grid>("SourceList")!;
-            for (var row = 0; row < 3; row++)
+            // Rating source and its icon toggle sit inline on the same row and align across IMDb / TMDB.
+            var imdbRating = view.FindControl<ToggleSwitch>("ImdbRatingsOnSwitch")!;
+            var imdbIcon = view.FindControl<ToggleSwitch>("ImdbIconSwitch")!;
+            var tmdbRating = view.FindControl<ToggleSwitch>("TmdbRatingsSwitch")!;
+            var tmdbIcon = view.FindControl<ToggleSwitch>("TmdbIconSwitch")!;
+            Assert.Equal("Icon", imdbIcon.OnContent);
+            Assert.Equal("Icon", tmdbIcon.OnContent);
+
+            var imdbRatingPos = imdbRating.TranslatePoint(default, sections)!.Value;
+            var imdbIconPos = imdbIcon.TranslatePoint(default, sections)!.Value;
+            var tmdbRatingPos = tmdbRating.TranslatePoint(default, sections)!.Value;
+            var tmdbIconPos = tmdbIcon.TranslatePoint(default, sections)!.Value;
+            Assert.InRange(Math.Abs(imdbRatingPos.Y - imdbIconPos.Y), 0, 1);
+            Assert.InRange(Math.Abs(tmdbRatingPos.Y - tmdbIconPos.Y), 0, 1);
+            Assert.True(imdbIconPos.X > imdbRatingPos.X);
+            Assert.InRange(Math.Abs(imdbIconPos.X - tmdbIconPos.X), 0, 1);
+
+            if (Environment.GetEnvironmentVariable("REELCABIN_TRACK_PREVIEW") is not null)
             {
-                var rowControls = sourceList.Children
-                    .OfType<TextBlock>()
-                    .Where(c => Grid.GetRow(c) == row)
-                    .OrderBy(Grid.GetColumn)
-                    .ToList();
-                Assert.Equal(2, rowControls.Count);
-                Assert.Equal(bodySize, rowControls[0].FontSize, 2);
-                Assert.Equal(bodySize, rowControls[1].FontSize, 2);
-                Assert.Equal(rowControls[0].Bounds.Height, rowControls[1].Bounds.Height, 1);
-                var leftY = rowControls[0].TranslatePoint(default, sourceList)!.Value.Y;
-                var rightY = rowControls[1].TranslatePoint(default, sourceList)!.Value.Y;
-                Assert.InRange(Math.Abs(leftY - rightY), 0, 0.01);
+                vm.JumpToSectionCommand.Execute(vm.VisibleOutlineItems.Single(i => i.Id == SettingsSectionId.TitleCards));
+                Ui.Flush();
+                Capture(window, "settings-title-cards-dual");
             }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ReturningWithinRetentionWindow_KeepsSettingsMenuState()
+    {
+        var clock = new ManualClock();
+        var store = Store;
+        store.Save(new AppSettings { TmdbKey = "saved-key" });
+        var vm = Create(store, clock);
+
+        vm.ScrollOffset = 420;
+        vm.FilterQuery = "card";
+        vm.PreviewAsShow = true;
+        vm.ShowsOtherPlayersDetails = true;
+        vm.ShowsTileSize = true;
+        vm.ShowsKeys = true;
+        vm.ShowKey = true;
+        vm.SetActiveOutlineSection(SettingsSectionId.TitleCards);
+
+        vm.Closed();
+        clock.Advance(SettingsViewModel.StateRetention - TimeSpan.FromSeconds(1));
+        vm.Opened();
+        await LoadAsync(vm);
+
+        Assert.Equal(420, vm.ScrollOffset);
+        Assert.Equal("card", vm.FilterQuery);
+        Assert.True(vm.PreviewAsShow);
+        Assert.True(vm.ShowsOtherPlayersDetails);
+        Assert.True(vm.ShowsTileSize);
+        Assert.True(vm.ShowsKeys);
+        Assert.True(vm.ShowKey);
+        Assert.Equal(SettingsSectionId.TitleCards, vm.ActiveOutlineSection);
+    }
+
+    [AvaloniaFact]
+    public async Task ReturningAfterRetentionWindow_ResetsSettingsMenuState()
+    {
+        var clock = new ManualClock();
+        var store = Store;
+        store.Save(new AppSettings { TmdbKey = "saved-key" });
+        var vm = Create(store, clock);
+
+        vm.ScrollOffset = 420;
+        vm.FilterQuery = "card";
+        vm.PreviewAsShow = true;
+        vm.ShowsOtherPlayersDetails = true;
+        vm.ShowsTileSize = true;
+        vm.ShowsKeys = true;
+        vm.ShowKey = true;
+        vm.SetActiveOutlineSection(SettingsSectionId.TitleCards);
+
+        vm.Closed();
+        clock.Advance(SettingsViewModel.StateRetention);
+        vm.Opened();
+        await LoadAsync(vm);
+
+        Assert.Equal(0, vm.ScrollOffset);
+        Assert.Equal("", vm.FilterQuery);
+        Assert.False(vm.PreviewAsShow);
+        Assert.False(vm.ShowsOtherPlayersDetails);
+        Assert.False(vm.ShowsTileSize);
+        Assert.False(vm.ShowsKeys);
+        Assert.False(vm.ShowKey);
+        Assert.Equal(SettingsSectionId.Display, vm.ActiveOutlineSection);
+    }
+
+    [AvaloniaFact]
+    public async Task SettingsView_RestoresScrollAndSectionWithinRetention_AndResetsAfterExpiry()
+    {
+        var clock = new ManualClock();
+        var vm = Create(timeProvider: clock);
+        var window = new Window { Width = 1040, Height = 640 };
+        window.Show();
+        try
+        {
+            var firstView = new SettingsView { DataContext = vm };
+            window.Content = firstView;
+            Ui.Flush();
+            window.UpdateLayout();
+
+            vm.JumpToSectionCommand.Execute(vm.VisibleOutlineItems.Single(i => i.Id == SettingsSectionId.TitleCards));
+            Ui.Flush();
+            var savedOffset = firstView.FindControl<ScrollViewer>("SettingsScroller")!.Offset.Y;
+            Assert.True(savedOffset > 100);
+            Assert.Equal(SettingsSectionId.TitleCards, vm.ActiveOutlineSection);
+
+            // Switch away to another tab and come back quickly: restores position and section.
+            window.Content = new Border();
+            vm.Closed();
+            Ui.Flush();
+
+            clock.Advance(TimeSpan.FromMinutes(1));
+            vm.Opened();
+            var secondView = new SettingsView { DataContext = vm };
+            window.Content = secondView;
+            Ui.Flush();
+            window.UpdateLayout();
+            Ui.Flush();
+
+            var restoredOffset = secondView.FindControl<ScrollViewer>("SettingsScroller")!.Offset.Y;
+            Assert.Equal(savedOffset, restoredOffset, 1.0);
+            Assert.Equal(SettingsSectionId.TitleCards, vm.ActiveOutlineSection);
+
+            // Switch away again and stay away past retention: resets back to the top.
+            window.Content = new Border();
+            vm.Closed();
+            Ui.Flush();
+
+            clock.Advance(SettingsViewModel.StateRetention);
+            vm.Opened();
+            var thirdView = new SettingsView { DataContext = vm };
+            window.Content = thirdView;
+            Ui.Flush();
+            window.UpdateLayout();
+            Ui.Flush();
+
+            Assert.Equal(0, thirdView.FindControl<ScrollViewer>("SettingsScroller")!.Offset.Y, 1.0);
+            Assert.Equal(SettingsSectionId.Display, vm.ActiveOutlineSection);
+            await LoadAsync(vm);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SettingsView_RevealTakesPrecedenceOverSavedScrollOffset()
+    {
+        var clock = new ManualClock();
+        var vm = Create(timeProvider: clock);
+        var window = new Window { Width = 1040, Height = 640 };
+        window.Show();
+        try
+        {
+            var firstView = new SettingsView { DataContext = vm };
+            window.Content = firstView;
+            Ui.Flush();
+            window.UpdateLayout();
+
+            vm.JumpToSectionCommand.Execute(vm.VisibleOutlineItems.Single(i => i.Id == SettingsSectionId.TitleCards));
+            Ui.Flush();
+            var titleCardsOffset = firstView.FindControl<ScrollViewer>("SettingsScroller")!.Offset.Y;
+            Assert.True(titleCardsOffset > 100);
+
+            window.Content = new Border();
+            vm.Closed();
+            Ui.Flush();
+
+            clock.Advance(TimeSpan.FromSeconds(30));
+            vm.Opened();
+            vm.Reveal(SettingsPart.TmdbKey);
+            var secondView = new SettingsView { DataContext = vm };
+            window.Content = secondView;
+            Ui.Flush();
+            window.UpdateLayout();
+            Ui.Flush();
+
+            var revealedOffset = secondView.FindControl<ScrollViewer>("SettingsScroller")!.Offset.Y;
+            Assert.True(revealedOffset > titleCardsOffset, $"Expected reveal offset ({revealedOffset}) to scroll past TitleCards ({titleCardsOffset}).");
+            await LoadAsync(vm);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void SettingsView_OpeningStartsCheckedSwitchesAtRest_AndAnimatesLaterToggles()
+    {
+        var store = Store;
+        store.Save(new AppSettings
+        {
+            OmdbKey = "omdb-key",
+            TmdbKey = "tmdb-key",
+            Ratings = new RatingVisibility { Imdb = true, Tmdb = true, ImdbIcon = true, TmdbIcon = true, ColoredIcons = true, ShowVoteCounts = true },
+        });
+        var vm = Create(store);
+        var window = new Window { Width = 1040, Height = 820 };
+        window.Show();
+        try
+        {
+            var view = new SettingsView { DataContext = vm };
+            window.Content = view;
+            window.UpdateLayout();
+            Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+
+            var checkedVisible = view.GetVisualDescendants()
+                .OfType<ToggleSwitch>()
+                .Where(t => t.IsEffectivelyVisible && t.IsChecked == true)
+                .ToList();
+            Assert.NotEmpty(checkedVisible);
+
+            foreach (var toggle in checkedVisible)
+            {
+                var track = toggle.GetVisualDescendants().OfType<Canvas>().Single(c => c.Name == "PART_SwitchKnob");
+                var knob = toggle.GetVisualDescendants().OfType<Grid>().Single(c => c.Name == "PART_MovingKnobs");
+                Assert.True(track.Bounds.Width > 0, $"{toggle.Name} should be laid out.");
+                Assert.Equal(track.Bounds.Width, Canvas.GetLeft(knob), 2);
+            }
+
+            // Once loaded, user toggles still keep their sliding knob transition.
+            Ui.Flush();
+            foreach (var toggle in checkedVisible)
+            {
+                var knob = toggle.GetVisualDescendants().OfType<Grid>().Single(c => c.Name == "PART_MovingKnobs");
+                Assert.Contains(knob.Transitions!, t => t is Avalonia.Animation.DoubleTransition dt && Equals(dt.Property, Canvas.LeftProperty));
+            }
+
+            // A checked switch that starts hidden (never laid out while Settings opened) and becomes visible later
+            // should also appear at rest rather than sliding in from the off side.
+            vm.ImdbRatingsOn = false;
+            Ui.Flush();
+            var freshView = new SettingsView { DataContext = vm };
+            window.Content = freshView;
+            window.UpdateLayout();
+            Ui.Flush();
+            var imdbIcon = freshView.FindControl<ToggleSwitch>("ImdbIconSwitch")!;
+            Assert.False(imdbIcon.IsEffectivelyVisible);
+            Assert.True(imdbIcon.IsChecked);
+
+            vm.ImdbRatingsOn = true;
+            window.UpdateLayout();
+            Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            var iconTrack = imdbIcon.GetVisualDescendants().OfType<Canvas>().Single(c => c.Name == "PART_SwitchKnob");
+            var iconKnob = imdbIcon.GetVisualDescendants().OfType<Grid>().Single(c => c.Name == "PART_MovingKnobs");
+            Assert.True(iconTrack.Bounds.Width > 0);
+            Assert.Equal(iconTrack.Bounds.Width, Canvas.GetLeft(iconKnob), 2);
         }
         finally
         {

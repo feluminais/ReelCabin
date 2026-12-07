@@ -32,7 +32,6 @@ public sealed partial class SettingsViewModel : PageViewModel
     private readonly ActivityHub _hub;
     private readonly Func<Task<string?>> _browsePlayer;
     private readonly Action<string> _openUrl;
-    private readonly Func<Task<string?>>? _connectToServer;
     private readonly BackgroundQuery _query;
     private readonly FollowChecks? _followChecks;
 
@@ -41,6 +40,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     private readonly Action? _openKeyGuide;
     private readonly Func<string, CancellationToken, Task<KeyCheckResult>>? _verifyTmdbKey;
     private readonly Func<string, CancellationToken, Task<KeyCheckResult>>? _verifyOmdbKey;
+    private readonly TimeProvider _time;
     private const string UnreadableMessage = "Settings weren't saved because they couldn't be read. Restart ReelCabin and try again.";
     private const string NotSavedMessage = "Couldn't save that change. See the status panel.";
 
@@ -57,16 +57,17 @@ public sealed partial class SettingsViewModel : PageViewModel
         Action<string> openUrl,
         AppCapabilities? capabilities = null,
         AccountViewModel? account = null,
-        Func<Task<string?>>? connectToServer = null,
         Action? openKeyGuide = null,
         EditedRatingsViewModel? editedRatings = null,
         Action? keySaved = null,
         FollowChecks? followChecks = null,
         ImdbDataViewModel? imdbData = null,
         Func<string, CancellationToken, Task<KeyCheckResult>>? verifyTmdbKey = null,
-        Func<string, CancellationToken, Task<KeyCheckResult>>? verifyOmdbKey = null)
+        Func<string, CancellationToken, Task<KeyCheckResult>>? verifyOmdbKey = null,
+        TimeProvider? timeProvider = null)
         : base("Settings")
     {
+        _time = timeProvider ?? TimeProvider.System;
         ImdbData = imdbData;
         if (imdbData is not null) imdbData.Changed += ReadSavedKeys;
         GridOptions = [.. Enum.GetValues<GridRatings>().Select(g => new GridOption(g, GridSourceOption.LabelOf(g)))];
@@ -80,7 +81,6 @@ public sealed partial class SettingsViewModel : PageViewModel
         _hub = hub;
         _browsePlayer = browsePlayer;
         _openUrl = openUrl;
-        _connectToServer = connectToServer;
         ShowsOwnerParts = (capabilities ?? AppCapabilities.Local).Connection is null;
         Account = account;
         EditedRatings = editedRatings;
@@ -152,27 +152,12 @@ public sealed partial class SettingsViewModel : PageViewModel
         if (value && EditedRatings is { } ratings) _ = ratings.LoadAsync();
     }
 
-    // ---- Account and server ----
+    // ---- Account ----
 
     /// <summary>A viewer's account section; null on a PC that shows its own library.</summary>
     public AccountViewModel? Account { get; }
 
     public bool ShowAccount => Account is not null;
-
-    public bool CanConnectToServer => _connectToServer is not null;
-
-    /// <summary>Why the switch to a server didn't happen; null when it went ahead.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasConnectMessage))]
-    public partial string? ConnectMessage { get; private set; }
-
-    public bool HasConnectMessage => ConnectMessage is not null;
-
-    [RelayCommand]
-    private async Task ConnectToServerAsync()
-    {
-        if (_connectToServer is { } connect) ConnectMessage = await connect();
-    }
 
     // ---- TMDB key ----
 
@@ -316,17 +301,6 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnTmdbRatingsFirstChanged(bool value) =>
         SaveChoice(s => s with { RatingSource = value ? RatingSource.Tmdb : RatingSource.Imdb }, v => TmdbRatingsFirst = v, value, !value);
 
-    // ---- Where ratings come from ----
-
-    /// <summary>The rating sources, each with whether this PC has it set up. A viewer's come from the owner's PC.</summary>
-    public bool ShowSourceList => ShowsOwnerParts;
-
-    public string TmdbSourceStatus => _savedKeys.Tmdb ? "Key saved" : "No key";
-
-    public string OmdbSourceStatus => _savedKeys.Omdb ? "Key saved" : "No key";
-
-    public string PackSourceStatus => ImdbData?.DateText ?? "Not downloaded";
-
     /// <summary>Which of the two IMDb sources answers first, while both are set up; null otherwise.</summary>
     public string? SourceOrder => _savedKeys.Omdb && ImdbData?.IsLoaded == true
         ? "IMDb ratings come from the IMDb pack. OMDb fills in seasons the pack doesn't have."
@@ -395,16 +369,24 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public bool ShowImdbIconSwitch => !ShowsOwnerParts || ((_savedKeys.Tmdb, _imdbRatings) is (true, true) ? ImdbRatingsOn : (_savedKeys.Tmdb, _imdbRatings) is not (true, false));
 
+    public bool ShowImdbRatingRow => ShowRatingSource || ShowImdbIconSwitch;
+
+    public bool ShowTmdbRatingRow => ShowRatingSource || ShowTmdbIconSwitch;
+
+    public string ImdbIconLabel => ShowRatingSource ? "Icon" : "IMDb icon";
+
+    public string TmdbIconLabel => ShowRatingSource ? "Icon" : "TMDB icon";
+
     public bool ShowColoredIconsSwitch => (ShowImdbIconSwitch && ImdbIconOn) || (ShowTmdbIconSwitch && TmdbIconOn);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowTmdbIconSwitch), nameof(ShowColoredIconsSwitch))]
+    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowTmdbIconSwitch), nameof(ShowTmdbRatingRow), nameof(ShowColoredIconsSwitch))]
     public partial bool TmdbRatingsOn { get; set; }
 
     partial void OnTmdbRatingsOnChanged(bool value) => SaveRatings(r => r with { Tmdb = value }, v => TmdbRatingsOn = v, value);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowImdbIconSwitch), nameof(ShowColoredIconsSwitch))]
+    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowImdbIconSwitch), nameof(ShowImdbRatingRow), nameof(ShowColoredIconsSwitch))]
     public partial bool ImdbRatingsOn { get; set; }
 
     partial void OnImdbRatingsOnChanged(bool value) => SaveRatings(r => r with { Imdb = value }, v => ImdbRatingsOn = v, value);
@@ -536,12 +518,13 @@ public sealed partial class SettingsViewModel : PageViewModel
         OnPropertyChanged(nameof(ShowRatingOrder));
         OnPropertyChanged(nameof(ShowTmdbIconSwitch));
         OnPropertyChanged(nameof(ShowImdbIconSwitch));
+        OnPropertyChanged(nameof(ShowImdbRatingRow));
+        OnPropertyChanged(nameof(ShowTmdbRatingRow));
+        OnPropertyChanged(nameof(ImdbIconLabel));
+        OnPropertyChanged(nameof(TmdbIconLabel));
         OnPropertyChanged(nameof(ShowColoredIconsSwitch));
         OnPropertyChanged(nameof(ShowImdbCredit));
         OnPropertyChanged(nameof(KeyGuideCloseText));
-        OnPropertyChanged(nameof(TmdbSourceStatus));
-        OnPropertyChanged(nameof(OmdbSourceStatus));
-        OnPropertyChanged(nameof(PackSourceStatus));
         OnPropertyChanged(nameof(SourceOrder));
         OnPropertyChanged(nameof(HasSourceOrder));
         RefreshNavigation();
@@ -645,12 +628,17 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public override void Opened()
     {
+        ExpireViewStateIfDue();
         ShowSavedGrid(); // the episode graph's picker saves it too
         _ = LoadPlayersAsync(); // a player may have been installed since
         if (ShowsEditedRatings && EditedRatings is { } ratings) _ = ratings.LoadAsync();
     }
 
-    public override void Closed() => EditedRatings?.Stop();
+    public override void Closed()
+    {
+        _closedAt = _time.GetUtcNow();
+        EditedRatings?.Stop();
+    }
 
     // Thread pool: detection reads the registry and probes install folders, which can be slow. The registry is read
     // afresh here, so a player installed while the app runs shows up when Settings opens.

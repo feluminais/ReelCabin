@@ -55,7 +55,7 @@ public sealed class SchemaV19Tests : IDisposable
         MakeV18File();
 
         using var connection = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(20, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(21, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM sqlite_master WHERE name = 'continue_dismissed'"));
         Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM recent_dismissed"));
         Assert.Equal(1, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM titles"));

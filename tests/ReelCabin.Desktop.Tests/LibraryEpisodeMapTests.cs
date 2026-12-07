@@ -377,7 +377,7 @@ public class LibraryEpisodeMapTests
         row.RaiseEvent(new ContextRequestedEventArgs());
         Ui.Flush();
         Assert.True(row.ContextMenu!.IsOpen);
-        Assert.Equal("Play", row.ContextMenu.Items.OfType<MenuItem>().First().Header);
+        Assert.Equal("Resume", row.ContextMenu.Items.OfType<MenuItem>().First().Header);
         var edit = Assert.Single(row.ContextMenu.Items.OfType<MenuItem>(), i => (string?)i.Header == "Edit rating");
         await ((IAsyncRelayCommand)edit.Command!).ExecuteAsync(null);
         row.ContextMenu.Close();
@@ -673,7 +673,8 @@ public class LibraryEpisodeMapTests
         }
 
         var progressMenu = OpenMenu(progress);
-        Assert.Equal(["Play", "Mark watched", "Reset progress", "Open in File Explorer"], progressMenu.Items.OfType<MenuItem>().Select(i => i.Header));
+        Assert.Equal(["Resume", "Play from start", "Mark watched", "Reset progress", "Media info", "Open in File Explorer"],
+            progressMenu.Items.OfType<MenuItem>().Select(i => i.Header));
         Assert.Equal(2, page.ListedSeason!.Number);
         progressMenu.Close();
 

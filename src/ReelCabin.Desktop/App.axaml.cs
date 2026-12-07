@@ -148,7 +148,8 @@ public partial class App : Application
 
         var tray = new TrayController(window, [.. services.GetServices<ITrayReason>(), new PartyTrayReason(party)],
             question => dialogs.ConfirmAsync(question, "Quit"),
-            () => OpenRoom(activate: true));
+            () => OpenRoom(activate: true),
+            dialogs.AskQuitOrTrayAsync);
         _tray = tray;
         TrayIcon.SetIcons(this, [tray.Icon]);
         window.ToTrayRequested += tray.HideToTray;

@@ -66,12 +66,21 @@ public partial class MainWindow : Window
 
     private void OnNoticeExited(object? sender, PointerEventArgs e) => (CollectionNotice.DataContext as UndoNoticeViewModel)?.Release();
 
+    private Flyout? WatchingRoomsFlyout => WatchingRoomsButton.Flyout as Flyout;
+
+    private void OnWatchingRoomJoined(object? sender, RoutedEventArgs e) => WatchingRoomsFlyout?.Hide();
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         if (_vm is not null)
         {
             _vm.PropertyChanged -= OnViewModelChanged;
             if (_vm.Connection is { } left) left.PropertyChanged -= OnConnectionChanged;
+            if (_vm.Party is { } oldParty)
+            {
+                oldParty.PropertyChanged -= OnPartyChanged;
+                oldParty.RoomsChanging -= KeepRoomFocus;
+            }
             if (_vm.Guide is { } guided)
             {
                 guided.PropertyChanged -= OnGuideChanged;
@@ -85,6 +94,11 @@ public partial class MainWindow : Window
         {
             _vm.PropertyChanged += OnViewModelChanged;
             if (_vm.Connection is { } connection) connection.PropertyChanged += OnConnectionChanged;
+            if (_vm.Party is { } party)
+            {
+                party.PropertyChanged += OnPartyChanged;
+                party.RoomsChanging += KeepRoomFocus;
+            }
             if (_vm.Guide is { } guide)
             {
                 guide.PropertyChanged += OnGuideChanged;
@@ -95,6 +109,42 @@ public partial class MainWindow : Window
 
         base.OnDataContextChanged(e);
         if (IsVisible) SyncGuide();
+    }
+
+    private void OnPartyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PartyBarViewModel.ShowWatchingTag) && _vm?.Party is { ShowWatchingTag: false })
+            WatchingRoomsFlyout?.Hide();
+    }
+
+    private void KeepRoomFocus()
+    {
+        if (WatchingRoomsFlyout is not { IsOpen: true } || _vm?.Party is not { } party) return;
+        var top = TopLevel.GetTopLevel(Rooms);
+        var focus = top?.FocusManager;
+        if (focus?.GetFocusedElement() is not Button button) return;
+        var row = button.DataContext as PartyRow;
+        if (row is null && button != RetryRooms) return;
+        var place = row is null ? 0 : party.Rooms.IndexOf(row);
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_vm?.Party != party || WatchingRoomsFlyout is not { IsOpen: true }) return;
+            var current = focus.GetFocusedElement();
+            if (current is not null && current != button) return;
+            if (current == button && button.IsEffectivelyVisible && (row is null || button.DataContext == row)) return;
+            if (party.HasRooms)
+            {
+                var index = row is null ? -1 : party.Rooms.IndexOf(row);
+                if (index < 0) index = Math.Clamp(place, 0, party.Rooms.Count - 1);
+                Rooms.ScrollIntoView(index);
+                Rooms.UpdateLayout();
+                if (FocusTargets.First(Rooms.ContainerFromIndex(index))?.Focus() == true) return;
+            }
+
+            if (WatchingRoomsButton.IsEffectivelyVisible) WatchingRoomsButton.Focus();
+            else FocusNewPage();
+        }, DispatcherPriority.Loaded);
     }
 
     // The panel can stay while its button goes: a retry that connected to an empty library.

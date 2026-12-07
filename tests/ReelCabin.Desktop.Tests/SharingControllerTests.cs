@@ -1106,12 +1106,46 @@ public sealed class SharingControllerTests
 
         Assert.True(reason.Applies);
         Assert.Equal("Sharing on", reason.Status);
-        Assert.Null(reason.QuitQuestion);
+        Assert.NotNull(reason.QuitQuestion);
+        Assert.Contains("Sharing is on", reason.QuitQuestion, StringComparison.Ordinal);
 
         world.OpenStream();
 
         Assert.Equal("Sharing: 1 watching", reason.Status);
         Assert.NotNull(reason.QuitQuestion);
+        Assert.Contains("1 stream", reason.QuitQuestion, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task ClosePrompt_CanCancel_HideToTray_OrQuit()
+    {
+        var reason = new FakeTrayReason { QuitQuestion = "Sharing is on. Quit and stop sharing?" };
+        var window = new Window { Width = 200, Height = 200 };
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        var next = QuitAction.Cancel;
+        var tray = new TrayController(window, [reason], _ => Task.FromResult(true), askOnClose: _ => Task.FromResult(next));
+        window.Show();
+        reason.Set(true);
+        Ui.Flush();
+
+        // Cancel keeps the window visible.
+        await tray.ClosePromptAsync();
+        Assert.True(window.IsVisible);
+        Assert.False(closed);
+
+        // Hide to tray hides the window without closing the app.
+        next = QuitAction.HideToTray;
+        await tray.ClosePromptAsync();
+        Assert.False(window.IsVisible);
+        Assert.True(tray.Icon.IsVisible);
+        Assert.False(closed);
+
+        // Quit closes the window.
+        tray.ShowWindow();
+        next = QuitAction.Quit;
+        await tray.ClosePromptAsync();
+        Assert.True(closed);
     }
 
     // ---- Starting in the tray ----

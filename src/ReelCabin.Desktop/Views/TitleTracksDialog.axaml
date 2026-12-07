@@ -1,0 +1,50 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+        x:Class="ReelCabin.Desktop.Views.TitleTracksDialog"
+        x:DataType="vm:TitleTracksViewModel"
+        Width="440" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <DataTemplate x:Key="TitleTrackTemplate" x:DataType="vm:TitleTrackChoice">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="12" VerticalAlignment="Center"
+                               IsVisible="{Binding HasDetail}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="default" Classes="muted" FontSize="11"
+                           VerticalAlignment="Center" IsVisible="{Binding IsGlobalDefault}" />
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+    <StackPanel Margin="24,4,24,24" Spacing="14" KeyboardNavigation.TabNavigation="Cycle">
+        <TextBlock Text="{Binding TitleName}" Classes="muted" TextTrimming="CharacterEllipsis" />
+
+        <StackPanel Spacing="6">
+            <TextBlock Text="Audio" />
+            <ComboBox x:Name="AudioBox" ItemsSource="{Binding AudioOptions}" SelectedItem="{Binding SelectedAudio}"
+                      HorizontalAlignment="Stretch" AutomationProperties.Name="Audio"
+                      ItemTemplate="{StaticResource TitleTrackTemplate}" />
+        </StackPanel>
+
+        <StackPanel Spacing="6">
+            <TextBlock Text="Subtitles" />
+            <ComboBox x:Name="SubtitleBox" ItemsSource="{Binding SubtitleOptions}" SelectedItem="{Binding SelectedSubtitle}"
+                      HorizontalAlignment="Stretch" AutomationProperties.Name="Subtitles"
+                      ItemTemplate="{StaticResource TitleTrackTemplate}" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding FallbackNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                   IsVisible="{Binding HasFallbackNote}" />
+
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,8,0,0">
+            <Button x:Name="ResetButton" Grid.Column="0" Content="Reset to default" Classes="plain small"
+                    IsVisible="{Binding CanReset}" VerticalAlignment="Center" />
+            <Button x:Name="CancelButton" Grid.Column="2" Content="Cancel" IsCancel="True"
+                    MinWidth="88" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
+            <Button x:Name="SaveButton" Grid.Column="3" Content="Save" IsDefault="True" Classes="accent"
+                    MinWidth="88" HorizontalContentAlignment="Center" />
+        </Grid>
+    </StackPanel>
+</Window>

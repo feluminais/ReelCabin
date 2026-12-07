@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 20;
+    private const int CurrentVersion = 21;
 
     // Older files come from development builds and the 0.1 and 0.2 test releases (versions 4 and 7). They are set
     // aside and a new library is started (see SetAside).
@@ -223,6 +223,7 @@ public sealed class LibraryDatabase
             if (version < 18) MigrateToV18(connection);
             if (version < 19) MigrateToV19(connection);
             if (version < 20) MigrateToV20(connection);
+            if (version < 21) MigrateToV21(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -536,6 +537,16 @@ public sealed class LibraryDatabase
         """
         ALTER TABLE progress ADD COLUMN updated_at TEXT;
         UPDATE progress SET updated_at = last_played WHERE updated_at IS NULL;
+        """);
+
+    // To v21: per-title audio and subtitle overrides. Same text as Schema.sql.
+    private static void MigrateToV21(SqliteConnection connection) => Execute(connection,
+        """
+        CREATE TABLE title_tracks (
+            title_id       INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
+            audio_language TEXT,
+            subtitles      TEXT
+        );
         """);
 
     private static long ReadVersion(SqliteConnection connection)

@@ -54,7 +54,7 @@ public sealed class SchemaV18Tests : IDisposable
         Assert.All(accounts, account => Assert.True(account.CanDownload));
         Assert.True(accounts.Single(a => a.Name == "Sam").Disabled);
         using var connection = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(20, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(21, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v17.bak")));
     }
 

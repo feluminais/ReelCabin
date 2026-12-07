@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -42,7 +43,7 @@ public class CardMenuTests
         var (_, card) = await One(State());
 
         Assert.Equal(
-            ["Open", "Play", "Mark watched", "Open in File Explorer", "-", "Rename", "Change poster", "Fix match", "-", "Add to collection", "Hide", "-", "Delete from disk"],
+            ["Open", "Play", "Mark watched", "Media info", "Open in File Explorer", "-", "Rename", "Change poster", "Fix match", "-", "Add to collection", "Hide", "-", "Delete from disk"],
             card.MenuEntries().Headers());
         Assert.True(card.MenuEntries().Entry("Delete from disk").IsDanger);
     }
@@ -133,7 +134,7 @@ public class CardMenuTests
         var home = await _world.Home();
 
         Assert.Equal(["Open", "Play", "Mark watched", "Mark unwatched", "Reset progress"], card.MenuEntries().Headers());
-        Assert.Equal(["Open", "Resume", "Mark watched", "Reset progress"], home.ContinueWatching[0].MenuEntries().Headers());
+        Assert.Equal(["Open", "Resume", "Play from start", "Mark watched", "Reset progress"], home.ContinueWatching[0].MenuEntries().Headers());
         Assert.Empty(_world.Menu.ForSelection([card], await _world.Grid()));
     }
 
@@ -148,7 +149,7 @@ public class CardMenuTests
         var card = home.ContinueWatching[0];
 
         Assert.Equal(
-            ["Open", "Resume", "Mark episode watched", "Reset episode progress", "Reset show progress", "Open in File Explorer", "-", "Rename", "Change poster", "Fix match", "-", "Add to collection", "Hide", "-", "Delete from disk"],
+            ["Open", "Resume", "Play from start", "Mark episode watched", "Reset episode progress", "Reset show progress", "Media info", "Open in File Explorer", "-", "Rename", "Change poster", "Fix match", "-", "Add to collection", "Hide", "-", "Delete from disk"],
             card.MenuEntries().Headers());
 
         await card.MenuEntries().Choose("Mark episode watched");
@@ -390,20 +391,81 @@ public class CardMenuTests
     {
         _world.Library.Next[1] = 42;
         var (_, card) = await One(State());
-        Assert.DoesNotContain("Play in", card.MenuEntries().Headers()); // Play's own player is the only one
+        Assert.Null(card.MenuEntries().Entry("Play").Split); // Play's own player is the only one
 
         _world.Titles.Players.AddRange([new("mpc-hc", "MPC-HC", true), new("vlc", "VLC", false), new("mpv", "mpv", false)]);
         await _world.Menu.RefreshPlayersAsync();
 
         var entries = card.MenuEntries();
-        Assert.Equal(["Open", "Play", "Play in"], entries.Headers()[..3]);
-        var players = entries.Entry("Play in").Submenu!();
+        Assert.Equal(["Open", "Play"], entries.Headers()[..2]);
+        var split = Assert.IsType<MenuEntry>(entries.Entry("Play").Split);
+        Assert.Equal("Play in", split.Header);
+        var players = split.Submenu!();
         Assert.Equal(["VLC", "mpv"], players.Headers());
 
         await players.Choose("VLC");
 
         Assert.Equal(42, Assert.Single(_world.Titles.Playback.Played).FileId);
         Assert.Equal(["vlc"], _world.Titles.Playback.Players);
+    }
+
+    [AvaloniaFact]
+    public async Task Resume_SplitsWithResumeIn_AndOffersPlayFromStart()
+    {
+        _world.Library.Next[1] = 42;
+        var (_, card) = await One(State(resumes: true));
+        _world.Titles.Players.AddRange([new("mpc-hc", "MPC-HC", true), new("vlc", "VLC", false)]);
+        await _world.Menu.RefreshPlayersAsync();
+
+        var entries = card.MenuEntries();
+        Assert.Equal(["Open", "Resume", "Play from start"], entries.Headers()[..3]);
+        var split = Assert.IsType<MenuEntry>(entries.Entry("Resume").Split);
+        Assert.Equal("Resume in", split.Header);
+
+        // Visual split row has primary button, divider, and submenu item, and renders cleanly inside a ContextMenu.
+        var controls = MenuViews.Items(entries);
+        var hostItem = Assert.IsType<MenuItem>(controls[1]);
+        Assert.Contains("menuSplitHost", hostItem.Classes);
+        var row = Assert.IsType<Grid>(hostItem.Header);
+        Assert.Contains("menuSplit", row.Classes);
+        var primary = Assert.IsType<Button>(row.Children[0]);
+        Assert.Equal("Resume", primary.Content);
+        var sub = Assert.IsType<MenuItem>(row.Children[2]);
+        Assert.Equal("Resume in", sub.Header);
+
+        var menu = new ContextMenu { ItemsSource = controls };
+        var host = new Border { ContextMenu = menu, Width = 360, Height = 520 };
+        var window = new Window { Width = 360, Height = 520, Content = host };
+        window.Show();
+        try
+        {
+            menu.Open(host);
+            Ui.Flush();
+            var openItem = Assert.IsType<MenuItem>(controls[0]);
+            var playFromStartItem = Assert.IsType<MenuItem>(controls[2]);
+            Assert.True(primary.Bounds.Width > 0 && sub.Bounds.Width > 0);
+            Assert.InRange(hostItem.Bounds.Height, openItem.Bounds.Height - 2, openItem.Bounds.Height + 2);
+
+            // Hovering "Resume in" highlights it; moving to a sibling clears both its submenu and :selected state.
+            var subPt = Avalonia.VisualExtensions.TranslatePoint(sub, new Avalonia.Point(sub.Bounds.Width / 2, sub.Bounds.Height / 2), window);
+            if (subPt is { } pSub) { window.MouseMove(pSub); Ui.Flush(); }
+            Assert.True(sub.IsSelected);
+
+            var sibPt = Avalonia.VisualExtensions.TranslatePoint(playFromStartItem, new Avalonia.Point(playFromStartItem.Bounds.Width / 2, playFromStartItem.Bounds.Height / 2), window);
+            if (sibPt is { } pSib) { window.MouseMove(pSib); Ui.Flush(); }
+            Assert.False(sub.IsSelected);
+            Assert.False(sub.IsSubMenuOpen);
+        }
+        finally
+        {
+            menu.Close();
+            window.Close();
+        }
+
+        await entries.Choose("Resume");
+        await entries.Choose("Play from start");
+
+        Assert.Equal([(42, false), (42, true)], _world.Titles.Playback.Played.Select(p => (p.FileId, p.FromStart)));
     }
 
     [AvaloniaFact]
@@ -415,7 +477,7 @@ public class CardMenuTests
         _world.Titles.Players.AddRange([new("mpc-hc", "MPC-HC", true), new("custom", "notepad", false, program), new("gone", "Gone", false)]);
         await _world.Menu.RefreshPlayersAsync();
 
-        var players = card.MenuEntries().Entry("Play in").Submenu!();
+        var players = card.MenuEntries().Entry("Play").Split!.Submenu!();
         Assert.Equal([program, null], players.Select(p => p.IconPath));
 
         var items = MenuViews.Items(players).Cast<MenuItem>().ToList();

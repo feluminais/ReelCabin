@@ -68,7 +68,7 @@ public sealed class SchemaV11Tests : IDisposable
 
         using var connection = new LibraryDatabase(DbPath).Open();
 
-        Assert.Equal(20, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(21, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(["Crime", "Later"], connection.Query<string>("SELECT name FROM collections ORDER BY id"));
         Assert.Equal([(1L, 1L), (1L, 2L)],
             connection.Query<(long, long)>("SELECT collection_id, title_id FROM collection_titles ORDER BY title_id"));

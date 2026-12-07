@@ -57,7 +57,7 @@ public sealed class SchemaV10Tests : IDisposable
 
         using var connection = new LibraryDatabase(DbPath).Open();
 
-        Assert.Equal(20, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(21, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal("Dark", connection.ExecuteScalar<string>("SELECT name FROM titles"));
         Assert.Equal((2600.0, 1L), connection.QuerySingle<(double, long)>("SELECT position_s, watched FROM progress"));
         Assert.Equal(9.5, connection.ExecuteScalar<double>("SELECT rating FROM episode_ratings"));

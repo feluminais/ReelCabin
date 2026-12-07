@@ -50,13 +50,21 @@ public sealed partial class PartyBlockedRow(int id, string name, Func<int, Party
 
 public sealed record PartyActivityRow(string Time, string Text);
 
-/// <summary>A room on Home that this device can join: "Anna is watching Dune", with Join.</summary>
+/// <summary>A watch-together room that this device can join: "Anna is watching Dune", with Join.</summary>
 public sealed partial class PartyRow(string id, Func<string, Task> join) : ObservableObject
 {
     public string Id { get; } = id;
 
     [ObservableProperty]
     public partial string Text { get; internal set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PeopleText), nameof(ShowPeopleText))]
+    public partial int People { get; internal set; } = 1;
+
+    public string PeopleText => string.Create(CultureInfo.InvariantCulture, $"{People} in room");
+
+    public bool ShowPeopleText => People > 1;
 
     [RelayCommand]
     private Task JoinAsync() => join(Id);
@@ -82,6 +90,9 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
     private PartyDetails? _details;
     private int? _fileId;
     private (int Id, string Name)[] _blocked = [];
+    private IReadOnlyList<PartySummary> _rooms = [];
+    private int _roomsQueued;
+    private int _roomsLoad;
 
     public PartyBarViewModel(PartySession session, IPartyService service, ActivityHub hub)
     {
@@ -90,12 +101,37 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
         _hub = hub;
         session.Changed += OnSessionChanged;
         session.Blocked += OnBlocked;
+        service.Changed += OnRoomsChanged;
     }
 
     public event Action? OpenWindowRequested;
 
     /// <summary>The rooms this device can see and join.</summary>
     public IPartyService Service { get; }
+
+    /// <summary>The rooms this device can join, one row each; the room it is in has none.</summary>
+    public BulkObservableCollection<PartyRow> Rooms { get; } = [];
+
+    public bool HasRooms => Rooms.Count > 0;
+
+    [ObservableProperty]
+    public partial bool RoomsFailed { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WatchingLabel))]
+    public partial int WatchingCount { get; private set; }
+
+    public string WatchingLabel => string.Create(CultureInfo.InvariantCulture, $"{WatchingCount} watching");
+
+    public bool ShowWatchingTag => HasRooms;
+
+    internal event Action? RoomsChanging;
+
+    /// <summary>Refreshes the joinable rooms list from the service.</summary>
+    public void RefreshRooms() => QueueRooms();
+
+    [RelayCommand]
+    private void RetryRooms() => QueueRooms();
 
     /// <summary>This device is in a room.</summary>
     [ObservableProperty]
@@ -251,6 +287,64 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
         _disposed = true;
         _session.Changed -= OnSessionChanged;
         _session.Blocked -= OnBlocked;
+        Service.Changed -= OnRoomsChanged;
+    }
+
+    // Raised on a request or network thread: one load is posted however many changes come before it runs.
+    private void OnRoomsChanged() => QueueRooms();
+
+    private void QueueRooms()
+    {
+        if (_disposed || Interlocked.Exchange(ref _roomsQueued, 1) == 1) return;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            Volatile.Write(ref _roomsQueued, 0);
+            if (!_disposed) _ = LoadRoomsAsync();
+        });
+    }
+
+    // On the UI thread. Only the newest load is shown: an older answer can arrive after a newer one.
+    private async Task LoadRoomsAsync()
+    {
+        var load = ++_roomsLoad;
+        var rooms = await Task.Run(ListRoomsAsync);
+        if (_disposed || load != _roomsLoad) return;
+
+        if (!Service.Available) rooms = [];
+        if (rooms is null)
+        {
+            RoomsFailed = true;
+            return;
+        }
+
+        _rooms = rooms;
+        ShowRooms();
+        RoomsFailed = false;
+    }
+
+    private void ShowRooms()
+    {
+        var known = Rooms.ToDictionary(row => row.Id);
+        var rows = new List<PartyRow>();
+        var watching = 0;
+        foreach (var room in _rooms)
+        {
+            if (room.Id == RoomId) continue;
+            var row = known.GetValueOrDefault(room.Id) ?? new PartyRow(room.Id, JoinRoomAsync);
+            row.Text = $"{room.HostName} is watching {room.Title}";
+            var people = Math.Max(1, room.People);
+            row.People = people;
+            watching += people;
+            rows.Add(row);
+        }
+
+        WatchingCount = watching;
+        if (!RoomsFailed && Rooms.SequenceEqual(rows)) return;
+        RoomsChanging?.Invoke();
+        CollectionUpdate.Apply(Rooms, rows);
+        OnPropertyChanged(nameof(HasRooms));
+        OnPropertyChanged(nameof(ShowWatchingTag));
     }
 
     private void OnBlocked()
@@ -320,6 +414,7 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
             ClearDetails();
             StatusText = null;
             CanChangeControl = ShowStart = ShowContinue = ShowNextEpisode = IsOutOfSync = false;
+            if (roomChanged) ShowRooms();
             return;
         }
 
@@ -354,6 +449,7 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
         RefreshStats();
         IsVisible = true;
         RoomId = state.Id;
+        if (roomChanged) ShowRooms();
     }
 
     private Func<int, PartyModeration, Task> ModerationFor(string roomId) =>

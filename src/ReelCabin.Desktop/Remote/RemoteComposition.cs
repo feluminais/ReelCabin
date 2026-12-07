@@ -68,7 +68,8 @@ public static class RemoteComposition
             sp.GetRequiredService<ProgressOutbox>(),
             sp.GetRequiredService<PlayerDetector>(),
             sp.GetRequiredService<SettingsStore>(),
-            sp.GetRequiredService<ActivityHub>()));
+            sp.GetRequiredService<ActivityHub>(),
+            time: sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IPlaybackService>(sp => sp.GetRequiredService<PlaybackService>());
         services.AddSingleton<IPartyService>(sp => new RemotePartyService(sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<ConnectionMonitor>()));
 

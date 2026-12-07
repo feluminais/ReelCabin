@@ -40,6 +40,10 @@ public sealed class SharingViewModelTests
         /// <summary>What the owner does while a panel is open. The panel stays "open" until this ends.</summary>
         public Func<SharingPanel, Task>? InPanel { get; set; }
 
+        public Func<Task<string?>>? ConnectToServer { get; set; }
+
+        public Func<string, string, Task<string?>>? SaveTextFile { get; set; }
+
         public SharingDialogs Dialogs => new(
             (question, yes, danger) =>
             {
@@ -62,7 +66,9 @@ public sealed class SharingViewModelTests
             {
                 Guides.Add(port);
                 return Task.CompletedTask;
-            });
+            },
+            ConnectToServer,
+            SaveTextFile);
     }
 
     [AvaloniaFact]
@@ -1514,6 +1520,103 @@ public sealed class SharingViewModelTests
         var page = await OpenLoaded(world);
 
         Assert.True(page.HasNoActivity);
+        Assert.False(page.HasActivity);
+        Assert.False(page.CanExportActivity);
+    }
+
+    [AvaloniaFact]
+    public async Task ExportActivity_WritesFullLogToChosenFile()
+    {
+        await using var world = new SharingWorld();
+        world.OpenDatabase();
+        var log = world.Services.GetRequiredService<SharingLog>();
+        var anna = world.Accounts.AddPerson("Anna", null);
+        for (var i = 0; i < 60; i++) log.Add(SharingEvent.SignedIn, anna.Id, string.Create(CultureInfo.InvariantCulture, $"Device {i}"));
+        var path = Path.Combine(Path.GetTempPath(), $"reelcabin-log-{Guid.NewGuid():N}.txt");
+        string? suggested = null;
+        var owner = new OwnerAtDialogs
+        {
+            SaveTextFile = (_, name) =>
+            {
+                suggested = name;
+                return Task.FromResult<string?>(path);
+            },
+        };
+
+        try
+        {
+            var page = await OpenLoaded(world, owner);
+            Assert.True(page.CanExportActivity);
+
+            await page.ExportActivityCommand.ExecuteAsync(null);
+
+            Assert.StartsWith("reelcabin-sharing-log-", suggested, StringComparison.Ordinal);
+            Assert.EndsWith(".txt", suggested, StringComparison.Ordinal);
+            Assert.Null(page.ActivityMessage);
+            var lines = await File.ReadAllLinesAsync(path);
+            Assert.Equal(60, lines.Length);
+            Assert.EndsWith("  Anna signed in on Device 59", lines[0], StringComparison.Ordinal);
+            Assert.EndsWith("  Anna signed in on Device 0", lines[^1], StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ExportActivity_Cancelled_WritesNothing()
+    {
+        await using var world = new SharingWorld();
+        world.OpenDatabase();
+        var log = world.Services.GetRequiredService<SharingLog>();
+        var anna = world.Accounts.AddPerson("Anna", null);
+        log.Add(SharingEvent.Joined, anna.Id, "Phone");
+        var owner = new OwnerAtDialogs { SaveTextFile = (_, _) => Task.FromResult<string?>(null) };
+
+        var page = await OpenLoaded(world, owner);
+        await page.ExportActivityCommand.ExecuteAsync(null);
+
+        Assert.Null(page.ActivityMessage);
+    }
+
+    [AvaloniaFact]
+    public async Task ShowAllActivity_ExportCommand_SavesAndUpdatesLabel()
+    {
+        await using var world = new SharingWorld();
+        world.OpenDatabase();
+        var log = world.Services.GetRequiredService<SharingLog>();
+        var anna = world.Accounts.AddPerson("Anna", null);
+        log.Add(SharingEvent.Joined, anna.Id, "Phone");
+        var path = Path.Combine(Path.GetTempPath(), $"reelcabin-full-log-{Guid.NewGuid():N}.txt");
+        ActivityStep? step = null;
+        var owner = new OwnerAtDialogs
+        {
+            SaveTextFile = (_, _) => Task.FromResult<string?>(path),
+            InPanel = async panel =>
+            {
+                step = Assert.IsType<ActivityStep>(panel.Step);
+                Assert.True(step.CanExport);
+                Assert.Equal("Export", step.ExportLabel);
+                await step.ExportCommand.ExecuteAsync(null);
+            },
+        };
+
+        try
+        {
+            var page = await OpenLoaded(world, owner);
+            await page.ShowAllActivityCommand.ExecuteAsync(null);
+
+            Assert.Equal("Exported", step?.ExportLabel);
+            Assert.Null(step?.Message);
+            var lines = await File.ReadAllLinesAsync(path);
+            Assert.Single(lines);
+            Assert.EndsWith("  Anna joined on Phone", lines[0], StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
     }
 
     [AvaloniaTheory]

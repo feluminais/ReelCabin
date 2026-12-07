@@ -349,10 +349,19 @@ public sealed partial class EpisodeItem : EditableItem
         var entries = new List<MenuEntry>(5);
         if (CanPlay)
         {
-            entries.Add(new("Play", PlayAsync));
-            entries.AddRange(PlayerChoice.Menu(_page.Players, "Play in", player => _page.PlayFileAsync(FileId.Value, player)));
+            var resumes = !IsWatched && PositionS > 0;
+            var play = resumes ? "Resume" : "Play";
+            var playIn = PlayerChoice.Menu(_page.Players, play + " in", player => _page.PlayFileAsync(FileId.Value, player)).FirstOrDefault();
+            entries.Add(new(play, PlayAsync) { Split = playIn });
+            if (resumes)
+                entries.Add(new("Play from start", () => _page.PlayFileAsync(FileId.Value, fromStart: true)));
             if (_page.Players.Any(p => p.SupportsTrackPreferences))
-                entries.Add(new("Audio and subtitles…", () => _page.ChooseFileTracksAsync(FileId.Value)));
+            {
+                entries.Add(new("Set audio & subtitles…", () => _page.EditFileTracksAsync(FileId.Value))
+                {
+                    Badge = _page.HasEditedTracks ? "edited" : null,
+                });
+            }
             if (_page.CanStartRooms) entries.Add(new("Watch together", () => _page.StartRoomAsync(FileId.Value)));
         }
 
@@ -361,6 +370,7 @@ public sealed partial class EpisodeItem : EditableItem
         if (_page.FilesHere)
         {
             var file = FileId.Value;
+            if (!Missing) entries.Add(new("Media info", () => _page.ShowFileMediaInfoAsync(file, Name)));
             entries.Add(new(TitleServices.RevealEntry, () => _page.RevealFileAsync(file)));
         }
 

@@ -194,6 +194,13 @@ CREATE TABLE overrides (
     PRIMARY KEY (target_kind, target_id)
 );
 
+-- Per-title audio and subtitle overrides. A row exists only when at least one of the two is set.
+CREATE TABLE title_tracks (
+    title_id       INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
+    audio_language TEXT,
+    subtitles      TEXT
+);
+
 CREATE TABLE review_candidates (
     file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     tmdb_id INTEGER NOT NULL,

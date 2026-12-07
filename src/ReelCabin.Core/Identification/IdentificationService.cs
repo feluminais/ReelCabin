@@ -82,16 +82,18 @@ public sealed class IdentificationService : IDisposable
     /// <summary>Starts reacting to the connection coming back and to a new TMDB key, and runs once.</summary>
     public void Start()
     {
+        CancellationToken ct;
         lock (_gate)
         {
             if (_started || _disposed) return;
             _started = true;
+            ct = _lifetime.Token;
         }
 
         _connectivity.Changed += OnConnectivityChanged;
         _settings.Changed += OnSettingsChanged;
         _hub.StatusChanged += OnStatusChanged;
-        _ = RunPendingAsync(_lifetime.Token);
+        _ = RunPendingAsync(ct);
     }
 
     /// <summary>
@@ -100,13 +102,15 @@ public sealed class IdentificationService : IDisposable
     /// </summary>
     public void LiftKeyBlock()
     {
+        CancellationToken ct;
         lock (_gate)
         {
             if (_disposed) return;
             _keyBlock = null;
+            ct = _lifetime.Token;
         }
 
-        _ = RunPendingAsync(_lifetime.Token);
+        _ = RunPendingAsync(ct);
     }
 
     /// <summary>
@@ -156,31 +160,44 @@ public sealed class IdentificationService : IDisposable
 
     private void OnConnectivityChanged(bool online)
     {
-        if (online) _ = RunPendingAsync(_lifetime.Token);
+        if (!online) return;
+
+        CancellationToken ct;
+        lock (_gate)
+        {
+            if (_disposed) return;
+            ct = _lifetime.Token;
+        }
+
+        _ = RunPendingAsync(ct);
     }
 
     private void OnSettingsChanged(AppSettings settings)
     {
+        CancellationToken ct;
         lock (_gate)
         {
-            if (_keyBlock is null || NormalizeKey(settings.TitleKey) == _blockedKey) return;
+            if (_disposed || _keyBlock is null || NormalizeKey(settings.TitleKey) == _blockedKey) return;
+            ct = _lifetime.Token;
         }
 
-        _ = RunPendingAsync(_lifetime.Token);
+        _ = RunPendingAsync(ct);
     }
 
     // A request made outside the run got an answer with the key that was rejected: the client marks it as working.
     private void OnStatusChanged(StatusSnapshot status)
     {
+        CancellationToken ct;
         lock (_gate)
         {
             if (_disposed || _keyBlock is not { Reason: UnavailableReason.KeyRejected } block) return;
             if ((block.Service == ApiService.Omdb ? status.RatingsKeyState : status.KeyState) != KeyState.Ok) return;
 
             _keyBlock = null;
+            ct = _lifetime.Token;
         }
 
-        _ = RunPendingAsync(_lifetime.Token);
+        _ = RunPendingAsync(ct);
     }
 
     private async Task RunLoopAsync(CancellationToken ct)
@@ -568,8 +585,9 @@ public sealed class IdentificationService : IDisposable
         {
             if (_disposed) return;
 
+            var ct = _lifetime.Token;
             _resumeTimer?.Dispose();
-            _resumeTimer = _time.CreateTimer(_ => _ = RunPendingAsync(_lifetime.Token), null, wait, Timeout.InfiniteTimeSpan);
+            _resumeTimer = _time.CreateTimer(_ => _ = RunPendingAsync(ct), null, wait, Timeout.InfiniteTimeSpan);
         }
     }
 

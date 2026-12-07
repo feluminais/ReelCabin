@@ -48,7 +48,8 @@ public sealed class ImdbBackfill(
         {
             if (_disposed || _running is { IsCompleted: false }) return;
 
-            _running = Task.Run(() => RunAsync(_lifetime.Token));
+            var ct = _lifetime.Token;
+            _running = Task.Run(() => RunAsync(ct));
         }
     }
 

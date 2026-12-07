@@ -8,6 +8,9 @@ public sealed record MenuEntry(string Header, Func<Task>? Run = null)
     /// <summary>The entries under this one, asked for when it opens so they are current; null for a plain entry.</summary>
     public Func<IReadOnlyList<MenuEntry>>? Submenu { get; init; }
 
+    /// <summary>A second half on the same row that opens a submenu (e.g. "Resume | Resume in"); null for a plain entry.</summary>
+    public MenuEntry? Split { get; init; }
+
     /// <summary>Removes something, so it is drawn in the warning colour.</summary>
     public bool IsDanger { get; init; }
 
@@ -18,6 +21,9 @@ public sealed record MenuEntry(string Header, Func<Task>? Run = null)
 
     /// <summary>Drawn with a tick: what it switches is on now, and choosing it switches that off.</summary>
     public bool IsChecked { get; init; }
+
+    /// <summary>Short subtle tag drawn on the right of the row (e.g. "edited"); null for none.</summary>
+    public string? Badge { get; init; }
 
     public static MenuEntry Separator { get; } = new("") { IsSeparator = true };
 }

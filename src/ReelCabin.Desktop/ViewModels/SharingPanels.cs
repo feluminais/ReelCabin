@@ -416,6 +416,54 @@ public sealed partial class PairingStep : ObservableObject, IDisposable
     }
 }
 
-/// <summary>The full log.</summary>
-/// <param name="Rows">Up to about 5,000 lines, newest first.</param>
-public sealed record ActivityStep(IReadOnlyList<SharingActivityRow> Rows);
+/// <summary>The full log, with an optional export action.</summary>
+public sealed partial class ActivityStep : ObservableObject
+{
+    private readonly Func<Task<bool>>? _export;
+    private bool _exporting;
+
+    /// <param name="rows">Up to about 5,000 lines, newest first.</param>
+    /// <param name="export">Saves the log to a file; true when saved, false when cancelled.</param>
+    public ActivityStep(IReadOnlyList<SharingActivityRow> rows, Func<Task<bool>>? export = null)
+    {
+        Rows = rows;
+        _export = export;
+    }
+
+    public IReadOnlyList<SharingActivityRow> Rows { get; }
+
+    public bool HasNoRows => Rows.Count == 0;
+
+    public bool CanExport => _export is not null && Rows.Count > 0;
+
+    [ObservableProperty]
+    public partial string ExportLabel { get; private set; } = "Export";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
+    public partial string? Message { get; private set; }
+
+    public bool HasMessage => Message is not null;
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ExportAsync()
+    {
+        if (_export is null || _exporting) return;
+
+        _exporting = true;
+        Message = null;
+        try
+        {
+            if (await _export()) ExportLabel = "Exported";
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            ExportLabel = "Export";
+            Message = "Couldn't export the log.";
+        }
+        finally
+        {
+            _exporting = false;
+        }
+    }
+}

@@ -17,11 +17,15 @@ public sealed class SchemaV20Tests : IDisposable
     }
 
     /// <summary>Turns an open current-schema database into what a v19 file looked like: no updated_at on progress.</summary>
-    internal static void DowngradeToV19(SqliteConnection connection) => connection.Execute(
-        """
-        ALTER TABLE progress DROP COLUMN updated_at;
-        PRAGMA user_version = 19;
-        """);
+    internal static void DowngradeToV19(SqliteConnection connection)
+    {
+        SchemaV21Tests.DowngradeToV20(connection);
+        connection.Execute(
+            """
+            ALTER TABLE progress DROP COLUMN updated_at;
+            PRAGMA user_version = 19;
+            """);
+    }
 
     private void MakeV19File()
     {
@@ -46,7 +50,7 @@ public sealed class SchemaV20Tests : IDisposable
         MakeV19File();
 
         using var connection = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(20, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(21, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal("2026-01-02T12:00:00.000Z", connection.ExecuteScalar<string>("SELECT updated_at FROM progress WHERE user_id = 1 AND file_id = 1"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v19.bak")));
     }

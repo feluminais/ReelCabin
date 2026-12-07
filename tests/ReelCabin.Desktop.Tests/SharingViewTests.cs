@@ -53,11 +53,15 @@ public sealed class SharingViewTests
     {
         var view = window.GetVisualDescendants().OfType<ContentControl>().Single(c => ReferenceEquals(c.Content, row.Detail));
         var buttons = view.GetVisualDescendants().OfType<Button>().Where(b => b is not ToggleButton && b.IsEffectivelyVisible).ToList();
-        var more = buttons.Single(b => b.Classes.Contains("more"));
+        var more = buttons.SingleOrDefault(b => b.Classes.Contains("more"));
         var offered = buttons.Where(b => b != more).Select(b => b.Content as string).ToList();
-        offered.AddRange(MoreMenu.Open(more).Select(i => i.Header as string));
-        more.Flyout!.Hide();
-        Settle(window);
+        if (more is not null)
+        {
+            offered.AddRange(MoreMenu.Open(more).Select(i => i.Header as string));
+            more.Flyout!.Hide();
+            Settle(window);
+        }
+
         return offered;
     }
 
@@ -219,6 +223,46 @@ public sealed class SharingViewTests
     }
 
     [AvaloniaFact]
+    public async Task FullLogDialog_IsResizableWithRoomToReadAndExport()
+    {
+        var rows = new List<SharingActivityRow> { new(1, "10:00", "Owner started Bullet Train") };
+        var owner = new Window();
+        owner.Show();
+        var dialog = new SharingDialog(new SharingPanel { Step = new ActivityStep(rows, () => Task.FromResult(true)) });
+        var shown = dialog.ShowDialog(owner);
+        Settle(dialog);
+
+        Assert.True(dialog.CanResize);
+        Assert.Equal(SizeToContent.Manual, dialog.SizeToContent);
+        Assert.True(double.IsPositiveInfinity(dialog.MaxHeight));
+        Assert.True(dialog.Width > 640);
+        Assert.Contains(Buttons(dialog), b => b.Content as string == "Export");
+
+        dialog.Close();
+        await shown;
+        owner.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task InlineActivityLog_ScrollsInsideBoundedBox()
+    {
+        await using var world = new SharingWorld();
+        world.OpenDatabase();
+        var log = world.Services.GetRequiredService<SharingLog>();
+        var anna = world.Accounts.AddPerson("Anna", null);
+        for (var i = 0; i < 50; i++) log.Add(SharingEvent.SignedIn, anna.Id, $"Device {i}");
+        var page = SharingViewModelTests.Build(world);
+        page.Opened();
+        var window = await Show(page);
+
+        var list = window.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "ActivityList");
+        var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().Single();
+        Assert.True(list.Bounds.Height <= 240.5);
+        Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task EightStreams_AllShow_WithStopButtons()
     {
         await using var world = new SharingWorld();
@@ -249,6 +293,7 @@ public sealed class SharingViewTests
         Settle(window);
 
         Assert.Equal(["New invite", "Add nearby device", "Rename", "Set password"], Actions(window, page.People[0]));
+        Assert.DoesNotContain(Buttons(window), b => b.Classes.Contains("more"));
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<CheckBox>(), box => box.IsEffectivelyVisible);
 
         world.Services.GetRequiredService<DeviceStore>().Issue(LibraryDatabase.OwnerId, "Laptop", "198.51.100.2");
@@ -256,7 +301,8 @@ public sealed class SharingViewTests
         await page.RefreshAsync();
         Settle(window);
 
-        Assert.Equal(["Sign out", "New invite", "Add nearby device", "Rename", "Cancel invites", "Set password"], Actions(window, page.People[0]));
+        Assert.Equal(["Sign out", "New invite", "Add nearby device", "Rename", "Set password", "Cancel invites"], Actions(window, page.People[0]));
+        Assert.DoesNotContain(Buttons(window), b => b.Classes.Contains("more"));
         window.Close();
     }
 
@@ -530,5 +576,47 @@ public sealed class SharingViewTests
         Assert.Same(page, shell.CurrentPage);
         Assert.False(shell.IsActivityOpen);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task SharingView_ShowsJoinASharedLibrary_AndConnects()
+    {
+        await using var world = new SharingWorld();
+        var called = 0;
+        var owner = new SharingViewModelTests.OwnerAtDialogs
+        {
+            ConnectToServer = () =>
+            {
+                called++;
+                return Task.FromResult<string?>("Close the player first.");
+            },
+        };
+        var page = SharingViewModelTests.Build(world, owner);
+        page.Opened();
+
+        var view = new SharingView { DataContext = page };
+        var window = new Window { Width = 1040, Height = 820, Content = view };
+        window.Show();
+        try
+        {
+            await Ui.WaitUntil(() => page.IsLoaded);
+            Settle(window);
+
+            var connectSection = view.FindControl<StackPanel>("ConnectSection")!;
+            var connectButton = view.FindControl<Button>("ConnectButton")!;
+            Assert.True(connectSection.IsVisible);
+            Assert.True(connectButton.IsEffectivelyVisible);
+
+            await page.ConnectToServerCommand.ExecuteAsync(null);
+            Settle(window);
+
+            Assert.Equal(1, called);
+            Assert.True(page.HasConnectMessage);
+            Assert.Equal("Close the player first.", page.ConnectMessage);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 }

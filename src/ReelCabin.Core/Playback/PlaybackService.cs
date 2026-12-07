@@ -91,6 +91,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
     private readonly SettingsStore _settings;
     private readonly ActivityHub _hub;
     private readonly Func<PlayerInfo, PlaybackTracks, IPlayerSession> _createSession;
+    private readonly TimeProvider _time;
 
     private readonly SemaphoreSlim _playGate = new(1, 1);
     private readonly Lock _stateGate = new();
@@ -113,7 +114,8 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         PlayerDetector detector,
         SettingsStore settings,
         ActivityHub hub,
-        Func<PlayerInfo, PlaybackTracks, IPlayerSession>? createSession = null)
+        Func<PlayerInfo, PlaybackTracks, IPlayerSession>? createSession = null,
+        TimeProvider? time = null)
     {
         _source = source;
         _progress = progress;
@@ -121,6 +123,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         _settings = settings;
         _hub = hub;
         _createSession = createSession ?? ((player, tracks) => PlayerSessionFactory.Create(player, tracks));
+        _time = time ?? TimeProvider.System;
     }
 
     public event Action<int, string>? AskFinished;
@@ -169,7 +172,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
                 return false;
             }
 
-            var playing = new Playing(null, "", session.PlayerName, session);
+            var playing = new Playing(null, "", session.PlayerName, session, startStamp: _time.GetTimestamp());
             session.Event += e => OnEvent(playing, e);
 
             var attached = false;
@@ -418,7 +421,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         IPlayerSession session;
         try
         {
-            session = _createSession(player, tracks ?? settings.PlaybackTracks ?? new());
+            session = _createSession(player, tracks ?? PlaybackTracks.Resolve(target.TitleTracks, settings.PlaybackTracks));
         }
         catch (ArgumentException)
         {
@@ -436,9 +439,10 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
             return null;
         }
 
-        var playing = new Playing(fileId, target.Title, player.Name, session, target.Locator, player.Id)
+        var playing = new Playing(fileId, target.Title, player.Name, session, target.Locator, player.Id, _time.GetTimestamp())
         {
             Duration = target.DurationS ?? saved?.DurationS ?? 0,
+            StartPosition = startAt?.TotalSeconds ?? 0,
             Marked = saved?.Watched ?? false,
             // With a saved or given position, the player's first positions may still be 0 (the start seek has not landed).
             CanSave = controlled is null ? saved is null || saved.PositionS <= RealPositionS : controlled.Value.StartAt.TotalSeconds <= RealPositionS,
@@ -500,13 +504,22 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         };
         bool markedNow;
         bool silent;
+        bool couldHaveFinished;
         lock (playing.Gate)
         {
             if (playing.Final) return;
             playing.Final = end != EndKind.None;
 
-            // A launched player that reports progress closed, and not one report came: what it played is unknown.
-            silent = end == EndKind.Closed && playing.Session.TracksProgress && playing.Locator is not null && !playing.Heard;
+            var elapsed = end == EndKind.Closed ? _time.GetElapsedTime(playing.StartStamp) : TimeSpan.Zero;
+            // A launched player that reports progress closed after enough time to have connected, and not one report
+            // came: what it played is unknown. Closing sooner means the viewer shut it right after opening.
+            silent = end == EndKind.Closed
+                && playing.Session.TracksProgress
+                && playing.Locator is not null
+                && !playing.Heard
+                && elapsed >= WatchRules.SilentGrace;
+            couldHaveFinished = end == EndKind.Closed
+                && WatchRules.CouldHaveFinished(elapsed, playing.StartPosition, playing.Duration);
 
             var wasMarked = playing.Marked;
             try
@@ -540,8 +553,8 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         }
 
         var lingers = end == EndKind.Closed && !playing.Session.TracksProgress;
-        var asks = (lingers || silent) && playing.FileId is not null;
-        _endedWithNews = end == EndKind.Failed || asks;
+        var asks = (lingers || silent) && couldHaveFinished && playing.FileId is not null;
+        _endedWithNews = end == EndKind.Failed || silent || asks;
         ClearCurrent(playing);
         if (lingers) Linger(playing);
 
@@ -896,7 +909,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
     private readonly record struct ControlledStart(TimeSpan StartAt, bool Paused);
 
     private sealed class Playing(
-        int? fileId, string title, string playerName, IPlayerSession session, string? locator = null, string? playerId = null)
+        int? fileId, string title, string playerName, IPlayerSession session, string? locator = null, string? playerId = null, long startStamp = 0)
     {
         public readonly Lock Gate = new();
 
@@ -908,12 +921,14 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
 
         // What the session started on, and gives back at its end. Null for a player it attached to.
         public string? Locator => locator;
+        public long StartStamp => startStamp;
 
         // Everything below is guarded by Gate. The file changes when the player moves on to another one; it is
         // null while the player has a file that is not in the library, or none.
         public int? FileId = fileId;
         public string Title = title;
         public double Duration;
+        public double StartPosition;
         public double? LastPosition;
 
         // Set by an Ended that didn't count, when the player can lose its stream. Until it plays again, it isn't believed.

@@ -115,7 +115,7 @@
                 <StackPanel Spacing="12" IsVisible="{Binding IsWaiting}">
                     <StackPanel Spacing="2">
                         <TextBlock Text="On the other PC:" TextWrapping="Wrap" />
-                        <TextBlock Text="1. In Settings, under Join a shared library, choose Connect." TextWrapping="Wrap" Margin="4,0,0,0" />
+                        <TextBlock Text="1. In Sharing, under Join a shared library, choose Connect." TextWrapping="Wrap" Margin="4,0,0,0" />
                         <TextBlock Text="2. Choose Find on this network." TextWrapping="Wrap" Margin="4,0,0,0" />
                         <TextBlock Text="3. Pick this library and enter the code." TextWrapping="Wrap" Margin="4,0,0,0" />
                     </StackPanel>
@@ -137,9 +137,10 @@
         </DataTemplate>
 
         <DataTemplate DataType="vm:ActivityStep">
-            <StackPanel Spacing="12">
-                <TextBlock Text="Sharing log" FontSize="{DynamicResource DialogTitleFontSize}" FontWeight="SemiBold" />
-                <ScrollViewer Height="400" HorizontalScrollBarVisibility="Disabled">
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                <TextBlock Grid.Row="0" Text="Sharing log" FontSize="{DynamicResource DialogTitleFontSize}" FontWeight="SemiBold" />
+                <TextBlock Grid.Row="1" Classes="muted" Text="Nothing yet" IsVisible="{Binding HasNoRows}" VerticalAlignment="Top" />
+                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !HasNoRows}">
                     <ItemsControl ItemsSource="{Binding Rows}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -157,9 +158,18 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
-                <Button Content="Close" MinWidth="88" HorizontalContentAlignment="Center" HorizontalAlignment="Right" IsCancel="True"
-                        Command="{Binding $parent[Window].((vm:SharingPanel)DataContext).CloseCommand}" />
-            </StackPanel>
+                <DockPanel Grid.Row="2">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                        <Button Content="{Binding ExportLabel}" MinWidth="88" HorizontalContentAlignment="Center"
+                                IsVisible="{Binding CanExport}" Command="{Binding ExportCommand}" />
+                        <Button Content="Close" MinWidth="88" HorizontalContentAlignment="Center" IsCancel="True"
+                                Command="{Binding $parent[Window].((vm:SharingPanel)DataContext).CloseCommand}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}" TextWrapping="Wrap"
+                               VerticalAlignment="Center" Margin="0,0,12,0"
+                               Foreground="{DynamicResource ErrorTextBrush}" />
+                </DockPanel>
+            </Grid>
         </DataTemplate>
     </Window.DataTemplates>
 

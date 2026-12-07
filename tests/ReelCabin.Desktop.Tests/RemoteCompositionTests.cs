@@ -81,7 +81,8 @@ public sealed class RemoteCompositionTests
                     new PlayerDetector(_ => true, () => [], sp.GetRequiredService<ActivityHub>()),
                     sp.GetRequiredService<SettingsStore>(),
                     sp.GetRequiredService<ActivityHub>(),
-                    (_, _) => player));
+                    (_, _) => player,
+                    PlaybackClock));
 
                 // A clock that stands still: nothing sends on the outbox's timer, so what's sent, the host sent.
                 services.AddSingleton(sp => new ProgressOutbox(
@@ -116,6 +117,8 @@ public sealed class RemoteCompositionTests
 
         /// <summary>The device token in the clear, for a test that asks the server itself.</summary>
         public string Token { get; }
+
+        public ManualClock PlaybackClock { get; } = new();
 
         public Player Player { get; }
 

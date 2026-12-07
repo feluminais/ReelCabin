@@ -93,7 +93,7 @@ public sealed class SchemaV17Tests : IDisposable
 
         using var connection = new LibraryDatabase(DbPath).Open();
 
-        Assert.Equal(20, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(21, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v16.bak")));
         Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM sqlite_master WHERE name = 'show_watched'"));
         // Account 1 has not finished episode 3 (its second part is unwatched) nor episode 2. Episode 1 takes the later copy.

@@ -678,4 +678,40 @@ public class MpcHcSessionTests
         Assert.False(_process.Killed);
         Assert.True(_transport.Disposed);
     }
+
+    [Fact]
+    public async Task Dispose_DoesNotReadExitCodeAfterClosing()
+    {
+        var exitCodeReads = 0;
+        var process = new ExitCodeCountingProcess(() => Interlocked.Increment(ref exitCodeReads));
+        var session = Create(start: _ => process);
+        await session.StartAsync(@"C:\Videos\test.mp4", null, Ct);
+
+        await session.DisposeAsync();
+        await Task.Delay(50, Ct);
+
+        Assert.Equal(0, Volatile.Read(ref exitCodeReads));
+    }
+
+    private sealed class ExitCodeCountingProcess(Action onReadExitCode) : IPlayerProcess
+    {
+        private readonly TaskCompletionSource _exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Id => 1;
+        public Task Exited => _exited.Task;
+        public bool HasExited => _exited.Task.IsCompleted;
+
+        public int ExitCode
+        {
+            get
+            {
+                onReadExitCode();
+                return 0;
+            }
+        }
+
+        public void CloseMainWindow() => _exited.TrySetResult();
+        public void Kill() => _exited.TrySetResult();
+        public void Dispose() { }
+    }
 }

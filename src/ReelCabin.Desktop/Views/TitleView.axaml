@@ -282,8 +282,10 @@
                                             <Path Classes="iconFill" Data="{StaticResource IconMoreDots}" />
                                             <Button.Flyout>
                                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                                    <MenuItem Header="Audio and subtitles…" Command="{Binding ChooseTracksCommand}"
+                                                    <MenuItem Header="{Binding TracksMenuHeader}" Command="{Binding ChooseTracksCommand}"
                                                               IsVisible="{Binding CanChooseTracks}" />
+                                                    <MenuItem Header="Media info" Command="{Binding ShowMediaInfoCommand}"
+                                                              IsVisible="{Binding CanShowMediaInfo}" />
                                                     <!-- A show's episodes, all at once: the one place that does it. A viewer gets these two and no edit. -->
                                                     <MenuItem Header="Mark every episode watched" Command="{Binding MarkEpisodesWatchedCommand}"
                                                               IsVisible="{Binding CanMarkEpisodesWatched}" />

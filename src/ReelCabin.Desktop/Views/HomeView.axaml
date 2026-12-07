@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ReelCabin.Desktop.ViewModels"
              xmlns:views="using:ReelCabin.Desktop.Views"
-             xmlns:controls="using:ReelCabin.Desktop.Controls"
              x:Class="ReelCabin.Desktop.Views.HomeView"
              x:DataType="vm:HomeViewModel">
     <UserControl.Styles>
@@ -84,32 +83,6 @@
 
         <ScrollViewer x:Name="Page" Classes="page" IsVisible="{Binding ShowRows}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="20" Margin="0,0,0,16">
-                <!-- Rooms this device can join; with none the list takes no space. -->
-                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding RoomsFailed}">
-                    <TextBlock Text="Couldn't refresh rooms." VerticalAlignment="Center" />
-                    <Button x:Name="RetryRooms" Content="Retry" Classes="small" Command="{Binding RetryRoomsCommand}" />
-                </StackPanel>
-                <ScrollViewer MaxHeight="160" IsVisible="{Binding HasParties}" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="Rooms" ItemsSource="{Binding Parties}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <VirtualizingStackPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PartyRow">
-                                <DockPanel Margin="0,4">
-                                    <Button DockPanel.Dock="Right" Classes="small" Content="Join" Margin="16,0,0,0"
-                                            VerticalAlignment="Center" Command="{Binding JoinCommand}" />
-                                    <controls:Marquee Tip="{Binding Text}" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
-                                    </controls:Marquee>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-
                 <!-- A row moves a page at a time with the arrows beside its heading or the ones over its ends; the wheel scrolls the page. -->
                 <StackPanel Spacing="8">
                     <DockPanel>

@@ -187,6 +187,12 @@ public static class Composition
             var settings = sp.GetRequiredService<SettingsStore>();
             return new FfprobeDurationProbe(() => settings.Load().FfprobePath, sp.GetRequiredService<ActivityHub>());
         });
+        services.AddSingleton<IMediaInfoProbe>(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new FfprobeMediaInfoProbe(() => settings.Load().FfprobePath);
+        });
+        services.AddSingleton(sp => new TitleTracksStore(sp.GetRequiredService<LibraryDatabase>()));
         services.AddSingleton(sp => new IdentificationService(
             sp.GetRequiredService<LibraryDatabase>(),
             sp.GetRequiredService<IMetadataProvider>(),
@@ -281,14 +287,16 @@ public static class Composition
 
         services.AddSingleton(sp => new LocalPlaybackSource(
             sp.GetRequiredService<FileStore>(),
-            sp.GetRequiredService<ProgressStore>()));
+            sp.GetRequiredService<ProgressStore>(),
+            sp.GetRequiredService<TitleTracksStore>()));
         services.AddSingleton(sp => new PlaybackService(
             sp.GetRequiredService<LocalPlaybackSource>(),
             sp.GetRequiredService<LocalPlaybackSource>(),
             sp.GetRequiredService<PlayerDetector>(),
             sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            (player, tracks) => PlayerSessionFactory.Create(player, tracks, sp.GetRequiredService<FileStore>().PathByName)));
+            (player, tracks) => PlayerSessionFactory.Create(player, tracks, sp.GetRequiredService<FileStore>().PathByName),
+            sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IPlaybackService>(sp => sp.GetRequiredService<PlaybackService>());
         services.AddSingleton(sp =>
         {
@@ -336,7 +344,9 @@ public static class Composition
                     {
                         sp.GetRequiredService<GuideViewModel>().OpenSharing(port);
                         return Task.CompletedTask;
-                    }));
+                    },
+                    sp.GetRequiredService<ModeSwitch>().ConnectToServerAsync,
+                    dialogs.PickSaveTextFileAsync));
         });
 
         services.AddSingleton(sp => new PlayerExitPrompt(
@@ -434,7 +444,6 @@ public static class Composition
                 dialogs.OpenUrl,
                 capabilities,
                 sp.GetService<AccountViewModel>(),
-                capabilities.Connection is null ? sp.GetRequiredService<ModeSwitch>().ConnectToServerAsync : null,
                 // Asked for at the press: the guide is built on this page's view model.
                 capabilities.Connection is null
                     ? () => sp.GetRequiredService<GuideViewModel>().OpenAt(GuidePage.Keys)
@@ -450,7 +459,8 @@ public static class Composition
                     ? new ImdbDataViewModel(imdbData, imdbUpdater, sp.GetRequiredService<ActivityHub>())
                     : null,
                 capabilities.Connection is null ? sp.GetRequiredService<TmdbClient>().VerifyKeyAsync : null,
-                capabilities.Connection is null ? sp.GetRequiredService<OmdbClient>().VerifyKeyAsync : null);
+                capabilities.Connection is null ? sp.GetRequiredService<OmdbClient>().VerifyKeyAsync : null,
+                sp.GetRequiredService<TimeProvider>());
         });
         services.AddSingleton<GuideViewModel>();
         services.AddSingleton(sp =>
@@ -527,6 +537,9 @@ public static class Composition
                     sp.GetRequiredService<PosterLoader>(), sp.GetRequiredService<PersonPictures>(),
                     () => dialogs.PickImageAsync("Choose a picture"), dialogs.ShowMessageAsync, sp.GetRequiredService<ActivityHub>()),
                 Party = sp.GetRequiredService<PartyBarViewModel>(),
+                TitleTracks = sp.GetService<TitleTracksStore>(),
+                MediaInfo = sp.GetService<IMediaInfoProbe>(),
+                GlobalTracks = () => settings.Load().PlaybackTracks ?? new(),
                 Confirm = prompt => dialogs.ConfirmAsync(prompt.Question, prompt.Yes, danger: true, detail: prompt.Detail),
                 Dialogs = new CardDialogs(
                     dialogs.AskNameAsync,
@@ -551,7 +564,12 @@ public static class Composition
                             ratings.Current),
                         name),
                     dialogs.ShowMessageAsync,
-                    () => dialogs.PickImageAsync()) { ChooseEpisode = dialogs.ChooseEpisodeAsync },
+                    () => dialogs.PickImageAsync())
+                {
+                    ChooseEpisode = dialogs.ChooseEpisodeAsync,
+                    EditTitleTracks = dialogs.EditTitleTracksAsync,
+                    ShowMediaInfo = dialogs.ShowMediaInfoAsync,
+                },
             };
         });
 

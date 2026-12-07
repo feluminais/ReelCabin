@@ -11,11 +11,9 @@ public enum SettingsSectionId
     Display,
     Playback,
     TitleCards,
-    Ratings,
     AntiSpoiler,
     Performance,
     Account,
-    Connect,
     Keys,
     EditedRatings,
     About,
@@ -43,8 +41,37 @@ public sealed partial class SettingsOutlineItem : ObservableObject
 public sealed partial class SettingsViewModel
 {
     private static readonly AppSettings Defaults = new();
+
+    /// <summary>How long Settings keeps its scroll position, filter, and open panels after switching to another page.</summary>
+    public static readonly TimeSpan StateRetention = TimeSpan.FromMinutes(5);
+
     private bool _refreshingNavigation;
     private SettingsSectionId _activeSection = SettingsSectionId.Display;
+    private DateTimeOffset? _closedAt;
+
+    private bool IsViewStateExpired() =>
+        _closedAt is { } closedAt && _time.GetUtcNow() - closedAt >= StateRetention;
+
+    /// <summary>Resets transient view state if Settings has been closed for at least <see cref="StateRetention"/>.</summary>
+    internal void ExpireViewStateIfDue()
+    {
+        if (IsViewStateExpired()) ResetViewState();
+        _closedAt = null;
+    }
+
+    private void ResetViewState()
+    {
+        ScrollOffset = 0;
+        FilterQuery = "";
+        PreviewAsShow = false;
+        ShowsTileSize = false;
+        ShowsOtherPlayersDetails = false;
+        ShowsEditedRatings = false;
+        ShowsKeys = !_savedKeys.Tmdb && !_savedKeys.Omdb;
+        ShowKey = false;
+        var first = VisibleOutlineItems.FirstOrDefault()?.Id ?? SettingsSectionId.Display;
+        SetActiveOutlineSection(first);
+    }
 
     private readonly record struct SectionSpec(
         SettingsSectionId Id,
@@ -157,9 +184,6 @@ public sealed partial class SettingsViewModel
     public partial bool ShowPlaybackSection { get; private set; } = true;
 
     [ObservableProperty]
-    public partial bool ShowRatingSourcesSection { get; private set; } = true;
-
-    [ObservableProperty]
     public partial bool ShowKeysSection { get; private set; } = true;
 
     [ObservableProperty]
@@ -176,9 +200,6 @@ public sealed partial class SettingsViewModel
 
     [ObservableProperty]
     public partial bool ShowAccountSection { get; private set; }
-
-    [ObservableProperty]
-    public partial bool ShowConnectSection { get; private set; }
 
     [ObservableProperty]
     public partial bool ShowAboutSection { get; private set; } = true;
@@ -219,13 +240,9 @@ public sealed partial class SettingsViewModel
                 () => true,
                 IsPlaybackModified),
             new(SettingsSectionId.TitleCards, "Title cards",
-                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview imdb icon tmdb icon color icons colored outline vote counts show ratings in continue watching recently added movies shows",
+                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview rating sources imdb tmdb ratings order show tmdb first episode graph imdb icon tmdb icon color icons colored outline vote counts show ratings in continue watching recently added movies shows",
                 () => true,
                 IsTitleCardsModified),
-            new(SettingsSectionId.Ratings, "Rating sources",
-                "rating sources imdb tmdb ratings order show tmdb first episode graph",
-                () => true,
-                IsRatingsModified),
             new(SettingsSectionId.AntiSpoiler, "Anti-spoiler",
                 "anti-spoiler spoiler cast episode count actor",
                 () => true,
@@ -237,10 +254,6 @@ public sealed partial class SettingsViewModel
             new(SettingsSectionId.Account, "Account",
                 "account server signed in name password sign out use this pc library",
                 () => ShowAccount,
-                () => false),
-            new(SettingsSectionId.Connect, "Join a shared library",
-                "join shared library connect server invite code",
-                () => CanConnectToServer,
                 () => false),
             new(SettingsSectionId.Keys, "API keys",
                 "api keys omdb key tmdb key imdb pack ratings file download database",
@@ -268,8 +281,8 @@ public sealed partial class SettingsViewModel
         if (e.PropertyName is nameof(FilterQuery) or nameof(ModifiedCount) or nameof(CanResetToDefaults)
             or nameof(HasVisibleSections) or nameof(ShowNoMatches) or nameof(HasFilterQuery)
             or nameof(ShowDisplaySection) or nameof(ShowPlaybackSection) or nameof(ShowTitleCardsSection) or nameof(ShowAntiSpoilerSection)
-            or nameof(ShowAccountSection) or nameof(ShowKeysSection) or nameof(ShowRatingSourcesSection) or nameof(ShowEditedRatingsSection)
-            or nameof(ShowPerformanceSection) or nameof(ShowConnectSection) or nameof(ShowAboutSection)
+            or nameof(ShowAccountSection) or nameof(ShowKeysSection) or nameof(ShowEditedRatingsSection)
+            or nameof(ShowPerformanceSection) or nameof(ShowAboutSection)
             or nameof(ShowsTileSize) or nameof(ShowsEditedRatings) or nameof(ShowsKeys) or nameof(ShowsOtherPlayersDetails)
             or nameof(OtherPlayersSummary) or nameof(VisibleOutlineItems)
             or nameof(PreviewAsShow) or nameof(IsPreviewMovie) or nameof(IsPreviewShow)
@@ -306,7 +319,8 @@ public sealed partial class SettingsViewModel
         || ContinueWatchingRatings != Defaults.Ratings.ContinueWatching
         || RecentlyAddedRatings != Defaults.Ratings.RecentlyAdded
         || MovieRatings != Defaults.Ratings.Movies
-        || ShowsRatings != Defaults.Ratings.Shows;
+        || ShowsRatings != Defaults.Ratings.Shows
+        || IsRatingsModified();
 
     private bool IsRatingsModified()
     {
@@ -416,14 +430,12 @@ public sealed partial class SettingsViewModel
         {
             case SettingsSectionId.Display: ShowDisplaySection = visible; break;
             case SettingsSectionId.Playback: ShowPlaybackSection = visible; break;
-            case SettingsSectionId.Ratings: ShowRatingSourcesSection = visible; break;
             case SettingsSectionId.Keys: ShowKeysSection = visible; break;
             case SettingsSectionId.EditedRatings: ShowEditedRatingsSection = visible; break;
             case SettingsSectionId.TitleCards: ShowTitleCardsSection = visible; break;
             case SettingsSectionId.AntiSpoiler: ShowAntiSpoilerSection = visible; break;
             case SettingsSectionId.Performance: ShowPerformanceSection = visible; break;
             case SettingsSectionId.Account: ShowAccountSection = visible; break;
-            case SettingsSectionId.Connect: ShowConnectSection = visible; break;
             case SettingsSectionId.About: ShowAboutSection = visible; break;
         }
     }

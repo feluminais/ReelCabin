@@ -2,6 +2,7 @@ using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Players;
+using ReelCabin.Core.Probing;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
 
@@ -67,6 +68,104 @@ public sealed record TitleServices(
 
     /// <summary>The session bar, which "Watch together" opens a room through; null for a run without watch together.</summary>
     public PartyBarViewModel? Party { get; init; }
+
+    /// <summary>Per-title audio and subtitle overrides; null for a viewer or test without a local database.</summary>
+    public TitleTracksStore? TitleTracks { get; init; }
+
+    /// <summary>Probes local media files for Media info and file-aware track pickers; null when unavailable.</summary>
+    public IMediaInfoProbe? MediaInfo { get; init; }
+
+    /// <summary>Current global audio and subtitle defaults from Settings.</summary>
+    public Func<PlaybackTracks> GlobalTracks { get; init; } = () => new();
+
+    private volatile IReadOnlySet<int> _editedTrackTitles = new HashSet<int>();
+
+    /// <summary>Whether this title has a saved per-title audio or subtitle override.</summary>
+    public bool HasEditedTracks(int titleId) => _editedTrackTitles.Contains(titleId);
+
+    /// <summary>Loads the set of titles with per-title track overrides off the UI thread.</summary>
+    public async Task RefreshEditedTracksAsync()
+    {
+        if (TitleTracks is not { } store) return;
+        try
+        {
+            _editedTrackTitles = await Task.Run(store.AllEditedTitleIds);
+        }
+        catch (Exception e)
+        {
+            Hub.Log(ActivityLevel.Warning, $"Couldn't read saved track preferences: {e.Message}");
+        }
+    }
+
+    /// <summary>Opens "Set audio &amp; subtitles" for a title, offering only tracks found on its file.</summary>
+    public async Task<bool> EditTitleTracksAsync(int titleId, string titleName, int? fileId = null)
+    {
+        try
+        {
+            var (info, saved, global) = await Task.Run(async () =>
+            {
+                var path = ResolveFilePath(titleId, fileId);
+                var probed = path is not null && MediaInfo is not null
+                    ? await MediaInfo.ProbeAsync(path, CancellationToken.None).ConfigureAwait(false)
+                    : null;
+                return (probed, TitleTracks?.Get(titleId), GlobalTracks());
+            });
+
+            var model = new TitleTracksViewModel(titleName, info, saved, global);
+            if (await Dialogs.EditTitleTracks(model) is not { } result) return false;
+
+            if (TitleTracks is { } store)
+            {
+                await Task.Run(() => store.Set(titleId, result.Tracks));
+                var next = new HashSet<int>(_editedTrackTitles);
+                if (result.Tracks is { IsEmpty: false }) next.Add(titleId);
+                else next.Remove(titleId);
+                _editedTrackTitles = next;
+            }
+
+            return true;
+        }
+        catch (Exception e)
+        {
+            Hub.Log(ActivityLevel.Error, $"Couldn't save track preferences: {e.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>Opens "Media info" for a title's or episode's file on disk.</summary>
+    public async Task ShowMediaInfoAsync(int titleId, string titleName, int? fileId = null)
+    {
+        try
+        {
+            var info = await Task.Run(async () =>
+            {
+                var path = ResolveFilePath(titleId, fileId);
+                return path is not null && MediaInfo is not null
+                    ? await MediaInfo.ProbeAsync(path, CancellationToken.None).ConfigureAwait(false)
+                    : null;
+            });
+
+            if (info is null)
+            {
+                await Dialogs.Message("File not found");
+                return;
+            }
+
+            await Dialogs.ShowMediaInfo(new MediaInfoViewModel(titleName, info));
+        }
+        catch (Exception e)
+        {
+            Hub.Log(ActivityLevel.Error, $"Couldn't read media info: {e.Message}");
+        }
+    }
+
+    private string? ResolveFilePath(int titleId, int? fileId)
+    {
+        if (Owner is null) return null;
+        var resolvedId = fileId ?? Library.NextEpisodeFileId(titleId) ?? Owner.FileIdsOf(titleId).FirstOrDefault();
+        if (resolvedId <= 0) return null;
+        return Owner.FilePaths([resolvedId]).FirstOrDefault();
+    }
 
     // Only an edit the page offered reaches this, and a page offers edits only when Owner is set.
     internal IOwnerLibrary Edits => Owner ?? throw new InvalidOperationException("A viewer's library takes no edits.");

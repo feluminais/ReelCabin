@@ -50,7 +50,7 @@ public sealed class PartySessionTests : IAsyncLifetime
             var player = new FakePlayerSession { ClosesAsItStarts = PlayersCloseAsTheyStart };
             Players.Add(player);
             return player;
-        });
+        }, _clock);
         _parties = new FakeParties(_clock);
         _session = new PartySession(_parties, _playback, _clock);
     }
@@ -197,13 +197,13 @@ public sealed class PartySessionTests : IAsyncLifetime
         _parties.OpenStartedRoom(file, startS: 100, startedAgo: TimeSpan.FromSeconds(10));
         PlayersCloseAsTheyStart = true;
 
-        // As for a player that didn't start: no session, and the activity log says why.
+        // A player closed right after opening: no session, left cleanly without a false connection warning.
         Assert.Null(await _session.JoinAsync("r1", Ct));
         Assert.Single(Player.Starts);
         Assert.Null(_session.State);
         Assert.Contains("leave", _parties.Calls);
         Assert.Equal([HostSeat], _parties.Room!.Seats.Select(s => s.Id));
-        Assert.Contains(_hub.Recent, e => e.Message == "mpv reported no progress");
+        Assert.DoesNotContain(_hub.Recent, e => e.Message == "mpv reported no progress");
 
         // The next episode's player closes the same way, after Join has returned: the session leaves on its own.
         PlayersCloseAsTheyStart = false;

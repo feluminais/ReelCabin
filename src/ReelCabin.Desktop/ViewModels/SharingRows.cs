@@ -66,10 +66,13 @@ public sealed partial class PersonRow(int id, AccountRole role) : ObservableObje
 
     /// <summary>"1 invite pending", or empty.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPendingInvites))]
+    [NotifyPropertyChangedFor(nameof(HasPendingInvites), nameof(ShowOwnerCancelInvites))]
     public partial string PendingInvites { get; private set; } = "";
 
     public bool HasPendingInvites => PendingInvites.Length > 0;
+
+    /// <summary>The owner has no overflow menu, so pending invites cancel straight from the row.</summary>
+    public bool ShowOwnerCancelInvites => IsOwner && HasPendingInvites;
 
     /// <summary>"Seen 5 min ago", "Hasn't joined yet".</summary>
     [ObservableProperty]

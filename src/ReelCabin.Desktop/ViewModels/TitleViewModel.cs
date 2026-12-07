@@ -1032,13 +1032,42 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     public bool CanChooseTracks => _playFileId is not null && Players.Any(p => p.SupportsTrackPreferences);
 
-    [RelayCommand]
-    private Task ChooseTracksAsync() => _playFileId is { } file ? ChooseFileTracksAsync(file) : Task.CompletedTask;
+    public bool HasEditedTracks => _titleId is { } id && _s.HasEditedTracks(id);
 
-    internal Task ChooseFileTracksAsync(int fileId) => _s.Launcher.PlayWithTracksAsync(fileId);
+    public string TracksMenuHeader => HasEditedTracks ? "Set audio & subtitles… (edited)" : "Set audio & subtitles…";
+
+    public bool CanShowMediaInfo => _s.FilesHere && _playFileId is not null;
+
+    [RelayCommand]
+    private async Task ChooseTracksAsync()
+    {
+        if (_titleId is { } id && await _s.EditTitleTracksAsync(id, Header.Name, _playFileId))
+        {
+            OnPropertyChanged(nameof(HasEditedTracks));
+            OnPropertyChanged(nameof(TracksMenuHeader));
+        }
+    }
+
+    internal async Task EditFileTracksAsync(int fileId)
+    {
+        if (_titleId is { } id && await _s.EditTitleTracksAsync(id, Header.Name, fileId))
+        {
+            OnPropertyChanged(nameof(HasEditedTracks));
+            OnPropertyChanged(nameof(TracksMenuHeader));
+        }
+    }
+
+    [RelayCommand]
+    private Task ShowMediaInfoAsync() => _titleId is { } id && _playFileId is { } file
+        ? _s.ShowMediaInfoAsync(id, Header.Name, file)
+        : Task.CompletedTask;
+
+    internal Task ShowFileMediaInfoAsync(int fileId, string label) => _titleId is { } id
+        ? _s.ShowMediaInfoAsync(id, label, fileId)
+        : Task.CompletedTask;
 
     /// <param name="playerId">The player for this one start; null for the one Play names.</param>
-    internal Task PlayFileAsync(int fileId, string? playerId = null)
+    internal Task PlayFileAsync(int fileId, string? playerId = null, bool fromStart = false)
     {
         if (playerId is null && _playerKnown && _playerName is null)
         {
@@ -1046,7 +1075,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             return Task.CompletedTask;
         }
 
-        return _s.Launcher.PlayAsync(fileId, playerId);
+        return _s.Launcher.PlayAsync(fileId, playerId, fromStart);
     }
 
     /// <summary>Shows the title's files in File Explorer.</summary>

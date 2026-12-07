@@ -1,0 +1,80 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+        x:Class="ReelCabin.Desktop.Views.MediaInfoDialog"
+        x:DataType="vm:MediaInfoViewModel"
+        Width="520" MaxHeight="640" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <Grid RowDefinitions="*,Auto" Margin="24,4,24,24">
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" MaxHeight="520">
+            <StackPanel Spacing="14">
+                <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding TitleName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <SelectableTextBlock Text="{Binding FilePath}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!-- Summary table -->
+                <ItemsControl ItemsSource="{Binding Summary}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MediaInfoRow">
+                            <Grid ColumnDefinitions="92,*" Margin="0,3">
+                                <TextBlock Grid.Column="0" Text="{Binding Label}" Classes="muted" />
+                                <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="{Binding MissingFfprobeNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                           IsVisible="{Binding HasMissingFfprobeNote}" />
+
+                <!-- Audio tracks -->
+                <StackPanel Spacing="4" IsVisible="{Binding HasAudioTracks}">
+                    <TextBlock Text="Audio" FontWeight="SemiBold" />
+                    <ItemsControl ItemsSource="{Binding AudioTracks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MediaTrackLine">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,2" ColumnSpacing="8">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <SelectableTextBlock Text="{Binding Primary}" />
+                                        <SelectableTextBlock Text="{Binding Details}" Classes="muted" FontSize="12"
+                                                             VerticalAlignment="Center"
+                                                             IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Badge}" Classes="muted" FontSize="11"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- Subtitle tracks -->
+                <StackPanel Spacing="4" IsVisible="{Binding HasSubtitleTracks}">
+                    <TextBlock Text="Subtitles" FontWeight="SemiBold" />
+                    <ItemsControl ItemsSource="{Binding SubtitleTracks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MediaTrackLine">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,2" ColumnSpacing="8">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <SelectableTextBlock Text="{Binding Primary}" />
+                                        <SelectableTextBlock Text="{Binding Details}" Classes="muted" FontSize="12"
+                                                             VerticalAlignment="Center"
+                                                             IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Badge}" Classes="muted" FontSize="11"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Button x:Name="CloseButton" Grid.Row="1" Content="Close" IsDefault="True" IsCancel="True"
+                HorizontalAlignment="Right" MinWidth="88" HorizontalContentAlignment="Center" Margin="0,14,0,0" />
+    </Grid>
+</Window>

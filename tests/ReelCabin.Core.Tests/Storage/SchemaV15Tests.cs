@@ -39,7 +39,7 @@ public sealed class SchemaV15Tests : IDisposable
 
         using var connection = new LibraryDatabase(DbPath).Open();
 
-        Assert.Equal(20, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(21, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal([("Crime", (string?)null)], connection.Query<(string, string?)>("SELECT name, poster_path FROM collections"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v14.bak")));
     }

@@ -55,7 +55,7 @@ public sealed class SchemaV16Tests : IDisposable
 
         using var connection = new LibraryDatabase(DbPath).Open();
 
-        Assert.Equal(20, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(21, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(
             [(1, "pending"), (2, "matched"), (3, "matched"), (4, "matched"), (5, "pending")],
             connection.Query<(int, string)>("SELECT id, status FROM files ORDER BY id"));

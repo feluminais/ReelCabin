@@ -67,14 +67,16 @@ public sealed class Connectivity : IDisposable
     /// <summary>Starts watching for network changes and checks the connection once.</summary>
     public void Start()
     {
+        CancellationToken ct;
         lock (_gate)
         {
             if (_disposed || _subscribed) return;
             _subscribed = true;
+            ct = _lifetime.Token;
         }
 
         NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
-        _ = Task.Run(() => CheckAsync(_lifetime.Token));
+        _ = Task.Run(() => CheckAsync(ct));
     }
 
     /// <summary>Called by whoever got no answer from the metadata service. Starts the retry loop when not already offline.</summary>
@@ -135,7 +137,17 @@ public sealed class Connectivity : IDisposable
 
     private void OnNetworkAvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e)
     {
-        if (e.IsAvailable) _ = Task.Run(() => CheckAsync(_lifetime.Token));
+        if (e.IsAvailable)
+        {
+            CancellationToken ct;
+            lock (_gate)
+            {
+                if (_disposed) return;
+                ct = _lifetime.Token;
+            }
+
+            _ = Task.Run(() => CheckAsync(ct));
+        }
         else SetState(false);
     }
 
@@ -159,6 +171,7 @@ public sealed class Connectivity : IDisposable
     {
         bool changed;
         bool startLoop;
+        CancellationToken ct;
         lock (_gate)
         {
             if (_disposed) return;
@@ -166,10 +179,11 @@ public sealed class Connectivity : IDisposable
             _online = online;
             startLoop = !online && !_retrying;
             if (startLoop) _retrying = true;
+            ct = _lifetime.Token;
         }
 
         _hub.SetOnline(online);
-        if (startLoop) _ = Task.Run(() => RetryAsync(_lifetime.Token));
+        if (startLoop) _ = Task.Run(() => RetryAsync(ct));
         if (changed) Changed?.Invoke(online);
     }
 

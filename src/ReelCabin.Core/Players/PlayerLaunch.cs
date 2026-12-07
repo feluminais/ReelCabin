@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace ReelCabin.Core.Players;
 
@@ -47,7 +48,7 @@ internal static class PlayerLaunch
         {
             return process?.ExitCode ?? 0;
         }
-        catch (InvalidOperationException)
+        catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or Win32Exception or COMException)
         {
             return 0;
         }
