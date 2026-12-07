@@ -106,7 +106,8 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
         </Style>
-        <Style Selector="Button.titleAction.current Path.bookmark">
+        <Style Selector="Button.watchlist.current Path.bookmark">
+            <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
             <Setter Property="Fill" Value="{DynamicResource AccentTextBrush}" />
         </Style>
         <Style Selector="Path.castChevron.expanded">
@@ -317,10 +318,14 @@
                                 </StackPanel>
 
                                 <StackPanel Spacing="6" IsVisible="{Binding ShowWatchlist}">
-                                    <Button x:Name="WatchlistButton" Classes="icon titleAction" Classes.current="{Binding IsOnWatchlist}"
-                                            HorizontalAlignment="Left" Command="{Binding ToggleWatchlistCommand}"
-                                            ToolTip.Tip="{Binding WatchlistText}" AutomationProperties.Name="{Binding WatchlistText}">
-                                        <Path Classes="icon bookmark" Data="{StaticResource IconWatchlist}" />
+                                    <Button x:Name="WatchlistButton" Classes="watchlist" Classes.current="{Binding IsOnWatchlist}"
+                                            Height="38" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                            VerticalContentAlignment="Center" Command="{Binding ToggleWatchlistCommand}"
+                                            AutomationProperties.Name="{Binding WatchlistText}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Path Classes="icon bookmark" Data="{StaticResource IconWatchlist}" />
+                                            <TextBlock Text="{Binding WatchlistText}" VerticalAlignment="Center" />
+                                        </StackPanel>
                                     </Button>
                                     <TextBlock Text="{Binding WatchlistNote}" Classes="muted" TextWrapping="Wrap"
                                                IsVisible="{Binding HasWatchlistNote}" />
