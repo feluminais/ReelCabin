@@ -1208,6 +1208,8 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(100, vm.SelectedUiSize!.Percent);
         Assert.True(vm.GrowWithWindow);
         Assert.False(vm.TmdbRatingsFirst);
+        Assert.False(vm.TmdbRatingsOn);
+        Assert.True(vm.ImdbRatingsOn);
         Assert.False(vm.ColoredIconsOn);
         Assert.False(vm.ShowVoteCounts);
         Assert.False(vm.LowSpecOn);
@@ -1215,7 +1217,45 @@ public sealed class SettingsViewModelTests : IDisposable
         var reloaded = store.Load();
         Assert.Equal("keep-tmdb", reloaded.TmdbKey);
         Assert.Equal("keep-omdb", reloaded.OmdbKey);
-        Assert.Equal(new AppSettings { TmdbKey = "keep-tmdb", OmdbKey = "keep-omdb" }, reloaded);
+        Assert.Equal(new AppSettings
+        {
+            TmdbKey = "keep-tmdb",
+            OmdbKey = "keep-omdb",
+            Ratings = new RatingVisibility { Tmdb = false, Imdb = true },
+        }, reloaded);
+    }
+
+    [Theory]
+    [InlineData(null, null, false, false, false)]
+    [InlineData("tmdb", null, false, true, false)]
+    [InlineData(null, "omdb", false, false, true)]
+    [InlineData(null, null, true, false, true)]
+    [InlineData("tmdb", "omdb", false, false, true)]
+    [InlineData("tmdb", null, true, false, true)]
+    public void ResetToDefaults_TurnsOnRatingSources_OnlyForConfiguredKeys_PreferringImdb(
+        string? tmdbKey, string? omdbKey, bool imdbData, bool expectedTmdb, bool expectedImdb)
+    {
+        var store = Store;
+        store.Save(new AppSettings
+        {
+            TmdbKey = tmdbKey,
+            OmdbKey = omdbKey,
+            ImdbData = imdbData,
+            ThemeId = Appearance.StarPlatinumId,
+            Ratings = new RatingVisibility { Tmdb = !expectedTmdb, Imdb = !expectedImdb },
+        });
+        var vm = Create(store);
+
+        Assert.True(vm.CanResetToDefaults);
+        vm.ResetToDefaultsCommand.Execute(null);
+
+        Assert.Equal(expectedTmdb, vm.TmdbRatingsOn);
+        Assert.Equal(expectedImdb, vm.ImdbRatingsOn);
+        Assert.False(vm.CanResetToDefaults);
+
+        var saved = store.Load();
+        Assert.Equal(expectedTmdb, saved.Ratings.Tmdb);
+        Assert.Equal(expectedImdb, saved.Ratings.Imdb);
     }
 
     [Fact]

@@ -308,11 +308,19 @@ public sealed partial class SettingsViewModel
         || MovieRatings != Defaults.Ratings.Movies
         || ShowsRatings != Defaults.Ratings.Shows;
 
-    private bool IsRatingsModified() =>
-        TmdbRatingsFirst != (Defaults.RatingSource == RatingSource.Tmdb)
-        || (SelectedGrid?.Value ?? Defaults.GridRatings) != Defaults.GridRatings
-        || TmdbRatingsOn != Defaults.Ratings.Tmdb
-        || ImdbRatingsOn != Defaults.Ratings.Imdb;
+    private bool IsRatingsModified()
+    {
+        if ((SelectedGrid?.Value ?? Defaults.GridRatings) != Defaults.GridRatings)
+            return true;
+
+        if (!ShowRatingSource)
+            return false;
+
+        var (defaultTmdb, defaultImdb) = DefaultRatingSources(_savedKeys.Tmdb, _imdbRatings);
+        return TmdbRatingsFirst != (Defaults.RatingSource == RatingSource.Tmdb)
+            || TmdbRatingsOn != defaultTmdb
+            || ImdbRatingsOn != defaultImdb;
+    }
 
     private bool IsPlaybackModified()
     {

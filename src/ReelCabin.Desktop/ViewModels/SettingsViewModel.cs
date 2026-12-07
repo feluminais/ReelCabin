@@ -986,35 +986,47 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnCheckForUpdatesChanged(bool value) =>
         SaveChoice(s => s with { CheckForUpdates = value }, v => CheckForUpdates = v, value, !value);
 
+    private static (bool Tmdb, bool Imdb) DefaultRatingSources(bool hasTmdb, bool hasImdb) =>
+        hasImdb ? (Tmdb: false, Imdb: true)
+        : hasTmdb ? (Tmdb: true, Imdb: false)
+        : (Tmdb: false, Imdb: false);
+
     [RelayCommand]
     private void ResetToDefaults()
     {
         var defaults = new AppSettings();
-        if (!Update(s => s with
+        RatingVisibility? resetRatings = null;
+        if (!Update(s =>
         {
-            ThemeId = defaults.ThemeId,
-            UiSizePercent = defaults.UiSizePercent,
-            GrowWithWindow = defaults.GrowWithWindow,
-            PosterSize = defaults.PosterSize,
-            PosterSizePercent = defaults.PosterSizePercent,
-            ScrollLongText = defaults.ScrollLongText,
-            ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts,
-            ShowCastEpisodeCount = defaults.ShowCastEpisodeCount,
-            RatingSource = defaults.RatingSource,
-            GridRatings = defaults.GridRatings,
-            Ratings = defaults.Ratings,
-            LowSpec = defaults.LowSpec,
-            CheckForUpdates = defaults.CheckForUpdates,
-            PlaybackTracks = defaults.PlaybackTracks,
-            FollowOtherPlayers = defaults.FollowOtherPlayers,
-            MpcWebPort = defaults.MpcWebPort,
-            VlcWebPort = defaults.VlcWebPort,
-            VlcWebPassword = defaults.VlcWebPassword,
-            DefaultPlayerId = defaults.DefaultPlayerId,
-            CustomPlayerPath = defaults.CustomPlayerPath,
+            var (tmdb, imdb) = DefaultRatingSources(s.HasTmdbKey, s.HasImdbRatings);
+            resetRatings = defaults.Ratings with { Tmdb = tmdb, Imdb = imdb };
+            return s with
+            {
+                ThemeId = defaults.ThemeId,
+                UiSizePercent = defaults.UiSizePercent,
+                GrowWithWindow = defaults.GrowWithWindow,
+                PosterSize = defaults.PosterSize,
+                PosterSizePercent = defaults.PosterSizePercent,
+                ScrollLongText = defaults.ScrollLongText,
+                ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts,
+                ShowCastEpisodeCount = defaults.ShowCastEpisodeCount,
+                RatingSource = defaults.RatingSource,
+                GridRatings = defaults.GridRatings,
+                Ratings = resetRatings,
+                LowSpec = defaults.LowSpec,
+                CheckForUpdates = defaults.CheckForUpdates,
+                PlaybackTracks = defaults.PlaybackTracks,
+                FollowOtherPlayers = defaults.FollowOtherPlayers,
+                MpcWebPort = defaults.MpcWebPort,
+                VlcWebPort = defaults.VlcWebPort,
+                VlcWebPassword = defaults.VlcWebPassword,
+                DefaultPlayerId = defaults.DefaultPlayerId,
+                CustomPlayerPath = defaults.CustomPlayerPath,
+            };
         }))
             return;
 
+        var ratings = resetRatings ?? defaults.Ratings;
         _applying = true;
         try
         {
@@ -1027,16 +1039,16 @@ public sealed partial class SettingsViewModel : PageViewModel
             ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = defaults.ShowCastEpisodeCount;
             TmdbRatingsFirst = defaults.RatingSource == RatingSource.Tmdb;
-            TmdbRatingsOn = defaults.Ratings.Tmdb;
-            ImdbRatingsOn = defaults.Ratings.Imdb;
-            ContinueWatchingRatings = defaults.Ratings.ContinueWatching;
-            RecentlyAddedRatings = defaults.Ratings.RecentlyAdded;
-            MovieRatings = defaults.Ratings.Movies;
-            ShowsRatings = defaults.Ratings.Shows;
-            TmdbIconOn = defaults.Ratings.TmdbIcon;
-            ImdbIconOn = defaults.Ratings.ImdbIcon;
-            ColoredIconsOn = defaults.Ratings.ColoredIcons;
-            ShowVoteCounts = defaults.Ratings.ShowVoteCounts;
+            TmdbRatingsOn = ratings.Tmdb;
+            ImdbRatingsOn = ratings.Imdb;
+            ContinueWatchingRatings = ratings.ContinueWatching;
+            RecentlyAddedRatings = ratings.RecentlyAdded;
+            MovieRatings = ratings.Movies;
+            ShowsRatings = ratings.Shows;
+            TmdbIconOn = ratings.TmdbIcon;
+            ImdbIconOn = ratings.ImdbIcon;
+            ColoredIconsOn = ratings.ColoredIcons;
+            ShowVoteCounts = ratings.ShowVoteCounts;
             SelectedGrid = GridOptions.First(o => o.Value == defaults.GridRatings);
             TrackPreferences.Audio = TrackPreferences.AudioOptions[0];
             TrackPreferences.Subtitles = TrackPreferences.SubtitleOptions[0];
