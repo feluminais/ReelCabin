@@ -1479,7 +1479,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
     // Brushes.Transparent is see-through white, so a brush fade from it to a dark surface flashes light grey on the way.
     [AvaloniaFact]
-    public async Task OutlineRail_FadesInItsFloatingSurfaceWithoutAFlashOfAnotherColour()
+    public async Task OutlineRail_FadesInItsBackdropWithoutAFlashOfAnotherColour()
     {
         var app = Application.Current!;
         var oldVariant = app.RequestedThemeVariant;
@@ -1492,7 +1492,7 @@ public sealed class SettingsViewModelTests : IDisposable
             Ui.Flush();
             window.UpdateLayout();
             var outline = view.FindControl<Border>("OutlineRail")!;
-            Assert.True(window.TryFindResource("MenuSurfaceBrush", window.ActualThemeVariant, out var resource));
+            Assert.True(window.TryFindResource("PageBrush", window.ActualThemeVariant, out var resource));
             var surface = Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(resource).Color;
             var painted = new List<Avalonia.Media.Color>();
 
@@ -1517,7 +1517,7 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task OutlineRail_AlignsRight_ScalesWithFontSize_AndPaintsFloatingSurfaceWhenOverlapping()
+    public async Task OutlineRail_AlignsRight_ScalesWithFontSize_AndCoversContentWithoutAFrame()
     {
         var store = Store;
         var vm = Create(store);
@@ -1533,7 +1533,6 @@ public sealed class SettingsViewModelTests : IDisposable
             var defaultLabelWidth = Assert.IsType<double>(outline.Resources["OutlineLabelWidth"]);
 
             // Wide window: collapsed rail sits on the right without overlapping settings content.
-            Assert.DoesNotContain("floating", outline.Classes);
             Capture(window, "outline-wide-collapsed");
 
             // Expanding keeps the indicator line on the right of each label and clear of the 720px settings column.
@@ -1556,14 +1555,15 @@ public sealed class SettingsViewModelTests : IDisposable
             Assert.True(outlineLeft >= sectionsRight, $"Expected expanded rail ({outlineLeft}) to clear settings column ({sectionsRight}).");
             Capture(window, "outline-wide-expanded");
 
-            // Narrower window where the expanded rail would overlap settings controls: paint a solid floating surface.
+            // Narrower window where the expanded rail overlaps settings controls: a plain backdrop, no panel around it.
             window.Width = 780;
             Ui.Flush();
             window.UpdateLayout();
-            Assert.Contains("floating", outline.Classes);
-            var floatingSurface = outline.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("outlineSurface"));
-            await Ui.WaitForFramesUntil(() => floatingSurface.Opacity >= 1);
-            Capture(window, "outline-narrow-floating");
+            var backdrop = outline.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("outlineSurface"));
+            await Ui.WaitForFramesUntil(() => backdrop.Opacity >= 1);
+            Assert.All(new[] { outline, backdrop }, b => Assert.Equal(default, b.BorderThickness));
+            Assert.Equal(default, outline.Padding);
+            Capture(window, "outline-narrow-expanded");
 
             // Larger UI scale grows the label width so section names stay unclipped.
             var resources = Application.Current!.Resources;

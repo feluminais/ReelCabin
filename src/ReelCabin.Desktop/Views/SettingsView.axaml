@@ -51,13 +51,10 @@
         <Style Selector="Border.outlineHost">
             <Setter Property="Background" Value="Transparent" />
         </Style>
-        <!-- The surface keeps its colours and fades by opacity: a brush fade from Transparent (see-through white) flashes. -->
+        <!-- Page colour, so the open rail covers settings controls without looking like a panel. It fades by opacity:
+             a brush fade from Transparent (see-through white) flashes. -->
         <Style Selector="Border.outlineSurface">
-            <Setter Property="Background" Value="{DynamicResource MenuSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="BoxShadow" Value="0 4 16 0 #33000000" />
+            <Setter Property="Background" Value="{DynamicResource PageBrush}" />
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
             <Setter Property="Transitions">
@@ -66,11 +63,8 @@
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Border.outlineHost.expanded.floating Border.outlineSurface">
+        <Style Selector="Border.outlineHost.expanded Border.outlineSurface">
             <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector=":is(TopLevel).stillMotion Border.outlineSurface">
-            <Setter Property="BoxShadow" Value="none" />
         </Style>
         <Style Selector="Button.outlineItem">
             <Setter Property="Background" Value="Transparent" />

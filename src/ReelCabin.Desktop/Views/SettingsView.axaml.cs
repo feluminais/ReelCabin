@@ -155,17 +155,6 @@ public partial class SettingsView : UserControl
         var lineExpandedHeight = Math.Max(14, Math.Round(fontSize * 1.15));
         OutlineRail.Resources["OutlineLabelWidth"] = labelClipWidth;
         OutlineRail.Resources["OutlineLineExpandedHeight"] = lineExpandedHeight;
-
-        // Paint a solid menu surface over settings controls whenever the expanded rail would touch or overlap them.
-        const double railChromeWidth = 28; // 2px line + 12px button padding + 12px host padding + 2px border
-        const double railRightMargin = 16;
-        const double clearGap = 16;
-        var expandedRailWidth = labelClipWidth + railChromeWidth;
-        var contentRight = Bounds.Width > 0
-            ? Math.Min(720, Math.Max(0, Bounds.Width - 44))
-            : 720;
-        var overlapsContent = Bounds.Width > 0 && Bounds.Width - railRightMargin - expandedRailWidth < contentRight + clearGap;
-        OutlineRail.Classes.Set("floating", overlapsContent);
     }
 
     private void ScrollThemes(double delta)
