@@ -50,23 +50,26 @@
         <!-- Inline morphing right-edge scroll rail: silent horizontal lines at rest that morph inline into right-aligned labels on hover. -->
         <Style Selector="Border.outlineHost">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <!-- The surface keeps its colours and fades by opacity: a brush fade from Transparent (see-through white) flashes. -->
+        <Style Selector="Border.outlineSurface">
+            <Setter Property="Background" Value="{DynamicResource MenuSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="6,8,6,8" />
+            <Setter Property="BoxShadow" Value="0 4 16 0 #33000000" />
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
             <Setter Property="Transitions">
                 <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.18" />
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18" />
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Border.outlineHost.expanded.floating">
-            <Setter Property="Background" Value="{DynamicResource MenuSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
-            <Setter Property="BoxShadow" Value="0 4 16 0 #33000000" />
+        <Style Selector="Border.outlineHost.expanded.floating Border.outlineSurface">
+            <Setter Property="Opacity" Value="1" />
         </Style>
-        <Style Selector=":is(TopLevel).stillMotion Border.outlineHost.expanded.floating">
+        <Style Selector=":is(TopLevel).stillMotion Border.outlineSurface">
             <Setter Property="BoxShadow" Value="none" />
         </Style>
         <Style Selector="Button.outlineItem">
@@ -832,28 +835,31 @@
             <!-- Inline morphing right-edge scroll rail: silent lines at rest that become a right-aligned vertical rail + labels on hover. -->
             <Border x:Name="OutlineRail" Classes="outlineHost" HorizontalAlignment="Right" VerticalAlignment="Center"
                     Margin="0,0,16,0">
-                <ItemsControl x:Name="OutlineList" ItemsSource="{Binding VisibleOutlineItems}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="2" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:SettingsOutlineItem">
-                            <Button Classes="outlineItem" Classes.active="{Binding IsActive}"
-                                    Command="{Binding #Root.((vm:SettingsViewModel)DataContext).JumpToSectionCommand}"
-                                    CommandParameter="{Binding}">
-                                <Grid ColumnDefinitions="Auto,Auto" VerticalAlignment="Center">
-                                    <Border Grid.Column="0" Classes="outlineLabelClip" ClipToBounds="True">
-                                        <TextBlock Classes="outlineLabel" Classes.active="{Binding IsActive}"
-                                                   Text="{Binding Title}" VerticalAlignment="Center" />
-                                    </Border>
-                                    <Border Grid.Column="1" Classes="outlineLine" Classes.active="{Binding IsActive}" />
-                                </Grid>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <Panel>
+                    <Border Classes="outlineSurface" />
+                    <ItemsControl x:Name="OutlineList" Margin="7,9" ItemsSource="{Binding VisibleOutlineItems}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SettingsOutlineItem">
+                                <Button Classes="outlineItem" Classes.active="{Binding IsActive}"
+                                        Command="{Binding #Root.((vm:SettingsViewModel)DataContext).JumpToSectionCommand}"
+                                        CommandParameter="{Binding}">
+                                    <Grid ColumnDefinitions="Auto,Auto" VerticalAlignment="Center">
+                                        <Border Grid.Column="0" Classes="outlineLabelClip" ClipToBounds="True">
+                                            <TextBlock Classes="outlineLabel" Classes.active="{Binding IsActive}"
+                                                       Text="{Binding Title}" VerticalAlignment="Center" />
+                                        </Border>
+                                        <Border Grid.Column="1" Classes="outlineLine" Classes.active="{Binding IsActive}" />
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Panel>
             </Border>
         </Panel>
     </DockPanel>

@@ -1477,6 +1477,45 @@ public sealed class SettingsViewModelTests : IDisposable
         }
     }
 
+    // Brushes.Transparent is see-through white, so a brush fade from it to a dark surface flashes light grey on the way.
+    [AvaloniaFact]
+    public async Task OutlineRail_FadesInItsFloatingSurfaceWithoutAFlashOfAnotherColour()
+    {
+        var app = Application.Current!;
+        var oldVariant = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+        var view = new SettingsView { DataContext = Create(Store) };
+        var window = new Window { Width = 780, Height = 760, Content = view };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            window.UpdateLayout();
+            var outline = view.FindControl<Border>("OutlineRail")!;
+            Assert.True(window.TryFindResource("MenuSurfaceBrush", window.ActualThemeVariant, out var resource));
+            var surface = Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(resource).Color;
+            var painted = new List<Avalonia.Media.Color>();
+
+            outline.Classes.Set("expanded", true);
+            await Ui.WaitForFramesUntil(() =>
+            {
+                var shown = outline.GetSelfAndVisualDescendants().OfType<Border>()
+                    .Where(b => b == outline || b.Classes.Contains("outlineSurface"))
+                    .Where(b => b.Background is Avalonia.Media.ISolidColorBrush { Color.A: > 0 })
+                    .ToList();
+                painted.AddRange(shown.Select(b => ((Avalonia.Media.ISolidColorBrush)b.Background!).Color));
+                return shown.Any(b => b.Opacity >= 1 && ((Avalonia.Media.ISolidColorBrush)b.Background!).Color == surface);
+            });
+
+            Assert.All(painted, c => Assert.Equal((surface.R, surface.G, surface.B), (c.R, c.G, c.B)));
+        }
+        finally
+        {
+            window.Close();
+            app.RequestedThemeVariant = oldVariant;
+        }
+    }
+
     [AvaloniaFact]
     public async Task OutlineRail_AlignsRight_ScalesWithFontSize_AndPaintsFloatingSurfaceWhenOverlapping()
     {
@@ -1522,8 +1561,8 @@ public sealed class SettingsViewModelTests : IDisposable
             Ui.Flush();
             window.UpdateLayout();
             Assert.Contains("floating", outline.Classes);
-            await Ui.WaitForFramesUntil(() => !Equals(outline.Background, Avalonia.Media.Brushes.Transparent));
-            Assert.NotEqual(Avalonia.Media.Brushes.Transparent, outline.Background);
+            var floatingSurface = outline.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("outlineSurface"));
+            await Ui.WaitForFramesUntil(() => floatingSurface.Opacity >= 1);
             Capture(window, "outline-narrow-floating");
 
             // Larger UI scale grows the label width so section names stay unclipped.
