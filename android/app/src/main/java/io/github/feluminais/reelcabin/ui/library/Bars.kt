@@ -37,7 +37,10 @@ import io.github.feluminais.reelcabin.ui.downloads.DownloadBadgeTag
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinMark
 
-/** A tab's bar: its name (optionally with the ReelCabin mark), connection [status], and Search where [onSearch] is given. */
+/**
+ * A tab's bar: its name (optionally with the ReelCabin mark), active watch-together [watching] tag, connection
+ * [status], and Search where [onSearch] is given.
+ */
 @OptIn(ExperimentalMaterial3Api::class) // TopAppBar is still marked experimental in Material 3 1.4.
 @Composable
 internal fun TabBar(
@@ -45,6 +48,7 @@ internal fun TabBar(
     modifier: Modifier = Modifier,
     onSearch: (() -> Unit)? = null,
     status: ConnectionStatus? = null,
+    watching: WatchingStatus? = null,
     showMark: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -63,6 +67,7 @@ internal fun TabBar(
             actionIconContentColor = colors.onSurfaceVariant,
         ),
         actions = {
+            watching?.let { WatchingButton(it) }
             status?.let { ConnectionButton(it) }
             if (onSearch != null) {
                 IconButton(onClick = onSearch) {

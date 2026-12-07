@@ -30,6 +30,8 @@ import kotlinx.coroutines.withContext
  * of the app that plays files for Another player, while it is installed. [picking]: the apps to choose that one from.
  * [hasDownloads]: signing out deletes downloads, so the screen asks first.
  */
+public enum class RenameError { Empty, TooLong, Taken, Invalid }
+
 public data class SettingsState(
     val theme: AppTheme = AppTheme.Default,
     val player: PlayerChoice = PlayerChoice.BuiltIn,
@@ -40,6 +42,11 @@ public data class SettingsState(
     val serverName: String = "",
     val address: String = "",
     val accountName: String = "",
+    val pendingAccountName: String? = null,
+    val renaming: Boolean = false,
+    val renameInput: String = "",
+    val renameError: RenameError? = null,
+    val savingName: Boolean = false,
     val signingOut: Boolean = false,
     val hasDownloads: Boolean = false,
 )
@@ -67,6 +74,12 @@ public sealed interface SettingsEvent {
 
     /** The theme choice couldn't be saved. */
     public data object ThemeNotSaved : SettingsEvent
+
+    /** The account name was updated on the server. */
+    public data object NameUpdated : SettingsEvent
+
+    /** The account rename was saved on the phone and will sync once the server is back. */
+    public data object NameQueued : SettingsEvent
 }
 
 /**
@@ -79,6 +92,7 @@ public class SettingsViewModel(
     private val signOut: SignOut,
     downloads: Flow<List<Download>>,
     private val players: InstalledPlayers,
+    private val accountProfile: AccountProfile? = null,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SettingsState())
@@ -89,13 +103,27 @@ public class SettingsViewModel(
 
     init {
         viewModelScope.launch { downloads.collect { rows -> _state.update { it.copy(hasDownloads = rows.isNotEmpty()) } } }
+        accountProfile?.let { profile ->
+            viewModelScope.launch {
+                profile.state.collect { identity ->
+                    _state.update {
+                        it.copy(
+                            serverName = identity.serverName,
+                            address = identity.address,
+                            accountName = identity.accountName,
+                            pendingAccountName = identity.pendingAccountName,
+                        )
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             val theme = (preferences.theme() as? Outcome.Ok)?.value ?: AppTheme.Default
             val player = (preferences.player() as? Outcome.Ok)?.value ?: PlayerChoice.BuiltIn
             val another = (preferences.anotherPlayer() as? Outcome.Ok)?.value
             val gestures = (preferences.gestures() as? Outcome.Ok)?.value ?: Gestures()
             val tracks = (preferences.tracks() as? Outcome.Ok)?.value ?: PlaybackTracks()
-            val saved = (account.saved() as? Outcome.Ok)?.value
+            val saved = if (accountProfile == null) (account.saved() as? Outcome.Ok)?.value else null
             val label = another?.let { name -> installed().firstOrNull { it.packageName == name }?.label }
             _state.update {
                 it.copy(
@@ -104,9 +132,10 @@ public class SettingsViewModel(
                     gestures = gestures,
                     tracks = tracks,
                     anotherPlayer = label,
-                    serverName = saved?.endpoint?.serverName.orEmpty(),
-                    address = saved?.endpoint?.addresses?.firstOrNull().orEmpty(),
-                    accountName = saved?.accountName.orEmpty(),
+                    serverName = saved?.endpoint?.serverName ?: it.serverName,
+                    address = saved?.endpoint?.addresses?.firstOrNull() ?: it.address,
+                    accountName = saved?.accountName ?: it.accountName,
+                    pendingAccountName = saved?.pendingAccountName ?: it.pendingAccountName,
                 )
             }
         }
@@ -207,6 +236,57 @@ public class SettingsViewModel(
         _state.update { it.copy(picking = null) }
     }
 
+    public fun onRenameStart() {
+        if (accountProfile == null || _state.value.signingOut) return
+        val current = _state.value
+        _state.update {
+            it.copy(
+                renaming = true,
+                renameInput = current.pendingAccountName ?: current.accountName,
+                renameError = null,
+            )
+        }
+    }
+
+    public fun onRenameChange(value: String) {
+        _state.update { it.copy(renameInput = value.take(AccountProfile.MAX_NAME_LENGTH), renameError = null) }
+    }
+
+    public fun onRenameDismiss() {
+        if (_state.value.savingName) return
+        _state.update { it.copy(renaming = false, renameError = null) }
+    }
+
+    public fun onRenameSave() {
+        val profile = accountProfile ?: return
+        if (_state.value.savingName) return
+        val trimmed = _state.value.renameInput.trim()
+        if (trimmed.isEmpty()) {
+            _state.update { it.copy(renameError = RenameError.Empty) }
+            return
+        }
+        if (trimmed.length > AccountProfile.MAX_NAME_LENGTH) {
+            _state.update { it.copy(renameError = RenameError.TooLong) }
+            return
+        }
+
+        _state.update { it.copy(savingName = true, renameError = null) }
+        viewModelScope.launch {
+            when (profile.rename(trimmed)) {
+                RenameOutcome.Synced -> {
+                    _state.update { it.copy(savingName = false, renaming = false, renameError = null) }
+                    _events.tryEmit(SettingsEvent.NameUpdated)
+                }
+                RenameOutcome.Queued -> {
+                    _state.update { it.copy(savingName = false, renaming = false, renameError = null) }
+                    _events.tryEmit(SettingsEvent.NameQueued)
+                }
+                RenameOutcome.Taken -> _state.update { it.copy(savingName = false, renameError = RenameError.Taken) }
+                RenameOutcome.Invalid -> _state.update { it.copy(savingName = false, renameError = RenameError.Invalid) }
+            }
+        }
+    }
+
     public fun onSignOut() {
         if (_state.value.signingOut) return
         _state.update { it.copy(signingOut = true) }
@@ -228,9 +308,10 @@ public class SettingsViewModel(
             preferences: Preferences,
             signOut: SignOut,
             downloads: Flow<List<Download>>,
+            accountProfile: AccountProfile? = null,
             players: InstalledPlayers,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SettingsViewModel(account, preferences, signOut, downloads, players) }
+            initializer { SettingsViewModel(account, preferences, signOut, downloads, players, accountProfile) }
         }
     }
 }

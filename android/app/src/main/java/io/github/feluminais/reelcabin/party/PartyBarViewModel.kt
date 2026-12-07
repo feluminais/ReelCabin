@@ -61,8 +61,8 @@ public data class PartyBar(
     val playbackRestricted: Boolean = false,
 )
 
-/** A room on Home that this phone can join: "{hostName} is watching {title}". */
-public data class PartyRoomRow(val id: String, val hostName: String, val title: String)
+/** A joinable watch-together room: "{hostName} is watching {title}". */
+public data class PartyRoomRow(val id: String, val hostName: String, val title: String, val people: Int = 1)
 
 /** The bar's buttons. */
 public interface PartyBarActions {
@@ -84,20 +84,20 @@ public sealed interface PartyBarEvent {
 }
 
 /**
- * The session bar, and the rooms Home offers to join. Starting and joining go through here from every screen. The rooms
- * are refreshed while Home is visible. The last list is kept for an immediate return to Home.
+ * The session bar, and the rooms offered to join in the top bar. Starting and joining go through here from every
+ * screen. The rooms are refreshed while the app is visible. The last list is kept until the next refresh.
  */
 public class PartyBarViewModel(private val session: PartySession, private val service: PartyService) : ViewModel(), PartyBarActions {
     public val bar: StateFlow<PartyBar?> =
         session.state.map { it?.let(::barOf) }.stateIn(viewModelScope, SharingStarted.Eagerly, session.state.value?.let(::barOf))
 
     private val _all = MutableStateFlow<List<PartySummary>>(emptyList())
-    private val homeVisible = MutableStateFlow(false)
+    private val roomsVisible = MutableStateFlow(false)
 
     /** Rooms to join, but not the one this phone is in. */
     public val rooms: StateFlow<List<PartyRoomRow>> =
         combine(_all, session.state) { all, now ->
-            all.filter { it.id != now?.room?.id }.map { PartyRoomRow(it.id, it.hostName, it.title) }
+            all.filter { it.id != now?.room?.id }.map { PartyRoomRow(it.id, it.hostName, it.title, it.people.coerceAtLeast(1)) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _events = MutableSharedFlow<PartyBarEvent>(extraBufferCapacity = 1)
@@ -107,7 +107,7 @@ public class PartyBarViewModel(private val session: PartySession, private val se
 
     init {
         viewModelScope.launch {
-            homeVisible.collectLatest { visible ->
+            roomsVisible.collectLatest { visible ->
                 if (visible) {
                     merge(flowOf(Unit), service.changed).conflate().collect {
                         _all.value = (service.list() as? Outcome.Ok)?.value.orEmpty()
@@ -119,7 +119,7 @@ public class PartyBarViewModel(private val session: PartySession, private val se
     }
 
     public fun showRooms(visible: Boolean) {
-        homeVisible.value = visible
+        roomsVisible.value = visible
     }
 
     /** "Watch together" on a title page: a room on the file, with this phone as host. */

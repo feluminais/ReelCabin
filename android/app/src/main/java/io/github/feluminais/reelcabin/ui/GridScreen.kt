@@ -22,6 +22,7 @@ import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
 import io.github.feluminais.reelcabin.ui.library.PosterCard
 import io.github.feluminais.reelcabin.ui.library.TabBar
+import io.github.feluminais.reelcabin.ui.library.WatchingStatus
 import io.github.feluminais.reelcabin.ui.library.plusSpace
 import io.github.feluminais.reelcabin.ui.library.yearsText
 
@@ -37,12 +38,13 @@ public fun GridScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     status: ConnectionStatus? = null,
+    watching: WatchingStatus? = null,
     downloadBadges: Map<Int, DownloadBadge> = emptyMap(),
 ) {
     Scaffold(
         modifier,
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TabBar(title, onSearch = onSearch, status = status) },
+        topBar = { TabBar(title, onSearch = onSearch, status = status, watching = watching) },
     ) { padding ->
         val page = Modifier
             .padding(padding)

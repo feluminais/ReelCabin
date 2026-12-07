@@ -60,17 +60,23 @@ private fun trackLabel(code: String?): String = when (code) {
     else -> Locale.forLanguageTag(code).getDisplayLanguage(LocalLocale.current.platformLocale)
 }
 
+private val TopLanguageCodes = listOf("en", "uk", "es", "fr", "de", "ja", "ko", "zh", "it", "pt", "pl")
+
 @Composable
 private fun TrackOptions(title: Int, selected: String?, subtitles: Boolean, dismiss: () -> Unit, choose: (String?) -> Unit) {
     val locale = LocalLocale.current.platformLocale
     val options = remember(locale, subtitles) {
         val collator = Collator.getInstance(locale)
-        val languages = Locale.getISOLanguages().distinct()
-            .sortedWith(compareBy(collator) { Locale.forLanguageTag(it).getDisplayLanguage(locale) })
+        val available = Locale.getISOLanguages().distinct()
+            .filterNot { it.equals("ru", ignoreCase = true) }
+            .toMutableSet()
+        val top = TopLanguageCodes.filter { available.remove(it) }
+        val rest = available.sortedWith(compareBy(collator) { Locale.forLanguageTag(it).getDisplayLanguage(locale) })
         buildList {
             add(null)
             if (subtitles) addAll(listOf(PlaybackTracks.OFF, PlaybackTracks.ON))
-            addAll(languages)
+            addAll(top)
+            addAll(rest)
         }
     }
     AlertDialog(

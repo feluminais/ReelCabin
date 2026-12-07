@@ -13,7 +13,12 @@ public data class Owner(val account: String, val fingerprint: String) {
 }
 
 /** The server a download comes from, and who asks for it. */
-public class DownloadSource(public val api: Api, public val owner: Owner)
+public class DownloadSource(public val api: Api, private val ownerProvider: () -> Owner) {
+    public constructor(api: Api, owner: Owner) : this(api, { owner })
+
+    public val owner: Owner
+        get() = ownerProvider()
+}
 
 /**
  * A downloaded video that may play, with the subtitle files kept beside it. [positionS], [durationS] and [watched] are

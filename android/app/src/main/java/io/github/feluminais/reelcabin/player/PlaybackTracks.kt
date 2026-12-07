@@ -20,6 +20,8 @@ public data class PlaybackTracks(val audioLanguage: String? = null, val subtitle
         public const val OFF: String = "off"
 
         private fun languageCode(code: String?): String? =
-            code?.lowercase(Locale.ROOT)?.takeIf { it.length in 2..3 && it.all { char -> char in 'a'..'z' } }
+            code?.lowercase(Locale.ROOT)?.takeIf {
+                it.length in 2..3 && it.all { char -> char in 'a'..'z' } && it != "ru" && it != "rus"
+            }
     }
 }

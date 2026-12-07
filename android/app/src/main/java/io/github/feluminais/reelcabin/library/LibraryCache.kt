@@ -25,7 +25,7 @@ import java.util.Locale
  * When [dir] is null, answers live only in memory (used in tests that don't need disk storage).
  */
 public class LibraryCache(
-    private val dir: File? = null,
+    private var dir: File? = null,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val gate = Any()
@@ -128,6 +128,28 @@ public class LibraryCache(
                 deleteFile(titleFile(id))
             }
             _detailsRevision.value++
+        }
+    }
+
+    /** Moves the on-disk cache folder when the signed-in account is renamed. */
+    public suspend fun moveTo(newDir: File) {
+        withContext(io) {
+            synchronized(gate) {
+                val oldDir = dir
+                if (oldDir == null || oldDir.absoluteFile == newDir.absoluteFile) return@synchronized
+                dir = newDir
+                if (!oldDir.exists()) return@synchronized
+                try {
+                    newDir.parentFile?.mkdirs()
+                    if (newDir.exists()) newDir.deleteRecursively()
+                    if (!oldDir.renameTo(newDir)) {
+                        oldDir.copyRecursively(newDir, overwrite = true)
+                        oldDir.deleteRecursively()
+                    }
+                } catch (e: IOException) {
+                    Log.w(TAG, "Cached library folder couldn't be moved: ${Log.kinds(e)}")
+                }
+            }
         }
     }
 

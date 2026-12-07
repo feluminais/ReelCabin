@@ -57,7 +57,7 @@ public data class PendingProgress(
  */
 public class ProgressOutbox(
     private val api: Api,
-    private val file: File,
+    private var file: File,
     private val places: KeptPlaces = KeptPlaces.None,
     private val clock: () -> Instant,
 ) {
@@ -104,6 +104,22 @@ public class ProgressOutbox(
             synchronized(gate) { readFile() }
             return _pending
         }
+
+    /** Moves queued progress to a new account outbox file without dropping pending entries. */
+    public fun moveTo(newFile: File) {
+        synchronized(gate) {
+            if (file.absoluteFile == newFile.absoluteFile) return
+            readFile()
+            val oldFile = file
+            file = newFile
+            if (entries.isNotEmpty() || oldFile.exists()) write()
+            try {
+                if (oldFile.exists()) oldFile.delete()
+            } catch (_: SecurityException) {
+                // Left behind harmlessly; file now points to newFile.
+            }
+        }
+    }
 
     /** What hasn't reached the server for this file, or null. A replay can start before the send. */
     public fun waiting(fileId: Int): PendingProgress? = synchronized(gate) {

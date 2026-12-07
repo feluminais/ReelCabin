@@ -244,6 +244,18 @@
     <!-- Watch together -->
     <string name="party_watch_together">Watch together</string>
     <string name="party_watching">%1$s is watching %2$s</string>
+    <plurals name="party_watching_tag">
+        <item quantity="one">%1$d watching</item>
+        <item quantity="other">%1$d watching</item>
+    </plurals>
+    <plurals name="party_watching_tag_desc">
+        <item quantity="one">Watch together: %1$d watching</item>
+        <item quantity="other">Watch together: %1$d watching</item>
+    </plurals>
+    <plurals name="party_in_room">
+        <item quantity="one">%1$d in room</item>
+        <item quantity="other">%1$d in room</item>
+    </plurals>
     <string name="party_join">Join</string>
     <string name="party_start">Start</string>
     <string name="party_continue">Continue</string>
@@ -311,6 +323,21 @@
     <string name="settings_server_address">Address</string>
     <string name="settings_account">Account</string>
     <string name="settings_signed_in_as">Signed in as</string>
+    <string name="settings_change_name">Change name</string>
+    <string name="settings_rename_title">Change name</string>
+    <string name="settings_rename_label">Name</string>
+    <string name="settings_rename_save">Save</string>
+    <string name="settings_rename_saving">Saving…</string>
+    <string name="settings_rename_pending">Pending change to %1$s (syncs when the server is back)</string>
+    <string name="settings_rename_updated">Name updated</string>
+    <string name="settings_rename_queued">Saved. Your name will update when the server is back.</string>
+    <string name="settings_rename_empty">Enter a name.</string>
+    <plurals name="settings_rename_too_long">
+        <item quantity="one">Use up to %1$d character.</item>
+        <item quantity="other">Use up to %1$d characters.</item>
+    </plurals>
+    <string name="settings_rename_taken">That name is already taken.</string>
+    <string name="settings_rename_invalid">That name can\'t be used.</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_sign_out_question">Sign out of %1$s?</string>
     <string name="settings_sign_out_downloads_question">Delete downloads and sign out?</string>

@@ -6,6 +6,7 @@ import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.downloads.StoredDownloads
 import io.github.feluminais.reelcabin.net.Api
 import io.github.feluminais.reelcabin.net.ConnectionMonitor
+import io.github.feluminais.reelcabin.net.ConnectionState
 import io.github.feluminais.reelcabin.net.apiCall
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 /** How far signing out on this phone has got. [SignedOut] is the end of the session: Connect comes next. */
 public enum class SignOutProgress { SignedIn, SigningOut, SignedOut }
@@ -36,6 +39,7 @@ public class SignOut(
     private val account: Account,
     private val downloads: StoredDownloads,
     private val scope: CoroutineScope,
+    private val beforeSignOut: (suspend () -> Unit)? = null,
     private val onSignedOut: (suspend () -> Unit)? = null,
 ) {
     private val gate = Mutex()
@@ -52,6 +56,9 @@ public class SignOut(
         try {
             // Signed out already, or behind another certificate or version: nothing it says can reach this session.
             if (!monitor.state.value.isFinal) {
+                if (monitor.state.value != ConnectionState.Unreachable && beforeSignOut != null) {
+                    withTimeoutOrNull(BEFORE_SIGN_OUT_LIMIT) { beforeSignOut.invoke() }
+                }
                 val told = apiCall { api.send<Unit>("POST", SIGN_OUT) }
                 if (told is Outcome.Err) Log.w(TAG, "The server wasn't told: ${told.error.javaClass.simpleName}")
             }
@@ -71,5 +78,6 @@ public class SignOut(
     private companion object {
         const val TAG = "SignOut"
         const val SIGN_OUT = "sign-out"
+        val BEFORE_SIGN_OUT_LIMIT = 3.seconds
     }
 }

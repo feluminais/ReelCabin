@@ -94,12 +94,14 @@ import io.github.feluminais.reelcabin.library.SettingsViewModel
 import io.github.feluminais.reelcabin.library.TitleEvent
 import io.github.feluminais.reelcabin.library.TitleViewModel
 import io.github.feluminais.reelcabin.party.PartyBarViewModel
+import io.github.feluminais.reelcabin.party.PartyRoomRow
 import io.github.feluminais.reelcabin.player.MpvPlayer
 import io.github.feluminais.reelcabin.player.PlaybackTracks
 import io.github.feluminais.reelcabin.player.PlayerViewModel
 import io.github.feluminais.reelcabin.ui.downloads.problemText
 import io.github.feluminais.reelcabin.ui.library.ConnectionStatus
 import io.github.feluminais.reelcabin.ui.library.PageLoading
+import io.github.feluminais.reelcabin.ui.library.WatchingStatus
 import io.github.feluminais.reelcabin.ui.party.PartyBarView
 import io.github.feluminais.reelcabin.ui.party.PartyEvents
 import io.github.feluminais.reelcabin.ui.party.PartyInBackground
@@ -108,6 +110,7 @@ import io.github.feluminais.reelcabin.ui.player.PartyOverlay
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -263,6 +266,7 @@ private fun Pages(
     )
     val party: PartyBarViewModel = viewModel(factory = PartyBarViewModel.factory(session.party, session.parties))
     val bar by party.bar.collectAsStateWithLifecycle()
+    val watching = rememberWatching(party.rooms, party::showRooms, party::onJoin)
     val snackbars = remember { SnackbarHostState() }
     DownloadEvents(downloads, snackbars)
     PartyEvents(party, snackbars)
@@ -295,7 +299,7 @@ private fun Pages(
                 .consumeWindowInsets(padding),
         ) {
             val shared = Shared(external, downloads, party)
-            tabs(navController, session, players, shared, shareLog, current)
+            tabs(navController, session, players, shared, shareLog, current, watching)
             searchPage(navController, session, downloads)
             composable<TitleRoute> { backStackEntry ->
                 TitlePage(
@@ -428,6 +432,21 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
     )
 }
 
+/** Tracks active watch-together rooms while the library pages are visible. */
+@Composable
+private fun rememberWatching(
+    roomsFlow: StateFlow<List<PartyRoomRow>>,
+    onShowRooms: (Boolean) -> Unit,
+    onJoin: (String) -> Unit,
+): State<WatchingStatus> {
+    val rooms by roomsFlow.collectAsStateWithLifecycle()
+    LifecycleStartEffect(roomsFlow) {
+        onShowRooms(true)
+        onStopOrDispose { onShowRooms(false) }
+    }
+    return rememberUpdatedState(WatchingStatus(rooms, onJoin))
+}
+
 /** The view models the pages share, in the session's store. */
 private class Shared(val external: ExternalPlaybackViewModel, val downloads: DownloadsViewModel, val party: PartyBarViewModel)
 
@@ -459,6 +478,7 @@ private fun NavGraphBuilder.tabs(
     shared: Shared,
     shareLog: () -> Intent?,
     status: State<ConnectionStatus>,
+    watching: State<WatchingStatus>,
 ) {
     val open: (Int) -> Unit = { navController.navigate(TitleRoute(it)) }
     val search: () -> Unit = { navController.navigate(SearchRoute) }
@@ -468,20 +488,14 @@ private fun NavGraphBuilder.tabs(
         val badges by shared.downloads.badges.collectAsStateWithLifecycle()
         // Back from the player or another tab: Continue watching reads where the film stopped.
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { home.onShown() }
-        val rooms by shared.party.rooms.collectAsStateWithLifecycle()
-        LifecycleStartEffect(shared.party) {
-            shared.party.showRooms(true)
-            onStopOrDispose { shared.party.showRooms(false) }
-        }
         HomeScreen(
             state,
             session.images,
             onOpen = open,
             onSearch = search,
             onRetry = home::onRetry,
-            rooms = rooms,
-            onJoin = shared.party::onJoin,
             status = status.value,
+            watching = watching.value,
             downloadBadges = badges,
         )
     }
@@ -498,6 +512,7 @@ private fun NavGraphBuilder.tabs(
             onSearch = search,
             onRetry = movies::onRetry,
             status = status.value,
+            watching = watching.value,
             downloadBadges = badges,
         )
     }
@@ -514,6 +529,7 @@ private fun NavGraphBuilder.tabs(
             onSearch = search,
             onRetry = shows::onRetry,
             status = status.value,
+            watching = watching.value,
             downloadBadges = badges,
         )
     }
@@ -526,17 +542,31 @@ private fun NavGraphBuilder.tabs(
             onRetry = shared.downloads::onRetry,
             onRemove = shared.downloads::onRemove,
             status = status.value,
+            watching = watching.value,
             onOpen = open,
         )
     }
-    composable<SettingsRoute> { SettingsPage(session, players, shareLog, status.value) }
+    composable<SettingsRoute> { SettingsPage(session, players, shareLog, status.value, watching.value) }
 }
 
 /** Settings, with the events it shows as snackbars, and Share log started off the main thread. */
 @Composable
-private fun SettingsPage(session: LibrarySession, players: ExternalPlayers, shareLog: () -> Intent?, status: ConnectionStatus) {
+private fun SettingsPage(
+    session: LibrarySession,
+    players: ExternalPlayers,
+    shareLog: () -> Intent?,
+    status: ConnectionStatus,
+    watching: WatchingStatus,
+) {
     val settings: SettingsViewModel = viewModel(
-        factory = SettingsViewModel.factory(session.account, session.preferences, session.signOut, session.downloads.all, players),
+        factory = SettingsViewModel.factory(
+            session.account,
+            session.preferences,
+            session.signOut,
+            session.downloads.all,
+            session.accountProfile,
+            players,
+        ),
     )
     val state by settings.state.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
@@ -544,6 +574,8 @@ private fun SettingsPage(session: LibrarySession, players: ExternalPlayers, shar
     val notSaved = stringResource(R.string.settings_player_not_saved)
     val gestureNotSaved = stringResource(R.string.settings_playback_not_saved)
     val themeNotSaved = stringResource(R.string.settings_theme_not_saved)
+    val nameUpdated = stringResource(R.string.settings_rename_updated)
+    val nameQueued = stringResource(R.string.settings_rename_queued)
     val logNotShared = stringResource(R.string.settings_log_not_shared)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -554,6 +586,8 @@ private fun SettingsPage(session: LibrarySession, players: ExternalPlayers, shar
                 SettingsEvent.NotSaved -> snackbars.showSnackbar(notSaved)
                 SettingsEvent.GestureNotSaved -> snackbars.showSnackbar(gestureNotSaved)
                 SettingsEvent.ThemeNotSaved -> snackbars.showSnackbar(themeNotSaved)
+                SettingsEvent.NameUpdated -> snackbars.showSnackbar(nameUpdated)
+                SettingsEvent.NameQueued -> snackbars.showSnackbar(nameQueued)
             }
         }
     }
@@ -565,6 +599,10 @@ private fun SettingsPage(session: LibrarySession, players: ExternalPlayers, shar
         onPickerDismiss = settings::onPickerDismissed,
         onSignOut = settings::onSignOut,
         onThemeChange = settings::onThemeChosen,
+        onRenameStart = settings::onRenameStart,
+        onRenameChange = settings::onRenameChange,
+        onRenameSave = settings::onRenameSave,
+        onRenameDismiss = settings::onRenameDismiss,
         playback = PlaybackSettingsActions(
             onSkipChange = settings::onSkipChosen,
             onAudioLanguageChange = settings::onAudioLanguageChosen,
@@ -582,6 +620,7 @@ private fun SettingsPage(session: LibrarySession, players: ExternalPlayers, shar
             }
         },
         status = status,
+        watching = watching,
     )
 }
 

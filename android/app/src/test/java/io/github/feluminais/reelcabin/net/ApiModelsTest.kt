@@ -57,6 +57,7 @@ class ApiModelsTest {
         Record("Progress", Progress.serializer()),
         Record("ProgressEntry", ProgressEntry.serializer()),
         Record("RedeemRequest", RedeemRequest.serializer()),
+        Record("RenameAccountRequest", RenameAccountRequest.serializer()),
         Record("SearchCandidate", SearchCandidate.serializer()),
         Record("SearchResults", SearchResults.serializer()),
         Record("SeasonDetails", SeasonDetails.serializer()),
@@ -96,7 +97,6 @@ class ApiModelsTest {
             "PartyMemberStats",
             "PartyModeration",
             "PartyModerationRequest",
-            "RenameAccountRequest",
         )
         val files = Fixtures.file("api").listFiles { file -> file.extension == "json" }.orEmpty()
             .associateBy { it.nameWithoutExtension }

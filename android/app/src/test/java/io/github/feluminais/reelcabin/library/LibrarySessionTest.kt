@@ -10,10 +10,12 @@ import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.downloads.DownloadState
 import io.github.feluminais.reelcabin.downloads.DownloadsRepository
 import io.github.feluminais.reelcabin.downloads.FakeDownloadDb
+import io.github.feluminais.reelcabin.downloads.Owner
 import io.github.feluminais.reelcabin.downloads.bytes
 import io.github.feluminais.reelcabin.downloads.download
 import io.github.feluminais.reelcabin.net.ConnectionState
 import io.github.feluminais.reelcabin.net.FakeFinder
+import io.github.feluminais.reelcabin.net.MeReply
 import io.github.feluminais.reelcabin.net.Routes
 import io.github.feluminais.reelcabin.net.ServerEndpoint
 import io.github.feluminais.reelcabin.net.TestCertificate
@@ -173,6 +175,40 @@ class LibrarySessionTest {
         assertEquals(tried + 1, routes.count(PROGRESS))
         assertNull(again.progress.waiting(FILE_ID))
         again.close()
+    }
+
+    @Test
+    fun AccountChangedEvent_SyncsRenameAndMigratesDownloads() = runTest(main) {
+        val account = Account(connections, tokens, main)
+        val endpoint = ServerEndpoint("Owner's library", listOf(server.address), TestCertificate.fingerprint)
+        account.save(Joined(endpoint, TestLibrary.TOKEN, "Owner"), "CPH2653")
+        val saved = checkNotNull((account.saved() as Outcome.Ok).value)
+        val dir = folder.newFolder("downloads")
+        val db = FakeDownloadDb(
+            download(state = DownloadState.Done, owner = Owner("Owner", TestCertificate.fingerprint), localName = "7.mkv"),
+        )
+        val downloads = repository(db, dir)
+        var serverName = "Owner"
+        routes.on("ping") { ping() }
+            .on("me") { json(MeReply(serverName, serverName)) }
+            .on("events") {
+                serverName = "Andriko"
+                openEvents("event: account-changed\ndata: \n\n")
+            }
+
+        val session = session(saved, account, downloads)
+        val settings: SettingsViewModel = ViewModelProvider(
+            session,
+            SettingsViewModel.factory(account, preferences, session.signOut, session.downloads.all, session.accountProfile) { emptyList() },
+        )[SettingsViewModel::class.java]
+
+        eventually { session.accountProfile.state.value.accountName == "Andriko" }
+        eventually { settings.state.value.accountName == "Andriko" }
+
+        assertEquals("Andriko", connections.read()!!.accountName)
+        assertEquals("Andriko", db.now.single().account)
+        assertEquals(Owner("Andriko", TestCertificate.fingerprint), session.downloadSource.owner)
+        session.close()
     }
 
     private suspend fun TestScope.signIn(account: Account, endpoint: ServerEndpoint, name: String): LibrarySession {

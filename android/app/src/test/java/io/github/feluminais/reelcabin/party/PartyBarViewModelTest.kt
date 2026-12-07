@@ -188,7 +188,7 @@ class PartyBarViewModelTest {
         world.viewModel.onJoin(FakeParties.ROOM_ID)
         runCurrent()
 
-        assertEquals(listOf(PartyRoomRow("r2", "Sam", "Dune")), world.viewModel.rooms.value)
+        assertEquals(listOf(PartyRoomRow("r2", "Sam", "Dune", 2)), world.viewModel.rooms.value)
     }
 
     @Test

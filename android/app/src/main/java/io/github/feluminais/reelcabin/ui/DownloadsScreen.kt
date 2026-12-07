@@ -42,6 +42,7 @@ import io.github.feluminais.reelcabin.ui.downloads.downloadText
 import io.github.feluminais.reelcabin.ui.library.ConnectionStatus
 import io.github.feluminais.reelcabin.ui.library.PageMessage
 import io.github.feluminais.reelcabin.ui.library.TabBar
+import io.github.feluminais.reelcabin.ui.library.WatchingStatus
 import io.github.feluminais.reelcabin.ui.library.yearsText
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 
@@ -58,12 +59,13 @@ public fun DownloadsScreen(
     onRemove: (fileId: Int) -> Unit,
     modifier: Modifier = Modifier,
     status: ConnectionStatus? = null,
+    watching: WatchingStatus? = null,
     onOpen: ((titleId: Int) -> Unit)? = null,
 ) {
     Scaffold(
         modifier,
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TabBar(stringResource(R.string.tab_downloads), status = status) },
+        topBar = { TabBar(stringResource(R.string.tab_downloads), status = status, watching = watching) },
     ) { padding ->
         if (state.titles.isEmpty()) {
             PageMessage(

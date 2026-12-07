@@ -275,6 +275,11 @@ public class ChangePasswordRequest(
     public val next: String? = null,
 )
 
+@Serializable
+public data class RenameAccountRequest(
+    public val name: String,
+)
+
 /** [token] is the device's from here on; [name] is the account's, as the owner set it. */
 @Serializable
 public class SessionReply(

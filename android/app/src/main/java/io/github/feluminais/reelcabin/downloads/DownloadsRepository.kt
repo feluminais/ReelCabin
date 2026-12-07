@@ -210,6 +210,12 @@ public class DownloadsRepository(
         }
     }
 
+    /** Keeps existing downloads belonging to this account when the account is renamed on the server. */
+    public suspend fun renameOwner(from: Owner, to: Owner) {
+        if (from.same(to)) return
+        change { row -> if (from.owns(row)) row.copy(account = to.account) else row }
+    }
+
     // The account's own setting, asked before anything else.
     private suspend fun refusal(source: DownloadSource): DownloadProblem? =
         when (val outcome = apiCall { source.api.get<MeReply>("me") }) {

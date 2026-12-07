@@ -12,6 +12,10 @@ import io.github.feluminais.reelcabin.downloads.FakeDownloadDb
 import io.github.feluminais.reelcabin.downloads.bytes
 import io.github.feluminais.reelcabin.downloads.download
 import io.github.feluminais.reelcabin.external.ExternalPlayer
+import io.github.feluminais.reelcabin.net.ApiErrorBody
+import io.github.feluminais.reelcabin.net.ApiErrorCode
+import io.github.feluminais.reelcabin.net.ApiJson
+import io.github.feluminais.reelcabin.net.MeReply
 import io.github.feluminais.reelcabin.net.ServerEndpoint
 import io.github.feluminais.reelcabin.net.TestCertificate
 import io.github.feluminais.reelcabin.player.PlaybackTracks
@@ -210,6 +214,49 @@ class SettingsViewModelTest {
         assertNull(connections.read())
     }
 
+    @Test
+    fun AccountName_UpdatesLiveFromSync_AndCanRenameFromSettings() = runTest(main) {
+        val test = joined()
+        val account = Account(connections, tokens, main)
+        val profile = AccountProfile(connections.read()!!, test.api, test.monitor, account)
+        val vm = settings(test, accountProfile = profile)
+        val events = mutableListOf<SettingsEvent>()
+        backgroundScope.launch { vm.events.collect { events += it } }
+
+        // Server-side rename reaches Settings live through sync.
+        test.routes.on("me") { json(MeReply("OwnerRenamed", "OwnerRenamed")) }
+        profile.sync()
+        eventually { vm.state.value.accountName == "OwnerRenamed" }
+        assertEquals("OwnerRenamed", vm.state.value.accountName)
+
+        // Rename refused when taken keeps the dialog open with an error, then accepted updates the name.
+        var taken = true
+        test.routes.on("me/name") {
+            if (taken) {
+                MockResponse().setResponseCode(409).setBody(ApiJson.encodeToString(ApiErrorBody(ApiErrorCode.NameTaken)))
+            } else {
+                json(MeReply("Andriko", "Andriko"))
+            }
+        }
+        vm.onRenameStart()
+        assertTrue(vm.state.value.renaming)
+        assertEquals("OwnerRenamed", vm.state.value.renameInput)
+        vm.onRenameChange("TakenName")
+        vm.onRenameSave()
+        eventually { !vm.state.value.savingName }
+        assertTrue(vm.state.value.renaming)
+        assertEquals(RenameError.Taken, vm.state.value.renameError)
+
+        taken = false
+        vm.onRenameChange("Andriko")
+        vm.onRenameSave()
+        eventually { !vm.state.value.savingName }
+        assertFalse(vm.state.value.renaming)
+        eventually { vm.state.value.accountName == "Andriko" }
+        assertEquals("Andriko", vm.state.value.accountName)
+        assertEquals(listOf<SettingsEvent>(SettingsEvent.NameUpdated), events)
+    }
+
     private suspend fun TestScope.joined(): TestLibrary {
         val endpoint = ServerEndpoint("Anna's PC", listOf("192.168.1.20:47880"), TestCertificate.fingerprint)
         Account(connections, tokens, main).save(Joined(endpoint, TestLibrary.TOKEN, "Anna"), "Pixel 9")
@@ -220,9 +267,16 @@ class SettingsViewModelTest {
         test: TestLibrary,
         signOut: SignOut = signOut(test),
         downloads: DownloadsRepository = noDownloads(),
-    ): SettingsViewModel =
-        SettingsViewModel(Account(connections, tokens, main), preferences, signOut, downloads.all, { listOf(VLC, MPV) }, io = main)
-            .also { viewModels.add(it) }
+        accountProfile: AccountProfile? = null,
+    ): SettingsViewModel = SettingsViewModel(
+        account = Account(connections, tokens, main),
+        preferences = preferences,
+        signOut = signOut,
+        downloads = downloads.all,
+        players = { listOf(VLC, MPV) },
+        accountProfile = accountProfile,
+        io = main,
+    ).also { viewModels.add(it) }
 
     private fun TestScope.signOut(test: TestLibrary, downloads: DownloadsRepository = noDownloads()): SignOut =
         SignOut(test.api, test.monitor, Account(connections, tokens, main), downloads, backgroundScope)

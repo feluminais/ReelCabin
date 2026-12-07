@@ -20,6 +20,7 @@ public data class SavedConnection(
     public val endpoint: ServerEndpoint,
     public val accountName: String,
     public val deviceName: String,
+    public val pendingAccountName: String? = null,
 )
 
 /**
@@ -64,6 +65,22 @@ public class ConnectionStore(private val file: File) {
 
             val addresses = (listOf(address) + endpoint.addresses.filterNot { it.equals(address, ignoreCase = true) }).take(MOST)
             val connection = saved.copy(endpoint = endpoint.copy(addresses = addresses))
+            file.writeAtomically(ApiJson.encodeToString(connection).encodeToByteArray())
+        }
+    }
+
+    /**
+     * Updates the saved account name and optional queued rename when [fingerprint] matches the saved server.
+     *
+     * @throws IOException it couldn't be saved.
+     */
+    public fun updateName(fingerprint: String, accountName: String, pendingAccountName: String?) {
+        synchronized(gate) {
+            val saved = load() ?: return
+            if (!saved.endpoint.fingerprint.equals(fingerprint, ignoreCase = true)) return
+            if (saved.accountName == accountName && saved.pendingAccountName == pendingAccountName) return
+
+            val connection = saved.copy(accountName = accountName, pendingAccountName = pendingAccountName)
             file.writeAtomically(ApiJson.encodeToString(connection).encodeToByteArray())
         }
     }
@@ -121,6 +138,11 @@ public class Account(
     /** For a [io.github.feluminais.reelcabin.net.ServerLocator]: an address that answered with the pinned certificate. */
     public fun remember(fingerprint: String, address: String) {
         connections.remember(fingerprint, address)
+    }
+
+    /** Persists a confirmed or offline-queued account rename for the saved server. */
+    public suspend fun updateName(fingerprint: String, accountName: String, pendingAccountName: String?): Outcome<Unit> = ioCall {
+        withContext(io) { connections.updateName(fingerprint, accountName, pendingAccountName) }
     }
 
     /** For [io.github.feluminais.reelcabin.net.Api], which asks per request. */

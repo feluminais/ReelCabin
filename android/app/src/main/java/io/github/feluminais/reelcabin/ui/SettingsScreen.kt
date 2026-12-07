@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -49,13 +51,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.external.ExternalPlayer
+import io.github.feluminais.reelcabin.library.AccountProfile
 import io.github.feluminais.reelcabin.library.AppTheme
 import io.github.feluminais.reelcabin.library.Gestures
 import io.github.feluminais.reelcabin.library.PlaybackSettingsActions
 import io.github.feluminais.reelcabin.library.PlayerChoice
+import io.github.feluminais.reelcabin.library.RenameError
 import io.github.feluminais.reelcabin.library.SettingsState
 import io.github.feluminais.reelcabin.ui.library.ConnectionStatus
 import io.github.feluminais.reelcabin.ui.library.TabBar
+import io.github.feluminais.reelcabin.ui.library.WatchingStatus
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinModeChip
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
@@ -63,6 +68,7 @@ import io.github.feluminais.reelcabin.ui.theme.ReelCabinSecondaryButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinSwitch
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
 import io.github.feluminais.reelcabin.ui.theme.ThemeTile
+import io.github.feluminais.reelcabin.ui.theme.reelCabinFieldColors
 import java.text.DecimalFormat
 
 /**
@@ -78,9 +84,14 @@ public fun SettingsScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     onThemeChange: (AppTheme) -> Unit = {},
+    onRenameStart: () -> Unit = {},
+    onRenameChange: (String) -> Unit = {},
+    onRenameSave: () -> Unit = {},
+    onRenameDismiss: () -> Unit = {},
     playback: PlaybackSettingsActions = PlaybackSettingsActions(),
     onShareLog: () -> Unit = {},
     status: ConnectionStatus? = null,
+    watching: WatchingStatus? = null,
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     var pickingTheme by rememberSaveable { mutableStateOf(false) }
@@ -88,7 +99,7 @@ public fun SettingsScreen(
     Scaffold(
         modifier,
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TabBar(stringResource(R.string.tab_settings), status = status) },
+        topBar = { TabBar(stringResource(R.string.tab_settings), status = status, watching = watching) },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         Column(
@@ -110,7 +121,7 @@ public fun SettingsScreen(
             }
             PlaybackSection(state.gestures, playback)
             SectionRule()
-            AccountSection(state, onSignOutClick = { confirming = true })
+            AccountSection(state, onRenameClick = onRenameStart, onSignOutClick = { confirming = true })
             SectionRule()
             Heading(stringResource(R.string.settings_log))
             ActionRow(stringResource(R.string.settings_share_log), stringResource(R.string.settings_share_log_detail), onShareLog)
@@ -129,6 +140,15 @@ public fun SettingsScreen(
 
         state.picking?.let { players ->
             PlayerPicker(players, builtIn = false, onPick = { it?.let(onAnotherPlayerPick) }, onDismiss = onPickerDismiss)
+        }
+
+        if (state.renaming) {
+            RenameDialog(
+                state = state,
+                onChange = onRenameChange,
+                onSave = onRenameSave,
+                onDismiss = onRenameDismiss,
+            )
         }
 
         if (confirming) {
@@ -266,20 +286,96 @@ private fun PlayerSection(state: SettingsState, onPlayerChange: (PlayerChoice) -
 }
 
 @Composable
-private fun AccountSection(state: SettingsState, onSignOutClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AccountSection(
+    state: SettingsState,
+    onRenameClick: () -> Unit,
+    onSignOutClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier) {
         Heading(stringResource(R.string.settings_account))
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             KeyValueRow(stringResource(R.string.settings_server), state.serverName)
             if (state.address.isNotBlank()) KeyValueRow(stringResource(R.string.settings_server_address), state.address)
             KeyValueRow(stringResource(R.string.settings_signed_in_as), state.accountName)
-            Box(Modifier.padding(top = 8.dp)) {
+            state.pendingAccountName?.let { pending ->
+                Text(
+                    stringResource(R.string.settings_rename_pending, pending),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            FlowRow(
+                Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ReelCabinSecondaryButton(onClick = onRenameClick, enabled = !state.signingOut) {
+                    Text(stringResource(R.string.settings_change_name))
+                }
                 ReelCabinSecondaryButton(onClick = onSignOutClick, enabled = !state.signingOut, danger = true) {
                     Text(stringResource(R.string.settings_sign_out))
                 }
             }
         }
     }
+}
+
+@Composable
+private fun RenameDialog(
+    state: SettingsState,
+    onChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val errorText = when (state.renameError) {
+        RenameError.Empty -> stringResource(R.string.settings_rename_empty)
+        RenameError.TooLong -> pluralStringResource(
+            R.plurals.settings_rename_too_long,
+            AccountProfile.MAX_NAME_LENGTH,
+            AccountProfile.MAX_NAME_LENGTH,
+        )
+        RenameError.Taken -> stringResource(R.string.settings_rename_taken)
+        RenameError.Invalid -> stringResource(R.string.settings_rename_invalid)
+        null -> null
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = { Text(stringResource(R.string.settings_rename_title), style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = state.renameInput,
+                    onValueChange = onChange,
+                    label = { Text(stringResource(R.string.settings_rename_label)) },
+                    singleLine = true,
+                    enabled = !state.savingName,
+                    isError = errorText != null,
+                    colors = reelCabinFieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (errorText != null) {
+                    Text(
+                        errorText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            ReelCabinTextLink(onClick = onSave, enabled = !state.savingName) {
+                Text(stringResource(if (state.savingName) R.string.settings_rename_saving else R.string.settings_rename_save))
+            }
+        },
+        dismissButton = {
+            ReelCabinTextLink(onClick = onDismiss, enabled = !state.savingName) {
+                Text(stringResource(R.string.settings_cancel))
+            }
+        },
+    )
 }
 
 @Composable

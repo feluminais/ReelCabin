@@ -80,9 +80,31 @@ public class LibrarySession(
             refreshDownloadedTitles()
         },
     )
-    public val signOut: SignOut = SignOut(api, monitor, account, downloads, scope, onSignedOut = { cache.clear() })
+    public val accountProfile: AccountProfile = AccountProfile(
+        connection,
+        api,
+        monitor,
+        account,
+        onRenamed = { oldName, newName ->
+            progress.moveTo(ProgressOutbox.fileIn(outboxes, fingerprint, newName))
+            cache.moveTo(LibraryCache.folderIn(outboxes, fingerprint, newName))
+            val from = Owner(oldName, fingerprint)
+            val to = Owner(newName, fingerprint)
+            downloads.renameOwner(from, to)
+            if (monitor.state.value == ConnectionState.Connected) downloads.resume(to)
+        },
+    )
+    public val signOut: SignOut = SignOut(
+        api,
+        monitor,
+        account,
+        downloads,
+        scope,
+        beforeSignOut = { if (accountProfile.state.value.pendingAccountName != null) accountProfile.sync() },
+        onSignedOut = { cache.clear() },
+    )
     public val streams: StreamProxy = StreamProxy(api, onListening = playing)
-    public val downloadSource: DownloadSource = DownloadSource(api, Owner(connection.accountName, fingerprint))
+    public val downloadSource: DownloadSource = DownloadSource(api) { Owner(accountProfile.state.value.accountName, fingerprint) }
     public val parties: PartyService = RemotePartyService(api, monitor, scope)
 
     /**
@@ -118,6 +140,16 @@ public class LibrarySession(
             })
         }
         scope.launch { followDownloads() }
+        scope.launch {
+            monitor.state.collect { state ->
+                if (state == ConnectionState.Connected) accountProfile.sync()
+            }
+        }
+        scope.launch {
+            monitor.events.collect { event ->
+                if (event == AccountProfile.ACCOUNT_CHANGED_EVENT) accountProfile.sync()
+            }
+        }
     }
 
     private suspend fun refreshDownloadedTitles() {
