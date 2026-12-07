@@ -1367,6 +1367,11 @@
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
         </Style>
+        <!-- Only keyboard navigation (Controls.ScrollFocus) brings focused controls into view, so pointer clicks and
+             window reactivation (for instance after taking a screenshot) never yank a scrolled page back up. -->
+        <Style Selector="ScrollViewer">
+            <Setter Property="BringIntoViewOnFocusChange" Value="False" />
+        </Style>
         <!-- A page's own scroller runs to the window's edge, where its bar sits; what scrolls keeps the page gutter. -->
         <Style Selector="ScrollViewer.page">
             <Setter Property="Margin" Value="{DynamicResource PageScrollerMargin}" />

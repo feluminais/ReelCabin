@@ -25,6 +25,7 @@ public partial class SharingView : UserControl
 
     private void OnPeopleFocus(object? sender, FocusChangedEventArgs e)
     {
+        if (e.NavigationMethod is not (NavigationMethod.Tab or NavigationMethod.Directional)) return;
         var row = (e.Source as Visual)?.GetSelfAndVisualAncestors().FirstOrDefault(v => v.GetVisualParent() is VirtualizingStackPanel);
         if (row is not Control container) return;
 

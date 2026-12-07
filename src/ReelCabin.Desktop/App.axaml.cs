@@ -33,6 +33,7 @@ public partial class App : Application
         AppIcons.Follow(this);
         Controls.ComboBoxSearch.Install();
         Controls.ComboBoxDropdown.Install();
+        Controls.ScrollFocus.Install();
         // Fluent caches its stock control accents against Dark even for variants derived from Dark.
         var dark = Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().Single().Palettes[Avalonia.Styling.ThemeVariant.Dark];
         var defaultAccent = dark.Accent;

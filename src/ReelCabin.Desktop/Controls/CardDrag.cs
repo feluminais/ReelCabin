@@ -319,7 +319,17 @@ public sealed class CardDrag
             var from = list.IndexOf(order[i]);
             if (from < i) return moved;
 
-            list.Move(from, i);
+            // Avoid inserting at index 0: ItemsRepeater's UniformGridLayout shifts its first realized index to 1 and
+            // leaves slot 0 empty on the top row. Moving into 1 and swapping 0 -> 1 produces the same order.
+            if (i == 0)
+            {
+                if (from > 1) list.Move(from, 1);
+                list.Move(0, 1);
+            }
+            else
+            {
+                list.Move(from, i);
+            }
             moved = true;
         }
 
