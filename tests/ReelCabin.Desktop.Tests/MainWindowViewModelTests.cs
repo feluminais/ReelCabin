@@ -275,6 +275,7 @@ public partial class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Refresh_DropsAStaleResult()
     {
+        using var firstStarted = new ManualResetEventSlim();
         using var firstGate = new ManualResetEventSlim();
         using var firstDone = new ManualResetEventSlim();
         var calls = 0;
@@ -282,6 +283,7 @@ public partial class MainWindowViewModelTests
         _library.OnQuery = name =>
         {
             if (name != nameof(FakeLibrary.NeedsReviewCount) || Interlocked.Increment(ref calls) != 1) return;
+            firstStarted.Set();
             firstGate.Wait(TimeSpan.FromSeconds(10));
             firstDone.Set();
         };
@@ -289,6 +291,7 @@ public partial class MainWindowViewModelTests
 
         _library.RaiseChanged(); // first count reads 1 and blocks
         Flush();
+        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(10)));
         _library.Review.Add(FakeLibrary.ReviewFile(2, "b.mkv"));
         _library.RaiseChanged(); // second count reads 2 and returns at once
         Flush();

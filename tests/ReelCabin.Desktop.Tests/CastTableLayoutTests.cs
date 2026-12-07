@@ -40,16 +40,6 @@ public class CastTableLayoutTests
     private async Task<(ScrollViewer CastBox, Window Window, ReelCabin.Desktop.ViewModels.TitleViewModel Page)> ShowCastWindow(
         bool showEpisodes = true)
     {
-        _library.Details[1] = FakeLibrary.Show(1, "Better Call Saul");
-        _library.Next[1] = 10;
-        var page = _t.Page(1);
-        await page.RefreshAsync();
-        var window = new Window { Width = 1100, Height = 700, Content = new TitleView { DataContext = page } };
-        window.Show();
-        Settle(window);
-
-        page.Facts.ShowEpisodes = showEpisodes;
-        page.Facts.ShowFacts(60059, TitleKind.Show, new TitleFacts(["Crime", "Drama"], [new PersonRef(1, "Bob Odenkirk")], []));
         var cast = new List<CastMember>
         {
             new(1, "Al Pacino", "Short", 90),
@@ -63,6 +53,16 @@ public class CastTableLayoutTests
             new(9, "Michael McKean", "Chuck McGill", 34),
             new(10, "Kerry Condon", "Stacey Ehrmantraut", 18),
         };
+        _library.Details[1] = FakeLibrary.Show(1, "Better Call Saul") with { TmdbId = null };
+        _library.Next[1] = 10;
+        var page = _t.Page(1);
+        await page.RefreshAsync();
+        var window = new Window { Width = 1100, Height = 700, Content = new TitleView { DataContext = page } };
+        window.Show();
+        Settle(window);
+
+        page.Facts.ShowEpisodes = showEpisodes;
+        page.Facts.ShowFacts(60059, TitleKind.Show, new TitleFacts(["Crime", "Drama"], [new PersonRef(1, "Bob Odenkirk")], []));
         page.Facts.ShowCast(60059, TitleKind.Show, cast);
         page.Facts.ToggleCommand.Execute(null);
         Settle(window);
