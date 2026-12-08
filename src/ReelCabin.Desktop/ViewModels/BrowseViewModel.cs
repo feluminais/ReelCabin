@@ -13,13 +13,19 @@ public sealed record BrowseTarget(string Name, IReadOnlyList<TitleFilter> Filter
 {
     public string? Department { get; init; }
 
+    public bool UsePersonCredits { get; init; }
+
     public static BrowseTarget Of(Facet facet) =>
-        new(facet.Value, [facet.ToFilter()], facet.PersonId, facet.Kind == FacetKind.Actor, facet.Kind == FacetKind.Director);
+        new(facet.Value, [facet.ToFilter()], facet.PersonId, facet.Kind == FacetKind.Actor, facet.Kind == FacetKind.Director)
+        { UsePersonCredits = facet.PersonId > 0 && facet.Kind is FacetKind.Actor or FacetKind.Director };
 
     /// <summary>A person found online: everything they acted in or directed.</summary>
     public static BrowseTarget Of(PersonCandidate person) =>
         new(person.Name, [new TitleFilter(Actor: person.Name), new TitleFilter(Director: person.Name)], person.Id, true, true)
-        { Department = person.Department };
+        { Department = person.Department, UsePersonCredits = true };
+
+    public static BrowseTarget Filtered(string name, TitleFilter filter, int? personId, bool acting, bool directing) =>
+        new(name, [filter], personId ?? 0, acting, directing);
 }
 
 /// <summary>
@@ -45,10 +51,14 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     private readonly Action<int> _openTitle;
     private readonly Action<int, TitleKind> _openOnline;
     private readonly BackgroundQuery _query;
+    private readonly BackgroundQuery _discoveryQuery;
     private PersonCredits? _credits;
     private Task? _creditsTask;
+    private Task _discoveryTask = Task.CompletedTask;
+    private int _discoveryGeneration;
+    private readonly FilterBarViewModel _filter = new(showType: true, showDownloaded: true, showSeen: true);
     private IReadOnlyDictionary<string, PosterCardViewModel> _known = new Dictionary<string, PosterCardViewModel>();
-    private Cards _cards = new([], []);
+    private Cards _cards = new([], [], null, FilterOptions.None);
     private int _sortIndex;
     private int _voteSourceIndex = 1;
     private bool _voteSourceChosen;
@@ -117,15 +127,16 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         _openTitle = openTitle;
         _openOnline = openOnline;
         _query = new BackgroundQuery(services.Hub, "the results", NoteLoadFailed);
-        if (target.PersonId > 0)
-        {
-            ItemsHeader = LibraryHeader;
-            MoreHeader = OthersHeader;
-        }
+        _discoveryQuery = new BackgroundQuery(services.Hub, "online discovery", NoteLoadFailed);
+        ItemsHeader = LibraryHeader;
+        MoreHeader = OthersHeader;
+        _filter.Changed += ApplyControls;
     }
 
     /// <summary>Completes when the TMDB part has arrived or failed.</summary>
     public Task CreditsTask => _creditsTask ?? Task.CompletedTask;
+
+    public Task DiscoveryTask => _discoveryTask;
 
     public override string? ContextLabel => (_target.Acting, _target.Directing, _target.Department) switch
     {
@@ -134,6 +145,8 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         (true, true, _) => "Filmography",
         _ => null,
     };
+
+    public override FilterBarViewModel Filter => _filter;
 
     public override IReadOnlyList<string> SortLabels => _target.Acting || _target.Directing ? Sorts : [];
 
@@ -152,16 +165,28 @@ public sealed partial class BrowseViewModel : CardPageViewModel
 
     public override Task RefreshAsync()
     {
-        if (_target.PersonId > 0 && _credits is null && _creditsTask is not { IsCompleted: false }) _creditsTask = LoadCreditsAsync();
-        return ReloadAsync();
+        if (_target.UsePersonCredits && _target.PersonId > 0 && _credits is null && _creditsTask is not { IsCompleted: false })
+            _creditsTask = LoadCreditsAsync();
+        var local = ReloadAsync();
+        var generation = ++_discoveryGeneration;
+        _discoveryTask = _target.UsePersonCredits ? Task.CompletedTask : LoadDiscoveryAfterLocalAsync(local, generation);
+        return local;
+    }
+
+    private async Task LoadDiscoveryAfterLocalAsync(Task local, int generation)
+    {
+        await local;
+        if (generation == _discoveryGeneration) await LoadDiscoveryAsync();
     }
 
     private Task ReloadAsync()
     {
+        _discoveryQuery.Discard();
         var known = _known;
         var credits = _credits;
         return _query.RunAsync(() => Load(known, credits), cards =>
         {
+            _filter.Offer(cards.Options);
             _known = PosterCards.Index([.. cards.Library, .. cards.Others]);
             _cards = cards;
             ShowRoleFilters = _target.Acting && credits?.Acting.Any(c => c.IsVoice || c.IsOnScreen) == true;
@@ -184,6 +209,65 @@ public sealed partial class BrowseViewModel : CardPageViewModel
                 OnPropertyChanged(nameof(VoteFilterLabel));
             }
             IsLoaded = true;
+            ApplyControls();
+        });
+    }
+
+    private Task LoadDiscoveryAsync()
+    {
+        Note = LoadingNote;
+        var subjects = _cards.Library.Concat(_cards.Others).Select(card => card.Subject!).ToList();
+        return _discoveryQuery.RunAsync(async ct =>
+        {
+            var library = LibraryTitles();
+            var saved = _s.Watchlist?.Entries() ?? [];
+            var filter = _target.Filters.FirstOrDefault() ?? new TitleFilter();
+            var answer = await _s.Search.DiscoverAsync(filter, _target.PersonId > 0 ? _target.PersonId : null,
+                _target.Acting, _target.Directing, ct);
+            IEnumerable<FilterSubject> onlineSubjects = answer.Value is { } candidates
+                ? candidates.Select(FilterSubject.Of)
+                : [];
+            return new Discovery(answer, library, saved, FilterOptions.From(subjects.Concat(onlineSubjects)));
+        }, discovery =>
+        {
+            _filter.Offer(discovery.Options);
+            if (discovery.Answer.Value is { } found)
+            {
+                var displayed = _cards.Library.Concat(_cards.Others).Select(card => card.Source switch
+                {
+                    TitleCard { TmdbId: { } id } local => ((int, TitleKind)?)(id, local.Kind),
+                    WatchlistEntry saved => (saved.TmdbId, saved.Kind),
+                    SearchCandidate candidate => (candidate.TmdbId, candidate.Kind),
+                    _ => null,
+                }).OfType<(int, TitleKind)>().ToHashSet();
+                var local = discovery.Library.Where(c => c.TmdbId is not null)
+                    .DistinctBy(c => (c.TmdbId, c.Kind)).ToDictionary(c => (c.TmdbId!.Value, c.Kind));
+                var saved = discovery.Saved.Where(e => e.LibraryTitleId is null)
+                    .DistinctBy(e => (e.TmdbId, e.Kind)).ToDictionary(e => (e.TmdbId, e.Kind));
+                var extraLibrary = new List<PosterCardViewModel>();
+                var extraOthers = new List<PosterCardViewModel>();
+                foreach (var candidate in found)
+                {
+                    var key = (candidate.TmdbId, candidate.Kind);
+                    if (!displayed.Add(key)) continue;
+                    if (local.TryGetValue(key, out var title)) extraLibrary.Add(LibraryCard(title, note: null));
+                    else if (saved.TryGetValue(key, out var entry)) extraOthers.Add(SavedCard(entry, note: null));
+                    else extraOthers.Add(OnlineCard(candidate, note: null));
+                }
+
+                _cards = _cards with
+                {
+                    Library = [.. _cards.Library, .. extraLibrary],
+                    Others = [.. _cards.Others, .. extraOthers],
+                    Options = discovery.Options,
+                };
+            }
+
+            Note = discovery.Answer.Problem is { } problem ? ProblemText.Line(problem, _s.Time)
+                : _target.PersonId <= 0 && discovery.Answer.Value is { Count: 0 } &&
+                    _target.Filters.Any(f => f.Director is not null || f.Actor is not null)
+                    ? "No online titles for this person" : null;
+            _known = PosterCards.Index([.. _cards.Library, .. _cards.Others]);
             ApplyControls();
         });
     }
@@ -213,14 +297,19 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         }
     }
 
+    private sealed record Discovery(OnlineAnswer<IReadOnlyList<SearchCandidate>> Answer,
+        IReadOnlyList<TitleCard> Library, IReadOnlyList<WatchlistEntry> Saved, FilterOptions Options);
+
     private sealed record Cards(List<PosterCardViewModel> Library, List<PosterCardViewModel> Others,
-        IReadOnlyDictionary<(int, TitleKind), SearchCandidate>? Acting = null);
+        IReadOnlyDictionary<(int, TitleKind), SearchCandidate>? Acting, FilterOptions Options);
 
     private void ApplyControls()
     {
+        var filter = _filter.Current;
         if (!HasSort)
         {
-            Show(_cards.Library, _cards.Others);
+            Show(_cards.Library.Where(card => filter.Matches(card.Subject!)).ToList(),
+                _cards.Others.Where(card => filter.Matches(card.Subject!)).ToList());
             return;
         }
 
@@ -239,7 +328,8 @@ public sealed partial class BrowseViewModel : CardPageViewModel
 
         IReadOnlyList<PosterCardViewModel> Display(List<PosterCardViewModel> cards)
         {
-            var matches = VoiceOnly || OnScreenOnly ? cards.Where(MatchesRole) : cards;
+            var matches = cards.Where(card => filter.Matches(card.Subject!));
+            if (VoiceOnly || OnScreenOnly) matches = matches.Where(MatchesRole);
             if (MinimumVotes > 0) matches = matches.Where(c => Rating(c) is > 0 && VotesFor(c, ActiveVoteSource) >= MinimumVotes);
             return SortIndex switch
             {
@@ -288,7 +378,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
                 notes[(c.TmdbId, c.Kind)] = DirectorNote;
         }
 
-        var library = _s.Library.RecentlyAdded(int.MaxValue);
+        var library = LibraryTitles();
         var cards = PosterCards.Build(
             library.Where(c => Matches(FilterSubject.Of(c)) || Credit(c.TmdbId, c.Kind) is not null).OrderByDescending(c => c.Year ?? 0).ToList(),
             known, title =>
@@ -307,21 +397,20 @@ public sealed partial class BrowseViewModel : CardPageViewModel
                 if (entry.TmdbVotes == 0 && credit?.VoteCount is > 0) entry = entry with { TmdbVotes = credit.VoteCount };
                 return SavedCard(entry, notes.GetValueOrDefault((entry.TmdbId, entry.Kind)));
             });
-        if (_target.PersonId <= 0)
-        {
-            cards.AddRange(others); // a genre or decade: one grid, as before
-            others = [];
-        }
-
-        if (credits is null) return new Cards(cards, others);
+        if (credits is null)
+            return new Cards(cards, others, null, FilterOptions.From(cards.Concat(others).Select(card => card.Subject!)));
 
         var held = library.Where(c => c.TmdbId is not null).Select(c => (c.TmdbId!.Value, c.Kind))
             .Concat(saved.Select(e => (e.TmdbId, e.Kind)))
             .ToHashSet();
         others.AddRange(PosterCards.Build(titles.Where(c => !held.Contains((c.TmdbId, c.Kind))).ToList(), known,
             candidate => OnlineCard(candidate, notes.GetValueOrDefault((candidate.TmdbId, candidate.Kind)))));
-        return new Cards(cards, others, acting);
+        return new Cards(cards, others, acting, FilterOptions.From(cards.Concat(others).Select(card => card.Subject!)));
     }
+
+    private IReadOnlyList<TitleCard> LibraryTitles() => _s.Library.Titles(TitleKind.Movie, TitleSort.Name, includeHidden: false)
+        .Concat(_s.Library.Titles(TitleKind.Show, TitleSort.Name, includeHidden: false))
+        .ToList();
 
     private PosterCardViewModel LibraryCard(TitleCard title, string? note)
     {

@@ -11,6 +11,43 @@
             <views:PosterCard Margin="{DynamicResource PosterCardMargin}" />
         </DataTemplate>
     </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Button.disclosure">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="4,8" />
+        </Style>
+        <Style Selector="Button.disclosure /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.disclosure:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        </Style>
+        <Style Selector="Button.disclosure:pressed">
+            <Setter Property="RenderTransform" Value="none" />
+        </Style>
+        <Style Selector="Button.disclosure:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+        </Style>
+        <Style Selector="Path.chevron">
+            <Setter Property="Data" Value="M6 3 L11 8 L6 13" />
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Stretch" Value="None" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        </Style>
+        <Style Selector="Button.open Path.chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)" />
+        </Style>
+    </UserControl.Styles>
     <DockPanel>
         <Button x:Name="BackButton" DockPanel.Dock="Top" Classes="textLink backLink" Command="{Binding BackCommand}"
                 IsVisible="{Binding CanGoBack}" HorizontalAlignment="Left" Margin="-6,-6,0,6">
@@ -75,8 +112,16 @@
             <ScrollViewer x:Name="Scroller" Classes="page" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <!-- One grid, or two under headings: a person's titles in the library, then the others. -->
                 <StackPanel>
-                    <TextBlock Classes="rowTitle" Text="{Binding ItemsHeader}" Margin="0,0,0,12" IsVisible="{Binding ShowItemsHeader}" />
-                    <ItemsRepeater x:Name="Cards" ItemsSource="{Binding Items}" ItemTemplate="{StaticResource PosterCardTemplate}">
+                    <Button x:Name="ItemsToggle" Classes="disclosure" Classes.open="{Binding IsItemsExpanded}"
+                            Command="{Binding ToggleItemsExpandedCommand}" IsVisible="{Binding ShowItemsHeader}"
+                            Margin="0,0,0,12" AutomationProperties.Name="{Binding ItemsHeader}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="chevron" />
+                            <TextBlock Classes="rowTitle" Text="{Binding ItemsHeader}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <ItemsRepeater x:Name="Cards" ItemsSource="{Binding Items}" ItemTemplate="{StaticResource PosterCardTemplate}"
+                                   IsVisible="{Binding IsItemsExpanded}">
                         <ItemsRepeater.Layout>
                             <!-- The cell size follows the poster size resources; PosterRepeater binds them. -->
                             <UniformGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
@@ -90,8 +135,16 @@
                             </MultiBinding>
                         </Border.IsVisible>
                     </Border>
-                    <TextBlock Classes="rowTitle" Text="{Binding MoreHeader}" Margin="0,0,0,12" IsVisible="{Binding ShowMoreHeader}" />
-                    <ItemsRepeater x:Name="MoreCards" ItemsSource="{Binding MoreItems}" ItemTemplate="{StaticResource PosterCardTemplate}">
+                    <Button x:Name="MoreToggle" Classes="disclosure" Classes.open="{Binding IsMoreExpanded}"
+                            Command="{Binding ToggleMoreExpandedCommand}" IsVisible="{Binding ShowMoreHeader}"
+                            Margin="0,0,0,12" AutomationProperties.Name="{Binding MoreHeader}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="chevron" />
+                            <TextBlock Classes="rowTitle" Text="{Binding MoreHeader}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <ItemsRepeater x:Name="MoreCards" ItemsSource="{Binding MoreItems}" ItemTemplate="{StaticResource PosterCardTemplate}"
+                                   IsVisible="{Binding IsMoreExpanded}">
                         <ItemsRepeater.Layout>
                             <UniformGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
                         </ItemsRepeater.Layout>

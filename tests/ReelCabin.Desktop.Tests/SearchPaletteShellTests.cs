@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Metadata;
@@ -251,6 +252,135 @@ public partial class MainWindowViewModelTests
         Assert.Equal(2, vm.OpenTitleId);
         Assert.IsType<TitleViewModel>(vm.CurrentPage);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Palette_YearRangeTypedWithKeyboard_CommitsAndRemovesWithoutLosingFocus()
+    {
+        var vm = Create();
+        var window = new MainWindow { DataContext = vm, Width = 1100, Height = 720 };
+        window.Show();
+        try
+        {
+            window.KeyPress(Key.F, RawInputModifiers.Control, PhysicalKey.F, "f");
+            Flush();
+            var input = window.FindControl<SearchPalette>("Palette")!.FindControl<TextBox>("Input")!;
+            foreach (var character in "@years") window.KeyTextInput(character.ToString());
+            window.KeyTextInput("1990 1999");
+            Flush();
+            Assert.True(vm.Search.ActiveFilter == PaletteFilterKind.Years,
+                $"Filter={vm.Search.ActiveFilter}, query='{vm.Search.Query}', input='{input.Text}'");
+            Assert.Equal("1990 1999", vm.Search.Query);
+            Assert.Same(input, window.FocusManager!.GetFocusedElement());
+            SavePaletteFrame(window, "active");
+
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            await WaitUntil(() => vm.Search.Filters.Count == 1);
+            Flush();
+            Assert.Equal("Years: 1990–1999", Assert.Single(vm.Search.Filters).Text);
+            Assert.Null(vm.Search.ActiveFilter);
+            Assert.Same(input, window.FocusManager!.GetFocusedElement());
+            Assert.Contains(vm.Search.Rows, row => row.Key == "filters:browse");
+            SavePaletteFrame(window, "committed");
+
+            window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+            Flush();
+            Assert.Empty(vm.Search.Filters);
+            Assert.Same(input, window.FocusManager!.GetFocusedElement());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Palette_MultipleFilters_KeepSearchInputWideEnoughForKeyboardText()
+    {
+        var titles = new Titles(_library, _hub);
+        titles.Search.People = [new PersonCandidate(42, "Christopher Nolan", "Directing")];
+        var clock = new ManualClock();
+        var vm = Create(titles, clock: clock);
+        var window = new MainWindow { DataContext = vm, Width = 720, Height = 720 };
+        window.Show();
+        try
+        {
+            window.KeyPress(Key.F, RawInputModifiers.Control, PhysicalKey.F, "f");
+            Flush();
+            var palette = window.FindControl<SearchPalette>("Palette")!;
+            palette.Width = 360;
+            Flush();
+
+            window.KeyTextInput("@year2000");
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            await WaitUntil(() => vm.Search.Filters.Count == 1);
+
+            window.KeyTextInput("@directorChristopher Nolan");
+            clock.Advance(SearchPaletteViewModel.OnlineDelay);
+            await WaitUntil(() => titles.Search.Queries.Count > 0);
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            await WaitUntil(() => vm.Search.Filters.Count == 2);
+            Flush();
+
+            var input = palette.FindControl<TextBox>("Input")!;
+            var filterStrip = palette.FindControl<ScrollViewer>("FilterStrip")!;
+            Assert.True(input.Bounds.Width >= 300, $"Input width was {input.Bounds.Width} with {vm.Search.Filters.Count} filters.");
+            Assert.Same(input, window.FocusManager!.GetFocusedElement());
+
+            palette.Width = 260;
+            Flush();
+
+            Assert.True(input.Bounds.Width >= 200, $"Narrow input width was {input.Bounds.Width} with {vm.Search.Filters.Count} filters.");
+            Assert.True(filterStrip.Extent.Width > filterStrip.Viewport.Width, "Filter chips should scroll when they exceed the available width.");
+            Assert.Same(input, window.FocusManager!.GetFocusedElement());
+
+            window.KeyTextInput("Dune");
+
+            Assert.Equal("Dune", vm.Search.Query);
+            Assert.Equal("Dune", input.Text);
+            SavePaletteFrame(window, "crowded");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static void SavePaletteFrame(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("REELCABIN_SEARCH_SHOTS") is not { } folder) return;
+        window.UpdateLayout();
+        using var frame = Assert.IsAssignableFrom<Bitmap>(window.CaptureRenderedFrame());
+        frame.Save(Path.Combine(folder, $"search-{name}.png"), PngBitmapEncoderOptions.Default);
+    }
+
+    [AvaloniaFact]
+    public async Task Palette_TagAfterText_PreservesTheTextWithRealKeyboardInput()
+    {
+        var vm = Create();
+        var window = new MainWindow { DataContext = vm, Width = 1100, Height = 720 };
+        window.Show();
+        try
+        {
+            window.KeyPress(Key.F, RawInputModifiers.Control, PhysicalKey.F, "f");
+            Flush();
+            foreach (var character in "Matrix @year2000")
+            {
+                window.KeyTextInput(character.ToString());
+                Flush();
+            }
+            Assert.Equal(PaletteFilterKind.Year, vm.Search.ActiveFilter);
+            Assert.Equal("2000", vm.Search.Query);
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            await WaitUntil(() => vm.Search.Filters.Count == 1);
+            Flush();
+            Assert.Equal("Matrix", vm.Search.Query);
+            Assert.Contains(vm.Search.Rows, row => row.Key == "filters:browse");
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

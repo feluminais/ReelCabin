@@ -27,6 +27,9 @@ public sealed class TitleFilterTests
         { new TitleFilter(Actor: "Michael Mann"), false },
         { new TitleFilter(Director: "Michael Mann"), true },
         { new TitleFilter(Decade: 1990), true },
+        { new TitleFilter(YearFrom: 1990, YearTo: 1999), true },
+        { new TitleFilter(YearFrom: 1996), false },
+        { new TitleFilter(YearTo: 1994), false },
         { new TitleFilter(Decade: 2000), false },
         { new TitleFilter(MinRating: 8), true },
         { new TitleFilter(MinRating: 9), false },
@@ -48,6 +51,21 @@ public sealed class TitleFilterTests
         Assert.False(new TitleFilter(Decade: 0).Matches(Unknown));
         Assert.False(new TitleFilter(Genre: "Drama").Matches(Unknown));
         Assert.True(new TitleFilter(Text: "home").Matches(Unknown));
+    }
+
+    [Fact]
+    public void OnlineCandidateFilterSubject_KeepsOnlyFieldsTheCandidateKnows()
+    {
+        var subject = FilterSubject.Of(new SearchCandidate(42, TitleKind.Movie, "Dune", null, 2010, 0, 8, null, null));
+
+        Assert.True(new TitleFilter(Text: "dune", Kind: TitleKind.Movie, Decade: 2010, MinRating: 8).Matches(subject));
+        Assert.False(new TitleFilter(Genre: "Drama").Matches(subject));
+        Assert.False(new TitleFilter(Actor: "Zendaya").Matches(subject));
+        Assert.False(new TitleFilter(Director: "Denis Villeneuve").Matches(subject));
+        Assert.False(new TitleFilter(Runtime: RuntimeBand.UpTo120).Matches(subject));
+        Assert.False(new TitleFilter(Language: "en").Matches(subject));
+        Assert.False(new TitleFilter(DownloadedOnly: true).Matches(subject));
+        Assert.False(new TitleFilter(Seen: WatchState.Unwatched).Matches(subject));
     }
 
     [Fact]
@@ -97,6 +115,22 @@ public sealed class TitleFilterTests
 
         Assert.Equal(new Facet(FacetKind.Decade, "1990s", 1), facet);
         Assert.Equal(new TitleFilter(Decade: 1990), facet.ToFilter());
+    }
+
+    [Fact]
+    public void Facets_FindADecade_WhenTheCollectionIsEmpty()
+    {
+        var facet = Assert.Single(Facets.Find("1990s", [], 5));
+
+        Assert.Equal(new Facet(FacetKind.Decade, "1990s", 0), facet);
+    }
+
+    [Fact]
+    public void Facets_FindOnlineGenres_WithoutLocalCounts()
+    {
+        var facet = Assert.Single(Facets.FindOnlineGenres("crime", ["Drama", "Crime", "Crime"], 5));
+
+        Assert.Equal(new Facet(FacetKind.Genre, "Crime", 0), facet);
     }
 
     [Fact]

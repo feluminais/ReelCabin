@@ -1,5 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
@@ -183,7 +187,7 @@ public class WatchlistViewModelTests
     [AvaloniaFact]
     public async Task Browse_MinimumVotesLetsYouChooseProvider_WhenBothHaveVotes()
     {
-        _library.Recent.Add(FakeLibrary.Card(1, "Owned") with { TmdbId = 101, Rating = 7, ImdbVotes = 500 });
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Owned") with { TmdbId = 101, Rating = 7, ImdbVotes = 500 });
         _watchlist.Listed.Add(FakeWatchlist.Entry(201, "Saved") with { Rating = 8 });
         _search.Credits = new PersonCredits(
             [Candidate(101, "Owned") with { Rating = 7, VoteCount = 100 },
@@ -234,7 +238,7 @@ public class WatchlistViewModelTests
     [AvaloniaFact]
     public async Task Browse_MinimumVotesNamesTheSoleProvider_AndHidesPicker_WhenOnlyOneHasVotes()
     {
-        _library.Recent.Add(FakeLibrary.Card(1, "Owned") with { TmdbId = 101, Rating = 7 });
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Owned") with { TmdbId = 101, Rating = 7 });
         _search.Credits = new PersonCredits([Candidate(101, "Owned") with { Rating = 7, VoteCount = 150 }], []);
         var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Actor, "Ann", 1, 5)));
 
@@ -297,18 +301,191 @@ public class WatchlistViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task Browse_AGenre_IsOneGridWithoutHeadings()
+    public async Task Browse_AGenre_SplitsTheLibraryFromOnlineResults()
     {
         _library.TitleCards.Add(FakeLibrary.Card(1, "Owned") with { Facts = new TitleFacts(["Drama"], [], []) });
-        _library.Recent.AddRange(_library.TitleCards);
         _watchlist.Listed.Add(FakeWatchlist.Entry(200, "Saved") with { Facts = new TitleFacts(["Drama"], [], []) });
         var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Genre, "Drama", 2)));
 
         await page.RefreshAsync();
 
-        Assert.Equal(["Owned", "Saved"], page.Items.Select(i => i.Name));
+        Assert.Equal(["Owned"], page.Items.Select(i => i.Name));
+        Assert.Equal(["Saved"], page.MoreItems.Select(i => i.Name));
+        Assert.Equal((BrowseViewModel.LibraryHeader, BrowseViewModel.OthersHeader), (page.ItemsHeader, page.MoreHeader));
+        Assert.True(page.ShowItemsHeader);
+        Assert.True(page.ShowMoreHeader);
+    }
+
+    [AvaloniaFact]
+    public async Task Browse_GenreSplitsLocalSavedAndOnlineWithoutDuplicates()
+    {
+        var facts = new TitleFacts(["Drama"], [], []);
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Owned") with { Facts = facts, TmdbId = 100 });
+        _watchlist.Listed.Add(FakeWatchlist.Entry(200, "Saved") with { Facts = facts });
+        _search.Discoveries = [Candidate(100, "Owned"), Candidate(200, "Saved"), Candidate(300, "Other"), Candidate(300, "Other")];
+        var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Genre, "Drama", 2)));
+
+        await page.RefreshAsync();
+        await page.DiscoveryTask;
+
+        Assert.Equal(["Owned"], page.Items.Select(i => i.Name));
+        Assert.Equal(["Saved", "Other"], page.MoreItems.Select(i => i.Name));
+        Assert.Null(page.Note);
+    }
+
+    [AvaloniaFact]
+    public async Task Browse_FiltersBothGroups_AndUnknownOnlineMetadataDoesNotMatch()
+    {
+        var facts = new TitleFacts(["Drama"], [], []);
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Owned") with { Facts = facts, Year = 1995, TmdbId = 100 });
+        _search.Discoveries = [Candidate(300, "Online") with { Year = 2015, Rating = 8 }];
+        var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Genre, "Drama", 1)));
+
+        await page.RefreshAsync();
+        await page.DiscoveryTask;
+
+        var filter = Assert.IsType<FilterBarViewModel>(page.Filter);
+        Assert.Contains(filter.Genres, choice => Equals(choice.Value, "Drama"));
+        Assert.Contains(filter.Decades, choice => Equals(choice.Value, 2010));
+        Assert.Equal(["Owned"], page.Items.Select(i => i.Name));
+        Assert.Equal(["Online"], page.MoreItems.Select(i => i.Name));
+
+        filter.Seen = WatchState.Unwatched;
+
+        Assert.Equal(["Owned"], page.Items.Select(i => i.Name));
         Assert.Empty(page.MoreItems);
-        Assert.False(page.ShowItemsHeader);
+
+        filter.Seen = null;
+
+        filter.SelectedGenre = filter.Genres.Single(choice => Equals(choice.Value, "Drama"));
+
+        Assert.Equal(["Owned"], page.Items.Select(i => i.Name));
+        Assert.Empty(page.MoreItems);
+
+        filter.ClearCommand.Execute(null);
+        Assert.Equal(["Owned"], page.Items.Select(i => i.Name));
+        Assert.Equal(["Online"], page.MoreItems.Select(i => i.Name));
+
+        filter.SelectedDecade = filter.Decades.Single(choice => Equals(choice.Value, 2010));
+
+        Assert.Empty(page.Items);
+        Assert.Equal(["Online"], page.MoreItems.Select(i => i.Name));
+    }
+
+    [AvaloniaFact]
+    public async Task Browse_SectionsCollapseIndependently_AndStayCollapsedAfterReloadAndFiltering()
+    {
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Owned") with { Facts = new TitleFacts(["Drama"], [], []) });
+        _search.Discoveries = [Candidate(300, "Online")];
+        var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Genre, "Drama", 1)));
+        await page.RefreshAsync();
+        await page.DiscoveryTask;
+
+        var view = new CardPageView { DataContext = page };
+        var window = new Window { Content = view, Width = 900, Height = 720 };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            var libraryToggle = view.FindControl<Button>("ItemsToggle")!;
+            var onlineToggle = view.FindControl<Button>("MoreToggle")!;
+            var libraryCards = view.FindControl<ItemsRepeater>("Cards")!;
+            var onlineCards = view.FindControl<ItemsRepeater>("MoreCards")!;
+            var libraryBounds = libraryToggle.Bounds;
+            var libraryPoint = libraryToggle.TranslatePoint(
+                new Point(libraryBounds.Width / 2, libraryBounds.Height / 2), window)!.Value;
+            SaveBrowseFrame(window, "split");
+
+            Click(window, libraryPoint);
+            Assert.False(page.IsItemsExpanded);
+            Assert.False(libraryCards.IsVisible);
+            Assert.True(onlineCards.IsVisible);
+            Assert.Equal(libraryBounds, libraryToggle.Bounds);
+
+            Click(window, libraryPoint);
+            Assert.True(page.IsItemsExpanded);
+            Assert.True(libraryCards.IsVisible);
+            Assert.Equal(libraryBounds, libraryToggle.Bounds);
+
+            Click(window, libraryPoint);
+            var currentOnlinePoint = onlineToggle.TranslatePoint(
+                new Point(onlineToggle.Bounds.Width / 2, onlineToggle.Bounds.Height / 2), window)!.Value;
+            Click(window, currentOnlinePoint);
+            Assert.False(page.IsItemsExpanded);
+            Assert.False(libraryCards.IsVisible);
+            Assert.False(page.IsMoreExpanded);
+            Assert.False(onlineCards.IsVisible);
+            SaveBrowseFrame(window, "collapsed");
+
+            page.Filter!.Text = "No match";
+            await page.RefreshAsync();
+            await page.DiscoveryTask;
+
+            Assert.False(page.IsItemsExpanded);
+            Assert.False(page.IsMoreExpanded);
+            Assert.False(libraryCards.IsVisible);
+            Assert.False(onlineCards.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Browse_OnlineMatchWithMissingLocalFactsOpensTheLocalTitle()
+    {
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Owned") with { TmdbId = 100, Facts = null });
+        _search.Discoveries = [Candidate(100, "Owned")];
+        var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Genre, "Drama", 0)));
+
+        await page.RefreshAsync();
+        await page.DiscoveryTask;
+        var card = Assert.IsType<PosterCardViewModel>(Assert.Single(page.Items));
+        card.OpenCommand.Execute(null);
+
+        Assert.Equal([1], _opened);
+        Assert.Empty(_online);
+    }
+
+    [AvaloniaFact]
+    public async Task Browse_OnlineFailureKeepsLocalResults()
+    {
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Owned") with { Facts = new TitleFacts(["Drama"], [], []) });
+        _search.Problem = new MetadataProblem(UnavailableReason.NoKey, ApiService.Tmdb);
+        var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Genre, "Drama", 1)));
+
+        await page.RefreshAsync();
+        await page.DiscoveryTask;
+
+        Assert.Equal("Owned", Assert.Single(page.Items).Name);
+        Assert.Equal("Add a TMDB key in Settings", page.Note);
+    }
+
+    [AvaloniaFact]
+    public async Task Browse_RefreshDropsAnOlderDiscoveryAnswer()
+    {
+        var old = new TaskCompletionSource<OnlineAnswer<IReadOnlyList<SearchCandidate>>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        _search.OnDiscover = _ =>
+        {
+            if (Interlocked.Increment(ref calls) != 1)
+                return Task.FromResult(new OnlineAnswer<IReadOnlyList<SearchCandidate>>([Candidate(2, "New")]));
+            started.TrySetResult();
+            return old.Task;
+        };
+        var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Genre, "Drama", 0)));
+
+        await page.RefreshAsync();
+        var oldDiscovery = page.DiscoveryTask;
+        await started.Task;
+        await page.RefreshAsync();
+        await page.DiscoveryTask;
+        old.SetResult(new OnlineAnswer<IReadOnlyList<SearchCandidate>>([Candidate(1, "Old")]));
+        await oldDiscovery;
+
+        Assert.Equal("New", Assert.Single(page.MoreItems).Name);
     }
 
     [AvaloniaFact]
@@ -341,4 +518,20 @@ public class WatchlistViewModelTests
 
     private static SearchCandidate Candidate(int id, string name, TitleKind kind = TitleKind.Movie) =>
         new(id, kind, name, null, 2000, 1, null, null, null);
+
+    private static void SaveBrowseFrame(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("REELCABIN_BROWSE_SHOTS") is not { } folder) return;
+        Directory.CreateDirectory(folder);
+        window.UpdateLayout();
+        using var frame = Assert.IsAssignableFrom<Bitmap>(window.CaptureRenderedFrame());
+        frame.Save(Path.Combine(folder, $"browse-{name}.png"), PngBitmapEncoderOptions.Default);
+    }
+
+    private static void Click(Window window, Point point)
+    {
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Ui.Flush();
+    }
 }

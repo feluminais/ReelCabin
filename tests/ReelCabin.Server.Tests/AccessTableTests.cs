@@ -39,6 +39,8 @@ public sealed class AccessTableTests
         { "GET", "/api/v1/titles/{f}/next" },
         { "GET", "/api/v1/search/local" },
         { "GET", "/api/v1/search" },
+        { "GET", "/api/v1/search/discover" },
+        { "GET", "/api/v1/search/people/{f}" },
         { "GET", "/api/v1/online/movie/{f}" },
         { "GET", "/api/v1/online/tv/{f}/seasons/1" },
         { "GET", "/api/v1/images/342/{f}.jpg" },

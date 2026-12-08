@@ -4,20 +4,24 @@ using ReelCabin.Core.Metadata;
 
 namespace ReelCabin.Core.Library;
 
-/// <summary>What a filter or a facet looks at: a library title, or a watchlist entry.</summary>
+/// <summary>What a filter or a facet looks at: a library title, watchlist entry or online candidate.</summary>
 /// <param name="Downloaded">Its files are on this PC.</param>
 /// <param name="Watched">A watched movie, or a watched show (see <see cref="TitleCard.Watched"/>).</param>
 /// <param name="Started">Not watched, but a file of it was played part-way or watched.</param>
+/// <param name="SeenKnown">The source knows whether the title has been watched or started.</param>
 public sealed record FilterSubject(
     string Name, TitleKind Kind, int? Year, double? Rating, TitleFacts? Facts, bool Downloaded = true, bool Watched = false,
-    bool Started = false)
+    bool Started = false, bool SeenKnown = true)
 {
     public static FilterSubject Of(TitleCard card) =>
         new(card.Name, card.Kind, card.Year, card.Rating, card.Facts, !card.Missing, card.Watched,
             !card.Watched && card.State is { } state && (state.AnyWatched || state.Resumes));
 
     public static FilterSubject Of(WatchlistEntry entry) =>
-        new(entry.Name, entry.Kind, entry.Year, entry.Rating, entry.Facts, entry.LibraryTitleId is not null);
+        new(entry.Name, entry.Kind, entry.Year, entry.Rating, entry.Facts, entry.LibraryTitleId is not null, SeenKnown: false);
+
+    public static FilterSubject Of(SearchCandidate candidate) =>
+        new(candidate.Name, candidate.Kind, candidate.Year, candidate.Rating, null, Downloaded: false, SeenKnown: false);
 }
 
 public enum RuntimeBand { UpTo30, UpTo60, UpTo90, UpTo120, Over120 }
@@ -27,10 +31,12 @@ public enum WatchState { Unwatched, Started, Watched }
 
 /// <summary>
 /// The filters of a poster grid. A null field filters nothing, and all the others must match. A title whose year,
-/// rating or facts are unknown does not match a filter that asks about them.
+/// rating, facts or watch state are unknown does not match a filter that asks about them.
 /// </summary>
 /// <param name="Text">Part of the name, ignoring case, accents and punctuation.</param>
 /// <param name="Decade">The first year of the decade, such as 1990.</param>
+/// <param name="YearFrom">The first included year.</param>
+/// <param name="YearTo">The last included year.</param>
 public sealed record TitleFilter(
     string? Text = null,
     TitleKind? Kind = null,
@@ -42,7 +48,9 @@ public sealed record TitleFilter(
     RuntimeBand? Runtime = null,
     string? Language = null,
     bool DownloadedOnly = false,
-    WatchState? Seen = null)
+    WatchState? Seen = null,
+    int? YearFrom = null,
+    int? YearTo = null)
 {
     public bool Matches(FilterSubject subject)
     {
@@ -50,8 +58,11 @@ public sealed record TitleFilter(
 
         if (Kind is { } kind && subject.Kind != kind) return false;
         if (DownloadedOnly && !subject.Downloaded) return false;
-        if (Seen is { } seen && StateOf(subject) != seen) return false;
+        if (Seen is { } seen && (!subject.SeenKnown || StateOf(subject) != seen)) return false;
         if (Decade is { } decade && DecadeOf(subject.Year) != decade) return false;
+        if ((YearFrom is not null || YearTo is not null) && subject.Year is not { } year) return false;
+        if (YearFrom is { } from && subject.Year < from) return false;
+        if (YearTo is { } to && subject.Year > to) return false;
         if (MinRating is { } min && !(subject.Rating >= min)) return false;
         if (Genre is not null && subject.Facts?.Genres.Contains(Genre, StringComparer.OrdinalIgnoreCase) != true) return false;
         if (Actor is not null && !HasPerson(subject.Facts?.Cast, Actor)) return false;

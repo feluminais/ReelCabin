@@ -46,14 +46,23 @@ public partial class SearchPalette : UserControl
             case Key.Up:
                 _vm.MoveUpCommand.Execute(null);
                 break;
+            case Key.Enter when _vm.HasActiveFilter:
+                _vm.CommitFilterCommand.Execute(null);
+                break;
             case Key.Enter:
                 _vm.OpenSelectedCommand.Execute(null);
                 break;
             case Key.Escape:
                 _vm.EscapeCommand.Execute(null);
                 break;
+            case Key.Back when _vm.HasActiveFilter && _vm.Query.Length == 0:
+                _vm.CancelFilterEntryCommand.Execute(null);
+                break;
             case Key.Back when _vm.HasScope && _vm.Query.Length == 0:
                 _vm.ClearScopeCommand.Execute(null);
+                break;
+            case Key.Back when _vm.Filters.Count > 0 && _vm.Query.Length == 0:
+                _vm.RemoveLastFilterCommand.Execute(null);
                 break;
             default:
                 return;
@@ -65,6 +74,18 @@ public partial class SearchPalette : UserControl
     // A long list scrolls: keep the selected row in view. The rows are laid out after the change, so wait for that.
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(SearchPaletteViewModel.ActiveFilter) && _vm is not null)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_vm is not null && Input.Text != _vm.Query)
+                {
+                    Input.SetCurrentValue(TextBox.TextProperty, _vm.Query);
+                    Input.CaretIndex = _vm.Query.Length;
+                }
+            }, DispatcherPriority.Input);
+        }
+
         if (e.PropertyName != nameof(SearchPaletteViewModel.SelectedIndex) || _vm is null) return;
 
         var index = _vm.SelectedIndex;

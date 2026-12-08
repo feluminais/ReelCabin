@@ -9,6 +9,11 @@ internal sealed class TmdbSearchResponse
     [JsonPropertyName("results")] public List<TmdbSearchItem>? Results { get; set; }
 }
 
+internal sealed class TmdbGenreResponse
+{
+    [JsonPropertyName("genres")] public List<TmdbNamed>? Genres { get; set; }
+}
+
 internal sealed class TmdbSearchItem
 {
     [JsonPropertyName("id")] public int Id { get; set; }
@@ -27,6 +32,7 @@ internal sealed class TmdbSearchItem
     [JsonPropertyName("vote_count")] public int VoteCount { get; set; }
     [JsonPropertyName("poster_path")] public string? PosterPath { get; set; }
     [JsonPropertyName("overview")] public string? Overview { get; set; }
+    [JsonPropertyName("genre_ids")] public List<int>? GenreIds { get; set; }
 
     /// <summary>For a person in /search/multi: "Acting", "Directing", ...</summary>
     [JsonPropertyName("known_for_department")] public string? Department { get; set; }

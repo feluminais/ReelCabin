@@ -1,4 +1,5 @@
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata.Imdb;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
@@ -67,6 +68,12 @@ public sealed class MetadataCache(
         var found = await inner.SearchEverythingAsync(query, ct).ConfigureAwait(false);
         return found with { Titles = WithKnownRatings(found.Titles) };
     }
+
+    public Task<IReadOnlyList<GenreCandidate>> GetGenresAsync(CancellationToken ct) => inner.GetGenresAsync(ct);
+
+    public async Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
+        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
+        WithKnownRatings(await inner.DiscoverAsync(kind, filter, personId, acting, directing, ct).ConfigureAwait(false));
 
     /// <summary>
     /// Kept in memory for a day, so going back to a person's page asks nothing. The ratings are worked out on each read,

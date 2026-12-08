@@ -25,8 +25,14 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
 
     public BulkObservableCollection<PosterItemViewModel> Items { get; } = new();
 
-    /// <summary>Cards under a second heading, below <see cref="Items"/>: a person's titles the library does not have.</summary>
+    /// <summary>Cards under a second heading, such as titles the library does not have.</summary>
     public BulkObservableCollection<PosterItemViewModel> MoreItems { get; } = new();
+
+    [ObservableProperty]
+    public partial bool IsItemsExpanded { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsMoreExpanded { get; set; } = true;
 
     /// <summary>The heading over <see cref="Items"/>; null for none.</summary>
     [ObservableProperty]
@@ -114,6 +120,12 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
 
     [RelayCommand]
     private void Back() => GoBack();
+
+    [RelayCommand]
+    private void ToggleItemsExpanded() => IsItemsExpanded = !IsItemsExpanded;
+
+    [RelayCommand]
+    private void ToggleMoreExpanded() => IsMoreExpanded = !IsMoreExpanded;
 
     public override bool GoBack()
     {

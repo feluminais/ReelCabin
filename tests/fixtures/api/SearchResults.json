@@ -83,5 +83,9 @@
     "reason": 0,
     "service": 1,
     "retryAt": "2026-12-02T18:30:00\u002B00:00"
-  }
+  },
+  "genres": [
+    "Crime",
+    "Drama"
+  ]
 }

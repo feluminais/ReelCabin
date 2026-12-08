@@ -1,3 +1,4 @@
+using ReelCabin.Core.Identification;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
@@ -46,14 +47,51 @@ public sealed class SearchService(
         try
         {
             var found = await provider.SearchEverythingAsync(text, ct).ConfigureAwait(false);
+            IReadOnlyList<string> genres = [];
+            try
+            {
+                genres = (await provider.GetGenresAsync(ct).ConfigureAwait(false))
+                    .Select(g => g.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            }
+            catch (MetadataUnavailableException e)
+            {
+                Failure(e); // genre discovery is optional; a title/person answer remains useful
+            }
+
             var online = found.Titles.Take(MaxOnlineResults)
                 .Select(c => new OnlineResult(c, ReachableTitleId(c)))
                 .ToList();
-            return new SearchResults(local, online, OnlineState.Ok, found.People.Take(MaxPeopleResults).ToList());
+            return new SearchResults(local, online, OnlineState.Ok, found.People.Take(MaxPeopleResults).ToList(), Genres: genres);
         }
         catch (MetadataUnavailableException e)
         {
             return new SearchResults(local, [], StateOf(Failure(e).Reason), Problem: e.Problem);
+        }
+    }
+
+    public async Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(
+        TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!connectivity.IsOnline) return new(null, Offline);
+
+        try
+        {
+            if (personId is not > 0 && (filter.Actor ?? filter.Director) is { } name)
+            {
+                var people = (await provider.SearchEverythingAsync(name, ct).ConfigureAwait(false)).People;
+                personId = people.FirstOrDefault(person => TitleNormalizer.Normalize(person.Name) == TitleNormalizer.Normalize(name))?.Id;
+                if (personId is not > 0)
+                    return new(await provider.DiscoverAsync(TitleKind.Movie, filter, null, acting, directing, ct).ConfigureAwait(false));
+            }
+
+            var byKind = await Task.WhenAll(Enum.GetValues<TitleKind>()
+                .Select(kind => provider.DiscoverAsync(kind, filter, personId, acting, directing, ct))).ConfigureAwait(false);
+            return new(byKind.SelectMany(found => found).DistinctBy(c => (c.TmdbId, c.Kind)).ToList());
+        }
+        catch (MetadataUnavailableException e)
+        {
+            return new(null, Failure(e));
         }
     }
 

@@ -109,7 +109,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             titles.Search,
             library,
             new PaletteActions(OpenTitleFromSearch, OpenOnlineTitle, () => Navigate(SettingsPage), RescanAsync, ShowHiddenItems,
-                facets is null ? null : OpenBrowse),
+                OpenBrowse),
             hub,
             timeProvider ?? TimeProvider.System,
             () => IsSearchOpen = false,

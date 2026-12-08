@@ -1,3 +1,5 @@
+using ReelCabin.Core.Library;
+
 namespace ReelCabin.Core.Metadata;
 
 /// <summary>
@@ -15,6 +17,14 @@ public interface IMetadataProvider
     /// <summary><see cref="SearchAnyAsync"/> with the people the same search found.</summary>
     async Task<SearchEverything> SearchEverythingAsync(string query, CancellationToken ct) =>
         new(await SearchAnyAsync(query, ct).ConfigureAwait(false), []);
+
+    /// <summary>Genres available for online discovery; empty from a source that does not expose them.</summary>
+    Task<IReadOnlyList<GenreCandidate>> GetGenresAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<GenreCandidate>>([]);
+
+    /// <summary>Titles matching a genre, person and/or year filter; empty from a source without discovery.</summary>
+    Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
+        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<SearchCandidate>>([]);
 
     /// <summary>What a person acted in and directed; empty from a source that knows no people.</summary>
     Task<PersonCredits> GetPersonCreditsAsync(int personId, CancellationToken ct) => Task.FromResult(new PersonCredits([], []));

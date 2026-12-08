@@ -141,6 +141,9 @@ public sealed record TitleDetails(
 /// <param name="Department">What TMDB knows them for ("Acting", "Directing").</param>
 public sealed record PersonCandidate(int Id, string Name, string? Department);
 
+/// <summary>A genre TMDB can use to discover titles.</summary>
+public sealed record GenreCandidate(int Id, TitleKind Kind, string Name);
+
 /// <summary>Everything a free-text search found.</summary>
 public sealed record SearchEverything(IReadOnlyList<SearchCandidate> Titles, IReadOnlyList<PersonCandidate> People);
 

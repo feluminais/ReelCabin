@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Library;
 
 namespace ReelCabin.Core.Metadata.Tmdb;
 
@@ -27,6 +28,8 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
     private readonly ServiceLog _log;
 
     private readonly ApiBudget? _budget;
+    private readonly Lock _genreGate = new();
+    private IReadOnlyList<GenreCandidate>? _genres;
 
     public TmdbClient(HttpClient http, Func<string?> keyAccessor, ActivityHub hub, TimeProvider? timeProvider = null,
         ApiBudget? budget = null)
@@ -65,6 +68,86 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
             .Select(item => new PersonCandidate(item.Id, item.Name!, NullIfEmpty(item.Department)))
             .ToList();
         return new SearchEverything(Candidates(results), people);
+    }
+
+    public async Task<IReadOnlyList<GenreCandidate>> GetGenresAsync(CancellationToken ct)
+    {
+        lock (_genreGate)
+        {
+            if (_genres is { } known) return known;
+        }
+
+        var movies = await GetAsync<TmdbGenreResponse>("/3/genre/movie/list", [], ct).ConfigureAwait(false);
+        var shows = await GetAsync<TmdbGenreResponse>("/3/genre/tv/list", [], ct).ConfigureAwait(false);
+        var found = (movies.Genres ?? []).Where(g => !string.IsNullOrWhiteSpace(g.Name))
+            .Select(g => new GenreCandidate(g.Id, TitleKind.Movie, g.Name!))
+            .Concat((shows.Genres ?? []).Where(g => !string.IsNullOrWhiteSpace(g.Name))
+                .Select(g => new GenreCandidate(g.Id, TitleKind.Show, g.Name!)))
+            .ToList();
+
+        lock (_genreGate) return _genres ??= found;
+    }
+
+    public async Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
+        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
+    {
+        var query = new List<KeyValuePair<string, string>>();
+        HashSet<int>? genreIds = null;
+        if (filter.Genre is { } genre)
+        {
+            var genres = await GetGenresAsync(ct).ConfigureAwait(false);
+            var ids = genres.Where(g => g.Kind == kind && string.Equals(g.Name, genre, StringComparison.OrdinalIgnoreCase))
+                .Select(g => g.Id).ToHashSet();
+            if (ids.Count == 0) return [];
+            genreIds = ids;
+            query.Add(new("with_genres", string.Join(',', ids.Select(id => id.ToString(CultureInfo.InvariantCulture)))));
+        }
+
+        if ((filter.Actor is not null || filter.Director is not null) && personId is not > 0) return [];
+
+        bool Matches(TmdbSearchItem item)
+        {
+            var candidate = ToCandidate(item, kind);
+            var basic = new TitleFilter(Text: filter.Text, Decade: filter.Decade, YearFrom: filter.YearFrom, YearTo: filter.YearTo);
+            return (genreIds is null || item.GenreIds?.Any(genreIds.Contains) == true)
+                && basic.Matches(new FilterSubject(candidate.Name, kind, candidate.Year, candidate.Rating, null));
+        }
+
+        if (personId is > 0)
+        {
+            var credits = await GetAsync<TmdbPersonCredits>(
+                $"/3/person/{personId.Value.ToString(CultureInfo.InvariantCulture)}/combined_credits", [], ct).ConfigureAwait(false);
+            var cast = acting || !directing ? credits.Cast ?? [] : [];
+            var crew = directing || !acting ? (credits.Crew ?? []).Where(c => c.Job is "Director" or "Creator") : [];
+            return cast.Concat(crew).Where(item => KindOf(item.MediaType) == kind && Matches(item))
+                .Select(item => ToCandidate(item, kind)).DistinctBy(c => c.TmdbId).ToList();
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Text))
+        {
+            var search = await GetAsync<TmdbSearchResponse>(kind == TitleKind.Movie ? "/3/search/movie" : "/3/search/tv",
+                [new("query", filter.Text.Trim())], ct).ConfigureAwait(false);
+            return (search.Results ?? []).Where(Matches).Select(item => ToCandidate(item, kind)).ToList();
+        }
+
+        var firstYear = filter.YearFrom;
+        var lastYear = filter.YearTo;
+        if (filter.Decade is { } decade)
+        {
+            firstYear = Math.Max(firstYear ?? decade, decade);
+            lastYear = Math.Min(lastYear ?? decade + 9, decade + 9);
+        }
+
+        if (firstYear is { } lower && lastYear is { } upper && lower > upper) return [];
+        var dateField = kind == TitleKind.Movie ? "primary_release_date" : "first_air_date";
+        if (firstYear is { } from) query.Add(new($"{dateField}.gte", $"{from:0000}-01-01"));
+        if (lastYear is { } to) query.Add(new($"{dateField}.lte", $"{to:0000}-12-31"));
+
+        if (query.Count == 0) return [];
+        query.Add(new("sort_by", "popularity.desc"));
+        var response = await GetAsync<TmdbSearchResponse>(kind == TitleKind.Movie ? "/3/discover/movie" : "/3/discover/tv", query, ct)
+            .ConfigureAwait(false);
+        return (response.Results ?? []).Select(item => ToCandidate(item, kind)).ToList();
     }
 
     public async Task<PersonCredits> GetPersonCreditsAsync(int personId, CancellationToken ct)

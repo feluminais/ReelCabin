@@ -23,6 +23,31 @@ public sealed class RemoteSearchService(ApiClient client) : ISearchService
     internal static string LocalRoute(string query, int limit) =>
         string.Create(CultureInfo.InvariantCulture, $"search/local?q={Uri.EscapeDataString(query)}&limit={limit}");
 
+    internal static string DiscoverRoute(TitleFilter filter, int? personId, bool acting, bool directing)
+    {
+        var query = new List<string>();
+        void Add(string name, string? value)
+        {
+            if (value is not null) query.Add($"{name}={Uri.EscapeDataString(value)}");
+        }
+
+        Add("text", filter.Text);
+        Add("genre", filter.Genre);
+        Add("actor", filter.Actor);
+        Add("director", filter.Director);
+        if (filter.Decade is { } decade) Add("decade", decade.ToString(CultureInfo.InvariantCulture));
+        if (filter.YearFrom is { } from) Add("yearFrom", from.ToString(CultureInfo.InvariantCulture));
+        if (filter.YearTo is { } to) Add("yearTo", to.ToString(CultureInfo.InvariantCulture));
+        if (personId is > 0)
+        {
+            Add("personId", personId.Value.ToString(CultureInfo.InvariantCulture));
+            Add("acting", acting ? "true" : "false");
+            Add("directing", directing ? "true" : "false");
+        }
+
+        return $"search/discover?{string.Join('&', query)}";
+    }
+
     public async Task<SearchResults> SearchAsync(string query, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -42,6 +67,14 @@ public sealed class RemoteSearchService(ApiClient client) : ISearchService
         }
     }
 
+    public async Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(
+        TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
+    {
+        var answer = await TryAsync(() => client.GetAsync<List<SearchCandidate>>(
+            DiscoverRoute(filter, personId, acting, directing), ct));
+        return new(answer.Value, answer.Problem);
+    }
+
     public async Task<OnlineAnswer<TitleDetails>> GetOnlineDetailsAsync(int tmdbId, TitleKind kind, CancellationToken ct)
     {
         var group = kind == TitleKind.Movie ? "movie" : "tv";
@@ -54,6 +87,9 @@ public sealed class RemoteSearchService(ApiClient client) : ISearchService
         var group = kind == TitleKind.Movie ? "movie" : "tv";
         return await TryAsync(() => client.GetAsync<TitleDetails>(string.Create(CultureInfo.InvariantCulture, $"online/{group}/{tmdbId}?cast=true"), ct));
     }
+
+    public Task<OnlineAnswer<PersonCredits>> GetPersonCreditsAsync(int personId, CancellationToken ct) =>
+        TryAsync(() => client.GetAsync<PersonCredits>(string.Create(CultureInfo.InvariantCulture, $"search/people/{personId}"), ct));
 
     public Task<OnlineAnswer<SeasonDetails>> GetOnlineSeasonAsync(int tmdbId, int season, CancellationToken ct) =>
         GetOnlineSeasonAsync(tmdbId, season, omdbScores: false, ct);
