@@ -20,7 +20,7 @@ public sealed record OnlineResult(SearchCandidate Candidate, int? LibraryTitleId
 /// <param name="Problem">For a <paramref name="State"/> that is a failure: which service, and when it ends if known.</param>
 public sealed record SearchResults(
     IReadOnlyList<TitleCard> Library, IReadOnlyList<OnlineResult> Online, OnlineState State,
-    IReadOnlyList<PersonCandidate>? People = null, MetadataProblem? Problem = null)
+    IReadOnlyList<PersonCandidate>? People = null, MetadataProblem? Problem = null, IReadOnlyList<string>? Genres = null)
 {
     /// <summary>Why there are no online hits, when <see cref="State"/> is a failure; the reason alone when nothing more came with it.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -47,6 +47,11 @@ public interface ISearchService
     /// <see cref="OperationCanceledException"/>.
     /// </summary>
     Task<SearchResults> SearchAsync(string query, CancellationToken ct);
+
+    /// <summary>Finds online titles matching a browse filter; the caller keeps local results when none are available.</summary>
+    Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(
+        TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
+        Task.FromResult(new OnlineAnswer<IReadOnlyList<SearchCandidate>>(null));
 
     /// <summary>
     /// The details of an online hit, or why the source cannot give them. A title on the watchlist answers offline from

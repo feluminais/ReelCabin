@@ -137,6 +137,14 @@ internal sealed class FakeSearch : ISearchService
 {
     public List<SearchCandidate> Candidates { get; } = [];
 
+    public IReadOnlyList<PersonCandidate> People { get; set; } = [];
+
+    public IReadOnlyList<string> Genres { get; set; } = [];
+
+    public IReadOnlyList<SearchCandidate>? Discoveries { get; set; }
+
+    public Func<CancellationToken, Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>>>? OnDiscover { get; set; }
+
     public OnlineState State { get; set; } = OnlineState.Ok;
 
     public TitleDetails? Details { get; set; }
@@ -157,7 +165,7 @@ internal sealed class FakeSearch : ISearchService
         var online = State == OnlineState.Ok
             ? Candidates.Select(c => new OnlineResult(c, LibraryIds.TryGetValue(c.TmdbId, out var id) ? id : null)).ToList()
             : [];
-        return Task.FromResult(new SearchResults([], online, State, Problem: State == OnlineState.Ok ? null : Problem));
+        return Task.FromResult(new SearchResults([], online, State, People, State == OnlineState.Ok ? null : Problem, Genres));
     }
 
     /// <summary>What GetPersonCreditsAsync answers.</summary>
@@ -170,6 +178,10 @@ internal sealed class FakeSearch : ISearchService
         where T : class => new(value, value is null ? Problem : null);
 
     public Task<OnlineAnswer<PersonCredits>> GetPersonCreditsAsync(int personId, CancellationToken ct) => Task.FromResult(Answer(Credits));
+
+    public Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(
+        TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
+        OnDiscover is { } discover ? discover(ct) : Task.FromResult(Answer(Discoveries));
 
     /// <summary>What GetDetailsWithCastAsync answers; a title not here gets no answer.</summary>
     public Dictionary<(int TmdbId, TitleKind Kind), TitleDetails> WithCast { get; } = [];

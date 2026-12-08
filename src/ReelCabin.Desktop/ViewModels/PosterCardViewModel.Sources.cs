@@ -14,6 +14,7 @@ public sealed partial class PosterCardViewModel
     {
         TitleCard card => FilterSubject.Of(card),
         WatchlistEntry entry => FilterSubject.Of(entry),
+        SearchCandidate candidate => FilterSubject.Of(candidate),
         _ => null,
     };
 

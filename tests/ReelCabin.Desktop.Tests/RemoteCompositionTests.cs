@@ -199,6 +199,7 @@ public sealed class RemoteCompositionTests
 
         Assert.NotNull(viewer.Services.GetRequiredService<ISearchService>());
         Assert.IsType<RemoteLibrary>(viewer.Services.GetRequiredService<ILibrary>());
+        Assert.IsType<LocalFacetSearch>(viewer.Services.GetRequiredService<IFacetSearch>());
     }
 
     [Fact]

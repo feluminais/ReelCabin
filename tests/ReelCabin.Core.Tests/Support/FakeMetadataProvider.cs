@@ -1,4 +1,5 @@
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Library;
 
 namespace ReelCabin.Core.Tests.Support;
 
@@ -22,6 +23,14 @@ public sealed class FakeMetadataProvider : IMetadataProvider
 
     /// <summary>The seasons asked for with OMDb's scores beside the pack's.</summary>
     public List<(int Show, int Season)> OmdbScoreFetches { get; } = [];
+
+    public IReadOnlyList<GenreCandidate> Genres { get; set; } = [];
+
+    public IReadOnlyList<PersonCandidate> People { get; set; } = [];
+
+    public Dictionary<TitleKind, IReadOnlyList<SearchCandidate>> Discoveries { get; } = [];
+
+    public List<(TitleKind Kind, TitleFilter Filter, int? PersonId, bool Acting, bool Directing)> DiscoveryRequests { get; } = [];
 
     /// <summary>When set, every call throws <see cref="MetadataUnavailableException"/> with this reason.</summary>
     public UnavailableReason? Unavailable { get; set; }
@@ -85,6 +94,25 @@ public sealed class FakeMetadataProvider : IMetadataProvider
         AnySearches.Add(query);
         IReadOnlyList<SearchCandidate> found = _searchesAny.TryGetValue(query, out var hit) ? hit : [];
         return Task.FromResult(found);
+    }
+
+    public async Task<SearchEverything> SearchEverythingAsync(string query, CancellationToken ct) =>
+        new(await SearchAnyAsync(query, ct), People);
+
+    public Task<IReadOnlyList<GenreCandidate>> GetGenresAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        ThrowIfUnavailable();
+        return Task.FromResult(Genres);
+    }
+
+    public Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
+        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        ThrowIfUnavailable();
+        DiscoveryRequests.Add((kind, filter, personId, acting, directing));
+        return Task.FromResult(Discoveries.GetValueOrDefault(kind) ?? []);
     }
 
     public Task<(int TmdbId, TitleKind Kind)?> FindByImdbIdAsync(string imdbId, CancellationToken ct)

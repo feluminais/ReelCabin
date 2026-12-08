@@ -7,8 +7,8 @@ using ReelCabin.Core.Identification;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Desktop.Controls;
-using ReelCabin.Core.Settings;
 using ReelCabin.Core.Remote;
+using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Desktop.ViewModels;
 
@@ -27,6 +27,36 @@ public sealed record PaletteActions(
     Action<BrowseTarget>? Browse = null);
 
 public enum PaletteRowKind { Header, Note, Item }
+
+public enum PaletteFilterKind { Director, Year, Years }
+
+public sealed partial class PaletteFilterChip(
+    PaletteFilterKind kind, string value, int? personId, bool acting, bool directing, Action remove) : ObservableObject
+{
+    public PaletteFilterKind Kind { get; } = kind;
+
+    public string Value { get; } = value;
+
+    public int? PersonId { get; } = personId;
+
+    public bool Acting { get; } = acting;
+
+    public bool Directing { get; } = directing;
+
+    public string Label => Kind switch
+    {
+        PaletteFilterKind.Director => "Director",
+        PaletteFilterKind.Year => "Year",
+        _ => "Years",
+    };
+
+    public string Text => Kind == PaletteFilterKind.Years
+        ? $"{Label}: {Value.Replace(' ', '–')}"
+        : $"{Label}: {Value}";
+
+    [RelayCommand]
+    private void Remove() => remove();
+}
 
 /// <summary>The palette's sections, in the order they come when they answer the text equally well.</summary>
 public enum PaletteSection { Movies, Shows, People, Genres, Decades }
@@ -90,6 +120,8 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     public const string SearchingNote = "Searching…";
     public const string NoMatches = "No matches";
     public const string NoCommands = "No commands";
+    public const string FiltersHeader = "Filters";
+    public const string BrowseFiltered = "Browse results";
 
     /// <summary>How long typing must pause before TMDB is asked.</summary>
     public static readonly TimeSpan OnlineDelay = TimeSpan.FromMilliseconds(300);
@@ -106,7 +138,9 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     private readonly IFacetSearch? _facets;
     private readonly RatingSwitches? _ratings;
     private IReadOnlyList<Facet> _facetHits = [];
+    private IReadOnlyList<Facet> _onlineFacetHits = [];
     private IReadOnlyList<PersonCandidate> _peopleHits = [];
+    private string _filterSearchText = "";
 
     private CancellationTokenSource? _onlineCancel;
     private IReadOnlyList<TitleCard> _libraryHits = [];
@@ -145,7 +179,39 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
     /// <summary>What the box holds.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterHint))]
     public partial string Query { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveFilter), nameof(Placeholder), nameof(FilterEntryLabel), nameof(FilterEntryOpacity), nameof(FilterHint))]
+    public partial PaletteFilterKind? ActiveFilter { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFilters))]
+    public partial IReadOnlyList<PaletteFilterChip> Filters { get; private set; } = [];
+
+    public bool HasFilters => Filters.Count > 0;
+
+    public bool HasActiveFilter => ActiveFilter is not null;
+
+    public string FilterEntryLabel => ActiveFilter switch
+    {
+        PaletteFilterKind.Director => "Director",
+        PaletteFilterKind.Year => "Year",
+        PaletteFilterKind.Years => "Years",
+        _ => "",
+    };
+
+    public double FilterEntryOpacity => HasActiveFilter ? 1 : 0;
+
+
+    public string? FilterHint => ActiveFilter switch
+    {
+        PaletteFilterKind.Director => FilterValue(Query).Length == 0 ? "Type a director" : "Press Enter to add",
+        PaletteFilterKind.Year => TryYear(FilterValue(Query), out _) ? "Press Enter to add" : "Enter a year (1870–2100)",
+        PaletteFilterKind.Years => TryYears(FilterValue(Query), out _, out _) ? "Press Enter to add" : "Enter two years in order",
+        _ => null,
+    };
 
     /// <summary>The one section searched, beside the box ("People"); null when every section is.</summary>
     [ObservableProperty]
@@ -154,7 +220,9 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
     public bool HasScope => ScopeText is not null;
 
-    public string Placeholder => _scope is { } scope ? $"Search {HeaderOf(scope).ToLowerInvariant()}" : DefaultPlaceholder;
+    public string Placeholder => ActiveFilter is not null
+        ? "Type to filter"
+        : _scope is { } scope ? $"Search {HeaderOf(scope).ToLowerInvariant()}" : DefaultPlaceholder;
 
     /// <summary>Headers, notes and choices, in the order shown.</summary>
     [ObservableProperty]
@@ -184,6 +252,9 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     public void Reset()
     {
         SetScope(null);
+        ActiveFilter = null;
+        Filters = [];
+        _filterSearchText = "";
         Query = "";
         Update(""); // the text may already have been empty, which raises no change
     }
@@ -212,8 +283,58 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     private void Escape()
     {
         if (Query.Length > 0) Query = "";
+        else if (ActiveFilter is not null) CancelFilterEntry();
+        else if (Filters.Count > 0) RemoveLastFilter();
         else if (_scope is not null) ClearScope();
         else _close();
+    }
+
+    [RelayCommand]
+    private async Task CommitFilter()
+    {
+        if (ActiveFilter is not { } kind) return;
+        var value = FilterValue(Query);
+        if (kind == PaletteFilterKind.Director && value.Length == 0) return;
+        if (kind == PaletteFilterKind.Year && !TryYear(value, out _)) return;
+        if (kind == PaletteFilterKind.Years && !TryYears(value, out _, out _)) return;
+
+        int? personId = null;
+        var acting = false;
+        var directing = false;
+        if (kind == PaletteFilterKind.Director)
+        {
+            var typed = Query;
+            await _onlineTask;
+            if (ActiveFilter != kind || !string.Equals(Query, typed, StringComparison.Ordinal)) return;
+            var normalized = TitleNormalizer.Normalize(value);
+            var person = _peopleHits.FirstOrDefault(p => TitleNormalizer.Normalize(p.Name) == normalized);
+            var directors = _peopleHits.Where(p => p.Department == "Directing").ToList();
+            person ??= directors.Count == 1 ? directors[0] : null;
+            if (person is not null)
+            {
+                value = person.Name;
+                personId = person.Id;
+            }
+            else
+            {
+                var facet = _facetHits.FirstOrDefault(f => f.Kind == FacetKind.Director && f.PersonId > 0 &&
+                    TitleNormalizer.Normalize(f.Value) == normalized);
+                personId = facet?.PersonId;
+            }
+            acting = false;
+            directing = true;
+        }
+
+        var chip = new PaletteFilterChip(kind, value, personId, acting, directing, () => RemoveFilter(kind));
+        var replaceYears = kind is PaletteFilterKind.Year or PaletteFilterKind.Years;
+        Filters = Filters.Where(existing => replaceYears
+            ? existing.Kind is not (PaletteFilterKind.Year or PaletteFilterKind.Years)
+            : existing.Kind != kind).Append(chip).ToList();
+        var searchText = _filterSearchText;
+        _filterSearchText = "";
+        ActiveFilter = null;
+        Query = searchText;
+        Update(searchText);
     }
 
     /// <summary>Back to searching every section; Backspace in an empty box does it.</summary>
@@ -231,13 +352,112 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         OnPropertyChanged(nameof(Placeholder));
     }
 
-    partial void OnQueryChanged(string value) => Update(value);
+    private bool TryEnterFilter(string value)
+    {
+        var text = value.TrimStart();
+        var tokens = new (string Token, PaletteFilterKind Kind)[]
+        {
+            ("@years", PaletteFilterKind.Years),
+            ("@year", PaletteFilterKind.Year),
+            ("@director", PaletteFilterKind.Director),
+        };
+
+        foreach (var (token, kind) in tokens)
+        {
+            var index = text.IndexOf(token, StringComparison.OrdinalIgnoreCase);
+            if (index < 0 || (index > 0 && !char.IsWhiteSpace(text[index - 1]))) continue;
+
+            _filterSearchText = text[..index].TrimEnd();
+            ActiveFilter = kind;
+            Query = text[(index + token.Length)..].TrimStart(' ', '\t', '(');
+            return true;
+        }
+
+        return false;
+    }
+
+    [RelayCommand]
+    private void CancelFilterEntry()
+    {
+        var searchText = _filterSearchText;
+        _filterSearchText = "";
+        ActiveFilter = null;
+        Query = searchText;
+        Update(searchText);
+    }
+
+    [RelayCommand]
+    private void RemoveLastFilter()
+    {
+        if (Filters.Count > 0) Filters = Filters.Take(Filters.Count - 1).ToList();
+        Rebuild(keepSelection: true);
+    }
+
+    private void RemoveFilter(PaletteFilterKind kind)
+    {
+        Filters = Filters.Where(filter => filter.Kind != kind).ToList();
+        Rebuild(keepSelection: true);
+    }
+
+    private static string FilterValue(string value) => value.Trim().Trim('(', ')').Trim();
+
+    private static bool TryYear(string value, out int year) =>
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out year) && year is >= 1870 and <= 2100;
+
+    private static bool TryYears(string value, out int from, out int to)
+    {
+        var years = FilterValue(value).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (years.Length == 2 && TryYear(years[0], out from) && TryYear(years[1], out to) && from <= to) return true;
+
+        from = 0;
+        to = 0;
+        return false;
+    }
+
+    partial void OnQueryChanged(string value)
+    {
+        if (ActiveFilter is not null && _filterSearchText.Length > 0 &&
+            value.StartsWith(_filterSearchText, StringComparison.Ordinal) && value.Length > _filterSearchText.Length &&
+            char.IsWhiteSpace(value[_filterSearchText.Length]))
+        {
+            var remainder = value[_filterSearchText.Length..].TrimStart();
+            if (remainder.StartsWith('@')) value = remainder;
+        }
+        if (ActiveFilter is not null && value.StartsWith('@'))
+        {
+            if (value.StartsWith("@years", StringComparison.OrdinalIgnoreCase))
+            {
+                ActiveFilter = PaletteFilterKind.Years;
+                Query = value[6..].TrimStart(' ', '\t', '(');
+                return;
+            }
+
+            var token = ActiveFilter == PaletteFilterKind.Year ? "@year" : ActiveFilter == PaletteFilterKind.Director ? "@director" : "@years";
+            if (value.StartsWith(token, StringComparison.OrdinalIgnoreCase))
+            {
+                Query = value[token.Length..].TrimStart(' ', '\t', '(');
+                return;
+            }
+        }
+
+        if (ActiveFilter == PaletteFilterKind.Year && value.StartsWith('s'))
+        {
+            ActiveFilter = PaletteFilterKind.Years;
+            Query = value[1..];
+            return;
+        }
+
+        if (ActiveFilter is null && TryEnterFilter(value)) return;
+        Update(value);
+    }
 
     private void Update(string text)
     {
         Cancel();
         _expanded.Clear();
+        _facetHits = [];
         _onlineHits = [];
+        _onlineFacetHits = [];
         _peopleHits = [];
         _onlineState = null;
 
@@ -273,7 +493,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
     private Task SearchLibraryAsync(string text) => _libraryQuery.RunAsync(
         () => (Titles: _library.SearchLocal(text, SearchService.MaxLibraryResults),
-            Facets: _actions.Browse is null ? [] : _facets?.Find(text, MaxFacets) ?? []),
+            Facets: _actions.Browse is null ? [] : _facets?.Find(text, MaxFacets) ?? Facets.Find(text, [], MaxFacets)),
         hits =>
         {
             _libraryHits = hits.Titles;
@@ -302,7 +522,8 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
             _lastFailure = null;
             _onlineHits = results.Online;
-            _peopleHits = _actions.Browse is null || _searchesServer ? [] : results.People ?? [];
+            _peopleHits = _actions.Browse is null ? [] : results.People ?? [];
+            _onlineFacetHits = _actions.Browse is null ? [] : Facets.FindOnlineGenres(text, results.Genres ?? [], MaxFacets);
             _onlineState = results.State;
             _onlineProblem = results.Failure;
             Rebuild(keepSelection: true);
@@ -332,6 +553,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     private void ShowOffline()
     {
         _onlineHits = [];
+        _onlineFacetHits = [];
         _peopleHits = [];
         _onlineState = OnlineState.Offline;
         _onlineProblem = null;
@@ -371,14 +593,19 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         }
         else if (trimmed.Length > 0)
         {
-            AddSections(rows, trimmed);
-            AddOnlineProblem(rows);
+            if (Filters.Count > 0 && ActiveFilter is null) AddFilterBrowseRow(rows, trimmed);
+            else
+            {
+                AddSections(rows, trimmed);
+                AddOnlineProblem(rows);
+            }
             var waiting = _libraryPending || (_searchesServer && _onlineState is null);
             if (rows.Count == 0 && waiting) rows.Add(new PaletteRow("note:searching", SearchingNote, null, PaletteRowKind.Note, null));
             else if (rows.Count == 0 && _onlineState is not null) empty = NoMatches;
         }
         else if (_scope is null)
         {
+            AddFilterBrowseRow(rows, trimmed);
             AddRecentGroup(rows);
         }
 
@@ -425,6 +652,28 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         Update("");
     }
 
+    private void AddFilterBrowseRow(List<PaletteRow> rows, string text)
+    {
+        if (Filters.Count == 0 || _actions.Browse is not { } browse) return;
+
+        var director = Filters.FirstOrDefault(f => f.Kind == PaletteFilterKind.Director);
+        var year = Filters.FirstOrDefault(f => f.Kind == PaletteFilterKind.Year);
+        var years = Filters.FirstOrDefault(f => f.Kind == PaletteFilterKind.Years);
+        int? from = null;
+        int? to = null;
+        if (year is not null && int.TryParse(year.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var oneYear))
+            from = to = oneYear;
+        if (years is not null && TryYears(years.Value, out var first, out var last)) (from, to) = (first, last);
+
+        var filter = new TitleFilter(Text: string.IsNullOrWhiteSpace(text) ? null : text,
+            Director: director?.Value, YearFrom: from, YearTo: to);
+        var name = string.Join(" · ", Filters.Select(f => f.Text));
+        if (!string.IsNullOrWhiteSpace(text)) name = $"{name} · {text}";
+        var target = BrowseTarget.Filtered(name, filter, director?.PersonId, director?.Acting == true, director?.Directing == true);
+        rows.Add(Header(FiltersHeader));
+        rows.Add(Item("filters:browse", BrowseFiltered, name, Remembering(() => browse(target))));
+    }
+
     // A choice of a section, with how well its name answers the text and where it came from.
     private sealed record Entry(int Rank, bool Library, int Order, PaletteRow Row);
 
@@ -446,11 +695,17 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         if (_actions.Browse is { } browse)
         {
             var order = 0;
-            foreach (var facet in _facetHits.Where(f => f.Kind is FacetKind.Genre or FacetKind.Decade))
+            var local = _facetHits.Where(f => f.Kind is FacetKind.Genre or FacetKind.Decade)
+                .Select(f => (f.Kind, TitleNormalizer.Normalize(f.Value))).ToHashSet();
+            var facets = _facetHits.Concat(_onlineFacetHits)
+                .Where(f => f.Kind is FacetKind.Genre or FacetKind.Decade)
+                .DistinctBy(f => (f.Kind, TitleNormalizer.Normalize(f.Value)));
+            foreach (var facet in facets)
             {
                 var section = facet.Kind == FacetKind.Genre ? PaletteSection.Genres : PaletteSection.Decades;
-                var titles = facet.Count == 1 ? "1 title" : string.Create(CultureInfo.InvariantCulture, $"{facet.Count} titles");
-                Add(section, new Entry(SearchRank.Of(text, facet.Value), true, order++, Item(
+                var isLocal = local.Contains((facet.Kind, TitleNormalizer.Normalize(facet.Value)));
+                var titles = facet.Count == 0 ? "Online" : facet.Count == 1 ? "1 title" : string.Create(CultureInfo.InvariantCulture, $"{facet.Count} titles");
+                Add(section, new Entry(SearchRank.Of(text, facet.Value), isLocal, order++, Item(
                     $"facet:{facet.Kind}:{facet.Value}", facet.Value, titles, Remembering(() => browse(BrowseTarget.Of(facet))))));
             }
         }

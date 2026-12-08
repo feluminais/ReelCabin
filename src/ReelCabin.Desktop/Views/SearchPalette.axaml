@@ -19,6 +19,18 @@
         <Style Selector="Button.choice.selected /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
         </Style>
+        <Style Selector="Button.filter-remove">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="2,0" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Border.palette-field">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+        </Style>
+        <Style Selector="Border.palette-field:focus-within">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
     </UserControl.Styles>
 
     <Border Classes="floating" Padding="12" CornerRadius="{StaticResource OverlayCornerRadius}"
@@ -26,15 +38,56 @@
             BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
             KeyboardNavigation.TabNavigation="Contained">
         <StackPanel Spacing="8">
-            <!-- The section a "Search people" command keeps to sits in the box; Backspace in an empty box drops it. -->
-            <TextBox x:Name="Input" Classes="searchField" Text="{Binding Query}" PlaceholderText="{Binding Placeholder}"
-                     ToolTip.Tip="Movies, shows, actors, directors, genres, decades, or > for commands">
-                <TextBox.InnerLeftContent>
-                    <Border Classes="tag" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasScope}">
-                        <TextBlock Text="{Binding ScopeText}" FontSize="{DynamicResource SmallFontSize}" />
-                    </Border>
-                </TextBox.InnerLeftContent>
-            </TextBox>
+            <Border Classes="palette-field" Background="{DynamicResource TextControlBackground}" BorderThickness="1"
+                    CornerRadius="{StaticResource ControlCornerRadius}" Padding="4,2">
+                <Grid RowDefinitions="Auto,Auto">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Classes="tag" VerticalAlignment="Center" Margin="0,0,4,0" IsVisible="{Binding HasScope}">
+                            <TextBlock Text="{Binding ScopeText}" FontSize="{DynamicResource SmallFontSize}" />
+                        </Border>
+                        <ScrollViewer x:Name="FilterStrip" Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                      IsVisible="{Binding HasFilters}">
+                            <ItemsControl ItemsSource="{Binding Filters}" VerticalAlignment="Center">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PaletteFilterChip">
+                                        <Border Classes="tag" Padding="6,2" CornerRadius="6">
+                                            <StackPanel Orientation="Horizontal" Spacing="3">
+                                                <TextBlock Text="{Binding Text}" FontSize="{DynamicResource SmallFontSize}"
+                                                           MaxWidth="150" TextTrimming="CharacterEllipsis" />
+                                                <Button Classes="filter-remove" Focusable="False" ToolTip.Tip="Remove filter"
+                                                        Command="{Binding RemoveCommand}">
+                                                    <TextBlock Text="×" FontSize="{DynamicResource SmallFontSize}" />
+                                                </Button>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                    <Grid Grid.Row="1">
+                        <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="5"
+                                Opacity="{Binding FilterEntryOpacity}" IsHitTestVisible="False">
+                            <Border.Transitions>
+                                <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.14" /></Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Text="{Binding FilterEntryLabel}" IsVisible="{Binding HasActiveFilter}"
+                                       FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" Margin="6,0,2,0" />
+                            <TextBox x:Name="Input" Grid.Column="1" Classes="bare" Text="{Binding Query}"
+                                     FontSize="{DynamicResource BodyFontSize}" PlaceholderText="{Binding Placeholder}"
+                                     ToolTip.Tip="Search movies, shows, actors, directors, genres or decades. Start with &gt; (greater-than sign) for commands. Type @director, @year or @years to filter." />
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <TextBlock Classes="muted" Text="{Binding FilterHint}" Margin="8,0"
+                       IsVisible="{Binding FilterHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
             <TextBlock Classes="muted" Text="{Binding EmptyText}" Margin="8,4"
                        IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />

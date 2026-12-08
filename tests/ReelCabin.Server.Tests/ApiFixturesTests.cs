@@ -106,7 +106,7 @@ public sealed class ApiFixturesTests
         new FileView(13, "Extra.mkv", "Extra.mkv", false, true, 30.5, 900, false, true),
         new SearchResults(
             [Card1], [new OnlineResult(Candidate, 7)], OnlineState.Ok, [new PersonCandidate(1158, "Al Pacino", "Acting")],
-            new MetadataProblem(UnavailableReason.Offline, ApiService.Omdb, WhenOffset)),
+            new MetadataProblem(UnavailableReason.Offline, ApiService.Omdb, WhenOffset), ["Crime", "Drama"]),
         new OnlineResult(Candidate, 7),
         Candidate,
         new PersonCandidate(1158, "Al Pacino", "Acting"),

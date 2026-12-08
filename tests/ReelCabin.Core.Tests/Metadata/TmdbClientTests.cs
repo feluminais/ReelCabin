@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Metadata.Tmdb;
 using ReelCabin.Core.Tests.Support;
@@ -99,6 +100,81 @@ public class TmdbClientTests
         var show = Assert.Single(results);
         Assert.Equal((1399, TitleKind.Show, "Game of Thrones", 2011), (show.TmdbId, show.Kind, show.Name, show.Year));
         Assert.Equal("/3/search/tv", handler.Requests[0].Uri.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task Discover_UsesGenreAndInclusiveDateRange_AndCachesGenreLists()
+    {
+        var requests = new List<Uri>();
+        var rig = Build(new StubHandler((_, request) =>
+        {
+            requests.Add(request.RequestUri!);
+            return request.RequestUri!.AbsolutePath switch
+            {
+                "/3/genre/movie/list" => Json("""{"genres":[{"id":35,"name":"Comedy"}]}"""),
+                "/3/genre/tv/list" => Json("""{"genres":[{"id":35,"name":"Comedy"}]}"""),
+                _ => Json("""{"results":[{"id":10,"title":"Example","release_date":"1995-01-01"}]}""")
+            };
+        }));
+
+        var genres = await rig.Client.GetGenresAsync(Ct);
+        var results = await rig.Client.DiscoverAsync(TitleKind.Movie,
+            new TitleFilter(Genre: "Comedy", YearFrom: 1995, YearTo: 2004), null, acting: false, directing: false, Ct);
+
+        Assert.Equal(2, genres.Count);
+        Assert.Equal("Example", Assert.Single(results).Name);
+        Assert.Equal(3, requests.Count); // genre lists are fetched once each
+        var request = requests[^1];
+        Assert.Equal("/3/discover/movie", request.AbsolutePath);
+        Assert.Contains("with_genres=35", request.Query, StringComparison.Ordinal);
+        Assert.Contains("primary_release_date.gte=1995-01-01", Uri.UnescapeDataString(request.Query), StringComparison.Ordinal);
+        Assert.Contains("primary_release_date.lte=2004-12-31", Uri.UnescapeDataString(request.Query), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Discover_DecadeUsesTvAirDates_AndRejectsAnEmptyIntersection()
+    {
+        var requests = new List<Uri>();
+        var rig = Build(new StubHandler((_, request) =>
+        {
+            requests.Add(request.RequestUri!);
+            return request.RequestUri!.AbsolutePath switch
+            {
+                "/3/genre/movie/list" or "/3/genre/tv/list" => Json("""{"genres":[]}"""),
+                _ => Json("""{"results":[]}""")
+            };
+        }));
+
+        await rig.Client.DiscoverAsync(TitleKind.Show, new TitleFilter(Decade: 1990), null, false, false, Ct);
+        await rig.Client.DiscoverAsync(TitleKind.Show, new TitleFilter(Decade: 1990, YearFrom: 2000), null, false, false, Ct);
+
+        Assert.Equal("/3/discover/tv", requests[^1].AbsolutePath);
+        Assert.Contains("first_air_date.gte=1990-01-01", Uri.UnescapeDataString(requests[^1].Query), StringComparison.Ordinal);
+        Assert.Contains("first_air_date.lte=1999-12-31", Uri.UnescapeDataString(requests[^1].Query), StringComparison.Ordinal);
+        Assert.Single(requests); // the reversed decade/year intersection makes no request
+    }
+
+    [Fact]
+    public async Task Discover_DirectorUsesActualCreditsForShows_AndAppliesTextAndYears()
+    {
+        var requests = new List<Uri>();
+        var rig = Build(new StubHandler((_, request) =>
+        {
+            requests.Add(request.RequestUri!);
+            return Json("""
+                {"cast":[],"crew":[
+                  {"id":1,"media_type":"tv","name":"Wanted","first_air_date":"1995-01-01","job":"Director"},
+                  {"id":2,"media_type":"tv","name":"Other","first_air_date":"1995-01-01","job":"Director"},
+                  {"id":3,"media_type":"tv","name":"Wanted Later","first_air_date":"2010-01-01","job":"Director"},
+                  {"id":4,"media_type":"tv","name":"Wanted Crew","first_air_date":"1995-01-01","job":"Writer"}]}
+                """);
+        }));
+
+        var results = await rig.Client.DiscoverAsync(TitleKind.Show,
+            new TitleFilter(Text: "Wanted", Director: "Person", YearFrom: 1990, YearTo: 1999), 7, false, true, Ct);
+
+        Assert.Equal("Wanted", Assert.Single(results).Name);
+        Assert.Equal("/3/person/7/combined_credits", Assert.Single(requests).AbsolutePath);
     }
 
     [Fact]

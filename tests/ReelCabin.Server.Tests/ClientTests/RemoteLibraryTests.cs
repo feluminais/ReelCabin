@@ -554,6 +554,43 @@ public sealed class RemoteLibraryTests
     }
 
     [Fact]
+    public async Task Search_DiscoveryAndPersonCreditsRoundTripThroughTheServer()
+    {
+        await using var world = await World.StartAsync();
+        var movie = new SearchCandidate(101, TitleKind.Movie, "Heat", null, 1995, 50, 8.2, null, null);
+        world.Fixture.Provider.Hits.Add(movie);
+        world.Fixture.Provider.Credits = new PersonCredits([movie], []);
+        var search = new RemoteSearchService(world.Client);
+        var filter = new TitleFilter(Text: "Heat", Genre: "Crime", Director: "Michael Mann", YearFrom: 1990, YearTo: 1999);
+
+        var found = await search.DiscoverAsync(filter, 42, false, true, Ct);
+        var credits = await search.GetPersonCreditsAsync(42, Ct);
+
+        Assert.Equal(movie, Assert.Single(found.Value!));
+        Assert.Equal(movie, Assert.Single(credits.Value!.Acting));
+        Assert.Equal(2, world.Fixture.Provider.Discoveries.Count);
+        Assert.All(world.Fixture.Provider.Discoveries, request =>
+            Assert.Equal((filter, 42, false, true), (request.Filter, request.PersonId, request.Acting, request.Directing)));
+    }
+
+    [Fact]
+    public async Task ViewerFacets_IncludeOnlyReachableCollectionFacts()
+    {
+        await using var world = await World.StartAsync();
+        world.Fixture.Titles.SetFacts(101, TitleKind.Movie,
+            new TitleFacts(["Crime"], [new PersonRef(1, "Al Pacino")], []));
+        world.Fixture.Titles.SetFacts(102, TitleKind.Movie,
+            new TitleFacts(["Secret genre"], [new PersonRef(2, "Secret Actor")], []));
+        world.Fixture.Owner.ForgetSnapshot();
+        world.Fixture.Owner.SetHidden(TargetKind.Title, world.Up, true);
+        var facets = new LocalFacetSearch(world.Library, null);
+
+        Assert.Equal("Crime", Assert.Single(facets.Find("crime", 20)).Value);
+        Assert.Equal("Al Pacino", Assert.Single(facets.Find("pacino", 20)).Value);
+        Assert.Empty(facets.Find("secret", 20));
+    }
+
+    [Fact]
     public async Task Search_ShortOrEmptyQuery_SkipsTheOnlineGroup_AndCancelThrows()
     {
         await using var world = await World.StartAsync();

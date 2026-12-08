@@ -35,6 +35,29 @@ internal static class Search
             return ApiResults.Ok(results);
         });
 
+        api.MapGet("search/people/{personId:int}", async (HttpContext context, int personId) =>
+        {
+            if (!tmdb.TryTake(UserOf(context))) return ApiResults.Error(ApiErrorCode.Busy);
+
+            var answer = await SearchFor(context, shared).GetPersonCreditsAsync(personId, context.RequestAborted);
+            return answer.Value is { } credits ? ApiResults.Ok(credits) : ApiResults.NoAnswer(answer.Problem);
+        });
+
+        api.MapGet("search/discover", async (HttpContext context) =>
+        {
+            if (!tmdb.TryTake(UserOf(context))) return ApiResults.Error(ApiErrorCode.Busy);
+
+            var query = context.Request.Query;
+            var filter = new TitleFilter(
+                Text: Value(query["text"]), Genre: Value(query["genre"]), Actor: Value(query["actor"]), Director: Value(query["director"]),
+                Decade: Number(query["decade"]), YearFrom: Number(query["yearFrom"]), YearTo: Number(query["yearTo"]));
+            var answer = await SearchFor(context, shared).DiscoverAsync(filter, Number(query["personId"]),
+                bool.TryParse(query["acting"], out var acting) && acting,
+                bool.TryParse(query["directing"], out var directing) && directing,
+                context.RequestAborted);
+            return answer.Value is { } titles ? ApiResults.Ok(titles) : ApiResults.NoAnswer(answer.Problem);
+        });
+
         // cast=true: the title page's call, with every actor the source lists (ISearchService.GetDetailsWithCastAsync).
         api.MapGet("online/{kind}/{tmdbId:int}", async (HttpContext context, string kind, int tmdbId, bool? cast) =>
         {
@@ -81,6 +104,11 @@ internal static class Search
     }
 
     private static int UserOf(HttpContext context) => DeviceAuth.Viewer(context).Account.Id;
+
+    private static string? Value(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private static int? Number(string? value) => int.TryParse(value, System.Globalization.NumberStyles.None,
+        System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : null;
 
     // Built for this viewer: its library and the viewer it filters by must be the same one.
     private static ISearchService SearchFor(HttpContext context, SharedLibrary shared) =>

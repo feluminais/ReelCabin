@@ -16,7 +16,7 @@ public class SearchPaletteViewModelTests
 
     private sealed class Rig
     {
-        public Rig()
+        public Rig(bool enableBrowse = false)
         {
             var actions = new PaletteActions(
                 id => Calls.Add($"title:{id}"),
@@ -27,7 +27,8 @@ public class SearchPaletteViewModelTests
                     Calls.Add("rescan");
                     return Task.CompletedTask;
                 },
-                () => Calls.Add("hidden"));
+                () => Calls.Add("hidden"),
+                enableBrowse ? target => BrowseTargets.Add(target) : null);
             Palette = new SearchPaletteViewModel(Search, Library, actions, Hub, Clock, () => Closed++);
         }
 
@@ -40,6 +41,8 @@ public class SearchPaletteViewModelTests
         public ActivityHub Hub { get; } = new();
 
         public List<string> Calls { get; } = [];
+
+        public List<BrowseTarget> BrowseTargets { get; } = [];
 
         public int Closed { get; private set; }
 
@@ -246,6 +249,100 @@ public class SearchPaletteViewModelTests
         Assert.Equal("Library · 2017", rows[4].Detail);
         Assert.Equal("2022 · ★ 8.4", rows[5].Detail);
         Assert.All(rows.Where(r => !r.IsHeader), r => Assert.True(r.IsSelectable));
+    }
+
+    [AvaloniaFact]
+    public async Task OnlineGenres_JoinLocalFacetsWithoutCounts()
+    {
+        var rig = new Rig(enableBrowse: true);
+        rig.Search.Genres = ["Crime", "Comedy"];
+
+        await rig.TypeAsync("cri");
+        await rig.PauseAsync();
+
+        var genre = Assert.Single(rig.Palette.Rows, row => row.Text == "Crime");
+        Assert.Equal("Online", genre.Detail);
+    }
+
+    [AvaloniaFact]
+    public async Task FilterTags_CommitAndBrowseWithDirectorAndYearRange()
+    {
+        var rig = new Rig(enableBrowse: true);
+        rig.Search.People = [new PersonCandidate(42, "Cameron", "Directing")];
+        rig.Palette.Query = "@directorCameron";
+        Assert.Equal(PaletteFilterKind.Director, rig.Palette.ActiveFilter);
+        Assert.Equal("Cameron", rig.Palette.Query);
+
+        var commitDirector = rig.Palette.CommitFilterCommand.ExecuteAsync(null);
+        rig.Clock.Advance(Pause);
+        await commitDirector;
+        rig.Palette.Query = "@years 1990 1999";
+        await rig.Palette.CommitFilterCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Director: Cameron", "Years: 1990–1999"], rig.Palette.Filters.Select(filter => filter.Text));
+        rig.Palette.Rows.Single(row => row.Key == "filters:browse").OpenCommand.Execute(null);
+
+        var target = Assert.Single(rig.BrowseTargets);
+        Assert.Equal(42, target.PersonId);
+        Assert.False(target.UsePersonCredits);
+        var filter = Assert.Single(target.Filters);
+        Assert.Equal("Cameron", filter.Director);
+        Assert.Equal((1990, 1999), (filter.YearFrom, filter.YearTo));
+    }
+
+    [AvaloniaFact]
+    public async Task YearsFilter_RejectsReversedRange_AndEscapeCancelsEntry()
+    {
+        var rig = new Rig();
+        rig.Palette.Query = "@years 1999 1990";
+
+        await rig.Palette.CommitFilterCommand.ExecuteAsync(null);
+
+        Assert.Empty(rig.Palette.Filters);
+        Assert.Equal("Enter two years in order", rig.Palette.FilterHint);
+        rig.Palette.EscapeCommand.Execute(null); // clears the typed value
+        rig.Palette.EscapeCommand.Execute(null); // cancels the filter entry
+        Assert.Null(rig.Palette.ActiveFilter);
+        Assert.Equal(0, rig.Closed);
+    }
+
+    [AvaloniaFact]
+    public async Task YearsFilter_CanBeTypedOneCharacterAtATime()
+    {
+        var rig = new Rig();
+        foreach (var character in "@years") rig.Palette.Query += character;
+        Assert.Equal(PaletteFilterKind.Years, rig.Palette.ActiveFilter);
+        rig.Palette.Query += "1990 1999";
+        await rig.Palette.CommitFilterCommand.ExecuteAsync(null);
+        Assert.Equal("1990 1999", Assert.Single(rig.Palette.Filters).Value);
+    }
+
+    [AvaloniaFact]
+    public async Task CommittedFilter_DoesNotShowUnfilteredTitleChoices()
+    {
+        var rig = new Rig(enableBrowse: true);
+        rig.Search.Candidates.Add(Matrix);
+        rig.Palette.Query = "@year2000";
+        await rig.Palette.CommitFilterCommand.ExecuteAsync(null);
+        await rig.TypeAsync("Matrix");
+        await rig.PauseAsync();
+
+        Assert.Contains(rig.Palette.Rows, row => row.Key == "filters:browse");
+        Assert.DoesNotContain(rig.Palette.Rows, row => row.Text == "The Matrix");
+    }
+
+    [AvaloniaFact]
+    public async Task FilterTypedAfterSearchText_PreservesTheSearch()
+    {
+        var rig = new Rig(enableBrowse: true);
+        rig.Palette.Query = "Matrix @year2000";
+        Assert.Equal(PaletteFilterKind.Year, rig.Palette.ActiveFilter);
+        await rig.Palette.CommitFilterCommand.ExecuteAsync(null);
+        Assert.Equal("Matrix", rig.Palette.Query);
+        rig.Palette.Rows.Single(row => row.Key == "filters:browse").OpenCommand.Execute(null);
+        var filter = Assert.Single(Assert.Single(rig.BrowseTargets).Filters);
+        Assert.Equal("Matrix", filter.Text);
+        Assert.Equal((2000, 2000), (filter.YearFrom, filter.YearTo));
     }
 
     [AvaloniaFact]

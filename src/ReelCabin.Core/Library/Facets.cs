@@ -48,6 +48,12 @@ public static class Facets
         var found = new Dictionary<(FacetKind Kind, string Value, int PersonId), (int Rank, int Count)>();
         var seen = new Dictionary<string, int>(StringComparer.Ordinal); // a name's rank, worked out once
 
+        if (decade is { } knownDecade)
+        {
+            var value = string.Create(CultureInfo.InvariantCulture, $"{knownDecade}s");
+            found[(FacetKind.Decade, value, 0)] = (0, 0);
+        }
+
         void Count(FacetKind kind, string value, int personId, int minLength)
         {
             if (typed.Length < minLength) return;
@@ -81,6 +87,25 @@ public static class Facets
             .ToList();
     }
 
+    /// <summary>The online genres whose names match the query, available even when no local title has them.</summary>
+    public static IReadOnlyList<Facet> FindOnlineGenres(string query, IEnumerable<string> genres, int limit)
+    {
+        var typed = TitleNormalizer.Normalize(query ?? "");
+        if (typed.Length < MinGenreLength || limit <= 0) return [];
+
+        var words = typed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return genres
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(name => (Name: name.Trim(), Rank: Rank(typed, words, TitleNormalizer.Normalize(name))))
+            .Where(match => match.Rank >= 0)
+            .OrderBy(match => match.Rank)
+            .ThenBy(match => match.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(limit)
+            .Select(match => new Facet(FacetKind.Genre, match.Name, 0))
+            .ToList();
+    }
+
     private static int Rank(string typed, string[] words, string name) =>
         SearchRank.Normalized(typed, words, name) is var rank and < SearchRank.Other ? rank : -1;
 
@@ -103,12 +128,12 @@ public static class Facets
 public sealed class LocalFacetSearch : IFacetSearch
 {
     private readonly ILibrary _library;
-    private readonly IWatchlist _watchlist;
+    private readonly IWatchlist? _watchlist;
     private readonly Lock _gate = new();
     private IReadOnlyList<FilterSubject>? _subjects;
     private int _version;
 
-    public LocalFacetSearch(ILibrary library, IWatchlist watchlist)
+    public LocalFacetSearch(ILibrary library, IWatchlist? watchlist)
     {
         _library = library;
         _watchlist = watchlist;
@@ -134,8 +159,10 @@ public sealed class LocalFacetSearch : IFacetSearch
         }
 
         // A saved title that is downloaded is already counted as a library title.
-        var built = _library.RecentlyAdded(int.MaxValue).Select(FilterSubject.Of)
-            .Concat(_watchlist.Entries().Where(e => e.LibraryTitleId is null).Select(FilterSubject.Of))
+        var built = _library.Titles(TitleKind.Movie, TitleSort.Name, includeHidden: false)
+            .Concat(_library.Titles(TitleKind.Show, TitleSort.Name, includeHidden: false))
+            .Select(FilterSubject.Of)
+            .Concat((_watchlist?.Entries() ?? []).Where(e => e.LibraryTitleId is null).Select(FilterSubject.Of))
             .ToList();
 
         lock (_gate)

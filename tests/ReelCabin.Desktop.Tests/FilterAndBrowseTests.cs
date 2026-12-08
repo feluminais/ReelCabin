@@ -14,12 +14,29 @@ public class FilterAndBrowseTests
 
     private readonly ActivityHub _hub = new();
     private readonly FakeLibrary _library = new();
+    private readonly FakeWatchlist _watchlist = new();
 
     private async Task<TitleGridViewModel> Grid()
     {
         var grid = new TitleGridViewModel(TitleKind.Movie, _library, _hub, Posters.None(), new PageActions(_ => { }, _ => { }, _ => { }));
         await grid.RefreshAsync();
         return grid;
+    }
+
+    [AvaloniaFact]
+    public void LocalFacets_IncludeEveryVisibleMovieAndShow_AndUnmatchedTitles()
+    {
+        var drama = new TitleFacts(["Drama"], [], []);
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Movie") with { Facts = drama, TmdbId = null });
+        _library.TitleCards.Add(FakeLibrary.Card(2, "Show", TitleKind.Show) with { Facts = drama, TmdbId = null });
+        _library.TitleCards.Add(FakeLibrary.Card(3, "Hidden") with { Facts = drama, Hidden = true });
+        _watchlist.Listed.Add(FakeWatchlist.Entry(40, "Saved", genres: "Drama"));
+
+        var facet = Assert.Single(new LocalFacetSearch(_library, _watchlist).Find("drama", 5));
+
+        Assert.Equal(new Facet(FacetKind.Genre, "Drama", 3), facet);
+        Assert.Equal([(TitleKind.Movie, false), (TitleKind.Show, false)],
+            _library.TitleQueries.Select(query => (query.Kind, query.IncludeHidden)));
     }
 
     [AvaloniaFact]

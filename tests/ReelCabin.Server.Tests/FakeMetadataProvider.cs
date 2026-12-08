@@ -1,3 +1,4 @@
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 
 namespace ReelCabin.Server.Tests;
@@ -6,6 +7,10 @@ namespace ReelCabin.Server.Tests;
 public sealed class FakeMetadataProvider : IMetadataProvider
 {
     public List<SearchCandidate> Hits { get; } = [];
+
+    public List<(TitleKind Kind, TitleFilter Filter, int? PersonId, bool Acting, bool Directing)> Discoveries { get; } = [];
+
+    public PersonCredits Credits { get; set; } = new([], []);
 
     public Dictionary<(int TmdbId, TitleKind Kind), TitleDetails> Titles { get; } = [];
 
@@ -16,6 +21,17 @@ public sealed class FakeMetadataProvider : IMetadataProvider
 
     public Task<IReadOnlyList<SearchCandidate>> SearchAnyAsync(string query, CancellationToken ct) =>
         Failure is null ? Task.FromResult<IReadOnlyList<SearchCandidate>>(Hits) : throw Failure;
+
+    public Task<PersonCredits> GetPersonCreditsAsync(int personId, CancellationToken ct) =>
+        Failure is null ? Task.FromResult(Credits) : throw Failure;
+
+    public Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
+        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
+    {
+        if (Failure is not null) throw Failure;
+        Discoveries.Add((kind, filter, personId, acting, directing));
+        return Task.FromResult<IReadOnlyList<SearchCandidate>>(Hits.Where(hit => hit.Kind == kind).ToList());
+    }
 
     public Task<TitleDetails> GetTitleAsync(int tmdbId, TitleKind kind, CancellationToken ct) =>
         Failure is not null ? throw Failure

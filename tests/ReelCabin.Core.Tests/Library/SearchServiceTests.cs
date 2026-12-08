@@ -333,6 +333,52 @@ public sealed class SearchServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OnlineSearch_ReturnsGenresAlongsideTitles()
+    {
+        _tmdb.OnSearchAny("crime", Hit(10, "Crime Story"));
+        _tmdb.Genres = [new GenreCandidate(80, TitleKind.Movie, "Crime"), new GenreCandidate(10759, TitleKind.Show, "Action & Adventure")];
+
+        var results = await _service.SearchAsync("crime", Ct);
+
+        Assert.Equal(["Crime", "Action & Adventure"], results.Genres);
+        Assert.Single(results.Online);
+    }
+
+    [Fact]
+    public async Task Discover_SearchesBothKindsAndKeepsLocalResultsAvailableOnFailure()
+    {
+        var movie = Hit(10, "Crime Story");
+        var show = Hit(11, "Crime Show", TitleKind.Show);
+        _tmdb.Discoveries[TitleKind.Movie] = [movie];
+        _tmdb.Discoveries[TitleKind.Show] = [show];
+        var filter = new TitleFilter(Genre: "Crime", YearFrom: 1990, YearTo: 1999);
+
+        var found = await _service.DiscoverAsync(filter, 5, acting: false, directing: true, Ct);
+        _tmdb.Unavailable = UnavailableReason.Offline;
+        var unavailable = await _service.DiscoverAsync(filter, 5, acting: false, directing: true, Ct);
+
+        Assert.Equal([movie, show], found.Value);
+        Assert.Equal(2, _tmdb.DiscoveryRequests.Count);
+        Assert.All(_tmdb.DiscoveryRequests, request => Assert.Equal((filter, 5, false, true),
+            (request.Filter, request.PersonId, request.Acting, request.Directing)));
+        Assert.Null(unavailable.Value);
+        Assert.Equal(UnavailableReason.Offline, unavailable.Problem?.Reason);
+    }
+
+    [Fact]
+    public async Task Discover_ResolvesALocalPersonWithoutAnOnlineId()
+    {
+        _tmdb.People = [new PersonCandidate(42, "Michael Mann", "Directing")];
+        var movie = Hit(10, "Heat");
+        _tmdb.Discoveries[TitleKind.Movie] = [movie];
+
+        var result = await _service.DiscoverAsync(new TitleFilter(Director: "Michael Mann"), null, false, true, Ct);
+
+        Assert.Equal(movie, Assert.Single(result.Value!));
+        Assert.All(_tmdb.DiscoveryRequests, request => Assert.Equal(42, request.PersonId));
+    }
+
+    [Fact]
     public async Task OnlineHitInLibrary_LinksLocalTitle()
     {
         var localId = _titles.Upsert(Details(438631, "Dune"));

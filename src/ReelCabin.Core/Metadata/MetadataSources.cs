@@ -1,3 +1,4 @@
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Metadata;
@@ -26,6 +27,18 @@ public sealed class MetadataSources(
     {
         var found = await Finder.SearchEverythingAsync(query, ct).ConfigureAwait(false);
         return found with { Titles = Keyed(found.Titles, ids.Linked()) };
+    }
+
+    public Task<IReadOnlyList<GenreCandidate>> GetGenresAsync(CancellationToken ct) =>
+        hasTmdbKey() ? tmdb.GetGenresAsync(ct) : Task.FromResult<IReadOnlyList<GenreCandidate>>([]);
+
+    public async Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
+        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
+    {
+        if (!hasTmdbKey())
+            throw new MetadataUnavailableException(UnavailableReason.NoKey, "No TMDB key is set.", service: ApiService.Tmdb);
+
+        return Keyed(await tmdb.DiscoverAsync(kind, filter, personId, acting, directing, ct).ConfigureAwait(false), ids.Linked());
     }
 
     /// <summary>A person OMDb named has no credits to look up: OMDb knows people only by name.</summary>
