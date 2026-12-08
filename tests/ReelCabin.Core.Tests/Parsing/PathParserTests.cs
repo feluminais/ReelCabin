@@ -58,6 +58,9 @@ public class PathParserTests
 
         // Own cases beyond the brief.
         Movie("Toy Story 3.mkv", "Toy Story 3"),
+        Movie(@"Movie 2013-2023\Movie.mkv", "Movie"),
+        Episode(@"Attack on Titan 2013-2023 BDRip 1080p HEVC\Attack on Titan OVA-1 2013 BDRip 1080p HEVC\Attack on Titan OVA-1 E01 2013 BDRip 1080p HEVC.mkv", "Attack on Titan", 2013, 0, [], "Attack on Titan 2013-2023 BDRip 1080p HEVC"),
+        Episode(@"Attack on Titan 2013-2023 BDRip 1080p HEVC\Attack on Titan OVA-2 2014 BDRip 1080p HEVC\Attack on Titan OVA-2 E01 2014 BDRip 1080p HEVC.mkv", "Attack on Titan", 2013, 0, [], "Attack on Titan 2013-2023 BDRip 1080p HEVC"),
         Movie(@"Inception (2010)\Inception.mkv", "Inception", 2010),
         Movie(@"Film (2010) [imdbid-tt0106145]\film.mkv", "film", 2010, imdbId: "tt0106145"),
         Movie("Cloudy.With.A.Chance.Of.Meatballs.2009.1080p.mkv", "Cloudy With A Chance Of Meatballs", 2009),
@@ -65,6 +68,9 @@ public class PathParserTests
             @"Breaking Bad [tmdbid-1396]\Season 2\S02E03 Bit by a Dead Bee.mkv",
             "Breaking Bad", null, 2, [3], "Breaking Bad [tmdbid-1396]", tmdbId: 1396),
         Episode(@"Show\Show.S01E01-E02.720p.mkv", "Show", null, 1, [1, 2], "Show"),
+        Episode(
+            @"Attack on Titan 2013-2023 BDRip 1080p HEVC\Attack on Titan S04 Part 2 2022 BDRip 1080p HEVC\Attack on Titan S04 Part 2 E17 2022 BDRip 1080p HEVC.mkv",
+            "Attack on Titan", 2013, 4, [17], "Attack on Titan 2013-2023 BDRip 1080p HEVC"),
         Episode(
             "[Group] Show - 05.mkv", "Show", null, 1, [5], null,
             ["[Group] Show - 04.mkv", "[Group] Show - 05.mkv", "[Group] Show - 06.mkv", "[Group] Show - 05.nfo"]),
@@ -153,6 +159,15 @@ public class PathParserTests
     public void Parse_MovieHasNoAirYear()
     {
         Assert.Null(PathParser.Parse(@"South Park (1997)\01. South Park Bigger, Longer & Uncut (1999).mkv", []).AirYear);
+    }
+
+    [Fact]
+    public void Parse_SeasonPartYear_IsAnAirYear()
+    {
+        var parsed = PathParser.Parse(@"Attack on Titan 2013-2023 BDRip 1080p HEVC\Attack on Titan S04 Part 2 2022 BDRip 1080p HEVC\Attack on Titan S04 Part 2 E17 2022 BDRip 1080p HEVC.mkv", []);
+
+        Assert.Equal(2013, parsed.Year);
+        Assert.Equal(2022, parsed.AirYear);
     }
 
     // Digits other than 0-9 (full-width, Arabic-Indic) are part of the name: they are no episode, season or year.

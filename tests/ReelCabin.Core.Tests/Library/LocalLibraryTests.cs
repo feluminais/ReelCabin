@@ -387,6 +387,19 @@ public sealed class LocalLibraryTests : IDisposable
     // ---- Recently added ----
 
     [Fact]
+    public async Task RecentlyAdded_ExcludesUnidentifiedShowsBeforeApplyingLimit()
+    {
+        var identified = await Linked("Known.mkv", MovieTitle("Known", 1));
+        var provisional = _titles.UpsertProvisional("Unknown", TitleKind.Show, null);
+        var unknown = await Linked(@"Unknown\S01E01.mkv", provisional);
+        SeenAt(identified, 8);
+        SeenAt(unknown, 20);
+
+        Assert.Equal(["Known"], _library.RecentlyAdded(1).Select(c => c.Name));
+        Assert.Contains(_library.Titles(TitleKind.Show, TitleSort.DateAdded, false), c => c.TitleId == provisional);
+    }
+
+    [Fact]
     public async Task RecentlyAdded_SortsByFirstSeen()
     {
         var old = await Linked(@"Old.Film.2001.mkv", MovieTitle("Old Film", 1, 2001));

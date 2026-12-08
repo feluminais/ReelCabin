@@ -699,6 +699,39 @@ public sealed class IdentificationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OlderParserVersion_RepairsSeparatedEpisodeMarkers_WithoutOverwritingUserMatches()
+    {
+        const string first = @"Attack on Titan 2013-2023 BDRip 1080p HEVC\Attack on Titan S01 2013 BDRip 1080p HEVC\Attack on Titan S01 E01 2013 BDRip 1080p HEVC.mkv";
+        const string later = @"Attack on Titan 2013-2023 BDRip 1080p HEVC\Attack on Titan S04 Part 2 2022 BDRip 1080p HEVC\Attack on Titan S04 Part 2 E17 2022 BDRip 1080p HEVC.mkv";
+        const string ova = @"Attack on Titan 2013-2023 BDRip 1080p HEVC\Attack on Titan OVA-1 2013 BDRip 1080p HEVC\Attack on Titan OVA-1 E01 2013 BDRip 1080p HEVC.mkv";
+        const string chosen = @"Another Show\Another Show S01 E01.mkv";
+        foreach (var rel in new[] { first, later, ova, chosen }) _lib.File(rel);
+        await Scan();
+        var wrong = _titles.Upsert(FilmTitle(100, "Wrong Film", 2022));
+        foreach (var rel in new[] { first, later, ova }) _matches.SetMatch(Row(rel).Id, wrong, [], 1.0, "auto");
+        var user = _titles.Upsert(ShowTitle(200, "User Show", 2001, 1));
+        _matches.SetUserMatch(Row(chosen).Id, user, [], null);
+        using (var conn = _db.Open()) conn.Execute("DELETE FROM meta");
+        _tmdb.OnSearch("Attack on Titan", 2013, TitleKind.Show, ShowHit(1429, "Attack on Titan", 2013))
+            .OnTitle(ShowTitle(1429, "Attack on Titan", 2013, 0, 1, 4))
+            .OnSeason(1429, Season(1, "First"))
+            .OnSeason(1429, Season(4, Enumerable.Range(1, 17).Select(n => $"Episode {n}").ToArray()))
+            .OnSeason(1429, Season(0, "Special"));
+
+        await Run();
+
+        Assert.Equal("matched", Row(first).Status);
+        Assert.Equal("matched", Row(later).Status);
+        Assert.Equal("Attack on Titan", LinkedTitleName(Row(first).Id));
+        Assert.Equal("Attack on Titan", LinkedTitleName(Row(later).Id));
+        Assert.Equal("Episode 17", Scalar<string>("SELECT e.name FROM file_episodes fe JOIN episodes e ON e.id = fe.episode_id WHERE fe.file_id = @id", new { id = Row(later).Id }));
+        Assert.Equal("review", Row(ova).Status);
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM file_episodes WHERE file_id = @id", new { id = Row(ova).Id }));
+        Assert.Equal("user", LinkSource(Row(chosen).Id));
+        Assert.Equal("User Show", LinkedTitleName(Row(chosen).Id));
+    }
+
+    [Fact]
     public async Task OlderParserVersion_RedoesTheParse_AndRequeuesAllButUserAndRuleFiles()
     {
         const string southPark = @"South Park (1997)\Season 06\E01. Jared Has Aides (2002).mkv";
