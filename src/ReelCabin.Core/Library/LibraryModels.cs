@@ -222,6 +222,39 @@ public sealed record ReviewItem(
     IReadOnlyList<ReviewCandidate> Candidates,
     string? ShowFolder = null);
 
+public sealed record EpisodeNumber(int Season, int Number);
+
+/// <param name="Label">The episodes as the viewer reads them ("S01E03 · Pilot"); null when no episode was found for the file.</param>
+/// <param name="Part">The file is this part of its one episode; null when it holds its episodes whole.</param>
+public sealed record FolderMatchFile(int FileId, string RelPath, IReadOnlyList<EpisodeNumber> Episodes, string? Label, int? Part = null);
+
+public sealed record FolderMatchSkipped(int FileId, string RelPath, string Reason);
+
+/// <summary>
+/// What choosing a show for one waiting file would do to the files around it: the files that get an episode of the
+/// show, and the ones that stay in review, each with the reason. <see cref="Matches"/> starts with the chosen file.
+/// </summary>
+/// <param name="FileId">The file the viewer chose the show for.</param>
+/// <param name="Folder">The folder the files were looked for in: the show folder, or the chosen file's own folder.</param>
+public sealed record FolderMatchProposal(
+    int FileId,
+    int TmdbId,
+    string ShowName,
+    int? Year,
+    string Folder,
+    IReadOnlyList<FolderMatchFile> Matches,
+    IReadOnlyList<FolderMatchSkipped> Skipped)
+{
+    /// <summary>
+    /// Whether applying also stores the folder rule, which sends the folder's other and later files to the show. Off when
+    /// the viewer left a file out, so the rule does not match it after all.
+    /// </summary>
+    public bool Remember { get; init; } = true;
+
+    /// <summary>Files other than the chosen one: when none, there is nothing to ask the viewer about.</summary>
+    public bool CoversMore => Matches.Count > 1 || Skipped.Count > 0;
+}
+
 /// <param name="Unavailable">The folder could not be read (a drive that is not connected).</param>
 /// <param name="IgnoredFolders">Top-level folders with no video below them ("Ignored: no video"), as relative paths.</param>
 /// <param name="ShowCount">Shows the folder's files belong to; a show spread over several folders counts in each.</param>

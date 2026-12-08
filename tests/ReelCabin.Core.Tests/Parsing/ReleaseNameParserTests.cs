@@ -40,6 +40,8 @@ public class ReleaseNameParserTests
         Row("Show 1x02-03 Title", "Show", null, 1, [2, 3], ["Title"]),
         Row("Attack on Titan S01 E01 2013 BDRip 1080p HEVC", "Attack on Titan", 2013, 1, [1]),
         Row("Attack on Titan S04 Part 2 E17 2022 BDRip 1080p HEVC", "Attack on Titan", 2022, 4, [17]),
+        Row("s01,e03", "", null, 1, [3]),
+        Row("Show S02,E11 Title", "Show", null, 2, [11], ["Title"]),
         Row("E02. Weight Gain 4000 (1997) BDRip-AVC [2xUKR_ENG] [Hurtom]", "", 1997, null, [2], ["Weight Gain 4000"]),
         Row("[FanVoxUA]_Over_the_garden_wall_01_[1080p]", "Over the garden wall", leadingNumber: 1),
         Row("01. South Park Bigger, Longer & Uncut (1999) BDRip-AVC [2xUKR_ENG] [Hurtom]", "South Park Bigger, Longer & Uncut", 1999, leadingNumber: 1),

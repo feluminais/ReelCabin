@@ -1,0 +1,52 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+        x:Class="ReelCabin.Desktop.Views.ConfirmFolderMatchDialog"
+        x:DataType="vm:ConfirmFolderMatchViewModel"
+        Title="Match folder"
+        Width="620" MaxHeight="640" SizeToContent="Height" CanResize="False"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="24,4,24,24">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button x:Name="CancelButton" Content="Cancel" MinWidth="88" HorizontalContentAlignment="Center" IsCancel="True" />
+            <Button x:Name="OwnButton" Content="This file only" HorizontalContentAlignment="Center" IsVisible="{Binding HasMatches}" />
+            <Button x:Name="ApplyButton" Content="{Binding ApplyText}" MinWidth="88" HorizontalContentAlignment="Center" Classes="accent" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="10">
+            <TextBlock Text="{Binding Heading}" FontSize="{DynamicResource DialogTitleFontSize}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" />
+            <StackPanel>
+                <SelectableTextBlock Text="{Binding OwnPath}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}" IsTabStop="False" />
+                <TextBlock Classes="muted" Text="{Binding OwnNote}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap" />
+            </StackPanel>
+        </StackPanel>
+        <ScrollViewer Margin="0,12,0,0" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{Binding MatchesTitle}" FontWeight="SemiBold" IsVisible="{Binding HasMatches}" />
+                <ItemsControl ItemsSource="{Binding Matches}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FolderMatchRow">
+                            <CheckBox IsChecked="{Binding Include}" Margin="0,0,0,4">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Path}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}" />
+                                    <TextBlock Classes="muted" Text="{Binding Note}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}" />
+                                </StackPanel>
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding SkippedTitle}" FontWeight="SemiBold" IsVisible="{Binding HasSkipped}" />
+                <ItemsControl ItemsSource="{Binding Skipped}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FolderMatchLeft">
+                            <StackPanel Margin="0,0,0,6">
+                                <SelectableTextBlock Text="{Binding Path}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}" IsTabStop="False" />
+                                <TextBlock Classes="muted" Text="{Binding Note}" FontSize="{DynamicResource SmallFontSize}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -286,6 +286,7 @@ public sealed class IdentificationService : IDisposable
         // Parses stored by an older parser are redone first, and the files they may have misled are queued again.
         ParseUpgrade.Run(_db);
         ShowFolderFilms.QueueOnce(_db, _titles, _matches);
+        OvaSpecials.QueueOnce(_db);
 
         var edited = EditedPlaceholders();
         // Disabled folders wait until they are switched on again; removed ones have no files left.
@@ -294,6 +295,8 @@ public sealed class IdentificationService : IDisposable
             .OrderBy(f => f.FolderId)
             // Episodes first: a film in a show's folder is placed by the show its neighbours turned out to be.
             .ThenBy(f => f.Parsed.Kind != MediaKind.Episode)
+            // An OVA is placed among the specials of the show its neighbours turned out to be.
+            .ThenBy(f => OvaSpecials.IsOva(f.Parsed))
             .ThenBy(f => f.RelPath, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -490,7 +493,8 @@ public sealed class IdentificationService : IDisposable
             else duration = null;
         }
 
-        var outcome = await TryRuleAsync(file, run, ct).ConfigureAwait(false)
+        var outcome = await TryOvaSpecialAsync(file, run, ct).ConfigureAwait(false)
+                      ?? await TryRuleAsync(file, run, ct).ConfigureAwait(false)
                       ?? await TryShowFolderFilmAsync(file, run, ct).ConfigureAwait(false)
                       ?? new Outcome(await run.Identifier.IdentifyAsync(file.Parsed, fullPath, duration, ct).ConfigureAwait(false));
         var result = outcome.Result;
@@ -656,6 +660,62 @@ public sealed class IdentificationService : IDisposable
         {
             return new Outcome(Identifier.Unavailable(e));
         }
+    }
+
+    /// <summary>
+    /// A file of an OVA folder lying among a show's episodes is placed among the show's specials by position (see
+    /// <see cref="OvaSpecials"/>). Null leaves the file to the rule or the search, which send it to review.
+    /// </summary>
+    private async Task<Outcome?> TryOvaSpecialAsync(MediaFileRow file, Run run, CancellationToken ct)
+    {
+        var parsed = file.Parsed;
+        if (!OvaSpecials.IsOva(parsed)) return null;
+
+        var titleId = _matches.FindRule(file.FolderId, parsed.ShowFolder!, parsed.Title) ?? _matches.ShowAround(file.FolderId, file.RelPath);
+        if (titleId is not { } id || _titles.Get(id) is not { Kind: TitleKind.Show, TmdbId: not null } show) return null;
+
+        try
+        {
+            var groups = OvaSpecials.GroupsOf(await WithLengthsAsync(_files.Below(file.FolderId, parsed.ShowFolder!), ct).ConfigureAwait(false), parsed.Title);
+            var fetched = new List<SeasonDetails>();
+            var special = await SpecialIn(preferStored: true).ConfigureAwait(false);
+            if (special is null && fetched.Count == 0) special = await SpecialIn(preferStored: false).ConfigureAwait(false);
+            return special is null
+                ? null
+                : new Outcome(
+                    new IdentificationResult(IdentificationStatus.Matched, DetailsOf(show), [special], 1.0, [], "auto"), show.Id, fetched);
+
+            async Task<EpisodeDetails?> SpecialIn(bool preferStored) =>
+                await RuleSeasonAsync(show, 0, preferStored, fetched, run, ct).ConfigureAwait(false) is { } specials
+                    ? OvaSpecials.Assign(file.Id, groups, specials)
+                    : null;
+        }
+        catch (MetadataUnavailableException)
+        {
+            // The search that follows meets the same problem and reports it.
+            return null;
+        }
+    }
+
+    // The lengths tell the specials that are episodes from the shorts, so every file of the folders must have its own.
+    private async Task<IReadOnlyList<MediaFileRow>> WithLengthsAsync(IReadOnlyList<MediaFileRow> files, CancellationToken ct)
+    {
+        var all = new List<MediaFileRow>(files.Count);
+        foreach (var file in files)
+        {
+            if (file.DurationS is null && OvaSpecials.IsOva(file.Parsed) && _files.TryFullPath(file) is { } path
+                && await _probe.GetDurationSecondsAsync(path, ct).ConfigureAwait(false) is > 0 and var seconds)
+            {
+                _files.SetDuration(file.Id, seconds);
+                all.Add(file with { DurationS = seconds });
+            }
+            else
+            {
+                all.Add(file);
+            }
+        }
+
+        return all;
     }
 
     private static TitleDetails DetailsOf(TitleRow show) => new(

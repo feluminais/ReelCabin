@@ -117,11 +117,14 @@ public sealed partial class ReviewRowViewModel : ObservableObject
     private void Search() => _page.OpenSearch(this);
 
     [RelayCommand]
+    private Task PlayAsync() => _page.PlayAsync(this);
+
+    [RelayCommand]
     private Task NotMediaAsync() => _page.NotMediaAsync(this);
 
     private static string SummaryOf(ReviewItem item)
     {
-        if (item.Kind == MediaKind.Episode && EpisodeLabel(item) is { } label) return $"{item.ParsedTitle} {label}";
+        if (item.Kind == MediaKind.Episode && EpisodeLabel(item) is { } label) return $"{item.ParsedTitle} {label}".TrimStart();
 
         return item.Year is { } year ? $"{item.ParsedTitle} ({year.ToString(CultureInfo.InvariantCulture)})" : item.ParsedTitle;
     }
@@ -185,6 +188,7 @@ public sealed partial class ReviewViewModel : PageViewModel
     private IReadOnlyDictionary<int, ReviewRowViewModel> _rows = new Dictionary<int, ReviewRowViewModel>();
     private CancellationTokenSource _lifetime = new();
     private bool _enriching;
+    private bool _picking;
 
     public ReviewViewModel(TitleServices services)
         : base("Needs review")
@@ -342,12 +346,29 @@ public sealed partial class ReviewViewModel : PageViewModel
         Hint = null;
         row.Notice = null;
         row.Picker = null;
+        if (_picking) return; // one question at a time
+
         var before = _rows.Count;
         var folder = row.Item.ShowFolder;
+        string? matched = null;
 
+        _picking = true;
         try
         {
-            await Task.Run(() => _s.Edits.FixMatchAsync(row.FileId, tmdbId, kind, CancellationToken.None));
+            var proposal = kind == TitleKind.Show
+                ? await Task.Run(() => _s.Edits.ProposeFolderMatchAsync(row.FileId, tmdbId, CancellationToken.None))
+                : null;
+            if (proposal is { CoversMore: true })
+            {
+                if (await _s.ConfirmFolderMatch(proposal) is not { } chosen) return;
+
+                var count = await Task.Run(() => _s.Edits.ApplyFolderMatchAsync(chosen, CancellationToken.None));
+                matched = $"Matched {Plural.Of(count, "file")} to {chosen.ShowName}.";
+            }
+            else
+            {
+                await Task.Run(() => _s.Edits.FixMatchAsync(row.FileId, tmdbId, kind, CancellationToken.None));
+            }
         }
         catch (MetadataUnavailableException e)
         {
@@ -360,13 +381,22 @@ public sealed partial class ReviewViewModel : PageViewModel
             row.Notice = $"Couldn't fix the match: {e.Message}";
             return;
         }
+        finally
+        {
+            _picking = false;
+        }
 
         Identification = MatchMover.IdentifyRestAsync(_s);
         await RefreshAsync();
 
         var followed = before - _rows.Count - 1;
-        Hint = folder is not null && followed > 0 ? $"Saved for {folder}. Identifying {Plural.Of(followed, "more file")}." : null;
+        Hint = matched ?? (folder is not null && followed > 0 ? $"Saved for {folder}. Identifying {Plural.Of(followed, "more file")}." : null);
     }
+
+    // ---- Play ----
+
+    // To see what a file is before deciding. The launcher logs a failed start and ignores a start while another is starting.
+    internal Task PlayAsync(ReviewRowViewModel row) => _s.Launcher.PlayAsync(row.FileId);
 
     // ---- Not a movie or show ----
 

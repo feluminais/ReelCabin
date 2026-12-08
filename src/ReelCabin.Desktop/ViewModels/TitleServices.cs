@@ -24,6 +24,12 @@ public sealed record TitleServices(
     Func<string, Task<bool>> ConfirmNotMedia,
     Func<Task> IdentifyPending)
 {
+    /// <summary>
+    /// Shows what a show chosen for one waiting file would do to the files around it; answers with what the viewer
+    /// chose to apply, or null for nothing. With no window to ask in, nothing is confirmed.
+    /// </summary>
+    public Func<FolderMatchProposal, Task<FolderMatchProposal?>> ConfirmFolderMatch { get; init; } = _ => Task.FromResult<FolderMatchProposal?>(null);
+
     /// <summary>Every player a file can be opened in, for "Play in". Slow, like <see cref="PlayerName"/>.</summary>
     public Func<IReadOnlyList<PlayerChoice>> Players { get; init; } = () => [];
 

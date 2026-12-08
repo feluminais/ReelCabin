@@ -277,6 +277,24 @@ internal sealed class FakeLibrary : IOwnerLibrary
     /// <summary>The same move, logged as "fixfile".</summary>
     public Task FixFileMatchAsync(int fileId, int tmdbId, TitleKind kind, CancellationToken ct) => MoveAsync("fixfile", fileId, tmdbId, kind);
 
+    /// <summary>What <see cref="ProposeFolderMatchAsync"/> answers; by default a proposal for the chosen file alone.</summary>
+    public Func<int, int, FolderMatchProposal>? Proposal { get; set; }
+
+    public Task<FolderMatchProposal> ProposeFolderMatchAsync(int fileId, int tmdbId, CancellationToken ct)
+    {
+        lock (Edits) Edits.Add($"propose:{fileId}:{tmdbId}");
+        return Task.FromResult(Proposal?.Invoke(fileId, tmdbId)
+                               ?? new FolderMatchProposal(fileId, tmdbId, "Match " + tmdbId, null, "", [new FolderMatchFile(fileId, "", [], null)], []));
+    }
+
+    /// <summary>Logs "applyfolder:12:3" (chosen file, files matched) and takes the matched files off the review list.</summary>
+    public Task<int> ApplyFolderMatchAsync(FolderMatchProposal proposal, CancellationToken ct)
+    {
+        lock (Edits) Edits.Add($"applyfolder:{proposal.FileId}:{proposal.Matches.Count}");
+        lock (Review) Review.RemoveAll(r => proposal.Matches.Any(m => m.FileId == r.FileId));
+        return Task.FromResult(proposal.Matches.Count);
+    }
+
     /// <summary>Logs "episode:31:302:2" (file, episode, part) and moves nothing.</summary>
     public void SetEpisode(int fileId, int episodeId, int? part)
     {
