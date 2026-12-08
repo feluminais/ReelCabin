@@ -10,10 +10,10 @@ public static class PathParser
 {
     /// <summary>
     /// Raised whenever the same path starts to parse differently in a way that matters; stored parses from an
-    /// older version are redone once (see Storage.ParseUpgrade). 2: an episode's air year is kept apart from the
-    /// show's year, and "[6x23-24]" is a double episode.
+    /// older version are redone once (see Storage.ParseUpgrade). 3: separated season and episode markers,
+    /// show year ranges and separately numbered OVA groups are read.
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     private const int MinSiblingsForBareNumber = 2;
     private static readonly char[] Stray = [' ', '-', '–', '_', ',', '.'];
@@ -29,6 +29,12 @@ public static class PathParser
         RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex NumberPrefix = new(@"^[0-9]{1,3}\.\s+", RegexOptions.Compiled);
+    private static readonly Regex YearRange = new(
+        @"(?<![0-9])(?<first>(?:19|20)[0-9]{2})\s*[-–]\s*(?<last>(?:19|20)[0-9]{2})(?![0-9])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex OvaGroup = new(
+        @"(?<![A-Za-z0-9])OVA[\s._-]*[0-9]{1,2}[\s._-]+E[0-9]{1,3}(?![A-Za-z0-9])",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public static ParsedMedia Parse(string relativePath, IReadOnlyList<string> siblingFileNames)
     {
@@ -41,12 +47,21 @@ public static class PathParser
         var stem = Path.GetFileNameWithoutExtension(fileName);
         var file = ReleaseNameParser.Parse(stem);
         var fileTitle = Tidy(file.Title);
-        var folderInfos = folders.Select(ParseFolder).ToArray();
+
+        // OVA groups can each start at E01, so their numbers are not TMDB special numbers.
+        var ova = file.Episodes.Count == 0 ? OvaGroup.Match(stem) : Match.Empty;
+        if (ova.Success && ova.Index > 0)
+        {
+            var title = ReleaseNameParser.Parse(stem[..ova.Index]);
+            var special = title with { Season = 0, Year = title.Year ?? file.Year, YearAfterMarker = title.Year is null && file.Year is not null };
+            return BuildEpisode(special, Tidy(special.Title), [], folders, folders.Select(f => ParseFolder(f, true)).ToArray());
+        }
 
         IReadOnlyList<int> episodes = file.Episodes;
         if (episodes.Count == 0 && IsBareNumberEpisode(file, fileTitle, fileName, siblingFileNames))
             episodes = [file.LeadingNumber!.Value];
 
+        var folderInfos = folders.Select(f => ParseFolder(f, episodes.Count > 0)).ToArray();
         return episodes.Count > 0
             ? BuildEpisode(file, fileTitle, episodes, folders, folderInfos)
             : BuildMovie(stem, file, fileTitle, folderInfos);
@@ -139,7 +154,7 @@ public static class PathParser
         return false;
     }
 
-    private static FolderInfo ParseFolder(string folder)
+    private static FolderInfo ParseFolder(string folder, bool isEpisode)
     {
         var seasonOnly = SeasonFolder.Match(folder);
         if (seasonOnly.Success)
@@ -162,7 +177,11 @@ public static class PathParser
 
         // A year after a season marker the title still held ("Brassic - Season 1 (2019)") dates the season.
         var yearDatesSeason = suffix.Success || parsed.YearAfterMarker;
-        return new FolderInfo(Tidy(title), yearDatesSeason ? null : parsed.Year, season, parsed.TmdbId, parsed.ImdbId,
+        var range = isEpisode ? YearRange.Match(folder) : Match.Empty;
+        var firstYear = range.Success && int.TryParse(range.Groups["first"].Value, out var first)
+                        && int.TryParse(range.Groups["last"].Value, out var last) && first <= last && parsed.Year == last
+            ? first : parsed.Year;
+        return new FolderInfo(Tidy(title), yearDatesSeason ? null : firstYear, season, parsed.TmdbId, parsed.ImdbId,
             yearDatesSeason ? parsed.Year : null);
     }
 

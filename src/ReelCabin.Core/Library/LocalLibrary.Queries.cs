@@ -51,6 +51,7 @@ public sealed partial class LocalLibrary
 
         var snapshot = Snapshot();
         return Cards(snapshot, includeHidden: false, kind)
+            .Where(c => c.Kind != TitleKind.Show || snapshot.Titles[c.TitleId].TmdbId is not null)
             // Removed by the user; it returns when a file of the title is added later.
             .Where(c => !snapshot.RecentDismissed.TryGetValue(c.TitleId, out var dismissedAt) || c.DateAdded > dismissedAt)
             .OrderByDescending(c => c.DateAdded).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal)

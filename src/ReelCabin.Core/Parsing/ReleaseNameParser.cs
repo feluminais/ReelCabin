@@ -41,6 +41,9 @@ public static class ReleaseNameParser
         // S01E01, S01E01-E02, S01E01E02, S01E01-02
         new(TokenStart + @"S(?<s>[0-9]{1,2})E(?<e>[0-9]{1,3})(?:-?E?(?<e2>[0-9]{1,3}))?" + TokenEnd,
             RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        // S04 E17 or S04 Part 2 E17: the part groups a release, not an episode split.
+        new(TokenStart + @"S(?<s>[0-9]{1,2})[\s._-]+(?:Part[\s._-]+[0-9]{1,2}[\s._-]+)?E(?<e>[0-9]{1,3})" + TokenEnd,
+            RegexOptions.IgnoreCase | RegexOptions.Compiled),
         // 1x02, 6x23-24 and 6x23-6x24 for a double episode, 8x15a / 8x15b for the two halves of a split episode
         new(TokenStart + @"(?<s>[0-9]{1,2})x(?<e>[0-9]{1,3})(?:[ab]|-(?:[0-9]{1,2}x)?(?<e2>[0-9]{1,3}))?" + TokenEnd,
             RegexOptions.IgnoreCase | RegexOptions.Compiled),
