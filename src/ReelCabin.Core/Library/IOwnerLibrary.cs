@@ -36,6 +36,19 @@ public interface IOwnerLibrary : ILibrary
     Task FixFileMatchAsync(int fileId, int tmdbId, TitleKind kind, CancellationToken ct);
 
     /// <summary>
+    /// What <see cref="ApplyFolderMatchAsync"/> would do if the viewer chose this show for the file: which waiting files
+    /// of its folder get which episode, and which stay in review. Nothing is stored. Throws
+    /// <see cref="MetadataUnavailableException"/> when TMDB cannot answer.
+    /// </summary>
+    Task<FolderMatchProposal> ProposeFolderMatchAsync(int fileId, int tmdbId, CancellationToken ct);
+
+    /// <summary>
+    /// Stores a proposal the viewer confirmed, as their own matches, with the folder rule of the chosen file when <see cref="FolderMatchProposal.Remember"/> is set. A file
+    /// that is no longer waiting is left alone. Returns how many files were matched.
+    /// </summary>
+    Task<int> ApplyFolderMatchAsync(FolderMatchProposal proposal, CancellationToken ct);
+
+    /// <summary>
     /// Links the file to an episode chosen by the user, on the episode's show: as the whole episode (one more version
     /// when the episode has a file already), or as part <paramref name="part"/> of it, counted from 1. The choice
     /// stays through later scans.

@@ -120,6 +120,16 @@ public sealed class FileStore(LibraryDatabase db)
             .Select(r => r.ToRow()).ToList();
     }
 
+    /// <summary>The files that are there below a directory of a library folder, at any depth, by path.</summary>
+    public IReadOnlyList<MediaFileRow> Below(int folderId, string directory)
+    {
+        using var connection = db.Open();
+        return connection.Query<Row>(
+                $"{Select} WHERE folder_id = @folderId AND missing = 0 AND substr(rel_path, 1, length(@prefix)) = @prefix COLLATE NOCASE ORDER BY rel_path",
+                new { folderId, prefix = directory + "\\" })
+            .Select(r => r.ToRow()).ToList();
+    }
+
     /// <summary>Stores the probed length; the identification service is the only caller.</summary>
     public void SetDuration(int id, double seconds)
     {

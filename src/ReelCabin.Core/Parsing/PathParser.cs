@@ -12,8 +12,9 @@ public static class PathParser
     /// Raised whenever the same path starts to parse differently in a way that matters; stored parses from an
     /// older version are redone once (see Storage.ParseUpgrade). 3: separated season and episode markers,
     /// show year ranges and separately numbered OVA groups are read.
+    /// 4: a comma may separate the season and episode markers.
     /// </summary>
-    public const int Version = 3;
+    public const int Version = 4;
 
     private const int MinSiblingsForBareNumber = 2;
     private static readonly char[] Stray = [' ', '-', '–', '_', ',', '.'];

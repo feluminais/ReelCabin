@@ -731,6 +731,82 @@ public sealed class IdentificationServiceTests : IDisposable
         Assert.Equal("User Show", LinkedTitleName(Row(chosen).Id));
     }
 
+    private const string AotRoot = @"Attack on Titan 2013-2023 BDRip 1080p HEVC\";
+    private const string AotSeason = AotRoot + @"Attack on Titan S01 2013 BDRip 1080p HEVC\Attack on Titan S01 E01 2013 BDRip 1080p HEVC.mkv";
+    private const string AotOva1First = AotRoot + @"Attack on Titan OVA-1 2013 BDRip 1080p HEVC\Attack on Titan OVA-1 E01 2013 BDRip 1080p HEVC.mkv";
+    private const string AotOva1Second = AotRoot + @"Attack on Titan OVA-1 2013 BDRip 1080p HEVC\Attack on Titan OVA-1 E02 2013 BDRip 1080p HEVC.mkv";
+    private const string AotOva2 = AotRoot + @"Attack on Titan OVA-2 2014 BDRip 1080p HEVC\Attack on Titan OVA-2 E01 2014 BDRip 1080p HEVC.mkv";
+
+    private void KnowAttackOnTitan()
+    {
+        _probe.Result = 25 * 60;
+        _tmdb.OnSearch("Attack on Titan", 2013, TitleKind.Show, ShowHit(1429, "Attack on Titan", 2013))
+            .OnTitle(ShowTitle(1429, "Attack on Titan", 2013, 0, 1))
+            .OnSeason(1429, Season(1, "First"))
+            .OnSeason(1429, new SeasonDetails(0,
+            [
+                new EpisodeDetails(0, 1, "Ilse's Notebook", 25, new DateOnly(2013, 12, 9)),
+                new EpisodeDetails(0, 2, "The Sudden Visitor", 25, new DateOnly(2014, 4, 9)),
+                new EpisodeDetails(0, 3, "Chibi Theater 1", 3, new DateOnly(2014, 6, 1)),
+                new EpisodeDetails(0, 4, "No Regrets 1", 25, new DateOnly(2014, 12, 9)),
+            ]));
+    }
+
+    [Fact]
+    public async Task OvaFolders_AreMatchedToTheShowsSpecialsByPosition()
+    {
+        KnowAttackOnTitan();
+        foreach (var rel in new[] { AotOva2, AotOva1Second, AotSeason, AotOva1First }) _lib.File(rel);
+        await Scan();
+
+        await Run();
+
+        Assert.All(_files.ByFolder(_folder.Id), f => Assert.Equal("matched", f.Status));
+        Assert.Equal("0x1", EpisodeOf(AotOva1First));
+        Assert.Equal("0x2", EpisodeOf(AotOva1Second));
+        Assert.Equal("0x4", EpisodeOf(AotOva2));
+        Assert.Equal("Attack on Titan", LinkedTitleName(Row(AotOva2).Id));
+        Assert.Equal("auto", LinkSource(Row(AotOva2).Id));
+        Assert.Equal("1x1", EpisodeOf(AotSeason));
+    }
+
+    [Fact]
+    public async Task OvaFolder_WithAFileTheSpecialsDoNotHave_StaysInReview()
+    {
+        KnowAttackOnTitan();
+        const string extra = AotRoot + @"Attack on Titan OVA-2 2014 BDRip 1080p HEVC\Attack on Titan OVA-2 E02 2014 BDRip 1080p HEVC.mkv";
+        foreach (var rel in new[] { AotSeason, AotOva1First, AotOva1Second, AotOva2, extra }) _lib.File(rel);
+        await Scan();
+
+        await Run();
+
+        Assert.Equal("matched", Row(AotSeason).Status);
+        Assert.All(new[] { AotOva1First, AotOva1Second, AotOva2, extra }, rel => Assert.Equal("review", Row(rel).Status));
+    }
+
+    [Fact]
+    public async Task OvaFilesAlreadyInReview_AreIdentifiedOnceMore_AndOneSetAsideStaysThere()
+    {
+        KnowAttackOnTitan();
+        foreach (var rel in new[] { AotSeason, AotOva1First, AotOva1Second, AotOva2 }) _lib.File(rel);
+        await Scan();
+        await Run();
+        using (var conn = _db.Open())
+        {
+            conn.Execute("UPDATE files SET status = 'review' WHERE id IN @ids", new { ids = new[] { Row(AotOva1First).Id, Row(AotOva2).Id } });
+            conn.Execute("DELETE FROM file_episodes WHERE file_id IN @ids", new { ids = new[] { Row(AotOva1First).Id, Row(AotOva2).Id } });
+            conn.Execute("UPDATE files SET status = 'not_media' WHERE id = @id", new { id = Row(AotOva1Second).Id });
+            conn.Execute("DELETE FROM meta WHERE key = 'ova_specials'");
+        }
+
+        await Run();
+
+        Assert.Equal("matched", Row(AotOva1First).Status);
+        Assert.Equal("0x1", EpisodeOf(AotOva1First));
+        Assert.Equal("0x4", EpisodeOf(AotOva2));
+        Assert.Equal("not_media", Row(AotOva1Second).Status);
+    }
+
     [Fact]
     public async Task OlderParserVersion_RedoesTheParse_AndRequeuesAllButUserAndRuleFiles()
     {

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Parsing;
@@ -561,14 +562,121 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         foreach (var season in seasons) _titles.UpsertEpisodes(titleId, season);
         var episodeIds = _titles.EpisodeIds(titleId, match.Episodes.Select(e => (e.Season, e.Number)));
 
-        var rule = withRule && kind == TitleKind.Show && parsed.Kind == MediaKind.Episode
-                   && !string.IsNullOrEmpty(parsed.ShowFolder) && !string.IsNullOrWhiteSpace(parsed.Title)
-            ? new MatchRule(file.FolderId, parsed.ShowFolder, parsed.Title)
-            : null;
+        var rule = withRule && kind == TitleKind.Show ? RuleOf(file) : null;
         _matches.SetUserMatch(fileId, titleId, episodeIds, rule, match.Part);
 
         _titles.DeleteOrphanProvisional();
         RaiseChanged();
+    }
+
+    private static MatchRule? RuleOf(MediaFileRow file) =>
+        file.Parsed is { Kind: MediaKind.Episode, ShowFolder.Length: > 0 } parsed && !string.IsNullOrWhiteSpace(parsed.Title)
+            ? new MatchRule(file.FolderId, parsed.ShowFolder, parsed.Title)
+            : null;
+
+    // The files a show chosen for one of them is looked for among: those waiting for a decision.
+    private static bool IsWaiting(MediaFileRow file) => file.Status is "review" or "offline" or "pending";
+
+    /// <summary>
+    /// The files waiting in the chosen file's show folder (its own folder when it is in none) are read against the
+    /// show's episodes the way a match reads them, by the season and episode numbers in their names. Nothing is stored.
+    /// A file whose name has no number, or one TMDB has no episode for, is listed as left in review. The chosen file
+    /// is always matched, with the episodes found for it, if any.
+    /// </summary>
+    public async Task<FolderMatchProposal> ProposeFolderMatchAsync(int fileId, int tmdbId, CancellationToken ct)
+    {
+        var file = RequireFile(fileId);
+        var details = await _provider.GetTitleAsync(tmdbId, TitleKind.Show, ct).ConfigureAwait(false);
+        var folder = file.Parsed.ShowFolder is { Length: > 0 } showFolder ? showFolder : DirectoryOf(file.RelPath);
+
+        // With no folder to go by, only the other episodes at the top that name no show either belong together.
+        var nearby = folder.Length > 0
+            ? _files.Below(file.FolderId, folder)
+            : IsNameless(file) ? _files.ByFolder(file.FolderId).Where(f => !f.Missing && DirectoryOf(f.RelPath).Length == 0 && IsNameless(f)) : [];
+        var around = nearby.Where(f => f.Id != fileId && IsWaiting(f)).OrderBy(f => f.RelPath, StringComparer.OrdinalIgnoreCase).ToList();
+        var seasons = new Dictionary<int, SeasonDetails?>();
+        var matches = new List<FolderMatchFile>();
+        var skipped = new List<FolderMatchSkipped>();
+
+        foreach (var candidate in new[] { file }.Concat(around))
+        {
+            var (match, _) = await ResolveEpisodesAsync(candidate.Parsed, details, ct, seasons).ConfigureAwait(false);
+            if (match.Episodes.Count > 0 || candidate.Id == fileId)
+            {
+                matches.Add(new FolderMatchFile(
+                    candidate.Id, candidate.RelPath, [.. match.Episodes.Select(e => new EpisodeNumber(e.Season, e.Number))],
+                    match.Episodes.Count == 0 ? null : EpisodeLabel(match.Episodes), match.Part));
+            }
+            else
+            {
+                skipped.Add(new FolderMatchSkipped(candidate.Id, candidate.RelPath, WhyNone(candidate.Parsed)));
+            }
+        }
+
+        return new FolderMatchProposal(
+            fileId, tmdbId, details.Name, details.Year, folder,
+            matches, [.. skipped.OrderBy(s => s.RelPath, StringComparer.OrdinalIgnoreCase)]);
+    }
+
+    /// <summary>
+    /// Stores a previewed proposal as the viewer's own matches, with the folder rule of the chosen file when it is to be remembered. A file that is no
+    /// longer waiting (matched, marked or removed since the preview) is left as it is. Returns how many files were matched.
+    /// </summary>
+    public async Task<int> ApplyFolderMatchAsync(FolderMatchProposal proposal, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(proposal);
+        var chosen = RequireFile(proposal.FileId);
+        var details = await _provider.GetTitleAsync(proposal.TmdbId, TitleKind.Show, ct).ConfigureAwait(false);
+        var seasons = new List<SeasonDetails>();
+        foreach (var number in proposal.Matches.SelectMany(m => m.Episodes).Select(e => e.Season).Distinct())
+        {
+            if (await TryGetSeasonAsync(proposal.TmdbId, number, ct).ConfigureAwait(false) is { } season) seasons.Add(season);
+        }
+
+        var titleId = _titles.Upsert(details);
+        foreach (var season in seasons) _titles.UpsertEpisodes(titleId, season);
+
+        var applied = 0;
+        foreach (var entry in proposal.Matches)
+        {
+            var file = entry.FileId == chosen.Id ? chosen : _files.Get(entry.FileId);
+            if (file is null || file.Missing || (file.Id != chosen.Id && !IsWaiting(file))) continue;
+
+            var episodeIds = _titles.EpisodeIds(titleId, entry.Episodes.Select(e => (e.Season, e.Number)));
+            _matches.SetUserMatch(file.Id, titleId, episodeIds, file.Id == chosen.Id && proposal.Remember ? RuleOf(chosen) : null, entry.Part);
+            applied++;
+        }
+
+        _titles.DeleteOrphanProvisional();
+        RaiseChanged();
+        return applied;
+    }
+
+    private static bool IsNameless(MediaFileRow file) =>
+        file.Parsed.Kind == MediaKind.Episode && string.IsNullOrWhiteSpace(file.Parsed.Title);
+
+    private static string DirectoryOf(string relPath)
+    {
+        var cut = relPath.LastIndexOfAny(['\\', '/']);
+        return cut < 0 ? "" : relPath[..cut];
+    }
+
+    // "S01E03 · Pilot", "S01E03-E04".
+    private static string EpisodeLabel(IReadOnlyList<EpisodeDetails> episodes)
+    {
+        static string Number(EpisodeDetails e) =>
+            $"S{e.Season.ToString("00", CultureInfo.InvariantCulture)}E{e.Number.ToString("00", CultureInfo.InvariantCulture)}";
+
+        var label = episodes.Count == 1 ? Number(episodes[0]) : $"{Number(episodes[0])}-{Number(episodes[^1])[3..]}";
+        return episodes.Count == 1 && !string.IsNullOrWhiteSpace(episodes[0].Name) ? $"{label} \u00b7 {episodes[0].Name}" : label;
+    }
+
+    private static string WhyNone(ParsedMedia parsed)
+    {
+        if (parsed.Episodes.Count == 0) return "No episode number in the name";
+
+        var number = $"S{(parsed.Season ?? 1).ToString("00", CultureInfo.InvariantCulture)}E{parsed.Episodes[0].ToString("00", CultureInfo.InvariantCulture)}";
+        return $"TMDB has no {number}";
     }
 
     public IReadOnlyList<int> ForgetMatch(int titleId)
@@ -588,14 +696,20 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     /// storing are the file's own, the specials and those its episodes are in, not every season looked through.
     /// </summary>
     private async Task<(EpisodeMatch Match, List<SeasonDetails> Seasons)> ResolveEpisodesAsync(
-        ParsedMedia parsed, TitleDetails show, CancellationToken ct)
+        ParsedMedia parsed, TitleDetails show, CancellationToken ct, Dictionary<int, SeasonDetails?>? known = null)
     {
         var fetched = new List<SeasonDetails>();
         if (parsed.Episodes.Count == 0 && parsed.EpisodeTitles.Count == 0) return (EpisodeMatch.None, fetched);
 
         async Task<SeasonDetails?> Season(int number)
         {
-            var season = await TryGetSeasonAsync(show.TmdbId, number, ct).ConfigureAwait(false);
+            // Files read one after another (a preview) ask TMDB for each season once.
+            if (known is null || !known.TryGetValue(number, out var season))
+            {
+                season = await TryGetSeasonAsync(show.TmdbId, number, ct).ConfigureAwait(false);
+                if (known is not null) known[number] = season;
+            }
+
             if (season is not null) fetched.Add(season);
             return season;
         }

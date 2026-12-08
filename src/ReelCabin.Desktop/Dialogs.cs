@@ -314,6 +314,14 @@ public sealed class Dialogs
         return await new ConfirmDeleteDialog(preview).ShowDialog<bool>(owner);
     }
 
+    /// <summary>Shows what a folder match would do; what the user chose to apply, or null.</summary>
+    public async Task<FolderMatchProposal?> ConfirmFolderMatchAsync(FolderMatchProposal proposal)
+    {
+        if (ShownOwner() is not { } owner) return null;
+
+        return await new ConfirmFolderMatchDialog(proposal).ShowDialog<FolderMatchProposal?>(owner);
+    }
+
     /// <summary>"Did you finish ...?": true for Yes, false for No, null when the user closed it without answering.</summary>
     public async Task<bool?> AskFinishedAsync(string title)
     {

@@ -771,6 +771,32 @@ public sealed class LocalLibraryTests : IDisposable
         Assert.True(_changed > changedBefore);
     }
 
+    [Theory]
+    [InlineData(@"Mystery\")]
+    [InlineData("")]
+    public async Task FolderMatch_ProposesNamelessEpisodes_AndStoresOnlyWhatWasConfirmed(string folder)
+    {
+        string[] rels = [folder + "s01,e01.mkv", folder + "s01,e02.mkv", folder + "s01,e09.mkv"];
+        foreach (var rel in rels) _lib.File(rel, 4096);
+        await Scan();
+        foreach (var rel in rels) _matches.SetReview(Row(rel).Id, [], _titles.UpsertProvisional("Mystery", TitleKind.Show, null));
+        _tmdb.OnTitle(new TitleDetails(777, TitleKind.Show, "The Real Show", 2012, null, "Real.", 8.1, "/real.jpg", 40, [1]))
+            .OnSeason(777, new SeasonDetails(1, [new EpisodeDetails(1, 1, "First", 40, null), new EpisodeDetails(1, 2, "Second", 40, null)]));
+
+        var proposal = await _library.ProposeFolderMatchAsync(Row(rels[0]).Id, 777, Ct);
+
+        Assert.Equal([Row(rels[0]).Id, Row(rels[1]).Id], proposal.Matches.Select(m => m.FileId));
+        Assert.Equal("S01E02 · Second", proposal.Matches[1].Label);
+        Assert.Equal("TMDB has no S01E09", Assert.Single(proposal.Skipped).Reason);
+        Assert.All(rels, rel => Assert.Equal("review", Row(rel).Status));
+
+        Assert.Equal(2, await _library.ApplyFolderMatchAsync(proposal, Ct));
+
+        Assert.Equal("matched", Row(rels[0]).Status);
+        Assert.Equal("matched", Row(rels[1]).Status);
+        Assert.NotEqual("matched", Row(rels[2]).Status);
+    }
+
     [Fact]
     public async Task FixFileMatch_MovesTheFileAlone_WithNoRuleForItsShowFolder()
     {

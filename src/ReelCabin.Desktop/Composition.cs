@@ -518,6 +518,7 @@ public static class Composition
                     detail: "It leaves the library until you restore it on the Folders page."),
                 sp.GetRequiredService<ShellParts>().IdentifyPending)
             {
+                ConfirmFolderMatch = dialogs.ConfirmFolderMatchAsync,
                 Capabilities = sp.GetRequiredService<AppCapabilities>(),
                 Players = () =>
                 {

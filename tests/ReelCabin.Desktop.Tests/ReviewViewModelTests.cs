@@ -226,6 +226,57 @@ public class ReviewViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task Play_StartsTheFile_AndKeepsItInTheList()
+    {
+        _library.Review.Add(MovieFile(1, "Holiday.mkv", "Holiday", null));
+        _library.Review.Add(MovieFile(2, "Alien.mkv", "Alien", null));
+        var page = await Loaded();
+
+        await page.Groups[0].Rows[1].PlayCommand.ExecuteAsync(null);
+
+        Assert.Equal([2], _t.Playback.Played.Select(p => p.FileId));
+        Assert.Equal(2, page.Groups.SelectMany(g => g.Rows).Count());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PickShow_ThatCoversMoreFiles_AsksFirst(bool confirm)
+    {
+        _library.Review.Add(MovieFile(1, "s01,e01.mkv", "", null, Movie(5, "Show", 2001) with { Kind = TitleKind.Show }));
+        _library.Proposal = (file, tmdb) => new FolderMatchProposal(
+            file, tmdb, "Show", 2001, "", [new FolderMatchFile(1, "s01,e01.mkv", [], null), new FolderMatchFile(2, "s01,e02.mkv", [], null)], []);
+        var services = _t.Services() with { ConfirmFolderMatch = p => Task.FromResult(confirm ? p : null) };
+        var page = new ReviewViewModel(services);
+        await page.RefreshAsync();
+
+        await page.Groups[0].Rows[0].Candidates[0].PickCommand.ExecuteAsync(null);
+
+        Assert.Equal(confirm ? ["propose:1:5", "applyfolder:1:2"] : ["propose:1:5"], _library.Edits);
+        Assert.Equal(confirm ? "Matched 2 files to Show." : null, page.Hint);
+    }
+
+    [Fact]
+    public void FolderMatch_LeavingAFileOut_DropsItAndTheFolderRule()
+    {
+        var model = new ConfirmFolderMatchViewModel(new FolderMatchProposal(
+            1, 5, "Show", 2001, "Show",
+            [Matched(1), Matched(2), Matched(3)], []));
+        Assert.Equal("Match 3 files", model.ApplyText);
+        Assert.True(model.Ticked().Remember);
+
+        model.Matches[0].Include = false;
+
+        Assert.Equal("Match 2 files", model.ApplyText);
+        Assert.Equal([1, 3], model.Ticked().Matches.Select(m => m.FileId));
+        Assert.False(model.Ticked().Remember);
+        Assert.Equal([1], model.OwnOnly().Matches.Select(m => m.FileId));
+        Assert.False(model.OwnOnly().Remember);
+
+        static FolderMatchFile Matched(int id) => new(id, $"Show\\s01,e0{id}.mkv", [new EpisodeNumber(1, id)], $"S01E0{id}");
+    }
+
+    [AvaloniaFact]
     public async Task Empty_ShowsNothingToReview()
     {
         var page = await Loaded();
@@ -577,6 +628,7 @@ public class ReviewViewModelTests
             Owner = stack.Services.GetRequiredService<IOwnerLibrary>(),
             Hub = stack.Hub,
             IdentifyPending = () => identification.RunPendingAsync(ct),
+            ConfirmFolderMatch = p => Task.FromResult<FolderMatchProposal?>(p),
         };
         stack.Hub.SetOnline(true);
         stack.Hub.SetKeyState(KeyState.Ok);
@@ -592,14 +644,14 @@ public class ReviewViewModelTests
         Assert.EndsWith("Mystery.S01E01.mkv", first.Path);
         await first.Candidates[0].PickCommand.ExecuteAsync(null);
 
-        // The library moved the picked file and put its two siblings back in the queue, so they already left the list.
+        // The viewer confirmed the folder match, so the picked file and its two siblings left the list.
         Assert.Equal(["Other", null], page.Groups.Select(g => g.Header));
-        Assert.Equal(@"Saved for Mystery. Identifying 2 more files.", page.Hint);
+        Assert.Equal("Matched 3 files to The Real Show.", page.Hint);
 
         await page.Identification;
         await page.RefreshAsync();
 
-        // The identification run answered for the siblings from the rule, without asking TMDB which show it is.
+        // The identification run that follows has nothing to ask TMDB about.
         Assert.Empty(provider.Searches);
         Assert.Equal(2, stack.Library.NeedsReviewCount());
         Assert.Equal(["Other", null], page.Groups.Select(g => g.Header)); // another show folder and a loose file are not covered
