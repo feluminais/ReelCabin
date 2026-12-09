@@ -26,7 +26,7 @@ public sealed partial class TitleTracksViewModel : ObservableObject
         AudioOptions = audioOptions;
         SubtitleOptions = subOptions;
         FallbackNote = audioFallback && subFallback
-            ? "Couldn't read tracks from this file — showing all languages."
+            ? "Couldn't read this file's tracks. Showing all languages."
             : null;
 
         SelectedAudio = PickInitial(AudioOptions, savedOverride?.AudioLanguage);

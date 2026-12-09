@@ -19,6 +19,9 @@ The beta runs on Windows 11 and is available in English. Download the installer 
 the [latest Windows release](https://github.com/feluminais/ReelCabin/releases). You can install it without administrator
 rights or a separate .NET install. There’s also a portable zip.
 
+The installer isn't signed, so Windows SmartScreen warns once: choose **More info**, then **Run anyway**. Each release
+lists its files' SHA-256 hashes in the file ending in `SHA256SUMS.txt`; compare with `Get-FileHash <file>` in PowerShell.
+
 To watch someone else’s library, choose **Join a shared library** when you open ReelCabin.
 [Connection steps](docs/sharing.md)
 
