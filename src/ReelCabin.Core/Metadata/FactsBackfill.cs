@@ -10,6 +10,9 @@ namespace ReelCabin.Core.Metadata;
 public sealed class FactsBackfill(MetadataCache cache, TitleStore titles, ActivityHub hub)
 {
     private readonly Lock _gate = new();
+    // Titles TMDB answered for with an error, asked again only after the app starts again: each run would otherwise ask
+    // and log them anew.
+    private readonly HashSet<(int TmdbId, TitleKind Kind)> _failed = [];
     private Task<int>? _running;
 
     /// <summary>One run at a time: a call made while one is going gets that run.</summary>
@@ -31,6 +34,8 @@ public sealed class FactsBackfill(MetadataCache cache, TitleStore titles, Activi
         foreach (var (tmdbId, kind) in titles.WithoutFacts())
         {
             ct.ThrowIfCancellationRequested();
+            if (_failed.Contains((tmdbId, kind))) continue;
+
             try
             {
                 if ((await cache.GetFactsAsync(tmdbId, kind, ct).ConfigureAwait(false)).Facts is not { } facts) continue;
@@ -41,6 +46,7 @@ public sealed class FactsBackfill(MetadataCache cache, TitleStore titles, Activi
             catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
             {
                 // This one title, for instance because TMDB removed it. The others can still be fetched.
+                _failed.Add((tmdbId, kind));
                 hub.Log(ActivityLevel.Warning, "A title's genres and cast could not be fetched.", e.Message);
             }
             catch (MetadataUnavailableException)

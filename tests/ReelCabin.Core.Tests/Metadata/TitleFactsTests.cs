@@ -117,6 +117,10 @@ public sealed class TitleFactsTests : IDisposable
 
         Assert.Equal(1, await _backfill.RunAsync(Ct));
         Assert.Equal([(1, TitleKind.Movie)], _titles.WithoutFacts());
+
+        // A later run doesn't ask about it again.
+        Assert.Equal(0, await _backfill.RunAsync(Ct));
+        Assert.Single(_tmdb.TitleFetches, f => f == (1, TitleKind.Movie));
     }
 
     [Theory]
