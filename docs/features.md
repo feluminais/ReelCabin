@@ -16,7 +16,7 @@
   poster can also be removed from that list.
 - A new poster can be another one from TMDB or a picture from your PC. The app keeps its own copy of the picture, and
   people watching your shared library see it too.
-- A name, episode or rating line too long for its card scrolls slowly, resting at each end. **Settings > Display >
+- A name, episode or rating line too long for its card scrolls slowly, resting at each end. **Settings > Title cards >
   Scroll long text** turns that off, as does switching off Windows' animation effects; then the line is cut short and
   pointing at a name shows all of it.
 - To act on several titles at once, `Ctrl+click` one or hold the mouse button on it. Further clicks add and remove
@@ -59,13 +59,13 @@ People watching your shared library don't see collections.
 
 **IMDb and TMDB ratings.** Every rating carries a small TMDB or IMDb label, and cards show it under the title. A
 **Continue watching** card shows the rating of the film or show, whichever episode it is on. With both keys, cards,
-full lists, title pages and the episode hover card show both ratings, and **Show IMDb ratings first** decides which one
+full lists, title pages and the episode hover card show both ratings, and **Show TMDB first** decides which one
 leads on cards and in search. Under **Episode graph ratings**, **Auto** follows that order and fills gaps from the other source.
 Choose **IMDb** (via OMDb), **TMDB** or **IMDb pack** to colour the graph using one source.
 Switching needs no new requests. Search results show an IMDb rating only for titles ReelCabin already has stored.
 
-**Hiding ratings.** **Settings > Ratings** has a switch for the cards of **Continue watching**, **Recently added**,
-**Movies** and **Shows**. With both keys it also has **TMDB ratings** and **IMDb ratings**, which cover every place a
+**Hiding ratings.** **Settings > Title cards**, under **Show ratings in**, has a switch for the cards of
+**Continue watching**, **Recently added**, **Movies** and **Shows**. With both keys it also has **TMDB ratings** and **IMDb ratings**, which cover every place a
 rating appears: turn one off to see only the other, or both to see none. **TMDB icon** and **IMDb icon** take the
 label off that source's ratings and leave the number. The rating filter and the watchlist's rating sort keep working
 while ratings are hidden.
