@@ -229,6 +229,25 @@ public sealed class LibraryDatabase
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
         transaction.Commit();
         _step = Step.Opening;
+        if (version > 0) DeleteOlderUpgradeBackups(version);
+    }
+
+    // The copy made before this upgrade covers an upgrade that went wrong, and the weekly copies cover the rest, so the
+    // copies from earlier upgrades only take space: a library that followed the betas would keep one per schema version.
+    // A library set aside as too old to upgrade is the person's only copy of it, and stays.
+    private void DeleteOlderUpgradeBackups(long upgradedFrom)
+    {
+        for (var older = OldestUpgradable; older < upgradedFrom; older++)
+        {
+            try
+            {
+                File.Delete(BackupPath(older));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Left for the next upgrade to try again.
+            }
+        }
     }
 
     private void SetAsideIfTooOld()

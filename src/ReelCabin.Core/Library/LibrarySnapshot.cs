@@ -207,7 +207,7 @@ internal sealed class LibrarySnapshot
             if (!byId.TryGetValue((int)row.FileId, out var file)) continue;
             file.Progress = new Progress(
                 file.Id, row.PositionS, row.DurationS, row.Watched != 0,
-                row.LastPlayed is null ? DateTime.MinValue : ParseTime(row.LastPlayed));
+                row.LastPlayed is null ? DateTime.MinValue : FileStore.ParseTime(row.LastPlayed));
         }
 
         if (!viewer.SeesHidden)
@@ -223,7 +223,7 @@ internal sealed class LibrarySnapshot
 
         var dismissed = connection.Query<DismissedDto>("SELECT title_id AS TitleId, added_at AS AddedAt " +
                                                          "FROM recent_dismissed WHERE user_id = @UserId", new { viewer.UserId })
-            .ToDictionary(r => (int)r.TitleId, r => ParseTime(r.AddedAt));
+            .ToDictionary(r => (int)r.TitleId, r => FileStore.ParseTime(r.AddedAt));
 
         var markedShows = new Dictionary<int, DateTime>();
         var watchedMovies = new HashSet<int>();
@@ -231,7 +231,7 @@ internal sealed class LibrarySnapshot
                      "SELECT w.title_id AS TitleId, t.kind AS Kind, w.watched_at AS MarkedAt " +
                      "FROM title_watched w JOIN titles t ON t.id = w.title_id WHERE w.user_id = @UserId", new { viewer.UserId }))
         {
-            if (row.Kind == "show") markedShows[(int)row.TitleId] = ParseTime(row.MarkedAt);
+            if (row.Kind == "show") markedShows[(int)row.TitleId] = FileStore.ParseTime(row.MarkedAt);
             else watchedMovies.Add((int)row.TitleId);
         }
 
@@ -278,9 +278,6 @@ internal sealed class LibrarySnapshot
 
         return (fileCountByFolder, titleCountByFolder);
     }
-
-    internal static DateTime ParseTime(string text) =>
-        DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
 
     private sealed class ProgressDto
     {

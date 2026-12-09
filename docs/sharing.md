@@ -29,7 +29,7 @@ This needs a router and no internet. Without internet, copy the installer over o
 
 1. On the Sharing page, choose **Add nearby device** on their row, or in the dialog that shows their invite. A 6-digit
    code appears. It lasts 10 minutes, works once and stops working after 3 wrong tries.
-2. On their PC, choose **Connect to a server**, then **Find on this network**.
+2. On their PC, choose **Join a shared library** (in Sharing, **Connect**), then **Find on this network**.
 3. They pick your library, type the code and choose a password.
 
 If the list stays empty, check that both PCs are on the same network (a guest Wi-Fi keeps them apart), that Windows
@@ -42,7 +42,7 @@ networks**, in the same place.
 1. Under **Connection**, enter your public address (a name or IP that reaches this PC) and save. Forward TCP port `47880`
    to this PC on your router.
 2. Create an invite and send it. It lasts 24 hours and works once.
-3. They choose **Connect to a server**, paste the invite and choose a password.
+3. They choose **Join a shared library** (in Sharing, **Connect**), paste the invite and choose a password.
 
 Invites carry this PC's addresses on your network and the public one, plus a home address if you typed one.
 
@@ -108,7 +108,7 @@ code goes. The scanner comes from Google Play services; on a phone without them,
 ### On the phone
 
 - Home, Movies, Shows and Search work as on a PC. Tap **Play** on a title's page to watch in the built-in player.
-- **Settings > Player** picks **Built-in**, **Another player** or **Ask each time**. **Open in another player** hands
+- **Settings > Player** picks **Built-in**, **Third-party player** or **Ask each time**. **Third-party player** on a title hands
   the file to VLC, mpv-android or another video player on the phone.
   VLC, mpv-android, MX Player, Just Player and Next Player tell the app where you stopped. With any other player the
   app asks "Did you finish?".

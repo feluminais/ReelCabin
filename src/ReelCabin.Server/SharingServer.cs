@@ -175,7 +175,7 @@ public sealed class SharingServer(
         var auth = new DeviceAuth(devices, accounts, log, _time);
         var authenticated = app.MapGroup("").AddEndpointFilter(auth).WithMetadata(auth);
         var api = authenticated.MapGroup(Api);
-        Session.Map(api, service, accounts);
+        Session.Map(api, service, accounts, _time);
         Library.Map(api, library);
         Search.Map(api, library, _time);
 

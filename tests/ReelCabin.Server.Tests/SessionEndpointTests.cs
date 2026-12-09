@@ -268,4 +268,37 @@ public sealed class SessionEndpointTests
             Assert.Equal(ApiErrorCode.BadRequest, await ServerFixture.CodeOf(bad));
         }
     }
+
+    [Fact]
+    public async Task RenameMe_DropsInvisibleCharacters_SoANameCannotPassForAnother()
+    {
+        await using var world = await World.StartAsync();
+        world.Fixture.NewPerson("Anna");
+
+        var hidden = await RenameAsync(world, "{\"name\":\"Anna\\u200B\"}");
+        Assert.Equal(HttpStatusCode.Conflict, hidden.StatusCode);
+
+        var reversed = await RenameAsync(world, "{\"name\":\"\\u202ESam\"}");
+        Assert.Equal(HttpStatusCode.OK, reversed.StatusCode);
+        Assert.Equal("Sam", world.Fixture.Accounts.Get(world.Sam.Id)!.Name);
+    }
+
+    [Fact]
+    public async Task RenameMe_PastTheDailyBudget_IsRefused_AndTheLogKeepsItsOtherLines()
+    {
+        await using var world = await World.StartAsync();
+
+        var answers = new List<HttpStatusCode>();
+        for (var i = 0; i < 12; i++) answers.Add((await RenameAsync(world, $$"""{"name":"Sam {{i}}"}""")).StatusCode);
+
+        Assert.Equal(10, answers.Count(a => a == HttpStatusCode.OK));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, answers[^1]);
+    }
+
+    private static async Task<HttpResponseMessage> RenameAsync(World world, string json)
+    {
+        using var request = world.Fixture.Request("PUT", "/api/v1/me/name", world.Phone.Token);
+        request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        return await world.Fixture.Client.SendAsync(request, Ct);
+    }
 }

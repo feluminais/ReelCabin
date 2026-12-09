@@ -138,11 +138,7 @@ public sealed class CardMenu
 
         var remove = new List<MenuEntry>();
         // A viewer may take a card off their own list too.
-        if (card.CanRemove)
-        {
-            remove.Add(new MenuEntry(RemoveFromRecent, () => EditAsync(
-                "remove it from Recently added", library => library.DismissRecent(card.TitleId), cards, page)));
-        }
+        if (card.CanRemove) remove.Add(new MenuEntry(RemoveFromRecent, () => DismissRecentAsync(card, page)));
 
         if (CanEdit) remove.AddRange(DeleteEntries(cards, page));
         if (remove.Count > 0)
@@ -391,9 +387,44 @@ public sealed class CardMenu
     {
         // A title out of sight because of its folder alone is neither: hiding it again or showing it changes nothing.
         if (cards.Any(c => !c.IsHidden && !c.State.HiddenByEdit))
-            yield return new MenuEntry("Hide", () => EditAsync("hide", library => library.SetTitlesHidden(IdsOf(cards), true), cards, page));
+            yield return new MenuEntry("Hide", () => HideAsync(cards, page));
         if (cards.Any(CanShow))
             yield return new MenuEntry("Show", () => EditAsync("show", library => library.SetTitlesHidden(IdsOf(cards), false), cards, page));
+    }
+
+    // Through the library the page reads, so a viewer's goes to their own list on the server. No screen lists what was
+    // taken off, so the notice is the way back.
+    private async Task DismissRecentAsync(PosterCardViewModel card, ICardPage page)
+    {
+        if (!await ListEditAsync("remove it from Recently added", library => library.DismissRecent(card.TitleId), card, page)) return;
+
+        Notice.Show($"{Named([card])} removed from Recently added", () =>
+            ListEditAsync("put it back on Recently added", library => library.RestoreRecent(card.TitleId), card, page));
+    }
+
+    private async Task<bool> ListEditAsync(string what, Action<ILibrary> edit, PosterCardViewModel card, ICardPage page)
+    {
+        try
+        {
+            await Task.Run(() => edit(_s.Library));
+        }
+        catch (Exception e)
+        {
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't {what}: {e.Message}");
+            return false;
+        }
+
+        await page.AfterEditAsync([card]);
+        return true;
+    }
+
+    // The card leaves the page at once, so the notice offers the way back; Undo shows only the titles this hid.
+    private async Task HideAsync(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
+    {
+        var hidden = IdsOf(cards.Where(c => !c.State.HiddenByEdit).ToList());
+        if (!await EditAsync("hide", library => library.SetTitlesHidden(IdsOf(cards), true), cards, page) || hidden.Count == 0) return;
+
+        Notice.Show($"{Named(cards)} hidden", () => EditAsync("show", library => library.SetTitlesHidden(hidden, false), cards, page));
     }
 
     // Hidden itself, or through files hidden one by one, which showing the title undoes as well.

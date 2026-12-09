@@ -220,6 +220,26 @@ public class CardMenuTests
 
         Assert.Contains("dismiss:2", _world.Library.Edits);
         Assert.Empty(home.RecentlyAdded);
+        Assert.Equal("Coco removed from Recently added", _world.Menu.Notice.Text);
+
+        await _world.Menu.Notice.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal("restore:2", _world.Library.Edits[^1]);
+    }
+
+    [AvaloniaFact]
+    public async Task Hide_OffersUndo_ThatShowsOnlyTheTitlesItHid()
+    {
+        _world.AddFilms(2);
+        var grid = await _world.Grid();
+
+        await grid.Card("Film 001").MenuEntries().Choose("Hide");
+
+        Assert.Equal("Film 001 hidden", _world.Menu.Notice.Text);
+        await _world.Menu.Notice.UndoCommand.ExecuteAsync(null);
+        var hides = _world.Library.Edits.Where(e => e.StartsWith("titleshidden:", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, hides.Count);
+        Assert.Equal(hides[0].Replace(":True", ":False", StringComparison.Ordinal), hides[1]);
     }
 
     [AvaloniaFact]

@@ -384,7 +384,7 @@
                     <SolidColorBrush x:Key="FieldBrush" Color="#0A0612" />
                     <SolidColorBrush x:Key="DividerBrush" Color="#251840" />
                     <SolidColorBrush x:Key="SelectedNavBrush" Color="#1C1030" />
-                    <SolidColorBrush x:Key="HoverBrush" Color="#140B22" />
+                    <SolidColorBrush x:Key="HoverBrush" Color="#1A0F2C" />
                     <SolidColorBrush x:Key="MutedTextBrush" Color="#A99BC4" />
                     <SolidColorBrush x:Key="WarningTextBrush" Color="#F2B866" />
                     <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#33290F" />
@@ -464,7 +464,7 @@
                      Errors are its orange: its red reads under 4.5:1 on panels. The aqua is light, so text and glyphs on it are dark. -->
                 <ResourceDictionary x:Key="{x:Static local:Appearance.Gruvbox}">
                     <ResourceDictionary.MergedDictionaries>
-                        <ColorPaletteResources Accent="#8EC07C" RegionColor="#1D2021" BaseHigh="#EBDBB2" ErrorText="#FE8019" />
+                        <ColorPaletteResources Accent="#8EC07C" RegionColor="#1D2021" BaseHigh="#EBDBB2" ErrorText="#FF9A3C" />
                     </ResourceDictionary.MergedDictionaries>
                     <SolidColorBrush x:Key="SidebarBrush" Color="#282828" />
                     <SolidColorBrush x:Key="StripBrush" Color="#282828" />
@@ -477,7 +477,7 @@
                     <SolidColorBrush x:Key="MutedTextBrush" Color="#BDAE93" />
                     <SolidColorBrush x:Key="WarningTextBrush" Color="#FABD2F" />
                     <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#33290F" />
-                    <SolidColorBrush x:Key="ErrorTextBrush" Color="#FE8019" />
+                    <SolidColorBrush x:Key="ErrorTextBrush" Color="#FF9A3C" />
                     <SolidColorBrush x:Key="AccentBrush" Color="#8EC07C" />
                     <SolidColorBrush x:Key="OnAccentBrush" Color="#1D2021" />
                     <SolidColorBrush x:Key="SelectedTextBrush" Color="#EBDBB2" />

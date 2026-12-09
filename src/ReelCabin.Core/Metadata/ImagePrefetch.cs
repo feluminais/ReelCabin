@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Threading.Channels;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Storage;
@@ -47,7 +46,6 @@ public sealed class ImagePrefetch(
     /// Runs a pass shortly after the call, then after each change to the library and each return of the connection,
     /// until <paramref name="ct"/> ends it. It never throws.
     /// </summary>
-    [SuppressMessage("Design", "MA0004", Justification = "No caller has a context to return to.")]
     public async Task KeepAsync(CancellationToken ct)
     {
         // One waiting request stands for any number of them.
