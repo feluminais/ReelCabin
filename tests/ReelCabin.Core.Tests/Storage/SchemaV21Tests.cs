@@ -45,6 +45,22 @@ public sealed class SchemaV21Tests : IDisposable
     }
 
     [Fact]
+    public void Upgrade_DeletesTheCopiesFromEarlierUpgrades_ButKeepsALibrarySetAside()
+    {
+        MakeV20File();
+        foreach (var version in new[] { 3, 9, 19 }) File.WriteAllText(Path.Combine(_dir, $"library.v{version}.bak"), "");
+
+        using (new LibraryDatabase(DbPath).Open())
+        {
+        }
+
+        Assert.True(File.Exists(Path.Combine(_dir, "library.v20.bak")));
+        Assert.True(File.Exists(Path.Combine(_dir, "library.v3.bak")));
+        Assert.False(File.Exists(Path.Combine(_dir, "library.v9.bak")));
+        Assert.False(File.Exists(Path.Combine(_dir, "library.v19.bak")));
+    }
+
+    [Fact]
     public void MigratedFile_HasTheSameSchema_AsANewDatabase()
     {
         MakeV20File();

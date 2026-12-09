@@ -14,14 +14,21 @@ namespace ReelCabin.Server.Endpoints;
 internal static class Search
 {
     // Every request here goes out on the owner's key and connection. A person typing and opening titles stays far below
-    // these, and one image miss adds a file to the owner's drive.
+    // these, and one image miss adds a file to the owner's drive. The hourly shares keep one account to a small part of
+    // the owner's own allowance (ApiBudget: 2,000 TMDB and 150 OMDb calls an hour), so a looping client can't leave the
+    // owner's search and identification answering "limited".
     private const int TmdbCallsPerMinute = 120;
+    private const int TmdbCallsPerHour = 300;
+    private const int OmdbCallsPerHour = 20;
     private const int ImageDownloadsPerHour = 1_000;
 
     public static void Map(IEndpointRouteBuilder api, SharedLibrary shared, TimeProvider time)
     {
-        var tmdb = new RequestBudget(TmdbCallsPerMinute, TimeSpan.FromMinutes(1), time);
+        var minute = new RequestBudget(TmdbCallsPerMinute, TimeSpan.FromMinutes(1), time);
+        var hour = new RequestBudget(TmdbCallsPerHour, TimeSpan.FromHours(1), time);
+        var omdbHour = new RequestBudget(OmdbCallsPerHour, TimeSpan.FromHours(1), time);
         var downloads = new RequestBudget(ImageDownloadsPerHour, TimeSpan.FromHours(1), time);
+        var tmdb = new Shares(minute, hour);
 
         api.MapGet("search/local", (HttpContext context) =>
             Library.Limited(context, SearchService.MaxLibraryResults, limit =>
@@ -76,7 +83,9 @@ internal static class Search
         {
             if (!tmdb.TryTake(UserOf(context))) return ApiResults.Error(ApiErrorCode.Busy);
 
-            var answer = await SearchFor(context, shared).GetOnlineSeasonAsync(tmdbId, season, omdb == true, context.RequestAborted);
+            // Past its OMDb share the season comes without OMDb's scores; the IMDb pack's still show.
+            var withOmdb = omdb == true && omdbHour.TryTake(UserOf(context));
+            var answer = await SearchFor(context, shared).GetOnlineSeasonAsync(tmdbId, season, withOmdb, context.RequestAborted);
             return answer.Value is { } details ? ApiResults.Ok(details) : ApiResults.NoAnswer(answer.Problem);
         });
 
@@ -104,6 +113,12 @@ internal static class Search
     }
 
     private static int UserOf(HttpContext context) => DeviceAuth.Viewer(context).Account.Id;
+
+    // A request needs room in the minute and in the hour.
+    private sealed class Shares(RequestBudget minute, RequestBudget hour)
+    {
+        public bool TryTake(int userId) => minute.TryTake(userId) && hour.TryTake(userId);
+    }
 
     private static string? Value(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 

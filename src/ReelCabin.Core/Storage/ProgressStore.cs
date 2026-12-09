@@ -276,6 +276,13 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
             new { userId, titleId, addedAt = FileStore.FormatTime(new DateTimeOffset(DateTime.SpecifyKind(addedAt, DateTimeKind.Utc))) });
     }
 
+    /// <summary>Takes back <see cref="DismissRecent"/>: the title is on Recently added again.</summary>
+    public void RestoreRecent(int userId, int titleId)
+    {
+        using var connection = db.Open();
+        connection.Execute("DELETE FROM recent_dismissed WHERE user_id = @userId AND title_id = @titleId", new { userId, titleId });
+    }
+
     /// <summary>
     /// Forgets all the account watched of these titles, as if none was ever played: the watched flag and place of
     /// each of their files, a show's own mark, and the marks of episodes and movies, those with no file now included.

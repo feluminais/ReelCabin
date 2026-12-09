@@ -160,8 +160,8 @@ public static class GuideTopics
         [
             new("IMDb ratings", ["Add an OMDb key, or a TMDB key and the IMDb pack."]),
             new("TMDB ratings", ["Add a TMDB key."]),
-            new("IMDb or TMDB, with both set up", ["In Settings > Rating sources, turn on IMDb ratings or TMDB ratings."]),
-            new("Ratings on Home, Movies or Shows", ["In Settings > Rating sources, under Show ratings in, turn on Continue watching, Recently added, Movies or Shows."]),
+            new("IMDb or TMDB, with both set up", ["In Settings > Title cards, turn on IMDb ratings or TMDB ratings."]),
+            new("Ratings on Home, Movies or Shows", ["In Settings > Title cards, under Show ratings in, turn on Continue watching, Recently added, Movies or Shows."]),
             new("An episode's rating", ["See Fix episode ratings."]),
         ],
         [12, 20]);
@@ -299,7 +299,8 @@ public static class GuideTopics
                     "Show N more (under a section): lists the rest of the section.",
                     "Results tagged Library open the title's page in your library. Other results open its online page.",
                     "A genre, actor, director or decade such as \"90s\" lists its titles.",
-                    "A person's page lists their titles in your library under Library, and their other TMDB titles under Online. Online needs a TMDB key. Voice marks a voice part; Director, a title they only directed.",
+                    "A person's, genre's or decade's page lists its titles in your library under Library, and other TMDB titles under Online. Online needs a TMDB key.",
+                    "On a person's page, Voice marks a voice part; Director, a title they only directed.",
                     "Type > (the greater-than sign) at the start to list commands, such as Rescan library. Words after it narrow the list.",
                     "Search movies, Search shows, Search people (commands): keep the results to one section until you press Escape, or Backspace in an empty box.",
                     "An empty box lists your last 20 searches.",
@@ -357,9 +358,17 @@ public static class GuideTopics
                     "For a sample, a clip or another stray file: choose Not a movie or show in More actions (⋯), or on its row in Needs review.",
                     "The file isn't identified again. Restore, under its folder in Folders, brings it back.",
                 ]),
+                new("Match folder",
+                [
+                    "In Needs review, pick a show for an episode. The Match folder dialog lists the other files in its show folder, with the episode each would get.",
+                    "A file named for another show stays in Needs review.",
+                    "Untick a file to leave it in Needs review, then choose Match.",
+                    "This file only: matches just the file you picked.",
+                    "With every file ticked, files added to that folder later follow the pick too.",
+                ]),
                 new("Notes",
                 [
-                    "A pick applies to the other episodes of that show folder, including ones added later.",
+                    "Fix match on a show's page or card applies to the other episodes of its show folders, including ones added later.",
                     "Match automatically, in the Fix match window: drops your pick and identifies the files again.",
                     "Fixing a match needs the internet and a TMDB or OMDb key.",
                 ]),
@@ -372,15 +381,15 @@ public static class GuideTopics
                 new("Missing ratings", [], Table: MissingRatingsTable),
                 new("In Settings",
                 [
-                    "Show IMDb ratings first (shows while both ratings are on): sets the order on cards.",
-                    "Episode graph ratings: choose a source. Auto follows the order on cards and fills gaps from the other source.",
-                    "IMDb pack: Download gets IMDb's ratings, Update gets newer ones. Removing the pack keeps ratings saved in the library.",
+                    "Show TMDB first (Title cards, appears while both ratings are on): puts TMDB's rating before IMDb's on cards.",
+                    "Episode graph ratings (Title cards): choose a source. Auto follows the order on cards and fills gaps from the other source.",
+                    "IMDb pack (API keys): Download gets IMDb's ratings, Update gets newer ones. Removing the pack keeps ratings saved in the library.",
                 ]),
             ],
             new("Open Settings", MainWindowViewModel.SettingsPage)),
 
         new(GuidePage.EpisodeRatings, "Ratings", "Fix episode ratings",
-            "In Settings > IMDb pack, click Download first.",
+            "In Settings > API keys, under IMDb pack, click Download first.",
             [
                 new("Find the episodes",
                 [
@@ -417,7 +426,7 @@ public static class GuideTopics
                 new("Player capabilities", [], Table: PlayerTable),
                 new("Notes",
                 [
-                    "Opened yourself: needs Follow players you start yourself, under Settings > Other players, which also shows each player's setup.",
+                    "Opened yourself (table column): turn on Follow players you start yourself in Settings > Playback > Other players. That section also lists each player's setup.",
                     "Other program: ReelCabin asks whether you finished when it closes.",
                 ]),
                 new("Progress",
@@ -485,7 +494,7 @@ public static class GuideTopics
                 new("Room controls", [], Table: new(
                     ["Button", "Who has it", "What it does"],
                     [
-                        new("Playback controls", ["Host", "Switches between Anyone and Host only."]),
+                        new("Playback controls: …", ["Host", "Switches who can play, pause and seek between Anyone and Host only."]),
                         new("Manage participant (⋯ beside a name)", ["Host", "Restricts playback controls or blocks an account from the room."]),
                         new("Continue", ["Host", "Plays on without someone whose player stalled."]),
                         new("Next episode", ["Host", "Opens the next episode for everyone, paused at its start."]),
@@ -538,7 +547,7 @@ public static class GuideTopics
             [
                 new(null,
                 [
-                    "Theme, UI size, Poster size: set the look.",
+                    "Theme, UI size (Display), Tile size (Title cards): set the look.",
                     "In Low-spec mode, choose No animations or shadows, Disable smooth scrolling, or Use less memory for posters. You can turn on more than one.",
                     "Close to tray (title bar): keeps the app running without a window, so sharing continues.",
                     "Check for new versions: asks GitHub once a day. The status bar announces a newer version, and you install it yourself.",

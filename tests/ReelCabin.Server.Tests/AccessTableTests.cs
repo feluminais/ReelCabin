@@ -34,6 +34,7 @@ public sealed class AccessTableTests
         { "GET", "/api/v1/continue" },
         { "GET", "/api/v1/recent" },
         { "POST", "/api/v1/recent/{f}/dismiss" },
+        { "DELETE", "/api/v1/recent/{f}/dismiss" },
         { "GET", "/api/v1/titles" },
         { "GET", "/api/v1/titles/{f}" },
         { "GET", "/api/v1/titles/{f}/next" },

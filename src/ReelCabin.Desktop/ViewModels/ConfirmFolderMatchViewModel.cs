@@ -32,7 +32,14 @@ public sealed partial class ConfirmFolderMatchViewModel : ObservableObject
         _own = proposal.Matches.Single(m => m.FileId == proposal.FileId);
         Matches = [.. proposal.Matches.Where(m => m.FileId != proposal.FileId).Select(m => new FolderMatchRow(m))];
         Skipped = [.. proposal.Skipped.Select(s => new FolderMatchLeft(s.RelPath, s.Reason))];
-        foreach (var row in Matches) row.PropertyChanged += (_, _) => OnPropertyChanged(nameof(ApplyText));
+        foreach (var row in Matches)
+        {
+            row.PropertyChanged += (_, _) =>
+            {
+                OnPropertyChanged(nameof(ApplyText));
+                OnPropertyChanged(nameof(RuleNote));
+            };
+        }
 
         var show = proposal.Year is { } year ? $"{proposal.ShowName} ({year.ToString(CultureInfo.InvariantCulture)})" : proposal.ShowName;
         Heading = $"Match to {show}?";
@@ -62,6 +69,9 @@ public sealed partial class ConfirmFolderMatchViewModel : ObservableObject
     public string MatchesTitle => $"Also matched ({Matches.Count})";
 
     public string SkippedTitle => $"Stay in Needs review ({Skipped.Count})";
+
+    /// <summary>Said once a row is unticked: only a whole folder keeps the rule for files added later.</summary>
+    public string? RuleNote => Matches.All(r => r.Include) ? null : "Files added to this folder later won't be matched.";
 
     /// <summary>The button that applies the ticked files.</summary>
     public string ApplyText => $"Match {Plural.Of(1 + Matches.Count(r => r.Include), "file")}";

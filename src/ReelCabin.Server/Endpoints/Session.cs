@@ -11,8 +11,13 @@ namespace ReelCabin.Server.Endpoints;
 /// <summary>The signed-in device's own session.</summary>
 internal static class Session
 {
-    public static void Map(IEndpointRouteBuilder api, AccountService service, AccountStore accounts)
+    // Each rename is a line on the owner's Sharing page; far more than a person changes their name in a day.
+    private const int RenamesPerDay = 10;
+
+    public static void Map(IEndpointRouteBuilder api, AccountService service, AccountStore accounts, TimeProvider time)
     {
+        var renames = new RequestBudget(RenamesPerDay, TimeSpan.FromDays(1), time);
+
         api.MapGet("me", (HttpContext context) =>
         {
             var account = DeviceAuth.Viewer(context).Account;
@@ -46,14 +51,16 @@ internal static class Session
         api.MapPut("me/name", async (HttpContext context) =>
         {
             var body = await ApiResults.ReadJson<RenameAccountRequest>(context);
-            var trimmed = body?.Name?.Trim();
-            if (string.IsNullOrEmpty(trimmed) || trimmed.Length > AccountStore.MaxNameLength)
+            var plain = body?.Name is { } name ? PlainName.Strip(name) : "";
+            if (plain.Length == 0 || plain.Length > AccountStore.MaxNameLength)
                 return ApiResults.Error(ApiErrorCode.BadRequest);
 
             var who = DeviceAuth.Viewer(context);
+            if (!renames.TryTake(who.Account.Id)) return ApiResults.Error(ApiErrorCode.Busy);
+
             try
             {
-                var updated = service.Rename(who.Account.Id, trimmed);
+                var updated = service.Rename(who.Account.Id, plain);
                 return ApiResults.Ok(new MeReply(updated.Name, accounts.Get(LibraryDatabase.OwnerId)!.Name, updated.CanDownload));
             }
             catch (DuplicateNameException)

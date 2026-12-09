@@ -45,6 +45,7 @@ public class AppearanceTests
     [InlineData("MutedTextBrush", "MenuSurfaceBrush")]
     [InlineData("MutedTextBrush", "SelectedNavBrush")]
     [InlineData("ErrorTextBrush", "PanelBrush")]
+    [InlineData("ErrorTextBrush", "SelectedNavBrush")] // a hovered "danger" menu item
     [InlineData("WarningTextBrush", "PanelBrush")]
     [InlineData("WarningTextBrush", "WarningSurfaceBrush")]
     [InlineData("LinkTextBrush", "PanelBrush")]

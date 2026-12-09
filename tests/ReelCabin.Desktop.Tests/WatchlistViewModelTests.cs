@@ -463,6 +463,30 @@ public class WatchlistViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task Browse_ALibraryChange_KeepsTheOnlineCards_WithoutAskingTmdbAgain()
+    {
+        var calls = 0;
+        _search.OnDiscover = _ =>
+        {
+            Interlocked.Increment(ref calls);
+            return Task.FromResult(new OnlineAnswer<IReadOnlyList<SearchCandidate>>([Candidate(300, "Online")]));
+        };
+        var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Genre, "Drama", 0)));
+        await page.RefreshAsync();
+        await page.DiscoveryTask;
+        var shown = new List<int>();
+        page.MoreItems.CollectionChanged += (_, _) => shown.Add(page.MoreItems.Count);
+
+        await page.RefreshAsync();
+        await page.DiscoveryTask;
+
+        Assert.Equal(1, calls);
+        Assert.Equal("Online", Assert.Single(page.MoreItems).Name);
+        Assert.DoesNotContain(0, shown);
+        Assert.Null(page.Note);
+    }
+
+    [AvaloniaFact]
     public async Task Browse_RefreshDropsAnOlderDiscoveryAnswer()
     {
         var old = new TaskCompletionSource<OnlineAnswer<IReadOnlyList<SearchCandidate>>>(TaskCreationOptions.RunContinuationsAsynchronously);
