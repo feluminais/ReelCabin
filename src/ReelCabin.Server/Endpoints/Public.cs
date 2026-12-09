@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Remote;
 using Microsoft.AspNetCore.Builder;
@@ -52,16 +50,12 @@ internal static class Public
         _ => ApiErrorCode.WrongPassword,
     };
 
-    // The name lands on the owner's page and in the log, and a caller wrote it: direction overrides could make it read as
-    // something else.
+    // The name lands on the owner's page and in the log, and a caller wrote it.
     private static string? CleanDeviceName(string name)
     {
-        var kept = string.Concat(name.EnumerateRunes().Where(IsPlainText)).Trim();
+        var kept = PlainName.Strip(name);
         return kept.Length is > 0 and <= MaxDeviceName ? kept : null;
     }
-
-    private static bool IsPlainText(Rune rune) => Rune.GetUnicodeCategory(rune)
-        is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator);
 
     internal static IResult Answer(IssuedDevice? issued, RedeemFailure? failure, AccountStore store)
     {

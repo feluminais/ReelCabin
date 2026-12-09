@@ -114,6 +114,29 @@ public sealed class LibraryEndpointTests
     }
 
     [Fact]
+    public async Task Search_PastItsHourlyShareOfTmdb_SaysBusy_UntilTheHourIsOver()
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero));
+        var fixture = await ServerFixture.StartTestHostAsync(clock);
+        await using var _ = fixture;
+        var sam = fixture.NewPerson("Sam", []);
+        var token = fixture.Devices.Issue(sam.Id, "Phone", "198.51.100.1").Token;
+
+        async Task<HttpStatusCode> Search() => (await fixture.Client.SendAsync(fixture.Request("GET", "/api/v1/search?q=heat", token), Ct)).StatusCode;
+
+        // 300 an hour, taken 100 a minute so the minute's share never runs out.
+        for (var minute = 0; minute < 3; minute++)
+        {
+            for (var i = 0; i < 100; i++) Assert.Equal(HttpStatusCode.OK, await Search());
+            clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await Search());
+        clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(HttpStatusCode.OK, await Search());
+    }
+
+    [Fact]
     public async Task OwnerDevice_CannotReachAHiddenTitle_ByItsId()
     {
         await using var world = await World.CreateAsync();
