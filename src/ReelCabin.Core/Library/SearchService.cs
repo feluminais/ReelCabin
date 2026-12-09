@@ -81,8 +81,8 @@ public sealed class SearchService(
             {
                 var people = (await provider.SearchEverythingAsync(name, ct).ConfigureAwait(false)).People;
                 personId = people.FirstOrDefault(person => TitleNormalizer.Normalize(person.Name) == TitleNormalizer.Normalize(name))?.Id;
-                if (personId is not > 0)
-                    return new(await provider.DiscoverAsync(TitleKind.Movie, filter, null, acting, directing, ct).ConfigureAwait(false));
+                // TMDB lists a person's titles by their id only.
+                if (personId is not > 0) return new([]);
             }
 
             var byKind = await Task.WhenAll(Enum.GetValues<TitleKind>()
