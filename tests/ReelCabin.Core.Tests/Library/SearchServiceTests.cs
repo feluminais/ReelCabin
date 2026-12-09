@@ -522,6 +522,7 @@ public sealed class SearchServiceTests : IDisposable
         public IReadOnlyList<ContinueItem> ContinueWatching(int limit, TitleKind? kind = null) => throw new NotSupportedException();
 
         public void DismissRecent(int titleId) => throw new NotSupportedException();
+        public void RestoreRecent(int titleId) => throw new NotSupportedException();
         public void ResetTitles(IReadOnlyCollection<int> titleIds) => throw new NotSupportedException();
         public IReadOnlyList<TitleCard> RecentlyAdded(int limit, TitleKind? kind = null) => throw new NotSupportedException();
         public IReadOnlyList<TitleCard> Titles(TitleKind kind, TitleSort sort, bool includeHidden) => throw new NotSupportedException();

@@ -44,9 +44,9 @@ public interface IOwnerLibrary : ILibrary
 
     /// <summary>
     /// Stores a proposal the viewer confirmed, as their own matches, with the folder rule of the chosen file when <see cref="FolderMatchProposal.Remember"/> is set. A file
-    /// that is no longer waiting is left alone. Returns how many files were matched.
+    /// that is no longer waiting is left alone. Returns the files matched.
     /// </summary>
-    Task<int> ApplyFolderMatchAsync(FolderMatchProposal proposal, CancellationToken ct);
+    Task<IReadOnlyList<int>> ApplyFolderMatchAsync(FolderMatchProposal proposal, CancellationToken ct);
 
     /// <summary>
     /// Links the file to an episode chosen by the user, on the episode's show: as the whole episode (one more version
@@ -64,6 +64,12 @@ public interface IOwnerLibrary : ILibrary
     /// that cannot reach TMDB loses nothing. Returns the files queued.
     /// </summary>
     IReadOnlyList<int> ForgetMatch(int titleId);
+
+    /// <summary>
+    /// <see cref="ForgetMatch"/> for these files alone, such as those a folder match just stored: the user's picks among
+    /// them are taken back and the files queued for identification again. Returns the files queued.
+    /// </summary>
+    IReadOnlyList<int> ForgetFileMatches(IReadOnlyCollection<int> fileIds);
 
     /// <summary>The title a file is on now, or null.</summary>
     int? TitleOfFile(int fileId);

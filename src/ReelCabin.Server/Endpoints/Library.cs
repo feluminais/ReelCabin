@@ -31,6 +31,15 @@ internal static class Library
             return Results.NoContent();
         });
 
+        api.MapDelete("recent/{titleId:int}/dismiss", (HttpContext context, int titleId) =>
+        {
+            var viewer = DeviceAuth.Viewer(context).Viewer;
+            if (!shared.Access.CanReachTitle(viewer, titleId)) return ApiResults.Error(ApiErrorCode.NotFound);
+
+            shared.Owner.ForViewer(viewer).RestoreRecent(titleId);
+            return Results.NoContent();
+        });
+
         // includeHidden is not read: hidden titles never leave this PC, owner or not.
         api.MapGet("titles", (HttpContext context) =>
         {

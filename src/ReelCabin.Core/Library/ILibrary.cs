@@ -36,6 +36,9 @@ public interface ILibrary
     /// </summary>
     void DismissRecent(int titleId);
 
+    /// <summary>Takes back <see cref="DismissRecent"/> for this viewer.</summary>
+    void RestoreRecent(int titleId);
+
     IReadOnlyList<TitleCard> Titles(TitleKind kind, TitleSort sort, bool includeHidden);
 
     /// <summary>

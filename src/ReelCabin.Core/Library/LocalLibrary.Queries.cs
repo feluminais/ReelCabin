@@ -67,6 +67,12 @@ public sealed partial class LocalLibrary
         NotifyProgressChanged();
     }
 
+    public void RestoreRecent(int titleId)
+    {
+        _progress.RestoreRecent(_viewer.UserId, titleId);
+        NotifyProgressChanged();
+    }
+
     public IReadOnlyList<TitleCard> Titles(TitleKind kind, TitleSort sort, bool includeHidden)
     {
         var snapshot = Snapshot();

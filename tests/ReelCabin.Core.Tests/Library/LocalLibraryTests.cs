@@ -790,11 +790,39 @@ public sealed class LocalLibraryTests : IDisposable
         Assert.Equal("TMDB has no S01E09", Assert.Single(proposal.Skipped).Reason);
         Assert.All(rels, rel => Assert.Equal("review", Row(rel).Status));
 
-        Assert.Equal(2, await _library.ApplyFolderMatchAsync(proposal, Ct));
+        var matched = await _library.ApplyFolderMatchAsync(proposal, Ct);
+        Assert.Equal([Row(rels[0]).Id, Row(rels[1]).Id], matched);
 
         Assert.Equal("matched", Row(rels[0]).Status);
         Assert.Equal("matched", Row(rels[1]).Status);
         Assert.NotEqual("matched", Row(rels[2]).Status);
+
+        // Undo: the picks are taken back and the files wait for identification again, with no rule left behind.
+        Assert.Equal(matched.Order(), _library.ForgetFileMatches(matched).Order());
+        Assert.Equal("pending", Row(rels[0]).Status);
+        Assert.Equal("pending", Row(rels[1]).Status);
+        Assert.Equal("auto", Scalar<string>("SELECT source FROM file_titles WHERE file_id = @id", new { id = Row(rels[0]).Id }));
+        Assert.Equal(0, Scalar<long>("SELECT COUNT(*) FROM match_rules"));
+    }
+
+    [Fact]
+    public async Task FolderMatch_LeavesOutFilesNamedForAnotherShow_InTheSameShowFolder()
+    {
+        string[] rels = [@"TV\Lost\Lost.S01E01.mkv", @"TV\Lost\lost.s01e02.720p.mkv", @"TV\Dark\Dark.S01E02.mkv", @"TV\Lost\S01E03.mkv"];
+        foreach (var rel in rels) _lib.File(rel, 4096);
+        await Scan();
+        foreach (var rel in rels) _matches.SetReview(Row(rel).Id, [], _titles.UpsertProvisional("Lost", TitleKind.Show, null));
+        _tmdb.OnTitle(new TitleDetails(777, TitleKind.Show, "Lost", 2004, null, "Island.", 8.1, "/lost.jpg", 40, [1]))
+            .OnSeason(777, new SeasonDetails(1, [
+                new EpisodeDetails(1, 1, "Pilot", 40, null),
+                new EpisodeDetails(1, 2, "Pilot 2", 40, null),
+                new EpisodeDetails(1, 3, "Tabula Rasa", 40, null)]));
+
+        var proposal = await _library.ProposeFolderMatchAsync(Row(rels[0]).Id, 777, Ct);
+
+        var listed = proposal.Matches.Select(m => m.FileId).Concat(proposal.Skipped.Select(s => s.FileId)).ToList();
+        Assert.DoesNotContain(Row(@"TV\Dark\Dark.S01E02.mkv").Id, listed);
+        Assert.Contains(Row(@"TV\Lost\lost.s01e02.720p.mkv").Id, listed);
     }
 
     [Fact]

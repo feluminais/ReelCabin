@@ -48,6 +48,12 @@ public sealed class RemoteLibrary : ILibrary, IDisposable
         Changed?.Invoke();
     }
 
+    public void RestoreRecent(int titleId)
+    {
+        _client.Send(HttpMethod.Delete, Route("recent/{0}/dismiss", titleId));
+        Changed?.Invoke();
+    }
+
     public IReadOnlyList<TitleCard> RecentlyAdded(int limit, TitleKind? kind = null) =>
         Shelf<TitleCard>("recent", limit, kind, static item => item.Kind);
 

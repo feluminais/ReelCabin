@@ -190,15 +190,20 @@ public sealed partial class ReviewViewModel : PageViewModel
     private bool _enriching;
     private bool _picking;
 
-    public ReviewViewModel(TitleServices services)
+    /// <param name="notice">The message with Undo that the main window shows; a page of its own gets its own.</param>
+    public ReviewViewModel(TitleServices services, UndoNoticeViewModel? notice = null)
         : base("Needs review")
     {
         _s = services;
+        Notice = notice ?? new UndoNoticeViewModel();
         _query = new BackgroundQuery(services.Hub, "Needs review");
         _details = new BackgroundQuery(services.Hub, "TMDB details");
     }
 
     internal RatingVisibility VisibleRatings => _s.VisibleRatings;
+
+    /// <summary>Says how many files a folder match matched, with an Undo.</summary>
+    public UndoNoticeViewModel Notice { get; }
 
     public string EmptyText => "Nothing to review";
 
@@ -338,9 +343,10 @@ public sealed partial class ReviewViewModel : PageViewModel
 
     // ---- Pick ----
 
-    // The library stores the match and, for an episode in a show folder, a rule that puts the folder's other waiting
-    // files back in the queue; identification then applies the rule. So the siblings leave the list as soon as the
-    // fix is stored, and the hint counts them.
+    // A show that would match more waiting files of the folder is previewed in the Match folder dialog, and the files
+    // confirmed there are matched at once. Otherwise the library stores the match and, for an episode in a show folder,
+    // a rule that puts the folder's other waiting files back in the queue; identification then applies the rule. So the
+    // siblings leave the list as soon as the fix is stored, and the hint counts them.
     internal async Task PickAsync(ReviewRowViewModel row, int tmdbId, TitleKind kind)
     {
         Hint = null;
@@ -362,8 +368,9 @@ public sealed partial class ReviewViewModel : PageViewModel
             {
                 if (await _s.ConfirmFolderMatch(proposal) is not { } chosen) return;
 
-                var count = await Task.Run(() => _s.Edits.ApplyFolderMatchAsync(chosen, CancellationToken.None));
-                matched = $"Matched {Plural.Of(count, "file")} to {chosen.ShowName}.";
+                var files = await Task.Run(() => _s.Edits.ApplyFolderMatchAsync(chosen, CancellationToken.None));
+                matched = $"Matched {Plural.Of(files.Count, "file")} to {chosen.ShowName}.";
+                Notice.Show(matched, () => UndoFolderMatchAsync(files));
             }
             else
             {
@@ -377,8 +384,9 @@ public sealed partial class ReviewViewModel : PageViewModel
         }
         catch (Exception e)
         {
+            // The row keeps to plain words; the log has the database's or the network's own.
             _s.Hub.Log(ActivityLevel.Error, $"Couldn't fix the match: {e.Message}");
-            row.Notice = $"Couldn't fix the match: {e.Message}";
+            row.Notice = "Couldn't fix the match.";
             return;
         }
         finally
@@ -390,7 +398,26 @@ public sealed partial class ReviewViewModel : PageViewModel
         await RefreshAsync();
 
         var followed = before - _rows.Count - 1;
-        Hint = matched ?? (folder is not null && followed > 0 ? $"Saved for {folder}. Identifying {Plural.Of(followed, "more file")}." : null);
+        // A folder match says what it matched in the Undo notice.
+        Hint = matched is null && folder is not null && followed > 0 ? $"Saved for {folder}. Identifying {Plural.Of(followed, "more file")}." : null;
+    }
+
+    // The files go back to identification, which puts those it still can't decide back on this page.
+    private async Task UndoFolderMatchAsync(IReadOnlyList<int> files)
+    {
+        Hint = null;
+        try
+        {
+            await Task.Run(() => _s.Edits.ForgetFileMatches(files));
+        }
+        catch (Exception e)
+        {
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't undo the folder match: {e.Message}");
+            return;
+        }
+
+        Identification = MatchMover.IdentifyRestAsync(_s);
+        await RefreshAsync();
     }
 
     // ---- Play ----
@@ -413,7 +440,7 @@ public sealed partial class ReviewViewModel : PageViewModel
         catch (Exception e)
         {
             _s.Hub.Log(ActivityLevel.Error, $"Couldn't mark it as not a movie or show: {e.Message}");
-            row.Notice = $"Couldn't mark it as not a movie or show: {e.Message}";
+            row.Notice = "Couldn't mark it as not a movie or show.";
             return;
         }
 
