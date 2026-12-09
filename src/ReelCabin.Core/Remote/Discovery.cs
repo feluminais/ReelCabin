@@ -1,8 +1,8 @@
-using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ReelCabin.Core.Accounts;
 
 namespace ReelCabin.Core.Remote;
 
@@ -88,14 +88,12 @@ public static class Discovery
         }
     }
 
-    // Whoever is on the network wrote it, and it lands on screen: direction overrides could make it read as something else.
+    // Whoever is on the network wrote it, and it lands on screen.
     private static string? CleanName(string? name)
     {
         if (name is null) return null;
 
-        var plain = name.EnumerateRunes().Where(rune => Rune.GetUnicodeCategory(rune)
-            is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator));
-        var kept = string.Concat(string.Concat(plain).Trim().EnumerateRunes().Take(MaxName)).Trim();
+        var kept = string.Concat(PlainName.Strip(name).EnumerateRunes().Take(MaxName)).Trim();
         return kept.Length > 0 ? kept : null;
     }
 }

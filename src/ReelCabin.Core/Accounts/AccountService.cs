@@ -70,16 +70,20 @@ public sealed class AccountService(
 
     internal PasswordWork Work { get; init; } = PasswordWork.Real;
 
-    public Account AddPerson(string name, IReadOnlyCollection<int>? folderIds) => accounts.Create(name, folderIds);
+    public Account AddPerson(string name, IReadOnlyCollection<int>? folderIds) => accounts.Create(PlainName.Strip(name), folderIds);
 
+    /// <summary>
+    /// A viewer can rename itself, so the log keeps at most 50 renames of an account a day: renames alone mustn't push
+    /// a new address out of it.
+    /// </summary>
     public Account Rename(int userId, string name)
     {
         var previous = accounts.Get(userId)?.Name;
-        var updated = accounts.Rename(userId, name);
+        var updated = accounts.Rename(userId, PlainName.Strip(name));
         if (previous is not null && !string.Equals(previous, updated.Name, StringComparison.Ordinal))
         {
             AccountRenamed?.Invoke(userId);
-            log.Add(SharingEvent.Renamed, userId, $"{previous} → {updated.Name}");
+            log.AddOncePerDay(SharingEvent.Renamed, userId, $"{previous} → {updated.Name}");
         }
 
         return updated;
