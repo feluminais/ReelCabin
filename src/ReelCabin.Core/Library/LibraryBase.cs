@@ -83,7 +83,7 @@ internal sealed class LibraryBase
                 RelPath = r.RelPath,
                 Size = r.Size,
                 Status = r.Status,
-                FirstSeen = LibrarySnapshot.ParseTime(r.FirstSeen),
+                FirstSeen = FileStore.ParseTime(r.FirstSeen),
                 Missing = r.Missing != 0,
                 TitleId = (int?)r.TitleId,
                 PickedByHand = r.Source is "user" or "rule",

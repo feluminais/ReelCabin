@@ -150,8 +150,8 @@ public sealed class AppHost(
 
             // A run started by identification.Start() is not tied to ct, so stop waiting for it on close.
             await identification.WhenIdleAsync().WaitAsync(ct).ConfigureAwait(false);
-            // Titles are no longer refreshed in bulk: an ongoing show is checked when it is opened. What the library
-            // shows as a rating just follows the keys and the choice, from what is already stored.
+            // An ongoing show is checked when it is opened; the ratings shown follow the keys and the choice, from what
+            // is already stored.
             imdbData?.Reconcile(); // IMDb's file may have been deleted or copied in while the app was closed
             refresher.SyncRatings(settings.Load().LeadRating);
             library.NotifyChanged();

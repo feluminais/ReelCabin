@@ -1,5 +1,4 @@
 using System.Data;
-using System.Globalization;
 using Dapper;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Storage;
@@ -219,9 +218,6 @@ public sealed class AccountStore(LibraryDatabase db, TimeProvider? time = null)
                 new { userId })
             .GroupBy(x => x.UserId).ToDictionary(g => (int)g.Key, g => g.Select(x => (int)x.FolderId).ToList());
 
-    private static DateTime ParseTime(string text) =>
-        DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
-
     private sealed class NameRow
     {
         public long Id { get; set; }
@@ -249,6 +245,6 @@ public sealed class AccountStore(LibraryDatabase db, TimeProvider? time = null)
         public Account ToAccount(Dictionary<int, List<int>> folders) => new(
             (int)Id, Name, Role == "owner" ? AccountRole.Owner : AccountRole.Viewer, Disabled != 0, HasPassword != 0,
             AllFolders != 0 ? null : folders.GetValueOrDefault((int)Id) ?? [],
-            ParseTime(CreatedAt), LastSeen is null ? null : ParseTime(LastSeen), CanDownload != 0);
+            FileStore.ParseTime(CreatedAt), LastSeen is null ? null : FileStore.ParseTime(LastSeen), CanDownload != 0);
     }
 }
