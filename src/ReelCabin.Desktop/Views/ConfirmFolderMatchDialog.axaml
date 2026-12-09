@@ -9,8 +9,8 @@
     <DockPanel Margin="24,4,24,24">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,20,0,0">
             <Button x:Name="CancelButton" Content="Cancel" MinWidth="88" HorizontalContentAlignment="Center" IsCancel="True" />
-            <Button x:Name="OwnButton" Content="This file only" HorizontalContentAlignment="Center" IsVisible="{Binding HasMatches}" />
-            <Button x:Name="ApplyButton" Content="{Binding ApplyText}" MinWidth="88" HorizontalContentAlignment="Center" Classes="accent" />
+            <Button x:Name="OwnButton" Content="This file only" HorizontalContentAlignment="Center" Classes="plain" IsVisible="{Binding HasMatches}" />
+            <Button x:Name="ApplyButton" Content="{Binding ApplyText}" MinWidth="88" HorizontalContentAlignment="Center" Classes="accent" IsDefault="True" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Top" Spacing="10">
             <TextBlock Text="{Binding Heading}" FontSize="{DynamicResource DialogTitleFontSize}" FontWeight="SemiBold" TextWrapping="Wrap" />
@@ -23,6 +23,8 @@
         <ScrollViewer Margin="0,12,0,0" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8">
                 <TextBlock Text="{Binding MatchesTitle}" FontWeight="SemiBold" IsVisible="{Binding HasMatches}" />
+                <TextBlock Classes="muted" Text="{Binding RuleNote}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}"
+                           IsVisible="{Binding RuleNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <ItemsControl ItemsSource="{Binding Matches}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:FolderMatchRow">

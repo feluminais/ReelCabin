@@ -253,7 +253,14 @@ public class ReviewViewModelTests
         await page.Groups[0].Rows[0].Candidates[0].PickCommand.ExecuteAsync(null);
 
         Assert.Equal(confirm ? ["propose:1:5", "applyfolder:1:2"] : ["propose:1:5"], _library.Edits);
-        Assert.Equal(confirm ? "Matched 2 files to Show." : null, page.Hint);
+        Assert.Equal(confirm ? "Matched 2 files to Show." : null, page.Notice.Text);
+        Assert.Null(page.Hint);
+        if (!confirm) return;
+
+        await page.Notice.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal("forgetfiles:1,2", _library.Edits[^1]);
+        Assert.False(page.Notice.IsOpen);
     }
 
     [Fact]
@@ -646,7 +653,7 @@ public class ReviewViewModelTests
 
         // The viewer confirmed the folder match, so the picked file and its two siblings left the list.
         Assert.Equal(["Other", null], page.Groups.Select(g => g.Header));
-        Assert.Equal("Matched 3 files to The Real Show.", page.Hint);
+        Assert.Equal("Matched 3 files to The Real Show.", page.Notice.Text);
 
         await page.Identification;
         await page.RefreshAsync();

@@ -122,19 +122,43 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
             new { titleId }, transaction).ToList();
 
         connection.Execute("DELETE FROM match_rules WHERE title_id = @titleId", new { titleId }, transaction);
-        foreach (var file in files)
-        {
-            var parsed = ParsedJson.Deserialize(file.ParsedJson);
-            connection.Execute(
-                "DELETE FROM match_rules WHERE folder_id = @FolderId AND show_folder = @showFolder AND parsed_title = @key",
-                new { file.FolderId, showFolder = parsed.ShowFolder ?? "", key = TitleNormalizer.Normalize(parsed.Title) },
-                transaction);
-            connection.Execute("UPDATE file_titles SET source = 'auto' WHERE file_id = @Id", new { file.Id }, transaction);
-            SetStatus(connection, transaction, (int)file.Id, "pending");
-        }
+        foreach (var file in files) Forget(connection, transaction, file);
 
         transaction.Commit();
         return files.Select(f => (int)f.Id).ToList();
+    }
+
+    /// <summary>
+    /// <see cref="ForgetMatches"/> for these files alone, such as those one folder match stored: the user's picks among
+    /// them become automatic links, the files are set to "pending", and the rules that cover them are dropped. A file
+    /// that is no longer the user's pick is left as it is. Returns the files set back.
+    /// </summary>
+    public IReadOnlyList<int> ForgetFileMatches(IReadOnlyCollection<int> fileIds)
+    {
+        using var connection = db.Open();
+        using var transaction = BeginWrite(connection);
+        var files = connection.Query<TitleFileRow>(
+            """
+            SELECT f.id, f.folder_id AS FolderId, f.parsed_json AS ParsedJson
+            FROM files f JOIN file_titles ft ON ft.file_id = f.id
+            WHERE f.id IN @fileIds AND ft.source = 'user' AND f.status <> 'not_media'
+            """,
+            new { fileIds }, transaction).ToList();
+        foreach (var file in files) Forget(connection, transaction, file);
+
+        transaction.Commit();
+        return files.Select(f => (int)f.Id).ToList();
+    }
+
+    private static void Forget(SqliteConnection connection, SqliteTransaction transaction, TitleFileRow file)
+    {
+        var parsed = ParsedJson.Deserialize(file.ParsedJson);
+        connection.Execute(
+            "DELETE FROM match_rules WHERE folder_id = @FolderId AND show_folder = @showFolder AND parsed_title = @key",
+            new { file.FolderId, showFolder = parsed.ShowFolder ?? "", key = TitleNormalizer.Normalize(parsed.Title) },
+            transaction);
+        connection.Execute("UPDATE file_titles SET source = 'auto' WHERE file_id = @Id", new { file.Id }, transaction);
+        SetStatus(connection, transaction, (int)file.Id, "pending");
     }
 
     /// <summary>

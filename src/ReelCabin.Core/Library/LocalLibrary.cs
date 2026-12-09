@@ -578,7 +578,8 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     private static bool IsWaiting(MediaFileRow file) => file.Status is "review" or "offline" or "pending";
 
     /// <summary>
-    /// The files waiting in the chosen file's show folder (its own folder when it is in none) are read against the
+    /// The files waiting in the chosen file's show folder (its own folder when it is in none) whose names give the
+    /// same show, or no show, are read against the
     /// show's episodes the way a match reads them, by the season and episode numbers in their names. Nothing is stored.
     /// A file whose name has no number, or one TMDB has no episode for, is listed as left in review. The chosen file
     /// is always matched, with the episodes found for it, if any.
@@ -593,7 +594,10 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var nearby = folder.Length > 0
             ? _files.Below(file.FolderId, folder)
             : IsNameless(file) ? _files.ByFolder(file.FolderId).Where(f => !f.Missing && DirectoryOf(f.RelPath).Length == 0 && IsNameless(f)) : [];
-        var around = nearby.Where(f => f.Id != fileId && IsWaiting(f)).OrderBy(f => f.RelPath, StringComparer.OrdinalIgnoreCase).ToList();
+        var around = nearby
+            .Where(f => f.Id != fileId && IsWaiting(f) && SameShowName(file, f))
+            .OrderBy(f => f.RelPath, StringComparer.OrdinalIgnoreCase)
+            .ToList();
         var seasons = new Dictionary<int, SeasonDetails?>();
         var matches = new List<FolderMatchFile>();
         var skipped = new List<FolderMatchSkipped>();
@@ -620,9 +624,9 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
     /// <summary>
     /// Stores a previewed proposal as the viewer's own matches, with the folder rule of the chosen file when it is to be remembered. A file that is no
-    /// longer waiting (matched, marked or removed since the preview) is left as it is. Returns how many files were matched.
+    /// longer waiting (matched, marked or removed since the preview) is left as it is. Returns the files matched.
     /// </summary>
-    public async Task<int> ApplyFolderMatchAsync(FolderMatchProposal proposal, CancellationToken ct)
+    public async Task<IReadOnlyList<int>> ApplyFolderMatchAsync(FolderMatchProposal proposal, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(proposal);
         var chosen = RequireFile(proposal.FileId);
@@ -636,7 +640,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var titleId = _titles.Upsert(details);
         foreach (var season in seasons) _titles.UpsertEpisodes(titleId, season);
 
-        var applied = 0;
+        var applied = new List<int>();
         foreach (var entry in proposal.Matches)
         {
             var file = entry.FileId == chosen.Id ? chosen : _files.Get(entry.FileId);
@@ -644,7 +648,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
             var episodeIds = _titles.EpisodeIds(titleId, entry.Episodes.Select(e => (e.Season, e.Number)));
             _matches.SetUserMatch(file.Id, titleId, episodeIds, file.Id == chosen.Id && proposal.Remember ? RuleOf(chosen) : null, entry.Part);
-            applied++;
+            applied.Add(file.Id);
         }
 
         _titles.DeleteOrphanProvisional();
@@ -654,6 +658,12 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
     private static bool IsNameless(MediaFileRow file) =>
         file.Parsed.Kind == MediaKind.Episode && string.IsNullOrWhiteSpace(file.Parsed.Title);
+
+    // A show folder such as "TV" or "Downloads" can hold several shows: a neighbour belongs with the chosen file only
+    // when its name gives no show, or the same show.
+    private static bool SameShowName(MediaFileRow chosen, MediaFileRow neighbour) =>
+        string.IsNullOrWhiteSpace(neighbour.Parsed.Title)
+        || TitleNormalizer.Normalize(neighbour.Parsed.Title) == TitleNormalizer.Normalize(chosen.Parsed.Title);
 
     private static string DirectoryOf(string relPath)
     {
@@ -682,6 +692,13 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     public IReadOnlyList<int> ForgetMatch(int titleId)
     {
         var queued = _matches.ForgetMatches(titleId);
+        if (queued.Count > 0) RaiseChanged();
+        return queued;
+    }
+
+    public IReadOnlyList<int> ForgetFileMatches(IReadOnlyCollection<int> fileIds)
+    {
+        var queued = _matches.ForgetFileMatches(fileIds);
         if (queued.Count > 0) RaiseChanged();
         return queued;
     }

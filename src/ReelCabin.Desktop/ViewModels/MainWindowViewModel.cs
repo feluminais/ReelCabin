@@ -141,7 +141,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         if (_capabilities.ManagesFolders && folders is not null)
         {
-            _pages[ReviewPage] = new ReviewViewModel(titles);
+            _pages[ReviewPage] = new ReviewViewModel(titles, _cards.Notice);
             _pages[FoldersPage] = folders;
             sidebar.Add(new NavItem(FoldersPage, "Folders"));
         }

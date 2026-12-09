@@ -70,6 +70,13 @@ internal sealed class FakeLibrary : IOwnerLibrary
         RaiseChanged();
     }
 
+    /// <summary>Logs "restore:3" and raises <see cref="Changed"/>.</summary>
+    public void RestoreRecent(int titleId)
+    {
+        lock (Edits) Edits.Add($"restore:{titleId}");
+        RaiseChanged();
+    }
+
     public IReadOnlyList<TitleCard> RecentlyAdded(int limit, TitleKind? kind = null)
     {
         OnQuery?.Invoke(nameof(RecentlyAdded));
@@ -288,11 +295,18 @@ internal sealed class FakeLibrary : IOwnerLibrary
     }
 
     /// <summary>Logs "applyfolder:12:3" (chosen file, files matched) and takes the matched files off the review list.</summary>
-    public Task<int> ApplyFolderMatchAsync(FolderMatchProposal proposal, CancellationToken ct)
+    public Task<IReadOnlyList<int>> ApplyFolderMatchAsync(FolderMatchProposal proposal, CancellationToken ct)
     {
         lock (Edits) Edits.Add($"applyfolder:{proposal.FileId}:{proposal.Matches.Count}");
         lock (Review) Review.RemoveAll(r => proposal.Matches.Any(m => m.FileId == r.FileId));
-        return Task.FromResult(proposal.Matches.Count);
+        return Task.FromResult<IReadOnlyList<int>>([.. proposal.Matches.Select(m => m.FileId)]);
+    }
+
+    /// <summary>Logs "forgetfiles:3,4" and answers with those files.</summary>
+    public IReadOnlyList<int> ForgetFileMatches(IReadOnlyCollection<int> fileIds)
+    {
+        lock (Edits) Edits.Add($"forgetfiles:{string.Join(',', fileIds)}");
+        return [.. fileIds];
     }
 
     /// <summary>Logs "episode:31:302:2" (file, episode, part) and moves nothing.</summary>
