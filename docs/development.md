@@ -207,6 +207,11 @@ fake and on the real Room database in memory, so the fake can't drift from the S
 `qualityCheck` also measures line coverage with Kover and fails under 69%. Generated code and previews are left out.
 The report is `android/app/build/reports/kover/reportDebug.xml`.
 
+On GitHub, the Android workflow runs `qualityCheck` and builds the debug APK with Gradle directly, without the local
+limits. When it fails there, the run keeps for 7 days each changed screenshot with its `_compare.png`, Roborazzi's
+summary, the test reports and, when the tests passed, the coverage report: download `android-test-reports` from the
+run's artifacts.
+
 `scripts/release-android.ps1` builds the signed release APKs, runs the
 [smoke test](#smoke-test-of-the-android-app) on the arm64 one, commits the new version and tags it
 `android-v<version>`, locally. It reads `RELEASE_KEYSTORE_PATH`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
