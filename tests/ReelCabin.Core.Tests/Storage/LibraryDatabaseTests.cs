@@ -297,20 +297,19 @@ public sealed class LibraryDatabaseTests : IDisposable
     {
         using (var connection = new LibraryDatabase(DbPath).Open())
         {
-            // Version 9 with version 10's table already there: the step that creates it fails.
-            SchemaV17Tests.DowngradeToV16(connection);
-            connection.Execute("ALTER TABLE file_episodes DROP COLUMN part; PRAGMA user_version = 9");
+            // Version 19 with version 20's column already there: the step that adds it fails.
+            connection.Execute("PRAGMA user_version = 19");
         }
 
         SqliteConnection.ClearAllPools();
         var db = new LibraryDatabase(DbPath);
 
-        Assert.Equal(new LibraryProblem(LibraryProblemKind.UpgradeFailed, Path.Combine(_dir, "library.v9.bak")), ProblemOpening(db));
+        Assert.Equal(new LibraryProblem(LibraryProblemKind.UpgradeFailed, Path.Combine(_dir, "library.v19.bak")), ProblemOpening(db));
 
         SqliteConnection.ClearAllPools();
         using var raw = new SqliteConnection($"Data Source={DbPath};Pooling=False");
         raw.Open();
-        Assert.Equal(9, raw.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(19, raw.ExecuteScalar<int>("PRAGMA user_version"));
     }
 
     [Fact]
@@ -318,11 +317,11 @@ public sealed class LibraryDatabaseTests : IDisposable
     {
         using (var connection = new LibraryDatabase(DbPath).Open())
         {
-            SchemaV10Tests.DowngradeToV9(connection);
+            SchemaV21Tests.DowngradeToV20(connection);
         }
 
         SqliteConnection.ClearAllPools();
-        Directory.CreateDirectory(Path.Combine(_dir, "library.v9.bak.tmp")); // where the copy is written first
+        Directory.CreateDirectory(Path.Combine(_dir, "library.v20.bak.tmp")); // where the copy is written first
 
         Assert.Equal(new LibraryProblem(LibraryProblemKind.BackupFailed, null), ProblemOpening(new LibraryDatabase(DbPath)));
     }
