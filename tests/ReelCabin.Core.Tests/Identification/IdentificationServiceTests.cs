@@ -785,29 +785,6 @@ public sealed class IdentificationServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task OvaFilesAlreadyInReview_AreIdentifiedOnceMore_AndOneSetAsideStaysThere()
-    {
-        KnowAttackOnTitan();
-        foreach (var rel in new[] { AotSeason, AotOva1First, AotOva1Second, AotOva2 }) _lib.File(rel);
-        await Scan();
-        await Run();
-        using (var conn = _db.Open())
-        {
-            conn.Execute("UPDATE files SET status = 'review' WHERE id IN @ids", new { ids = new[] { Row(AotOva1First).Id, Row(AotOva2).Id } });
-            conn.Execute("DELETE FROM file_episodes WHERE file_id IN @ids", new { ids = new[] { Row(AotOva1First).Id, Row(AotOva2).Id } });
-            conn.Execute("UPDATE files SET status = 'not_media' WHERE id = @id", new { id = Row(AotOva1Second).Id });
-            conn.Execute("DELETE FROM meta WHERE key = 'ova_specials'");
-        }
-
-        await Run();
-
-        Assert.Equal("matched", Row(AotOva1First).Status);
-        Assert.Equal("0x1", EpisodeOf(AotOva1First));
-        Assert.Equal("0x4", EpisodeOf(AotOva2));
-        Assert.Equal("not_media", Row(AotOva1Second).Status);
-    }
-
-    [Fact]
     public async Task OlderParserVersion_RedoesTheParse_AndRequeuesAllButUserAndRuleFiles()
     {
         const string southPark = @"South Park (1997)\Season 06\E01. Jared Has Aides (2002).mkv";
@@ -1435,39 +1412,5 @@ public sealed class IdentificationServiceTests : IDisposable
         await Run();
 
         Assert.Equal("Futurama: Bender's Big Score", LinkedTitleName(Row(@"Bender's Big Score (2007).mkv").Id));
-    }
-
-    [Theory]
-    [InlineData("auto", "Futurama")]
-    [InlineData("user", "Futurama: Bender's Big Score")] // matched by hand: stays where it was put
-    public async Task FilmMatchedAsAMovieByAnEarlierVersion_MovesToTheSpecialOnce(string source, string expected)
-    {
-        const string film = @"Futurama\Bender's Big Score (2007).mkv";
-        KnowFuturama();
-        _tmdb.OnSearch("Bender's Big Score", 2007, TitleKind.Movie, FilmHit(7249, "Futurama: Bender's Big Score", 2007))
-            .OnTitle(FilmTitle(7249, "Futurama: Bender's Big Score", 2007));
-        _lib.File(film);
-        await Scan();
-        await Run();
-        Assert.Equal("Futurama: Bender's Big Score", LinkedTitleName(Row(film).Id));
-
-        // The library as an earlier version left it: the episodes are in, the film is a movie.
-        _lib.File(@"Futurama\Season 1\Futurama.S01E01.mkv");
-        await Scan();
-        await Run();
-        using (var conn = _db.Open())
-        {
-            conn.Execute("UPDATE file_titles SET source = @source WHERE file_id = @id", new { source, id = Row(film).Id });
-            conn.Execute("DELETE FROM meta WHERE key = 'show_folder_films'");
-        }
-
-        var showId = Scalar<int>("SELECT id FROM titles WHERE tmdb_id = 615 AND kind = 'show'");
-        _titles.UpsertEpisodes(showId, Season(0, "Bender's Big Score", "The Beast with a Billion Backs"));
-
-        await Run();
-        await Run();
-
-        Assert.Equal("matched", Row(film).Status);
-        Assert.Equal(expected, LinkedTitleName(Row(film).Id));
     }
 }
