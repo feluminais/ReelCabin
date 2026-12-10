@@ -345,11 +345,13 @@ public sealed class PairingEndpointTests
 
     private static async Task<(string Address, string Fingerprint)> StartAsync(ServerFixture fixture)
     {
-        var port = ServerFixture.FreePort();
         var certificate = fixture.NewCertificate();
-        await fixture.Server.StartAsync(
-            new SharingOptions(port, certificate) { LoopbackOnly = true, ServerName = "Den", Addresses = () => ["192.168.1.20:47880"] }, Ct);
-        return ($"127.0.0.1:{port}", CertificateStore.Fingerprint(certificate));
+        var started = await fixture.StartOnFreePortAsync(
+            free => new SharingOptions(free, certificate)
+            {
+                LoopbackOnly = true, ServerName = "Den", Addresses = () => ["192.168.1.20:47880"],
+            }, Ct);
+        return ($"127.0.0.1:{started.Port}", CertificateStore.Fingerprint(certificate));
     }
 
     /// <summary>The device's end of the exchange, one request at a time.</summary>

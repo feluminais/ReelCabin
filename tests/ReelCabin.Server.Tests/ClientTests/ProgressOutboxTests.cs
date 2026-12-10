@@ -113,9 +113,21 @@ public sealed class ProgressOutboxTests
     private static Task RoundsAsync(ProgressOutbox outbox, int count) =>
         Wait.UntilAsync(() => outbox.RoundsDone >= count, Within, $"{count} rounds of the outbox to end");
 
+    /// <summary>
+    /// The trace lines written by code this test started after the capture began. <see cref="Trace.Listeners"/> is
+    /// process-wide, and tests in other classes run beside this one and trace about progress too, so a line counts only
+    /// when it is written in this test's async flow: the test's own calls and the loops of outboxes made after this.
+    /// </summary>
     private sealed class TraceCapture : TraceListener
     {
-        public TraceCapture() => Trace.Listeners.Add(this);
+        private static readonly AsyncLocal<TraceCapture?> Owner = new();
+
+        // Set outside an async method, so the value stays with the test's flow after the constructor returns.
+        public TraceCapture()
+        {
+            Owner.Value = this;
+            Trace.Listeners.Add(this);
+        }
 
         public List<string> Lines { get; } = [];
 
@@ -125,6 +137,7 @@ public sealed class ProgressOutboxTests
 
         public override void WriteLine(string? message)
         {
+            if (Owner.Value != this) return;
             lock (Lines) Lines.Add(message ?? "");
         }
 
