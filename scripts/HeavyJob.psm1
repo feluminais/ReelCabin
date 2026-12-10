@@ -10,7 +10,8 @@
   Nested calls do not wait on themselves: a call inside the same process only counts up, and a child process started
   while the mutex is held sees REELCABIN_HEAVY_JOB and does not take it again.
 
-  The caps keep a run to about 10 of the PC's 28 threads. CI does not use this module, so it runs without them.
+  The caps keep a run to about 10 of the PC's 28 threads. On a GitHub Actions runner none of this applies: no lock, no
+  priority change and no caps (Test-HostedRunner).
 #>
 
 $script:depth = 0
@@ -18,9 +19,13 @@ $script:mutex = $null
 $script:savedPriority = $null
 $script:holderFile = Join-Path ([IO.Path]::GetTempPath()) 'ReelCabinHeavyJob.txt'
 
+# A hosted runner is a fresh machine for one job, with nobody else to keep it usable for, so the job gets all of it.
+function Test-HostedRunner { return $env:GITHUB_ACTIONS -eq 'true' }
+
 function Enter-HeavyJob {
     param([Parameter(Mandatory)][string]$Name)
     if ($script:depth++ -gt 0) { return }
+    if (Test-HostedRunner) { return }
 
     $self = Get-Process -Id $PID
     $script:savedPriority = $self.PriorityClass
@@ -45,6 +50,7 @@ function Enter-HeavyJob {
 function Exit-HeavyJob {
     if ($script:depth -eq 0) { return }
     if (--$script:depth -gt 0) { return }
+    if (Test-HostedRunner) { return }
 
     if ($script:mutex) {
         Remove-Item $script:holderFile -ErrorAction SilentlyContinue
@@ -66,6 +72,7 @@ function Wait-Mutex([Threading.Mutex]$Mutex, [int]$Milliseconds) {
 # build servers, the compiler runs inside the BelowNormal build instead of in a shared VBCSCompiler that a build at
 # normal priority may have started, and no node stays behind after the build.
 function Get-DotnetBuildCaps([switch]$Full) {
+    if (Test-HostedRunner) { return @() }
     if ($Full) { return @('-lowPriority:true') }
     return @('-m:6', '-lowPriority:true', '--disable-build-servers')
 }
@@ -74,6 +81,7 @@ function Get-DotnetBuildCaps([switch]$Full) {
 # --priority low gives it, and every process it starts, low priority, and it stops after 10 idle minutes instead of 3
 # hours. Test forks need no cap: Gradle runs one fork (maxParallelForks 1) with a 512 MB heap unless told otherwise.
 function Get-GradleCaps([switch]$Full) {
+    if (Test-HostedRunner) { return @() }
     $caps = @('--priority', 'low', '-Dorg.gradle.daemon.idletimeout=600000')
     if (-not $Full) { $caps += '--max-workers=6' }
     return $caps
