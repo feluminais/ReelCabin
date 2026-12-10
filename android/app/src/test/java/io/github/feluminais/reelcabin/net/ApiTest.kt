@@ -125,7 +125,7 @@ class ApiTest {
         assertEquals("Bearer device-token", server.takeRequest().getHeader("Authorization"))
     }
 
-    // A quiet stream sends only keep-alive comments, which carry no event to emit; leaving must still end it at once.
+    // A quiet stream sends only keep-alive comments, which carry no event to emit. Leaving must still end it at once.
     @Test
     fun Events_Left_EndAtOnce_AndOpenAgain() = runTest {
         val server = server()

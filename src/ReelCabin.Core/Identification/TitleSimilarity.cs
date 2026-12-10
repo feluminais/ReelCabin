@@ -6,7 +6,7 @@ public static class TitleSimilarity
     /// Similarity of two titles in 0..1: <see cref="ScoringWeights.TitleSortShare"/> times the token-sort
     /// ratio plus <see cref="ScoringWeights.TitleSetShare"/> times the token-set ratio. Both parts ignore
     /// word order. The token-sort ratio is the Levenshtein ratio of the normalized words sorted
-    /// alphabetically, so extra words (a sequel number) cost points; the token-set ratio compares the
+    /// alphabetically, so extra words (a sequel number) cost points. The token-set ratio compares the
     /// shared words with the rest and scores a title that contains the other's words as 1.0. Titles whose
     /// sequel numbers differ lose <see cref="ScoringWeights.NumberMismatchPenalty"/> (see <see cref="SameNumbers"/>).
     /// </summary>

@@ -17,7 +17,7 @@ namespace ReelCabin.Server.Tests.E2E;
 /// with a player that only pretends. The seat joins any room someone else opens, as a person pressing Join would.
 /// <para>
 /// What a phone needs to connect goes to <c>server.json</c> in <c>REELCABIN_E2E_DIR</c>, and an invite for the app on an
-/// Android emulator to <c>emulator-invite.txt</c>; what the desktop seat did goes to <c>desktop.log</c> there. It serves
+/// Android emulator to <c>emulator-invite.txt</c>. What the desktop seat did goes to <c>desktop.log</c> there. It serves
 /// until a file named <c>stop</c> appears there, or for 15 minutes.
 /// </para>
 /// </summary>
@@ -41,7 +41,7 @@ public sealed class LanHost
         var folder = fixture.AddFolder("Films");
         var titleId = fixture.Movie("Dune", 438631);
         var fileId = await fixture.AddFileAsync(folder, "Dune (2021).mkv", titleId);
-        // The scan saw the placeholder; it sees the film's own size now. REELCABIN_E2E_FILM_MB makes it as big as a real one.
+        // The scan saw the placeholder. It sees the film's own size now. REELCABIN_E2E_FILM_MB makes it as big as a real one.
         var film = Path.Combine(folder.Path, "Dune (2021).mkv");
         await File.WriteAllBytesAsync(film, RandomNumberGenerator.GetBytes(FilmBytes), ct);
         if (int.TryParse(Environment.GetEnvironmentVariable(FilmMbVariable), CultureInfo.InvariantCulture, out var mb) && mb > 0)

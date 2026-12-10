@@ -19,7 +19,7 @@ public enum RefreshState
     NoKey,
     KeyRejected,
 
-    /// <summary>The request limit is used up; <see cref="RefreshOutcome.RetryAt"/> says when it frees up, if known.</summary>
+    /// <summary>The request limit is used up. <see cref="RefreshOutcome.RetryAt"/> says when it frees up, if known.</summary>
     Limited,
 
     /// <summary>The source answered with an error, for instance because it no longer has the title.</summary>

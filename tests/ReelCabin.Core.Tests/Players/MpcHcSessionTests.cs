@@ -238,7 +238,7 @@ public class MpcHcSessionTests
         Assert.Equal([new PlaybackEvent.Loaded(TimeSpan.FromSeconds(1500)), new PlaybackEvent.Position(TimeSpan.FromSeconds(3))], _events.All);
     }
 
-    // MPC-BE names the file without its folder; MPC-HC sends the whole path.
+    // MPC-BE names the file without its folder. MPC-HC sends the whole path.
     [Fact]
     public async Task Session_LaunchedFileReportedByNameOnly_IsTheSameFile()
     {
@@ -404,7 +404,7 @@ public class MpcHcSessionTests
         }
         catch (InvalidOperationException)
         {
-            // Before the fix the handler's exception escaped here; either way the final event must arrive.
+            // Before the fix the handler's exception escaped here. Either way the final event must arrive.
         }
 
         await _events.WaitFor<PlaybackEvent.Closed>();
@@ -420,7 +420,7 @@ public class MpcHcSessionTests
         _transport.Receive(MpcApi.CMD_STATE, "0");
 
         var failed = Assert.IsType<PlaybackEvent.Failed>(Assert.Single(_events.All));
-        Assert.Equal("MPC-HC could not open the file", failed.Message);
+        Assert.Equal("MPC-HC couldn't open the file", failed.Message);
     }
 
     [Fact]

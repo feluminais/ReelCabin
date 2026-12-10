@@ -6,7 +6,7 @@ namespace ReelCabin.Desktop;
 public static class FileExplorer
 {
     /// <summary>
-    /// One file on disk opens its folder with the file selected; several open the folder that holds them all. Files that
+    /// One file on disk opens its folder with the file selected. Several open the folder that holds them all. Files that
     /// are gone open the folder they were in. Touches the disk: call off the UI thread.
     /// </summary>
     /// <returns>False when neither the files nor their folders are there.</returns>
@@ -28,7 +28,7 @@ public static class FileExplorer
         return true;
     }
 
-    // The deepest folder that holds every path; the first one's folder when they share none (different drives).
+    // The deepest folder that holds every path. The first one's folder when they share none (different drives).
     internal static string? CommonFolder(IReadOnlyList<string> paths)
     {
         var common = Path.GetDirectoryName(paths[0]);

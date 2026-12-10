@@ -66,7 +66,7 @@ public partial class CollectionsView : UserControl
         }
     }
 
-    // Opening a collection starts at its top; leaving it goes back to where the tiles were. The new items are laid out first.
+    // Opening a collection starts at its top. Leaving it goes back to where the tiles were. The new items are laid out first.
     private void ScrollTo(double offset) => Dispatcher.UIThread.Post(() =>
     {
         UpdateLayout();

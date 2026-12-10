@@ -149,7 +149,7 @@ public sealed class ImageCacheTests : IDisposable
         Assert.Null(await cache.GetAsync("/abc123.jpg", 342, Ct));
         Assert.Null(await cache.GetAsync("/abc123.jpg", 342, Ct)); // remembered, like an answer that was no image
 
-        // The image host failed; the probe of the metadata service still answers, so nothing went offline.
+        // The image host failed. The probe of the metadata service still answers, so nothing went offline.
         await _connectivity.CheckAsync(Ct);
         Assert.Equal(1, handler.Calls);
         Assert.True(_connectivity.IsOnline);

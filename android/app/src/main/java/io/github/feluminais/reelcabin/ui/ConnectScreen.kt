@@ -97,7 +97,7 @@ import io.github.feluminais.reelcabin.ui.theme.WellShape
 import io.github.feluminais.reelcabin.ui.theme.reelCabinFieldColors
 import kotlinx.coroutines.flow.onSubscription
 
-/** Joining a library: a nearby server and its code, or an invite; then a password. */
+/** Joining a library: a nearby server and its code, or an invite. Then a password. */
 // An invite is always a QR code, so the scanner looks for nothing else.
 private val ScanQrOnly = GmsBarcodeScannerOptions.Builder()
     .setBarcodeFormats(Barcode.FORMAT_QR_CODE)

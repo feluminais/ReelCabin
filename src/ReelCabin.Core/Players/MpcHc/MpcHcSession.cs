@@ -25,7 +25,7 @@ namespace ReelCabin.Core.Players.MpcHc;
 public sealed class MpcHcSession : IControllablePlayer
 {
     private const string Name = "MPC-HC";
-    private const string OpenFailedMessage = "MPC-HC could not open the file";
+    private const string OpenFailedMessage = "MPC-HC couldn't open the file";
 
     private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan PositionReplyTimeout = TimeSpan.FromSeconds(2);
@@ -75,8 +75,8 @@ public sealed class MpcHcSession : IControllablePlayer
 
     internal PlaybackTracks StartTracks { get; set; } = new();
 
-    /// <param name="player">MPC-HC as detected; <see cref="PlayerInfo.ExePath"/> is launched.</param>
-    /// <param name="transportFactory">Creates the window MPC-HC talks to; called once by <see cref="StartAsync"/>.</param>
+    /// <param name="player">MPC-HC as detected. <see cref="PlayerInfo.ExePath"/> is launched.</param>
+    /// <param name="transportFactory">Creates the window MPC-HC talks to. Called once by <see cref="StartAsync"/>.</param>
     /// <param name="start">Starts the player process.</param>
     /// <param name="pollInterval">How often the position is asked for while playing (default 5 s).</param>
     /// <param name="closeTimeout">How long disposal waits for MPC-HC to close before killing it (default 3 s).</param>
@@ -106,7 +106,7 @@ public sealed class MpcHcSession : IControllablePlayer
     public Task StartAsync(string filePath, TimeSpan? startAt, CancellationToken ct) =>
         StartAsync(filePath, startAt, paused: false, ct);
 
-    /// <summary>Launches MPC-HC; with <paramref name="paused"/> it opens the file without playing (<c>/open</c>).</summary>
+    /// <summary>Launches MPC-HC. With <paramref name="paused"/> it opens the file without playing (<c>/open</c>).</summary>
     public Task StartAsync(string filePath, TimeSpan? startAt, bool paused, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -128,7 +128,7 @@ public sealed class MpcHcSession : IControllablePlayer
         }
         catch (Win32Exception e)
         {
-            Raise(new PlaybackEvent.Failed($"MPC-HC could not start: {e.Message}"));
+            Raise(new PlaybackEvent.Failed($"MPC-HC couldn't start: {e.Message}"));
             return Task.CompletedTask;
         }
 
@@ -188,7 +188,7 @@ public sealed class MpcHcSession : IControllablePlayer
     }
 
     /// <summary>
-    /// The play state MPC-HC last reported and its position asked for now; null until Loaded, until MPC-HC has
+    /// The play state MPC-HC last reported and its position asked for now. Null until Loaded, until MPC-HC has
     /// reported a play state, and once it has gone.
     /// </summary>
     public async Task<PlayerSnapshot?> SnapshotAsync(CancellationToken ct)
@@ -232,7 +232,7 @@ public sealed class MpcHcSession : IControllablePlayer
         return Task.CompletedTask;
     }
 
-    /// <summary>Asks MPC-HC to close; <see cref="PlaybackEvent.Closed"/> follows. Does nothing until it has connected.</summary>
+    /// <summary>Asks MPC-HC to close. <see cref="PlaybackEvent.Closed"/> follows. Does nothing until it has connected.</summary>
     public void Close() => SendToPlayer(MpcApi.CMD_CLOSEAPP, "");
 
     public void Detach() => _detached = true;
@@ -434,7 +434,7 @@ public sealed class MpcHcSession : IControllablePlayer
     private static bool SameName(string name, string path) =>
         string.Equals(name, path[(path.AsSpan().LastIndexOfAny('\\', '/') + 1)..], StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Loaded needs both the Loaded state and the now-playing duration; MPC-HC sends the state first.</summary>
+    /// <summary>Loaded needs both the Loaded state and the now-playing duration. MPC-HC sends the state first.</summary>
     private void RaiseLoadedOnce()
     {
         TimeSpan duration;

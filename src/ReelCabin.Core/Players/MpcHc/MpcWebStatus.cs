@@ -14,13 +14,13 @@ public enum MpcWebState
 }
 
 /// <summary>What the web interface page <c>variables.html</c> says that a session cares about.</summary>
-/// <param name="FilePath">The open file's path as MPC-HC has it; empty when no file is open.</param>
-/// <param name="State">The playback state; null for a number this session does not know (MPC-HC says "N/A" then).</param>
+/// <param name="FilePath">The open file's path as MPC-HC has it. Empty when no file is open.</param>
+/// <param name="State">The playback state. Null for a number this session does not know (MPC-HC says "N/A" then).</param>
 /// <param name="Position">The position, from the page's milliseconds.</param>
-/// <param name="Duration">The length, from the page's milliseconds; zero when MPC-HC has none.</param>
+/// <param name="Duration">The length, from the page's milliseconds. Zero when MPC-HC has none.</param>
 public readonly record struct MpcWebStatus(string FilePath, MpcWebState? State, TimeSpan Position, TimeSpan Duration)
 {
-    // Longer than any file; keeps a garbage number from overflowing TimeSpan.
+    // Longer than any file. Keeps a garbage number from overflowing TimeSpan.
     private const double MaxSeconds = 10_000_000;
 
     /// <summary>

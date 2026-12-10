@@ -9,7 +9,7 @@ public sealed partial class PosterCardViewModel
 {
     private FilterSubject? _subject;
 
-    /// <summary>What the filters look at; null for a Continue watching card.</summary>
+    /// <summary>What the filters look at. Null for a Continue watching card.</summary>
     public FilterSubject? Subject => _subject ??= Source switch
     {
         TitleCard card => FilterSubject.Of(card),

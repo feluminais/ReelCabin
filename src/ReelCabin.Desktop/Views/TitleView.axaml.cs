@@ -21,7 +21,7 @@ public partial class TitleView : UserControl
         AttachedToVisualTree += (_, _) => Listen(DataContext as TitleViewModel);
     }
 
-    // Fills the menu of the episode row under the pointer. A row with nothing to offer opens none; a text box in the
+    // Fills the menu of the episode row under the pointer. A row with nothing to offer opens none. A text box in the
     // row keeps its own menu.
     private void OnEpisodeContextRequested(object? sender, ContextRequestedEventArgs e)
     {
@@ -54,7 +54,7 @@ public partial class TitleView : UserControl
         else menu.ItemsSource = MenuViews.Items(entries);
     }
 
-    // The poster's menu; a title with nothing to offer there opens none.
+    // The poster's menu. A title with nothing to offer there opens none.
     private void OnPosterContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         var entries = _page?.PosterMenu() ?? [];
@@ -63,7 +63,7 @@ public partial class TitleView : UserControl
     }
 
     // An actor's photo is fetched when the pointer first rests on their name, before the tooltip opens.
-    // Escape empties the box first; with nothing typed it goes on to the page.
+    // Escape empties the box first. With nothing typed it goes on to the page.
     private void OnCastFilterKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || sender is not TextBox { Text.Length: > 0 } box) return;

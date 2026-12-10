@@ -48,7 +48,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope; both are still marked experimental.
+// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope. Both are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExternalPlaybackViewModelTest {
     @get:Rule
@@ -347,7 +347,7 @@ class ExternalPlaybackViewModelTest {
         assertNull(vm.state.value.asking)
     }
 
-    // A downloaded file goes over as a content URI that grants reading it for this one start; no stream is handed out.
+    // A downloaded file goes over as a content URI that grants reading it for this one start. No stream is handed out.
     @Test
     fun DownloadedFile_GoesToTheOtherPlayerAsAContentUri() = runTest(main) {
         val world = world(saved = progress(600.0))

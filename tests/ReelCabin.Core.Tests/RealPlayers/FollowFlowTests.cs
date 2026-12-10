@@ -93,7 +93,7 @@ public sealed class FollowFlowTests : RealPlayerTests
         }
     }
 
-    // The app looks every few seconds with a new session each time; this does the same, faster.
+    // The app looks every few seconds with a new session each time. This does the same, faster.
     private async Task<IAttachableSession> AttachAsync(Func<IAttachableSession> create)
     {
         var waited = System.Diagnostics.Stopwatch.StartNew();

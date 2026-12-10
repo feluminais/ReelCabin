@@ -24,7 +24,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-// advanceTimeBy and runCurrent move the test's clock, which every tick runs on; both are still marked experimental.
+// advanceTimeBy and runCurrent move the test's clock, which every tick runs on. Both are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
 class PartySessionTest {
     @get:Rule
@@ -98,7 +98,7 @@ class PartySessionTest {
         assertEquals(false, world.session.state.value?.outOfSync)
         assertEquals(false, world.session.state.value?.room?.playing)
 
-        // The room paused at 112 s; the player ran on alone to 114.5 s, so it goes back there too.
+        // The room paused at 112 s. The player ran on alone to 114.5 s, so it goes back there too.
         world.ticks(1)
         assertEquals(listOf("seek 112.0", "pause"), world.player.commands)
     }

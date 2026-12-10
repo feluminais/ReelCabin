@@ -157,6 +157,6 @@ public sealed class TmdbLinkBackfillTests : IDisposable
 
         Assert.Equal(0, await _backfill.RunAsync(Ct));
 
-        Assert.Contains(_hub.Recent, e => e.Level == ActivityLevel.Warning && e.Message == "A title could not be looked up on TMDB.");
+        Assert.Contains(_hub.Recent, e => e.Level == ActivityLevel.Warning && e.Message == "Couldn't look up a title on TMDB.");
     }
 }

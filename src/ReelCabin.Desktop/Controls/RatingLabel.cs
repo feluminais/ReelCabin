@@ -211,7 +211,7 @@ public sealed class RatingLabel : StackPanel
     }
 }
 
-/// <summary>The ratings of a card side by side, each as a <see cref="RatingLabel"/>; they wrap where there is no room.</summary>
+/// <summary>The ratings of a card side by side, each as a <see cref="RatingLabel"/>. They wrap where there is no room.</summary>
 public sealed class RatingLine : WrapPanel
 {
     public static readonly StyledProperty<IReadOnlyList<RatingPick>?> RatingsProperty =

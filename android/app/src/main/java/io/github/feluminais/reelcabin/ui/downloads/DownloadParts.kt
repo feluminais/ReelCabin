@@ -172,8 +172,8 @@ internal fun DownloadedTag(modifier: Modifier = Modifier, partial: Boolean = fal
 }
 
 /**
- * A file's download button: Download while there is none, or to try again one that stopped; its progress while it is
- * queued or on its way, which [onStop] stops when given; a mark once it is on the phone.
+ * A file's download button: Download while there is none, or to try again one that stopped. Its progress while it is
+ * queued or on its way, which [onStop] stops when given. A mark once it is on the phone.
  */
 @Composable
 internal fun DownloadButton(download: Download?, onDownload: () -> Unit, modifier: Modifier = Modifier, onStop: (() -> Unit)? = null) {

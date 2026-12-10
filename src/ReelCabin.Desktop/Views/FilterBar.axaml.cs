@@ -11,7 +11,7 @@ public partial class FilterBar : UserControl
         InitializeComponent();
     }
 
-    // Escape in the filter clears what was typed; with nothing typed it is left for the layers outside.
+    // Escape in the filter clears what was typed. With nothing typed it is left for the layers outside.
     private void OnFilterKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || sender is not TextBox { Text.Length: > 0 } box) return;

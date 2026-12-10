@@ -38,7 +38,7 @@ public sealed class EditedRatingsViewModelTests : IDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // Two seasons stored: IMDb has S01E01 at 9.0 and nothing for S01E02; season 2 has one episode at 8.0.
+    // Two seasons stored: IMDb has S01E01 at 9.0 and nothing for S01E02. Season 2 has one episode at 8.0.
     private async Task StoreShow()
     {
         _provider.Imdb[(1, 1)] = 9.0;
@@ -316,7 +316,7 @@ public sealed class EditedRatingsViewModelTests : IDisposable
 
         public string Name { get; set; } = "Game of Thrones";
 
-        /// <summary>IMDb's score by (season, episode); an episode not listed has none.</summary>
+        /// <summary>IMDb's score by (season, episode). An episode not listed has none.</summary>
         public Dictionary<(int Season, int Episode), double> Imdb { get; } = [];
 
         public List<int> SeasonCalls { get; } = [];

@@ -270,7 +270,7 @@ public sealed class MetadataRefresherTests : IDisposable
     {
         var id = await LibraryShowAsync(Show(31, "Show", ongoing: true, 1), Season(1, "Pilot"));
         _tmdb.OnTitle(Show(31, "Show renamed", ongoing: true, 1));
-        _tmdb.OnSeason(31, Season(1, "Pilot")); // the title answers; the season is then taken away
+        _tmdb.OnSeason(31, Season(1, "Pilot")); // the title answers. The season is then taken away
         var provider = new SeasonFailsProvider(_tmdb);
 
         var outcome = await Refresher(provider).RefreshAsync(31, TitleKind.Show, Ct);

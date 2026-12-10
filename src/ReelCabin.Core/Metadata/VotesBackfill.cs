@@ -44,7 +44,7 @@ public sealed class VotesBackfill(MetadataCache cache, TitleStore titles, Activi
             }
             catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
             {
-                hub.Log(ActivityLevel.Warning, "A title's vote count could not be fetched.", e.Message);
+                hub.Log(ActivityLevel.Warning, "Couldn't fetch a title's vote count.", e.Message);
             }
             catch (MetadataUnavailableException)
             {

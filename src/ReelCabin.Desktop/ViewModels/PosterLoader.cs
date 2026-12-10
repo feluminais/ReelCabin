@@ -4,7 +4,7 @@ namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>
 /// Turns a TMDB poster path into a local file, off the UI thread and a few at a time. A card asks only once it is on
-/// screen, so a library of thousands never queues thousands of downloads; a card that scrolls away cancels its request
+/// screen, so a library of thousands never queues thousands of downloads. A card that scrolls away cancels its request
 /// and that request leaves the queue unless it already started.
 /// </summary>
 [SuppressMessage("Design", "CA1001", Justification = "A semaphore whose wait handle is never taken holds nothing to release.")]
@@ -47,7 +47,7 @@ public sealed class PosterLoader
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return null; // the image cache never throws for a network problem; anything else just means no poster
+            return null; // the image cache never throws for a network problem. Anything else just means no poster
         }
         finally
         {

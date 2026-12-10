@@ -57,7 +57,7 @@ internal class PlayerLock(locked: Boolean = false) {
     }
 }
 
-/** A lock kept across a turn of the screen; the film ending unlocks it. */
+/** A lock kept across a turn of the screen. The film ending unlocks it. */
 @Composable
 internal fun rememberPlayerLock(ended: Boolean): PlayerLock {
     val lock = rememberSaveable(saver = PlayerLock.Saver) { PlayerLock() }
@@ -65,7 +65,7 @@ internal fun rememberPlayerLock(ended: Boolean): PlayerLock {
     return lock
 }
 
-/** The slider that unlocks, at the bottom while [lock] shows it; [onUnlock] runs after an unlock. */
+/** The slider that unlocks, at the bottom while [lock] shows it. [onUnlock] runs after an unlock. */
 @Composable
 internal fun BoxScope.UnlockLayer(lock: PlayerLock, onUnlock: () -> Unit) {
     BackHandler(enabled = lock.locked) { lock.showSlider() }

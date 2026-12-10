@@ -28,7 +28,7 @@ public sealed record PendingProgress(int FileId, double? PositionS, double Durat
 public sealed class ProgressOutbox(ApiClient api, string path, TimeProvider time, Func<bool>? canSend = null, ActivityHub? hub = null)
     : IProgressSink, IAsyncDisposable
 {
-    // One entry while the file can't be written; it leaves when a write works.
+    // One entry while the file can't be written. It leaves when a write works.
     private const string UnwrittenKey = "outbox-unwritten";
 
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(10);

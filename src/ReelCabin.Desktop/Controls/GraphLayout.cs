@@ -45,7 +45,7 @@ public sealed class GraphLayout
     public GraphMetrics Metrics { get; }
 
     /// <param name="episodeCounts">Episodes per season, in order.</param>
-    /// <param name="width">The width to fill before wrapping; infinity for one band.</param>
+    /// <param name="width">The width to fill before wrapping. Infinity for one band.</param>
     /// <param name="labels">False leaves the episode labels out, for cells that already carry their episode number.</param>
     public static GraphLayout Compute(IReadOnlyList<int> episodeCounts, double width, GraphMetrics? metrics = null, bool labels = true)
     {

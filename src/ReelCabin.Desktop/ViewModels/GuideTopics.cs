@@ -61,14 +61,14 @@ public sealed partial class GuideEntry(GuidePage page, string title) : Observabl
     public partial bool IsSelected { get; set; }
 }
 
-/// <summary>A heading in the guide's sidebar and its pages; the overview's group has no heading.</summary>
+/// <summary>A heading in the guide's sidebar and its pages. The overview's group has no heading.</summary>
 public sealed record GuideGroup(string? Name, IReadOnlyList<GuideEntry> Entries)
 {
     public bool HasName => Name is not null;
 }
 
 /// <param name="Heading">Null for a section right under the intro.</param>
-/// <param name="Numbered">Steps to follow in order; otherwise points.</param>
+/// <param name="Numbered">Steps to follow in order. Otherwise points.</param>
 /// <param name="Table">A table under the heading, in place of lines or above them.</param>
 /// <param name="Picture">A picture under the heading, above the lines: a <see cref="GuidePicture"/>.</param>
 public sealed record GuideSection(
@@ -84,13 +84,13 @@ public sealed record GuideLine(string Marker, string Text);
 
 /// <summary>A comparison: a header row, then one row per thing compared.</summary>
 /// <param name="Columns">The header, the first column's included.</param>
-/// <param name="Widths">Each column's share of the width; null for the first column half again as wide as the others.</param>
+/// <param name="Widths">Each column's share of the width. Null for the first column half again as wide as the others.</param>
 public sealed record GuideTable(IReadOnlyList<string> Columns, IReadOnlyList<GuideTableRow> Rows, IReadOnlyList<double>? Widths = null);
 
 /// <summary>One row of a <see cref="GuideTable"/>: its name, with an icon when it is a player, and a cell per other column.</summary>
 /// <param name="PlayerIds">The players the row is about: the icon is the first one found on this PC.</param>
 /// <param name="FallbackIcon">The key of a drawn icon (an image) or a stroke icon (a geometry), used when no player of
-/// <paramref name="PlayerIds"/> is on this PC; null for no icon.</param>
+/// <paramref name="PlayerIds"/> is on this PC. Null for no icon.</param>
 /// <param name="IconPath">The program of the player found, filled in when the page is shown.</param>
 public sealed record GuideTableRow(
     string Name, IReadOnlyList<string> Cells, IReadOnlyList<string>? PlayerIds = null, string? FallbackIcon = null, string? IconPath = null);
@@ -174,7 +174,7 @@ public static class GuideTopics
                 new(null,
                 [
                     "In Folders, click Add folder (the folder icon at the top right).",
-                    "Pick a folder with films or shows. Subfolders are included.",
+                    "Pick a folder with movies or shows. Subfolders are included.",
                     "Wait for the scan in the status bar to finish.",
                 ], Numbered: true),
                 new("A folder's buttons", [], Table: new(
@@ -203,7 +203,7 @@ public static class GuideTopics
                     "Recently added: titles most recently added to the library.",
                     "List, Tiles (icons beside the heading of a full Continue watching or Recently added list): show the list as rows or as posters. Each list keeps its choice.",
                     "Reset episode progress, Reset show progress (right-click a show's Continue watching card): the episode or the whole show becomes unwatched.",
-                    "Remove from recently added (right-click a Recently added card): takes the title off the list until a new file of it is added.",
+                    "Remove from Recently added (right-click a Recently added card): takes the title off the list until a new file of it is added.",
                 ]),
             ],
             new("Open Home", MainWindowViewModel.HomePage)),
@@ -223,10 +223,10 @@ public static class GuideTopics
                         ["Action", "Mouse", "Keyboard"],
                         [
                             new("Open a title's menu", ["Right-click its poster", "Menu key or Shift+F10"]),
-                            new("Select several", ["Ctrl+click, or press and hold a poster", "—"]),
-                            new("Select a range", ["Shift+click", "—"]),
-                            new("Select every title shown", ["—", "Ctrl+A"]),
-                            new("End the selection", ["—", "Escape"]),
+                            new("Select several", ["Ctrl+click, or press and hold a poster", "None"]),
+                            new("Select a range", ["Shift+click", "None"]),
+                            new("Select every title shown", ["None", "Ctrl+A"]),
+                            new("End the selection", ["None", "Escape"]),
                             new("Go back", ["Back, or the mouse's back button", "Escape or Backspace"]),
                         ],
                         [12, 14, 12])),
@@ -284,7 +284,7 @@ public static class GuideTopics
                 [
                     "The list works offline.",
                     "A title is marked Downloaded once its files are in your library.",
-                    "A title leaves the list when you watch the film or start the show.",
+                    "A title leaves the list when you watch the movie or start the show.",
                 ]),
             ],
             new("Open Watchlist", MainWindowViewModel.WatchlistPage)),
@@ -324,8 +324,8 @@ public static class GuideTopics
                 new("Examples", [], Table: new(
                     ["File", "Matched as"],
                     [
-                        new("Dune (2021).mkv", ["Dune, the 2021 film"]),
-                        new("Dune [tmdbid-438631].mkv", ["The film with TMDB id 438631"]),
+                        new("Dune (2021).mkv", ["Dune, the 2021 movie"]),
+                        new("Dune [tmdbid-438631].mkv", ["The movie with TMDB id 438631"]),
                         new("Lost.S01E05.720p.mkv", ["Lost, season 1, episode 5"]),
                         new("Lost 1x05.mkv", ["Lost, season 1, episode 5"]),
                         new("Lost\\Season 2\\E03.mkv", ["Lost, season 2, episode 3"]),
@@ -489,7 +489,7 @@ public static class GuideTopics
                 [
                     "On a title's page, choose Watch together beside Play. For an episode, right-click it and choose Watch together.",
                     "The others open the watching tag in the top bar and press Join.",
-                    "When the Watch Together window shows everyone Ready, the host presses Start.",
+                    "When the Watch together window shows everyone Ready, the host presses Start.",
                 ], Numbered: true),
                 new("Room controls", [], Table: new(
                     ["Button", "Who has it", "What it does"],
@@ -498,16 +498,16 @@ public static class GuideTopics
                         new("Manage participant (⋯ beside a name)", ["Host", "Restricts playback controls or blocks an account from the room."]),
                         new("Continue", ["Host", "Plays on without someone whose player stalled."]),
                         new("Next episode", ["Host", "Opens the next episode for everyone, paused at its start."]),
-                        new("Leave", ["Everyone", "Leaves the session. The player stays open."]),
+                        new("Leave", ["Everyone", "Leaves the room. The player stays open."]),
                     ],
                     [8, 6, 18])),
                 new("Notes",
                 [
                     "Supported players: the Watch together column on Players and progress. A phone uses its built-in player.",
                     "Someone who joins later opens the file where the others are.",
-                    "If the host leaves, the person in the session longest becomes host.",
-                    "Close the library window to send it to the tray. Open Watch Together from the tray menu to return to the room.",
-                    "Turning sharing off ends every session.",
+                    "If the host leaves, the person in the room longest becomes host.",
+                    "Close the library window to send it to the tray. Open Watch together from the tray menu to return to the room.",
+                    "Turning sharing off ends every room.",
                 ]),
             ],
             new("Open Home", MainWindowViewModel.HomePage)),
@@ -537,7 +537,7 @@ public static class GuideTopics
                 new("Notes",
                 [
                     "Away from your network, send an invite instead. The phone takes it under Paste the invite.",
-                    "Download (on a film or episode): saves a copy on the phone when the person's Can download switch, in Sharing, is on. Play it offline from Downloads. Turning Can download off blocks new downloads; copies already saved stay on the phone.",
+                    "Download (on a movie or episode): saves a copy on the phone when the person's Can download switch, in Sharing, is on. Play it offline from Downloads. Turning Can download off blocks new downloads; copies already saved stay on the phone.",
                 ]),
             ],
             new("Open Sharing", MainWindowViewModel.SharingPage)),

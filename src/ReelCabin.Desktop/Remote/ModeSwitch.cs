@@ -13,9 +13,9 @@ namespace ReelCabin.Desktop.Remote;
 /// <param name="restart">Starts the app in the new mode.</param>
 /// <param name="hub">Says what's running that a switch would end.</param>
 /// <param name="startWithWindows">The sign-in entry, which only a PC on its own library has.</param>
-/// <param name="showConnect">Shows the Connect screen; finishes when it has closed.</param>
+/// <param name="showConnect">Shows the Connect screen. Finishes when it has closed.</param>
 /// <param name="deviceName">What the owner sees this PC called.</param>
-/// <param name="confirm">Asks before ending what's running; true to go ahead.</param>
+/// <param name="confirm">Asks before ending what's running. True to go ahead.</param>
 public sealed class ModeSwitch(
     SettingsStore settings,
     AppRestart restart,

@@ -629,7 +629,7 @@ public class CardGestureTests
         var at = Middle(first, window) - new Vector(first.Bounds.Width / 4, 0);
         window.MouseMove(at, RawInputModifiers.LeftMouseButton);
         Settle(window);
-        // The empty place stands where the card would land; nothing is stored yet.
+        // The empty place stands where the card would land. Nothing is stored yet.
         Assert.Equal(["Film 003", "Film 001", "Film 002"], page.Names());
         Assert.Equal(0, Host<PosterHost>(view, "Film 003").Opacity);
         Assert.DoesNotContain(_world.Library.Edits, e => e.StartsWith("order:", StringComparison.Ordinal));
@@ -1117,7 +1117,7 @@ public class CardGestureTests
 
     // ---- The selection bar ----
 
-    // The bar's buttons show icons; each is named by its action.
+    // The bar's buttons show icons. Each is named by its action.
     private static Button[] BarButtons(SelectionBar bar) =>
         bar.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) is { Length: > 0 }).ToArray();
 
@@ -1391,7 +1391,7 @@ public class CardGestureTests
         var window = Show(view);
         Poster(view, "Film 2").Focus();
 
-        await home.RecentlyAdded.Single(c => c.Name == "Film 2").MenuEntries().Choose("Remove from recently added");
+        await home.RecentlyAdded.Single(c => c.Name == "Film 2").MenuEntries().Choose("Remove from Recently added");
         Settle(window);
 
         Assert.Equal(["Film 3", "Film 1"], home.RecentlyAdded.Select(c => c.Name));
@@ -1630,7 +1630,7 @@ public class CardGestureTests
         Settle(dialog);
         Assert.False(picker.IsUploadOpen);
 
-        // Paste works with the menu closed, by Shift+Insert as by Ctrl+V; what can't be used opens the menu to say why.
+        // Paste works with the menu closed, by Shift+Insert as by Ctrl+V. What can't be used opens the menu to say why.
         await dialog.Clipboard!.SetTextAsync("Heat");
         Press(dialog, PhysicalKey.Insert, RawInputModifiers.Shift);
         await Ui.WaitUntil(() => picker.UploadMessage is not null);

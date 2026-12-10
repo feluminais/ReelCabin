@@ -5,7 +5,7 @@ import io.github.feluminais.reelcabin.net.ApiErrorCode
 /** Why a call failed, in the terms a screen shows. */
 public sealed interface AppError {
     /**
-     * No address answered in time. [nothingListens]: none even took a connection, so the server is off or gone; otherwise
+     * No address answered in time. [nothingListens]: none even took a connection, so the server is off or gone. Otherwise
      * something answered and may only be slow.
      */
     public data class Unreachable(val nothingListens: Boolean = false) : AppError

@@ -101,7 +101,7 @@ public sealed class PartyRoomTests
         }
     }
 
-    // Anna reports buffering where the room is at atMs, and the host reports in step; the room ticks StallAfter later.
+    // Anna reports buffering where the room is at atMs, and the host reports in step. The room ticks StallAfter later.
     private static void StallGuest(PartyRoom room, long atMs)
     {
         room.Report(GuestId, new PartyStatus(MemberState.Buffering, Expected(Look(room, atMs))), atMs);
@@ -110,7 +110,7 @@ public sealed class PartyRoomTests
         room.Tick(heldAtMs);
     }
 
-    // Anna, held for, sits ready on the frozen position from heldAtMs + 1 s; the hold ends StallAfter after that.
+    // Anna, held for, sits ready on the frozen position from heldAtMs + 1 s. The hold ends StallAfter after that.
     private static long CatchUp(PartyRoom room, long heldAtMs)
     {
         room.Report(GuestId, new PartyStatus(MemberState.Ready, Look(room, heldAtMs).PositionS), heldAtMs + 1_000);

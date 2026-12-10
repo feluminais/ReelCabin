@@ -6,11 +6,11 @@ using ReelCabin.Core.Metadata;
 
 namespace ReelCabin.Desktop.ViewModels;
 
-/// <summary>A genre or actor under a title's description; <see cref="Open"/> shows its page in Browse.</summary>
+/// <summary>A genre or actor under a title's description. <see cref="Open"/> shows its page in Browse.</summary>
 /// <param name="HasNext">A dot follows it: it is not the last one. A wrapped line ends with the dot rather than starting with it.</param>
-/// <param name="Role">The actor's character; null for a genre, or when the source gives none.</param>
-/// <param name="Photo">The actor's photo, shown on hover and changed from the name's menu; null for a genre.</param>
-/// <param name="Episodes">How many episodes of a show the actor is in; null for a film or a genre.</param>
+/// <param name="Role">The actor's character. Null for a genre, or when the source gives none.</param>
+/// <param name="Photo">The actor's photo, shown on hover and changed from the name's menu. Null for a genre.</param>
+/// <param name="Episodes">How many episodes of a show the actor is in. Null for a film or a genre.</param>
 public sealed record FactLink(string Name, string? Role, bool HasNext, IRelayCommand Open, PersonPhoto? Photo = null, int? Episodes = null)
 {
     public bool HasRole => Role is not null;
@@ -26,13 +26,13 @@ public sealed record FactLink(string Name, string? Role, bool HasNext, IRelayCom
 }
 
 /// <summary>
-/// The genres and cast under a title's description. The first-billed names come with the title; the whole cast, with
+/// The genres and cast under a title's description. The first-billed names come with the title. The whole cast, with
 /// roles, arrives when the source has answered, and replaces them. A page refresh that brings only the names again keeps
 /// the whole cast it already has for the same title. A show's cast is ordered by episodes, so its regulars lead and
 /// one-episode parts trail. "Show all" swaps the inline names for the whole cast in a box of its own, filtered by actor
 /// or role.
 /// </summary>
-/// <param name="photos">Where actors' photos come from; null shows none.</param>
+/// <param name="photos">Where actors' photos come from. Null shows none.</param>
 public sealed partial class TitleFactsBlock(Action<BrowseTarget>? openBrowse, PersonPhotos? photos = null) : ObservableObject
 {
     /// <summary>How many actors show before "Show all".</summary>
@@ -57,7 +57,7 @@ public sealed partial class TitleFactsBlock(Action<BrowseTarget>? openBrowse, Pe
 
     private bool AlwaysShowFullCast => _kind == TitleKind.Movie;
 
-    /// <summary>Movies always show the full scrollable actor box; shows open it via "Show all".</summary>
+    /// <summary>Movies always show the full scrollable actor box. Shows open it via "Show all".</summary>
     public bool ShowsFullCast => HasCast && (AlwaysShowFullCast || Expanded);
 
     /// <summary>The first-billed names show inline only while collapsed: expanded, the box lists them.</summary>
@@ -80,7 +80,7 @@ public sealed partial class TitleFactsBlock(Action<BrowseTarget>? openBrowse, Pe
         if (_full is not null || _names.Count > 0) Rebuild();
     }
 
-    /// <summary>The whole cast while shown in the box, narrowed by <see cref="CastFilter"/>; empty while collapsed.</summary>
+    /// <summary>The whole cast while shown in the box, narrowed by <see cref="CastFilter"/>. Empty while collapsed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NoMatch))]
     public partial IReadOnlyList<FactLink> FullCast { get; private set; } = [];
@@ -119,7 +119,7 @@ public sealed partial class TitleFactsBlock(Action<BrowseTarget>? openBrowse, Pe
         Rebuild();
     }
 
-    /// <summary>The whole cast the source sent for the title; null keeps what is shown.</summary>
+    /// <summary>The whole cast the source sent for the title. Null keeps what is shown.</summary>
     public void ShowCast(int tmdbId, TitleKind kind, IReadOnlyList<CastMember>? cast)
     {
         if (cast is null || _key != (tmdbId, kind)) return;

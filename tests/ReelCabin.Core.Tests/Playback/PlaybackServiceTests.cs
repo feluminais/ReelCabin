@@ -253,13 +253,13 @@ public sealed class PlaybackServiceTests : IDisposable
 
         Session.Raise(new PlaybackEvent.Loaded(TimeSpan.FromSeconds(Hour)));
         Session.Raise(new PlaybackEvent.Position(TimeSpan.Zero));
-        Session.Raise(new PlaybackEvent.Failed("MPC-HC could not open the file"));
+        Session.Raise(new PlaybackEvent.Failed("MPC-HC couldn't open the file"));
         Session.Raise(new PlaybackEvent.Position(TimeSpan.FromMinutes(30))); // nothing follows Failed, but be safe
 
         AssertProgress(id, 500, Hour);
         var entry = Assert.Single(_hub.Recent);
         Assert.Equal(ActivityLevel.Warning, entry.Level);
-        Assert.Equal("MPC-HC could not open the file", entry.Message);
+        Assert.Equal("MPC-HC couldn't open the file", entry.Message);
         Assert.Null(_hub.Current.PlayerName);
     }
 
@@ -1105,7 +1105,7 @@ public sealed class PlaybackServiceTests : IDisposable
         Assert.Same(Session, player);
         Assert.Equal((_library.PathOf("Movie (2020).mkv"), (TimeSpan?)TimeSpan.FromSeconds(1234), (bool?)true), Assert.Single(Session.Starts));
 
-        // Until the start position lands the player may still say 0, which isn't progress; after that it saves as usual.
+        // Until the start position lands the player may still say 0, which isn't progress. After that it saves as usual.
         Session.Raise(new PlaybackEvent.Loaded(TimeSpan.FromSeconds(Hour)));
         Session.Raise(new PlaybackEvent.Position(TimeSpan.Zero));
         AssertProgress(id, 600, Hour);

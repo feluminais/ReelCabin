@@ -38,7 +38,7 @@ public sealed interface DownloadsEvent {
     /** Nothing was queued, and why. */
     public data class Refused(val problem: DownloadProblem) : DownloadsEvent
 
-    /** Queued; the screen may ask for the notification that shows how it goes. */
+    /** Queued. The screen may ask for the notification that shows how it goes. */
     public data object AskNotifications : DownloadsEvent
 
     /** The phone couldn't delete a download. */
@@ -94,7 +94,7 @@ public class DownloadsViewModel(
         }
     }
 
-    /** Stops a file that is downloading or waiting to; its bytes stay for Download to go on from. */
+    /** Stops a file that is downloading or waiting to. Its bytes stay for Download to go on from. */
     public fun onStop(fileId: Int) {
         viewModelScope.launch { downloads.stopDownload(fileId) }
     }

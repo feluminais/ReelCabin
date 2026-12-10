@@ -31,10 +31,10 @@ internal sealed class FakePlayback : IPlaybackService
     /// <summary>When set, PlayAsync waits for it: a test can keep a start "in progress".</summary>
     public Task? PlayGate { get; set; }
 
-    /// <summary>Raised on the calling thread; the real service raises it on a player thread.</summary>
+    /// <summary>Raised on the calling thread. The real service raises it on a player thread.</summary>
     public void RaiseAskFinished(int fileId, string title) => AskFinished?.Invoke(fileId, title);
 
-    /// <summary>The player each start asked for, in order; null for the chosen one.</summary>
+    /// <summary>The player each start asked for, in order. Null for the chosen one.</summary>
     public List<string?> Players { get; } = [];
 
     public Task PlayAsync(int fileId, bool fromStart, CancellationToken ct, string? playerId = null, PlaybackTracks? tracks = null)
@@ -57,7 +57,7 @@ internal sealed class FakePlayback : IPlaybackService
 
     public void RaiseProgressChanged() => ProgressChanged?.Invoke();
 
-    /// <summary>The player a test says is running; null when nothing plays.</summary>
+    /// <summary>The player a test says is running. Null when nothing plays.</summary>
     public string? CurrentPlayer { get; set; }
 
     /// <summary>Every SavePositionAsync and StopAsync call, in order: "save", "stop:close" or "stop:leave".</summary>
@@ -81,7 +81,7 @@ internal sealed class FakePlayback : IPlaybackService
     /// <summary>Every PlayControlledAsync call, in order.</summary>
     public List<(int FileId, TimeSpan StartAt, bool Paused)> ControlledPlays { get; } = [];
 
-    /// <summary>What PlayControlledAsync answers; null by default, as for a player that didn't start.</summary>
+    /// <summary>What PlayControlledAsync answers. Null by default, as for a player that didn't start.</summary>
     public IControllablePlayer? ControlledPlayer { get; set; }
 
     /// <summary>When set, PlayControlledAsync answers what it completes with: a test can keep a start "in progress".</summary>
@@ -98,7 +98,7 @@ internal sealed class FakePlayback : IPlaybackService
 
     public event Action<int?>? NowPlayingChanged;
 
-    /// <summary>Raised on the calling thread; the real service raises it on a player thread or the caller's.</summary>
+    /// <summary>Raised on the calling thread. The real service raises it on a player thread or the caller's.</summary>
     public void RaiseNowPlayingChanged(int? fileId) => NowPlayingChanged?.Invoke(fileId);
 }
 
@@ -154,7 +154,7 @@ internal sealed class FakeSearch : ISearchService
     /// <summary>TMDB ids the library already holds, with the local title id SearchAsync reports for them.</summary>
     public Dictionary<int, int> LibraryIds { get; } = [];
 
-    /// <summary>Answers SearchAsync instead of <see cref="Candidates"/>; a test can hold a search open or look at its token.</summary>
+    /// <summary>Answers SearchAsync instead of <see cref="Candidates"/>. A test can hold a search open or look at its token.</summary>
     public Func<string, CancellationToken, Task<SearchResults>>? OnSearch { get; set; }
 
     public Task<SearchResults> SearchAsync(string query, CancellationToken ct)
@@ -171,7 +171,7 @@ internal sealed class FakeSearch : ISearchService
     /// <summary>What GetPersonCreditsAsync answers.</summary>
     public PersonCredits? Credits { get; set; }
 
-    /// <summary>Why an online question gets no answer, when the fake has none to give; null says nothing.</summary>
+    /// <summary>Why an online question gets no answer, when the fake has none to give. Null says nothing.</summary>
     public MetadataProblem? Problem { get; set; }
 
     private OnlineAnswer<T> Answer<T>(T? value)
@@ -183,7 +183,7 @@ internal sealed class FakeSearch : ISearchService
         TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
         OnDiscover is { } discover ? discover(ct) : Task.FromResult(Answer(Discoveries));
 
-    /// <summary>What GetDetailsWithCastAsync answers; a title not here gets no answer.</summary>
+    /// <summary>What GetDetailsWithCastAsync answers. A title not here gets no answer.</summary>
     public Dictionary<(int TmdbId, TitleKind Kind), TitleDetails> WithCast { get; } = [];
 
     /// <summary>Every GetDetailsWithCastAsync call, in order.</summary>
@@ -198,7 +198,7 @@ internal sealed class FakeSearch : ISearchService
     /// <summary>Every GetOnlineDetailsAsync call, in order.</summary>
     public List<(int TmdbId, TitleKind Kind)> DetailRequests { get; } = [];
 
-    /// <summary>Answers GetOnlineDetailsAsync (on the calling thread) instead of <see cref="Details"/>; a test can block or flip the hub offline.</summary>
+    /// <summary>Answers GetOnlineDetailsAsync (on the calling thread) instead of <see cref="Details"/>. A test can block or flip the hub offline.</summary>
     public Func<int, TitleKind, TitleDetails?>? OnDetails { get; set; }
 
     public Task<OnlineAnswer<TitleDetails>> GetOnlineDetailsAsync(int tmdbId, TitleKind kind, CancellationToken ct)
@@ -209,16 +209,16 @@ internal sealed class FakeSearch : ISearchService
         return Task.FromResult(Answer(answer));
     }
 
-    /// <summary>The online seasons this fake knows, by (TMDB id, season); GetOnlineSeasonAsync answers null for the rest.</summary>
+    /// <summary>The online seasons this fake knows, by (TMDB id, season). GetOnlineSeasonAsync answers null for the rest.</summary>
     public Dictionary<(int TmdbId, int Season), SeasonDetails> Seasons { get; } = [];
 
     /// <summary>Every GetOnlineSeasonAsync call, in order.</summary>
     public List<(int TmdbId, int Season)> SeasonRequests { get; } = [];
 
-    /// <summary>Answers GetOnlineSeasonAsync instead of <see cref="Seasons"/>; a test can hold a season open.</summary>
+    /// <summary>Answers GetOnlineSeasonAsync instead of <see cref="Seasons"/>. A test can hold a season open.</summary>
     public Func<int, int, CancellationToken, Task<SeasonDetails?>>? OnSeason { get; set; }
 
-    /// <summary>The seasons as they come when OMDb's scores are asked for too; one that is not here comes from <see cref="Seasons"/>.</summary>
+    /// <summary>The seasons as they come when OMDb's scores are asked for too. One that is not here comes from <see cref="Seasons"/>.</summary>
     public Dictionary<(int TmdbId, int Season), SeasonDetails> SeasonsWithOmdb { get; } = [];
 
     /// <summary>The GetOnlineSeasonAsync calls that asked for OMDb's scores, in order.</summary>
@@ -245,13 +245,13 @@ internal sealed class FakeSearch : ISearchService
 
     public bool CanRefresh { get; set; } = true;
 
-    /// <summary>What the refresh calls answer; a test scripts it.</summary>
+    /// <summary>What the refresh calls answer. A test scripts it.</summary>
     public RefreshOutcome Outcome { get; set; } = new(RefreshState.Updated);
 
     /// <summary>Every refresh call, as "refresh", "due" or "confirm" with the TMDB id, in order.</summary>
     public List<string> RefreshCalls { get; } = [];
 
-    /// <summary>Runs inside every refresh call with its description, before the outcome comes back; a test changes what the library says here.</summary>
+    /// <summary>Runs inside every refresh call with its description, before the outcome comes back. A test changes what the library says here.</summary>
     public Action<string>? OnRefresh { get; set; }
 
     public Task<RefreshOutcome> RefreshTitleAsync(int tmdbId, TitleKind kind, CancellationToken ct) => Refresh("refresh", tmdbId);
@@ -267,7 +267,7 @@ internal sealed class FakeSearch : ISearchService
         return Task.FromResult(Outcome);
     }
 
-    /// <summary>What <see cref="RecentSearches"/> answers; a test sets it to show a history.</summary>
+    /// <summary>What <see cref="RecentSearches"/> answers. A test sets it to show a history.</summary>
     public List<string> Recent { get; } = [];
 
     /// <summary>Every RememberSearch call, in order.</summary>
@@ -277,7 +277,7 @@ internal sealed class FakeSearch : ISearchService
 
     public void RememberSearch(string query) => Remembered.Add(query);
 
-    /// <summary>The palette commands this fake offers; <see cref="Commands"/> filters them like the real service.</summary>
+    /// <summary>The palette commands this fake offers. <see cref="Commands"/> filters them like the real service.</summary>
     public List<PaletteCommand> CommandList { get; } = [];
 
     public IReadOnlyList<PaletteCommand> Commands(string filter) => CommandList
@@ -285,7 +285,7 @@ internal sealed class FakeSearch : ISearchService
         .ToList();
 }
 
-/// <summary>Builds the title page's collaborators for a test; every seam is a field the test can read or replace.</summary>
+/// <summary>Builds the title page's collaborators for a test. Every seam is a field the test can read or replace.</summary>
 internal sealed class Titles
 {
     public Titles(FakeLibrary library, ActivityHub hub, FakePlayback? playback = null)
@@ -306,12 +306,12 @@ internal sealed class Titles
 
     public PosterLoader Posters { get; set; } = Support.Posters.None();
 
-    /// <summary>People's photos under a description; none unless a test sets them.</summary>
+    /// <summary>People's photos under a description. None unless a test sets them.</summary>
     public PersonPhotos? People { get; set; }
 
     public string? Player { get; set; } = "MPC-HC";
 
-    /// <summary>Every player "Play in" can offer; empty unless a test adds some.</summary>
+    /// <summary>Every player "Play in" can offer. Empty unless a test adds some.</summary>
     public List<PlayerChoice> Players { get; } = [];
 
     public Func<DeletePreview, Task<bool>> ConfirmDelete { get; set; } = _ => Task.FromResult(true);
@@ -327,7 +327,7 @@ internal sealed class Titles
 
     public Func<string, Task<bool?>> AskFinished { get; set; } = _ => Task.FromResult<bool?>(null);
 
-    /// <summary>The dialogs the page asks through; every question goes unanswered unless a test sets some.</summary>
+    /// <summary>The dialogs the page asks through. Every question goes unanswered unless a test sets some.</summary>
     public CardDialogs Dialogs { get; set; } = CardDialogs.None;
 
     public int Identified { get; private set; }
@@ -348,7 +348,7 @@ internal sealed class Titles
     /// <summary>The page's clock: the "Updated 5 min ago" text moves only when a test advances it.</summary>
     public ManualClock Clock { get; } = new();
 
-    /// <summary>The session bar the pages start and join rooms through; null for a run without watch together.</summary>
+    /// <summary>The session bar the pages start and join rooms through. Null for a run without watch together.</summary>
     public PartyBarViewModel? Party { get; set; }
 
     public TitleServices Services() => new(

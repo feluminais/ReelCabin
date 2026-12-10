@@ -17,7 +17,7 @@ public static class PotApi
     public const int SetPlayStatus = 0x5007;
 
     /// <summary>
-    /// <c>lParam</c> is a window; the path of the file that plays comes to it as WM_COPYDATA with this command in
+    /// <c>lParam</c> is a window. The path of the file that plays comes to it as WM_COPYDATA with this command in
     /// <c>dwData</c> and UTF-8 text.
     /// </summary>
     public const int GetPlayFileName = 0x6020;
@@ -37,10 +37,10 @@ public static class PotApi
 /// <summary>One PotPlayer's main window, as far as a session needs it.</summary>
 public interface IPotWindow : IDisposable
 {
-    /// <summary>The answer to one request; null when the window is gone or does not answer in time.</summary>
+    /// <summary>The answer to one request. Null when the window is gone or does not answer in time.</summary>
     long? Ask(int command, long value = 0);
 
-    /// <summary>The full path of the file that plays; null when there is none or no answer came.</summary>
+    /// <summary>The full path of the file that plays. Null when there is none or no answer came.</summary>
     Task<string?> FileAsync(CancellationToken ct);
 }
 
@@ -98,7 +98,7 @@ public sealed partial class PotWindow : IPotWindow
             replyTo = _replies.Handle;
         }
 
-        // PotPlayer sends the answer before this call returns; the reply window has a thread of its own to take it.
+        // PotPlayer sends the answer before this call returns. The reply window has a thread of its own to take it.
         if (await Task.Run(() => Ask(PotApi.GetPlayFileName, replyTo), ct).ConfigureAwait(false) is null) return null;
 
         try

@@ -251,7 +251,7 @@ private fun PlayerActiveSheet(
     }
 }
 
-/** The fit just picked, shown for a moment; [onExpire] clears it. */
+/** The fit just picked, shown for a moment. [onExpire] clears it. */
 @Composable
 private fun FitToast(labelRes: Int?, onExpire: () -> Unit, modifier: Modifier = Modifier) {
     val expire by rememberUpdatedState(onExpire)

@@ -15,7 +15,7 @@ public sealed class SourceAnswerStore(LibraryDatabase db, TimeProvider? timeProv
 
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
 
-    /// <summary>The source's answer for the title; null when there is none or it is older than <see cref="Lifetime"/>.</summary>
+    /// <summary>The source's answer for the title. Null when there is none or it is older than <see cref="Lifetime"/>.</summary>
     public TitleDetails? Get(int key, TitleKind kind, TitleSource source)
     {
         using var connection = db.Open();
@@ -31,7 +31,7 @@ public sealed class SourceAnswerStore(LibraryDatabase db, TimeProvider? timeProv
             JsonSerializer.Serialize(answer with { FetchedAt = null }, MetadataCacheStore.Json));
 
     /// <summary>
-    /// The episode ratings the source sent for one season of a show, by episode number; null when there is no answer
+    /// The episode ratings the source sent for one season of a show, by episode number. Null when there is no answer
     /// younger than <paramref name="maxAge"/> (at most <see cref="Lifetime"/>).
     /// </summary>
     public IReadOnlyDictionary<int, double>? GetSeason(int showKey, int season, TitleSource source, TimeSpan maxAge)

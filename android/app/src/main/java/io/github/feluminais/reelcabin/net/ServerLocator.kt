@@ -13,7 +13,7 @@ import kotlin.time.TimeSource
 
 /**
  * Where [Api] turns when none of a server's saved addresses works: a search of the local network for the server's
- * certificate. Nothing proves an address it finds; the pin decides.
+ * certificate. Nothing proves an address it finds. The pin decides.
  *
  * Keep in step with ServerLocator.cs: one search answers the requests that fail together while a server is away.
  *

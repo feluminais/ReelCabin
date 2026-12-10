@@ -113,7 +113,7 @@
         <Style Selector="Path.castChevron.expanded">
             <Setter Property="RenderTransform" Value="rotate(180deg)" />
         </Style>
-        <!-- Both toggle labels stay measured so the button keeps one width; the find box keeps its row height. -->
+        <!-- Both toggle labels stay measured so the button keeps one width. The find box keeps its row height. -->
         <Style Selector="TextBlock.castLabel.off, DockPanel.castFind.off">
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -241,7 +241,7 @@
                                 <!-- Play, watch together, watched mark and a menu with the rest: library titles only. -->
                                 <StackPanel Spacing="8" IsVisible="{Binding ShowActions}">
                                     <Grid ColumnDefinitions="*,Auto,Auto,Auto" Height="38">
-                                        <!-- Play/Resume: soft tinted ghost button with sliding fill on hover up to the Resume timecode; no outline. -->
+                                        <!-- Play/Resume: soft tinted ghost button with sliding fill on hover up to the Resume timecode. No outline. -->
                                         <Button x:Name="PlayButton" Grid.Column="0" Classes="titlePlay" Command="{Binding PlayCommand}"
                                                 Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
@@ -407,13 +407,13 @@
                                 <TextBlock Text="{Binding Overview}" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
                                            IsVisible="{Binding Overview, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-                                <!-- Cast with roles; each name opens its page in Browse. -->
+                                <!-- Cast with roles. Each name opens its page in Browse. -->
                                 <Grid IsVisible="{Binding Facts.HasCast}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" MaxWidth="640" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Spacing="6">
-                                    <!-- For shows, the toggle sits above the cast so it stays under the pointer; movies always show the full list. -->
+                                    <!-- For shows, the toggle sits above the cast so it stays under the pointer. Movies always show the full list. -->
                                     <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding Facts.ShowCastHeader}">
                                         <Button x:Name="CastToggle" Grid.Column="0" Classes="castToggle" VerticalAlignment="Center"
                                                 Margin="0,0,16,0" IsVisible="{Binding Facts.ShowToggle}"

@@ -15,12 +15,12 @@ public enum VlcState
 }
 
 /// <summary>What VLC's <c>/requests/status.json</c> says that a session cares about.</summary>
-/// <param name="Time">The position, in whole seconds as VLC reports it; zero when VLC has none.</param>
-/// <param name="Length">The length of the file, in whole seconds; zero when VLC has none.</param>
+/// <param name="Time">The position, in whole seconds as VLC reports it. Zero when VLC has none.</param>
+/// <param name="Length">The length of the file, in whole seconds. Zero when VLC has none.</param>
 /// <param name="PlaylistId">The id of the playlist item that is open (<c>currentplid</c>); -1 when VLC has none.</param>
 public readonly record struct VlcStatus(VlcState State, TimeSpan Time, TimeSpan Length, int PlaylistId = -1)
 {
-    // Longer than any file; keeps a garbage number from overflowing TimeSpan.
+    // Longer than any file. Keeps a garbage number from overflowing TimeSpan.
     private const double MaxSeconds = 10_000_000;
 
     /// <summary>
@@ -189,7 +189,7 @@ public sealed class VlcStatusClient
     public Task<string> FetchPlaylistAsync(int port, string password, CancellationToken ct) =>
         GetAsync(port, password, "playlist", null, ct);
 
-    /// <summary>GET <c>/requests/status.json?&lt;query&gt;</c>, which is how VLC takes a command; authenticated like <see cref="FetchAsync"/>.</summary>
+    /// <summary>GET <c>/requests/status.json?&lt;query&gt;</c>, which is how VLC takes a command. Authenticated like <see cref="FetchAsync"/>.</summary>
     public Task CommandAsync(int port, string password, string query, CancellationToken ct) =>
         GetAsync(port, password, "status", query, ct);
 

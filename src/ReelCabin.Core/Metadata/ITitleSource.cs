@@ -11,7 +11,7 @@ public interface ITitleSource
     /// <summary>The ids include the one this source knows titles by.</summary>
     bool Knows(TitleIds ids);
 
-    /// <summary>The ids with any this source can add; the same ids when it can add none.</summary>
+    /// <summary>The ids with any this source can add. The same ids when it can add none.</summary>
     Task<TitleIds> ResolveAsync(TitleIds ids, CancellationToken ct) => Task.FromResult(ids);
 
     /// <summary>The title as this source has it, under this source's own id. Only when <see cref="Knows"/>.</summary>

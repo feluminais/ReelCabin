@@ -6,7 +6,7 @@
              x:DataType="vm:PartyBarViewModel">
     <Border Margin="{DynamicResource PageMargin}" IsVisible="{Binding IsVisible, FallbackValue=False}">
         <Grid ColumnDefinitions="Auto,*">
-            <Button Classes="textLink" Command="{Binding OpenWindowCommand}" Content="Watch Together"
+            <Button Classes="textLink" Command="{Binding OpenWindowCommand}" Content="Watch together"
                     ToolTip.Tip="Open the room window" />
             <controls:Marquee Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Tip="{Binding Title}">
                 <TextBlock Classes="muted" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />

@@ -93,7 +93,7 @@ internal fun linkOf(state: ConnectionState): Link = when (state) {
 
 /**
  * The frame for [state], given the one before. A state that waits for the viewer replaces the pages, and stays through
- * a retry until the next state arrives; any other leaves the pages, with the link shown by [linkOf].
+ * a retry until the next state arrives. Any other leaves the pages, with the link shown by [linkOf].
  *
  * While this phone signs out, the frame stays as it was: the server ends the session as it takes the sign-out, and its
  * signed-out event can arrive before its answer. Once signed out, nothing else counts.

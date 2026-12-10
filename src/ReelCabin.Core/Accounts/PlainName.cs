@@ -9,7 +9,7 @@ namespace ReelCabin.Core.Accounts;
 /// </summary>
 public static class PlainName
 {
-    /// <summary>The name without those characters, trimmed; empty when nothing else was in it.</summary>
+    /// <summary>The name without those characters, trimmed. Empty when nothing else was in it.</summary>
     public static string Strip(string name)
     {
         ArgumentNullException.ThrowIfNull(name);

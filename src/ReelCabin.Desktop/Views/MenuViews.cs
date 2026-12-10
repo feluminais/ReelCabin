@@ -15,7 +15,7 @@ internal static class MenuViews
         var items = entries.Select(e => Item(e, splitSubmenus)).ToList();
 
         // A submenu nested inside a split row isn't a direct child of the ContextMenu, so hovering a sibling row
-        // won't close it or clear its :selected highlight automatically; wire sibling pointer-enter to clear both.
+        // won't close it or clear its :selected highlight automatically. Wire sibling pointer-enter to clear both.
         if (splitSubmenus.Count > 0)
         {
             foreach (var control in items)

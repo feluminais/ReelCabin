@@ -112,24 +112,24 @@ code goes. The scanner comes from Google Play services; on a phone without them,
   the file to VLC, mpv-android or another video player on the phone.
   VLC, mpv-android, MX Player, Just Player and Next Player tell the app where you stopped. With any other player the
   app asks "Did you finish?".
-- **Download** on a film or episode, or **Download season** on a show, saves a copy on the phone when the person's
+- **Download** on a movie or episode, or **Download season** on a show, saves a copy on the phone when the person's
   **Can download** switch is on. Turning **Can download** off blocks new downloads; copies already saved stay on the
   phone. **Downloads** plays those files with no connection, and the progress reaches this PC
   the next time the phone connects. Signing out on the phone asks first, then deletes the downloads.
 - [Watch together](#watch-together) works in the built-in player: **Join** on Home, or **Watch together** on a file
-  on a title's page. A session always opens the built-in player, whatever **Settings > Player** says.
+  on a title's page. A room always opens the built-in player, whatever **Settings > Player** says.
 
 ## Watch together
 
 You and the people who watch your library can watch one file together, each in their own player on their own PC.
-Sharing must be on, and anyone connected can start a session. Each person's progress saves as it does when they watch
+Sharing must be on, and anyone connected can open a room. Each person's progress saves as it does when they watch
 alone.
 
 1. Open a title's page and press **Watch together** beside Play, or choose **Watch together** in an episode's right-click
    menu. The file opens paused in your player, where you last stopped, and you are the host.
-2. The **Watch Together** window opens with the title, participants and room activity. Close the library window to
+2. The **Watch together** window opens with the title, participants and room activity. Close the library window to
    send it to the tray. Open the room again from the tray menu or the shortcut above the library.
-3. The others see a line such as "Anna is watching Dune" on Home and press **Join**. Home lists a session to the people
+3. The others see a line such as "Anna is watching Dune" on Home and press **Join**. Home lists a room to the people
    whose folders hold its file.
 4. When the participants are ready, the host presses **Start**. Until then every player stays paused.
 
@@ -146,11 +146,11 @@ again after they've played in sync for 30 seconds.
 
 When an episode of a show ends and the next episode is there to play, the host gets **Next episode**. It opens the
 next episode for everyone, paused at its start, and the host presses **Start** again. Anyone whose folders don't hold
-that episode leaves the session.
+that episode leaves the room.
 
 To leave, press **Leave**, close the player or play another file. After **Leave** the player stays open and
-stops following the others. If the host leaves, the person who has been in the session longest becomes host. Turning
-sharing off ends every session.
+stops following the others. If the host leaves, the person who has been in the room longest becomes host. Turning
+sharing off ends every room.
 
 Watch together works when the player picked in **Settings** is one [ReelCabin detects](players.md). With a program
 picked through **Other program…**, **Watch together** and **Join** open nothing and the status panel says "Choose a
@@ -159,11 +159,11 @@ work for the person whose PC shares the library.
 With sharing off it says "Turn sharing on to watch together."
 
 If the connection to the sharing PC drops, the player keeps playing and the room shows "Out of sync. Reconnecting."
-ReelCabin rejoins the session when the connection returns. After 15 seconds without contact the others go on without
+ReelCabin rejoins the room when the connection returns. After 15 seconds without contact the others go on without
 you, and if you were the host, the role passes on as if you had left.
 
 Away from your home network, your upload speed is the limit. Each person outside it streams the file from this PC on
-their own, so a 36 GB remux of a 2 h 20 min film needs about 34 Mbit/s of upload for each of them.
+their own, so a 36 GB remux of a 2 h 20 min movie needs about 34 Mbit/s of upload for each of them.
 
 ## What protects you
 

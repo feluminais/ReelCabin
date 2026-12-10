@@ -34,7 +34,7 @@ internal static class Parties
 
         api.MapPost("parties/{id}/join", (HttpContext context, string id) => Reply(hub.Join(Guest(context), id)));
 
-        // Leaves room {id} only, so a leave that arrives after a join elsewhere stays there; it answers the same when the
+        // Leaves room {id} only, so a leave that arrives after a join elsewhere stays there. It answers the same when the
         // device isn't in that room.
         api.MapPost("parties/{id}/leave", (HttpContext context, string id) =>
         {

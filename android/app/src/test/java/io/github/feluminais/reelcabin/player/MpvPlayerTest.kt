@@ -38,7 +38,7 @@ class MpvPlayerTest {
         assertEquals(emptyList(), tracksOf("""[{"id":3,"type":"data"}]"""))
     }
 
-    // mkvmerge names unnamed chapters by their start time; those read as no title, real names stay.
+    // mkvmerge names unnamed chapters by their start time. Those read as no title, real names stay.
     @Test
     fun ChapterList_TimeOnlyTitles_AreNoTitle() {
         val chapterList = """

@@ -40,7 +40,7 @@
         <Style Selector="Path.filterGlyph[Tag=Movies]">
             <Setter Property="Data" Value="{StaticResource IconMovies}" />
         </Style>
-        <Style Selector="Path.filterGlyph[Tag=Series]">
+        <Style Selector="Path.filterGlyph[Tag=Shows]">
             <Setter Property="Data" Value="{StaticResource IconSeries}" />
         </Style>
         <Style Selector="ListBox.shelfTypes ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -83,7 +83,7 @@
 
         <ScrollViewer x:Name="Page" Classes="page" IsVisible="{Binding ShowRows}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="20" Margin="0,0,0,16">
-                <!-- A row moves a page at a time with the arrows beside its heading or the ones over its ends; the wheel scrolls the page. -->
+                <!-- A row moves a page at a time with the arrows beside its heading or the ones over its ends. The wheel scrolls the page. -->
                 <StackPanel Spacing="8">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">

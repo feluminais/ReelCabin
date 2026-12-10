@@ -1,6 +1,6 @@
--- Schema v8 for a new database. Applied once by LibraryDatabase when PRAGMA user_version is 0; an older
+-- Schema for a new database. Applied once by LibraryDatabase when PRAGMA user_version is 0. An older
 -- database is migrated step by step there instead.
--- Timestamps are ISO 8601 text; booleans are 0/1 integers.
+-- Timestamps are ISO 8601 text. Booleans are 0/1 integers.
 -- Tables an overrides row can point at use AUTOINCREMENT so a deleted id is never reused (overrides has no foreign key).
 
 CREATE TABLE folders (
@@ -37,8 +37,8 @@ CREATE TABLE titles (
     rating      REAL,
     poster_path TEXT,
     fetched_at  TEXT,
-    facts       TEXT,   -- genres and people as JSON; null until fetched
-    -- rating is the one shown first and rating_source ('tmdb' or 'imdb') says whose it is; both values are kept.
+    facts       TEXT,   -- genres and people as JSON. Null until fetched
+    -- rating is the one shown first and rating_source ('tmdb' or 'imdb') says whose it is. Both values are kept.
     -- A tmdb_id below zero is an IMDb title read from OMDb: tt0944947 is -944947.
     tmdb_rating   REAL,
     imdb_rating   REAL,
@@ -66,7 +66,7 @@ CREATE TABLE file_titles (
 );
 CREATE INDEX ix_file_titles_title ON file_titles(title_id);
 
--- part: the file is that part of the episode (a film in four files); NULL for a file that holds it whole.
+-- part: the file is that part of the episode (a film in four files). NULL for a file that holds it whole.
 CREATE TABLE file_episodes (
     file_id    INTEGER NOT NULL REFERENCES files(id)    ON DELETE CASCADE,
     episode_id INTEGER NOT NULL REFERENCES episodes(id) ON DELETE CASCADE,
@@ -152,7 +152,7 @@ CREATE INDEX ix_progress_file ON progress(file_id);
 
 -- Watch history, kept per account after the files go. title_watched: a movie watched, or a show marked watched as a
 -- whole (a play after watched_at puts the show back on Continue watching). episode_watched: an episode watched.
--- via_file_id is the file a mark came from, while that file exists; a show's own mark has none.
+-- via_file_id is the file a mark came from, while that file exists. A show's own mark has none.
 CREATE TABLE title_watched (
     user_id     INTEGER NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
     title_id    INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
@@ -217,8 +217,8 @@ CREATE TABLE meta (
     value TEXT NOT NULL
 );
 
--- What the metadata sources answered. The 'library' scope holds titles that are in the library and is never pruned;
--- the 'search' scope holds titles only looked at through search and expires after a day. json is the stored
+-- What the metadata sources answered. The 'library' scope holds titles that are in the library and is never pruned.
+-- The 'search' scope holds titles only looked at through search and expires after a day. json is the stored
 -- TitleDetails or SeasonDetails; imdb_fetched_at is when the IMDb rating in it was fetched, null if it has none.
 CREATE TABLE title_cache (
     scope           TEXT    NOT NULL CHECK (scope IN ('library', 'search')),
@@ -267,12 +267,12 @@ CREATE TABLE recent_searches (
 CREATE TABLE collections (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     name     TEXT    NOT NULL,
-    position INTEGER NOT NULL DEFAULT 0, -- its place among the collections; equal places go by name
-    poster_path TEXT -- a picture from this PC kept as its tile ("/customposter….png"); null shows its titles' posters
+    position INTEGER NOT NULL DEFAULT 0, -- its place among the collections. Equal places go by name
+    poster_path TEXT -- a picture from this PC kept as its tile ("/customposter….png"). Null shows its titles' posters
 );
 
 -- A title can be in several collections. position is its place in the collection, counted together with
--- collection_saved; equal places go newest first.
+-- collection_saved. Equal places go newest first.
 CREATE TABLE collection_titles (
     collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
     title_id      INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,

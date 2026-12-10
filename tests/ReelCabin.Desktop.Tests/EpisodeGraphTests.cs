@@ -689,7 +689,7 @@ public class EpisodeGraphTests
     }
 
     // A library show with a short overview leaves the page narrower than its cap, so the page takes the width of
-    // what is on it; the Progress and Ratings split must not change the width it was split from.
+    // what is on it. The Progress and Ratings split must not change the width it was split from.
     [AvaloniaFact]
     public async Task ProgressAndRatings_OnANarrowPage_KeepOneWidth_AndTheHover()
     {

@@ -31,7 +31,7 @@ public sealed class RatingSwitches
     /// <summary>Whose ratings the episode graph colours its cells with.</summary>
     public GridRatings Grid => _current.GridRatings;
 
-    /// <summary>Which sources of the episode graph this PC can show; a viewer shows what the owner's keys bring.</summary>
+    /// <summary>Which sources of the episode graph this PC can show. A viewer shows what the owner's keys bring.</summary>
     public GridSources Sources => _current.Mode == AppMode.Server
         ? GridSources.All
         : new GridSources(_current.HasTmdbKey, _current.HasOmdbKey, _current.ImdbData);
@@ -45,7 +45,7 @@ public sealed class RatingSwitches
     /// <summary>Stored ratings changed. Call from any thread.</summary>
     public void NoteDataChanged() => Interlocked.Increment(ref _dataRevision);
 
-    /// <summary>Keeps the episode graph's source for the next page; false when settings.json could not be written.</summary>
+    /// <summary>Keeps the episode graph's source for the next page. False when settings.json could not be written.</summary>
     public bool SaveGrid(GridRatings grid)
     {
         if (_settings is null) return false;

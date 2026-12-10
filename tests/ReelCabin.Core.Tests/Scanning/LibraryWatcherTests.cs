@@ -440,7 +440,7 @@ public sealed class LibraryWatcherTests : IDisposable
         Directory.Delete(_lib.Root, recursive: true); // the watcher reports an error and plans a rescan
         await WaitUntil(() => _hub.Recent.Any(e => e.Level == ActivityLevel.Warning && e.Message.StartsWith("Lost track")));
 
-        // The folder is back and holds a file before the planned rescan runs; the replacement doesn't see
+        // The folder is back and holds a file before the planned rescan runs. The replacement doesn't see
         // that file be created, so only a rescan scheduled by Refresh can find it.
         _lib.File(@"Movies\Heat.1995.mkv");
         _watcher.Refresh();
@@ -513,7 +513,7 @@ public sealed class LibraryWatcherTests : IDisposable
         await Within(rescan, Deadline);
         await WaitUntil(() => _hub.Recent.Any(e => e.Level == ActivityLevel.Error));
 
-        Assert.Equal(0, Volatile.Read(ref failures)); // the scan worked; only a subscriber broke
+        Assert.Equal(0, Volatile.Read(ref failures)); // the scan worked. Only a subscriber broke
 
         var next = NextRescan();
         _lib.File(@"Movies\Alien.1979.mkv");

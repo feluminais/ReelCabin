@@ -31,7 +31,7 @@ public sealed class CardGestures
     private KeyModifiers _modifiers;
     private bool _held; // the press became a selection, so the click that ends it opens nothing
 
-    /// <param name="view">The page's view; its data context is the page.</param>
+    /// <param name="view">The page's view. Its data context is the page.</param>
     /// <param name="locate">
     /// The view of the card with this key, else of the card at this place, else whatever can take the focus. A
     /// virtualizing list builds it.
@@ -53,7 +53,7 @@ public sealed class CardGestures
             _modifiers = e.KeyModifiers;
             _held = false; // a key press is its own act, whatever a held pointer left behind
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
-        // A touch held down asks for the menu too; here it selects.
+        // A touch held down asks for the menu too. Here it selects.
         view.AddHandler(Control.ContextRequestedEvent, (_, e) => e.Handled |= _held || _hold.IsEnabled, RoutingStrategies.Tunnel);
         // A button raises Click before it runs its command, and a handled click runs none.
         view.AddHandler(Button.ClickEvent, OnClick);

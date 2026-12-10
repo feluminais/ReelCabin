@@ -11,15 +11,15 @@ namespace ReelCabin.Core.Players.MediaControls;
 /// of a file that has one.
 /// </param>
 /// <param name="Position">Where the app was when it last told Windows, which it does every few seconds.</param>
-/// <param name="Length">The length of the file; zero while the app does not know it.</param>
-/// <param name="Update">Identifies the moment <paramref name="Position"/> is from; a later moment has a larger value.</param>
+/// <param name="Length">The length of the file. Zero while the app does not know it.</param>
+/// <param name="Update">Identifies the moment <paramref name="Position"/> is from. A later moment has a larger value.</param>
 /// <param name="Age">How long ago that moment was.</param>
 public sealed record MediaControlsState(bool Open, bool Playing, string Title, TimeSpan Position, TimeSpan Length, long Update, TimeSpan Age);
 
 /// <summary>Windows media controls, for one app at a time: the app is named by its app user model id.</summary>
 public interface IMediaControls
 {
-    /// <summary>What the app publishes now; null when it publishes nothing (it is closed, or has no file).</summary>
+    /// <summary>What the app publishes now. Null when it publishes nothing (it is closed, or has no file).</summary>
     Task<MediaControlsState?> ReadAsync(string appId, CancellationToken ct);
 
     /// <summary>False when the app did not take it.</summary>
@@ -89,7 +89,7 @@ public sealed class WindowsMediaControls : IMediaControls
 
     private async Task<GlobalSystemMediaTransportControlsSession?> FindAsync(string appId, CancellationToken ct)
     {
-        // Two first callers at once each get a manager; either one serves.
+        // Two first callers at once each get a manager. Either one serves.
         var manager = _manager ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask(ct).ConfigureAwait(false);
         foreach (var session in manager.GetSessions())
         {
@@ -136,7 +136,7 @@ public sealed class TimelineClock(TimeProvider time)
             }
             else if (state.Playing != _running)
             {
-                // It paused or went on without saying where; this look is the best guess at when.
+                // It paused or went on without saying where. This look is the best guess at when.
                 (_anchor, _anchorStamp, _running) = (At(now), now, state.Playing);
             }
 
@@ -147,7 +147,7 @@ public sealed class TimelineClock(TimeProvider time)
 
     /// <summary>
     /// The session moved the player to <paramref name="at"/>. What the player told Windows before <paramref name="update"/>
-    /// no longer counts; a player that is paused may not tell Windows about the jump at all.
+    /// no longer counts. A player that is paused may not tell Windows about the jump at all.
     /// </summary>
     public void Moved(TimeSpan at, long update)
     {

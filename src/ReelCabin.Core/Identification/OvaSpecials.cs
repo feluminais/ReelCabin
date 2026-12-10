@@ -10,7 +10,7 @@ namespace ReelCabin.Core.Identification;
 /// are not TMDB's. TMDB lists them as the show's specials (season 0) in air order, and the files carry no episode
 /// titles. They are placed by position instead: the folders in year order against the specials in air order, the
 /// files of a folder in name order. A placement is made only when exactly one run of specials fits every folder's
-/// year and every file's length; anything less sure stays for review.
+/// year and every file's length. Anything less sure stays for review.
 /// </summary>
 internal static class OvaSpecials
 {
@@ -24,7 +24,7 @@ internal static class OvaSpecials
     private static readonly CompareInfo Natural = CultureInfo.InvariantCulture.CompareInfo;
 
     /// <param name="Directory">The folder's path below the library folder.</param>
-    /// <param name="Year">The year in the folder's name; null when it has none.</param>
+    /// <param name="Year">The year in the folder's name. Null when it has none.</param>
     internal sealed record Group(string Directory, int? Year, IReadOnlyList<Member> Files);
 
     internal sealed record Member(int FileId, string Name, double? DurationS);

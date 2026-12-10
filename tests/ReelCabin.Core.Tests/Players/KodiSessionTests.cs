@@ -91,7 +91,7 @@ public class KodiSessionTests
         _clock.Advance(TimeSpan.FromSeconds(2));
 
         var failed = await _events.WaitFor<PlaybackEvent.Failed>();
-        Assert.Equal("Could not connect to Kodi", failed.Message);
+        Assert.Equal("Couldn't connect to Kodi", failed.Message);
         Assert.False(_kodi.Called(KodiRpc.Open));
     }
 
@@ -144,7 +144,7 @@ public class KodiSessionTests
 
         await session.StartAsync(File, null, Ct);
 
-        Assert.Equal(new PlaybackEvent.Failed("Kodi could not open the file"), await _events.WaitFor<PlaybackEvent.Failed>());
+        Assert.Equal(new PlaybackEvent.Failed("Kodi couldn't open the file"), await _events.WaitFor<PlaybackEvent.Failed>());
         Assert.Equal(1, _kodi.CallCount(KodiRpc.Open));
     }
 
@@ -240,7 +240,7 @@ public class KodiSessionTests
             _events.All.Skip(3).Take(3));
     }
 
-    // Kodi is asked every half second; a play and a pause between two looks are known only from what it announces.
+    // Kodi is asked every half second. A play and a pause between two looks are known only from what it announces.
     [Fact]
     public async Task PlayedAndPausedBetweenTwoLooks_RaisesPlayingThenPaused()
     {

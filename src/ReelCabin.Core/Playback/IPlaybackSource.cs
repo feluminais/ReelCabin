@@ -10,7 +10,7 @@ public sealed record PlayTarget(int FileId, string Locator, string Title, double
 /// <summary>Where <see cref="PlaybackService"/> gets the files it plays: this PC's library, or a shared one.</summary>
 public interface IPlaybackSource
 {
-    /// <summary>Null when the file isn't known. May use the network, and throw what that throws; called before a session starts.</summary>
+    /// <summary>Null when the file isn't known. May use the network, and throw what that throws. Called before a session starts.</summary>
     Task<PlayTarget?> ResolveAsync(int fileId, CancellationToken ct);
 
     /// <summary>Called under the session gate: must not block or use the network.</summary>

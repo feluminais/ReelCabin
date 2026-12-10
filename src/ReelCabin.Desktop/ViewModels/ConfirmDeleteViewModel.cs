@@ -20,8 +20,8 @@ public sealed class ConfirmDeleteViewModel(DeletePreview preview)
     public string SizeText { get; } = FormatSize(preview.TotalSize);
 
     /// <summary>
-    /// How many of the files Windows may delete for good, shown above the list so it is read without scrolling;
-    /// null when no file is flagged.
+    /// How many of the files Windows may delete for good, shown above the list so it is read without scrolling.
+    /// Null when no file is flagged.
     /// </summary>
     public string? PermanentText { get; } = preview.Files.Count(f => f.MayDeletePermanently) is > 0 and var count
         ? $"{Plural.Of(count, "file")} may be deleted permanently"

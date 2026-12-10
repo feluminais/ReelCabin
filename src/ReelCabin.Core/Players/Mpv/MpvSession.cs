@@ -17,7 +17,7 @@ namespace ReelCabin.Core.Players.Mpv;
 /// already being delivered may still arrive while, or just after, the session is disposed. A handler that throws is
 /// traced and does not stop delivery of the events after it.
 /// <para>
-/// <see cref="PlaybackEvent.Position"/> is raised at most once a second; <see cref="GetPositionAsync"/> returns the
+/// <see cref="PlaybackEvent.Position"/> is raised at most once a second. <see cref="GetPositionAsync"/> returns the
 /// latest position mpv reported, unthrottled.
 /// </para>
 /// </remarks>
@@ -69,8 +69,8 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
     private bool _redirected;
     private readonly string? _attachPipeName;
 
-    /// <param name="player">mpv as detected; <see cref="PlayerInfo.ExePath"/> is launched.</param>
-    /// <param name="connect">One attempt to connect to the named pipe (name without <c>\\.\pipe\</c>); null when it does not exist yet.</param>
+    /// <param name="player">mpv as detected. <see cref="PlayerInfo.ExePath"/> is launched.</param>
+    /// <param name="connect">One attempt to connect to the named pipe (name without <c>\\.\pipe\</c>). Null when it does not exist yet.</param>
     /// <param name="start">Starts the player process.</param>
     /// <param name="time">The clock for throttling positions and judging an early exit.</param>
     /// <param name="connectTimeout">How long to keep trying to connect after launch (default 5 s).</param>
@@ -143,7 +143,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
     /// A session for an mpv the viewer started, which listens on <c>\\.\pipe\&lt;pipeName&gt;</c> because their
     /// <c>mpv.conf</c> says <c>input-ipc-server</c>. Use <see cref="AttachAsync"/>, not <see cref="StartAsync"/>.
     /// </summary>
-    /// <param name="mpvNet">The player on the pipe is mpv.net, which reads the same <c>mpv.conf</c> line; it is named so.</param>
+    /// <param name="mpvNet">The player on the pipe is mpv.net, which reads the same <c>mpv.conf</c> line. It is named so.</param>
     public static MpvSession CreateAttached(string pipeName, bool mpvNet = false) =>
         new(
             mpvNet ? new PlayerInfo(PlayerDetector.MpvNetId, "mpv.net", "", TracksProgress: true) : new PlayerInfo("mpv", Name, "", TracksProgress: true),
@@ -194,7 +194,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
     /// <summary>
     /// Launches mpv to be driven. It stays on the last frame, paused, at the end of the file (<c>--keep-open=always</c>,
     /// which also holds when a playlist has a next file, as mpv.net's always has),
-    /// where a <see cref="StartAsync(string, TimeSpan?, CancellationToken)"/> closes; <c>eof-reached</c> raises
+    /// where a <see cref="StartAsync(string, TimeSpan?, CancellationToken)"/> closes. <c>eof-reached</c> raises
     /// <see cref="PlaybackEvent.Ended"/> as before. With <paramref name="paused"/> it opens the file without playing
     /// (<c>--pause</c>).
     /// </summary>
@@ -255,7 +255,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
     }
 
     /// <summary>
-    /// The <c>pause</c> and <c>time-pos</c> mpv last reported; null until Loaded, until mpv has reported both (each
+    /// The <c>pause</c> and <c>time-pos</c> mpv last reported. Null until Loaded, until mpv has reported both (each
     /// is its own property change, and <c>time-pos</c> can come after <c>duration</c>), and once mpv has gone.
     /// </summary>
     public Task<PlayerSnapshot?> SnapshotAsync(CancellationToken ct)
@@ -308,7 +308,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
             var pipe = await ConnectAsync(pipeName, stop).ConfigureAwait(false);
             if (pipe is null)
             {
-                _pump.Raise(new PlaybackEvent.Failed("Could not connect to mpv"));
+                _pump.Raise(new PlaybackEvent.Failed("Couldn't connect to mpv"));
                 return;
             }
 
@@ -328,7 +328,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
         }
         catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException)
         {
-            // Stopped, or mpv went away; the process exit reports what happened.
+            // Stopped, or mpv went away. The process exit reports what happened.
         }
         catch (Exception e)
         {
@@ -352,7 +352,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
         }
     }
 
-    /// <summary>Sends one command line; a pipe that fails (mpv gone or going) is traced, not thrown.</summary>
+    /// <summary>Sends one command line. A pipe that fails (mpv gone or going) is traced, not thrown.</summary>
     private async Task SendAsync(string line, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -463,7 +463,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
                 _redirected = true;
                 break;
             case MpvMessage.EndFile { Reason: "error" }:
-                _pump.Raise(new PlaybackEvent.Failed($"{_player.Name} could not open the file"));
+                _pump.Raise(new PlaybackEvent.Failed($"{_player.Name} couldn't open the file"));
                 break;
         }
     }
@@ -471,7 +471,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
     /// <summary>mpv moved to another file (the next in a playlist, or one the viewer opened) or has none: what follows belongs to that.</summary>
     private void OnPath(string? file)
     {
-        // Before the first file is open mpv has no path; that is not a file closing.
+        // Before the first file is open mpv has no path. That is not a file closing.
         if (file is null && !_pathSeen) return;
 
         // Neither is the gap after a redirect: the file was replaced by a playlist and its first entry opens next.
@@ -498,7 +498,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
         _pump.Raise(new PlaybackEvent.Position(at));
     }
 
-    /// <summary>mpv says <c>eof-reached</c>, then <c>end-file</c> unless it keeps the file open; the file ended once.</summary>
+    /// <summary>mpv says <c>eof-reached</c>, then <c>end-file</c> unless it keeps the file open. The file ended once.</summary>
     private void RaiseEnded()
     {
         if (_endedRaised) return;

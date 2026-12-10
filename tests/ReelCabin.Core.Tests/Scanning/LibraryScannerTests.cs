@@ -320,7 +320,7 @@ public sealed class LibraryScannerTests : IDisposable
         _lib.File(@"Show\Show_02_[1080p].mp4");
         await Scan();
 
-        // Only the Show directory changed; the stale row in Other is left alone.
+        // Only the Show directory changed. The stale row in Other is left alone.
         using var check = _db.Open();
         Assert.Equal("{}", check.ExecuteScalar<string>("SELECT parsed_json FROM files WHERE id = @id", new { id }));
         Assert.Equal("matched", Row(@"Other\Heat.1995.mkv").Status);

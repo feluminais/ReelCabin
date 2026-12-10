@@ -158,7 +158,7 @@ public sealed class ApiClient(
 
     /// <summary>
     /// Waits for the headers only, so the body runs as long as the caller reads it. A body cut mid-way fails that read
-    /// and carries no code; asking again gets the code, if there is one.
+    /// and carries no code. Asking again gets the code, if there is one.
     /// </summary>
     /// <param name="fileId">The file.</param>
     /// <param name="range">The player's Range header. One that makes no sense is left out, as a server would ignore it.</param>

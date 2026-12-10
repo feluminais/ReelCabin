@@ -11,7 +11,7 @@ namespace ReelCabin.Core.Players;
 /// A program that cannot be started, or that exits with an error code within a few seconds, is a failed launch
 /// ("&lt;name&gt; closed right after starting"). Any other exit is a close, whatever the code: many programs return
 /// non-zero after a normal session, and some hand the file to a running instance and exit at once with zero.
-/// <see cref="Event"/> is raised on a thread-pool thread, with no lock held; handlers must return quickly and
+/// <see cref="Event"/> is raised on a thread-pool thread, with no lock held. Handlers must return quickly and
 /// marshal to the UI thread with <c>InvokeAsync</c>/<c>Post</c>. A handler that throws is traced.
 /// </remarks>
 public sealed class LaunchOnlySession : IPlayerSession
@@ -30,7 +30,7 @@ public sealed class LaunchOnlySession : IPlayerSession
     private bool _disposed;
     private volatile bool _detached;
 
-    /// <param name="player">The program to run; <see cref="PlayerInfo.ExePath"/> is launched and <see cref="PlayerInfo.Name"/> names it in messages.</param>
+    /// <param name="player">The program to run. <see cref="PlayerInfo.ExePath"/> is launched and <see cref="PlayerInfo.Name"/> names it in messages.</param>
     /// <param name="start">Starts the program's process.</param>
     /// <param name="time">The clock for judging an early exit.</param>
     /// <param name="closeTimeout">How long disposal waits for the program to close before killing it (default 3 s).</param>

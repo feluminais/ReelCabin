@@ -16,8 +16,8 @@ public partial class DragOverlay : UserControl
         InitializeComponent();
     }
 
-    /// <param name="targets">The places in the strip; none shows no strip.</param>
-    /// <param name="sortHint">The note at the top; null shows none.</param>
+    /// <param name="targets">The places in the strip. None shows no strip.</param>
+    /// <param name="sortHint">The note at the top. Null shows none.</param>
     public void Show(IReadOnlyList<DropTarget> targets, string? sortHint)
     {
         DropTargets.ItemsSource = targets;

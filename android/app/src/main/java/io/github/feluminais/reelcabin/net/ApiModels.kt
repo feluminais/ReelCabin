@@ -144,7 +144,7 @@ public enum class RatingSource {
     internal object Serializer : NamedEnumSerializer<RatingSource>("RatingSource", entries, Unknown)
 }
 
-/** The metadata source that answered for a title. Flags on the server; one name per value here. */
+/** The metadata source that answered for a title. Flags on the server. One name per value here. */
 @Serializable(with = TitleSource.Serializer::class)
 public enum class TitleSource {
     None,
@@ -280,7 +280,7 @@ public data class RenameAccountRequest(
     public val name: String,
 )
 
-/** [token] is the device's from here on; [name] is the account's, as the owner set it. */
+/** [token] is the device's from here on. [name] is the account's, as the owner set it. */
 @Serializable
 public class SessionReply(
     public val token: String,
@@ -477,7 +477,7 @@ public data class EpisodeRow(
     public val durationS: Double,
     public val missing: Boolean,
     public val canRemove: Boolean = false,
-    /** The files an episode is split into, in order; null for an episode in one file. */
+    /** The files an episode is split into, in order. Null for an episode in one file. */
     public val parts: List<FileView>? = null,
 )
 
@@ -501,7 +501,7 @@ public data class FileView(
     public val durationS: Double,
     public val missing: Boolean,
     public val canRemove: Boolean = false,
-    /** The part of its episode this file is; null for a file with no episode. */
+    /** The part of its episode this file is. Null for a file with no episode. */
     public val part: Int? = null,
 )
 
@@ -529,7 +529,7 @@ public data class TitleDetailsView(
     public val showMarkedWatched: Boolean = false,
     public val canRemoveMissing: Boolean = false,
     public val watched: Boolean = false,
-    /** A movie's length in minutes: what the source lists, else its file's length once played; null for a show. */
+    /** A movie's length in minutes: what the source lists, else its file's length once played. Null for a show. */
     public val runtimeMin: Int? = null,
     public val facts: TitleFacts? = null,
 )
@@ -551,7 +551,7 @@ public data class SearchCandidate(
     public val imdbRating: Double? = null,
     public val tmdbRating: Double? = null,
     public val ratingFrom: RatingSource? = null,
-    /** The character a searched person plays in this title; null outside a person search. */
+    /** The character a searched person plays in this title. Null outside a person search. */
     public val role: String? = null,
 )
 
@@ -568,7 +568,7 @@ public data class SearchResults(
     public val state: OnlineState,
     public val people: List<PersonCandidate>? = null,
     public val problem: MetadataProblem? = null,
-    /** Genres whose names match the query, which the PC's search offers to browse; the phone doesn't yet. */
+    /** Genres whose names match the query, which the PC's search offers to browse. The phone doesn't yet. */
     public val genres: List<String>? = null,
 )
 

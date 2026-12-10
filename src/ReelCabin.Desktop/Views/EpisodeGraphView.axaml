@@ -21,7 +21,7 @@
             <TextBlock Classes="muted" Text="{Binding Status}" VerticalAlignment="Center" />
             <Button Content="Retry" Classes="small" Command="{Binding LoadCommand}" IsVisible="{Binding ShowRetry}" />
         </StackPanel>
-        <!-- Episodes with no rating to show. A few are listed; many start as a count that opens the list, so the graph stays in view. -->
+        <!-- Episodes with no rating to show. A few are listed. Many start as a count that opens the list, so the graph stays in view. -->
         <StackPanel x:Name="MissingPanel" Spacing="6" IsVisible="{Binding HasMissingRatings}">
             <WrapPanel ItemSpacing="12" LineSpacing="4">
                 <TextBlock x:Name="MissingSummary" Classes="muted" Text="{Binding MissingRatingsSummary}" VerticalAlignment="Center"
@@ -137,7 +137,7 @@
                 </StackPanel>
             </WrapPanel>
 
-            <!-- The graph draws every cell itself; the card is one element moved next to the cell the pointer is on.
+            <!-- The graph draws every cell itself. The card is one element moved next to the cell the pointer is on.
                  The -3 margin lets the control own the 3 px ring pad around its cells while keeping cells flush with the headings. -->
             <controls:EpisodeGraph x:Name="Graph" Grid.Row="2" Grid.Column="2" Margin="-3" Seasons="{Binding Seasons}" SelectedSeason="{Binding SelectedSeason}"
                                    IsChoosable="{Binding IsLibrary}" IsCompact="{Binding IsLibrary}" />

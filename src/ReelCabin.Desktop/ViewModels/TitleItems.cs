@@ -65,7 +65,7 @@ public partial class EditableItem : ObservableObject
     [RelayCommand]
     private void CancelRename() => IsEditing = false;
 
-    /// <summary>Saves the new name; an empty one clears the override, so the original name comes back.</summary>
+    /// <summary>Saves the new name. An empty one clears the override, so the original name comes back.</summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private async Task CommitRenameAsync()
     {
@@ -101,7 +101,7 @@ public sealed partial class SeasonItem : EditableItem
     [ObservableProperty]
     public partial string Summary { get; private set; }
 
-    /// <summary>There is a season before this one on the page; the header's back button works.</summary>
+    /// <summary>There is a season before this one on the page. The header's back button works.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PreviousCommand))]
     public partial bool CanPrevious { get; private set; }
@@ -151,7 +151,7 @@ public sealed class FilesHeader
     }
 }
 
-/// <summary>One rating's place in an episode row; a blank one keeps the width of its source's column.</summary>
+/// <summary>One rating's place in an episode row. A blank one keeps the width of its source's column.</summary>
 public sealed record RatingSlot(RatingPick Pick, bool IsBlank = false)
 {
     public double Opacity => IsBlank ? 0 : 1;
@@ -162,7 +162,7 @@ public sealed partial class EpisodeItem : EditableItem
 {
     private readonly TitleViewModel _page;
 
-    // The files of an episode held in parts, in order; empty for any other row.
+    // The files of an episode held in parts, in order. Empty for any other row.
     private IReadOnlyList<FileView> _partFiles = [];
 
     private EpisodeItem(
@@ -202,7 +202,7 @@ public sealed partial class EpisodeItem : EditableItem
         return this;
     }
 
-    // "12 Mar 2021, 24 min": what is known about the episode besides its name; empty when nothing is.
+    // "12 Mar 2021, 24 min": what is known about the episode besides its name. Empty when nothing is.
     private static string MetaOf(EpisodeRow row)
     {
         var parts = new List<string>(2);
@@ -212,7 +212,7 @@ public sealed partial class EpisodeItem : EditableItem
         return string.Join(", ", parts);
     }
 
-    /// <summary>Takes what the library says now; the row stays the same object, so the list control keeps its elements.</summary>
+    /// <summary>Takes what the library says now. The row stays the same object, so the list control keeps its elements.</summary>
     internal void Refresh(EpisodeRow row)
     {
         Update(row.Name, row.Hidden);
@@ -262,17 +262,17 @@ public sealed partial class EpisodeItem : EditableItem
         nameof(HasProgress), nameof(Meta), nameof(StatusText), nameof(HasStatus), nameof(HasLabel), nameof(CanPlay), nameof(CanMarkWatched), nameof(WatchedText),
     ];
 
-    /// <summary>"E04", or "Part 2" for a part of an episode; null for a file with no episode.</summary>
+    /// <summary>"E04", or "Part 2" for a part of an episode. Null for a file with no episode.</summary>
     public string? Label { get; private set; }
 
-    /// <summary>The rows of the episode's parts, listed under it; empty for an episode in one file.</summary>
+    /// <summary>The rows of the episode's parts, listed under it. Empty for an episode in one file.</summary>
     public IReadOnlyList<EpisodeItem> Parts { get; internal set; } = [];
 
     public int Number { get; private set; }
 
     internal int SeasonNumber { get; private set; }
 
-    /// <summary>The episode's ratings, the one shown first leading; empty for none.</summary>
+    /// <summary>The episode's ratings, the one shown first leading. Empty for none.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<RatingPick> Ratings { get; private set; } = [];
 
@@ -295,7 +295,7 @@ public sealed partial class EpisodeItem : EditableItem
         if (!RatingSlots.SequenceEqual(slots)) RatingSlots = slots;
     }
 
-    /// <summary>"S01E04", for the Play button; null for a file with no episode.</summary>
+    /// <summary>"S01E04", for the Play button. Null for a file with no episode.</summary>
     public string? Code { get; private set; }
 
     public double PositionS { get; private set; }
@@ -314,14 +314,14 @@ public sealed partial class EpisodeItem : EditableItem
 
     public bool HasProgress => Progress > 0;
 
-    /// <summary>"Watched", the time left off at, "File missing" or "No file"; empty for an episode not started.</summary>
+    /// <summary>"Watched", the time left off at, "File missing" or "No file". Empty for an episode not started.</summary>
     public string StatusText { get; private set; } = "";
 
     public bool HasStatus => StatusText.Length > 0;
 
     public bool HasLabel => Label is not null;
 
-    /// <summary>The air date and length of an episode, or the path of a loose file; empty when nothing is known.</summary>
+    /// <summary>The air date and length of an episode, or the path of a loose file. Empty when nothing is known.</summary>
     public string Meta { get; private set; } = "";
 
     /// <summary>The episode the Play button starts: its row is marked.</summary>
@@ -339,7 +339,7 @@ public sealed partial class EpisodeItem : EditableItem
 
     /// <summary>
     /// What the episode's right-click menu offers for playing and progress. "Reset progress" forgets both the watched flag
-    /// and the place the file was left at; unwatching alone keeps a place that isn't the end. Last, File Explorer, for
+    /// and the place the file was left at. Unwatching alone keeps a place that isn't the end. Last, File Explorer, for
     /// a file on this PC.
     /// </summary>
     public IReadOnlyList<MenuEntry> PlaybackMenu()

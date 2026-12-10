@@ -626,7 +626,7 @@ public sealed class PartyHubTests : IDisposable
         Assert.Null(hub.Get(_host, mine.Id));
     }
 
-    // The hub raises Changed on its timer thread or a request's; neither may wait for whoever listens.
+    // The hub raises Changed on its timer thread or a request's. Neither may wait for whoever listens.
     [Fact]
     public async Task LocalService_RaisesChanged_WithoutHoldingUpTheHub()
     {
@@ -648,7 +648,7 @@ public sealed class PartyHubTests : IDisposable
     }
 
     /// <summary>
-    /// A clock that moves only when told to; its wall clock can also be set apart from its timestamps, as when a PC's clock
+    /// A clock that moves only when told to. Its wall clock can also be set apart from its timestamps, as when a PC's clock
     /// is changed. Its timers record how they were made and never fire.
     /// </summary>
     private sealed class Clock : TimeProvider

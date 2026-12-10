@@ -25,7 +25,7 @@ public fun interface InstalledPlayers {
 public class ExternalPlayers(context: Context) : InstalledPlayers {
     private val app = context.applicationContext
 
-    /** Apps that view video over HTTP, by name; this app left out. Asks the package manager, so not on the main thread. */
+    /** Apps that view video over HTTP, by name. This app left out. Asks the package manager, so not on the main thread. */
     override fun installed(): List<ExternalPlayer> {
         val manager = app.packageManager
         val probe = Intent(Intent.ACTION_VIEW).setDataAndType(PROBE_URL.toUri(), VIDEO_TYPE)
@@ -37,7 +37,7 @@ public class ExternalPlayers(context: Context) : InstalledPlayers {
             .sortedBy { it.label.lowercase() }
     }
 
-    /** [url] is the video; [subtitleUrls] go only to the players known to take them. */
+    /** [url] is the video. [subtitleUrls] go only to the players known to take them. */
     public fun intentFor(player: ExternalPlayer, url: String, title: String, startS: Double, subtitleUrls: List<String>): Intent {
         val launch = externalLaunch(player, url, title, startS, subtitleUrls)
         val intent = Intent(Intent.ACTION_VIEW)
@@ -84,7 +84,7 @@ internal data class ExternalLaunch(val packageName: String, val uri: String, val
 /**
  * The extras each player is documented to read: VLC its position in ms as a long (or from_start, since without one it
  * opens where its own history says) and one subtitle location; mpv-android its position in ms and a list of subtitle
- * URIs; MX Player, and Just Player and Next Player which copy its API, the same plus return_result. Any other player
+ * URIs. MX Player, and Just Player and Next Player which copy its API, the same plus return_result. Any other player
  * gets the URL alone. A list value is an array of URIs.
  */
 internal fun externalLaunch(

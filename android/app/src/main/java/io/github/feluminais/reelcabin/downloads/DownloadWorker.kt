@@ -28,13 +28,13 @@ import kotlinx.coroutines.launch
 
 /**
  * Runs the download queue with the app out of sight: on Android 14 and newer as a user-initiated data transfer job, which
- * waits for a network and runs again after one drops; on older versions as a foreground service of type dataSync.
+ * waits for a network and runs again after one drops. On older versions as a foreground service of type dataSync.
  */
 public object DownloadWork {
     private const val TAG = "Downloads"
     internal const val JOB_ID = 1
 
-    /** Asks for a run; nothing happens while one is already asked for. [bytes] is what is still to come. */
+    /** Asks for a run. Nothing happens while one is already asked for. [bytes] is what is still to come. */
     public fun start(context: Context, bytes: Long) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) schedule(context, bytes) else DownloadService.start(context)

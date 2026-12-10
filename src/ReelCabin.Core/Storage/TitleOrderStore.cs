@@ -35,7 +35,7 @@ public sealed class TitleOrderStore(LibraryDatabase db)
         transaction.Commit();
     }
 
-    /// <summary>A title's files moved to another title; when none is left on it, the other title takes its place if it has none.</summary>
+    /// <summary>A title's files moved to another title. When none is left on it, the other title takes its place if it has none.</summary>
     internal static void Follow(SqliteConnection connection, SqliteTransaction transaction, int fromTitleId, int toTitleId) =>
         connection.Execute(
             """

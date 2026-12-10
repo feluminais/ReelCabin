@@ -5,7 +5,7 @@ namespace ReelCabin.Core.Metadata;
 
 /// <summary>
 /// Sends each question to the source that can answer it. Searches go to TMDB while it has a key and to OMDb when only
-/// OMDb has one; with neither key nothing is asked, and the failure names no service, since a key for either would do.
+/// OMDb has one. With neither key nothing is asked, and the failure names no service, since a key for either would do.
 /// A title or a season is read through <see cref="TitleAssembler"/>. A title TMDB finds that the app already holds
 /// under its IMDb key comes back under that key, so it is the same title everywhere.
 /// </summary>

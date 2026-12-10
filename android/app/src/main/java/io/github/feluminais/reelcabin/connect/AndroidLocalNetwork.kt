@@ -6,7 +6,7 @@ import android.os.Build
 
 /**
  * Android asks before an app reaches devices on the local network only from Android 17, and only for an app that
- * targets it; an app with a lower target keeps that access through INTERNET. So this asks nothing until the target
+ * targets it. An app with a lower target keeps that access through INTERNET. So this asks nothing until the target
  * SDK is 37, and the manifest declares the permission from then on.
  */
 public class AndroidLocalNetwork(private val context: Context) : LocalNetworkAccess {

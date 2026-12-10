@@ -11,8 +11,8 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
 {
     private readonly Action? _back;
 
-    /// <param name="canSelect">Several cards can be selected; the page says what can be done with them.</param>
-    /// <param name="back">Returns to the page before this one; null for a page the sidebar opens.</param>
+    /// <param name="canSelect">Several cards can be selected. The page says what can be done with them.</param>
+    /// <param name="back">Returns to the page before this one. Null for a page the sidebar opens.</param>
     protected CardPageViewModel(string title, bool canSelect = false, Action? back = null)
         : base(title)
     {
@@ -34,7 +34,7 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
     [ObservableProperty]
     public partial bool IsMoreExpanded { get; set; } = true;
 
-    /// <summary>The heading over <see cref="Items"/>; null for none.</summary>
+    /// <summary>The heading over <see cref="Items"/>. Null for none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowItemsHeader))]
     public partial string? ItemsHeader { get; protected set; }
@@ -57,7 +57,7 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
 
     public bool HasFilter => Filter is not null;
 
-    /// <summary>The names of the sort orders; empty for a page with one order.</summary>
+    /// <summary>The names of the sort orders. Empty for a page with one order.</summary>
     public virtual IReadOnlyList<string> SortLabels => [];
 
     public bool HasSort => SortLabels.Count > 0;
@@ -70,7 +70,7 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
     [NotifyPropertyChangedFor(nameof(ShowEmpty))]
     public partial bool IsLoaded { get; protected set; }
 
-    /// <summary>A line above the grid ("Loading from TMDB…"); null when there is nothing to say.</summary>
+    /// <summary>A line above the grid ("Loading from TMDB…"). Null when there is nothing to say.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNote), nameof(ShowEmpty))]
     public partial string? Note { get; protected set; }

@@ -6,7 +6,7 @@ namespace ReelCabin.Core.Updates;
 /// <summary>A release's version, such as 0.2.0-beta, ordered as semantic versioning orders them.</summary>
 internal sealed partial record ReleaseVersion(int Major, int Minor, int Patch, string? PreRelease)
 {
-    /// <summary>Reads "0.2.0-beta" or the tag "v0.2.0-beta"; build metadata after a plus is ignored. Null for anything else.</summary>
+    /// <summary>Reads "0.2.0-beta" or the tag "v0.2.0-beta". Build metadata after a plus is ignored. Null for anything else.</summary>
     public static ReleaseVersion? Parse(string? text)
     {
         if (text is null || Pattern().Match(text) is not { Success: true } match) return null;

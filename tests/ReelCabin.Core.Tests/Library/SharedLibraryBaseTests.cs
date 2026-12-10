@@ -47,7 +47,7 @@ public sealed class SharedLibraryBaseTests : IDisposable
 
         using var connection = _db.Open();
         connection.Execute("INSERT INTO users(name, role, created_at) VALUES ('Sam', 'viewer', '2026-01-01'), ('Ann', 'viewer', '2026-01-01')");
-        // Sam may reach only the first folder; Ann reaches both.
+        // Sam may reach only the first folder. Ann reaches both.
         _sam = new Viewer(connection.ExecuteScalar<int>("SELECT id FROM users WHERE name = 'Sam'"), new HashSet<int> { _folder.Id });
         _ann = new Viewer(connection.ExecuteScalar<int>("SELECT id FROM users WHERE name = 'Ann'"), null);
     }

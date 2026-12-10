@@ -11,7 +11,7 @@ public class StatusBarViewModelTests
 
     private StatusBarViewModel Create() => new(_hub);
 
-    // Hub events are posted to the UI thread; run them before asserting.
+    // Hub events are posted to the UI thread. Run them before asserting.
     private static void Flush() => Dispatcher.UIThread.RunJobs();
 
     private void Scan(int folderId, string name, int done, int total)

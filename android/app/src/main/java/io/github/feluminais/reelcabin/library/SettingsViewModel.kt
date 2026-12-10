@@ -63,7 +63,7 @@ public class PlaybackSettingsActions(
 )
 
 public sealed interface SettingsEvent {
-    /** App-private storage refused; the phone is still signed in. */
+    /** App-private storage refused. The phone is still signed in. */
     public data object SignOutFailed : SettingsEvent
 
     /** The player choice couldn't be saved. */
@@ -148,7 +148,7 @@ public class SettingsViewModel(
         }
     }
 
-    /** Another player first asks which app; the choice changes once one is picked. */
+    /** Another player first asks which app. The choice changes once one is picked. */
     public fun onPlayerChosen(choice: PlayerChoice) {
         if (choice == PlayerChoice.AnotherPlayer) {
             viewModelScope.launch {

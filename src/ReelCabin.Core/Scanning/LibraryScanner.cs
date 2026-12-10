@@ -11,7 +11,7 @@ namespace ReelCabin.Core.Scanning;
 /// <summary>
 /// Walks a library folder and brings the files table in line with it: adds new videos, re-parses changed
 /// ones, marks vanished ones missing, restores returned ones and relinks moved ones. It only reads the
-/// library folder; every write goes to the database.
+/// library folder. Every write goes to the database.
 /// <para>
 /// A moved file keeps its row, and with it the progress, the match and the hides. Two passes find it: the same
 /// name and size somewhere else in this folder, then the same size and modified time under another name or in
@@ -128,7 +128,7 @@ public sealed class LibraryScanner(LibraryDatabase db, ActivityHub hub, TimeProv
                 }
             }
 
-            // A drive pulled out half-way fails one directory after the other; that is the whole folder gone.
+            // A drive pulled out half-way fails one directory after the other. That is the whole folder gone.
             if (unreadable.Count > 0 && !Directory.Exists(root)) return null;
 
             // A top-level folder with something unread below it may well hold video.

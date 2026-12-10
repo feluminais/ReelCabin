@@ -240,7 +240,7 @@ class DownloadsRepositoryTest {
         assertTrue(!local.watched)
     }
 
-    // Stop ends the file under way; the next in the queue goes on, and Download asks for the stopped one again.
+    // Stop ends the file under way. The next in the queue goes on, and Download asks for the stopped one again.
     @Test
     fun Stop_EndsTheRunningFile_AndTheQueueGoesOn() = runTest {
         val test = library()

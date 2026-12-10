@@ -29,7 +29,7 @@
     <StackPanel Spacing="6" VerticalAlignment="Top" Classes.dimmed="{Binding IsDimmed}" Classes.selected="{Binding IsSelected}">
         <Button Classes="card" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Name}">
             <Panel Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}">
-                <!-- The poster and progress bar are clipped to the rounded corners; the hover ring is a separate border on top,
+                <!-- The poster and progress bar are clipped to the rounded corners. The hover ring is a separate border on top,
                      so the image's square corners never poke over its inside edge. -->
                 <Border CornerRadius="8" ClipToBounds="True">
                     <Panel>
@@ -51,7 +51,7 @@
                 </Border>
             </Panel>
         </Button>
-        <!-- Only a card whose poster plays has two targets worth a Tab stop; on any other card both open the title. -->
+        <!-- Only a card whose poster plays has two targets worth a Tab stop. On any other card both open the title. -->
         <Button Classes="card cardText" HorizontalAlignment="Stretch" Command="{Binding OpenTitleCommand}"
                 IsTabStop="{Binding CanPlay}">
             <Grid RowDefinitions="Auto,Auto,Auto">

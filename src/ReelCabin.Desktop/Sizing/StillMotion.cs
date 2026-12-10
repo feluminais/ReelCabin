@@ -48,7 +48,7 @@ public static class StillMotion
         {
             if (!weak.TryGetTarget(out var target) || target.Transitions is not null) continue;
 
-            // A template sets its transitions as a local value, which clearing would lose; a style's come back.
+            // A template sets its transitions as a local value, which clearing would lose. A style's come back.
             target.ClearValue(Animatable.TransitionsProperty);
             if (target.Transitions is null) target.Transitions = was;
         }

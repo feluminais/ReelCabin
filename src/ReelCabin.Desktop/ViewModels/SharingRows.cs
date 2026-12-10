@@ -89,7 +89,7 @@ public sealed partial class PersonRow(int id, AccountRole role) : ObservableObje
     [ObservableProperty]
     public partial bool IsOpen { get; internal set; }
 
-    /// <summary>What shows while the row is open; null while it's closed, so a closed row builds no controls for it.</summary>
+    /// <summary>What shows while the row is open. Null while it's closed, so a closed row builds no controls for it.</summary>
     [ObservableProperty]
     public partial PersonDetail? Detail { get; internal set; }
 

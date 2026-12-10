@@ -35,7 +35,7 @@ public enum CheckResult { Reachable, NotConclusive, NoAddress }
 /// <param name="loopbackOnly">For tests: see <see cref="SharingOptions.LoopbackOnly"/>.</param>
 /// <param name="localAddresses">This PC's addresses on its networks, or null to ask Windows.</param>
 /// <param name="onPublicNetwork">
-/// Whether one of this PC's addresses is on a Public network, null when Windows won't say; or null to ask Windows.
+/// Whether one of this PC's addresses is on a Public network, null when Windows won't say. Or null to ask Windows.
 /// </param>
 [SuppressMessage("Design", "CA1001", Justification = "A semaphore whose wait handle is never taken holds nothing to release.")]
 public sealed class SharingController(

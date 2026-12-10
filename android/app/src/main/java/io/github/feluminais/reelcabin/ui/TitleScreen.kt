@@ -46,7 +46,7 @@ import io.github.feluminais.reelcabin.ui.title.TitleHero
 /**
  * One title: the poster and what it is at the top, Play or Resume for the file to watch next, then a show's seasons and
  * the episodes of the one picked, or a movie's files. [onPlay] plays a file, [onWatchTogether] starts a session,
- * [onOpenElsewhere] opens it in another player and [onDownload] downloads it, with Download season for a season; null
+ * [onOpenElsewhere] opens it in another player and [onDownload] downloads it, with Download season for a season. Null
  * leaves it out. [downloads] are this phone's downloads by file id.
  */
 @Composable
@@ -79,7 +79,7 @@ public fun TitleScreen(
         onStopDownload,
     )
     val downloadedIds = downloads.filterValues { it.state == DownloadState.Done }.keys
-    // The page reaches under the status bar; the back button keeps clear of it.
+    // The page reaches under the status bar. The back button keeps clear of it.
     Scaffold(
         modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -212,7 +212,7 @@ private fun LazyListScope.files(title: TitleDetailsView, actions: RowActions, do
 
 private fun progressOf(positionS: Double, durationS: Double): Float = if (durationS > 0) (positionS / durationS).toFloat() else 0f
 
-// Keys of the items that aren't rows; a row's key is its episode's or file's id, so the two can't meet.
+// Keys of the items that aren't rows. A row's key is its episode's or file's id, so the two can't meet.
 private const val KEY_HERO = "hero"
 private const val KEY_ACTIONS = "actions"
 private const val KEY_OVERVIEW = "overview"

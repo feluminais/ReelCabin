@@ -20,7 +20,7 @@ internal sealed class SteppedClock : TimeProvider
         lock (_timers) return _wall;
     }
 
-    /// <summary>Moves the wall clock only; timestamps and timers stay where they are.</summary>
+    /// <summary>Moves the wall clock only. Timestamps and timers stay where they are.</summary>
     public void SetWallClock(DateTimeOffset to)
     {
         lock (_timers) _wall = to;

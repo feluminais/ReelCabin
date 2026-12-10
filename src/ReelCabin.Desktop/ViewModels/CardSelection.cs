@@ -12,7 +12,7 @@ public interface ISelectionPage
 
 /// <summary>
 /// The selection of a page of title cards, for acting on several at once. It starts with Ctrl+click, Shift+click,
-/// click-and-hold or Ctrl+A; from then on a click toggles a card. It ends with Escape, Cancel or when its last card is
+/// click-and-hold or Ctrl+A. From then on a click toggles a card. It ends with Escape, Cancel or when its last card is
 /// taken out. Only cards the page shows are ever selected, so nothing out of sight is acted on. Any grid of cards can
 /// use it: it needs the cards in the order shown, and what to offer for them.
 /// </summary>

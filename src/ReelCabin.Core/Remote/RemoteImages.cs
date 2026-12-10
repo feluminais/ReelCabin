@@ -9,7 +9,7 @@ namespace ReelCabin.Core.Remote;
 /// of <c>ImageCache</c> and keeps its files in a folder of its own, so nothing here mixes with images this PC fetched itself.
 /// </summary>
 /// <param name="client">The server to fetch from.</param>
-/// <param name="imagesDir">The images folder (<c>AppPaths.ImagesDir</c>); the cache lives in a folder below it.</param>
+/// <param name="imagesDir">The images folder (<c>AppPaths.ImagesDir</c>). The cache lives in a folder below it.</param>
 /// <param name="time">The clock, or null for the real one.</param>
 /// <param name="hub">Told while the folder can't be written to.</param>
 /// <param name="maxFolderBytes">
@@ -53,7 +53,7 @@ public sealed class RemoteImages(
         var name = $"w{width}{file}";
         var path = Path.GetFullPath(Path.Combine(_dir, name));
 
-        // The name is checked already; this holds the line if that ever changes.
+        // The name is checked already. This holds the line if that ever changes.
         if (!path.StartsWith(_dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return null;
 
         if (File.Exists(path)) return path;
@@ -127,12 +127,12 @@ public sealed class RemoteImages(
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // A leftover temp file is harmless; nothing reads it.
+                // A leftover temp file is harmless. Nothing reads it.
             }
         }
     }
 
-    // A file a card is reading right now can't be deleted on Windows; it stays and goes on a later round.
+    // A file a card is reading right now can't be deleted on Windows. It stays and goes on a later round.
     private void MakeRoom(string keep)
     {
         try
@@ -161,7 +161,7 @@ public sealed class RemoteImages(
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // The folder can't be listed now; the next round measures it again.
+            // The folder can't be listed now. The next round measures it again.
         }
     }
 

@@ -144,7 +144,7 @@ public class PlayerSessionFactoryTests
     [Fact]
     public async Task LaunchOnly_LateNonZeroExit_RaisesClosed()
     {
-        // Many programs return a non-zero code after a normal session; only a quick one is a launch failure.
+        // Many programs return a non-zero code after a normal session. Only a quick one is a launch failure.
         await using var session = CreateLaunchOnly();
         await session.StartAsync(File, null, Ct);
         _clock.Advance(TimeSpan.FromSeconds(3));

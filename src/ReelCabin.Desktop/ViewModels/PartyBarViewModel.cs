@@ -71,8 +71,8 @@ public sealed partial class PartyRow(string id, Func<string, Task> join) : Obser
 }
 
 /// <summary>
-/// The Watch Together window and its shortcut in the library. The session raises Changed on timer, request and
-/// network threads; the view model takes what the session says on the UI thread.
+/// The Watch together window and its shortcut in the library. The session raises Changed on timer, request and
+/// network threads. The view model takes what the session says on the UI thread.
 /// </summary>
 public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
 {
@@ -109,7 +109,7 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
     /// <summary>The rooms this device can see and join.</summary>
     public IPartyService Service { get; }
 
-    /// <summary>The rooms this device can join, one row each; the room it is in has none.</summary>
+    /// <summary>The rooms this device can join, one row each. The room it is in has none.</summary>
     public BulkObservableCollection<PartyRow> Rooms { get; } = [];
 
     public bool HasRooms => Rooms.Count > 0;
@@ -137,7 +137,7 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool IsVisible { get; private set; }
 
-    /// <summary>The room this device is in; null outside one.</summary>
+    /// <summary>The room this device is in. Null outside one.</summary>
     [ObservableProperty]
     public partial string? RoomId { get; private set; }
 
@@ -184,7 +184,7 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string PlaybackToggleText { get; private set; } = "Resume";
 
-    /// <summary>"Out of sync. Reconnecting.", "Waiting for Anna", or the session's notice; null when there is nothing to say.</summary>
+    /// <summary>"Out of sync. Reconnecting.", "Waiting for Anna", or the session's notice. Null when there is nothing to say.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasStatus))]
     public partial string? StatusText { get; private set; }
@@ -199,7 +199,7 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
 
     partial void OnControlTextChanged(string value) => OnPropertyChanged(nameof(ControlLabel));
 
-    /// <summary>This device is the host, so the control is a button that switches it; a guest sees it as a label.</summary>
+    /// <summary>This device is the host, so the control is a button that switches it. A guest sees it as a label.</summary>
     [ObservableProperty]
     public partial bool CanChangeControl { get; private set; }
 
@@ -234,11 +234,11 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Opens a room on the file with this device as host. Call on the UI thread. A reason it couldn't is logged as a
-    /// warning; a start while another start or join is on its way is ignored.
+    /// warning. A start while another start or join is on its way is ignored.
     /// </summary>
     public Task StartRoomAsync(int fileId) => EnterAsync(() => _session.StartAsync(fileId, CancellationToken.None));
 
-    /// <summary>Seats this device in the room, leaving any other. Call on the UI thread; it logs like <see cref="StartRoomAsync"/>.</summary>
+    /// <summary>Seats this device in the room, leaving any other. Call on the UI thread. It logs like <see cref="StartRoomAsync"/>.</summary>
     public Task JoinRoomAsync(string id) => EnterAsync(() => _session.JoinAsync(id, CancellationToken.None));
 
     /// <summary>An empty list while sharing is off, or null if the refresh failed.</summary>
@@ -278,7 +278,7 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
         return RunAsync(() => _session.SetControlAsync(other));
     }
 
-    /// <summary>Leaves the room; the player plays on.</summary>
+    /// <summary>Leaves the room. The player plays on.</summary>
     [RelayCommand]
     private Task LeaveAsync() => RunAsync(_session.LeaveAsync);
 
@@ -373,7 +373,7 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
     }
 
     // The session waits its turn behind a tick, and a viewer's request crosses the network, so this runs on the thread pool.
-    // The session handles a server it can't reach (the bar goes out of sync) and a refusal (the room ends); anything else
+    // The session handles a server it can't reach (the bar goes out of sync) and a refusal (the room ends). Anything else
     // is a fault worth a trace and no more.
     private static async Task RunAsync(Func<Task> act)
     {

@@ -8,7 +8,7 @@ namespace ReelCabin.Desktop.ViewModels;
 /// <summary>
 /// Runs a view model's library queries on the thread pool and applies the result on the UI thread, so a slow query
 /// (a large library, or a folder on a drive that takes seconds to answer) never freezes the window. Give each view
-/// model its own instance for each thing it loads; a newer <see cref="RunAsync{T}"/> on the same instance makes the
+/// model its own instance for each thing it loads. A newer <see cref="RunAsync{T}"/> on the same instance makes the
 /// older result stale, and a stale result is dropped. The older call's task still completes only once the newest one
 /// has, so awaiting any run means the newest data is shown. A failed query is logged once with a hint (a repeat of the
 /// same failure is not logged again until a query succeeds) and never reaches the dispatcher as an exception. An
@@ -18,7 +18,7 @@ namespace ReelCabin.Desktop.ViewModels;
 /// <param name="hub">Where failures are logged.</param>
 /// <param name="what">What loads, for the log.</param>
 /// <param name="failed">Called on the UI thread each time the newest query fails, or null.</param>
-/// <param name="capabilities">Gives the hint for a failure and, for a viewer, the connection; null for this PC's library.</param>
+/// <param name="capabilities">Gives the hint for a failure and, for a viewer, the connection. Null for this PC's library.</param>
 [SuppressMessage("Design", "CA1001", Justification = "A cancellation source with no timer or linked token holds nothing to release.")]
 public sealed class BackgroundQuery(ActivityHub hub, string what, Action? failed = null, AppCapabilities? capabilities = null)
 {
@@ -40,7 +40,7 @@ public sealed class BackgroundQuery(ActivityHub hub, string what, Action? failed
     }
 
     /// <summary>
-    /// Call on the UI thread. Returns at once; the task completes after <paramref name="apply"/> ran, or, when a newer
+    /// Call on the UI thread. Returns at once. The task completes after <paramref name="apply"/> ran, or, when a newer
     /// run replaced this one, after that newer run completed. Only <see cref="Discard"/> ends a run with nothing applied.
     /// </summary>
     public Task RunAsync<T>(Func<T> query, Action<T> apply) => Start(_ => Task.Run(query), apply);

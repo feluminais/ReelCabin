@@ -115,7 +115,7 @@ public sealed class IdentificationService : IDisposable
 
     /// <summary>
     /// Identifies every pending and offline file. One run at a time: a request made during a run schedules
-    /// one more after it, and the returned task completes when both are done. Never throws; problems go to
+    /// one more after it, and the returned task completes when both are done. Never throws. Problems go to
     /// the activity log.
     /// </summary>
     public Task RunPendingAsync(CancellationToken ct)
@@ -287,7 +287,7 @@ public sealed class IdentificationService : IDisposable
         ParseUpgrade.Run(_db);
 
         var edited = EditedPlaceholders();
-        // Disabled folders wait until they are switched on again; removed ones have no files left.
+        // Disabled folders wait until they are switched on again. Removed ones have no files left.
         var work = _files.ByStatusInEnabledFolders("pending").Concat(_files.ByStatusInEnabledFolders("offline"))
             .Where(f => !f.Missing)
             .OrderBy(f => f.FolderId)
@@ -343,7 +343,7 @@ public sealed class IdentificationService : IDisposable
                 }
                 catch (Exception e)
                 {
-                    _hub.Log(ActivityLevel.Error, $"Could not identify {Path.GetFileName(file.RelPath)}.", e.Message);
+                    _hub.Log(ActivityLevel.Error, $"Couldn't identify {Path.GetFileName(file.RelPath)}.", e.Message);
                 }
             }
 
@@ -428,7 +428,7 @@ public sealed class IdentificationService : IDisposable
         return _connectivity.IsOnline ? null : new MetadataProblem(UnavailableReason.Offline, ServiceInUse(settings));
     }
 
-    // The service titles are found with, as MetadataSources picks it; null when neither has a key.
+    // The service titles are found with, as MetadataSources picks it. Null when neither has a key.
     private static ApiService? ServiceInUse(AppSettings settings) =>
         settings.HasTmdbKey ? ApiService.Tmdb : settings.HasOmdbKey ? ApiService.Omdb : null;
 
@@ -567,7 +567,7 @@ public sealed class IdentificationService : IDisposable
                 BlockKey(block);
                 return block;
             case IdentificationStatus.Limited:
-                // The connection is fine; the app has used up the requests it allows itself for now.
+                // The connection is fine. The app has used up the requests it allows itself for now.
                 var now = _time.GetUtcNow();
                 var wait = problem.RetryAt is { } at ? at + ResumeMargin - now : ResumeAfterLimit;
                 if (wait < ResumeMargin) wait = ResumeMargin;
@@ -856,7 +856,7 @@ public sealed class IdentificationService : IDisposable
     /// <summary>
     /// Answers repeated questions from memory for the length of one run, so a show's details and each of
     /// its seasons are fetched once however many episodes are identified. A run is sequential, so there is
-    /// no locking. A failure is kept only when TMDB answered with an error for that id; being offline or
+    /// no locking. A failure is kept only when TMDB answered with an error for that id. Being offline or
     /// having a bad key is not remembered. It also counts what the source said to the requests it sent on: a kept
     /// answer or failure handed out again is no new request and counts for nothing.
     /// </summary>

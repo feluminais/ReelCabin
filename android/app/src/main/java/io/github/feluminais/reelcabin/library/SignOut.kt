@@ -25,7 +25,7 @@ public enum class SignOutProgress { SignedIn, SigningOut, SignedOut }
  * Ends this phone's session: the server is told when it can still hear it, then the token and the saved connection go,
  * so the next screen is Connect. A server that can't be told keeps its side of the session, which its owner can end.
  *
- * Signing out from Settings deletes the downloads too, once the token is gone; the screen asks first. Sign in from the
+ * Signing out from Settings deletes the downloads too, once the token is gone. The screen asks first. Sign in from the
  * screen the server's sign-out leads to keeps them, locked for the same account.
  *
  * It runs in [scope], the session's, so a screen that is left meanwhile can't stop it half-way. Its [progress] lives as

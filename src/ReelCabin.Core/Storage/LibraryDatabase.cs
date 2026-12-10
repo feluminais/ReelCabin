@@ -50,9 +50,10 @@ public sealed class LibraryDatabase
 {
     private const int CurrentVersion = 21;
 
-    // Older files come from development builds and the 0.1 and 0.2 test releases (versions 4 and 7). They are set
-    // aside and a new library is started (see SetAside).
-    private const int OldestUpgradable = 8;
+    // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
+    // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
+    // and a new library is started (see SetAside).
+    private const int OldestUpgradable = 19;
     private const string SchemaResource = "Schema.sql";
 
     // SQLite's primary result codes that say whose problem a failed open is.
@@ -211,17 +212,6 @@ public sealed class LibraryDatabase
         {
             Interlocked.Exchange(ref _upgradingFrom, version);
             _step = Step.Upgrading;
-            if (version < 9) MigrateToV9(connection);
-            if (version < 10) MigrateToV10(connection);
-            if (version < 11) MigrateToV11(connection);
-            if (version < 12) MigrateToV12(connection);
-            if (version < 13) MigrateToV13(connection);
-            if (version < 14) MigrateToV14(connection);
-            if (version < 15) MigrateToV15(connection);
-            if (version < 16) MigrateToV16(connection);
-            if (version < 17) MigrateToV17(connection);
-            if (version < 18) MigrateToV18(connection);
-            if (version < 19) MigrateToV19(connection);
             if (version < 20) MigrateToV20(connection);
             if (version < 21) MigrateToV21(connection);
         }
@@ -258,7 +248,7 @@ public sealed class LibraryDatabase
             version = ReadVersion(connection);
             if (version is < 1 or >= OldestUpgradable) return;
 
-            // Folds the WAL into the file, which then moves alone; a pooled connection would keep the file open.
+            // Folds the WAL into the file, which then moves alone. A pooled connection would keep the file open.
             Execute(connection, "PRAGMA wal_checkpoint(TRUNCATE)");
             SqliteConnection.ClearPool(connection);
         }
@@ -378,177 +368,6 @@ public sealed class LibraryDatabase
             return null;
         }
     }
-
-    // To v9: the episode ratings typed by the user. Same text as Schema.sql.
-    private static void MigrateToV9(SqliteConnection connection) => Execute(connection,
-        """
-        CREATE TABLE episode_ratings (
-            show_id INTEGER NOT NULL,
-            season  INTEGER NOT NULL,
-            episode INTEGER NOT NULL,
-            source  INTEGER NOT NULL,
-            rating  REAL    NOT NULL CHECK (rating BETWEEN 0 AND 10),
-            PRIMARY KEY (show_id, season, episode, source)
-        );
-        """);
-
-    // To v10: the watched mark of a whole show. Same text as Schema.sql.
-    private static void MigrateToV10(SqliteConnection connection) => Execute(connection,
-        """
-        CREATE TABLE show_watched (
-            user_id   INTEGER NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
-            title_id  INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
-            marked_at TEXT    NOT NULL,
-            PRIMARY KEY (user_id, title_id)
-        );
-        CREATE INDEX ix_show_watched_title ON show_watched(title_id);
-        """);
-
-    // To v11: a title in several collections, and watchlist titles in collections. The key of collection_titles
-    // changes, so the table is rebuilt. Same text as Schema.sql.
-    private static void MigrateToV11(SqliteConnection connection) => Execute(connection,
-        """
-        CREATE TABLE collection_titles_v11 (
-            collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
-            title_id      INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
-            PRIMARY KEY (collection_id, title_id)
-        );
-        INSERT INTO collection_titles_v11(collection_id, title_id) SELECT collection_id, title_id FROM collection_titles;
-        DROP TABLE collection_titles;
-        ALTER TABLE collection_titles_v11 RENAME TO collection_titles;
-        CREATE INDEX ix_collection_titles_title ON collection_titles(title_id);
-
-        CREATE TABLE collection_saved (
-            collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
-            kind          TEXT    NOT NULL,
-            tmdb_id       INTEGER NOT NULL,
-            PRIMARY KEY (collection_id, kind, tmdb_id)
-        );
-        """);
-
-    // To v12: a custom order for the collections and for the titles in each. Every place starts at 0, which lists by name.
-    private static void MigrateToV12(SqliteConnection connection) => Execute(connection,
-        """
-        ALTER TABLE collections ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
-        ALTER TABLE collection_titles ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
-        ALTER TABLE collection_saved ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
-        """);
-
-    // To v13: a custom order for the Movies and Shows pages. No title has a place yet. Same text as Schema.sql.
-    private static void MigrateToV13(SqliteConnection connection) => Execute(connection,
-        """
-        CREATE TABLE title_order (
-            title_id INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
-            position INTEGER NOT NULL
-        );
-        """);
-
-    // To v14: the TMDB id found for a title keyed by its IMDb number, and the answers of the sources that fill a
-    // title's gaps. Both start empty. Same text as Schema.sql.
-    private static void MigrateToV14(SqliteConnection connection) => Execute(connection,
-        """
-        CREATE TABLE title_ids (
-            kind    TEXT    NOT NULL,
-            key     INTEGER NOT NULL,
-            tmdb_id INTEGER,
-            PRIMARY KEY (kind, key)
-        );
-        CREATE INDEX ix_title_ids_tmdb ON title_ids(kind, tmdb_id);
-
-        CREATE TABLE source_answers (
-            kind       TEXT    NOT NULL,
-            key        INTEGER NOT NULL,
-            source     TEXT    NOT NULL,
-            json       TEXT    NOT NULL,
-            fetched_at TEXT    NOT NULL,
-            PRIMARY KEY (kind, key, source)
-        );
-        """);
-
-    // To v15: a picture for a collection's tile. No collection has one yet.
-    private static void MigrateToV15(SqliteConnection connection) =>
-        Execute(connection, "ALTER TABLE collections ADD COLUMN poster_path TEXT;");
-
-    // A show's file that identification gave no episode may be a part of one ("Story. Part 2" of a film TMDB lists
-    // whole), which is linked now: those files are identified again. A file matched by hand keeps its match.
-    private static void MigrateToV16(SqliteConnection connection) => Execute(connection,
-        """
-        ALTER TABLE file_episodes ADD COLUMN part INTEGER;
-        UPDATE files SET status = 'pending'
-        WHERE status = 'matched'
-          AND NOT EXISTS (SELECT 1 FROM file_episodes fe WHERE fe.file_id = files.id)
-          AND EXISTS (SELECT 1 FROM file_titles ft JOIN titles t ON t.id = ft.title_id
-                      WHERE ft.file_id = files.id AND t.kind = 'show' AND ft.source IN ('auto', 'id_tag', 'rule'));
-        """);
-
-    // To v17: watch history kept per episode and title, from the watched files (an episode in parts once every part is
-    // watched) and the shows' own marks. A play with no time (rows from before v4) takes the time of the migration.
-    // Same text as Schema.sql.
-    private static void MigrateToV17(SqliteConnection connection) => Execute(connection,
-        """
-        CREATE TABLE title_watched (
-            user_id     INTEGER NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
-            title_id    INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
-            watched_at  TEXT    NOT NULL,
-            via_file_id INTEGER REFERENCES files(id) ON DELETE SET NULL,
-            PRIMARY KEY (user_id, title_id)
-        );
-        CREATE INDEX ix_title_watched_title ON title_watched(title_id);
-        CREATE INDEX ix_title_watched_file ON title_watched(via_file_id);
-
-        CREATE TABLE episode_watched (
-            user_id     INTEGER NOT NULL REFERENCES users(id)    ON DELETE CASCADE,
-            episode_id  INTEGER NOT NULL REFERENCES episodes(id) ON DELETE CASCADE,
-            watched_at  TEXT    NOT NULL,
-            via_file_id INTEGER REFERENCES files(id) ON DELETE SET NULL,
-            PRIMARY KEY (user_id, episode_id)
-        );
-        CREATE INDEX ix_episode_watched_episode ON episode_watched(episode_id);
-        CREATE INDEX ix_episode_watched_file ON episode_watched(via_file_id);
-
-        -- The latest play wins: with one MAX, SQLite takes file_id from the row that holds it.
-        WITH w AS (
-            SELECT p.user_id, fe.episode_id, fe.part, p.file_id,
-                   COALESCE(p.last_played, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) AS at
-            FROM progress p JOIN file_episodes fe ON fe.file_id = p.file_id
-            WHERE p.watched = 1)
-        INSERT INTO episode_watched(user_id, episode_id, watched_at, via_file_id)
-        SELECT user_id, episode_id, MAX(at), file_id FROM w
-        WHERE part IS NULL
-           OR (SELECT COUNT(DISTINCT w2.part) FROM w w2
-               WHERE w2.user_id = w.user_id AND w2.episode_id = w.episode_id AND w2.part IS NOT NULL)
-            = (SELECT COUNT(DISTINCT fe.part) FROM file_episodes fe WHERE fe.episode_id = w.episode_id AND fe.part IS NOT NULL)
-        GROUP BY user_id, episode_id;
-
-        INSERT INTO title_watched(user_id, title_id, watched_at, via_file_id)
-        SELECT user_id, title_id, MAX(at), file_id FROM (
-            SELECT p.user_id, ft.title_id, p.file_id,
-                   COALESCE(p.last_played, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) AS at
-            FROM progress p
-            JOIN file_titles ft ON ft.file_id = p.file_id
-            JOIN titles t ON t.id = ft.title_id
-            WHERE p.watched = 1 AND t.kind = 'movie')
-        GROUP BY user_id, title_id;
-
-        INSERT INTO title_watched(user_id, title_id, watched_at) SELECT user_id, title_id, marked_at FROM show_watched;
-        DROP TABLE show_watched;
-        """);
-
-    // To v18: a switch for downloads on each account. Every account keeps the downloads it had. Same text as Schema.sql.
-    private static void MigrateToV18(SqliteConnection connection) => Execute(connection,
-        "ALTER TABLE users ADD COLUMN can_download INTEGER NOT NULL DEFAULT 1");
-
-    private static void MigrateToV19(SqliteConnection connection) => Execute(connection,
-        """
-        DROP TABLE continue_dismissed;
-        CREATE TABLE recent_dismissed (
-            user_id  INTEGER NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
-            title_id INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
-            added_at TEXT    NOT NULL,
-            PRIMARY KEY (user_id, title_id)
-        );
-        CREATE INDEX ix_recent_dismissed_title ON recent_dismissed(title_id);
-        """);
 
     // To v20: track when a progress row last changed separately from when the file was last played, so a reset or
     // watched edit beats an older delayed report without changing Continue watching order. Same text as Schema.sql.

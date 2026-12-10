@@ -127,7 +127,7 @@ public class StreamProxy(
     private suspend fun serve(running: Listener, socket: Socket) {
         running.players += socket
         try {
-            // A player that connects and says nothing gets this long; once it has asked, a paused one may read slowly.
+            // A player that connects and says nothing gets this long. Once it has asked, a paused one may read slowly.
             socket.soTimeout = HEAD_TIMEOUT_MS
             val input = BufferedInputStream(socket.getInputStream())
             val head = readHead(input) ?: return
@@ -162,7 +162,7 @@ public class StreamProxy(
 
     /**
      * Copies the answer until it ends, the server cuts it or the player leaves. A cut is asked for again once from the
-     * byte reached; the server's refusal then says why. The two ends fail apart on purpose: a player drops its request
+     * byte reached. The server's refusal then says why. The two ends fail apart on purpose: a player drops its request
      * on every seek, so nothing on its side may read as the stream breaking.
      *
      * @return false when the player must not take what it got as the whole: the failure, if any, is already raised.
@@ -237,7 +237,7 @@ public class StreamProxy(
     private class Asker(private val socket: Socket, private val input: InputStream, val url: String) {
         /**
          * Whether the player has closed its end. It sends nothing after its request, so the end of its stream, or a reset,
-         * is it leaving; a read that only times out finds it still waiting.
+         * is it leaving. A read that only times out finds it still waiting.
          */
         fun left(): Boolean = try {
             socket.soTimeout = PROBE_MS

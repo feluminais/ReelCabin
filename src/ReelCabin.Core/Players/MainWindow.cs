@@ -5,7 +5,7 @@ namespace ReelCabin.Core.Players;
 /// <summary>
 /// The main window of a process: its first top-level window that is shown and has no owner, which is what
 /// <see cref="System.Diagnostics.Process.MainWindowHandle"/> gives. The input indicators Windows adds to every
-/// program on a desktop other than the user's own are passed over; there, the process class takes one of them for
+/// program on a desktop other than the user's own are passed over. There, the process class takes one of them for
 /// the main window.
 /// </summary>
 internal static partial class MainWindow
@@ -16,7 +16,7 @@ internal static partial class MainWindow
     private const int WS_DISABLED = 0x08000000;
     private const string IndicatorClassPrefix = "UAC";
 
-    /// <summary>The window's handle; zero when the process shows none.</summary>
+    /// <summary>The window's handle. Zero when the process shows none.</summary>
     public static nint Of(int processId)
     {
         nint hwnd = 0;

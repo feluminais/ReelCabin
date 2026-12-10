@@ -26,7 +26,7 @@ public sealed class CollectionTileViewModel : PosterItemViewModel
 
     public string CountText => Plural.Of(Count, "title");
 
-    /// <summary>The photo chosen for the tile, which it shows in place of the previews; null when there is none.</summary>
+    /// <summary>The photo chosen for the tile, which it shows in place of the previews. Null when there is none.</summary>
     public PosterCardViewModel? Photo { get; }
 
     public bool HasPhoto => Photo is not null;

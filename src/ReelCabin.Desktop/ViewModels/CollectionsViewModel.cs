@@ -10,7 +10,7 @@ namespace ReelCabin.Desktop.ViewModels;
 /// <summary>How the Collections page lists its tiles and the titles of a collection.</summary>
 public enum CollectionSort
 {
-    /// <summary>The order made by dragging; titles that were never moved go newest first, and what is added goes last.</summary>
+    /// <summary>The order made by dragging. Titles that were never moved go newest first, and what is added goes last.</summary>
     Custom,
     Name,
 }
@@ -21,7 +21,7 @@ public sealed record CollectionSortOption(CollectionSort Sort, string Label);
 /// The Collections page. It lists the collections as folder tiles. Opening one shows its titles in two groups: the
 /// ones in the library, then the ones that are only on the watchlist. "Add titles" turns the open collection into a
 /// picker: every library and watchlist title, narrowed by what is typed, where a click puts a title in or takes it out.
-/// The tiles and the titles of a collection are in a custom order that dragging changes; sorting by name leaves it stored.
+/// The tiles and the titles of a collection are in a custom order that dragging changes. Sorting by name leaves it stored.
 /// </summary>
 public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISelectionPage
 {
@@ -72,15 +72,15 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         };
     }
 
-    /// <summary>The collection tiles; inside a collection its library titles; while adding, the library titles to pick from.</summary>
+    /// <summary>The collection tiles. Inside a collection its library titles. While adding, the library titles to pick from.</summary>
     public BulkObservableCollection<PosterItemViewModel> Items { get; } = new();
 
-    /// <summary>Inside a collection, its watchlist titles; while adding, the watchlist titles to pick from.</summary>
+    /// <summary>Inside a collection, its watchlist titles. While adding, the watchlist titles to pick from.</summary>
     public BulkObservableCollection<PosterItemViewModel> Saved { get; } = new();
 
     public CardSelection Selection { get; }
 
-    /// <summary>The name of the open collection; null on the list of collections.</summary>
+    /// <summary>The name of the open collection. Null on the list of collections.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOpen), nameof(Heading), nameof(CanStartAdding), nameof(ShowCollectionActions))]
     public partial string? CollectionName { get; private set; }
@@ -267,7 +267,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
     }
 
     /// <summary>
-    /// Moves the items, in the order they have, to before the item now at <paramref name="index"/> of their group; the
+    /// Moves the items, in the order they have, to before the item now at <paramref name="index"/> of their group. The
     /// group's count is its end. The page shows the new order at once and the library stores it.
     /// </summary>
     public void Move(IReadOnlyList<PosterItemViewModel> carried, int index)
@@ -307,20 +307,10 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         }
 
         CollectionUpdate.Apply(group, order);
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                store(_library);
-            }
-            catch (Exception e)
-            {
-                _hub.Log(ActivityLevel.Error, $"Couldn't store the new order: {e.Message}");
-            }
-        });
+        _ = BackgroundWrite.RunAsync(_hub, "store the new order", () => store(_library));
     }
 
-    /// <summary>Over the cards while one is dragged in the Name sort; null in the custom sort.</summary>
+    /// <summary>Over the cards while one is dragged in the Name sort. Null in the custom sort.</summary>
     public string? SortHint => CanReorder ? null : $"Choose Custom sorting to rearrange {(IsOpen ? "titles" : "collections")}";
 
     /// <summary>
@@ -337,7 +327,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         : [];
 
     /// <summary>
-    /// Adds the dropped titles to the collection, or takes them out of the open one or of one that holds them all; a new
+    /// Adds the dropped titles to the collection, or takes them out of the open one or of one that holds them all. A new
     /// one asks for its name first.
     /// </summary>
     public Task DropOnAsync(DropTarget target, IReadOnlyList<PosterItemViewModel> items)
@@ -424,24 +414,14 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         else _openTitle(card.TitleId);
     }
 
-    // The card is ticked at once; the library's change event reloads the page with what was stored.
+    // The card is ticked at once. The library's change event reloads the page with what was stored.
     private void Toggle(PosterCardViewModel card)
     {
         if (_openId is not { } id) return;
 
         var member = !card.IsSelected;
         card.IsSelected = member;
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                CardMenu.SetMembership(_library, id, [card], member);
-            }
-            catch (Exception e)
-            {
-                _hub.Log(ActivityLevel.Error, $"Couldn't change the collection: {e.Message}");
-            }
-        });
+        _ = BackgroundWrite.RunAsync(_hub, "change the collection", () => CardMenu.SetMembership(_library, id, [card], member));
     }
 
     private IReadOnlyList<MenuEntry> MenuOf(PosterCardViewModel card)

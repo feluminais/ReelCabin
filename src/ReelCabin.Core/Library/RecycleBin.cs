@@ -52,7 +52,7 @@ public static partial class RecycleBin
             if (operation.fAnyOperationsAborted != 0 || code == DeCancelled) return RecycleResult.Declined;
             return code == 0
                 ? RecycleResult.Recycled
-                : new RecycleResult(RecycleOutcome.Failed, $"Windows could not move the file to the Recycle Bin (error 0x{code:X}).");
+                : new RecycleResult(RecycleOutcome.Failed, $"Windows couldn't move the file to the Recycle Bin (error 0x{code:X}).");
         }
         finally
         {

@@ -954,7 +954,7 @@ public class TitleViewModelTests
 
         page.FixMatchCommand.Execute(null);
 
-        Assert.NotNull(page.Picker); // background work is paused at its share; a search by hand still has requests
+        Assert.NotNull(page.Picker); // background work is paused at its share. A search by hand still has requests
         Assert.Null(page.Notice);
     }
 
@@ -1473,7 +1473,7 @@ public class TitleViewModelTests
     {
         _t.AskFinished = _ => Task.FromResult<bool?>(true);
 
-        // File 12 never started (missing, or no player); file 10's player closes meanwhile.
+        // File 12 never started (missing, or no player). File 10's player closes meanwhile.
         await _t.Launcher.PlayAsync(10);
         await _t.Launcher.PlayAsync(12);
         await Task.Run(() => _t.Playback.RaiseAskFinished(10, "Klaus"));

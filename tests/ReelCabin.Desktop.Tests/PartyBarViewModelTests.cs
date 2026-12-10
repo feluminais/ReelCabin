@@ -300,7 +300,7 @@ public class PartyBarViewModelTests
 
         Assert.True(view.Bounds.Height > 0);
         var buttons = view.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => b.Content).ToList();
-        Assert.Equal(["Watch Together"], buttons);
+        Assert.Equal(["Watch together"], buttons);
         window.Close();
     }
 

@@ -24,7 +24,7 @@ class Program
     /// <summary>This process's claim on the data directory, set for the whole run of the app and null under a designer or a test.</summary>
     internal static SingleInstance? Instance { get; private set; }
 
-    // Avalonia configuration, don't remove; also used by visual designer.
+    // Avalonia configuration, don't remove. Also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()

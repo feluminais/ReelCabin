@@ -28,7 +28,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ReelCabin.Desktop;
 
 /// <summary>Where the app keeps its data. <see cref="Default"/> follows <see cref="AppPaths"/> (and so REELCABIN_DATA_DIR).</summary>
-/// <param name="ErrorLog">Where unhandled exceptions go; next to the settings file when not given.</param>
+/// <param name="ErrorLog">Where unhandled exceptions go. Next to the settings file when not given.</param>
 public sealed record DataPaths(string Database, string Settings, string Images, string? ErrorLog = null)
 {
     public static DataPaths Default => new(AppPaths.DatabasePath, AppPaths.SettingsPath, AppPaths.ImagesDir, AppPaths.ErrorLogPath);
@@ -60,14 +60,14 @@ public sealed record DataPaths(string Database, string Settings, string Images, 
 }
 
 /// <summary>What the shell gets from the mode it runs in.</summary>
-/// <param name="IdentifyPending">Starts identifying what is pending; the task ends with the queue.</param>
+/// <param name="IdentifyPending">Starts identifying what is pending. The task ends with the queue.</param>
 /// <param name="RescanAll">The palette's "Rescan library", or null when this PC has nothing to scan.</param>
 /// <param name="Folders">The Folders page, or null when the folders are on someone else's PC.</param>
 /// <param name="Sharing">The Sharing page, which only the owner's PC has.</param>
 internal sealed record ShellParts(Func<Task> IdentifyPending, Func<Task>? RescanAll, FoldersViewModel? Folders, SharingViewModel? Sharing);
 
 /// <summary>
-/// Builds the service graph. Every Core service is a singleton; building and resolving starts nothing (no scan, no
+/// Builds the service graph. Every Core service is a singleton. Building and resolving starts nothing (no scan, no
 /// network): <see cref="AppHost.Start"/> does that. Dispose the provider with <c>DisposeAsync</c>, because
 /// <see cref="PlaybackService"/> is only async-disposable.
 /// </summary>
@@ -715,7 +715,7 @@ public static class Composition
         })
         {
             Timeout = HttpTimeout,
-            // A reply read whole into memory (TMDB, OMDb) stops here; the default is 2 GB. Downloads are streamed.
+            // A reply read whole into memory (TMDB, OMDb) stops here. The default is 2 GB. Downloads are streamed.
             MaxResponseContentBufferSize = 32 * 1024 * 1024,
         };
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ReelCabin", "1.0"));
