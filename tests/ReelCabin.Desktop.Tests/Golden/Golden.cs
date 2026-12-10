@@ -103,7 +103,7 @@ internal static class Golden
 
     // Layout twice (a second pass can follow what the first one bound), then until every poster on screen has its
     // picture or has given up on one. A decode left running would land in some frames and not in others.
-    private static async Task Settle(TopLevel window)
+    internal static async Task Settle(TopLevel window)
     {
         Ui.Flush();
         window.UpdateLayout();
