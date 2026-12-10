@@ -101,7 +101,7 @@ public sealed record AppSettings
     /// <summary>The password of the web interface of the viewer's own VLC. VLC asks for one, and without it VLC is not followed.</summary>
     public string? VlcWebPassword { get; init; }
 
-    /// <summary>Full path to ffprobe.exe. Null looks "ffprobe" up on PATH.</summary>
+    /// <summary>Full path to ffprobe.exe. Null uses the ffprobe that ships with the app, else looks "ffprobe" up on PATH.</summary>
     public string? FfprobePath { get; init; }
 
     public string ThemeId { get; init; } = "default";
