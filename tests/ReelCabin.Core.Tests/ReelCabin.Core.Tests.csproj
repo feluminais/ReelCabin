@@ -19,6 +19,9 @@
     <PackageReference Include="xunit.v3" Version="3.2.2" />
     <!-- 18.0.6 is the newest that loads under xunit.v3 3.2.2 (MTP v1); 18.1+ throws TypeLoadException. -->
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.0.6" />
+    <!-- 3.3.4 is the newest built on xunit.v3 3.x (xunit.v3.extensibility.core >= 3.0.1).
+         3.4.0 and later need xunit.v3 4.x. -->
+    <PackageReference Include="FsCheck.Xunit.v3" Version="3.3.4" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ReelCabin.Core\ReelCabin.Core.csproj" />
