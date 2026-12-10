@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
-/** The downloads table as a list, ordered as the Room query orders it. */
+/** The downloads table as a list, ordered as the Room query orders it. DownloadDbContract holds it to Room's behaviour. */
 internal open class FakeDownloadDb(vararg rows: Download) : DownloadDb {
     private val rows = MutableStateFlow(rows.toList())
 
@@ -18,12 +18,16 @@ internal open class FakeDownloadDb(vararg rows: Download) : DownloadDb {
 
     override suspend fun list(): List<Download> = now
 
+    // Room's IGNORE keeps the first of two rows for one file in the same call.
     override suspend fun insert(downloads: List<Download>) {
-        rows.update { current -> current + downloads.filter { added -> current.none { it.fileId == added.fileId } } }
+        rows.update { current ->
+            current + downloads.distinctBy(Download::fileId).filter { added -> current.none { it.fileId == added.fileId } }
+        }
     }
 
+    // Room writes the rows one after another, so of two for one file the last stays.
     override suspend fun update(downloads: List<Download>) {
-        rows.update { current -> current.map { row -> downloads.firstOrNull { it.fileId == row.fileId } ?: row } }
+        rows.update { current -> current.map { row -> downloads.lastOrNull { it.fileId == row.fileId } ?: row } }
     }
 
     override suspend fun delete(fileId: Int) {
