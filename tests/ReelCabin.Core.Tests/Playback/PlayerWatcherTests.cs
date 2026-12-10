@@ -156,6 +156,8 @@ public sealed class PlayerWatcherTests : IDisposable
         await Wait.UntilAsync(() => _offered.Count >= 3, Waiting.Timeout);
         await watcher.DisposeAsync();
         var seen = _offered.Count;
+        // DisposeAsync waits for the looking loop, so this pause cannot fail a watcher that stops.
+        // It catches one left running.
         await Task.Delay(100, Ct);
 
         Assert.Equal(seen, _offered.Count);

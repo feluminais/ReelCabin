@@ -243,6 +243,7 @@ public class MpvSessionTests
         await _pipe.WaitUntilReading();
 
         await session.DisposeAsync();
+        // DisposeAsync does not wait for the pipe reader, so only a pause can show that no event follows.
         await Task.Delay(50, Ct);
 
         Assert.Empty(_events.All);
@@ -517,6 +518,7 @@ public class MpvSessionTests
 
         var failed = await _events.WaitFor<PlaybackEvent.Failed>();
         Assert.Equal("mpv closed right after starting", failed.Message);
+        // Nothing waits for the connect loop to end, so only a pause can show that no attempt follows.
         await Task.Delay(100, Ct);
         var attempts = _connectNames.Count;
         await Task.Delay(100, Ct);
@@ -566,6 +568,7 @@ public class MpvSessionTests
 
         await _pipe.FeedAsync("""{"event":"property-change","id":3,"name":"pause","data":true}""");
         _process.Exit(2);
+        // An event after the final one would come from the exit watcher, which nothing can wait on.
         await Task.Delay(50, Ct);
 
         Assert.Equal([new PlaybackEvent.Failed("mpv couldn't open the file")], _events.All);
@@ -577,6 +580,7 @@ public class MpvSessionTests
         await using var session = await StartConnectedAsync();
 
         _pipe.EndOfStream();
+        // Nothing shows when the reader has taken the end of the pipe, so only a pause can show that it raised nothing.
         await Task.Delay(50, Ct);
         Assert.Empty(_events.All);
 
@@ -670,6 +674,7 @@ public class MpvSessionTests
 
         await session.DisposeAsync();
         var attempts = _connectNames.Count;
+        // DisposeAsync does not wait for the connect loop, so only a pause can show that no attempt follows.
         await Task.Delay(100, Ct);
 
         Assert.Equal(attempts, _connectNames.Count);

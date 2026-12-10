@@ -135,6 +135,12 @@ public sealed class PartySession : IAsyncDisposable
     /// <summary>Leaves the room. The player plays on.</summary>
     public Task LeaveAsync() => UnderGateAsync(LeaveCoreAsync);
 
+    /// <summary>
+    /// Finishes when the work holding the gate now (a fetch, a leave, a call) has. <see cref="Changed"/> can come
+    /// before that work ends, and a tick that comes meanwhile is skipped.
+    /// </summary>
+    internal Task WhenIdleAsync() => UnderGateAsync(() => Task.CompletedTask);
+
     /// <summary>Stops following without telling the room, which lets the member go after <see cref="PartyRules.SilentAfter"/>.</summary>
     public async ValueTask DisposeAsync()
     {

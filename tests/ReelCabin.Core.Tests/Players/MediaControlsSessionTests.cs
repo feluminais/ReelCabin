@@ -164,7 +164,7 @@ public class MediaControlsSessionTests
         await LooksAsync();
         Assert.Single(_events.OfType<PlaybackEvent.Position>());
 
-        _clock.Advance(TimeSpan.FromSeconds(1));
+        await _controls.BetweenLooksAsync(() => _clock.Advance(TimeSpan.FromSeconds(1)));
         await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Position>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(TimeSpan.FromSeconds(11), _events.OfType<PlaybackEvent.Position>()[1].At);
@@ -215,8 +215,11 @@ public class MediaControlsSessionTests
         await _events.WaitFor<PlaybackEvent.Ended>();
         Assert.Empty(_events.OfType<PlaybackEvent.FileChanged>());
 
-        _clock.Advance(TimeSpan.FromSeconds(1));
-        _controls.Set("test", playing: true, atS: 10);
+        await _controls.BetweenLooksAsync(() =>
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            _controls.Set("test", playing: true, atS: 10);
+        });
         await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Position>().Count == 2, Waiting.Timeout);
         _controls.Clear();
 
@@ -495,6 +498,8 @@ internal sealed class FakeMediaControls(string appId) : IMediaControls
     private MediaControlsState? _state;
     private long _update;
     private int _reads;
+    private TaskCompletionSource? _hold;
+    private TaskCompletionSource? _parked;
 
     /// <summary>Whether a seek shows in what the app publishes.</summary>
     public bool PublishesSeeks { get; set; } = true;
@@ -522,10 +527,40 @@ internal sealed class FakeMediaControls(string appId) : IMediaControls
         lock (_gate) _state = null;
     }
 
-    public Task<MediaControlsState?> ReadAsync(string appId1, CancellationToken ct)
+    /// <summary>
+    /// Holds the session's next read, runs <paramref name="act"/> once that read is waiting, then lets it go on.
+    /// A clock moved this way never lands in the middle of a look.
+    /// </summary>
+    public async Task BetweenLooksAsync(Action act)
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var parked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_gate) (_hold, _parked) = (release, parked);
+        try
+        {
+            await parked.Task.WaitAsync(Waiting.Timeout, TestContext.Current.CancellationToken);
+            act();
+        }
+        finally
+        {
+            lock (_gate) (_hold, _parked) = (null, null);
+            release.TrySetResult();
+        }
+    }
+
+    public async Task<MediaControlsState?> ReadAsync(string appId1, CancellationToken ct)
     {
         Interlocked.Increment(ref _reads);
-        lock (_gate) return Task.FromResult(appId1 == appId ? _state : null);
+        TaskCompletionSource? hold;
+        lock (_gate)
+        {
+            hold = _hold;
+            _hold = null;
+            _parked?.TrySetResult();
+        }
+
+        if (hold is not null) await hold.Task.WaitAsync(ct);
+        lock (_gate) return appId1 == appId ? _state : null;
     }
 
     public Task<bool> PlayAsync(string appId1, CancellationToken ct) =>
