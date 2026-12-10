@@ -10,6 +10,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\Wait.cs" Link="Shared\Wait.cs" />
+    <Compile Include="..\Shared\FastRefusal.cs" Link="Shared\FastRefusal.cs" />
+    <Compile Include="..\Shared\ClosedPort.cs" Link="Shared\ClosedPort.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.4" />

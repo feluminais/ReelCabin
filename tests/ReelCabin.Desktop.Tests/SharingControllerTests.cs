@@ -63,10 +63,14 @@ public sealed class SharingControllerTests
     public async Task PublicNetworkCheck_ThatHangs_DoesNotHoldSharingAtStarting()
     {
         using var stuck = new ManualResetEventSlim();
-        await using var world = new SharingWorld { NetworkHangs = stuck, OnPublicNetwork = true };
+        var clock = new ManualClock();
+        await using var world = new SharingWorld { NetworkHangs = stuck, OnPublicNetwork = true, Clock = clock };
         world.OpenDatabase();
 
-        await world.Sharing.SetOnAsync(true).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        var starting = world.Sharing.SetOnAsync(true);
+        await Wait.UntilAsync(() => clock.PendingTimers == 1, because: "the start waits on the network check");
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await starting.WaitAsync(TimeSpan.FromSeconds(30), Ct);
         stuck.Set();
 
         Assert.Equal(SharingStatus.On, world.Sharing.Status);
@@ -497,17 +501,6 @@ public sealed class SharingControllerTests
         other.OpenDatabase();
         await other.Sharing.SetOnAsync(true);
         world.SetSharing(s => s with { PublicAddress = $"127.0.0.1:{other.Port}" });
-        await world.Sharing.SetOnAsync(true);
-
-        Assert.Equal(CheckResult.NotConclusive, await world.Sharing.CheckConnectionAsync(Ct));
-    }
-
-    [Fact]
-    public async Task Check_NothingListensThere_IsNotConclusive()
-    {
-        await using var world = new SharingWorld();
-        world.OpenDatabase();
-        world.SetSharing(s => s with { PublicAddress = $"127.0.0.1:{SharingWorld.FreePort()}" });
         await world.Sharing.SetOnAsync(true);
 
         Assert.Equal(CheckResult.NotConclusive, await world.Sharing.CheckConnectionAsync(Ct));
@@ -1269,6 +1262,22 @@ public sealed class SharingControllerTests
         {
             Trace.Listeners.Remove(this);
             base.Dispose(disposing);
+        }
+    }
+
+    // The check makes its own HTTP handler, whose connect Windows takes about 2 s to give up on where nothing listens.
+    [Collection(RealTime.Name)]
+    public sealed class RealConnect
+    {
+        [Fact]
+        public async Task Check_NothingListensThere_IsNotConclusive()
+        {
+            await using var world = new SharingWorld();
+            world.OpenDatabase();
+            world.SetSharing(s => s with { PublicAddress = $"127.0.0.1:{SharingWorld.FreePort()}" });
+            await world.Sharing.SetOnAsync(true);
+
+            Assert.Equal(CheckResult.NotConclusive, await world.Sharing.CheckConnectionAsync(Ct));
         }
     }
 }
