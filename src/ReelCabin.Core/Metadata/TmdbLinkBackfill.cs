@@ -65,7 +65,7 @@ public sealed class TmdbLinkBackfill(
             catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
             {
                 // This one title. The others can still be looked up.
-                hub.Log(ActivityLevel.Warning, "A title could not be looked up on TMDB.", e.Message);
+                hub.Log(ActivityLevel.Warning, "Couldn't look up a title on TMDB.", e.Message);
             }
             catch (MetadataUnavailableException)
             {

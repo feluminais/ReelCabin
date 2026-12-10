@@ -308,7 +308,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
             var pipe = await ConnectAsync(pipeName, stop).ConfigureAwait(false);
             if (pipe is null)
             {
-                _pump.Raise(new PlaybackEvent.Failed("Could not connect to mpv"));
+                _pump.Raise(new PlaybackEvent.Failed("Couldn't connect to mpv"));
                 return;
             }
 
@@ -463,7 +463,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
                 _redirected = true;
                 break;
             case MpvMessage.EndFile { Reason: "error" }:
-                _pump.Raise(new PlaybackEvent.Failed($"{_player.Name} could not open the file"));
+                _pump.Raise(new PlaybackEvent.Failed($"{_player.Name} couldn't open the file"));
                 break;
         }
     }

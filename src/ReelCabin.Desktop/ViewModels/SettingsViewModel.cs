@@ -889,7 +889,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnScrollLongTextChanged(bool value) =>
         SaveChoice(s => s with { ScrollLongText = value }, v => ScrollLongText = v, value, !value);
 
-    public string ShowSeriesEpisodeCountsLabel => "Show episode counts on series tiles";
+    public string ShowSeriesEpisodeCountsLabel => "Show episode counts on tiles";
 
     [ObservableProperty]
     public partial bool ShowSeriesEpisodeCounts { get; set; }

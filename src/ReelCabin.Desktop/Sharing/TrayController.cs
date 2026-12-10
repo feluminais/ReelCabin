@@ -76,7 +76,7 @@ public sealed class PartyTrayReason : ITrayReason
 
     public event Action? Changed;
     public bool Applies => _party.IsVisible;
-    public string Status => "Watch Together";
+    public string Status => "Watch together";
     public string? QuitQuestion => null;
     public bool ShowsWhenOver => false;
 }
@@ -128,8 +128,8 @@ public sealed class TrayController
 
     /// <param name="window">The main window.</param>
     /// <param name="reasons">What keeps the tray icon up and can ask before quitting.</param>
-    /// <param name="confirmQuit">Asks a reason's question when quitting from the tray; true to go ahead.</param>
-    /// <param name="openParty">Brings up the Watch Together window from the tray menu, when available.</param>
+    /// <param name="confirmQuit">Asks a reason's question when quitting from the tray. True to go ahead.</param>
+    /// <param name="openParty">Brings up the Watch together window from the tray menu, when available.</param>
     /// <param name="askOnClose">Asks when closing the window, offering Quit, Hide to tray, or Cancel.</param>
     public TrayController(
         Window window,
@@ -148,7 +148,7 @@ public sealed class TrayController
         var menu = new NativeMenu { open };
         if (openParty is not null)
         {
-            var party = new NativeMenuItem("Watch Together");
+            var party = new NativeMenuItem("Watch together");
             party.Click += (_, _) => openParty();
             menu.Add(party);
         }

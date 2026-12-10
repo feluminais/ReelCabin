@@ -403,7 +403,7 @@ public class MpvSessionTests
 
         await _pipe.FeedAsync("""{"event":"end-file","reason":"error","playlist_entry_id":1,"file_error":"loading failed"}""");
 
-        Assert.Equal([new PlaybackEvent.Failed("mpv.net could not open the file")], _events.All);
+        Assert.Equal([new PlaybackEvent.Failed("mpv.net couldn't open the file")], _events.All);
     }
 
     [Fact]
@@ -413,7 +413,7 @@ public class MpvSessionTests
 
         await _pipe.FeedAsync("""{"event":"end-file","reason":"error","playlist_entry_id":1,"file_error":"loading failed"}""");
 
-        Assert.Equal([new PlaybackEvent.Failed("mpv could not open the file")], _events.All);
+        Assert.Equal([new PlaybackEvent.Failed("mpv couldn't open the file")], _events.All);
     }
 
     [Fact]
@@ -503,7 +503,7 @@ public class MpvSessionTests
         await session.StartAsync(@"C:\Videos\test.mp4", null, Ct);
 
         var failed = await _events.WaitFor<PlaybackEvent.Failed>();
-        Assert.Equal("Could not connect to mpv", failed.Message);
+        Assert.Equal("Couldn't connect to mpv", failed.Message);
     }
 
     [Fact]
@@ -568,7 +568,7 @@ public class MpvSessionTests
         _process.Exit(2);
         await Task.Delay(50, Ct);
 
-        Assert.Equal([new PlaybackEvent.Failed("mpv could not open the file")], _events.All);
+        Assert.Equal([new PlaybackEvent.Failed("mpv couldn't open the file")], _events.All);
     }
 
     [Fact]

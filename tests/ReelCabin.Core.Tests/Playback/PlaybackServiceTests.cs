@@ -253,13 +253,13 @@ public sealed class PlaybackServiceTests : IDisposable
 
         Session.Raise(new PlaybackEvent.Loaded(TimeSpan.FromSeconds(Hour)));
         Session.Raise(new PlaybackEvent.Position(TimeSpan.Zero));
-        Session.Raise(new PlaybackEvent.Failed("MPC-HC could not open the file"));
+        Session.Raise(new PlaybackEvent.Failed("MPC-HC couldn't open the file"));
         Session.Raise(new PlaybackEvent.Position(TimeSpan.FromMinutes(30))); // nothing follows Failed, but be safe
 
         AssertProgress(id, 500, Hour);
         var entry = Assert.Single(_hub.Recent);
         Assert.Equal(ActivityLevel.Warning, entry.Level);
-        Assert.Equal("MPC-HC could not open the file", entry.Message);
+        Assert.Equal("MPC-HC couldn't open the file", entry.Message);
         Assert.Null(_hub.Current.PlayerName);
     }
 

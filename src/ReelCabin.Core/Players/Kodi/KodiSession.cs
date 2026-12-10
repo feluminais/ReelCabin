@@ -378,7 +378,7 @@ public sealed class KodiSession : IPlayerSession, IAttachableSession, IControlla
                 {
                     if (_time.GetElapsedTime(_startStamp) >= ConnectTimeout)
                     {
-                        _pump.Raise(new PlaybackEvent.Failed($"Could not connect to {Name}"));
+                        _pump.Raise(new PlaybackEvent.Failed($"Couldn't connect to {Name}"));
                         return;
                     }
 
@@ -394,7 +394,7 @@ public sealed class KodiSession : IPlayerSession, IAttachableSession, IControlla
 
             if (file is not null && !await OpenAsync(link, file, startAt, stop).ConfigureAwait(false))
             {
-                _pump.Raise(new PlaybackEvent.Failed($"{Name} could not open the file"));
+                _pump.Raise(new PlaybackEvent.Failed($"{Name} couldn't open the file"));
                 return;
             }
 

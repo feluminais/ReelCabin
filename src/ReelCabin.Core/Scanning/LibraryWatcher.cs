@@ -184,7 +184,7 @@ public sealed class LibraryWatcher : IDisposable
                 // The buffer overflowed or the folder vanished: individual events are lost, so rescan it all.
                 created.Broken = true;
                 _hub.Log(ActivityLevel.Warning,
-                    $"Lost track of changes in {Path.GetFileName(folder.Path)}; rescanning it.",
+                    $"Lost track of changes in {Path.GetFileName(folder.Path)}. Rescanning it.",
                     e.GetException().Message);
                 Schedule(created);
             };

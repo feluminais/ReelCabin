@@ -213,10 +213,10 @@ public class CardMenuTests
         _world.Library.Continue.Add(FakeLibrary.Resume(3, "Klaus"));
         var home = await _world.Home();
 
-        Assert.Contains("Remove from recently added", home.RecentlyAdded[0].MenuEntries().Headers());
-        Assert.DoesNotContain("Remove from recently added", home.ContinueWatching[0].MenuEntries().Headers());
+        Assert.Contains("Remove from Recently added", home.RecentlyAdded[0].MenuEntries().Headers());
+        Assert.DoesNotContain("Remove from Recently added", home.ContinueWatching[0].MenuEntries().Headers());
 
-        await home.RecentlyAdded[0].MenuEntries().Choose("Remove from recently added");
+        await home.RecentlyAdded[0].MenuEntries().Choose("Remove from Recently added");
 
         Assert.Contains("dismiss:2", _world.Library.Edits);
         Assert.Empty(home.RecentlyAdded);

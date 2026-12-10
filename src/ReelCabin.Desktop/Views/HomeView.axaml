@@ -40,7 +40,7 @@
         <Style Selector="Path.filterGlyph[Tag=Movies]">
             <Setter Property="Data" Value="{StaticResource IconMovies}" />
         </Style>
-        <Style Selector="Path.filterGlyph[Tag=Series]">
+        <Style Selector="Path.filterGlyph[Tag=Shows]">
             <Setter Property="Data" Value="{StaticResource IconSeries}" />
         </Style>
         <Style Selector="ListBox.shelfTypes ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">

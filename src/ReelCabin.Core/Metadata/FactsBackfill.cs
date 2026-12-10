@@ -47,7 +47,7 @@ public sealed class FactsBackfill(MetadataCache cache, TitleStore titles, Activi
             {
                 // This one title, for instance because TMDB removed it. The others can still be fetched.
                 _failed.Add((tmdbId, kind));
-                hub.Log(ActivityLevel.Warning, "A title's genres and cast could not be fetched.", e.Message);
+                hub.Log(ActivityLevel.Warning, "Couldn't fetch a title's genres and cast.", e.Message);
             }
             catch (MetadataUnavailableException)
             {
