@@ -53,13 +53,19 @@ public sealed partial class FfprobeFileProbe(Func<string?> ffprobePath, Activity
         try
         {
             using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("packets", out var packets) || packets.ValueKind != JsonValueKind.Array) return null;
-
-            foreach (var packet in packets.EnumerateArray())
+            if (!doc.RootElement.TryGetProperty("packets", out var packets)
+                || packets.ValueKind != JsonValueKind.Array
+                || packets.GetArrayLength() == 0)
             {
-                if (GetString(packet, "data") is not { } data || ParseHexDump(data) is not { } bytes) return null;
-                return ParseLong(packet, "size") == bytes.Length ? bytes : null;
+                return null;
             }
+
+            var packet = packets[0];
+            return GetString(packet, "data") is { } data
+                   && ParseHexDump(data) is { } bytes
+                   && ParseLong(packet, "size") == bytes.Length
+                ? bytes
+                : null;
         }
         catch (JsonException)
         {

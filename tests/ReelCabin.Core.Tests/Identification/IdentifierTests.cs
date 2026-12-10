@@ -22,7 +22,7 @@ public class IdentifierTests : IDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private Task<IdentificationResult> Identify(ParsedMedia parsed, string? path = null, double? durationS = null) =>
-        new Identifier(_tmdb).IdentifyAsync(parsed, path ?? Path.Combine(_dir, "file.mkv"), durationS, Ct);
+        new Identifier(_tmdb).IdentifyAsync(parsed, path ?? Path.Combine(_dir, "file.mkv"), durationS, null, Ct);
 
     private static ParsedMedia Episode(string title, int? year = null, int season = 1, params int[] episodes) =>
         new(MediaKind.Episode, title, year, season, episodes.Length == 0 ? [1] : episodes, [], title, null, null);
@@ -912,6 +912,6 @@ public class IdentifierTests : IDisposable
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => new Identifier(_tmdb).IdentifyAsync(Movie("Heat", 1995), Path.Combine(_dir, "a.mkv"), null, cts.Token));
+            () => new Identifier(_tmdb).IdentifyAsync(Movie("Heat", 1995), Path.Combine(_dir, "a.mkv"), null, null, cts.Token));
     }
 }

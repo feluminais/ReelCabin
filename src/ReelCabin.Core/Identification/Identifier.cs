@@ -37,10 +37,6 @@ public sealed class Identifier(IMetadataProvider provider)
     }
 
     /// <param name="durationS">Probed length of the file, when known.</param>
-    public Task<IdentificationResult> IdentifyAsync(ParsedMedia parsed, string fullPath, double? durationS, CancellationToken ct) =>
-        IdentifyAsync(parsed, fullPath, durationS, null, ct);
-
-    /// <param name="durationS">Probed length of the file, when known.</param>
     /// <param name="tags">What the file's own tags say, when read. Their ids are certain like an nfo's. Their title is
     /// searched only when the file's name found no match, and is kept only when it finds one.</param>
     public async Task<IdentificationResult> IdentifyAsync(
