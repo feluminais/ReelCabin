@@ -76,13 +76,29 @@ public sealed class ApiClient(
     private static readonly TimeSpan SilenceLimit = TimeSpan.FromSeconds(45);
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private readonly HttpClient _http = NewHttp(Convert.FromHexString(endpoint.Fingerprint));
+    private readonly HttpClient _http = NewHttp(Convert.FromHexString(endpoint.Fingerprint), connect: null);
+    private readonly Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>>? _connect;
 
     // A malformed address can only come from a bad invite, and the others may still work.
     private readonly List<string> _roots = [.. endpoint.Addresses.Select(RootOf).OfType<string>()];
 
     private string? _working;
     private int _listening;
+
+    /// <summary>
+    /// Opens each connection in place of the handler's own connect, or null for the handler's. Tests set it so a
+    /// connect that is refused fails at once: Windows sends a refused SYN twice more, about 2 s.
+    /// </summary>
+    internal Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>>? Connect
+    {
+        get => _connect;
+        init
+        {
+            _connect = value;
+            _http.Dispose();
+            _http = NewHttp(Convert.FromHexString(endpoint.Fingerprint), value);
+        }
+    }
 
     /// <summary>Blocks the caller. Safe on the UI thread, where a wait on an async call could deadlock.</summary>
     /// <exception cref="ApiException">The server refused.</exception>
@@ -228,7 +244,8 @@ public sealed class ApiClient(
     private static string? RootOf(string address) =>
         Uri.TryCreate($"https://{address}", UriKind.Absolute, out _) ? $"https://{address}/api/v1/" : null;
 
-    private static HttpClient NewHttp(byte[] pin)
+    private static HttpClient NewHttp(
+        byte[] pin, Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>>? connect)
     {
         var handler = new SocketsHttpHandler
         {
@@ -246,6 +263,7 @@ public sealed class ApiClient(
                         : throw new IdentityChangedException(),
             },
         };
+        if (connect is not null) handler.ConnectCallback = connect;
 
         // ExchangeAsync times the request instead, because one limit has to cover every address.
         return new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
