@@ -24,7 +24,8 @@ the first.
 | Switch | Does |
 | --- | --- |
 | `-Suite core`, `-Suite desktop,server` | Only those suites: `core`, `desktop`, `server`, `android` or `all` (the default). |
-| `-Filter MediaFileRulesTests` | Only that test class or method (`Class.Method` or a fully qualified name). |
+| `-Filter MediaFileRulesTests` | Only that test class or method (`Class.Method` or a fully qualified name). On Android it skips detekt and lint and compares the screenshots of the tests it runs. |
+| `-Record` | Android: writes the screenshot baselines again instead of comparing against them, for all screenshot tests or those `-Filter` names. |
 | `-Coverage` | Also collects .NET code coverage into `TestResults/`. |
 | `-Trx` | Also writes a TRX report with each .NET test's duration into `TestResults/`, one file a test project. |
 | `-Full` | Lifts the thread limits when the PC is free. |
@@ -99,18 +100,25 @@ source looks for `ffprobe` on `PATH`.
 
 ## Android app
 
-The Android app is in `android/` and builds with JDK 17 or newer (CI uses Temurin 21) and Android SDK 36:
+The Android app is in `android/` and builds with JDK 21 and Android SDK 36. The unit tests draw the screens on the JVM
+with Robolectric at API 36, which needs Java 21:
 
 ```powershell
 scripts/Test.ps1 -Suite android
 ```
 
 It builds the debug APK and runs `qualityCheck`: detekt, Android lint and the unit tests, which also decode the JSON
-samples the C# tests write to `tests/fixtures/`. `scripts/release-android.ps1` builds the signed release APKs, commits
-the new version and tags it `android-v<version>`, locally. It reads `RELEASE_KEYSTORE_PATH`, `RELEASE_STORE_PASSWORD`,
-`RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` from `android/local.properties` or the environment, and stops without
-them. The passwords can stay out of both: `scripts/release-android.ps1 -SavePassword` saves the keystore password in
-Windows Credential Manager once, and later runs take it from there.
+samples the C# tests write to `tests/fixtures/`. The screen tests tap through each screen with its real view model.
+Each `@Preview` is also a screenshot test, and `qualityCheck` compares it with its baseline PNG in
+`android/app/src/test/screenshots/`. When a screen changes on purpose, `scripts/Test.ps1 -Suite android -Record` writes
+the baselines again. Look over the changed PNGs before committing them. A failed comparison leaves the new image and a
+`_compare.png` beside it in `android/app/build/outputs/roborazzi/`.
+
+`scripts/release-android.ps1` builds the signed release APKs, commits the new version and tags it
+`android-v<version>`, locally. It reads `RELEASE_KEYSTORE_PATH`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
+`RELEASE_KEY_PASSWORD` from `android/local.properties` or the environment, and stops without them. The passwords can
+stay out of both: `scripts/release-android.ps1 -SavePassword` saves the keystore password in Windows Credential
+Manager once, and later runs take it from there.
 `./gradlew :app:assembleR8check` builds the same shrunk APKs signed with the debug key, as "ReelCabin R8" under its own
 application id, to check R8's output without the release key.
 
