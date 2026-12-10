@@ -266,6 +266,19 @@ public sealed class SharingViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task ClosingTheWindow_ShowsTheSavedAnswer_AndCanAskAgain()
+    {
+        await using var world = new SharingWorld();
+        world.Settings.Update(s => s with { Sharing = s.Sharing with { CloseWindow = CloseWhileSharing.HideToTray } });
+        var page = await OpenLoaded(world);
+        Assert.Equal(CloseWhileSharing.HideToTray, page.SelectedClose.Value);
+
+        page.SelectedClose = SharingViewModel.CloseOptions[0];
+
+        await Ui.WaitUntil(() => world.Settings.Load().Sharing.CloseWindow == CloseWhileSharing.Ask);
+    }
+
+    [AvaloniaFact]
     public async Task Firewall_LettingPublicIn_OffersPrivateOnly_WhichFixesIt()
     {
         await using var world = new SharingWorld();

@@ -247,6 +247,17 @@
                                              IsVisible="{Binding HasCheckResult}" />
 
                         <CheckBox Content="Start with Windows" IsChecked="{Binding StartsWithWindows}" />
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <TextBlock Text="Closing the window" VerticalAlignment="Center" />
+                            <ComboBox x:Name="CloseBox" Width="160" ItemsSource="{x:Static vm:SharingViewModel.CloseOptions}"
+                                      SelectedItem="{Binding SelectedClose}" AutomationProperties.Name="Closing the window">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CloseOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
                         <CheckBox x:Name="PublicNetworksBox" Content="Allow connections on Public networks"
                                   IsChecked="{Binding AllowPublicNetworks}" />
                         <Button x:Name="FirewallSettingsLink" Classes="textLink" Command="{Binding OpenFirewallSettingsCommand}">
