@@ -7,6 +7,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="ReelCabin.Tests" />
+    <!-- Core's internals are visible here, and Core's internal Players.MainWindow clashes with the window's name. -->
+    <Using Include="ReelCabin.Desktop.Views.MainWindow" Alias="MainWindow" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\Wait.cs" Link="Shared\Wait.cs" />

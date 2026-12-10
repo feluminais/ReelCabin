@@ -66,7 +66,13 @@ public sealed class RemoteCompositionTests
         private bool _stopped;
         private int _restarts;
 
-        private Viewer(SharingWorld world, StoredConnection connection, string token, Player player, bool restartWorks)
+        private Viewer(
+            SharingWorld world,
+            StoredConnection connection,
+            string token,
+            Player player,
+            bool restartWorks,
+            bool appLink)
         {
             World = world;
             Connection = connection;
@@ -90,7 +96,15 @@ public sealed class RemoteCompositionTests
                     Paths.Outbox(connection.Endpoint.Fingerprint, connection.AccountName),
                     new ManualClock()));
 
-                // The monitor keeps real time against a real server. Only the host's grace waits for the test.
+                // A server that is off refuses at once, and the monitor tries again only when the test moves its clock.
+                if (!appLink)
+                {
+                    services.AddSingleton(new LinkParts(RefusingAtOnce, MonitorClock));
+                }
+
+                // What a search finds of a server listening on loopback only: nothing, but at once.
+                services.AddSingleton<IServerFinder>(new NoServerFound());
+
                 services.AddSingleton(sp => new RemoteHost(
                     sp.GetRequiredService<ActivityHub>(),
                     sp.GetRequiredService<ConnectionMonitor>(),
@@ -124,6 +138,9 @@ public sealed class RemoteCompositionTests
 
         public ManualClock Grace { get; } = new();
 
+        /// <summary>The clock of the monitor's waits between tries. Its only timer is the wait in progress.</summary>
+        public ManualClock MonitorClock { get; } = new();
+
         public int Restarts => Volatile.Read(ref _restarts);
 
         public DataPaths Paths => new(Path.Combine(_dir, "library.db"), Path.Combine(_dir, "settings.json"), Path.Combine(_dir, "images"));
@@ -138,7 +155,12 @@ public sealed class RemoteCompositionTests
 
         public ActivityHub Hub => Services.GetRequiredService<ActivityHub>();
 
-        public static async Task<Viewer> JoinAsync(SharingWorld world, bool signIn = true, bool restartWorks = true)
+        /// <param name="appLink">
+        /// Keeps the app's own client and monitor clock, for a test that never loses the server: there a refusal takes
+        /// 2 s and the monitor waits on the real clock.
+        /// </param>
+        public static async Task<Viewer> JoinAsync(
+            SharingWorld world, bool signIn = true, bool restartWorks = true, bool appLink = false)
         {
             world.OpenDatabase();
             world.SetSharing(s => s with { HomeAddress = "127.0.0.1" });
@@ -148,7 +170,8 @@ public sealed class RemoteCompositionTests
             var token = world.Services.GetRequiredService<DeviceStore>().Issue(account.Id, "Laptop", "198.51.100.1").Token;
             var stored = signIn ? RemoteSession.Protect(token) : "this was never protected";
             var endpoint = new ServerEndpoint(invite.ServerName, invite.Addresses, invite.Fingerprint);
-            return new Viewer(world, new StoredConnection(endpoint, "Sam", "Laptop", stored), token, new Player(), restartWorks);
+            var connection = new StoredConnection(endpoint, "Sam", "Laptop", stored);
+            return new Viewer(world, connection, token, new Player(), restartWorks, appLink);
         }
 
         public async Task ConnectedAsync()
@@ -165,6 +188,26 @@ public sealed class RemoteCompositionTests
             }
         }
 
+        /// <summary>Lets the monitor's wait between tries run out, once the monitor has started it.</summary>
+        /// <remarks>
+        /// One pending timer means the monitor's wait only while nothing else arms timers on
+        /// <see cref="MonitorClock"/>.
+        /// </remarks>
+        /// <param name="wait">How long the monitor waits there: its schedule is fixed, so a test knows it.</param>
+        public async Task MonitorWaitsOutAsync(TimeSpan wait)
+        {
+            await Wait.UntilAsync(() => MonitorClock.PendingTimers == 1, Within, "the monitor waits to try again");
+            MonitorClock.Advance(wait);
+        }
+
+        private static ApiClient RefusingAtOnce(
+            ServerEndpoint endpoint,
+            Func<string?> token,
+            Action<ConnectionEvent> report,
+            TimeProvider time,
+            IServerLocator locator) =>
+            new(endpoint, token, report, time, locator) { Connect = FastRefusal.ConnectAsync };
+
         public async Task StopAsync()
         {
             if (_stopped) return;
@@ -179,6 +222,12 @@ public sealed class RemoteCompositionTests
             await Services.DisposeAsync();
             Directory.Delete(_dir, recursive: true);
         }
+    }
+
+    private sealed class NoServerFound : IServerFinder
+    {
+        public Task<IReadOnlyList<FoundServer>> FindAsync(string? fingerprint, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FoundServer>>([]);
     }
 
     [AvaloniaFact]
@@ -393,6 +442,7 @@ public sealed class RemoteCompositionTests
         outbox.Save(file, 60, 100);
 
         await world.Sharing.SetOnAsync(true);
+        await viewer.MonitorWaitsOutAsync(ConnectionMonitor.FirstWait);
 
         await Wait.UntilAsync(() => outbox.Waiting(file) is null, Within);
     }
@@ -401,7 +451,7 @@ public sealed class RemoteCompositionTests
     public async Task Playing_ThenTheOwnerStops_ThePausedViewerHearsAtOnce()
     {
         await using var world = new SharingWorld();
-        await using var viewer = await Viewer.JoinAsync(world);
+        await using var viewer = await Viewer.JoinAsync(world, appLink: true); // the app's own client and monitor clock
         var file = await world.AddLongMovieAsync();
         viewer.Host.Start();
         await viewer.ConnectedAsync();
@@ -470,6 +520,7 @@ public sealed class RemoteCompositionTests
         viewer.Grace.Advance(TimeSpan.FromSeconds(30));
 
         await world.Sharing.SetOnAsync(true);
+        await viewer.MonitorWaitsOutAsync(ConnectionMonitor.FirstWait);
         await viewer.ConnectedAsync();
         viewer.Grace.Advance(TimeSpan.FromSeconds(120));
 
@@ -584,7 +635,7 @@ public sealed class RemoteCompositionTests
     public async Task Stopping_SavesThePositionForTheServer()
     {
         await using var world = new SharingWorld();
-        await using var viewer = await Viewer.JoinAsync(world);
+        await using var viewer = await Viewer.JoinAsync(world, appLink: true); // the app's own client and monitor clock
         var file = await world.AddLongMovieAsync();
         viewer.Host.Start();
         await viewer.ConnectedAsync();
