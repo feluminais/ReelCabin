@@ -78,6 +78,14 @@ The solution has three projects under `src/`, each with a test project in `tests
 
 The app reaches the library through an interface, so a shared library on another PC can stand in for the local one.
 
+## Windows release
+
+`scripts/Build-Installer.ps1 -Version 0.1.0` writes the portable zip, the installer and their checksums to `artifacts/`.
+It needs Inno Setup 6 and, the first time, Docker Desktop running: `scripts/Build-Ffprobe.ps1` builds a small ffprobe
+(about 6 MB, LGPL) from the FFmpeg release pinned at its top, with only the parts ReelCabin reads, and the release
+ships it in `ffprobe/`. The app uses that one unless `FfprobePath` in `settings.json` names another. A build from
+source looks for `ffprobe` on `PATH`.
+
 ## Android app
 
 The Android app is in `android/` and builds with JDK 17 or newer (CI uses Temurin 21) and Android SDK 36:
