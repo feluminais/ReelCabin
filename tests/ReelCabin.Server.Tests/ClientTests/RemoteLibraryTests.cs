@@ -63,8 +63,8 @@ public sealed class RemoteLibraryTests
         {
             var clock = new FakeTimeProvider();
             var fixture = new ServerFixture(time: clock);
-            var port = ServerFixture.FreePort();
-            await fixture.Server.StartAsync(new SharingOptions(port, fixture.NewCertificate()) { LoopbackOnly = true }, Ct);
+            var port = (await fixture.StartOnFreePortAsync(
+                free => new SharingOptions(free, fixture.NewCertificate()) { LoopbackOnly = true }, Ct)).Port;
             var world = new World(fixture, port) { Clock = clock };
             var folder = fixture.AddFolder("films");
             world.Heat = fixture.Movie("Heat", 101);

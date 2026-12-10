@@ -150,8 +150,8 @@ public sealed class LoadMeasureTests
         Say($"   GET search with 10 online hits: {onlineSearch:F1} ms (local part plus up to 10 CanReachTitle)");
 
         // ---- 6. A TLS handshake on loopback ----
-        var port = ServerFixture.FreePort();
-        await fixture.Server.StartAsync(new SharingOptions(port, fixture.NewCertificate()) { LoopbackOnly = true }, Ct);
+        var port = (await fixture.StartOnFreePortAsync(
+            free => new SharingOptions(free, fixture.NewCertificate()) { LoopbackOnly = true }, Ct)).Port;
         var client = fixture.TlsClient();
         var url = new Uri($"https://127.0.0.1:{port}/api/v1/ping");
         (await client.GetAsync(url, Ct)).Dispose();
