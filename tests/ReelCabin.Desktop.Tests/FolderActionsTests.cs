@@ -209,7 +209,9 @@ public sealed class FolderActionsTests
 
             // 2. Another folder, then disable and remove, all while the same identification run is stuck.
             Assert.True((await stack.Actions.AddAsync(shows)).Ok);
-            await WaitFor(() => stack.Library.Folders().Any(f => f.Path == shows && f.FileCount == 1));
+            await ReelCabin.Tests.Wait.UntilAsync(
+                () => stack.Library.Folders().Any(f => f.Path == shows && f.FileCount == 1),
+                TimeSpan.FromSeconds(15));
             var showsId = stack.Library.Folders().Single(f => f.Path == shows).Id;
             var moviesId = stack.Library.Folders().Single(f => f.Path == movies).Id;
 
@@ -311,15 +313,5 @@ public sealed class FolderActionsTests
         await stack.Actions.WhenIdleAsync();
 
         Assert.Empty(stack.Hub.Current.FolderScans);
-    }
-
-    private static async Task WaitFor(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(15);
-        while (!condition())
-        {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("The condition never held.");
-            await Task.Delay(20, Ct);
-        }
     }
 }

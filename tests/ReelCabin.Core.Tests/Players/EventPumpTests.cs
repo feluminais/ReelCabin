@@ -148,7 +148,7 @@ public class EventPumpTests
             for (var i = 0; i < 200; i++) pump.Raise(new PlaybackEvent.Position(TimeSpan.FromSeconds(i)));
         }, Ct)));
 
-        await Waiting.Until(() => Seen.Count == 800);
+        await Wait.UntilAsync(() => Seen.Count == 800, Waiting.Timeout);
         Assert.False(overlapped);
     }
 }

@@ -48,7 +48,7 @@ public class KodiSessionTests
         await using var session = Create();
 
         await session.StartAsync(File, TimeSpan.FromSeconds(3725.6), Ct);
-        await Waiting.Until(() => _kodi.Called(KodiRpc.Open));
+        await Wait.UntilAsync(() => _kodi.Called(KodiRpc.Open), Waiting.Timeout);
 
         Assert.Null(_startInfo);
         Assert.Equal(
@@ -71,7 +71,7 @@ public class KodiSessionTests
         Assert.False(_kodi.Called(KodiRpc.Open));
 
         _kodiOpen = true;
-        await Waiting.Until(() => _kodi.Called(KodiRpc.Open));
+        await Wait.UntilAsync(() => _kodi.Called(KodiRpc.Open), Waiting.Timeout);
 
         Assert.Equal("""{"item":{"file":"C:\\Videos\\test.mp4"}}""", _kodi.ParametersOf(KodiRpc.Open));
     }
@@ -183,7 +183,7 @@ public class KodiSessionTests
         _kodi.Play(@"C:\Videos\before.mp4", timeMs: 500_000, totalMs: 900_000);
 
         await session.StartAsync(File, null, paused: true, Ct);
-        await Waiting.Until(() => _kodi.CallCount(KodiRpc.Item) > 3);
+        await Wait.UntilAsync(() => _kodi.CallCount(KodiRpc.Item) > 3, Waiting.Timeout);
         Assert.Empty(_events.All);
         Assert.False(_kodi.Called(KodiRpc.PlayPause));
 
@@ -200,7 +200,7 @@ public class KodiSessionTests
         await using var session = Create();
         _kodi.Play(other, timeMs: 500_000, totalMs: 900_000);
         await session.StartAsync(File, null, Ct);
-        await Waiting.Until(() => _kodi.CallCount(KodiRpc.Item) > 3);
+        await Wait.UntilAsync(() => _kodi.CallCount(KodiRpc.Item) > 3, Waiting.Timeout);
 
         _clock.Advance(TimeSpan.FromSeconds(3));
 
@@ -217,7 +217,7 @@ public class KodiSessionTests
 
         _kodi.Play(File, timeMs: 4000, totalMs: 60_000, speed: 0);
         await _events.WaitFor<PlaybackEvent.Paused>();
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Position>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Position>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(TimeSpan.FromSeconds(4), _events.OfType<PlaybackEvent.Position>()[1].At);
     }
@@ -233,7 +233,7 @@ public class KodiSessionTests
 
         _kodi.Play(next, timeMs: 0, totalMs: 60_000);
         _kodi.Notify(KodiRpc.OnPlay, "{}");
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Loaded>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Loaded>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(
             [new PlaybackEvent.FileChanged(next), new PlaybackEvent.Loaded(TimeSpan.FromSeconds(60)), new PlaybackEvent.Playing()],
@@ -251,7 +251,7 @@ public class KodiSessionTests
 
         _kodi.Notify(KodiRpc.OnResume, """{"player":{"playerid":1,"speed":1}}""");
         _kodi.Notify(KodiRpc.OnPause, """{"player":{"playerid":1,"speed":0}}""");
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Paused>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Paused>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(
             [new PlaybackEvent.Paused(), new PlaybackEvent.Playing(), new PlaybackEvent.Paused()],
@@ -272,9 +272,9 @@ public class KodiSessionTests
             _kodi.Play(File, timeMs: 1500, totalMs: 60_000, speed: 0);
             _kodi.Notify(KodiRpc.OnPause, """{"player":{"playerid":1,"speed":0}}""");
         });
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Paused>().Count > 0);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Paused>().Count > 0, Waiting.Timeout);
         var looks = _kodi.CallCount(KodiRpc.Properties);
-        await Waiting.Until(() => _kodi.CallCount(KodiRpc.Properties) >= looks + 3);
+        await Wait.UntilAsync(() => _kodi.CallCount(KodiRpc.Properties) >= looks + 3, Waiting.Timeout);
 
         Assert.Equal(
             [new PlaybackEvent.Playing(), new PlaybackEvent.Paused()],
@@ -293,7 +293,7 @@ public class KodiSessionTests
         _kodi.Stop();
         await _events.WaitFor<PlaybackEvent.Ended>();
         var asked = _kodi.CallCount(KodiRpc.ActivePlayers);
-        await Waiting.Until(() => _kodi.CallCount(KodiRpc.ActivePlayers) > asked + 3);
+        await Wait.UntilAsync(() => _kodi.CallCount(KodiRpc.ActivePlayers) > asked + 3, Waiting.Timeout);
 
         Assert.Single(_events.OfType<PlaybackEvent.Ended>());
         Assert.Empty(_events.OfType<PlaybackEvent.FileChanged>());

@@ -115,21 +115,15 @@ public sealed class ConnectivityTests
         };
 
         connectivity.CheckSoon();
-        await WaitFor(() => Volatile.Read(ref probes) >= 1);
+        await Wait.UntilAsync(() => Volatile.Read(ref probes) >= 1, TimeSpan.FromSeconds(5));
         Assert.True(connectivity.IsOnline);
 
         up = false;
-        await WaitFor(() =>
+        await Wait.UntilAsync(() =>
         {
             connectivity.CheckSoon();
             return !connectivity.IsOnline;
-        });
+        }, TimeSpan.FromSeconds(5));
         await offline.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
-    }
-
-    private static async Task WaitFor(Func<bool> done)
-    {
-        for (var i = 0; i < 500 && !done(); i++) await Task.Delay(10, Ct);
-        Assert.True(done());
     }
 }

@@ -153,7 +153,7 @@ public sealed class PlayerWatcherTests : IDisposable
             TimeSpan.FromMilliseconds(20));
 
         watcher.Start();
-        await Waiting.Until(() => _offered.Count >= 3);
+        await Wait.UntilAsync(() => _offered.Count >= 3, Waiting.Timeout);
         await watcher.DisposeAsync();
         var seen = _offered.Count;
         await Task.Delay(100, Ct);
@@ -180,7 +180,7 @@ public sealed class PlayerWatcherTests : IDisposable
             hub);
 
         watcher.Start();
-        await Waiting.Until(() => Volatile.Read(ref looks) >= 3);
+        await Wait.UntilAsync(() => Volatile.Read(ref looks) >= 3, Waiting.Timeout);
 
         var entry = Assert.Single(hub.Recent);
         Assert.Equal((ActivityLevel.Warning, "Couldn't look for players you opened: boom"), (entry.Level, entry.Message));
@@ -189,7 +189,7 @@ public sealed class PlayerWatcherTests : IDisposable
             entry.Hint);
 
         Volatile.Write(ref broken, false);
-        await Waiting.Until(() => hub.Recent.Count == 0);
+        await Wait.UntilAsync(() => hub.Recent.Count == 0, Waiting.Timeout);
         await watcher.DisposeAsync();
     }
 }

@@ -723,12 +723,6 @@ public sealed class StreamProxyTests
         return IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(listener => listener.Port == port);
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(Within);
-        while (!condition()) await Task.Delay(10, timeout.Token);
-    }
-
     [Fact]
     public async Task LastUrlReleased_StopsListening_TheNextPlayListensAgain()
     {
@@ -738,7 +732,7 @@ public sealed class StreamProxyTests
 
         world.Proxy.Release(first);
 
-        await WaitUntilAsync(() => !Listening(first));
+        await Wait.UntilAsync(() => !Listening(first), Within);
         Assert.Null(world.Proxy.FileOf(first));
 
         var second = world.Url();

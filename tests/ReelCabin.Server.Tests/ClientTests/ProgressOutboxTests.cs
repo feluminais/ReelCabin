@@ -68,11 +68,8 @@ public sealed class ProgressOutboxTests
             _api = await FakeApi.StartAsync(_fixture.NewCertificate(), AnswerAsync, _api?.Port);
         }
 
-        public async Task WaitForAsync(int count)
-        {
-            using var timeout = new CancellationTokenSource(Within);
-            while (Received.Count < count) await Task.Delay(10, timeout.Token);
-        }
+        public Task WaitForAsync(int count) =>
+            Wait.UntilAsync(() => Received.Count >= count, Within, $"{count} sends to arrive");
 
         /// <summary>Long enough for a send that shouldn't happen to have happened.</summary>
         public static Task SettleAsync() => Task.Delay(200, Ct);
@@ -423,7 +420,7 @@ public sealed class ProgressOutboxTests
             {
                 var before = Volatile.Read(ref _changes);
                 Clock.Advance(Every);
-                await WaitUntilAsync(() => Volatile.Read(ref _changes) > before);
+                await Wait.UntilAsync(() => Volatile.Read(ref _changes) > before, Within);
             }
         }
 
@@ -436,12 +433,6 @@ public sealed class ProgressOutboxTests
         }
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(Within);
-        while (!condition()) await Task.Delay(10, timeout.Token);
-    }
-
     [Fact]
     public async Task Beat_AfterTheViewerResetsProgress_RestoresNothing_AndLogsNoSecondFinish()
     {
@@ -449,7 +440,7 @@ public sealed class ProgressOutboxTests
         world.Outbox.SetWatched(world.File, true);
         world.Outbox.Save(world.File, 500, 6000);
         world.Outbox.Paused(world.File);
-        await WaitUntilAsync(() => world.Stored is { PositionS: 500, Watched: true });
+        await Wait.UntilAsync(() => world.Stored is { PositionS: 500, Watched: true }, Within);
         Assert.Equal(1, world.Finishes);
 
         await world.Client.SendAsync(HttpMethod.Delete, $"files/{world.File}/progress", null, Ct);
@@ -469,7 +460,7 @@ public sealed class ProgressOutboxTests
         world.Outbox.Save(world.File, 500, 6000);
         world.Outbox.SetWatched(world.File, false);
         world.Outbox.Paused(world.File);
-        await WaitUntilAsync(() => world.Outbox.Waiting(world.File) is null);
+        await Wait.UntilAsync(() => world.Outbox.Waiting(world.File) is null, Within);
         var stored = world.Stored;
 
         world.Clock.Advance(Every);
@@ -498,7 +489,7 @@ public sealed class ProgressOutboxTests
         await using var world = await RealWorld.StartAsync(DateTimeOffset.UtcNow.AddHours(1));
         world.Outbox.Save(world.File, 500, 6000);
         world.Outbox.Paused(world.File);
-        await WaitUntilAsync(() => world.Stored?.PositionS == 500);
+        await Wait.UntilAsync(() => world.Stored?.PositionS == 500, Within);
 
         Assert.True(world.Live.Fixture.Progress.SaveIfNewer(world.UserId, world.File, new ProgressEntry(800, 6000, null, DateTimeOffset.UtcNow)));
 

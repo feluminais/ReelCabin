@@ -127,13 +127,13 @@ public sealed class AddressRecoveryTests
             new ServerEndpoint("Library", [stuck.Address], CertificateStore.Fingerprint(certificate)), () => null, _ => { }, time, locator);
 
         var write = client.SendAsync(HttpMethod.Put, "files/1/watched", new WatchedRequest(true), Ct);
-        await UntilAsync(() => stuck.Count("files/1/watched") == 1);
+        await Wait.UntilAsync(() => stuck.Count("files/1/watched") == 1, TimeSpan.FromSeconds(30));
         time.Advance(TimeSpan.FromSeconds(11));
         await Assert.ThrowsAsync<ServerUnreachableException>(() => write);
         Assert.Equal(0, locator.Searches);
 
         var read = client.GetAsync<PingReply>("ping", Ct);
-        await UntilAsync(() => stuck.Count("ping") == 1);
+        await Wait.UntilAsync(() => stuck.Count("ping") == 1, TimeSpan.FromSeconds(30));
         time.Advance(TimeSpan.FromSeconds(11));
         await Assert.ThrowsAsync<ServerUnreachableException>(() => read);
         Assert.Equal(1, locator.Searches);
@@ -162,7 +162,7 @@ public sealed class AddressRecoveryTests
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
         var running = monitor.RunAsync(stop.Token);
-        await UntilAsync(() => monitor.State == ConnectionState.Connected);
+        await Wait.UntilAsync(() => monitor.State == ConnectionState.Connected, TimeSpan.FromSeconds(30));
 
         await stop.CancelAsync();
         await Task.WhenAny(running);
@@ -226,13 +226,6 @@ public sealed class AddressRecoveryTests
         ConnectionAddresses.Remember(folder.Settings, new string('b', 64), "192.168.1.30:47880");
 
         Assert.Equal(["10.0.0.1:47880"], folder.Settings.Load().Connection!.Endpoint.Addresses);
-    }
-
-    private static async Task UntilAsync(Func<bool> met)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(30));
-        while (!met()) await Task.Delay(20, limit.Token);
     }
 
     private sealed class FakeLocator(params string[] found) : IServerLocator

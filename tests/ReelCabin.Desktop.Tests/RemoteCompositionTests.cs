@@ -181,12 +181,6 @@ public sealed class RemoteCompositionTests
         }
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(Within);
-        while (!condition()) await Task.Delay(10, timeout.Token);
-    }
-
     [AvaloniaFact]
     public async Task RemoteComposition_Resolves_MainWindow()
     {
@@ -289,7 +283,7 @@ public sealed class RemoteCompositionTests
 
         viewer.Host.Start();
 
-        await WaitUntilAsync(() => Volatile.Read(ref changes) > 0);
+        await Wait.UntilAsync(() => Volatile.Read(ref changes) > 0, Within);
     }
 
     [Fact]
@@ -311,11 +305,11 @@ public sealed class RemoteCompositionTests
 
         viewer.Host.Start();
         await viewer.ConnectedAsync();
-        await WaitUntilAsync(() => viewer.Hub.Current.Online);
+        await Wait.UntilAsync(() => viewer.Hub.Current.Online, Within);
 
         viewer.Monitor.Report(ConnectionEvent.Unreachable);
 
-        await WaitUntilAsync(() => !viewer.Hub.Current.Online);
+        await Wait.UntilAsync(() => !viewer.Hub.Current.Online, Within);
     }
 
     [Fact]
@@ -326,7 +320,7 @@ public sealed class RemoteCompositionTests
 
         viewer.Host.Start();
 
-        await WaitUntilAsync(() => viewer.Monitor.State == ConnectionState.SignedOut);
+        await Wait.UntilAsync(() => viewer.Monitor.State == ConnectionState.SignedOut, Within);
     }
 
     [Fact]
@@ -395,12 +389,12 @@ public sealed class RemoteCompositionTests
         await viewer.ConnectedAsync();
         var outbox = viewer.Services.GetRequiredService<ProgressOutbox>();
         await world.Sharing.SetOnAsync(false);
-        await WaitUntilAsync(() => viewer.Monitor.State == ConnectionState.Unreachable);
+        await Wait.UntilAsync(() => viewer.Monitor.State == ConnectionState.Unreachable, Within);
         outbox.Save(file, 60, 100);
 
         await world.Sharing.SetOnAsync(true);
 
-        await WaitUntilAsync(() => outbox.Waiting(file) is null);
+        await Wait.UntilAsync(() => outbox.Waiting(file) is null, Within);
     }
 
     [Fact]
@@ -415,13 +409,15 @@ public sealed class RemoteCompositionTests
 
         // Opened past the proxy, whose copy of a cut stream would speak up: as with a paused player, only the event can.
         await using var body = await world.OpenBodyAsync($"/api/v1/files/{file}/stream", viewer.Token);
-        await WaitUntilAsync(() => world.Streams.Current.Count == 1);
+        await Wait.UntilAsync(() => world.Streams.Current.Count == 1, Within);
 
         Assert.True(world.Streams.Stop(world.Streams.Current[0].Id));
 
         await viewer.Player.Closed.Task.WaitAsync(Within, Ct);
         var owner = world.Services.GetRequiredService<AccountStore>().Get(LibraryDatabase.OwnerId)!.Name;
-        await WaitUntilAsync(() => viewer.Hub.Recent.Any(entry => entry.Message == $"{owner} stopped this stream"));
+        await Wait.UntilAsync(
+            () => viewer.Hub.Recent.Any(entry => entry.Message == $"{owner} stopped this stream"),
+            Within);
         Assert.Null(viewer.Playback.CurrentPlayer);
     }
 
@@ -437,7 +433,7 @@ public sealed class RemoteCompositionTests
         await viewer.World.Sharing.SetOnAsync(false);
 
         // The monitor sets its state before it raises Changed, so the state alone can show before the timer is armed.
-        await WaitUntilAsync(() => viewer.Grace.PendingTimers == 1);
+        await Wait.UntilAsync(() => viewer.Grace.PendingTimers == 1, Within);
         return file;
     }
 
