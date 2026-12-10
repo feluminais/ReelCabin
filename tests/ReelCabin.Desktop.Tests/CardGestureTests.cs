@@ -160,7 +160,7 @@ public class CardGestureTests
 
         window.MouseDown(at, MouseButton.Left);
         Assert.False(grid.Selection.IsActive);
-        await Ui.WaitUntil(() => grid.Selection.IsActive);
+        await Ui.WaitUntil(() => grid.Selection.IsActive); // the dispatcher's real hold timer, which nothing can drive
         Settle(window);
         window.MouseUp(Middle(Poster(view, "Film 002"), window), MouseButton.Left);
         Settle(window);
@@ -181,6 +181,8 @@ public class CardGestureTests
 
         window.MouseDown(at, MouseButton.Left);
         window.MouseMove(at + new Point(30, 0), RawInputModifiers.LeftMouseButton);
+        // The hold runs on the dispatcher's real timer, which the headless platform cannot drive. This can only pass
+        // wrongly.
         await Task.Delay(CardGestures.HoldTime + TimeSpan.FromMilliseconds(200));
         Settle(window);
         window.MouseUp(at + new Point(30, 0), MouseButton.Left);
@@ -195,6 +197,8 @@ public class CardGestureTests
         var (grid, view, window) = await ShownGrid();
 
         Click(window, Poster(view, "Film 002"));
+        // The hold runs on the dispatcher's real timer, which the headless platform cannot drive. This can only pass
+        // wrongly.
         await Task.Delay(CardGestures.HoldTime + TimeSpan.FromMilliseconds(200));
         Settle(window);
 
@@ -925,7 +929,7 @@ public class CardGestureTests
 
         Assert.InRange(near, 0.21, 0.99);
         Assert.Equal(0.2, Picture(window).Opacity, 3);
-        await Task.Delay(200);
+        await Task.Delay(200); // about twelve frames of the edge scrolling that a7ba653 removed, if it ever came back
         Settle(window);
         Assert.Equal(0, scroller.Offset.Y);
         Press(window, PhysicalKey.Escape);

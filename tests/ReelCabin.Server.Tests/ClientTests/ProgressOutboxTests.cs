@@ -71,7 +71,10 @@ public sealed class ProgressOutboxTests
         public Task WaitForAsync(int count) =>
             Wait.UntilAsync(() => Received.Count >= count, Within, $"{count} sends to arrive");
 
-        /// <summary>Long enough for a send that shouldn't happen to have happened.</summary>
+        /// <summary>
+        /// Long enough for a send that shouldn't happen to have happened. Only for a test where no round can start, so
+        /// <c>RoundsAsync</c> has nothing to wait for.
+        /// </summary>
         public static Task SettleAsync() => Task.Delay(200, Ct);
 
         // The outboxes close first, while the server still answers: each sends what is left as it closes, under a limit
@@ -105,6 +108,10 @@ public sealed class ProgressOutboxTests
     }
 
     private static string Progress(int fileId) => $"/api/v1/files/{fileId}/progress";
+
+    // A round that sends nothing shows no other way that it has run.
+    private static Task RoundsAsync(ProgressOutbox outbox, int count) =>
+        Wait.UntilAsync(() => outbox.RoundsDone >= count, Within, $"{count} rounds of the outbox to end");
 
     private sealed class TraceCapture : TraceListener
     {
@@ -300,7 +307,7 @@ public sealed class ProgressOutboxTests
         world.Outbox.Save(FileId, 10, 100);
 
         world.Clock.Advance(Every - TimeSpan.FromMilliseconds(1));
-        await World.SettleAsync();
+        await World.SettleAsync(); // nothing has asked for a round yet
         Assert.Empty(world.Received);
 
         world.Clock.Advance(TimeSpan.FromMilliseconds(1));
@@ -342,9 +349,10 @@ public sealed class ProgressOutboxTests
         Assert.Equal(DateTimeOffset.UnixEpoch, sent[1].At);
         Assert.Equal(DateTimeOffset.UnixEpoch, sent[2].At);
 
+        await RoundsAsync(world.Outbox, 3);
         world.Outbox.Finished(FileId);
         world.Clock.Advance(Every);
-        await World.SettleAsync();
+        await RoundsAsync(world.Outbox, 5);
 
         Assert.Equal(3, world.Received.Count);
     }
@@ -423,6 +431,9 @@ public sealed class ProgressOutboxTests
         world.Outbox.Save(world.File, 500, 6000);
         world.Outbox.Paused(world.File);
         await Wait.UntilAsync(() => world.Stored is { PositionS: 500, Watched: true }, Within);
+        // The server stores the entry before it logs the finish. Its answer, which lets the outbox forget the entry,
+        // comes after both.
+        await Wait.UntilAsync(() => world.Outbox.Waiting(world.File) is null, Within);
         Assert.Equal(1, world.Finishes);
 
         await world.Client.SendAsync(HttpMethod.Delete, $"files/{world.File}/progress", null, Ct);
@@ -447,7 +458,7 @@ public sealed class ProgressOutboxTests
 
         world.Clock.Advance(Every);
         world.Clock.Advance(Every);
-        await World.SettleAsync();
+        await RoundsAsync(world.Outbox, 3);
 
         Assert.Equal((500.0, false), (stored!.PositionS, stored.Watched));
         Assert.Equal(stored, world.Stored); // a beat dated 1970 would have lost, and none was sent
@@ -499,7 +510,7 @@ public sealed class ProgressOutboxTests
         world.Outbox.Save(FileId, 10, 100);
         world.Outbox.Paused(FileId);
         await world.WaitForAsync(1);
-        await World.SettleAsync();
+        await RoundsAsync(world.Outbox, 1);
 
         Assert.Equal(0, ui.Posts);
     }
@@ -527,7 +538,7 @@ public sealed class ProgressOutboxTests
         await world.WaitForAsync(1);
 
         world.Clock.Advance(Every);
-        await World.SettleAsync();
+        await RoundsAsync(world.Outbox, 2);
 
         Assert.Single(world.Received);
     }
@@ -599,7 +610,7 @@ public sealed class ProgressOutboxTests
         {
             var now = Interlocked.Increment(ref running);
             InterlockedMax(ref most, now);
-            await Task.Delay(100, Ct);
+            await Task.Delay(100, Ct); // holds the answer, so a send that overlapped this one would be counted
             Interlocked.Decrement(ref running);
             return false;
         };
