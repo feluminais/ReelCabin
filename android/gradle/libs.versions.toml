@@ -39,6 +39,11 @@ roborazzi = "1.81.0"
 # Finds the @Preview functions Roborazzi's generated tests render. The version Roborazzi 1.81 is built against: with
 # 0.11.1 every preview test fails with NoSuchMethodError on ComposablePreview.invoke. Moves with roborazzi.
 composable-preview-scanner = "0.9.1"
+# Line coverage of the unit tests with a floor. 0.9.5 fixed AGP 9's variants, 0.9.11 reverted 0.9.10's change that read
+# 0% under the configuration cache. AGP 9's built-in Kotlin has an open report, Kotlin/kotlinx-kover#815: a failure seen
+# now and then on CI with the configuration cache (Kover 0.9.8 and 0.9.9, AGP 9.2.1). If CI hits it, AGP's built-in
+# JaCoCo is the fallback.
+kover = "0.9.11"
 # detekt 1.23.x is the newest stable line. Its bundled compiler predates Kotlin 2.3, so type resolution stays off.
 detekt = "1.23.7"
 detekt-compose-rules = "0.4.22"
@@ -88,3 +93,4 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
