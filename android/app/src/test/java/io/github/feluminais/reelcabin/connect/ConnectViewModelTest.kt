@@ -46,7 +46,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope; both are still marked experimental.
+// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope. Both are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectViewModelTest {
     @get:Rule
@@ -277,7 +277,7 @@ class ConnectViewModelTest {
         vm.onLocalNetworkAnswer(granted = true)
 
         val found = vm.nearby.value as Nearby.Found
-        // Only servers that wait for a new device have a name; the list is in name order.
+        // Only servers that wait for a new device have a name. The list is in name order.
         assertEquals(listOf("anna's PC", "Zed's PC"), found.servers.map { it.name })
     }
 
@@ -413,7 +413,7 @@ class ConnectViewModelTest {
         assertEquals(ConnectStep.Start, vm.step.value)
         assertNull(connections.read())
         assertTrue(kept.exists())
-        // Spent, the invite can't be sent again; only deleting goes on.
+        // Spent, the invite can't be sent again. Only deleting goes on.
         vm.onBack()
         vm.onContinue()
         assertEquals(ConnectStep.Start, vm.step.value)

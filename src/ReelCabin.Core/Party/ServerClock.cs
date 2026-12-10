@@ -38,7 +38,7 @@ public sealed class ServerClock(TimeProvider time)
         }
     }
 
-    /// <summary>The server's time now, in Unix milliseconds; this PC's own until the first sample.</summary>
+    /// <summary>The server's time now, in Unix milliseconds. This PC's own until the first sample.</summary>
     public long NowMs
     {
         get

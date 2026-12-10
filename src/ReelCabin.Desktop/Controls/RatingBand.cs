@@ -11,7 +11,7 @@ public static class RatingBands
     public static IReadOnlyList<RatingBand> Legend { get; } =
         [RatingBand.Absolute, RatingBand.Awesome, RatingBand.Great, RatingBand.Good, RatingBand.Average, RatingBand.Bad, RatingBand.Garbage];
 
-    /// <summary>The band of a rating, taken as it is drawn (one decimal); null is unrated.</summary>
+    /// <summary>The band of a rating, taken as it is drawn (one decimal). Null is unrated.</summary>
     public static RatingBand Of(double? rating) => rating switch
     {
         null => RatingBand.Unrated,

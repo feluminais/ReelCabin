@@ -9,7 +9,7 @@
     <StackPanel Margin="24,4,24,24" Spacing="20">
         <Grid ColumnDefinitions="Auto,24,*">
             <StackPanel Spacing="8">
-                <!-- The poster as it will be kept; dragging moves the photo, the wheel zooms. -->
+                <!-- The poster as it will be kept. Dragging moves the photo, the wheel zooms. -->
                 <Border x:Name="Frame" Width="260" Height="390" ClipToBounds="True" Cursor="SizeAll" Focusable="True"
                         BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6"
                         AutomationProperties.Name="Poster preview">
@@ -25,7 +25,7 @@
 
                 <TextBlock Text="Background" FontWeight="SemiBold" Margin="0,12,0,0" />
                 <RadioButton x:Name="ColourChoice" GroupName="Fill" Content="Colour" IsChecked="{Binding IsColour}" />
-                <!-- Dimmed while the blurred photo fills the background; a click on one goes back to a colour. -->
+                <!-- Dimmed while the blurred photo fills the background. A click on one goes back to a colour. -->
                 <ItemsControl x:Name="SwatchList" ItemsSource="{Binding Swatches}" Margin="28,0,0,4" Classes.off="{Binding IsBlur}">
                     <ItemsControl.Styles>
                         <Style Selector="ItemsControl.off">

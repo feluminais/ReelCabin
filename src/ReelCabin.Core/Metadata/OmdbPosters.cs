@@ -28,7 +28,7 @@ public static class OmdbPosters
         return string.Create(CultureInfo.InvariantCulture, $"/{Prefix}{signs}{id}.jpg");
     }
 
-    /// <summary>Where to download an OMDb poster file name at a width; null for a file name that is not one.</summary>
+    /// <summary>Where to download an OMDb poster file name at a width. Null for a file name that is not one.</summary>
     public static Uri? UrlOf(string fileName, int width)
     {
         if (!fileName.StartsWith(Prefix, StringComparison.Ordinal) || fileName.Length < Prefix.Length + 6) return null;

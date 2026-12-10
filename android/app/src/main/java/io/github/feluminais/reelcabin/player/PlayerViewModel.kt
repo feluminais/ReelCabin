@@ -278,7 +278,7 @@ public class PlayerViewModel(
         val at = room?.startS ?: startS
         this.durationS = durationS
         savedAtS = at
-        // A new file starts clean; the viewer's speed, fit, subtitle scale, boost and room carry over.
+        // A new file starts clean. The viewer's speed, fit, subtitle scale, boost and room carry over.
         _state.update {
             PlayerScreenState(
                 title = title,

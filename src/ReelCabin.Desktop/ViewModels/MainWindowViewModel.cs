@@ -24,7 +24,7 @@ public sealed partial class NavItem(string key, string label) : ObservableObject
 
 /// <summary>
 /// The shell: sidebar navigation, the current page, the search palette flag, the status bar and the activity panel.
-/// The library raises <see cref="ILibrary.Changed"/> on whatever thread changed it; the shell posts one refresh
+/// The library raises <see cref="ILibrary.Changed"/> on whatever thread changed it. The shell posts one refresh
 /// to the UI thread however many changes arrive before it runs, and that refresh queries on the thread pool.
 /// </summary>
 public sealed partial class MainWindowViewModel : ObservableObject
@@ -179,29 +179,29 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The message after a title is put into a collection or taken out.</summary>
     public UndoNoticeViewModel CollectionNotice => _cards.Notice;
 
-    /// <summary>The watch-together bar above every page; null for a run without watch together.</summary>
+    /// <summary>The watch-together bar above every page. Null for a run without watch together.</summary>
     public PartyBarViewModel? Party => _titles.Party;
 
     public ActivityPanelViewModel Activity { get; }
 
-    /// <summary>What stands in for a page the connection has left empty; null on a PC that shows its own library.</summary>
+    /// <summary>What stands in for a page the connection has left empty. Null on a PC that shows its own library.</summary>
     public ConnectionPanelViewModel? Connection { get; }
 
-    /// <summary>The guide; null for a viewer, whose app is the owner's library on another PC.</summary>
+    /// <summary>The guide. Null for a viewer, whose app is the owner's library on another PC.</summary>
     public GuideViewModel? Guide { get; }
 
     /// <summary>The connection panel is showing in place of the page, which stays underneath.</summary>
     [ObservableProperty]
     public partial bool IsPageCovered { get; private set; }
 
-    /// <summary>The Ctrl+F palette; it empties each time it opens.</summary>
+    /// <summary>The Ctrl+F palette. It empties each time it opens.</summary>
     public SearchPaletteViewModel Search { get; }
 
     /// <summary>Sidebar entries below Search, in order.</summary>
     public IReadOnlyList<NavItem> NavItems { get; }
 
     /// <summary>
-    /// The entry at the bottom of the sidebar that opens the review page; it shows only while <see cref="HasReview"/>,
+    /// The entry at the bottom of the sidebar that opens the review page. It shows only while <see cref="HasReview"/>,
     /// and its label carries the count.
     /// </summary>
     public NavItem ReviewItem { get; }
@@ -215,7 +215,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public bool HasReview => ReviewCount > 0;
 
-    /// <summary>The title whose page was opened last; null until one was.</summary>
+    /// <summary>The title whose page was opened last. Null until one was.</summary>
     public int? OpenTitleId { get; private set; }
 
     /// <summary>The Ctrl+F palette is open.</summary>
@@ -338,10 +338,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The back keys and the mouse's back button: the page's own Back link first, such as out of a collection, then the page before.</summary>
     public bool StepBack() => CurrentPage is PageViewModel page && page.GoBack() || Back();
 
-    /// <summary>Returns to the page before this one; false when there is none.</summary>
+    /// <summary>Returns to the page before this one. False when there is none.</summary>
     public bool Back() => CurrentPage is PageViewModel current && _history.Back(current) is { } page && Return(page);
 
-    /// <summary>Goes to the page Back left; false when there is none.</summary>
+    /// <summary>Goes to the page Back left. False when there is none.</summary>
     public bool Forward() => CurrentPage is PageViewModel current && _history.Forward(current) is { } page && Return(page);
 
     private bool Return(PageViewModel page)
@@ -375,10 +375,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (!ReferenceEquals(grid, CurrentPage)) Navigate(MoviesPage);
     }
 
-    /// <summary>This PC has library folders to scan; the status bar offers it then.</summary>
+    /// <summary>This PC has library folders to scan. The status bar offers it then.</summary>
     public bool CanRescan => _rescanAll is not null;
 
-    // The status bar's button and the palette's "Rescan library": one call on the thread pool; the scans report
+    // The status bar's button and the palette's "Rescan library": one call on the thread pool. The scans report
     // through the status bar.
     [RelayCommand]
     private async Task RescanAsync()
@@ -438,7 +438,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         };
     }
 
-    // The item hides at 0, so its label keeps the last count meanwhile; the review page stays open and shows its own empty text.
+    // The item hides at 0, so its label keeps the last count meanwhile. The review page stays open and shows its own empty text.
     partial void OnReviewCountChanged(int value)
     {
         if (value > 0) ReviewItem.Label = ReviewLabel(value);

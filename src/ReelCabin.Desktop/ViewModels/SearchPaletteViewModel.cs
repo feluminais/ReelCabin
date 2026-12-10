@@ -17,7 +17,7 @@ namespace ReelCabin.Desktop.ViewModels;
 /// <param name="OpenOnlineTitle">Opens the page of a TMDB title that is not in the library.</param>
 /// <param name="Rescan">Rescans every enabled folder. The task never throws.</param>
 /// <param name="ShowHidden">Shows the grid with "Show hidden" on.</param>
-/// <param name="Browse">Opens the results page of a genre, person or decade; null leaves those out of the palette.</param>
+/// <param name="Browse">Opens the results page of a genre, person or decade. Null leaves those out of the palette.</param>
 public sealed record PaletteActions(
     Action<int> OpenTitle,
     Action<int, TitleKind> OpenOnlineTitle,
@@ -71,7 +71,7 @@ public sealed partial class PaletteRow(string key, string text, string? detail, 
 
     public string Text { get; } = text;
 
-    /// <summary>The year, type and rating of a title; null for everything else.</summary>
+    /// <summary>The year, type and rating of a title. Null for everything else.</summary>
     public string? Detail { get; } = detail;
 
     public bool HasDetail => Detail is not null;
@@ -91,7 +91,7 @@ public sealed partial class PaletteRow(string key, string text, string? detail, 
 
 /// <summary>
 /// The Ctrl+F palette. One box: text searches the library (a result per keystroke, never the network) and, after a
-/// 300 ms typing pause, TMDB; a leading <c>&gt;</c> lists commands instead. Every keystroke cancels the search in
+/// 300 ms typing pause, TMDB. A leading <c>&gt;</c> lists commands instead. Every keystroke cancels the search in
 /// flight and a late answer is dropped. The library part asks <see cref="ILibrary.SearchLocal"/> directly: the
 /// search service's <c>SearchAsync</c> waits for TMDB, so it is only called once the pause has passed. A viewer's library
 /// is a server away, so for a viewer nothing goes out until the pause. Then both go at once, each filling its own group,
@@ -150,7 +150,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     private Task _onlineTask = Task.CompletedTask;
     private string? _lastFailure;
     private bool _libraryPending; // a viewer's library group hasn't answered for the current text
-    private string _rowQuery = ""; // the text the rows being built answer for; opening one of them remembers it
+    private string _rowQuery = ""; // the text the rows being built answer for. Opening one of them remembers it
     private PaletteSection? _scope; // a "Search people" command keeps the results to that section
     private readonly HashSet<PaletteSection> _expanded = []; // sections whose "Show more" was chosen for this text
 
@@ -213,7 +213,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         _ => null,
     };
 
-    /// <summary>The one section searched, beside the box ("People"); null when every section is.</summary>
+    /// <summary>The one section searched, beside the box ("People"). Null when every section is.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasScope), nameof(Placeholder))]
     public partial string? ScopeText { get; private set; }
@@ -234,7 +234,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Selected))]
     public partial int SelectedIndex { get; private set; } = -1;
 
-    /// <summary>"No matches" once everything has answered and nothing was found; otherwise null.</summary>
+    /// <summary>"No matches" once everything has answered and nothing was found. Otherwise null.</summary>
     [ObservableProperty]
     public partial string? EmptyText { get; private set; }
 
@@ -259,7 +259,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         Update(""); // the text may already have been empty, which raises no change
     }
 
-    /// <summary>Stops the search in flight; the palette closed.</summary>
+    /// <summary>Stops the search in flight. The palette closed.</summary>
     public void Cancel()
     {
         _onlineCancel?.Cancel();
@@ -337,7 +337,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         Update(searchText);
     }
 
-    /// <summary>Back to searching every section; Backspace in an empty box does it.</summary>
+    /// <summary>Back to searching every section. Backspace in an empty box does it.</summary>
     [RelayCommand]
     private void ClearScope()
     {
@@ -625,7 +625,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         rows.AddRange(recent.Select(query => new PaletteRow($"recent:{query}", query, null, PaletteRowKind.Item, () => Query = query)));
     }
 
-    // Opening a result is what makes a search worth remembering; typing towards it, or looking one up again, is not.
+    // Opening a result is what makes a search worth remembering. Typing towards it, or looking one up again, is not.
     private Action Remembering(Action open)
     {
         var query = _rowQuery;
@@ -722,7 +722,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         }
     }
 
-    // The library's hits open the local page; TMDB hits the library has (the local search missed them, for instance
+    // The library's hits open the local page. TMDB hits the library has (the local search missed them, for instance
     // because it matched the original title) open it too, and are listed once.
     private void AddTitles(string text, Action<PaletteSection, Entry> add)
     {
@@ -811,7 +811,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         return parts.Count > 0 ? string.Join(" · ", parts) : null;
     }
 
-    // Lists the rest of a section in place; the selection moves to the first choice it adds.
+    // Lists the rest of a section in place. The selection moves to the first choice it adds.
     private PaletteRow MoreRow(PaletteSection section, int hidden)
     {
         var key = $"more:{section}";
@@ -866,7 +866,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         }
     }
 
-    // Which service it is and when it ends, as the search said; the reason alone when it said no more. A viewer's
+    // Which service it is and when it ends, as the search said. The reason alone when it said no more. A viewer's
     // searches run on the owner's keys, so a key problem comes without advice there.
     private string ProblemNote(UnavailableReason reason) =>
         ProblemText.Line(_onlineProblem ?? new MetadataProblem(reason), _time, ownKeys: !_searchesServer);
@@ -901,7 +901,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     }
 
     /// <summary>
-    /// "Library · 1999 · ★ 8.2 IMDb"; the section says whether it is a movie or a show. A missing year or rating is left
+    /// "Library · 1999 · ★ 8.2 IMDb". The section says whether it is a movie or a show. A missing year or rating is left
     /// out, and so is an unknown source.
     /// </summary>
     private string? Describe(int? year, IReadOnlyList<RatingPick> ratings, bool library)

@@ -168,7 +168,7 @@ private fun Ratings(title: TitleDetailsView, modifier: Modifier = Modifier) {
 
 /**
  * The page's actions: Play or Resume as the one boxed button, then plain buttons for the rest. Each is left out when
- * its callback is null; with no [target], nothing can play and the row holds only what is left.
+ * its callback is null. With no [target], nothing can play and the row holds only what is left.
  */
 @Composable
 internal fun TitleActions(
@@ -237,7 +237,7 @@ private fun LabelledButton(icon: ImageVector, label: String, onClick: () -> Unit
     }
 }
 
-/** The overview, a few lines until tapped; then all of it. */
+/** The overview, a few lines until tapped. Then all of it. */
 @Composable
 internal fun Overview(text: String, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -254,7 +254,7 @@ internal fun Overview(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** The seasons as tabs; [picked], the season listed, is underlined in the accent. */
+/** The seasons as tabs. [picked], the season listed, is underlined in the accent. */
 @Composable
 internal fun SeasonTabs(seasons: List<SeasonView>, picked: Int?, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
     LazyRow(modifier, contentPadding = PaddingValues(horizontal = 8.dp)) {
@@ -298,8 +298,8 @@ internal class RowActions(
 
 /**
  * An episode or a file: a tile with its [number] that shows whether it was watched or how far it got, its name and what
- * it says about the file. Tapping the row plays it; the rest is in the menu beside it. A finished download shows a
- * [DownloadedTag]; one under way or failed shows its button beside the menu.
+ * it says about the file. Tapping the row plays it. The rest is in the menu beside it. A finished download shows a
+ * [DownloadedTag]. One under way or failed shows its button beside the menu.
  */
 @Composable
 internal fun FileRow(

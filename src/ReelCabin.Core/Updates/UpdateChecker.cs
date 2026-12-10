@@ -43,7 +43,7 @@ public sealed class UpdateChecker : IAsyncDisposable
     /// <param name="settings">Holds the switch.</param>
     /// <param name="hub">Hears about a newer release.</param>
     /// <param name="statePath">Where the last answer is kept.</param>
-    /// <param name="runningVersion">This app's version; one that isn't a release version is never told about releases.</param>
+    /// <param name="runningVersion">This app's version. One that isn't a release version is never told about releases.</param>
     /// <param name="time">The clock.</param>
     public UpdateChecker(HttpClient http, SettingsStore settings, ActivityHub hub, string statePath, string runningVersion, TimeProvider time)
     {
@@ -140,7 +140,7 @@ public sealed class UpdateChecker : IAsyncDisposable
         }
     }
 
-    /// <returns>The highest release's tag, which is null when there are none; or null when there was no usable answer.</returns>
+    /// <returns>The highest release's tag, which is null when there are none. Or null when there was no usable answer.</returns>
     private async Task<Answer?> AskAsync(CancellationToken ct)
     {
         try

@@ -35,11 +35,11 @@ public object ExternalResults {
         fromExtras(packageName, resultCode, data?.let(::IntentExtras))
 
     internal fun fromExtras(packageName: String, resultCode: Int, extras: ResultExtras?): ExternalResult = when (kindOf(packageName)) {
-        // VLC always sends a time; it falls back on its own saved place when it lost the playing one, so zero says nothing.
+        // VLC always sends a time. It falls back on its own saved place when it lost the playing one, so zero says nothing.
         PlayerKind.Vlc -> extras?.number(VLC_POSITION)?.toLong()?.takeIf { it > 0 }
             ?.let { ExternalResult.Position(seconds(it), extras.number(VLC_DURATION)?.toLong()?.let(::durationOf)) }
             ?: ExternalResult.Unknown
-        // RESULT_CANCELED is playback that never started, and also Android stopping the launch; no position after
+        // RESULT_CANCELED is playback that never started, and also Android stopping the launch. No position after
         // RESULT_OK is a normal finish.
         PlayerKind.Mpv -> when {
             resultCode == Activity.RESULT_CANCELED -> ExternalResult.NotStarted

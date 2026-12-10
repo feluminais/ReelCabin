@@ -8,7 +8,7 @@ using ReelCabin.Core.Metadata;
 namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>
-/// The always-visible bottom strip. Each property is one segment; a null segment is hidden. Hub changes arrive on
+/// The always-visible bottom strip. Each property is one segment. A null segment is hidden. Hub changes arrive on
 /// the UI thread through a <see cref="StatusFeed"/>, which applies the latest snapshot even when two threads'
 /// events arrive out of order.
 /// </summary>
@@ -23,7 +23,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
 
     /// <param name="hub">What the strip shows.</param>
     /// <param name="openUrl">Opens a release's page, or null where nothing can.</param>
-    /// <param name="time">The clock a pause's end is shown by; the system's when null.</param>
+    /// <param name="time">The clock a pause's end is shown by. The system's when null.</param>
     public StatusBarViewModel(ActivityHub hub, Action<string>? openUrl = null, TimeProvider? time = null)
     {
         _hub = hub;
@@ -69,11 +69,11 @@ public sealed partial class StatusBarViewModel : ObservableObject
     [ObservableProperty]
     public partial string Connection { get; private set; } = "";
 
-    /// <summary>"No TMDB or OMDb key" or "TMDB key rejected", else "OMDb key rejected"; null when the keys work.</summary>
+    /// <summary>"No TMDB or OMDb key" or "TMDB key rejected", else "OMDb key rejected". Null when the keys work.</summary>
     [ObservableProperty]
     public partial string? KeyProblem { get; private set; }
 
-    /// <summary>"Folder unavailable: Torrent Downloads"; null when every folder can be read.</summary>
+    /// <summary>"Folder unavailable: Torrent Downloads". Null when every folder can be read.</summary>
     [ObservableProperty]
     public partial string? UnavailableFolders { get; private set; }
 
@@ -148,7 +148,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
         ShowProblems();
     }
 
-    // Raised on the logging thread; counted on the UI thread, where IsActivityOpen lives.
+    // Raised on the logging thread. Counted on the UI thread, where IsActivityOpen lives.
     private void OnEntryLogged(ActivityEntry entry)
     {
         if (entry.Level == ActivityLevel.Info) return;
@@ -169,7 +169,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
         });
     }
 
-    // New text for a problem already seen is no new problem; one still unseen shows the new text.
+    // New text for a problem already seen is no new problem. One still unseen shows the new text.
     private void OnKeyChanged(ActivityEntry entry) => Dispatcher.UIThread.Post(() =>
     {
         if (entry.Key is { } key) SyncUnseen(key, isNew: false);

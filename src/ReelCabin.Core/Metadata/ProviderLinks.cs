@@ -9,7 +9,7 @@ public static class ProviderLinks
     public static string Name(RatingSource source) => source == RatingSource.Imdb ? "IMDb" : "TMDB";
 
     /// <summary>
-    /// The page listing one season's episodes with their ratings; null when the show has no page there (a show read
+    /// The page listing one season's episodes with their ratings. Null when the show has no page there (a show read
     /// from OMDb has none on TMDB) or its IMDb id is not known.
     /// </summary>
     /// <param name="showId">The show's id: TMDB's, or below zero for a show found through OMDb (see <see cref="ImdbKeys"/>).</param>

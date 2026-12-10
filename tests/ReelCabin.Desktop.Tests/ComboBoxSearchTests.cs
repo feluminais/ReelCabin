@@ -469,7 +469,7 @@ public class ComboBoxSearchTests
             Ui.Flush();
             window.UpdateLayout();
 
-            // 1. Scrollable long dropdown: wheel inside keeps it open and does not scroll page; wheel outside closes + scrolls page on first tick.
+            // 1. Scrollable long dropdown: wheel inside keeps it open and does not scroll page. Wheel outside closes + scrolls page on first tick.
             longBox.IsDropDownOpen = true;
             Ui.Flush();
             window.UpdateLayout();
@@ -489,7 +489,7 @@ public class ComboBoxSearchTests
             await Ui.WaitForFramesUntil(() => scroller.Offset.Y > 0);
             var afterLongDismiss = scroller.Offset.Y;
 
-            // 2. Short non-scrollable dropdown: wheel inside keeps it open and does not leak to page; wheel outside closes + scrolls page further.
+            // 2. Short non-scrollable dropdown: wheel inside keeps it open and does not leak to page. Wheel outside closes + scrolls page further.
             shortBox.IsDropDownOpen = true;
             Ui.Flush();
             window.UpdateLayout();

@@ -5,7 +5,7 @@ internal static class PlayerPaths
 {
     /// <summary>
     /// Whether two reported paths name the same file: slashes, <c>.</c> segments and case do not matter, as on
-    /// Windows. Two missing paths are the same; a missing and a given one are not. A path that is not rooted is
+    /// Windows. Two missing paths are the same. A missing and a given one are not. A path that is not rooted is
     /// compared as given, since resolving it here would use this program's folder.
     /// </summary>
     public static bool Same(string? a, string? b)

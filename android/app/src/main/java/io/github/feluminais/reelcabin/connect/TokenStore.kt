@@ -30,7 +30,7 @@ public interface TokenStore {
  * app-private storage and holds the IV and the ciphertext, which are no use without the key. The token is read from
  * disk once and then kept in memory.
  *
- * @param key the Keystore key; a test passes a key of the same kind, as the Keystore isn't on the JVM.
+ * @param key the Keystore key. A test passes a key of the same kind, as the Keystore isn't on the JVM.
  */
 public class KeystoreTokenStore(private val file: File, private val key: () -> SecretKey = ::keystoreKey) : TokenStore {
     private val gate = Any()

@@ -5,7 +5,7 @@ import io.github.feluminais.reelcabin.net.PartyCommand
 /** What a player does, as the follower reads it. */
 public data class PlayerSnapshot(val playing: Boolean, val positionS: Double)
 
-/** What to tell the person; the screen picks the words. */
+/** What to tell the person. The screen picks the words. */
 public enum class PartyNotice {
     /** A guest moved the player under Host only, and it was put back. */
     HostOnly,

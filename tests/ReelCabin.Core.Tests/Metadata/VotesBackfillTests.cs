@@ -91,7 +91,7 @@ public sealed class VotesBackfillTests : IDisposable
         Assert.Equal(4200, stored10.TmdbVotes);
         Assert.Equal((7.3, 554_000), (stored10.ImdbRating, stored10.ImdbVotes));
 
-        // Movie 20 genuinely had 0 votes and was already attempted in this session; no redundant fetch.
+        // Movie 20 genuinely had 0 votes and was already attempted in this session. No redundant fetch.
         Assert.Equal(0, await _backfill.RunAsync(Ct));
         Assert.Equal(2, _tmdb.TitleFetches.Count);
     }

@@ -11,7 +11,7 @@ public sealed interface Outcome<out T> {
 }
 
 /**
- * Runs work on app-private storage. A failure to read or write is [AppError.Storage]; anything else is
+ * Runs work on app-private storage. A failure to read or write is [AppError.Storage]. Anything else is
  * [AppError.Unknown]. Cancellation passes through.
  */
 public suspend fun <T> ioCall(block: suspend () -> T): Outcome<T> =

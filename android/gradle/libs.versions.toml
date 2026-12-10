@@ -21,7 +21,7 @@ kotlinx-serialization = "1.8.1"
 okhttp = "4.12.0"
 # Google's scanner screen, from Play services: it needs no camera permission, and the app ships no camera code.
 play-services-code-scanner = "16.1.0"
-# J-PAKE on the same group, digest and encoding as the desktop's BouncyCastle.Cryptography 2.7.0; the pairing fixture
+# J-PAKE on the same group, digest and encoding as the desktop's BouncyCastle.Cryptography 2.7.0. The pairing fixture
 # proves the two agree.
 bouncycastle = "1.87"
 # GPL-3.0-or-later, mpv 0.41 and FFmpeg 8.1. 1.1.0 declares minCompileSdk 37: it moves with compileSdk.

@@ -4,12 +4,12 @@ using Microsoft.Data.Sqlite;
 
 namespace ReelCabin.Core.Storage;
 
-/// <param name="PosterPath">The poster chosen for a title; null keeps TMDB's.</param>
+/// <param name="PosterPath">The poster chosen for a title. Null keeps TMDB's.</param>
 public sealed record OverrideRow(TargetKind Kind, int TargetId, string? DisplayName, bool Hidden, string? PosterPath = null);
 
 /// <summary>
 /// The overrides layer: display names, hidden flags and chosen posters the user set over the scanned files. A target
-/// is a title, season, episode, file or folder; the table has no foreign key, and the ids are never reused.
+/// is a title, season, episode, file or folder. The table has no foreign key, and the ids are never reused.
 /// </summary>
 public sealed class OverrideStore(LibraryDatabase db)
 {
@@ -23,7 +23,7 @@ public sealed class OverrideStore(LibraryDatabase db)
             .ToList();
     }
 
-    /// <summary>Sets the display name; null or blank clears it.</summary>
+    /// <summary>Sets the display name. Null or blank clears it.</summary>
     public void SetDisplayName(TargetKind kind, int id, string? name)
     {
         var text = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
@@ -86,7 +86,7 @@ public sealed class OverrideStore(LibraryDatabase db)
             args, transaction);
     }
 
-    /// <summary>Sets the poster of a title; null goes back to TMDB's.</summary>
+    /// <summary>Sets the poster of a title. Null goes back to TMDB's.</summary>
     /// <returns>The poster the title had chosen before, or null when it had none.</returns>
     public string? SetPoster(int titleId, string? posterPath)
     {

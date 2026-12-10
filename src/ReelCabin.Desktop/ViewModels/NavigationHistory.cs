@@ -12,7 +12,7 @@ public sealed class NavigationHistory
     private readonly LinkedList<PageViewModel> _back = new();
     private readonly LinkedList<PageViewModel> _forward = new();
 
-    /// <summary><paramref name="current"/> is left for <paramref name="next"/>; opening the same page again changes nothing.</summary>
+    /// <summary><paramref name="current"/> is left for <paramref name="next"/>. Opening the same page again changes nothing.</summary>
     public void Leave(PageViewModel current, PageViewModel next)
     {
         if (ReferenceEquals(current, next)) return;
@@ -21,10 +21,10 @@ public sealed class NavigationHistory
         _forward.Clear();
     }
 
-    /// <summary>The page to return to, with <paramref name="current"/> kept for Forward; null when there is none.</summary>
+    /// <summary>The page to return to, with <paramref name="current"/> kept for Forward. Null when there is none.</summary>
     public PageViewModel? Back(PageViewModel current) => Step(_back, _forward, current);
 
-    /// <summary>The page Back left, with <paramref name="current"/> kept for Back; null when there is none.</summary>
+    /// <summary>The page Back left, with <paramref name="current"/> kept for Back. Null when there is none.</summary>
     public PageViewModel? Forward(PageViewModel current) => Step(_forward, _back, current);
 
     private static PageViewModel? Step(LinkedList<PageViewModel> from, LinkedList<PageViewModel> to, PageViewModel current)

@@ -11,7 +11,7 @@ namespace ReelCabin.Server.Endpoints;
 /// <summary>The signed-in device's own session.</summary>
 internal static class Session
 {
-    // Each rename is a line on the owner's Sharing page; far more than a person changes their name in a day.
+    // Each rename is a line on the owner's Sharing page. Far more than a person changes their name in a day.
     private const int RenamesPerDay = 10;
 
     public static void Map(IEndpointRouteBuilder api, AccountService service, AccountStore accounts, TimeProvider time)

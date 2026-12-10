@@ -9,7 +9,7 @@ namespace ReelCabin.Desktop.Views;
 /// <summary>The Movies and Shows poster grid.</summary>
 public partial class GridView : UserControl
 {
-    // The least the heading keeps beside the filter and sort; with less, they go under it.
+    // The least the heading keeps beside the filter and sort. With less, they go under it.
     private const double HeadingRoom = 220;
 
     public GridView()
@@ -39,7 +39,7 @@ public partial class GridView : UserControl
         HeadingText.Margin = below ? new Thickness(0, 0, 0, 12) : new Thickness(0, 0, 16, 0);
     }
 
-    // A drag lands on the collection whose name the pointer is over; in the custom sort, elsewhere among the cards it
+    // A drag lands on the collection whose name the pointer is over. In the custom sort, elsewhere among the cards it
     // lands between two of them.
     private DropPlace? PlaceAt(Point at, IReadOnlyList<PosterItemViewModel> carried)
     {

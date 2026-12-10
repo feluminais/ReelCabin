@@ -83,7 +83,7 @@ internal static class Search
         {
             if (!tmdb.TryTake(UserOf(context))) return ApiResults.Error(ApiErrorCode.Busy);
 
-            // Past its OMDb share the season comes without OMDb's scores; the IMDb pack's still show.
+            // Past its OMDb share the season comes without OMDb's scores. The IMDb pack's still show.
             var withOmdb = omdb == true && omdbHour.TryTake(UserOf(context));
             var answer = await SearchFor(context, shared).GetOnlineSeasonAsync(tmdbId, season, withOmdb, context.RequestAborted);
             return answer.Value is { } details ? ApiResults.Ok(details) : ApiResults.NoAnswer(answer.Problem);

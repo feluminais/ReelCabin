@@ -54,7 +54,7 @@ public interface PartySeat {
     public val followed: StateFlow<Player?>
 
     /**
-     * Seats [player] when the session plays [fileId]; true when it does. A player opening another file while in a
+     * Seats [player] when the session plays [fileId]. True when it does. A player opening another file while in a
      * session leaves it, as one device plays one file at a time.
      */
     public fun attach(fileId: Int, player: Player): Boolean
@@ -84,7 +84,7 @@ public interface PartySeat {
  * a status every [PartyRules.statusEvery]. Leaving, or the room going, leaves the player playing on its own.
  *
  * Only the built-in player joins: another app's player can't be driven. The tick, the fetch after a change and the
- * calls below take turns under one gate; a tick that finds it taken is skipped. A server that can't be reached makes the
+ * calls below take turns under one gate. A tick that finds it taken is skipped. A server that can't be reached makes the
  * session out of sync: the player is left alone and each tick asks to rejoin. The app out of sight for more than
  * [LEAVE_IN_BACKGROUND_AFTER] leaves the session.
  *
@@ -176,14 +176,14 @@ public class PartySession(
         }
     }
 
-    /** Leaves the room; the player plays on. */
+    /** Leaves the room. The player plays on. */
     public suspend fun leave() {
         gate.withLock { leaveCore() }
     }
 
     /**
      * The app went out of sight: past [LEAVE_IN_BACKGROUND_AFTER] the session is left and the player paused. A timer
-     * counts it while the phone is awake; asleep, or with the app frozen, [onForeground] finds the time gone by.
+     * counts it while the phone is awake. Asleep, or with the app frozen, [onForeground] finds the time gone by.
      */
     public fun onBackground() {
         synchronized(seatGate) {
@@ -229,7 +229,7 @@ public class PartySession(
             seated
         }
         _followed.value = null
-        // A player on a file the room has moved from is on its way out; one on the room's file closed.
+        // A player on a file the room has moved from is on its way out. One on the room's file closed.
         if (left.fileId == _state.value?.room?.fileId) scope.launch { leave() }
     }
 
@@ -321,7 +321,7 @@ public class PartySession(
             }
             return null
         }
-        // A person's skip goes to the room first, as a seek; the reconciler hears of the end once the room is there too.
+        // A person's skip goes to the room first, as a seek. The reconciler hears of the end once the room is there too.
         if (roomsEnd && _endedWithRoom.value !== player) reconciler.playerEnded()
         _endedWithRoom.value = player.takeIf { roomsEnd }
         seen = Seen(player, now.positionS, now.playing, nowMs)
@@ -362,7 +362,7 @@ public class PartySession(
 
     /**
      * Called with the gate held. Takes a reply in: the clock learns from it and it becomes the room unless it is older.
-     * A room that is gone, or that this phone is no longer in, ends the session; a server that can't be reached makes it
+     * A room that is gone, or that this phone is no longer in, ends the session. A server that can't be reached makes it
      * out of sync.
      *
      * @return whether the session goes on in step.

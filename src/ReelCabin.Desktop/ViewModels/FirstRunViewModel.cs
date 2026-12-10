@@ -42,7 +42,7 @@ public sealed partial class FirstRunViewModel : ObservableObject, IDisposable
 
     public string SettingsPath { get; }
 
-    /// <summary>The corrupt settings file, where it is kept now; null when none was moved aside.</summary>
+    /// <summary>The corrupt settings file, where it is kept now. Null when none was moved aside.</summary>
     public string? KeptSettings { get; }
 
     [ObservableProperty]

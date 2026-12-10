@@ -64,7 +64,7 @@ public static class CorpusPipeline
     /// <summary>What identification stored for one file.</summary>
     /// <param name="Episodes">The linked episodes as (season, number) of <paramref name="Title"/>.</param>
     /// <param name="EpisodeTitles">The episode titles parsed from the name.</param>
-    /// <param name="Part">The file is this part of its episode; null when it holds the episode whole.</param>
+    /// <param name="Part">The file is this part of its episode. Null when it holds the episode whole.</param>
     public sealed record IdentifiedFile(
         string RelPath, MediaKind ParsedKind, string Status, TitleRow? Title,
         IReadOnlyList<(int Season, int Number)>? Episodes = null, IReadOnlyList<string>? EpisodeTitles = null, int? Part = null);
@@ -122,7 +122,7 @@ public static class CorpusPipeline
                 items.Add(ItemFor(path, TitleKind.Show, show.ToList()));
             }
 
-            // A folder with one movie is the item; otherwise each movie file is its own item.
+            // A folder with one movie is the item. Otherwise each movie file is its own item.
             var wholeFolder = episodes.Count == 0 && movies.Count == 1;
             foreach (var movie in movies)
                 items.Add(ItemFor(wholeFolder ? top.Key : movie.RelPath, TitleKind.Movie, [movie]));

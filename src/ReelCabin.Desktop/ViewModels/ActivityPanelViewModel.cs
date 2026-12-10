@@ -101,7 +101,7 @@ public sealed partial class ActivityPanelViewModel : ObservableObject
     });
 
     // Shows a keyed entry as the hub has it now. Its events are raised outside the hub's lock, so two of them can
-    // arrive in either order; reading the hub makes the order harmless, and makes the snapshot's entries need no
+    // arrive in either order. Reading the hub makes the order harmless, and makes the snapshot's entries need no
     // bookkeeping.
     private void Sync(string key)
     {

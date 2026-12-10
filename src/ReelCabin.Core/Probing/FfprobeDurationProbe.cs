@@ -7,7 +7,7 @@ using ReelCabin.Core.Activity;
 namespace ReelCabin.Core.Probing;
 
 /// <summary>Reads durations by running ffprobe. Without ffprobe every call returns null.</summary>
-/// <param name="ffprobePath">Configured ffprobe location; null or blank looks "ffprobe" up on PATH.</param>
+/// <param name="ffprobePath">Configured ffprobe location. Null or blank looks "ffprobe" up on PATH.</param>
 public sealed class FfprobeDurationProbe(Func<string?> ffprobePath, ActivityHub hub) : IDurationProbe
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);

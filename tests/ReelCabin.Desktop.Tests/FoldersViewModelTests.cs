@@ -156,7 +156,7 @@ public sealed class FoldersViewModelTests : IDisposable
         Assert.Equal(2, _confirmations.Count);
         Assert.Equal("Remove \"Movies\" from the library?", _confirmations[0].Question);
         Assert.Equal("Remove", _confirmations[0].Yes);
-        // What a re-add can't bring back is named; a title's own name, hide, poster and collection are not, since they stay.
+        // What a re-add can't bring back is named. A title's own name, hide, poster and collection are not, since they stay.
         foreach (var lost in new[] { "watch progress", "fixed matches", "remembered picks", "\"not a movie or show\" marks", "Viewers lose access" })
             Assert.Contains(lost, _confirmations[0].Detail);
         foreach (var kept in new[] { "renames", "poster", "collection" }) Assert.DoesNotContain(kept, _confirmations[0].Detail);

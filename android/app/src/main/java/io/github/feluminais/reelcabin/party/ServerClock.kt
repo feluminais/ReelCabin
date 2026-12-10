@@ -40,7 +40,7 @@ public class ServerClock(private val monotonicMs: () -> Long, private val wallMs
     public val lastTripMs: Long?
         get() = synchronized(gate) { latestTripMs }
 
-    /** The server's time now, in Unix milliseconds; the phone's own until the first sample. */
+    /** The server's time now, in Unix milliseconds. The phone's own until the first sample. */
     public val nowMs: Long
         get() = synchronized(gate) { if (sampled) serverMs + (monotonicMs() - midMs) else wallMs() }
 }

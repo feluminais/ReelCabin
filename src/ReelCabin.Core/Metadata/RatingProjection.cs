@@ -11,19 +11,19 @@ public readonly record struct RatingPick(double Value, RatingSource Source, bool
     /// <summary>Draw the source icon with its brand colours instead of an outline.</summary>
     public bool ColoredIcon { get; init; }
 
-    /// <summary>The source to label the rating with; null for no icon.</summary>
+    /// <summary>The source to label the rating with. Null for no icon.</summary>
     public RatingSource? Icon => HideIcon ? null : Source;
 }
 
 /// <summary>
-/// Chooses which rating a model shows first. The cache keeps both the TMDB and the IMDb value; this picks one when a
+/// Chooses which rating a model shows first. The cache keeps both the TMDB and the IMDb value. This picks one when a
 /// model is read, so changing the choice needs no fetch. The chosen source leads when it has a rating, the other one
 /// otherwise, so a title only one source rated still shows that rating. The model keeps both values, and
 /// <c>RatingFrom</c> says whose <c>Rating</c> is.
 /// </summary>
 public static class RatingProjection
 {
-    /// <summary>The rating shown first: <paramref name="lead"/>'s when it has one, else the other one's; null when neither has one.</summary>
+    /// <summary>The rating shown first: <paramref name="lead"/>'s when it has one, else the other one's. Null when neither has one.</summary>
     public static RatingPick? Pick(double? tmdb, double? imdb, RatingSource lead) => lead == RatingSource.Imdb
         ? imdb is { } i ? new RatingPick(i, RatingSource.Imdb) : tmdb is { } t ? new RatingPick(t, RatingSource.Tmdb) : null
         : tmdb is { } t2 ? new RatingPick(t2, RatingSource.Tmdb) : imdb is { } i2 ? new RatingPick(i2, RatingSource.Imdb) : null;
@@ -82,7 +82,7 @@ public static class RatingProjection
         }).ToList(),
     };
 
-    /// <param name="imdbRating">The IMDb rating of the candidate's title when the cache already knows it; no request is made for it.</param>
+    /// <param name="imdbRating">The IMDb rating of the candidate's title when the cache already knows it. No request is made for it.</param>
     public static SearchCandidate Apply(SearchCandidate candidate, double? imdbRating, RatingSource lead, int imdbVotes = 0)
     {
         var tmdb = candidate.RatingFrom is null ? candidate.Rating : candidate.TmdbRating;

@@ -48,7 +48,7 @@ public sealed class ActivityHub
 
     /// <summary>
     /// Marks a folder as waiting to scan until the scanner starts it, so a folder that was just added, or is in line
-    /// behind another folder, never looks empty. Dispose the result once the scan ended or will not run; until
+    /// behind another folder, never looks empty. Dispose the result once the scan ended or will not run. Until
     /// then the folder shows as waiting whenever it is not scanning.
     /// </summary>
     public IDisposable QueueScan(int folderId)
@@ -60,7 +60,7 @@ public sealed class ActivityHub
         }
         catch
         {
-            queued.Dispose(); // a subscriber threw after the folder was queued; nobody gets the handle to release it
+            queued.Dispose(); // a subscriber threw after the folder was queued. Nobody gets the handle to release it
             throw;
         }
 
@@ -133,7 +133,7 @@ public sealed class ActivityHub
     /// <summary>
     /// Adds an entry. One logged with a <paramref name="key"/> stands for a condition that can change or end: while an
     /// entry with that key is listed, logging the key again puts the new text in its place, at its time, and raises
-    /// <see cref="EntryReplaced"/> (nothing at all when the text is the same); <see cref="Resolve"/> takes it out.
+    /// <see cref="EntryReplaced"/> (nothing at all when the text is the same). <see cref="Resolve"/> takes it out.
     /// </summary>
     public void Log(ActivityLevel level, string message, string? hint = null, string? key = null, IReadOnlyList<ActivityLink>? links = null)
     {
@@ -182,7 +182,7 @@ public sealed class ActivityHub
         return true;
     }
 
-    /// <summary>Resolves every keyed entry whose key <paramref name="matches"/>; returns how many left.</summary>
+    /// <summary>Resolves every keyed entry whose key <paramref name="matches"/>. Returns how many left.</summary>
     public int ResolveAll(Func<string, bool> matches)
     {
         List<string> keys;
@@ -191,7 +191,7 @@ public sealed class ActivityHub
         return keys.Count(Resolve);
     }
 
-    /// <summary>The entry listed under the key now; null when there is none.</summary>
+    /// <summary>The entry listed under the key now. Null when there is none.</summary>
     public ActivityEntry? Find(string key)
     {
         lock (_gate) return _keyed.TryGetValue(key, out var node) ? node.Value : null;

@@ -99,7 +99,7 @@ public sealed class PartyReconcilerTests
                 Assert.InRange(Math.Abs(player.PositionAt(T0 + t) - (100 + t / 1000.0)), 0, PartyRules.DriftLimit.TotalSeconds);
         }
 
-        // The first seek measures the 3 s the player sits; the second aims 3 s ahead, where the room is when it moves.
+        // The first seek measures the 3 s the player sits. The second aims 3 s ahead, where the room is when it moves.
         Assert.Equal([(0L, 100.0), (5_000L, 108.0)], seeks);
     }
 
@@ -128,7 +128,7 @@ public sealed class PartyReconcilerTests
         for (var t = Tick; t <= 9_000; t += Tick)
             Is(reconciler.Step(Room(), player.Snapshot(T0 + t), T0 + t));
 
-        // It sat 8 s; the room is at 109.5 and the seek leads by SeekGap, not 8 s.
+        // It sat 8 s. The room is at 109.5 and the seek leads by SeekGap, not 8 s.
         Is(reconciler.Step(Room(), player.Snapshot(T0 + 9_500), T0 + 9_500), new PartyAction.Seek(114.5));
     }
 
@@ -142,7 +142,7 @@ public sealed class PartyReconcilerTests
         for (var t = Tick; t <= 2_500; t += Tick)
             Is(reconciler.Step(room, Player(true, 100), T0 + t));
 
-        // The guest pauses, which is undone a step later; the player runs on from 100 s once it plays.
+        // The guest pauses, which is undone a step later. The player runs on from 100 s once it plays.
         Is(reconciler.Step(room, Player(false, 100), T0 + 3_000));
         Is(reconciler.Step(room, Player(false, 100), T0 + 3_500), new PartyAction.Play(), new PartyAction.Notice(HostOnlyNotice));
         for (var t = 4_000L; t < 5_000; t += Tick)
@@ -169,7 +169,7 @@ public sealed class PartyReconcilerTests
             }
         }
 
-        // 4.5 s measured from the first seek; the second leads by it and lands in step, so there is no third.
+        // 4.5 s measured from the first seek. The second leads by it and lands in step, so there is no third.
         Assert.Equal([(0L, 100.0), (6_000L, 110.5)], seeks);
         Assert.InRange(Math.Abs(player.PositionAt(T0 + 40_000) - 140), 0, PartyRules.DriftLimit.TotalSeconds);
     }
@@ -237,7 +237,7 @@ public sealed class PartyReconcilerTests
         Is(reconciler.Step(Room(playing: false), Player(true, 100), T0), new PartyAction.Pause());
         Is(reconciler.Step(Room(playing: false), Player(false, 100.3), T0 + Tick));
 
-        // Someone else seeks the paused room; the player follows and lands there.
+        // Someone else seeks the paused room. The player follows and lands there.
         var moved = Room(playing: false, positionS: 300, atMs: T0 + Tick, seq: Seq + 1);
         Is(reconciler.Step(moved, Player(false, 100.3), T0 + 2 * Tick), new PartyAction.Seek(300));
         Is(reconciler.Step(moved, Player(false, 300), T0 + 3 * Tick));
@@ -332,7 +332,7 @@ public sealed class PartyReconcilerTests
         reconciler.PlayerShowed(playing: true);
         Is(reconciler.Step(Room(), Player(true, 100.3), T0 + Tick));
 
-        // Someone else pauses the room; the player follows, and that is this app's own pause.
+        // Someone else pauses the room. The player follows, and that is this app's own pause.
         var paused = Room(playing: false, positionS: 100.8, atMs: T0 + 2 * Tick, seq: Seq + 1);
         Is(reconciler.Step(paused, Player(true, 100.8), T0 + 2 * Tick), new PartyAction.Pause());
         Is(reconciler.Step(paused, Player(false, 100.9), T0 + 3 * Tick));
@@ -415,7 +415,7 @@ public sealed class PartyReconcilerTests
         Is(reconciler.Step(hold, Player(false, 101.3), T0 + 4 * Tick));
     }
 
-    // The room holds ahead of the one who stalled; seeking there is how they catch up.
+    // The room holds ahead of the one who stalled. Seeking there is how they catch up.
     [Fact]
     public void Hold_SeeksTheStalledPlayerToWhereTheRoomStopped()
     {
@@ -430,7 +430,7 @@ public sealed class PartyReconcilerTests
         var room = Room(positionS: 100.4);
         var reconciler = new PartyReconciler();
 
-        // A late joiner far behind is seeked; VLC takes it 300 ms later and from then on drops the fraction.
+        // A late joiner far behind is seeked. VLC takes it 300 ms later and from then on drops the fraction.
         Is(reconciler.Step(room, Player(true, 70), T0), new PartyAction.Seek(100.4));
         for (var t = Tick; t <= 20_000; t += Tick)
         {
@@ -455,7 +455,7 @@ public sealed class PartyReconcilerTests
         Assert.Equal(MemberState.Playing, reconciler.Reported);
     }
 
-    // The room waits for a player that stalls; a seek would only start its buffering over.
+    // The room waits for a player that stalls. A seek would only start its buffering over.
     [Fact]
     public void StalledPlayer_IsNotDriftSeeked_BeforeTheHold()
     {
@@ -631,8 +631,8 @@ public sealed class PartyReconcilerTests
 
     /// <summary>
     /// Sam (host) and Anna each follow one room through a reconciler. Every message takes 200 ms each way and every player
-    /// takes 300 ms to do what the app asks. Sam pauses; Anna seeks a second later; Sam plays; Sam seeks while it plays;
-    /// then both pause in the same tick. Nobody may end up fighting: the room takes one command per human action at most,
+    /// takes 300 ms to do what the app asks. Sam pauses. Anna seeks a second later. Sam plays. Sam seeks while it plays.
+    /// Then both pause in the same tick. Nobody may end up fighting: the room takes one command per human action at most,
     /// and everything settles.
     /// </summary>
     [Fact]
@@ -674,7 +674,7 @@ public sealed class PartyReconcilerTests
 
     /// <summary>
     /// A playing player that runs on from each seek <paramref name="freeze"/> after it was asked. Until
-    /// <paramref name="showAfter"/> has passed it still reports where it was running before the seek; from then on it
+    /// <paramref name="showAfter"/> has passed it still reports where it was running before the seek. From then on it
     /// reports the seek's target until it runs on.
     /// </summary>
     private sealed class FreezingPlayer(TimeSpan freeze, double positionS, long startMs, TimeSpan showAfter = default)

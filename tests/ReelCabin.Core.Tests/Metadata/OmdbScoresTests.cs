@@ -70,7 +70,7 @@ public sealed class OmdbScoresTests : IDisposable
 
         var season = await _cache.GetSeasonWithOmdbScoresAsync(60059, 2, Ct);
 
-        // The pack's score still leads; OMDb's is beside it, and fills the episode the pack has nothing for.
+        // The pack's score still leads. OMDb's is beside it, and fills the episode the pack has nothing for.
         Assert.Equal([8.9, 8.4], season.Episodes.Select(e => e.ImdbRating));
         Assert.Equal([ImdbOrigin.Omdb, ImdbOrigin.File], season.Episodes.Select(e => e.ImdbFrom));
         Assert.Equal([8.9, 8.5], season.Episodes.Select(e => e.OmdbScore?.Value));

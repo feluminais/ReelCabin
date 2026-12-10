@@ -26,12 +26,12 @@ public sealed record DropAmong(IMovableList Items, int Index, Action<int> Move) 
 
 /// <summary>
 /// Dragging poster cards and collection tiles with the mouse or a pen: a press on one, then a move, carries it. A copy of
-/// the card, raised on a panel, follows the pointer, and its place in the grid stays empty; with several, a badge counts
+/// the card, raised on a panel, follows the pointer, and its place in the grid stays empty. With several, a badge counts
 /// them. Among the cards the empty place moves to where they would land, the other cards making room, and letting go
 /// leaves them there. On a target, such as a collection, an outline marks it. Escape, letting go where there is no
 /// place, the window losing the focus and the page closing put everything back. The wheel scrolls the page. Nearing the
 /// drop targets, the copy fades, so the target under it stays readable.
-/// <para>The view says what a press carries and where a point lands; this class owns the gesture and what is drawn.</para>
+/// <para>The view says what a press carries and where a point lands. This class owns the gesture and what is drawn.</para>
 /// </summary>
 public sealed class CardDrag
 {
@@ -70,8 +70,8 @@ public sealed class CardDrag
     private bool _viewFocusable;
 
     /// <param name="view">The page's view.</param>
-    /// <param name="carried">What a drag that starts on this item carries; nothing when it can't be dragged now.</param>
-    /// <param name="placeAt">Where the carried items would land at this point of the view; null where there is no place.</param>
+    /// <param name="carried">What a drag that starts on this item carries. Nothing when it can't be dragged now.</param>
+    /// <param name="placeAt">Where the carried items would land at this point of the view. Null where there is no place.</param>
     /// <param name="scroller">The scroller the wheel moves during a drag.</param>
     public CardDrag(
         Control view, Func<PosterItemViewModel, IReadOnlyList<PosterItemViewModel>> carried,
@@ -176,7 +176,7 @@ public sealed class CardDrag
         // The card's button loses the pointer, so the release is no click.
         pointer.Capture(_view);
         // A list control keeps the element that has the focus where it was when its item moves, so the page holds the
-        // focus while the cards move; the card gets it back when the drag ends.
+        // focus while the cards move. The card gets it back when the drag ends.
         _viewFocusable = _view.Focusable;
         _view.Focusable = true;
         _view.Focus();
@@ -303,7 +303,7 @@ public sealed class CardDrag
         if (Arrange(shown, _before)) _view.UpdateLayout();
     }
 
-    // Moves the items of the list into this order; false when there was nothing to move. A list that changed under the
+    // Moves the items of the list into this order. False when there was nothing to move. A list that changed under the
     // drag (a scan added a title) is left as it is.
     private static bool Arrange(IMovableList list, IReadOnlyList<object> order)
     {

@@ -15,7 +15,7 @@ public sealed class ConnectivityTests
     public async Task ReportOffline_ProbesEveryMinute_UntilTheProbeSucceeds()
     {
         var answers = new Queue<bool>([false, false, true]);
-        // The instant clock lets the retry loop run to the end on its own thread; hold its first probe until the
+        // The instant clock lets the retry loop run to the end on its own thread. Hold its first probe until the
         // offline state has been checked.
         var checkedOffline = new TaskCompletionSource();
         using var connectivity = new Connectivity(

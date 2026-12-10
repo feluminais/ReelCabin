@@ -6,7 +6,7 @@ namespace ReelCabin.Core.Players.MediaControls;
 /// <summary>
 /// A player from the Microsoft Store. It has no exe to start with switches: Windows starts it by its app id. The ones in
 /// <see cref="All"/> have no interface of their own, and ReelCabin opens files in them and talks to them through
-/// Windows media controls; <see cref="Kodi"/> is driven as the Kodi from kodi.tv is.
+/// Windows media controls. <see cref="Kodi"/> is driven as the Kodi from kodi.tv is.
 /// </summary>
 /// <param name="Id">The player id, as in <see cref="PlayerInfo.Id"/>.</param>
 /// <param name="AppId">The app user model id: what Windows activates and what names the app's media controls.</param>
@@ -35,7 +35,7 @@ public sealed record StoreApp(string Id, string Name, string AppId, string Proce
 
     public static StoreApp? ById(string playerId) => All.FirstOrDefault(app => app.Id == playerId);
 
-    /// <summary>The app id in a <see cref="ShellPath"/>; null for any other path.</summary>
+    /// <summary>The app id in a <see cref="ShellPath"/>. Null for any other path.</summary>
     public static string? AppIdOf(string path) =>
         path.StartsWith(AppsFolder, StringComparison.OrdinalIgnoreCase) && path.Length > AppsFolder.Length ? path[AppsFolder.Length..] : null;
 }
@@ -177,7 +177,7 @@ public sealed partial class StoreAppProcess : IPlayerProcess
     public int ExitCode => _process.ExitCode;
 
     /// <summary>
-    /// Whether the process has a window. Its window sits inside a frame while it is shown; once minimized it stands
+    /// Whether the process has a window. Its window sits inside a frame while it is shown. Once minimized it stands
     /// alone, hidden by Windows.
     /// </summary>
     public static bool HasWindow(int processId)

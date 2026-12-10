@@ -14,7 +14,7 @@ public sealed record IgnoredFolder(string Name, string Label);
 public sealed record NotMediaItem(int FileId, string RelPath, string Label);
 
 /// <summary>
-/// One library folder as the Folders page shows it. The row comes from the library; the scan state comes from the hub
+/// One library folder as the Folders page shows it. The row comes from the library. The scan state comes from the hub
 /// and changes in place while a scan runs (<see cref="SetScan"/>), so the row's progress bar is not rebuilt.
 /// </summary>
 public sealed partial class FolderItem : ObservableObject
@@ -25,7 +25,7 @@ public sealed partial class FolderItem : ObservableObject
     private string _idleSummary = "";
 
     /// <param name="scanFailed">The folder's last scan threw (the status bar says so too).</param>
-    /// <param name="scan">Where the folder's scan is; null when none runs or waits.</param>
+    /// <param name="scan">Where the folder's scan is. Null when none runs or waits.</param>
     public FolderItem(FolderRow row, bool scanFailed = false, FolderScan? scan = null)
     {
         Id = row.Id;
@@ -71,7 +71,7 @@ public sealed partial class FolderItem : ObservableObject
             : CountTitles(row) ?? (row.FileCount == 1 ? "1 file" : $"{row.FileCount} files");
     }
 
-    /// <summary>"3 shows, 12 movies": what the folder holds, not how many files; null while none of its files has a title yet.</summary>
+    /// <summary>"3 shows, 12 movies": what the folder holds, not how many files. Null while none of its files has a title yet.</summary>
     private static string? CountTitles(FolderRow row)
     {
         var parts = new List<string>(2);
@@ -95,7 +95,7 @@ public sealed partial class FolderItem : ObservableObject
 
     /// <summary>
     /// The folder is being removed. Removing switches it off first and tells the library, so for a moment the row reads
-    /// disabled; enabling it then would start a scan just before the rows go.
+    /// disabled. Enabling it then would start a scan just before the rows go.
     /// </summary>
     [ObservableProperty]
     public partial bool IsRemoving { get; set; }
@@ -146,7 +146,7 @@ public sealed partial class FolderItem : ObservableObject
         ScanPercent = IsScanning && !IsScanIndeterminate ? Math.Clamp(scan!.Done * 100.0 / scan.Total, 0, 100) : 0;
     }
 
-    /// <summary>The last part of a path; a drive root has no name of its own, so it is the path.</summary>
+    /// <summary>The last part of a path. A drive root has no name of its own, so it is the path.</summary>
     public static string NameOf(string path)
     {
         var name = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(path));
@@ -194,7 +194,7 @@ public sealed partial class FoldersViewModel : PageViewModel
     [NotifyPropertyChangedFor(nameof(ShowEmpty))]
     public partial bool IsLoaded { get; private set; }
 
-    /// <summary>Why the last action did nothing ("That folder is already in the library."); null otherwise.</summary>
+    /// <summary>Why the last action did nothing ("That folder is already in the library."). Null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial string? Message { get; private set; }
@@ -233,7 +233,7 @@ public sealed partial class FoldersViewModel : PageViewModel
     }
 
     // A folder that was busy when these rows were read and is idle now may come with counts from before its scan, and
-    // for a folder just added that says "No videos found". Its row keeps the scan it showed; recording the scan's
+    // for a folder just added that says "No videos found". Its row keeps the scan it showed. Recording the scan's
     // result tells the library it changed, and the reload that follows reads the new counts with the folder idle.
     private static FolderScan? HeldScan(int folderId, StatusSnapshot busy, Dictionary<int, FolderItem> shown) =>
         busy.ScanOf(folderId) is { } then ? shown.GetValueOrDefault(folderId)?.Scan ?? then : null;

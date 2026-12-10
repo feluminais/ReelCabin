@@ -34,7 +34,7 @@ public sealed record CollectionName(int Id, string Name)
 
 /// <summary>
 /// What the right-click menu of a card and the selection bar offer, and what each entry does. Only entries that apply
-/// are offered; a viewer of a shared library gets no entry that edits it. One serves every page of cards.
+/// are offered. A viewer of a shared library gets no entry that edits it. One serves every page of cards.
 /// </summary>
 public sealed class CardMenu
 {
@@ -120,7 +120,7 @@ public sealed class CardMenu
         if (_s.FilesHere && (card.FileId is not null || card.State.OnDisk))
             entries.Add(new MenuEntry("Media info", () => _s.ShowMediaInfoAsync(card.TitleId, card.Name, card.FileId)));
 
-        // A Continue watching card stands for its file; any other for every file of the title.
+        // A Continue watching card stands for its file. Any other for every file of the title.
         if (_s.FilesHere && (card.FileId is not null || card.State.OnDisk || card.State.CanRemoveMissing))
             entries.Add(new MenuEntry(TitleServices.RevealEntry, () => _s.RevealAsync(library =>
                 card.FileId is { } file ? [file] : library.FileIdsOf(card.TitleId))));
@@ -202,7 +202,7 @@ public sealed class CardMenu
         catch (Exception e)
         {
             _s.Hub.Log(ActivityLevel.Warning, $"Couldn't read the picture: {e.Message}");
-            // The app's own refusals say why in words; anything else is the system's.
+            // The app's own refusals say why in words. Anything else is the system's.
             await Dialogs.Message(e is InvalidDataException ? e.Message : "Couldn't read that picture. Choose a different file.");
             return;
         }
@@ -295,7 +295,7 @@ public sealed class CardMenu
         await EditAsync("reset the progress", library => library.ResetTitles(ids), cards, page);
     }
 
-    /// <summary>"Add to collection" for library titles and watchlist titles; nothing for a viewer.</summary>
+    /// <summary>"Add to collection" for library titles and watchlist titles. Nothing for a viewer.</summary>
     public IEnumerable<MenuEntry> CollectionEntries(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
     {
         if (CanEdit && cards.Count > 0) yield return new MenuEntry("Add to collection") { Submenu = () => AddEntries(cards, page) };
@@ -354,11 +354,11 @@ public sealed class CardMenu
         }
     }
 
-    /// <summary>The watchlist title a card stands for when its files are not in the library; null for a library title.</summary>
+    /// <summary>The watchlist title a card stands for when its files are not in the library. Null for a library title.</summary>
     public static SavedRef? SavedOf(PosterCardViewModel card) =>
         card.Source is WatchlistEntry { LibraryTitleId: null } entry ? new SavedRef(entry.TmdbId, entry.Kind) : null;
 
-    /// <summary>Asks for a name and makes a collection holding the cards' titles; no cards makes an empty one.</summary>
+    /// <summary>Asks for a name and makes a collection holding the cards' titles. No cards makes an empty one.</summary>
     public async Task NewCollectionAsync(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
     {
         var name = await Dialogs.AskName(new NamePrompt("New collection", "", "Create")
@@ -410,7 +410,7 @@ public sealed class CardMenu
         return true;
     }
 
-    // The card leaves the page at once, so the notice offers the way back; Undo shows only the titles this hid.
+    // The card leaves the page at once, so the notice offers the way back. Undo shows only the titles this hid.
     private async Task HideAsync(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
     {
         var hidden = IdsOf(cards.Where(c => !c.State.HiddenByEdit).ToList());
@@ -487,7 +487,7 @@ public sealed class CardMenu
     private Task PlayAsync(PosterCardViewModel card, string? playerId = null, bool fromStart = false) =>
         PlayAsync(card.FileId, card.TitleId, playerId, fromStart: fromStart);
 
-    /// <param name="playerId">The player for this one start; null for the chosen one.</param>
+    /// <param name="playerId">The player for this one start. Null for the chosen one.</param>
     private async Task PlayAsync(int? fileId, int titleId, string? playerId = null, bool chooseTracks = false, bool fromStart = false)
     {
         try

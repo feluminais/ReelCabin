@@ -4,7 +4,7 @@ using ReelCabin.Core.Activity;
 namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>
-/// Where a link on an Activity entry leads. An <see cref="ActivityLink"/> carries it as <see cref="Text"/>; the panel
+/// Where a link on an Activity entry leads. An <see cref="ActivityLink"/> carries it as <see cref="Text"/>. The panel
 /// reads it back with <see cref="Parse"/> and the shell opens it.
 /// </summary>
 public abstract record ActivityTarget

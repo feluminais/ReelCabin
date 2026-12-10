@@ -34,7 +34,7 @@ public static class MpcApi
     public const uint CMD_CLOSEAPP = 0xA0004006;
 
     /// <summary>
-    /// Splits a multi-parameter payload on <c>|</c>. MPC-HC escapes a literal <c>|</c> as <c>\|</c>; any other
+    /// Splits a multi-parameter payload on <c>|</c>. MPC-HC escapes a literal <c>|</c> as <c>\|</c>. Any other
     /// backslash (as in a file path) is kept as is.
     /// </summary>
     public static IReadOnlyList<string> SplitPayload(string payload)

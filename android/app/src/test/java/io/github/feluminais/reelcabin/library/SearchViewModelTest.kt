@@ -18,7 +18,7 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.milliseconds
 
-// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope; both are still marked experimental.
+// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope. Both are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModelTest {
     private val main = UnconfinedTestDispatcher()

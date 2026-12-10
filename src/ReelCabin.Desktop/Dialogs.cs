@@ -15,7 +15,7 @@ namespace ReelCabin.Desktop;
 
 /// <summary>
 /// The system dialogs the pages need: folder, program and picture pickers, yes or no questions (including the delete confirmation and "did you finish?"), the dialogs of a card's menu, and the default browser.
-/// The main window sets <see cref="Owner"/> once it exists; until then (and in tests) every dialog answers "no".
+/// The main window sets <see cref="Owner"/> once it exists. Until then (and in tests) every dialog answers "no".
 /// </summary>
 public sealed class Dialogs
 {
@@ -52,7 +52,7 @@ public sealed class Dialogs
         return files.Count == 0 ? null : files[0].TryGetLocalPath();
     }
 
-    /// <summary>Asks <paramref name="question"/> with two buttons; true when the user pressed <paramref name="yes"/>.</summary>
+    /// <summary>Asks <paramref name="question"/> with two buttons. True when the user pressed <paramref name="yes"/>.</summary>
     /// <param name="question">What to ask.</param>
     /// <param name="yes">The button that goes ahead.</param>
     /// <param name="danger">The answer can't easily be undone, so the button looks like the Remove it answers for.</param>
@@ -196,7 +196,7 @@ public sealed class Dialogs
         return await dialog.ShowDialog<bool>(owner);
     }
 
-    /// <summary>Asks for a name; null when cancelled (or no window).</summary>
+    /// <summary>Asks for a name. Null when cancelled (or no window).</summary>
     public async Task<string?> AskNameAsync(NamePrompt prompt)
     {
         if (ShownOwner() is not { } owner) return null;
@@ -204,7 +204,7 @@ public sealed class Dialogs
         return await new NameDialog(prompt).ShowDialog<string?>(owner);
     }
 
-    /// <summary>Shows "Change poster"; finishes when it has closed.</summary>
+    /// <summary>Shows "Change poster". Finishes when it has closed.</summary>
     public async Task ChoosePosterAsync(PosterPickerViewModel picker)
     {
         if (ShownOwner() is not { } owner) return;
@@ -221,7 +221,7 @@ public sealed class Dialogs
         }
     }
 
-    /// <summary>The "Fix match" search for a title; what it was answered with, or null.</summary>
+    /// <summary>The "Fix match" search for a title. What it was answered with, or null.</summary>
     public async Task<MatchAnswer?> ChooseMatchAsync(Func<Action<MatchAnswer?>, FixMatchPickerViewModel> search, string name)
     {
         if (ShownOwner() is not { } owner) return null;
@@ -229,7 +229,7 @@ public sealed class Dialogs
         return await new FixMatchDialog(search, name).ShowDialog<MatchAnswer?>(owner);
     }
 
-    /// <summary>"Set episode" for one file; the episode and part picked, or null.</summary>
+    /// <summary>"Set episode" for one file. The episode and part picked, or null.</summary>
     public async Task<EpisodeAnswer?> ChooseEpisodeAsync(EpisodePickerViewModel picker)
     {
         if (ShownOwner() is not { } owner) return null;
@@ -238,7 +238,7 @@ public sealed class Dialogs
     }
 
     /// <summary>
-    /// A picture the user picked and placed in the photo editor, as the PNG kept for a poster; null when they
+    /// A picture the user picked and placed in the photo editor, as the PNG kept for a poster. Null when they
     /// cancelled either.
     /// </summary>
     /// <param name="title">The file picker's title.</param>
@@ -263,7 +263,7 @@ public sealed class Dialogs
         return await Task.Run(editor.ToPng);
     }
 
-    /// <summary>Says something; finishes when the user has closed it.</summary>
+    /// <summary>Says something. Finishes when the user has closed it.</summary>
     public async Task ShowMessageAsync(string message)
     {
         if (ShownOwner() is not { } owner) return;
@@ -306,7 +306,7 @@ public sealed class Dialogs
         await dialog.ShowDialog(owner);
     }
 
-    /// <summary>Lists the files that would go to the Recycle Bin; true when the user pressed Delete.</summary>
+    /// <summary>Lists the files that would go to the Recycle Bin. True when the user pressed Delete.</summary>
     public async Task<bool> ConfirmDeleteAsync(DeletePreview preview)
     {
         if (ShownOwner() is not { } owner) return false;
@@ -314,7 +314,7 @@ public sealed class Dialogs
         return await new ConfirmDeleteDialog(preview).ShowDialog<bool>(owner);
     }
 
-    /// <summary>Shows what a folder match would do; what the user chose to apply, or null.</summary>
+    /// <summary>Shows what a folder match would do. What the user chose to apply, or null.</summary>
     public async Task<FolderMatchProposal?> ConfirmFolderMatchAsync(FolderMatchProposal proposal)
     {
         if (ShownOwner() is not { } owner) return null;
@@ -367,7 +367,7 @@ public sealed class Dialogs
         return file?.TryGetLocalPath();
     }
 
-    /// <summary>Shows a Sharing page panel; finishes when it has closed.</summary>
+    /// <summary>Shows a Sharing page panel. Finishes when it has closed.</summary>
     public async Task ShowSharingPanelAsync(SharingPanel panel)
     {
         if (ShownOwner() is not { } owner) return;
@@ -384,7 +384,7 @@ public sealed class Dialogs
         }
     }
 
-    /// <summary>The Connect screen, over the shell; finishes when it has closed. Success restarts the app.</summary>
+    /// <summary>The Connect screen, over the shell. Finishes when it has closed. Success restarts the app.</summary>
     public async Task ShowConnectAsync(ConnectViewModel connect)
     {
         if (ShownOwner() is not { } owner) return;

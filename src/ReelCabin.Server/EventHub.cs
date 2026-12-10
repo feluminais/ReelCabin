@@ -92,7 +92,7 @@ internal sealed class EventHub(AccountService service, StreamRegistry streams, L
 
     private void OnDeviceSignedOut(int deviceId) => SignOut(listener => listener.DeviceId == deviceId);
 
-    // Owner rename affects ServerName/OwnerName shown to everyone; a viewer rename affects only that person's devices.
+    // Owner rename affects ServerName/OwnerName shown to everyone. A viewer rename affects only that person's devices.
     private void OnAccountRenamed(int userId) =>
         Send(AccountChanged, userId == Core.Storage.LibraryDatabase.OwnerId ? null : listener => listener.UserId == userId);
 

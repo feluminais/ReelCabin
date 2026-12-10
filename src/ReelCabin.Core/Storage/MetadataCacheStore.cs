@@ -7,12 +7,12 @@ namespace ReelCabin.Core.Storage;
 
 /// <summary>
 /// Which cache a stored answer belongs to. <see cref="Library"/> holds titles that are in the library and is never
-/// pruned; <see cref="Search"/> holds titles only looked at through search and expires after a day.
+/// pruned. <see cref="Search"/> holds titles only looked at through search and expires after a day.
 /// </summary>
 public enum CacheScope { Library, Search }
 
 /// <param name="FetchedAt">When the details came from TMDB.</param>
-/// <param name="ImdbFetchedAt">When the IMDb rating was looked up, even if IMDb had none; null if it never was.</param>
+/// <param name="ImdbFetchedAt">When the IMDb rating was looked up, even if IMDb had none. Null if it never was.</param>
 public sealed record CachedTitle(TitleDetails Details, DateTimeOffset FetchedAt, DateTimeOffset? ImdbFetchedAt);
 
 public sealed record CachedSeason(SeasonDetails Details, DateTimeOffset FetchedAt, DateTimeOffset? ImdbFetchedAt);

@@ -34,7 +34,7 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     /// included, and its review candidates are replaced. A source other than "user" never replaces the
     /// user's own match, nor a file the user marked "not a movie or show": the write is skipped and false is returned.
     /// </summary>
-    /// <param name="part">The file is this part of its one episode; null when it holds its episodes whole.</param>
+    /// <param name="part">The file is this part of its one episode. Null when it holds its episodes whole.</param>
     public bool SetMatch(int fileId, int titleId, IReadOnlyList<int> episodeIds, double confidence, string source, int? part = null) =>
         SetMatch(fileId, titleId, episodeIds, confidence, source, out _, part);
 
@@ -100,7 +100,7 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
 
     /// <summary>
     /// Takes back the user's picks for a title, in one transaction. Its files' links become automatic ones, which
-    /// identification may replace, and the files are set to "pending"; the rules that point at the title, and those
+    /// identification may replace, and the files are set to "pending". The rules that point at the title, and those
     /// that cover its files, are dropped. Returns the files set back.
     /// </summary>
     public IReadOnlyList<int> ForgetMatches(int titleId)
@@ -187,7 +187,7 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         return null;
     }
 
-    /// <summary>The show an episode belongs to; null for an id no episode has.</summary>
+    /// <summary>The show an episode belongs to. Null for an id no episode has.</summary>
     public int? TitleOfEpisode(int episodeId)
     {
         using var connection = db.Open();
@@ -393,7 +393,7 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     /// <summary>
     /// Stores the best five candidates (replacing earlier ones) and marks the file "review". With a
     /// provisional title the file keeps that title until the user decides. The candidates arrive best
-    /// first; the stored score is that rank (1.0 for the best, 0.1 less for each place after it).
+    /// first. The stored score is that rank (1.0 for the best, 0.1 less for each place after it).
     /// Skipped (false) for a file with a user match or one marked "not a movie or show".
     /// </summary>
     public bool SetReview(int fileId, IReadOnlyList<SearchCandidate> candidates, int? provisionalTitleId = null)

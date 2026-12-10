@@ -6,10 +6,10 @@ namespace ReelCabin.Core.Metadata;
 /// <summary>
 /// Once a TMDB key is set, gives the titles another source found TMDB's data: each title of the library and the
 /// watchlist keyed by its IMDb number is looked up on TMDB, and one TMDB has is refreshed, which reads it from TMDB
-/// under the key it already has. A title is looked up once while the app runs; one TMDB does not have costs that one
+/// under the key it already has. A title is looked up once while the app runs. One TMDB does not have costs that one
 /// request. Requests are background ones. The run stops when TMDB cannot be asked at all and carries on at the next.
 /// </summary>
-/// <param name="stored">The title as the cache holds it; null when it holds none.</param>
+/// <param name="stored">The title as the cache holds it. Null when it holds none.</param>
 /// <param name="refresh">Fetches the title again and stores it, and says how that ended.</param>
 public sealed class TmdbLinkBackfill(
     TitleAssembler assembler,

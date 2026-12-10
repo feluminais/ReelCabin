@@ -74,7 +74,7 @@ public sealed partial class AddPersonStep(IReadOnlyList<FolderChoice> folders, F
     [NotifyPropertyChangedFor(nameof(HasNoFolders))]
     public partial bool AllFolders { get; set; } = true;
 
-    /// <summary>Why the last try did nothing; null otherwise.</summary>
+    /// <summary>Why the last try did nothing. Null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial string? Message { get; set; }
@@ -166,7 +166,7 @@ public sealed partial class SetPasswordStep(Func<SetPasswordStep, Task> save) : 
     [ObservableProperty]
     public partial string Repeat { get; set; } = "";
 
-    /// <summary>Why the last try did nothing; null otherwise.</summary>
+    /// <summary>Why the last try did nothing. Null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial string? Message { get; set; }
@@ -278,7 +278,7 @@ public sealed partial class InviteStep : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string DoneLabel { get; private set; } = "Done";
 
-    /// <summary>Why copying failed, or that the invite wasn't copied; null otherwise.</summary>
+    /// <summary>Why copying failed, or that the invite wasn't copied. Null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial string? Message { get; private set; }
@@ -423,7 +423,7 @@ public sealed partial class ActivityStep : ObservableObject
     private bool _exporting;
 
     /// <param name="rows">Up to about 5,000 lines, newest first.</param>
-    /// <param name="export">Saves the log to a file; true when saved, false when cancelled.</param>
+    /// <param name="export">Saves the log to a file. True when saved, false when cancelled.</param>
     public ActivityStep(IReadOnlyList<SharingActivityRow> rows, Func<Task<bool>>? export = null)
     {
         Rows = rows;

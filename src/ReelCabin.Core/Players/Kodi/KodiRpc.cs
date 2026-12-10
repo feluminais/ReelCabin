@@ -33,7 +33,7 @@ public static class KodiRpc
     public const string OnPause = "Player.OnPause";
     public const string OnResume = "Player.OnResume";
 
-    /// <summary>One request as Kodi reads it; <paramref name="parameters"/> is a JSON object or null for none.</summary>
+    /// <summary>One request as Kodi reads it. <paramref name="parameters"/> is a JSON object or null for none.</summary>
     public static string Request(long id, string method, string? parameters) =>
         string.Create(CultureInfo.InvariantCulture, $"{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"{method}\",\"params\":{parameters ?? "{}"}}}");
 
@@ -72,7 +72,7 @@ public static class KodiRpc
         json.WriteEndObject();
     });
 
-    /// <summary>The id of the player that shows a video, from the answer to <see cref="ActivePlayers"/>; null when none does.</summary>
+    /// <summary>The id of the player that shows a video, from the answer to <see cref="ActivePlayers"/>. Null when none does.</summary>
     public static int? VideoPlayer(JsonElement players)
     {
         if (players.ValueKind != JsonValueKind.Array) return null;
@@ -90,7 +90,7 @@ public static class KodiRpc
         return null;
     }
 
-    /// <summary>A time Kodi wrote as hours, minutes, seconds and milliseconds under <paramref name="name"/>; null when it is not there.</summary>
+    /// <summary>A time Kodi wrote as hours, minutes, seconds and milliseconds under <paramref name="name"/>. Null when it is not there.</summary>
     public static TimeSpan? Time(JsonElement parent, string name)
     {
         if (parent.ValueKind != JsonValueKind.Object || !parent.TryGetProperty(name, out var time) || time.ValueKind != JsonValueKind.Object) return null;
@@ -100,10 +100,10 @@ public static class KodiRpc
             : null;
     }
 
-    /// <summary>The <c>speed</c> of the answer to <see cref="Properties"/>: 0 is paused; null when it is not there.</summary>
+    /// <summary>The <c>speed</c> of the answer to <see cref="Properties"/>: 0 is paused. Null when it is not there.</summary>
     public static int? Speed(JsonElement properties) => Part(properties, "speed");
 
-    /// <summary>The path in the answer to <see cref="Item"/>; null when Kodi named none.</summary>
+    /// <summary>The path in the answer to <see cref="Item"/>. Null when Kodi named none.</summary>
     public static string? File(JsonElement answer) =>
         answer.ValueKind == JsonValueKind.Object
         && answer.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Object
@@ -198,7 +198,7 @@ public sealed class JsonFramer
                 _object.Clear();
             }
 
-            // Nothing Kodi sends a session comes near this; whatever does is dropped up to the next object.
+            // Nothing Kodi sends a session comes near this. Whatever does is dropped up to the next object.
             if (_object.WrittenCount > MaxObjectBytes)
             {
                 _object.Clear();

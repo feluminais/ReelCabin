@@ -22,7 +22,7 @@ import java.io.IOException
  */
 @ConsistentCopyVisibility
 public data class Poster internal constructor(val name: String, val width: Int) {
-    /** Under the API root; it carries no token, which goes only in the Authorization header. */
+    /** Under the API root. It carries no token, which goes only in the Authorization header. */
     val route: String
         get() = "images/$width/$name"
 

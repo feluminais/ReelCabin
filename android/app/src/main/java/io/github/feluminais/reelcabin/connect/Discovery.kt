@@ -26,7 +26,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-/** A server that answered. [address] is host and port with no scheme; [name] is null unless it waits for a new device. */
+/** A server that answered. [address] is host and port with no scheme. [name] is null unless it waits for a new device. */
 public data class FoundServer(
     public val address: String,
     public val fingerprint: String,
@@ -48,7 +48,7 @@ public interface LocalNetworkAccess {
     public fun needsAsking(): Boolean
 }
 
-/** "Who is sharing here?" [nonce] comes back in the reply; [fingerprint] asks one server alone, or every one when null. */
+/** "Who is sharing here?" [nonce] comes back in the reply. [fingerprint] asks one server alone, or every one when null. */
 @Serializable
 public data class DiscoveryProbe(
     public val app: String,
@@ -57,7 +57,7 @@ public data class DiscoveryProbe(
     public val fingerprint: String?,
 )
 
-/** [port] is where the server's HTTPS listens; its address is wherever the reply came from. */
+/** [port] is where the server's HTTPS listens. Its address is wherever the reply came from. */
 @Serializable
 public data class DiscoveryReply(
     public val app: String,
@@ -127,7 +127,7 @@ public object Discovery {
  * Keep in step with ServerFinder.cs: how often the probe goes out, how long replies are taken and which reply wins for
  * a server reached over two networks.
  *
- * [targets] gives where to send; by default the broadcast address of each Wi-Fi or Ethernet network the phone is on.
+ * [targets] gives where to send. By default the broadcast address of each Wi-Fi or Ethernet network the phone is on.
  */
 public class UdpServerFinder(
     private val targets: () -> List<InetSocketAddress> = ::broadcasts,

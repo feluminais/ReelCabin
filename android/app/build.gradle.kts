@@ -50,7 +50,7 @@ val signing: Map<String, String> = signingKeys.mapNotNull { key ->
     (fromEnvironment ?: localProperties.getProperty(key)?.takeIf { it.isNotBlank() })?.let { key to it }
 }.toMap()
 
-// The ABIs a phone runs; emulators run x86 and x86_64.
+// The ABIs a phone runs. Emulators run x86 and x86_64.
 val phoneAbis = setOf("arm64-v8a", "armeabi-v7a")
 
 extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
@@ -100,7 +100,7 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
     }
 
     // libmpv brings four ABIs, which make one APK about four times the size. Every build type makes one APK per ABI
-    // and a universal one; the variant outputs below keep only those it ships.
+    // and a universal one. The variant outputs below keep only those it ships.
     splits {
         abi {
             isEnable = true
@@ -148,7 +148,7 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
         warningsAsErrors = true
         checkDependencies = false
         disable += setOf(
-            // Versions are pinned in libs.versions.toml, each with its reason; moving one is a change of its own.
+            // Versions are pinned in libs.versions.toml, each with its reason. Moving one is a change of its own.
             "GradleDependency",
             "NewerVersionAvailable",
             "AndroidGradlePluginVersion",

@@ -26,7 +26,7 @@ public interface IAttachableSession : IPlayerSession
     string PlayerName { get; }
 
     /// <summary>
-    /// One attempt to connect to a running player. False when none answers; the session is then unused and is
+    /// One attempt to connect to a running player. False when none answers. The session is then unused and is
     /// disposed. Valid once per session, in place of <see cref="IPlayerSession.StartAsync"/>.
     /// </summary>
     Task<bool> AttachAsync(CancellationToken ct);

@@ -18,7 +18,7 @@ namespace ReelCabin.Core.Players.MediaControls;
 /// time played since (<see cref="TimelineClock"/>), right to about half a second.
 /// </para>
 /// <para>
-/// The app names the file by a title, never by a path. The file a session opened is known; any other title is looked
+/// The app names the file by a title, never by a path. The file a session opened is known. Any other title is looked
 /// up with <c>findByTitle</c>, and <see cref="PlaybackEvent.FileChanged"/> has no path when that finds nothing. A
 /// session that follows an app the viewer opened attaches only when the title is found.
 /// </para>
@@ -92,7 +92,7 @@ public sealed class MediaControlsSession : IPlayerSession, IAttachableSession, I
     /// <param name="app">The app to play in.</param>
     /// <param name="controls">Windows media controls.</param>
     /// <param name="host">Opens files in the app.</param>
-    /// <param name="findByTitle">The path of the library file an app's title stands for; null when there is not exactly one.</param>
+    /// <param name="findByTitle">The path of the library file an app's title stands for. Null when there is not exactly one.</param>
     /// <param name="time">The clock for positions and for judging an early exit.</param>
     /// <param name="pollInterval">How often the app's media controls are read once a file is open (default 500 ms).</param>
     /// <param name="closeTimeout">How long disposal waits for the app to close before killing it (default 3 s).</param>
@@ -171,7 +171,7 @@ public sealed class MediaControlsSession : IPlayerSession, IAttachableSession, I
         StartAsync(filePath, startAt, paused: false, ct);
 
     /// <summary>
-    /// Opens the file in the app; once it is open, seeks to <paramref name="startAt"/> and, with
+    /// Opens the file in the app. Once it is open, seeks to <paramref name="startAt"/> and, with
     /// <paramref name="paused"/>, pauses it.
     /// </summary>
     public async Task StartAsync(string filePath, TimeSpan? startAt, bool paused, CancellationToken ct)
@@ -227,11 +227,11 @@ public sealed class MediaControlsSession : IPlayerSession, IAttachableSession, I
         _ = ObserveExitAsync(process);
     }
 
-    /// <summary>The app's position right now; null when it has no file open.</summary>
+    /// <summary>The app's position right now. Null when it has no file open.</summary>
     public async Task<TimeSpan?> GetPositionAsync(CancellationToken ct) =>
         (await ReadAsync(ct).ConfigureAwait(false))?.Position;
 
-    /// <summary>What the app says right now; null until Loaded, once the app has gone, and when it has no file open.</summary>
+    /// <summary>What the app says right now. Null until Loaded, once the app has gone, and when it has no file open.</summary>
     public Task<PlayerSnapshot?> SnapshotAsync(CancellationToken ct)
     {
         lock (_gate)

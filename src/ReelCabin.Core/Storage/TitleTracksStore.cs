@@ -36,7 +36,7 @@ public sealed class TitleTracksStore(LibraryDatabase db)
         return connection.Query<int>("SELECT title_id FROM title_tracks").ToHashSet();
     }
 
-    /// <summary>Saves a per-title override; null or empty clears it so global Settings apply again.</summary>
+    /// <summary>Saves a per-title override. Null or empty clears it so global Settings apply again.</summary>
     public void Set(int titleId, PlaybackTracks? tracks)
     {
         var audio = string.IsNullOrWhiteSpace(tracks?.AudioLanguage) ? null : tracks.AudioLanguage.Trim().ToLowerInvariant();

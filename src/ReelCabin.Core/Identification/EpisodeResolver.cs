@@ -168,7 +168,7 @@ public static class EpisodeResolver
 
     /// <summary>
     /// The story and part number in a file's name ("S05E03 Bender's Big Score. Part 3": "benders big score", 3), the
-    /// story normalized; null for a name with no part number or with several episode titles. A file read as a movie
+    /// story normalized. Null for a name with no part number or with several episode titles. A file read as a movie
     /// is named by its title.
     /// </summary>
     public static (string Story, int Number)? NamedPart(ParsedMedia parsed)
@@ -305,7 +305,7 @@ public static class EpisodeResolver
             && (parsed.Year is not { } year || e.AirDate is not { } aired || Math.Abs(aired.Year - year) <= 1));
     }
 
-    /// <summary>A TMDB name split into its story and part number; the number is null for a name without one.</summary>
+    /// <summary>A TMDB name split into its story and part number. The number is null for a name without one.</summary>
     private static (string Whole, int? Number) NumberOf(string name) =>
         NumberedName.Match(name) is { Success: true } m && ParseNumber(m.Groups["n"].Value) is { } n
             ? (m.Groups["whole"].Value, n)

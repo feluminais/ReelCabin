@@ -248,7 +248,7 @@ public sealed class LibraryDatabase
             version = ReadVersion(connection);
             if (version is < 1 or >= OldestUpgradable) return;
 
-            // Folds the WAL into the file, which then moves alone; a pooled connection would keep the file open.
+            // Folds the WAL into the file, which then moves alone. A pooled connection would keep the file open.
             Execute(connection, "PRAGMA wal_checkpoint(TRUNCATE)");
             SqliteConnection.ClearPool(connection);
         }

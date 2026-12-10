@@ -260,7 +260,7 @@
     <Panel x:Name="Root" Background="Transparent" Focusable="True" IsTabStop="False" PointerPressed="OnRootPressed">
         <DockPanel>
             <!-- Status bar: always visible. The button at the left rescans the library. The key segment opens Settings and
-                 the sharing segment opens Sharing; the rest toggles the activity panel. A problem segment (red) shows
+                 the sharing segment opens Sharing. The rest toggles the activity panel. A problem segment (red) shows
                  warnings and errors logged since the panel was last open. -->
             <Border DockPanel.Dock="Bottom" Height="28"
                     Background="{DynamicResource StripBrush}"
@@ -415,7 +415,7 @@
 
             <DockPanel>
                 <!-- Title strip: a drag area with search in the middle, active watch-together tag, and the window buttons at the right. The window keeps
-                     the system's border and resize edge; the title bar and its buttons are drawn here. -->
+                     the system's border and resize edge. The title bar and its buttons are drawn here. -->
                 <Border DockPanel.Dock="Top" Height="40" Background="Transparent"
                         chrome:WindowDecorationProperties.ElementRole="TitleBar">
                     <Grid ColumnDefinitions="*,Auto,Auto">

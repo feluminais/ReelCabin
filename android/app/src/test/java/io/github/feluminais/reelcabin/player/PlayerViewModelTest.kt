@@ -55,7 +55,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope; both are still marked experimental.
+// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope. Both are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerViewModelTest {
     @get:Rule
@@ -246,7 +246,7 @@ class PlayerViewModelTest {
         assertEquals(true, world.outbox.waiting(FILE_ID)?.watched)
     }
 
-    // The player says it ended once; the room reaches the end after.
+    // The player says it ended once. The room reaches the end after.
     @Test
     fun InASession_SkippedToTheEnd_EndsOnceTheRoomIsThere() = runTest(main) {
         val world = world(saved = null, sends = false)
@@ -424,7 +424,7 @@ class PlayerViewModelTest {
         assertEquals(emptyList(), streams.handedOut)
     }
 
-    /** A downloaded file with the place saved with it; the monitor isn't running, so the library counts as offline. */
+    /** A downloaded file with the place saved with it. The monitor isn't running, so the library counts as offline. */
     private fun local(positionS: Double) = LocalDownloads { id ->
         if (id != FILE_ID) return@LocalDownloads null
         LocalVideo(folder.root.resolve("$FILE_ID.mkv"), "The Wire", "S01E02", emptyList(), positionS, DURATION, watched = false)

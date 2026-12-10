@@ -1105,7 +1105,7 @@ public sealed class PlaybackServiceTests : IDisposable
         Assert.Same(Session, player);
         Assert.Equal((_library.PathOf("Movie (2020).mkv"), (TimeSpan?)TimeSpan.FromSeconds(1234), (bool?)true), Assert.Single(Session.Starts));
 
-        // Until the start position lands the player may still say 0, which isn't progress; after that it saves as usual.
+        // Until the start position lands the player may still say 0, which isn't progress. After that it saves as usual.
         Session.Raise(new PlaybackEvent.Loaded(TimeSpan.FromSeconds(Hour)));
         Session.Raise(new PlaybackEvent.Position(TimeSpan.Zero));
         AssertProgress(id, 600, Hour);

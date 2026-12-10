@@ -61,7 +61,7 @@ class ExternalResultTest {
         )
     }
 
-    // MX Player answers RESULT_CANCELED when it closed before playback started; Just Player and Next Player copy it.
+    // MX Player answers RESULT_CANCELED when it closed before playback started. Just Player and Next Player copy it.
     @Test
     fun MxResult_Cancelled_DidNotStart() {
         assertEquals(ExternalResult.NotStarted, read(MX, Activity.RESULT_CANCELED))

@@ -16,7 +16,7 @@ public sealed record FolderOutcome(string? Problem)
 }
 
 /// <summary>
-/// What the Folders page can do. Each call writes to the database and returns; scanning and identification carry on
+/// What the Folders page can do. Each call writes to the database and returns. Scanning and identification carry on
 /// in the background (<see cref="WhenIdleAsync"/> waits for them).
 /// </summary>
 public interface IFolderActions
@@ -38,7 +38,7 @@ public interface IFolderActions
 
 /// <summary>
 /// Adds, removes, disables and re-points library folders. The database write comes first and the library is told
-/// at once, so the page shows the change; after that, off the UI thread, the folder is scanned (which records the
+/// at once, so the page shows the change. After that, off the UI thread, the folder is scanned (which records the
 /// scan and tells the library again), the watcher is refreshed, and only then identification starts as a step of its
 /// own that nothing waits on except <see cref="WhenIdleAsync"/>. Removing or switching a
 /// folder off first stops its scan and its watcher, so nothing writes rows for a folder that is going away.
@@ -134,7 +134,7 @@ public sealed class FolderActions(
 
     /// <summary>
     /// The palette's "Rescan library": starts a scan of every enabled folder (each one then refreshes the watcher and
-    /// identifies, as after an add) and returns once they are started; the status bar shows the progress.
+    /// identifies, as after an add) and returns once they are started. The status bar shows the progress.
     /// </summary>
     public Task<FolderOutcome> RescanAllAsync() => RunAsync("rescan the library", () =>
     {

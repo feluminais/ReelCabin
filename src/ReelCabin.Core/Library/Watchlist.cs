@@ -6,8 +6,8 @@ using ReelCabin.Core.Storage;
 namespace ReelCabin.Core.Library;
 
 /// <summary>A title saved to get or watch later.</summary>
-/// <param name="LibraryTitleId">The library title when its files are on this PC ("Downloaded"); null otherwise.</param>
-/// <param name="Facts">Genres and people; null if they were never fetched.</param>
+/// <param name="LibraryTitleId">The library title when its files are on this PC ("Downloaded"). Null otherwise.</param>
+/// <param name="Facts">Genres and people. Null if they were never fetched.</param>
 public sealed record WatchlistEntry(
     int TmdbId,
     TitleKind Kind,
@@ -39,17 +39,17 @@ public interface IWatchlist
 
     /// <summary>
     /// Saves the title and keeps its details, poster and seasons for offline use. The task ends when all of that is
-    /// stored; the title is on the list as soon as its details are.
+    /// stored. The title is on the list as soon as its details are.
     /// </summary>
-    /// <exception cref="MetadataUnavailableException">The details could not be fetched; nothing is saved.</exception>
+    /// <exception cref="MetadataUnavailableException">The details could not be fetched. Nothing is saved.</exception>
     Task AddAsync(int tmdbId, TitleKind kind, CancellationToken ct);
 
     void Remove(int tmdbId, TitleKind kind);
 
-    /// <summary>The stored details of a saved title; null when it is not on the list.</summary>
+    /// <summary>The stored details of a saved title. Null when it is not on the list.</summary>
     TitleDetails? Saved(int tmdbId, TitleKind kind);
 
-    /// <summary>A stored season of a saved show; null when it is not on the list or the season was never fetched.</summary>
+    /// <summary>A stored season of a saved show. Null when it is not on the list or the season was never fetched.</summary>
     SeasonDetails? SavedSeason(int showTmdbId, int season);
 }
 
@@ -98,7 +98,7 @@ public sealed class Watchlist(
             }
             catch (MetadataUnavailableException)
             {
-                // The title is saved; this season loads the next time its page is opened online.
+                // The title is saved. This season loads the next time its page is opened online.
             }
         }
     }

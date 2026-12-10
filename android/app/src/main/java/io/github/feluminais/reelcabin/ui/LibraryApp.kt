@@ -150,7 +150,7 @@ public class DownloadAccess(public val notifications: () -> Boolean, public val 
 
 /**
  * The library of the server this phone has joined. [onLeave] runs once the phone has signed out, from Settings or a
- * screen that covers the pages, or finds it has no saved connection; Connect comes next. [shareLog] makes the share
+ * screen that covers the pages, or finds it has no saved connection. Connect comes next. [shareLog] makes the share
  * Settings starts for its log, off the main thread, or null when it couldn't be made.
  */
 @Composable
@@ -282,7 +282,7 @@ private fun Pages(
         onPlayHere = { titleId, fileId -> navController.navigate(PlayerRoute(titleId, fileId)) },
         onHandedOver = { if (navController.currentDestination?.hasRoute<PlayerRoute>() == true) navController.popBackStack() },
     )
-    // Each page keeps itself clear of the status bar; the bars below keep the pages clear of the navigation bar.
+    // Each page keeps itself clear of the status bar. The bars below keep the pages clear of the navigation bar.
     Scaffold(
         modifier,
         contentWindowInsets = WindowInsets(0),
@@ -416,7 +416,7 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
         onPlayNext = { next ->
             navController.navigate(PlayerRoute(route.titleId, next)) { popUpTo<PlayerRoute> { inclusive = true } }
         },
-        // Paused and saved while the viewer picks; the other player starts where this one was. A session plays only
+        // Paused and saved while the viewer picks. The other player starts where this one was. A session plays only
         // in the built-in player.
         onOpenElsewhere = if (bar == null) {
             {

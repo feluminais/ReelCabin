@@ -12,7 +12,7 @@ namespace ReelCabin.Desktop.Controls;
 
 /// <summary>
 /// Lets the user type while a <see cref="ComboBox"/> is open or focused to jump to a matching entry.
-/// Matches by prefix first, then anywhere in the label; repeating the same first letter cycles through entries
+/// Matches by prefix first, then anywhere in the label. Repeating the same first letter cycles through entries
 /// starting with it.
 /// </summary>
 public static class ComboBoxSearch
@@ -24,7 +24,7 @@ public static class ComboBoxSearch
 
     private static bool _installed;
 
-    /// <summary>Clock used to expire typed text; tests replace this to avoid real waits.</summary>
+    /// <summary>Clock used to expire typed text. Tests replace this to avoid real waits.</summary>
     internal static TimeProvider Clock { get; set; } = TimeProvider.System;
 
     /// <summary>Registers the class handlers on <see cref="ComboBox"/> once for the lifetime of the app.</summary>

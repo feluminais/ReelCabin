@@ -22,7 +22,7 @@ public static class ImdbNumbering
     public static bool Needed(SeasonDetails season, IReadOnlyDictionary<int, ImdbRating> found, DateOnly today) =>
         found.Count > 0 && Aired(season, today).Count() > found.Keys.Max() && !Aired(season, today).All(e => e.ImdbEpisode is not null);
 
-    /// <summary>Each aired episode placed on <paramref name="listed"/>; one IMDb has no place for gets 0.</summary>
+    /// <summary>Each aired episode placed on <paramref name="listed"/>. One IMDb has no place for gets 0.</summary>
     public static SeasonDetails Number(SeasonDetails season, IReadOnlyList<ImdbListedEpisode> listed, DateOnly today)
     {
         var alike = listed.Select(l => l.Number).Distinct().Count() >= Aired(season, today).Count();
@@ -50,7 +50,7 @@ public static class ImdbNumbering
     private static int Place(EpisodeDetails episode, IReadOnlyList<ImdbListedEpisode> listed)
     {
         var name = Key(episode.Name);
-        // OMDb can list an episode twice; one number is one place.
+        // OMDb can list an episode twice. One number is one place.
         var titled = name.Length == 0 ? [] : listed.Where(l => l.Title.Split('/', ';').Any(part => Key(part) == name)).DistinctBy(l => l.Number).ToList();
         if (titled.Count > 0)
         {

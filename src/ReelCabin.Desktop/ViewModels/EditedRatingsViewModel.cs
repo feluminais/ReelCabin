@@ -15,7 +15,7 @@ namespace ReelCabin.Desktop.ViewModels;
 /// </summary>
 /// <remarks>
 /// Opening the list costs no request for what is stored. A show or season never stored is fetched once, through the
-/// cache, and OMDb is asked once a week per season (<see cref="OmdbAnswerAge"/>), as background work; the IMDb pack is
+/// cache, and OMDb is asked once a week per season (<see cref="OmdbAnswerAge"/>), as background work. The IMDb pack is
 /// on this PC. "Check providers" asks every source again whatever is stored.
 /// </remarks>
 public sealed partial class EditedRatingsViewModel(
@@ -44,7 +44,7 @@ public sealed partial class EditedRatingsViewModel(
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
     public partial bool HasLoaded { get; private set; }
 
-    /// <summary>How the last action ended; null when there is nothing to say.</summary>
+    /// <summary>How the last action ended. Null when there is nothing to say.</summary>
     [ObservableProperty]
     public partial string? Status { get; private set; }
 
@@ -285,7 +285,7 @@ public sealed partial class EditedRatingsViewModel(
 
     private const string CheckKey = "edited-ratings-check";
 
-    /// <summary>Saves the row's typed rating; one that isn't a rating from 1 to 10 goes back to the saved one.</summary>
+    /// <summary>Saves the row's typed rating. One that isn't a rating from 1 to 10 goes back to the saved one.</summary>
     public async Task SaveDraftAsync(EditedRatingRow row)
     {
         if (IsBusy || !Rows.Contains(row)) return;
@@ -354,13 +354,13 @@ public sealed partial class EditedRatingsViewModel(
     }
 }
 
-/// <summary>What one rating source has for an episode; <see cref="Value"/> is null when it has nothing.</summary>
+/// <summary>What one rating source has for an episode. <see cref="Value"/> is null when it has nothing.</summary>
 public sealed record SourceScore(string Name, double? Value)
 {
     public override string ToString() => $"{Name} {(Value is { } value ? EditedRatingRow.Format(value) : "N/A")}";
 }
 
-/// <param name="resetTo">The score the episode shows once the edit is gone; null when it then shows none.</param>
+/// <param name="resetTo">The score the episode shows once the edit is gone. Null when it then shows none.</param>
 /// <param name="sources">What each rating source on this PC has for the episode.</param>
 public sealed partial class EditedRatingRow(
     EditedEpisodeRating edit, string show, string? episodeTitle, double? resetTo, IReadOnlyList<SourceScore> sources)

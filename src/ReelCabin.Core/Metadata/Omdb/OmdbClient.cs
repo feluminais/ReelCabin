@@ -7,9 +7,9 @@ using ReelCabin.Core.Activity;
 namespace ReelCabin.Core.Metadata.Omdb;
 
 /// <summary>
-/// The only place the app talks to OMDb. With a TMDB key it only serves IMDb ratings (<see cref="IRatingLookup"/>);
-/// without one it is the title source as well (<see cref="IMetadataProvider"/>), keying titles by their IMDb number as
-/// a negative id (<see cref="ImdbKeys"/>). Failures become <see cref="MetadataUnavailableException"/>; the OMDb key
+/// The only place the app talks to OMDb. With a TMDB key it only serves IMDb ratings (<see cref="IRatingLookup"/>).
+/// Without one it is the title source as well (<see cref="IMetadataProvider"/>), keying titles by their IMDb number as
+/// a negative id (<see cref="ImdbKeys"/>). Failures become <see cref="MetadataUnavailableException"/>. The OMDb key
 /// never reaches a log line or an exception message, and every request is counted against the <see cref="ApiBudget"/>.
 /// </summary>
 /// <remarks>
@@ -202,7 +202,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
 
     // ---- requests -------------------------------------------------------------------------------
 
-    // Season 0 holds TMDB's specials; OMDb has none, and asking would only spend a request.
+    // Season 0 holds TMDB's specials. OMDb has none, and asking would only spend a request.
     private Task<OmdbSeason?> GetSeasonDtoAsync(string showImdbId, int season, CancellationToken ct) => season <= 0
         ? Task.FromResult<OmdbSeason?>(null)
         : GetAsync<OmdbSeason>([("i", showImdbId), ("Season", season.ToString(CultureInfo.InvariantCulture))], s => s.Response,
@@ -346,7 +346,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         {
             if (ImdbKeys.FromImdb(item.ImdbId) is not { } id || KindOf(item.Type) is not { } kind) continue;
 
-            // OMDb lists the best matches first; the place in the list stands in for TMDB's popularity.
+            // OMDb lists the best matches first. The place in the list stands in for TMDB's popularity.
             var popularity = Math.Max(1, 10 - candidates.Count) * 10.0;
             candidates.Add(new SearchCandidate(id, kind, Text(item.Title) ?? "", null, YearsOf(item.Year).Start, popularity,
                 null, OmdbPosters.FromUrl(Text(item.Poster)), null));
@@ -417,7 +417,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) && minutes > 0 ? minutes : null;
     }
 
-    // "Bryan Cranston, Aaron Paul"; a writer can carry a role, "Vince Gilligan (creator)".
+    // "Bryan Cranston, Aaron Paul". A writer can carry a role, "Vince Gilligan (creator)".
     private static IEnumerable<string> Names(string? list) =>
         (Text(list) ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
         .Select(name => name.IndexOf('(', StringComparison.Ordinal) is var paren and > 0 ? name[..paren].Trim() : name)
@@ -455,7 +455,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         return codes.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>"N/A" is OMDb's word for no rating; it is "no rating", not a zero.</summary>
+    /// <summary>"N/A" is OMDb's word for no rating. It is "no rating", not a zero.</summary>
     private static ImdbRating? RatingOf(string? rating, string? votes)
     {
         if (!double.TryParse(rating, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || value <= 0) return null;

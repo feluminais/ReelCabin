@@ -6,7 +6,7 @@ using ReelCabin.Core.Metadata;
 namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>
-/// The title page's watchlist button. A TMDB title that is not in the library can be added and removed; a library title
+/// The title page's watchlist button. A TMDB title that is not in the library can be added and removed. A library title
 /// that is on the list can be removed.
 /// </summary>
 public sealed partial class TitleViewModel
@@ -17,7 +17,7 @@ public sealed partial class TitleViewModel
     [NotifyPropertyChangedFor(nameof(WatchlistText), nameof(ShowWatchlist))]
     public partial bool IsOnWatchlist { get; private set; }
 
-    /// <summary>Why the last Add saved nothing, in a few words; null otherwise.</summary>
+    /// <summary>Why the last Add saved nothing, in a few words. Null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasWatchlistNote))]
     public partial string? WatchlistNote { get; private set; }

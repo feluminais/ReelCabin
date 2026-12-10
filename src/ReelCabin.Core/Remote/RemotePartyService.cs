@@ -5,7 +5,7 @@ namespace ReelCabin.Core.Remote;
 
 /// <summary>
 /// The watch-together rooms of the server a viewer is signed in to. A room that isn't there, or whose file this account
-/// can't reach, answers 404, which reads as null; anything else fails as <see cref="ApiClient"/> fails.
+/// can't reach, answers 404, which reads as null. Anything else fails as <see cref="ApiClient"/> fails.
 /// </summary>
 public sealed class RemotePartyService : IPartyService, IDisposable
 {
@@ -27,7 +27,7 @@ public sealed class RemotePartyService : IPartyService, IDisposable
     /// <summary>Raised on the monitor's thread.</summary>
     public event Action? Changed;
 
-    /// <summary>A viewer can't turn the server's sharing on or off; one that is off can't be reached.</summary>
+    /// <summary>A viewer can't turn the server's sharing on or off. One that is off can't be reached.</summary>
     public bool Available => true;
 
     public async Task<IReadOnlyList<PartySummary>> ListAsync(CancellationToken ct) =>

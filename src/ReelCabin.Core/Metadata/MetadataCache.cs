@@ -12,14 +12,14 @@ public sealed record CacheRefresh(TitleDetails Details, IReadOnlyList<SeasonDeta
 /// <summary>
 /// The provider the app talks to: it answers from the database where it can and asks <c>inner</c> (TMDB) where it
 /// cannot. Titles in the library, or on the watchlist, are kept in the <see cref="CacheScope.Library"/> scope and a finished show or a movie
-/// is never fetched again on its own; an ongoing show is checked once a day. Anything else is in the
+/// is never fetched again on its own. An ongoing show is checked once a day. Anything else is in the
 /// <see cref="CacheScope.Search"/> scope and is good for one day. When <c>inner</c> cannot answer, an older copy is
 /// served rather than an error.
 /// </summary>
 /// <remarks>
 /// The cache stores the TMDB and the IMDb rating side by side and says which one leads when it hands a model out, by
 /// <paramref name="source"/>, so switching needs no fetch. IMDb ratings are fetched while <paramref name="imdbWanted"/>
-/// says so (an OMDb key is set); a title cached before that is completed with an IMDb-only request the next time it is
+/// says so (an OMDb key is set). A title cached before that is completed with an IMDb-only request the next time it is
 /// read. A title OMDb answered (<see cref="TitleDetails.AnsweredBy"/>) comes with its IMDb rating and needs no second request.
 /// A stored season in which OMDb left out the score of an episode TMDB has votes for is asked for again when it is
 /// read: a day after the last answer while one of those episodes is new, a week after it otherwise. That is one OMDb
@@ -48,7 +48,7 @@ public sealed class MetadataCache(
     public static readonly TimeSpan RecheckPause = TimeSpan.FromMinutes(10);
 
     private readonly TimeProvider _clock = time ?? TimeProvider.System;
-    private long _recheckAfter; // UTC ticks; read and written from any thread
+    private long _recheckAfter; // UTC ticks. Read and written from any thread
 
     // ---- IMetadataProvider ----------------------------------------------------------------------
 
@@ -58,7 +58,7 @@ public sealed class MetadataCache(
     public Task<(int TmdbId, TitleKind Kind)?> FindByImdbIdAsync(string imdbId, CancellationToken ct) =>
         inner.FindByImdbIdAsync(imdbId, ct);
 
-    /// <summary>Never cached. Candidates the cache already knows get their IMDb rating; no request is made for the others.</summary>
+    /// <summary>Never cached. Candidates the cache already knows get their IMDb rating. No request is made for the others.</summary>
     public async Task<IReadOnlyList<SearchCandidate>> SearchAnyAsync(string query, CancellationToken ct) =>
         WithKnownRatings(await inner.SearchAnyAsync(query, ct).ConfigureAwait(false));
 
@@ -142,7 +142,7 @@ public sealed class MetadataCache(
     }
 
     /// <summary>
-    /// The title with its whole cast. A TMDB title stored before the cast was kept is fetched once more; when that
+    /// The title with its whole cast. A TMDB title stored before the cast was kept is fetched once more. When that
     /// fails, the stored copy is served. An OMDb title is not: OMDb's answer has no more names than the stored one.
     /// </summary>
     public async Task<TitleDetails> GetTitleWithCastAsync(int tmdbId, TitleKind kind, CancellationToken ct)
@@ -164,13 +164,13 @@ public sealed class MetadataCache(
         }
     }
 
-    /// <summary>What is stored for the title, however old, without asking the source; null if nothing is.</summary>
+    /// <summary>What is stored for the title, however old, without asking the source. Null if nothing is.</summary>
     public TitleDetails? Stored(int tmdbId, TitleKind kind) =>
         store.GetTitle(ScopeOf(tmdbId, kind), tmdbId, kind) is { } entry ? RatingProjection.Apply(entry.Details, source()) : null;
 
     public bool KeepsSeasons => true;
 
-    /// <summary>The stored season of a show, however old, without asking the source; null if there is none.</summary>
+    /// <summary>The stored season of a show, however old, without asking the source. Null if there is none.</summary>
     public SeasonDetails? StoredSeason(int showTmdbId, int season)
     {
         var scope = ScopeOf(showTmdbId, TitleKind.Show);
@@ -260,7 +260,7 @@ public sealed class MetadataCache(
 
     /// <summary>
     /// The season with each episode's description. A season OMDb answered lists its episodes without one, so each
-    /// missing description costs a request; they are stored, so this happens once per episode. When OMDb stops
+    /// missing description costs a request. They are stored, so this happens once per episode. When OMDb stops
     /// answering, the season comes back with the descriptions it has.
     /// </summary>
     public async Task<SeasonDetails> GetSeasonWithOverviewsAsync(int showTmdbId, int season, CancellationToken ct)
@@ -348,7 +348,7 @@ public sealed class MetadataCache(
 
     /// <summary>
     /// Fetches the title again whatever the cache says, which also re-reads whether a show is still running. A full
-    /// refresh also fetches every cached season; otherwise only the newest cached one. A library show also gets every
+    /// refresh also fetches every cached season. Otherwise only the newest cached one. A library show also gets every
     /// regular season the cache does not hold yet. Everything is fetched before anything is written, so a failure leaves
     /// the cache, and the updated time, as it was.
     /// </summary>
@@ -513,7 +513,7 @@ public sealed class MetadataCache(
     private bool IsFresh(CacheScope scope, CachedTitle entry) =>
         (scope == CacheScope.Library && !entry.Details.Ongoing) || _clock.GetUtcNow() - entry.FetchedAt < Daily;
 
-    // In the library only the newest season of an ongoing show goes stale; the others change only when refreshed by hand.
+    // In the library only the newest season of an ongoing show goes stale. The others change only when refreshed by hand.
     private bool SeasonIsFresh(CacheScope scope, CachedSeason entry, CachedTitle? title)
     {
         if (_clock.GetUtcNow() - entry.FetchedAt < Daily) return true;
@@ -551,7 +551,7 @@ public sealed class MetadataCache(
             hub?.Log(ActivityLevel.Warning, $"Couldn't load IMDb ratings for {name ?? imdbId}.", e.Message, ImdbKey(imdbId));
     }
 
-    // A lookup that failed is "not looked up" (null), so it is tried again; one IMDb answered, even with nothing, is looked up.
+    // A lookup that failed is "not looked up" (null), so it is tried again. One IMDb answered, even with nothing, is looked up.
     private async Task<(ImdbRating? Rating, bool Looked)> LookUpAsync(string? imdbId, string? name, CancellationToken ct)
     {
         if (!ImdbOn || imdbId is null) return (null, false);
@@ -640,7 +640,7 @@ public sealed class MetadataCache(
         };
     }
 
-    // OMDb's score has a place of its own only beside the pack's; otherwise the IMDb rating is OMDb's already.
+    // OMDb's score has a place of its own only beside the pack's. Otherwise the IMDb rating is OMDb's already.
     private static EpisodeDetails WithOmdbBeside(EpisodeDetails episode, ImdbRating? omdb) => episode.ImdbFromFile
         ? episode with { OmdbRating = omdb?.Value, OmdbVotes = omdb?.Votes ?? 0 }
         : episode with { OmdbRating = null, OmdbVotes = 0 };

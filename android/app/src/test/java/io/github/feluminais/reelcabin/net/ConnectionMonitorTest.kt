@@ -130,7 +130,7 @@ class ConnectionMonitorTest {
         assertEquals(1, routes.count("events"))
     }
 
-    // The events may not have noticed yet; the next try, made at once, shows whether the server is back. A second
+    // The events may not have noticed yet. The next try, made at once, shows whether the server is back. A second
     // drop soon after shows as Unreachable: a server that keeps dropping is asked no faster than the back-off.
     @Test
     fun RequestFindingNothingListening_TriesAgainAtOnce_ThenIsUnreachable() = runTest {

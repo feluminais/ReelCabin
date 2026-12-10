@@ -95,7 +95,7 @@ private fun drawnIcon(seconds: Int, forward: Boolean): ImageVector? = when (seco
     else -> null
 }
 
-/** Fixed-width speed button ("1×", "1.5×"); tapping lists the speeds without shifting neighbors. */
+/** Fixed-width speed button ("1×", "1.5×"). Tapping lists the speeds without shifting neighbors. */
 @Composable
 internal fun SpeedButton(
     speed: Double,

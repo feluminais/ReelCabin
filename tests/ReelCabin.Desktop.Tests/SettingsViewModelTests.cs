@@ -1402,7 +1402,7 @@ public sealed class SettingsViewModelTests : IDisposable
             window.UpdateLayout();
             Assert.False(outline.IsVisible);
 
-            // Normal window brings it back; empty filter hides it cleanly.
+            // Normal window brings it back. Empty filter hides it cleanly.
             window.Width = 1040;
             vm.FilterQuery = "no-match-here";
             Ui.Flush();
@@ -1623,7 +1623,7 @@ public sealed class SettingsViewModelTests : IDisposable
             await Ui.WaitForFramesUntil(() => vm.ActiveOutlineSection == SettingsSectionId.About);
             Assert.Equal(SettingsSectionId.About, vm.ActiveOutlineSection);
 
-            // Clicking a bottom section keeps it active at the scroll limit; a wheel tick advances one visible section.
+            // Clicking a bottom section keeps it active at the scroll limit. A wheel tick advances one visible section.
             var perfItem = vm.VisibleOutlineItems.First(i => i.Id == SettingsSectionId.Performance);
             vm.JumpToSectionCommand.Execute(perfItem);
             Ui.Flush();

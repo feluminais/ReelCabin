@@ -4,7 +4,7 @@ namespace ReelCabin.Core.Library;
 
 /// <summary>
 /// This PC's own library: <see cref="ILibrary"/> plus the edits a viewer of a shared library cannot make. Edits only
-/// change the app's own data; <see cref="DeleteFromDiskAsync"/> is the one call that touches media files.
+/// change the app's own data. <see cref="DeleteFromDiskAsync"/> is the one call that touches media files.
 /// </summary>
 public interface IOwnerLibrary : ILibrary
 {
@@ -17,7 +17,7 @@ public interface IOwnerLibrary : ILibrary
     /// </summary>
     IReadOnlyList<ShowLooseFiles> ShowsWithLooseFiles();
 
-    /// <summary>Sets the display name; null (or blank) clears it. For a season, <paramref name="id"/> is <see cref="SeasonView.Id"/>.</summary>
+    /// <summary>Sets the display name. Null (or blank) clears it. For a season, <paramref name="id"/> is <see cref="SeasonView.Id"/>.</summary>
     void Rename(TargetKind kind, int id, string? displayName);
 
     void SetHidden(TargetKind kind, int id, bool hidden);
@@ -25,7 +25,7 @@ public interface IOwnerLibrary : ILibrary
     /// <summary>
     /// Replaces the file's match with a TMDB title chosen by the user, and remembers the choice for the other
     /// episodes of the same show folder. Throws <see cref="MetadataUnavailableException"/> when TMDB cannot
-    /// answer; nothing is stored then.
+    /// answer. Nothing is stored then.
     /// </summary>
     Task FixMatchAsync(int fileId, int tmdbId, TitleKind kind, CancellationToken ct);
 
@@ -55,7 +55,7 @@ public interface IOwnerLibrary : ILibrary
     /// </summary>
     void SetEpisode(int fileId, int episodeId, int? part);
 
-    /// <summary>The part number in the file's name and the other parts of its story; see <see cref="NamedParts"/>.</summary>
+    /// <summary>The part number in the file's name and the other parts of its story. See <see cref="NamedParts"/>.</summary>
     NamedParts PartsNamedLike(int fileId);
 
     /// <summary>
@@ -76,11 +76,11 @@ public interface IOwnerLibrary : ILibrary
 
     /// <summary>
     /// Every file of the title: each version of an episode or movie, missing files, and files in a folder that is
-    /// switched off. The title page lists one file for an episode; a change to the whole title needs them all.
+    /// switched off. The title page lists one file for an episode. A change to the whole title needs them all.
     /// </summary>
     IReadOnlyList<int> FileIdsOf(int titleId);
 
-    /// <summary>Where these files are on this PC's disk, missing ones included; empty for a library on another PC.</summary>
+    /// <summary>Where these files are on this PC's disk, missing ones included. Empty for a library on another PC.</summary>
     IReadOnlyList<string> FilePaths(IReadOnlyCollection<int> fileIds);
 
     /// <summary>
@@ -94,7 +94,7 @@ public interface IOwnerLibrary : ILibrary
 
     /// <summary>
     /// Forgets the missing files of a title, an episode or one file: their rows go, with the watch progress and the
-    /// names and hides set on them. Only a file that is gone from a library folder that can be read is removed; one
+    /// names and hides set on them. Only a file that is gone from a library folder that can be read is removed. One
     /// whose folder is unavailable stays, since its drive may only be unplugged. Nothing on disk is touched.
     /// </summary>
     /// <returns>How many files were removed.</returns>
@@ -112,7 +112,7 @@ public interface IOwnerLibrary : ILibrary
 
     // ---- Collections ----
 
-    /// <summary>Makes a collection holding these titles; none makes an empty one. Returns its id.</summary>
+    /// <summary>Makes a collection holding these titles. None makes an empty one. Returns its id.</summary>
     int CreateCollection(string name, IReadOnlyCollection<int> titleIds);
 
     void RenameCollection(int collectionId, string name);
@@ -121,7 +121,7 @@ public interface IOwnerLibrary : ILibrary
     void DeleteCollection(int collectionId);
 
     /// <summary>
-    /// Keeps a copy of the picture (PNG) in the app's data and shows it as the collection's tile; null goes back to
+    /// Keeps a copy of the picture (PNG) in the app's data and shows it as the collection's tile. Null goes back to
     /// its titles' posters.
     /// </summary>
     void SetCollectionImage(int collectionId, byte[]? png);
@@ -151,10 +151,10 @@ public interface IOwnerLibrary : ILibrary
 
     // ---- Posters ----
 
-    /// <summary>The poster the title shows and TMDB's; null for a title that isn't in the library.</summary>
+    /// <summary>The poster the title shows and TMDB's. Null for a title that isn't in the library.</summary>
     PosterState? Poster(int titleId);
 
-    /// <summary>Shows another TMDB poster for the title; null goes back to TMDB's own.</summary>
+    /// <summary>Shows another TMDB poster for the title. Null goes back to TMDB's own.</summary>
     void SetPoster(int titleId, string? posterPath);
 
     /// <summary>Keeps a copy of the picture (PNG) in the app's data and shows it as the title's poster.</summary>

@@ -20,7 +20,7 @@ public abstract class PageViewModel(string title) : ObservableObject
     public double ScrollOffset { get; set; }
 
     /// <summary>
-    /// Re-reads the library after it changed. Called on the UI thread; it must return at once, so pages load through
+    /// Re-reads the library after it changed. Called on the UI thread. It must return at once, so pages load through
     /// a <see cref="BackgroundQuery"/>. The task completes when the new data is applied.
     /// </summary>
     public virtual Task RefreshAsync() => Task.CompletedTask;
@@ -132,7 +132,7 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     [NotifyPropertyChangedFor(nameof(ShowNoFolders), nameof(ShowRows), nameof(ShowKeyPrompt))]
     public partial bool HasNoFolders { get; private set; }
 
-    /// <summary>What to do because the library could not be opened; set by the shell. Null when it opened.</summary>
+    /// <summary>What to do because the library could not be opened. Set by the shell. Null when it opened.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowError), nameof(ShowNoFolders), nameof(ShowRows), nameof(ShowKeyPrompt))]
     public partial string? LibraryError { get; set; }
@@ -191,7 +191,7 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     [NotifyPropertyChangedFor(nameof(NothingAdded), nameof(ShowNothingAdded), nameof(ShowBusy), nameof(ReserveRecentSpace))]
     public partial IReadOnlyList<PosterCardViewModel> RecentlyAdded { get; private set; } = [];
 
-    /// <summary>"Scanning folders…" or "Identifying 3 files…" while the library is filling; null otherwise.</summary>
+    /// <summary>"Scanning folders…" or "Identifying 3 files…" while the library is filling. Null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowNothingAdded), nameof(ShowBusy))]
     public partial string? BusyTitle { get; private set; }
@@ -232,7 +232,7 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
         BusyTitle = LibraryBusy.Title(status);
     }
 
-    // Before the first load the database may not be open yet; that load comes with the first library change.
+    // Before the first load the database may not be open yet. That load comes with the first library change.
     public override void Opened()
     {
         if (IsLoaded) _ = RefreshAsync();

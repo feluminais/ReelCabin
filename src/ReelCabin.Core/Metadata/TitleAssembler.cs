@@ -4,7 +4,7 @@ namespace ReelCabin.Core.Metadata;
 
 /// <summary>
 /// Reads a title from the sources that are on, whichever of them found it first. A title keeps the key it was stored
-/// under; what changes is who answers for it. <paramref name="sources"/> are in order of preference: the first one
+/// under. What changes is who answers for it. <paramref name="sources"/> are in order of preference: the first one
 /// that is on and knows the title by one of its ids answers, and the ones after it fill what its answer lacks
 /// (<see cref="TitleMerge"/>). A filling source's answer is kept in <paramref name="answers"/>, so it is asked for a
 /// title once in <see cref="SourceAnswerStore.Lifetime"/>.

@@ -132,7 +132,7 @@ public sealed class LibraryDatabaseTests : IDisposable
     public void Ids_AreNeverReused(string table, string insert)
     {
         using var conn = new LibraryDatabase(DbPath).Open();
-        // Parents that the child tables need; they stay in place for the whole test.
+        // Parents that the child tables need. They stay in place for the whole test.
         if (table == "files") conn.Execute(InsertFolder);
         if (table == "episodes") conn.Execute("INSERT INTO titles(kind, name) VALUES ('show', 'Parent')");
 

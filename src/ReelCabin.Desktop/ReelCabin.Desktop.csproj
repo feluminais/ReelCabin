@@ -31,7 +31,7 @@
     <ProjectReference Include="..\ReelCabin.Server\ReelCabin.Server.csproj" />
   </ItemGroup>
   <!-- A ReelCabin shortcut on the desktop follows the latest build (Debug or Release). Skipped on CI, in a linked
-       git worktree (where .git is a file), or when ReelCabinNoShortcut=true; a failure never fails the build. -->
+       git worktree (where .git is a file), or when ReelCabinNoShortcut=true. A failure never fails the build. -->
   <Target Name="UpdateDesktopShortcut" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT' And '$(CI)' == '' And '$(ReelCabinNoShortcut)' != 'true' And !$([System.IO.File]::Exists('$(MSBuildProjectDirectory)\..\..\.git'))">
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\Update-DesktopShortcut.ps1&quot; -Target &quot;$(TargetDir)$(TargetName).exe&quot; -Icon &quot;$(MSBuildProjectDirectory)\Assets\app.ico&quot;" IgnoreExitCode="true" StandardOutputImportance="low" />
   </Target>
