@@ -293,6 +293,7 @@ internal class RowActions(
     val onWatchTogether: ((fileId: Int) -> Unit)?,
     val onDownload: ((fileId: Int) -> Unit)?,
     val onRemoveDownload: ((fileId: Int) -> Unit)? = null,
+    val onStopDownload: ((fileId: Int) -> Unit)? = null,
 )
 
 /**
@@ -331,7 +332,14 @@ internal fun FileRow(
         FileRowDetails(name, status, detail, download, Modifier.weight(1f).alpha(if (dimmed) OFFLINE_ROW_ALPHA else 1f))
         if (fileId != null) {
             val onDownload = actions.onDownload
-            if (download != null && !downloaded && onDownload != null) DownloadButton(download, onDownload = { onDownload(fileId) })
+            if (download != null && !downloaded && onDownload != null) {
+                val onStop = actions.onStopDownload
+                DownloadButton(
+                    download,
+                    onDownload = { onDownload(fileId) },
+                    onStop = onStop?.let { { it(fileId) } },
+                )
+            }
             RowMenu(
                 fileId,
                 watched,

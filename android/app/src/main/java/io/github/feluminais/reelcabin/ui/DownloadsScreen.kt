@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +49,8 @@ import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 
 /**
  * Downloads: what is on the phone or on its way, by title, with its poster and details as they were saved. It lists and
- * plays with no connection. A file on the phone plays; one that stopped can be tried again; any can be deleted.
+ * plays with no connection. A file on the phone plays; one on its way can be stopped; one that stopped can be tried
+ * again; any can be deleted.
  */
 @Composable
 public fun DownloadsScreen(
@@ -58,6 +60,7 @@ public fun DownloadsScreen(
     onRetry: (fileId: Int) -> Unit,
     onRemove: (fileId: Int) -> Unit,
     modifier: Modifier = Modifier,
+    onStop: (fileId: Int) -> Unit = {},
     status: ConnectionStatus? = null,
     watching: WatchingStatus? = null,
     onOpen: ((titleId: Int) -> Unit)? = null,
@@ -83,7 +86,7 @@ public fun DownloadsScreen(
             contentPadding = padding,
         ) {
             items(state.titles, key = DownloadedTitle::titleId) { title ->
-                TitleDownloads(title, images, onPlay, onRetry, onRemove, onOpen)
+                TitleDownloads(title, images, onPlay, onRetry, onStop, onRemove, onOpen)
                 ReelCabinRule(Modifier.padding(horizontal = 16.dp))
             }
         }
@@ -96,6 +99,7 @@ private fun TitleDownloads(
     images: ImageLoader,
     onPlay: (titleId: Int, fileId: Int) -> Unit,
     onRetry: (fileId: Int) -> Unit,
+    onStop: (fileId: Int) -> Unit,
     onRemove: (fileId: Int) -> Unit,
     onOpen: ((titleId: Int) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -126,6 +130,7 @@ private fun TitleDownloads(
                     file,
                     onPlay = { onPlay(title.titleId, file.fileId) },
                     onRetry = { onRetry(file.fileId) },
+                    onStop = { onStop(file.fileId) },
                     onRemove = { onRemove(file.fileId) },
                 )
             }
@@ -134,7 +139,14 @@ private fun TitleDownloads(
 }
 
 @Composable
-private fun DownloadRow(file: Download, onPlay: () -> Unit, onRetry: () -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+private fun DownloadRow(
+    file: Download,
+    onPlay: () -> Unit,
+    onRetry: () -> Unit,
+    onStop: () -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             file.episodeLabel?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
@@ -146,6 +158,9 @@ private fun DownloadRow(file: Download, onPlay: () -> Unit, onRetry: () -> Unit,
             }
             DownloadState.Failed, DownloadState.Paused -> IconButton(onClick = onRetry) {
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.library_retry))
+            }
+            DownloadState.Queued, DownloadState.Running -> IconButton(onClick = onStop) {
+                Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.downloads_stop))
             }
             else -> Unit
         }

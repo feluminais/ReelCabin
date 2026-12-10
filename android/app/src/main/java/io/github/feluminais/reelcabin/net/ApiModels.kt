@@ -568,6 +568,8 @@ public data class SearchResults(
     public val state: OnlineState,
     public val people: List<PersonCandidate>? = null,
     public val problem: MetadataProblem? = null,
+    /** Genres whose names match the query, which the PC's search offers to browse; the phone doesn't yet. */
+    public val genres: List<String>? = null,
 )
 
 @Serializable
