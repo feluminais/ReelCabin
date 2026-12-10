@@ -102,8 +102,9 @@ try {
     }
 
     if ($dotnetSuites.Count -gt 0 -and -not $buildFailed) {
-        # --parallel none: the headless Avalonia tests are not reliable under parallel runs yet.
-        $platform = @('--parallel', 'none')
+        # Core and Server run their test collections in parallel. The Desktop project turns that off for itself
+        # (TestAppBuilder.cs), so no --parallel switch here: one would override it.
+        $platform = @()
         if (-not $Full) { $platform += '--max-threads', '8' }
         if ($Coverage) { $platform += '--coverage', '--coverage-output-format', 'cobertura' }
         if ($Trx) { $platform += '--report-xunit-trx' }

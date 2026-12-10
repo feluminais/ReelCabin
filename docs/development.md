@@ -29,9 +29,11 @@ the first.
 | `-Trx` | Also writes a TRX report with each .NET test's duration into `TestResults/`, one file a test project. |
 | `-Full` | Lifts the thread limits when the PC is free. |
 
-The .NET tests run with `--parallel none` because the headless Avalonia tests aren't reliable under default
-parallelism. `scripts/Coverage.ps1` runs the tests with coverage and writes an HTML report to `coverage-report/`. Warnings
-are errors, and the Meziantou analyzers run on every build.
+The Core and Server tests run their test collections in parallel. The Desktop tests run one at a time: the headless
+Avalonia tests share one dispatcher, so the project turns parallel runs off for itself in `TestAppBuilder.cs`. A
+`--parallel` switch on the command line would override that. Tests that need real time to pass run alone in the
+`RealTime` collection. `scripts/Coverage.ps1` runs the tests with coverage and writes an HTML report to
+`coverage-report/`. Warnings are errors, and the Meziantou analyzers run on every build.
 
 ## Real-player tests
 
