@@ -684,7 +684,8 @@ public static class Composition
             sp.GetRequiredService<StreamRegistry>(),
             sp.GetRequiredService<ActivityHub>(),
             sp.GetRequiredService<ViewerSearches>(),
-            sp.GetRequiredService<SharingServer>));
+            sp.GetRequiredService<SharingServer>,
+            time: sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<ITrayReason>(sp => new SharingTrayReason(sp.GetRequiredService<SharingController>()));
         // The owner watches together through this PC's own rooms, which the server's guests share while sharing is on.
         services.AddSingleton<IPartyService>(sp =>
