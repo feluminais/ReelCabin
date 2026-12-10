@@ -28,9 +28,7 @@ import io.github.feluminais.reelcabin.party.PartySeat
 import io.github.feluminais.reelcabin.party.PartyStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -562,27 +560,6 @@ class PlayerViewModelTest {
     }
 
     private data class Opened(val url: String, val startS: Double, val paused: Boolean, val subtitleUrls: List<String>)
-
-    private class FakeStreams : StreamUrls {
-        private val _failures = MutableSharedFlow<Pair<String, ApiErrorCode>>(extraBufferCapacity = 8)
-        override val failures: SharedFlow<Pair<String, ApiErrorCode>> = _failures
-        val handedOut = mutableListOf<String>()
-        val released = mutableListOf<String>()
-
-        fun fail(url: String, code: ApiErrorCode) {
-            _failures.tryEmit(url to code)
-        }
-
-        override fun urlFor(fileId: Int, fileName: String): String =
-            "http://127.0.0.1:1/${handedOut.size}/$fileName".also { handedOut += it }
-
-        override fun extraUrlFor(fileId: Int, n: Int, name: String): String =
-            "http://127.0.0.1:1/${handedOut.size}/$name".also { handedOut += it }
-
-        override fun release(url: String) {
-            released += url
-        }
-    }
 
     private companion object {
         const val TITLE_ID = 3

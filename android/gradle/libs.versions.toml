@@ -31,6 +31,14 @@ room = "2.8.5"
 # From 2.3 on, KSP is versioned apart from Kotlin and runs beside AGP 9's built-in Kotlin.
 ksp = "2.3.15"
 junit = "4.13.2"
+# Renders screens on the JVM. 4.18 runs API 24 to 37 (Robolectric's compatibility table), so the tests run on the
+# target SDK, 36, which needs a JDK 21 test JVM.
+robolectric = "4.18.1"
+# Screenshot tests and their Gradle tasks. The plugin supports AGP 9 from 1.56 and Compose 1.11's test rules from 1.68.
+roborazzi = "1.81.0"
+# Finds the @Preview functions Roborazzi's generated tests render. The version Roborazzi 1.81 is built against: with
+# 0.11.1 every preview test fails with NoSuchMethodError on ComposablePreview.invoke. Moves with roborazzi.
+composable-preview-scanner = "0.9.1"
 # detekt 1.23.x is the newest stable line. Its bundled compiler predates Kotlin 2.3, so type resolution stays off.
 detekt = "1.23.7"
 detekt-compose-rules = "0.4.22"
@@ -63,6 +71,13 @@ room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
+roborazzi-preview-scanner-support = { module = "io.github.takahirom.roborazzi:roborazzi-compose-preview-scanner-support", version.ref = "roborazzi" }
+composable-preview-scanner = { module = "io.github.sergio-sastre.ComposablePreviewScanner:android", version.ref = "composable-preview-scanner" }
 detekt-formatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detekt" }
 detekt-compose-rules = { module = "io.nlopez.compose.rules:detekt", version.ref = "detekt-compose-rules" }
 
@@ -72,3 +87,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }

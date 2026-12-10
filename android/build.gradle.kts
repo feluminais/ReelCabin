@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.detekt) apply false
+    alias(libs.plugins.roborazzi) apply false
 }
 
 // Detekt on every module, one config, no baseline: any finding fails the build.
@@ -41,6 +42,7 @@ val Project.libs: org.gradle.accessors.dm.LibrariesForLibs
 
 tasks.register("qualityCheck") {
     group = "verification"
-    description = "Runs detekt, Android lint and the unit tests."
-    dependsOn(":app:detekt", ":app:lintDebug", ":app:testDebugUnitTest")
+    description = "Runs detekt, Android lint and the unit tests, and compares the screenshots against their baselines."
+    // verifyRoborazziDebug runs the same unit test task in compare mode, so the tests still run once.
+    dependsOn(":app:detekt", ":app:lintDebug", ":app:testDebugUnitTest", ":app:verifyRoborazziDebug")
 }

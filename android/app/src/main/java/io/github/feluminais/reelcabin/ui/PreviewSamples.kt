@@ -1,0 +1,117 @@
+package io.github.feluminais.reelcabin.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import coil3.ImageLoader
+import io.github.feluminais.reelcabin.net.ContinueItem
+import io.github.feluminais.reelcabin.net.EpisodeRow
+import io.github.feluminais.reelcabin.net.SeasonView
+import io.github.feluminais.reelcabin.net.TitleCard
+import io.github.feluminais.reelcabin.net.TitleDetailsView
+import io.github.feluminais.reelcabin.net.TitleKind
+
+// Sample library for the @Preview functions. No poster paths: a preview draws the plain tile, so it never waits on an
+// image, and its screenshot stays the same from run to run.
+
+/** A title name long enough to reach the end of any line it is on. */
+internal const val PREVIEW_LONG_NAME = "The Assassination of Jesse James by the Coward Robert Ford: Extended Edition"
+
+internal fun previewCard(id: Int, name: String, year: Int, kind: TitleKind = TitleKind.Movie): TitleCard = TitleCard(
+    titleId = id,
+    kind = kind,
+    name = name,
+    year = year,
+    offline = false,
+    hidden = false,
+    missing = false,
+    dateAdded = "2026-12-01T18:30:00Z",
+)
+
+internal val previewCards: List<TitleCard> = listOf(
+    previewCard(1, "Heat", 1995),
+    previewCard(2, "Dune", 2021),
+    previewCard(3, "The Wire", 2002, TitleKind.Show),
+    previewCard(4, "Arrival", 2016),
+    previewCard(5, "Severance", 2022, TitleKind.Show),
+    previewCard(6, "Collateral", 2004),
+)
+
+internal fun previewContinue(id: Int, name: String, episode: String?, positionS: Double): ContinueItem = ContinueItem(
+    titleId = id,
+    fileId = id * 10,
+    kind = if (episode == null) TitleKind.Movie else TitleKind.Show,
+    titleName = name,
+    episodeLabel = episode,
+    positionS = positionS,
+    durationS = 3_600.0,
+    isNext = false,
+    missing = false,
+    lastPlayed = "2026-12-02T18:30:00Z",
+)
+
+internal fun previewEpisode(
+    season: Int,
+    number: Int,
+    name: String,
+    watched: Boolean = false,
+    positionS: Double = 0.0,
+): EpisodeRow =
+    EpisodeRow(
+        episodeId = season * 100 + number,
+        season = season,
+        number = number,
+        name = name,
+        runtimeMin = 58,
+        hidden = false,
+        fileId = season * 100 + number,
+        watched = watched,
+        positionS = positionS,
+        durationS = 3_480.0,
+        missing = false,
+    )
+
+/** A show with two seasons: one watched, one started, and one to come in the first, the second not started. */
+internal fun previewShow(
+    name: String = "The Wire",
+    episodeName: String = "The Detail",
+): TitleDetailsView = TitleDetailsView(
+    titleId = 3,
+    kind = TitleKind.Show,
+    name = name,
+    year = 2002,
+    endYear = 2008,
+    overview = "Baltimore drug scene, seen through the eyes of drug dealers and law enforcement.",
+    imdbRating = 9.3,
+    offline = false,
+    hidden = false,
+    missing = false,
+    seasons = listOf(
+        SeasonView(
+            id = 1,
+            number = 1,
+            name = "Season 1",
+            hidden = false,
+            episodes = listOf(
+                previewEpisode(1, 1, "The Target", watched = true),
+                previewEpisode(1, 2, episodeName, positionS = 1_390.0),
+                previewEpisode(1, 3, "The Buys"),
+            ),
+        ),
+        SeasonView(
+            id = 2,
+            number = 2,
+            name = "Season 2",
+            hidden = false,
+            episodes = listOf(previewEpisode(2, 1, "Ebb Tide")),
+        ),
+    ),
+    files = emptyList(),
+)
+
+/** A loader with no fetcher for the app's posters, which none of the samples has. */
+@Composable
+internal fun previewImages(): ImageLoader {
+    val context = LocalContext.current
+    return remember(context) { ImageLoader(context) }
+}
