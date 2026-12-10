@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** The players to choose from; [builtIn] puts this app's own player first. */
+/** The players to choose from. [builtIn] puts this app's own player first. */
 public data class PlayerPick(val players: List<ExternalPlayer>, val builtIn: Boolean)
 
 /** [picker]: the viewer is choosing a player. [asking]: the name of a player that didn't say whether the file was finished. */
@@ -45,7 +45,7 @@ public sealed interface ExternalEvent {
     /** Open the file in the built-in player. */
     public data class PlayHere(val titleId: Int, val fileId: Int) : ExternalEvent
 
-    /** Start [player] on [url]; its answer goes to [ExternalPlaybackViewModel.onReturned]. */
+    /** Start [player] on [url]. Its answer goes to [ExternalPlaybackViewModel.onReturned]. */
     public data class Start(
         val player: ExternalPlayer,
         val url: String,
@@ -74,7 +74,7 @@ public sealed interface ExternalEvent {
  * A downloaded file goes over as a content URI that lets the player read it, with no stream and no connection.
  *
  * @param contentUri the content URI another app may read [File] by.
- * @param results reads a player's answer; [ExternalResults.read] outside tests.
+ * @param results reads a player's answer. [ExternalResults.read] outside tests.
  */
 public class ExternalPlaybackViewModel(
     private val library: LibraryRepository,
@@ -144,7 +144,7 @@ public class ExternalPlaybackViewModel(
             return
         }
         viewModelScope.launch {
-            // It stands in for the chosen player that's gone. Unsaved, it is asked for again next time; the film plays anyway.
+            // It stands in for the chosen player that's gone. Unsaved, it is asked for again next time. The film plays anyway.
             if (wanted.keepsChoice) preferences.setAnotherPlayer(player.packageName)
             start(wanted, player)
         }
@@ -225,7 +225,7 @@ public class ExternalPlaybackViewModel(
     }
 
     // Starts where the built-in player would: asks the server for its latest place when reachable so the newer of
-    // phone and PC wins; offline, uses the outbox or the place saved with the download.
+    // phone and PC wins. Offline, uses the outbox or the place saved with the download.
     private suspend fun startLocal(wanted: Request, player: ExternalPlayer, video: LocalVideo) {
         val file = if (library.connected) (library.file(wanted.fileId) as? Outcome.Ok)?.value else null
         letGo()
@@ -256,7 +256,7 @@ public class ExternalPlaybackViewModel(
 
     private class Request(val titleId: Int, val fileId: Int, val startS: Double?, val keepsChoice: Boolean)
 
-    // [urls] are the stream URLs handed out; a downloaded file has none.
+    // [urls] are the stream URLs handed out. A downloaded file has none.
     private class Handed(val fileId: Int, val player: ExternalPlayer, val urls: List<String>, val durationS: Double) {
         val video: String? = urls.firstOrNull()
 

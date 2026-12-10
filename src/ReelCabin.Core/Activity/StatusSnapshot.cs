@@ -17,7 +17,7 @@ public sealed record StatusSnapshot
 {
     /// <summary>
     /// Folder being scanned, or null when no scan is running. When scans overlap, the one that started last.
-    /// It is a name, so two folders called "Movies" look the same here; <see cref="FolderScans"/> tells them apart.
+    /// It is a name, so two folders called "Movies" look the same here. <see cref="FolderScans"/> tells them apart.
     /// </summary>
     public string? ScanFolder { get; init; }
 
@@ -57,7 +57,7 @@ public sealed record StatusSnapshot
     /// <summary>The library database could not be opened: what to do about it. Null once it opened.</summary>
     public string? LibraryError { get; init; }
 
-    /// <summary>Folders whose last scan threw; a folder leaves the list when a scan of it succeeds.</summary>
+    /// <summary>Folders whose last scan threw. A folder leaves the list when a scan of it succeeds.</summary>
     public IReadOnlyList<string> FailedScans { get; init; } = [];
 
     /// <summary>The folders of <see cref="FailedScans"/> by id.</summary>

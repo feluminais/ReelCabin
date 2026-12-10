@@ -490,7 +490,7 @@ public class IdentifierTests : IDisposable
         Assert.Equal(IdentificationStatus.Matched, result.Status);
         var episode = Assert.Single(result.Episodes);
         Assert.Equal((5, 13, "Bend Her"), (episode.Season, episode.Number, episode.Name));
-        // Each season once; season 0 was read only because the file has an episode title.
+        // Each season once. Season 0 was read only because the file has an episode title.
         Assert.Equal([(615, 0), (615, 1), (615, 4), (615, 5)], _tmdb.SeasonFetches.Order());
     }
 

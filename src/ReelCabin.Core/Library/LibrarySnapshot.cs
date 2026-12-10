@@ -5,7 +5,7 @@ using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Library;
 
-/// <param name="Part">The file is this part of the episode; null when it holds the episode whole.</param>
+/// <param name="Part">The file is this part of the episode. Null when it holds the episode whole.</param>
 internal readonly record struct EpisodeRef(int EpisodeId, int Season, int Number, string? Name, int? Part = null)
 {
     /// <summary>Orders episodes by season and number, with specials (season 0) after the regular seasons.</summary>
@@ -50,7 +50,7 @@ internal sealed class FileEntry
 
     public bool OnlySpecials => Episodes.Count > 0 && Episodes.All(e => e.Season == 0);
 
-    /// <summary>The file is this part of its one episode; null for a file that holds its episodes whole.</summary>
+    /// <summary>The file is this part of its one episode. Null for a file that holds its episodes whole.</summary>
     public int? Part => Episodes is [{ Part: { } part }] ? part : null;
 
     /// <summary>The same part of the same episode as <paramref name="other"/>, or both hold their episodes whole.</summary>
@@ -131,7 +131,7 @@ internal sealed class LibrarySnapshot
 
     /// <summary>
     /// Every file that is media (not marked "not a movie or show"), linked to a title or not, in the folders that are
-    /// switched on and the viewer may reach. A disabled folder's files are not here, so none of the queries see them; progress and edits stay
+    /// switched on and the viewer may reach. A disabled folder's files are not here, so none of the queries see them. Progress and edits stay
     /// in the database and everything is back when the folder is enabled.
     /// </summary>
     public List<FileEntry> Files { get; }
@@ -187,7 +187,7 @@ internal sealed class LibrarySnapshot
     {
         var library = known ?? shared?.Get() ?? LibraryBase.Read(db);
         var allFolders = library.Folders;
-        // Only the owner sees every folder, switched off ones included; a viewer's list holds what they can play.
+        // Only the owner sees every folder, switched off ones included. A viewer's list holds what they can play.
         var folders = viewer.SeesHidden ? allFolders : allFolders.Where(f => f.Enabled && viewer.CanReach(f.Id)).ToList();
         var overrides = library.Overrides;
         var titles = library.Titles;

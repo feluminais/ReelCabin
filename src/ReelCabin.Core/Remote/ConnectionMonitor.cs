@@ -18,7 +18,7 @@ public enum ConnectionEvent
 
 /// <summary>
 /// Holds the one events connection and says what state the link to the server is in. Trying again can't help after a
-/// sign-out, a new certificate or a version mismatch, so those wait for <see cref="Retry"/>; anything else retries by itself.
+/// sign-out, a new certificate or a version mismatch, so those wait for <see cref="Retry"/>. Anything else retries by itself.
 /// </summary>
 /// <param name="client">
 /// The client to listen through. Its report goes to <see cref="Report"/>, so the app makes the client first with a report

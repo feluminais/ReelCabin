@@ -67,7 +67,7 @@ public sealed class PotPlayerSession : IPlayerSession, IAttachableSession, ICont
     private string? _currentFile;
     private int _misses;
 
-    /// <param name="player">PotPlayer as detected; <see cref="PlayerInfo.ExePath"/> is launched.</param>
+    /// <param name="player">PotPlayer as detected. <see cref="PlayerInfo.ExePath"/> is launched.</param>
     /// <param name="find">The main window of the PotPlayer with this process id, or of any PotPlayer when it is null.</param>
     /// <param name="start">Starts the player process.</param>
     /// <param name="time">The clock for throttling positions and judging an early exit.</param>
@@ -139,7 +139,7 @@ public sealed class PotPlayerSession : IPlayerSession, IAttachableSession, ICont
     public Task StartAsync(string filePath, TimeSpan? startAt, CancellationToken ct) =>
         StartAsync(filePath, startAt, paused: false, ct);
 
-    /// <summary>Launches PotPlayer; with <paramref name="paused"/> it is paused as soon as the file starts playing.</summary>
+    /// <summary>Launches PotPlayer. With <paramref name="paused"/> it is paused as soon as the file starts playing.</summary>
     public Task StartAsync(string filePath, TimeSpan? startAt, bool paused, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -173,12 +173,12 @@ public sealed class PotPlayerSession : IPlayerSession, IAttachableSession, ICont
         return Task.CompletedTask;
     }
 
-    /// <summary>Asks PotPlayer for its position right now; null when it has no file open or does not answer.</summary>
+    /// <summary>Asks PotPlayer for its position right now. Null when it has no file open or does not answer.</summary>
     public async Task<TimeSpan?> GetPositionAsync(CancellationToken ct) =>
         (await ReadAsync(ct).ConfigureAwait(false))?.Position;
 
     /// <summary>
-    /// What PotPlayer says right now; null until Loaded, once PotPlayer has gone, and when it has no file open or does
+    /// What PotPlayer says right now. Null until Loaded, once PotPlayer has gone, and when it has no file open or does
     /// not answer.
     /// </summary>
     public Task<PlayerSnapshot?> SnapshotAsync(CancellationToken ct)
@@ -195,7 +195,7 @@ public sealed class PotPlayerSession : IPlayerSession, IAttachableSession, ICont
 
     public Task PauseAsync(CancellationToken ct) => SendAsync(PotApi.SetPlayStatus, PotApi.Paused, ct);
 
-    /// <summary>Jumps to a position; PotPlayer lands on the keyframe before it.</summary>
+    /// <summary>Jumps to a position. PotPlayer lands on the keyframe before it.</summary>
     public Task SeekAsync(TimeSpan at, CancellationToken ct) => SendAsync(PotApi.SetCurrentTime, (long)at.TotalMilliseconds, ct);
 
     public void Detach() => _detached = true;
@@ -317,7 +317,7 @@ public sealed class PotPlayerSession : IPlayerSession, IAttachableSession, ICont
     {
         if (status is not (PotApi.Playing or PotApi.Paused))
         {
-            // No file, a file that is still opening, or one that stopped; only a stop after playing is the end.
+            // No file, a file that is still opening, or one that stopped. Only a stop after playing is the end.
             if (_open && _sawPlaying && !_endedRaised)
             {
                 _endedRaised = true;

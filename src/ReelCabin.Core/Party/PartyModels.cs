@@ -77,7 +77,7 @@ public sealed record PartyModerationRequest(PartyModeration? Action);
 /// <summary>A room as one member sees it.</summary>
 /// <param name="Started">The host has pressed Start since the room opened or moved to this file.</param>
 /// <param name="PositionS">Where playback was at <paramref name="AtMs"/>, in seconds. While <paramref name="Playing"/> it has
-/// run on by the time since; otherwise it is where playback stands.</param>
+/// run on by the time since. Otherwise it is where playback stands.</param>
 /// <param name="AtMs">Server time of <paramref name="PositionS"/>, in Unix milliseconds.</param>
 /// <param name="Seq">Goes up by one with each change to anything here but <paramref name="NowMs"/>. Commands carry the one
 /// they were based on.</param>
@@ -105,8 +105,8 @@ public sealed record PartyState(
 /// <param name="People">How many are in it.</param>
 public sealed record PartySummary(string Id, int FileId, int TitleId, string Title, string HostName, int People);
 
-/// <summary>Fields are nullable so a missing one can be told from a default; the room refuses what it lacks.</summary>
-/// <param name="PositionS">Where to seek to, in seconds; only a seek reads it.</param>
+/// <summary>Fields are nullable so a missing one can be told from a default. The room refuses what it lacks.</summary>
+/// <param name="PositionS">Where to seek to, in seconds. Only a seek reads it.</param>
 /// <param name="Seq">The room's <see cref="PartyState.Seq"/> the sender saw. Play, pause and seek on any other are stale.</param>
 public sealed record PartyCommand(PartyCommandKind? Kind, double? PositionS, long? Seq);
 

@@ -24,7 +24,7 @@ public sealed class MatchChoice(SearchCandidate candidate, RatingVisibility? rat
         ratings, candidate.TmdbRating, candidate.ImdbRating);
 
     /// <summary>The same line for any title: the picker's results and the candidates on the Needs review page.</summary>
-    /// <param name="ratings">Which ratings are shown; null shows all.</param>
+    /// <param name="ratings">Which ratings are shown. Null shows all.</param>
     public static string DetailOf(
         int? year, TitleKind kind, double? rating, RatingSource? from = null, RatingVisibility? ratings = null,
         double? tmdb = null, double? imdb = null)
@@ -51,7 +51,7 @@ public sealed record MatchAnswer(SearchCandidate? Pick)
 
 /// <summary>
 /// The "Fix match" search: a box, a kind filter and the TMDB hits (online results only). It searches a short while
-/// after the last keystroke, through a <see cref="BackgroundQuery"/>. Picking a result hands it to the page; the
+/// after the last keystroke, through a <see cref="BackgroundQuery"/>. Picking a result hands it to the page. The
 /// kind filter only narrows the hits already found.
 /// </summary>
 [SuppressMessage("Design", "CA1001", Justification = "A cancellation source with no timer or linked token holds nothing to release.")]
@@ -72,8 +72,8 @@ public sealed partial class FixMatchPickerViewModel : ObservableObject
     private CancellationTokenSource? _pause;
     private CancellationTokenSource? _searchCancel;
 
-    /// <param name="automatic">Takes back the earlier pick; null when the title wasn't picked by hand.</param>
-    /// <param name="ratings">Which ratings the results show; null shows all.</param>
+    /// <param name="automatic">Takes back the earlier pick. Null when the title wasn't picked by hand.</param>
+    /// <param name="ratings">Which ratings the results show. Null shows all.</param>
     public FixMatchPickerViewModel(
         ISearchService search, ActivityHub hub, string query, TitleKind kind, Func<SearchCandidate, Task> pick, Action cancel,
         Func<Task>? automatic = null, RatingVisibility? ratings = null)
@@ -98,7 +98,7 @@ public sealed partial class FixMatchPickerViewModel : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<MatchChoice> Results { get; private set; } = [];
 
-    /// <summary>Why there is nothing to pick ("No matches", "Offline", ...); null while there are results or before the first search.</summary>
+    /// <summary>Why there is nothing to pick ("No matches", "Offline", ...). Null while there are results or before the first search.</summary>
     [ObservableProperty]
     public partial string? Message { get; private set; }
 

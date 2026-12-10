@@ -25,7 +25,7 @@ public static class ProblemText
     }
 
     /// <summary>What ends the problem: "Try again at 14:32.", "Check it in Settings.", "Connect to the internet."</summary>
-    /// <param name="time">The clock a time is shown by; the system's when null.</param>
+    /// <param name="time">The clock a time is shown by. The system's when null.</param>
     /// <param name="ownKeys">False for a viewer, whose titles come with the owner's keys: a key problem then has no advice.</param>
     public static string? Advice(MetadataProblem problem, TimeProvider? time = null, bool ownKeys = true) => problem.Reason switch
     {

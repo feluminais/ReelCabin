@@ -7,7 +7,7 @@ namespace ReelCabin.Desktop.Controls;
 
 /// <summary>
 /// Keeps a page's scroll position on its view model, so coming back to the page (Back from a title) lands where the
-/// viewer left it instead of at the top. The shell builds a new view each time a page is shown; the view model is
+/// viewer left it instead of at the top. The shell builds a new view each time a page is shown. The view model is
 /// the same.
 /// </summary>
 internal sealed class ScrollMemory

@@ -9,7 +9,7 @@ using Microsoft.Data.Sqlite;
 
 namespace ReelCabin.Core.Tests.Metadata;
 
-// The field names (imdbRating, imdbVotes, Episodes) were checked against live OMDb answers on 2026-11-15; the two
+// The field names (imdbRating, imdbVotes, Episodes) were checked against live OMDb answers on 2026-11-15. The two
 // "Live shape" tests below keep trimmed copies of those answers. The other bodies are short hand-written variants.
 public sealed class OmdbClientTests : IDisposable
 {

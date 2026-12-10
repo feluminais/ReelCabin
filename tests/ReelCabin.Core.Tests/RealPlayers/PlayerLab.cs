@@ -10,7 +10,7 @@ namespace ReelCabin.Core.Tests.RealPlayers;
 
 /// <summary>
 /// The folder of portable player builds that the real-player tests run on. Its path is in
-/// <c>REELCABIN_PLAYER_LAB</c>; without it every test here is skipped, so an ordinary test run starts no player.
+/// <c>REELCABIN_PLAYER_LAB</c>. Without it every test here is skipped, so an ordinary test run starts no player.
 /// <code>
 /// &lt;lab&gt;\video.mkv                 a video of 60 seconds
 /// &lt;lab&gt;\&lt;player id&gt;\&lt;version&gt;\   the unpacked build, its exe anywhere below
@@ -60,7 +60,7 @@ public static class PlayerLab
     // Media Player and Movies & TV every half second, VLC every five.
     private static readonly string[] SaysWhenItPlays = ["mpc-hc", "mpc-be", "mpv", "mpv.net", "kodi", StoreKodi];
 
-    /// <summary>One row per build in the lab; a single empty row, which <see cref="Open"/> skips, when there is none.</summary>
+    /// <summary>One row per build in the lab. A single empty row, which <see cref="Open"/> skips, when there is none.</summary>
     public static TheoryData<string, string> Copies()
     {
         var rows = new TheoryData<string, string>();
@@ -71,7 +71,7 @@ public static class PlayerLab
 
     /// <summary>
     /// Every two builds that can share a room on one PC, a build with itself included. Kodi and the Microsoft Store
-    /// players run once per PC, so each is paired only with other players; every Kodi listens on one port, so no two
+    /// players run once per PC, so each is paired only with other players. Every Kodi listens on one port, so no two
     /// Kodis are paired.
     /// </summary>
     public static TheoryData<string, string, string, string> Pairs()
@@ -119,7 +119,7 @@ public static class PlayerLab
     }
 
     /// <summary>
-    /// The build to test, with fresh settings of its own. Skips the test when the lab is not set up; fails it when the
+    /// The build to test, with fresh settings of its own. Skips the test when the lab is not set up. Fails it when the
     /// lab is there and this build is broken.
     /// </summary>
     public static LabCopy Open(string id, string version)
@@ -233,11 +233,11 @@ public static class PlayerLab
         return builds;
     }
 
-    // The version of the app's package for this user; null when it is not installed.
+    // The version of the app's package for this user. Null when it is not installed.
     private static string? InstalledVersion(StoreApp app) =>
         Package(app)?.Id.Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}" : null;
 
-    // The folder the app's package is installed in; null when it is not installed.
+    // The folder the app's package is installed in. Null when it is not installed.
     private static string? InstalledFolder(StoreApp app) => Package(app)?.InstalledLocation.Path;
 
     private static Windows.ApplicationModel.Package? Package(StoreApp app)
@@ -262,7 +262,7 @@ public sealed record LabCopy(string Id, string Version, PlayerInfo Player, strin
 
     private StoreApp? App => StoreApp.ById(Id);
 
-    /// <summary>The store app this build is; null for a build from the lab folder.</summary>
+    /// <summary>The store app this build is. Null for a build from the lab folder.</summary>
     public StoreApp? Packaged => App ?? (Id == PlayerLab.StoreKodi ? StoreApp.Kodi : null);
 
     /// <summary>For Kodi from the Store: its exe in the package's folder, which tells its process from a lab Kodi's.</summary>
@@ -332,7 +332,7 @@ public sealed record LabCopy(string Id, string Version, PlayerInfo Player, strin
                     System.Text.Encoding.Unicode);
                 break;
             case "kodi":
-                // The folder is what makes a session start this Kodi in portable mode. Kodi fills the rest in; a window
+                // The folder is what makes a session start this Kodi in portable mode. Kodi fills the rest in. A window
                 // in place of its full screen leaves the desktop in reach while the tests run.
                 var kodiData = Path.Combine(Folder, "portable_data");
                 if (Directory.Exists(kodiData)) Directory.Delete(kodiData, recursive: true);
@@ -351,7 +351,7 @@ public sealed record LabCopy(string Id, string Version, PlayerInfo Player, strin
         }
     }
 
-    /// <summary>Starts the build the way a viewer would, without the app; disposing the result ends it.</summary>
+    /// <summary>Starts the build the way a viewer would, without the app. Disposing the result ends it.</summary>
     public LabProcess StartAlone(params string[] arguments)
     {
         if (Id == PlayerLab.StoreKodi)
@@ -389,7 +389,7 @@ public sealed record LabCopy(string Id, string Version, PlayerInfo Player, strin
     }
 
     /// <summary>
-    /// The running processes of this build's exe; for a store app, the ones the test opened. The caller disposes them.
+    /// The running processes of this build's exe. For a store app, the ones the test opened. The caller disposes them.
     /// </summary>
     public List<Process> Running()
     {

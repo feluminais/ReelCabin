@@ -58,7 +58,7 @@ public class FocusAndScaleTests
 
     private static IInputElement? Focused(Window window) => window.FocusManager!.GetFocusedElement();
 
-    // Season 1..seasons, perSeason episodes each; the first episode is watched when asked.
+    // Season 1..seasons, perSeason episodes each. The first episode is watched when asked.
     private void LongShow(int seasons, int perSeason, bool firstWatched = false)
     {
         var list = new List<SeasonView>();

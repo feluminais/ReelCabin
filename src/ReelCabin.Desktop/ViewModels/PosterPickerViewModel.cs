@@ -48,7 +48,7 @@ public sealed partial class PosterPickerViewModel : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<PosterCardViewModel> Choices { get; private set; }
 
-    /// <summary>"Loading…", why there is nothing else to pick, or what went wrong; null when there is nothing to say.</summary>
+    /// <summary>"Loading…", why there is nothing else to pick, or what went wrong. Null when there is nothing to say.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial string? Message { get; private set; }
@@ -67,7 +67,7 @@ public sealed partial class PosterPickerViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsUploadOpen { get; private set; }
 
-    /// <summary>Why the last picture could not be used, shown in the Upload menu; null when there is nothing to say.</summary>
+    /// <summary>Why the last picture could not be used, shown in the Upload menu. Null when there is nothing to say.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUploadMessage))]
     public partial string? UploadMessage { get; private set; }
@@ -169,7 +169,7 @@ public sealed partial class PosterPickerViewModel : ObservableObject
     private Task ChooseFileAsync() => UsePictureAsync(_pickImage);
 
     /// <summary>
-    /// Keeps the picture on the clipboard as <paramref name="place"/> places it (null: cancelled); with none there,
+    /// Keeps the picture on the clipboard as <paramref name="place"/> places it (null: cancelled). With none there,
     /// the Upload menu says so.
     /// </summary>
     public Task PasteAsync(Func<Task<SKBitmap?>> read, Func<SKBitmap, Task<byte[]?>> place) =>
@@ -188,7 +188,7 @@ public sealed partial class PosterPickerViewModel : ObservableObject
         return null;
     }
 
-    // Reads the picture and keeps it as the poster; null from read means there is nothing to keep (cancelled, or
+    // Reads the picture and keeps it as the poster. Null from read means there is nothing to keep (cancelled, or
     // already said why). A problem shows in the Upload menu, opened for it.
     private async Task UsePictureAsync(Func<Task<byte[]?>> read)
     {
@@ -202,7 +202,7 @@ public sealed partial class PosterPickerViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            // The app's own refusals say why in words; anything else is the system's.
+            // The app's own refusals say why in words. Anything else is the system's.
             SayInUpload(e is InvalidDataException ? e.Message : "Couldn't read that picture");
             _hub.Log(ActivityLevel.Warning, $"Couldn't read the picture: {e.Message}");
             return;
@@ -226,7 +226,7 @@ public sealed partial class PosterPickerViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanResetNow))]
     private Task ResetAsync() => SetPosterAsync(null);
 
-    // Saves the change and closes; what went wrong when it could not be saved, or null.
+    // Saves the change and closes. What went wrong when it could not be saved, or null.
     private async Task<string?> ApplyAsync(Action change)
     {
         IsBusy = true;

@@ -487,7 +487,7 @@ public class TimelineClockTests
     }
 }
 
-/// <summary>Windows media controls for one app; a test plays the app with <see cref="Set"/> and <see cref="Clear"/>.</summary>
+/// <summary>Windows media controls for one app. A test plays the app with <see cref="Set"/> and <see cref="Clear"/>.</summary>
 internal sealed class FakeMediaControls(string appId) : IMediaControls
 {
     private readonly Lock _gate = new();

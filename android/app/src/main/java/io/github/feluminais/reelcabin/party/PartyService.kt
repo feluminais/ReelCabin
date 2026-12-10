@@ -40,7 +40,7 @@ public interface PartyService {
     /** Seats this phone in the room, after taking it out of any other room. */
     public suspend fun join(id: String): Outcome<PartyState?>
 
-    /** Leaves room [id] only; the server answers the same when this phone isn't in it. */
+    /** Leaves room [id] only. The server answers the same when this phone isn't in it. */
     public suspend fun leave(id: String): Outcome<Unit>
 
     /** The room's state, whether or not the command took. */

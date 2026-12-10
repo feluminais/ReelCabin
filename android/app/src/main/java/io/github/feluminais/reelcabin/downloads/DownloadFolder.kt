@@ -23,7 +23,7 @@ import java.io.File
 import java.io.IOException
 import java.util.Locale
 
-/** The title a download belongs to, as saved beside it; either part is null when it couldn't be saved. */
+/** The title a download belongs to, as saved beside it. Either part is null when it couldn't be saved. */
 public data class SavedTitle(val details: TitleDetailsView?, val poster: File?)
 
 /** Where a file stood in the title's details as they were saved. */
@@ -35,7 +35,7 @@ internal fun placeOf(details: TitleDetailsView, fileId: Int): SavedPlace? {
     return SavedPlace(episode.positionS, episode.durationS, episode.watched)
 }
 
-/** The details with [fileId]'s place changed; a null [positionS] or [watched], or a [durationS] of 0, keeps the one there. */
+/** The details with [fileId]'s place changed. A null [positionS] or [watched], or a [durationS] of 0, keeps the one there. */
 internal fun TitleDetailsView.withPlace(fileId: Int, positionS: Double?, durationS: Double, watched: Boolean?): TitleDetailsView {
     val length = durationS.takeIf { it > 0 }
     return copy(
@@ -123,7 +123,7 @@ internal class DownloadFolder(private val dir: File, private val io: CoroutineDi
     }
 
     /**
-     * Writes the title's details as [change] makes them from those saved, null when none are; nothing is written when
+     * Writes the title's details as [change] makes them from those saved, null when none are. Nothing is written when
      * it gives null.
      */
     fun changeTitle(titleId: Int, change: (TitleDetailsView?) -> TitleDetailsView?) {
@@ -220,7 +220,7 @@ internal class DownloadFolder(private val dir: File, private val io: CoroutineDi
     }
 }
 
-/** ".mkv" from "The Wire S01E02.mkv"; nothing when the name has no plain extension. */
+/** ".mkv" from "The Wire S01E02.mkv". Nothing when the name has no plain extension. */
 internal fun extensionOf(name: String): String {
     val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
     return if (EXTENSION.matches(extension)) ".$extension" else ""

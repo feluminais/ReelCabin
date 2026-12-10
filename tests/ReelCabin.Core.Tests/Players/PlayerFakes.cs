@@ -98,7 +98,7 @@ internal sealed class ManualClock : TimeProvider
     public void Advance(TimeSpan by) => Interlocked.Add(ref _ticks, by.Ticks);
 }
 
-/// <summary>An <see cref="IMpcTransport"/> that records what is sent; a test plays MPC-HC by calling <see cref="Receive"/> or setting <see cref="Reply"/>.</summary>
+/// <summary>An <see cref="IMpcTransport"/> that records what is sent. A test plays MPC-HC by calling <see cref="Receive"/> or setting <see cref="Reply"/>.</summary>
 internal sealed class FakeTransport : IMpcTransport
 {
     private readonly List<(nint Target, uint Cmd, string Payload)> _sent = [];

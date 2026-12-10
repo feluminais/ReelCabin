@@ -14,7 +14,7 @@ public object Log {
     @Volatile
     internal var sink: (Level, String, String) -> Unit = ::toLogcat
 
-    /** Where lines are also kept, for Share log in Settings; the app sets it as it starts. */
+    /** Where lines are also kept, for Share log in Settings. The app sets it as it starts. */
     @Volatile
     public var file: LogFile? = null
 

@@ -6,7 +6,7 @@ namespace ReelCabin.Core.Metadata;
 /// What a poster folder that refuses writes means for the caches that fill it: one entry in the activity log while it
 /// lasts, and a pause, so the cards on screen don't each fetch a picture that can't be kept.
 /// </summary>
-/// <param name="hub">Where the entry goes; null says nothing.</param>
+/// <param name="hub">Where the entry goes. Null says nothing.</param>
 /// <param name="folder">The folder the posters are written to, named in the entry.</param>
 /// <param name="time">The clock.</param>
 internal sealed class PosterWrites(ActivityHub? hub, string folder, TimeProvider time)

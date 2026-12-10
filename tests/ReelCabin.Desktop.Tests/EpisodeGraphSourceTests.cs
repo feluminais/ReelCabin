@@ -248,7 +248,7 @@ public class EpisodeGraphSourceTests
         Assert.Equal([8.0, null, null], Cells(graph));
     }
 
-    // A show keyed by its IMDb number was found through OMDb; TMDB answers for it once a TMDB key found it there.
+    // A show keyed by its IMDb number was found through OMDb. TMDB answers for it once a TMDB key found it there.
     [AvaloniaTheory]
     [InlineData(TitleSource.Tmdb, new[] { "Auto", "IMDb", "TMDB", "IMDb pack" })]
     [InlineData(TitleSource.Omdb, new[] { "Auto", "IMDb", "IMDb pack" })]

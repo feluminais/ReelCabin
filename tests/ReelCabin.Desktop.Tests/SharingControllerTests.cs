@@ -996,7 +996,7 @@ public sealed class SharingControllerTests
         window.Show();
         window.Close();
 
-        tray.ShowWindow(); // a second start asking during exit; a closed window can't be shown again
+        tray.ShowWindow(); // a second start asking during exit. A closed window can't be shown again
 
         Assert.False(window.IsVisible);
     }

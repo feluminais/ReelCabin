@@ -16,7 +16,7 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
 {
     public const string BaseUrl = "https://api.themoviedb.org";
 
-    /// <summary>More than anyone looks through; a popular film has a few hundred.</summary>
+    /// <summary>More than anyone looks through. A popular film has a few hundred.</summary>
     private const int MaxPosters = 60;
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
@@ -182,7 +182,7 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
         _ => null,
     };
 
-    // The movies and shows among items that say what they are; a person, or a kind we do not know, is left out.
+    // The movies and shows among items that say what they are. A person, or a kind we do not know, is left out.
     private static List<SearchCandidate> Candidates(IEnumerable<TmdbSearchItem> items)
     {
         var candidates = new List<SearchCandidate>();
@@ -484,7 +484,7 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
             NullIfEmpty(language),
             runtime is > 0 ? runtime : null);
 
-    // A show's actor gets the role with the most episodes; TMDB lists those first, and the sort keeps it so.
+    // A show's actor gets the role with the most episodes. TMDB lists those first, and the sort keeps it so.
     private static List<CastMember> CastOf(List<TmdbCredit>? cast) =>
         (cast ?? []).Where(c => !string.IsNullOrWhiteSpace(c.Name)).OrderBy(c => c.Order).DistinctBy(c => c.Id)
             .Select(c => new CastMember(
@@ -499,7 +499,7 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
     private static IEnumerable<PersonRef> People(IEnumerable<(int Id, string? Name)> credits) =>
         credits.Where(c => !string.IsNullOrWhiteSpace(c.Name)).Select(c => new PersonRef(c.Id, c.Name!)).DistinctBy(p => p.Id);
 
-    /// <summary>TMDB reports 0.0 for titles nobody has rated; that is "no rating", not a zero.</summary>
+    /// <summary>TMDB reports 0.0 for titles nobody has rated. That is "no rating", not a zero.</summary>
     private static double? RatingOf(double average, int votes) => votes > 0 ? average : null;
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;

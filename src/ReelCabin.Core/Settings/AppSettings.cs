@@ -12,7 +12,7 @@ public sealed record AppSettings
     public RatingSource RatingSource { get; init; } = RatingSource.Imdb;
 
     /// <summary>
-    /// The OMDb API key. With a TMDB key as well it adds IMDb ratings; on its own, titles, posters and episodes come
+    /// The OMDb API key. With a TMDB key as well it adds IMDb ratings. On its own, titles, posters and episodes come
     /// from OMDb too.
     /// </summary>
     public string? OmdbKey { get; init; }
@@ -33,7 +33,7 @@ public sealed record AppSettings
     [JsonIgnore]
     public bool HasImdbRatings => HasOmdbKey || ImdbData;
 
-    /// <summary>The key titles are found with: TMDB's when it is set, else OMDb's; null when neither is.</summary>
+    /// <summary>The key titles are found with: TMDB's when it is set, else OMDb's. Null when neither is.</summary>
     [JsonIgnore]
     public string? TitleKey => HasTmdbKey ? TmdbKey!.Trim() : HasOmdbKey ? OmdbKey!.Trim() : null;
 
@@ -61,7 +61,7 @@ public sealed record AppSettings
     }
 
     /// <summary>
-    /// The rating shown first: with both sources the only one switched on, else the chosen one; IMDb's with only an OMDb
+    /// The rating shown first: with both sources the only one switched on, else the chosen one. IMDb's with only an OMDb
     /// key, TMDB's otherwise.
     /// </summary>
     [JsonIgnore]
@@ -98,10 +98,10 @@ public sealed record AppSettings
     /// <summary>The port of the web interface of the viewer's own VLC.</summary>
     public int VlcWebPort { get; init; } = 8080;
 
-    /// <summary>The password of the web interface of the viewer's own VLC; VLC asks for one, and without it VLC is not followed.</summary>
+    /// <summary>The password of the web interface of the viewer's own VLC. VLC asks for one, and without it VLC is not followed.</summary>
     public string? VlcWebPassword { get; init; }
 
-    /// <summary>Full path to ffprobe.exe; null looks "ffprobe" up on PATH.</summary>
+    /// <summary>Full path to ffprobe.exe. Null looks "ffprobe" up on PATH.</summary>
     public string? FfprobePath { get; init; }
 
     public string ThemeId { get; init; } = "default";
@@ -121,10 +121,10 @@ public sealed record AppSettings
     /// <summary>How the Recently added page lays out its titles.</summary>
     public ListLook RecentlyAddedLook { get; init; } = ListLook.List;
 
-    /// <summary>Text and posters step up in a wide window (UiSizes in the desktop app); off keeps the chosen sizes at every width.</summary>
+    /// <summary>Text and posters step up in a wide window (UiSizes in the desktop app). Off keeps the chosen sizes at every width.</summary>
     public bool GrowWithWindow { get; init; } = true;
 
-    /// <summary>Text too long for its card scrolls; off, or with Windows animation effects off, it is cut short.</summary>
+    /// <summary>Text too long for its card scrolls. Off, or with Windows animation effects off, it is cut short.</summary>
     public bool ScrollLongText { get; init; } = true;
 
     /// <summary>Show how many episodes of a show each actor appears in. Off hides the count to avoid spoilers.</summary>
@@ -138,7 +138,7 @@ public sealed record AppSettings
 
     public SharingSettings Sharing { get; init; } = new();
 
-    /// <summary>Whose library this PC shows. Unset until someone chooses; a PC that already has a library then stays local.</summary>
+    /// <summary>Whose library this PC shows. Unset until someone chooses. A PC that already has a library then stays local.</summary>
     public AppMode Mode { get; init; }
 
     /// <summary>The server this PC connects to as a viewer, or null if it has never joined one.</summary>
@@ -180,7 +180,7 @@ public sealed record SharingSettings
 
     public int Port { get; init; } = 47880;
 
-    /// <summary>The name people see; null is "&lt;Windows user&gt;'s library".</summary>
+    /// <summary>The name people see. Null is "&lt;Windows user&gt;'s library".</summary>
     public string? ServerName { get; init; }
 
     /// <summary>What reaches this PC from the internet: a host name or address, with a port if the router forwards a different one.</summary>
@@ -212,7 +212,7 @@ public enum RatingSource
 
 /// <summary>
 /// Whose ratings the episode graph colours its cells with. <see cref="Auto"/> takes the rating shown first and falls back
-/// to the other source; the others show one source and leave the cells it has no score for empty. <see cref="Imdb"/> is
+/// to the other source. The others show one source and leave the cells it has no score for empty. <see cref="Imdb"/> is
 /// IMDb's scores from OMDb's API, <see cref="ImdbPack"/> the ones from IMDb's ratings file on this PC.
 /// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<GridRatings>))]

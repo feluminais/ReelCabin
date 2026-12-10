@@ -46,7 +46,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope; both are still marked experimental.
+// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope. Both are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibrarySessionTest {
     @get:Rule
@@ -79,7 +79,7 @@ class LibrarySessionTest {
         val saved = checkNotNull((account.saved() as Outcome.Ok).value)
         lateinit var session: LibrarySession
         routes.on("ping") { ping() }
-            // Open at once; the event comes later, by when the sign-out is on its way.
+            // Open at once. The event comes later, by when the sign-out is on its way.
             .on("events") { openEvents("event: signed-out\n\n").setBodyDelay(EVENT_DELAY_MS, TimeUnit.MILLISECONDS) }
             .on("sign-out") {
                 runBlocking { eventually { session.monitor.state.value == ConnectionState.SignedOut } }

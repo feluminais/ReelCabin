@@ -94,7 +94,7 @@ public sealed partial class ReviewRowViewModel : ObservableObject
 
     public bool HasCandidates => Candidates.Count > 0;
 
-    /// <summary>The search box for this file; null while it is closed.</summary>
+    /// <summary>The search box for this file. Null while it is closed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPicker))]
     public partial FixMatchPickerViewModel? Picker { get; internal set; }
@@ -155,7 +155,7 @@ public sealed class ReviewGroup : ObservableObject
         Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CountText));
     }
 
-    /// <summary>The show folder; null for files that belong to no show folder.</summary>
+    /// <summary>The show folder. Null for files that belong to no show folder.</summary>
     public string? Header { get; }
 
     public bool HasHeader => Header is not null;
@@ -190,7 +190,7 @@ public sealed partial class ReviewViewModel : PageViewModel
     private bool _enriching;
     private bool _picking;
 
-    /// <param name="notice">The message with Undo that the main window shows; a page of its own gets its own.</param>
+    /// <param name="notice">The message with Undo that the main window shows. A page of its own gets its own.</param>
     public ReviewViewModel(TitleServices services, UndoNoticeViewModel? notice = null)
         : base("Needs review")
     {
@@ -221,17 +221,17 @@ public sealed partial class ReviewViewModel : PageViewModel
 
     public bool ShowEmpty => IsLoaded && Groups.Count == 0;
 
-    /// <summary>What the last pick set in motion ("Saved for Mystery. Identifying 19 more files."); null when there is nothing to add.</summary>
+    /// <summary>What the last pick set in motion ("Saved for Mystery. Identifying 19 more files."). Null when there is nothing to add.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasHint))]
     public partial string? Hint { get; private set; }
 
     public bool HasHint => Hint is not null;
 
-    /// <summary>The identification run the last pick started; it ends with the queue.</summary>
+    /// <summary>The identification run the last pick started. It ends with the queue.</summary>
     public Task Identification { get; private set; } = Task.CompletedTask;
 
-    /// <summary>The run that looks up ratings and posters of the listed candidates; it ends when none is left to ask about.</summary>
+    /// <summary>The run that looks up ratings and posters of the listed candidates. It ends when none is left to ask about.</summary>
     public Task Enrichment { get; private set; } = Task.CompletedTask;
 
     // The page is costly to load on a big library and the sidebar badge counts on its own, so it loads when opened.
@@ -345,7 +345,7 @@ public sealed partial class ReviewViewModel : PageViewModel
 
     // A show that would match more waiting files of the folder is previewed in the Match folder dialog, and the files
     // confirmed there are matched at once. Otherwise the library stores the match and, for an episode in a show folder,
-    // a rule that puts the folder's other waiting files back in the queue; identification then applies the rule. So the
+    // a rule that puts the folder's other waiting files back in the queue. Identification then applies the rule. So the
     // siblings leave the list as soon as the fix is stored, and the hint counts them.
     internal async Task PickAsync(ReviewRowViewModel row, int tmdbId, TitleKind kind)
     {
@@ -384,7 +384,7 @@ public sealed partial class ReviewViewModel : PageViewModel
         }
         catch (Exception e)
         {
-            // The row keeps to plain words; the log has the database's or the network's own.
+            // The row keeps to plain words. The log has the database's or the network's own.
             _s.Hub.Log(ActivityLevel.Error, $"Couldn't fix the match: {e.Message}");
             row.Notice = "Couldn't fix the match.";
             return;

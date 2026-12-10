@@ -35,7 +35,7 @@ public sealed class FixtureHandler : HttpMessageHandler
     private readonly string _directory;
     private readonly HttpMessageInvoker? _live;
 
-    /// <param name="directory">Where fixtures are read from (and written to in record mode); default: the copy in bin.</param>
+    /// <param name="directory">Where fixtures are read from (and written to in record mode). Default: the copy in bin.</param>
     /// <param name="recordWith">Turns on record mode: the handler that really sends the request. Owned (disposed) by this handler.</param>
     public FixtureHandler(string? directory = null, HttpMessageHandler? recordWith = null)
     {

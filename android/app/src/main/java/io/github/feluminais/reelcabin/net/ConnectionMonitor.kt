@@ -36,7 +36,7 @@ public enum class ConnectionState {
 
 /**
  * Holds the one events connection and says what state the link to the server is in. A sign-out, a new certificate or
- * a version mismatch waits for [retry]; anything else retries by itself, waiting twice as long each time up to 30 s.
+ * a version mismatch waits for [retry]. Anything else retries by itself, waiting twice as long each time up to 30 s.
  *
  * A connection that was up and drops goes back to Connecting and tries again at once, without a wait: a phone that
  * slept, or switched networks, loses its connection without the server being gone, and the next try is usually
@@ -46,7 +46,7 @@ public enum class ConnectionState {
  * Keep in step with ConnectionMonitor.cs: which states are final, the waits between tries and what clears them decide
  * how soon a viewer is back and how hard a dead server is asked. The quiet try is this app's alone so far.
  *
- * @param time the clock that decides whether a connection lasted; a test passes its scheduler's.
+ * @param time the clock that decides whether a connection lasted. A test passes its scheduler's.
  */
 public class ConnectionMonitor(private val api: Api, private val time: TimeSource = TimeSource.Monotonic) {
     private val gate = Any()
@@ -188,7 +188,7 @@ public class ConnectionMonitor(private val api: Api, private val time: TimeSourc
                 next
             }
             Log.d(TAG, "Now ${_state.value}")
-            // Ends a connection that may be dead without having said so; the next try shows whether the server is there.
+            // Ends a connection that may be dead without having said so. The next try shows whether the server is there.
             if (next != ConnectionState.Connected) holding?.cancel()
         }
     }

@@ -5,12 +5,12 @@ namespace ReelCabin.Core.Players;
 
 /// <summary>
 /// Delivers a session's events to its handler one at a time and in order, with no lock held while a handler runs.
-/// Finality is decided under a lock; handlers run outside it, so a handler that waits on another thread (say, one
+/// Finality is decided under a lock. Handlers run outside it, so a handler that waits on another thread (say, one
 /// busy in <c>DisposeAsync</c>) cannot deadlock it.
 /// </summary>
 /// <remarks>
 /// <see cref="PlaybackEvent.Closed"/> and <see cref="PlaybackEvent.Failed"/> are final: nothing is raised after
-/// them. One thread at a time delivers queued events in queue order; a thread that finds delivery in progress leaves
+/// them. One thread at a time delivers queued events in queue order. A thread that finds delivery in progress leaves
 /// its event to that thread, and a handler that raises again does not recurse. A handler that throws is traced and
 /// delivery carries on, so the event it was handed to deliver (often the final Closed or Failed) is never stranded.
 /// </remarks>
@@ -48,7 +48,7 @@ internal sealed class EventPump
         Deliver();
     }
 
-    /// <summary>Raises nothing more and drops events still queued; one already being delivered may still arrive.</summary>
+    /// <summary>Raises nothing more and drops events still queued. One already being delivered may still arrive.</summary>
     public void Stop()
     {
         _stopped = true;

@@ -154,7 +154,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     // ---- Account ----
 
-    /// <summary>A viewer's account section; null on a PC that shows its own library.</summary>
+    /// <summary>A viewer's account section. Null on a PC that shows its own library.</summary>
     public AccountViewModel? Account { get; }
 
     public bool ShowAccount => Account is not null;
@@ -180,7 +180,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// </summary>
     public char KeyMask => ShowKey ? default : '•';
 
-    /// <summary>"Saved", "Key removed" or why saving failed; empty while the user edits.</summary>
+    /// <summary>"Saved", "Key removed" or why saving failed. Empty while the user edits.</summary>
     [ObservableProperty]
     public partial string KeyStatus { get; private set; } = "";
 
@@ -275,20 +275,20 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     // ---- Ratings ----
 
-    // Whether a TMDB and an OMDb key are saved; what was typed and not saved yet doesn't count.
+    // Whether a TMDB and an OMDb key are saved. What was typed and not saved yet doesn't count.
     private (bool Tmdb, bool Omdb) _savedKeys;
 
     // IMDb ratings are at hand: by OMDb key, from IMDb's file, or both.
     private bool _imdbRatings;
 
-    /// <summary>The IMDb ratings file; null on a viewer's PC, whose ratings come from the owner's.</summary>
+    /// <summary>The IMDb ratings file. Null on a viewer's PC, whose ratings come from the owner's.</summary>
     public ImdbDataViewModel? ImdbData { get; }
 
     public bool ShowImdbData => ImdbData is not null && ShowsOwnerParts;
 
     /// <summary>
     /// The sources are a choice only with both at hand (a TMDB key, and IMDb ratings by key or file), which one shows
-    /// first included; with one, that source's rating is shown. A viewer sees the owner's choice.
+    /// first included. With one, that source's rating is shown. A viewer sees the owner's choice.
     /// </summary>
     public bool ShowRatingSource => ShowsOwnerParts && _savedKeys.Tmdb && _imdbRatings;
 
@@ -299,7 +299,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnTmdbRatingsFirstChanged(bool value) =>
         SaveChoice(s => s with { RatingSource = value ? RatingSource.Tmdb : RatingSource.Imdb }, v => TmdbRatingsFirst = v, value, !value);
 
-    /// <summary>Which of the two IMDb sources answers first, while both are set up; null otherwise.</summary>
+    /// <summary>Which of the two IMDb sources answers first, while both are set up. Null otherwise.</summary>
     public string? SourceOrder => _savedKeys.Omdb && ImdbData?.IsLoaded == true
         ? "IMDb ratings come from the IMDb pack. OMDb fills in seasons the pack doesn't have."
         : null;
@@ -308,7 +308,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public IReadOnlyList<GridOption> GridOptions { get; }
 
-    /// <summary>Whose ratings colour the episode graph; its picker changes this too.</summary>
+    /// <summary>Whose ratings colour the episode graph. Its picker changes this too.</summary>
     [ObservableProperty]
     public partial GridOption? SelectedGrid { get; set; }
 
@@ -328,7 +328,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
         catch (SettingsUnreadableException)
         {
-            // What is shown stays; saving says why it can't.
+            // What is shown stays. Saving says why it can't.
         }
     }
 
@@ -440,7 +440,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty]
     public partial string OmdbKey { get; set; } = "";
 
-    /// <summary>"Saved", "Key removed" or why saving failed; empty while the user edits.</summary>
+    /// <summary>"Saved", "Key removed" or why saving failed. Empty while the user edits.</summary>
     [ObservableProperty]
     public partial string OmdbKeyStatus { get; private set; } = "";
 
@@ -555,7 +555,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary><see cref="PlaceOf"/> for bindings.</summary>
     public static readonly IValueConverter PlayerPlace = new FuncValueConverter<PlayerInfo?, string>(p => p is null ? "" : PlaceOf(p));
 
-    /// <summary>The detected player in use; null when a program from the browse dialog is, or none was found.</summary>
+    /// <summary>The detected player in use. Null when a program from the browse dialog is, or none was found.</summary>
     [ObservableProperty]
     public partial PlayerInfo? SelectedPlayer { get; set; }
 
@@ -659,7 +659,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public string MpvHint => "mpv: add this line to mpv.conf, then restart mpv.";
 
-    /// <summary>The program of the found player each line is about, for its icon; null when none of them is on this PC.</summary>
+    /// <summary>The program of the found player each line is about, for its icon. Null when none of them is on this PC.</summary>
     public string? MpvIconPath => FoundPath("mpv", PlayerDetector.MpvNetId);
 
     /// <inheritdoc cref="MpvIconPath"/>
@@ -668,7 +668,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <inheritdoc cref="MpvIconPath"/>
     public string? VlcIconPath => FoundPath("vlc");
 
-    /// <summary>The program of the first of these players found on this PC; null when none is.</summary>
+    /// <summary>The program of the first of these players found on this PC. Null when none is.</summary>
     public string? FoundPath(params IEnumerable<string> ids) =>
         ids.Select(id => Players.FirstOrDefault(p => p.Id == id)?.ExePath).FirstOrDefault(path => path is not null);
 
@@ -691,8 +691,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     public partial string VlcPassword { get; set; } = "";
 
     /// <summary>
-    /// "Saved", then what the player said when the port and password were tried on it, or why they were not saved;
-    /// empty while the user edits.
+    /// "Saved", then what the player said when the port and password were tried on it, or why they were not saved.
+    /// Empty while the user edits.
     /// </summary>
     [ObservableProperty]
     public partial string FollowStatus { get; private set; } = "";
@@ -1061,7 +1061,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     // ---- Saving ----
 
-    /// <summary>Why the switch or choice just changed went back to what it was; null once a save works.</summary>
+    /// <summary>Why the switch or choice just changed went back to what it was. Null once a save works.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSaveProblem))]
     public partial string? SaveProblem { get; private set; }
@@ -1070,7 +1070,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>
     /// Saves a switch or a choice the page shows changed already, from <paramref name="before"/> to
-    /// <paramref name="tried"/>. When the save fails, the page goes back to the saved value and says why; the keys and
+    /// <paramref name="tried"/>. When the save fails, the page goes back to the saved value and says why. The keys and
     /// ports have status lines of their own.
     /// </summary>
     /// <param name="show">Sets the property the control is bound to.</param>
@@ -1136,7 +1136,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 }
 
-/// <summary>Tries the saved follow settings on a running player; each gives null when its player is not running.</summary>
+/// <summary>Tries the saved follow settings on a running player. Each gives null when its player is not running.</summary>
 /// <param name="Vlc">Port and password.</param>
 /// <param name="Mpc">Port.</param>
 public sealed record FollowChecks(

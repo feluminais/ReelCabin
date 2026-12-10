@@ -9,10 +9,10 @@ internal static class MatchMover
 {
     /// <summary>
     /// The library fixes one file at a time, so every file is moved, one after the other. The first failure stops the
-    /// run; what already moved stays moved, and the problem says how many did.
+    /// run. What already moved stays moved, and the problem says how many did.
     /// </summary>
     /// <param name="alone">The files move on their own: nothing is remembered for the other files of their show folder.</param>
-    /// <returns>How many files moved, and why not all of them; a null problem means all did.</returns>
+    /// <returns>How many files moved, and why not all of them. A null problem means all did.</returns>
     public static async Task<(int Moved, string? Problem)> MoveAsync(
         IOwnerLibrary library, ActivityHub hub, IReadOnlyList<int> fileIds, SearchCandidate choice, bool alone = false)
     {
@@ -48,7 +48,7 @@ internal static class MatchMover
     /// Takes back the picks behind a title and queues its files, unless identification can't ask right now: the pick
     /// stays while the files would only wait.
     /// </summary>
-    /// <returns>The files queued, and why none were; a null problem means nothing went wrong.</returns>
+    /// <returns>The files queued, and why none were. A null problem means nothing went wrong.</returns>
     public static async Task<(IReadOnlyList<int> Files, string? Problem)> ForgetAsync(IOwnerLibrary library, ActivityHub hub, int titleId)
     {
         if (MatchProblems.OfAutomatic(hub.Current) is { } unreachable) return ([], unreachable);
@@ -66,7 +66,7 @@ internal static class MatchMover
     }
 
     /// <summary>
-    /// A fix stores the match and requeues the folder's other files; the new matches show up as identification
+    /// A fix stores the match and requeues the folder's other files. The new matches show up as identification
     /// finishes and the library announces it.
     /// </summary>
     public static async Task IdentifyRestAsync(TitleServices services)

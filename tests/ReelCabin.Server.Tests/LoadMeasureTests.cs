@@ -15,7 +15,7 @@ namespace ReelCabin.Server.Tests;
 /// Not part of a normal run. With REELCABIN_MEASURE=1 it seeds 5,000 titles into a temp folder (never the real data
 /// folder), drives 5 viewers over TestHost and prints what the sharing server costs: the <c>titles</c> latency the plan
 /// asks for, and the per-request snapshot loads, the progress PUTs, the searches and a TLS handshake. Only
-/// <c>titles</c> is asserted; the rest is for reading. The report goes to the test's diagnostics and to
+/// <c>titles</c> is asserted. The rest is for reading. The report goes to the test's diagnostics and to
 /// <c>reelcabin-load-measure.txt</c> in the temp folder.
 /// <code>
 /// $env:REELCABIN_MEASURE = "1"
@@ -211,7 +211,7 @@ public sealed class LoadMeasureTests
             showTitle = title;
         }
 
-        // The stream reads a real, small file; the seeded ones are empty.
+        // The stream reads a real, small file. The seeded ones are empty.
         await File.WriteAllBytesAsync(Path.Combine(folder.Path, MovieFile(1)), new byte[4096], Ct);
         return new Seeded([.. ids.Values], showTitle, ids[MovieFile(1)]);
     }

@@ -18,7 +18,7 @@ public sealed record MediaFileRow(
     double? DurationS);
 
 /// <summary>
-/// Read access to the files table. The scanner owns the writes; besides it, rows go only with a delete from disk, on
+/// Read access to the files table. The scanner owns the writes. Besides it, rows go only with a delete from disk, on
 /// the user's "Remove from library" for a missing file, and when a new copy takes a missing file's place (MatchStore).
 /// </summary>
 public sealed class FileStore(LibraryDatabase db)
@@ -34,7 +34,7 @@ public sealed class FileStore(LibraryDatabase db)
     }
 
     /// <summary>
-    /// The file at this absolute path, when it sits in a library folder that is switched on; null otherwise. The
+    /// The file at this absolute path, when it sits in a library folder that is switched on. Null otherwise. The
     /// comparison ignores case, as Windows does.
     /// </summary>
     public MediaFileRow? FindByPath(string fullPath)
@@ -68,7 +68,7 @@ public sealed class FileStore(LibraryDatabase db)
 
     /// <summary>
     /// The absolute path of the one file whose name, without its extension, is <paramref name="name"/>: for a player
-    /// that names what it plays by a title. Only files that are there, in folders that are switched on, count; null
+    /// that names what it plays by a title. Only files that are there, in folders that are switched on, count. Null
     /// when none or several have the name. The comparison ignores case.
     /// </summary>
     public string? PathByName(string name)
@@ -130,7 +130,7 @@ public sealed class FileStore(LibraryDatabase db)
             .Select(r => r.ToRow()).ToList();
     }
 
-    /// <summary>Stores the probed length; the identification service is the only caller.</summary>
+    /// <summary>Stores the probed length. The identification service is the only caller.</summary>
     public void SetDuration(int id, double seconds)
     {
         using var connection = db.Open();

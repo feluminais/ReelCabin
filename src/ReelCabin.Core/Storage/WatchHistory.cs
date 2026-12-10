@@ -50,7 +50,7 @@ internal static class WatchHistory
     /// <summary>
     /// Takes back the marks of the episodes and the movie the files hold. A file that holds an episode or the movie
     /// whole also clears the watched flag of the account's other files of it, with the finished position reset as
-    /// <see cref="ProgressStore.SetWatched(int, int, bool)"/> does; unmarking one part leaves the other parts alone.
+    /// <see cref="ProgressStore.SetWatched(int, int, bool)"/> does. Unmarking one part leaves the other parts alone.
     /// </summary>
     public static void Unmark(SqliteConnection connection, SqliteTransaction transaction, int userId, IReadOnlyCollection<int> fileIds)
     {

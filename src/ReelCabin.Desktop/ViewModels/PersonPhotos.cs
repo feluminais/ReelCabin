@@ -29,7 +29,7 @@ public sealed class PersonPhotos(
         return profilePath is null ? null : await posters.LoadProfileAsync(profilePath, ct);
     }
 
-    /// <summary>Asks for a picture from this PC and keeps it for the person; true when it changed. Call on the UI thread.</summary>
+    /// <summary>Asks for a picture from this PC and keeps it for the person. True when it changed. Call on the UI thread.</summary>
     public async Task<bool> ChangeAsync(int personId)
     {
         byte[]? picture;
@@ -40,7 +40,7 @@ public sealed class PersonPhotos(
         catch (Exception e)
         {
             hub.Log(ActivityLevel.Warning, $"Couldn't read the picture: {e.Message}");
-            // The app's own refusals say why in words; anything else is the system's.
+            // The app's own refusals say why in words. Anything else is the system's.
             await message(e is InvalidDataException ? e.Message : "Couldn't read that picture. Choose a different file.");
             return false;
         }
@@ -61,7 +61,7 @@ public sealed class PersonPhotos(
         }
     }
 
-    /// <summary>Goes back to the source's photo for the person; true when it changed. Call on the UI thread.</summary>
+    /// <summary>Goes back to the source's photo for the person. True when it changed. Call on the UI thread.</summary>
     public async Task<bool> ResetAsync(int personId)
     {
         try
@@ -108,7 +108,7 @@ public sealed partial class PersonPhoto(int id, string name, string? profilePath
 
     public string Name => name;
 
-    /// <summary>The file shown; null while it loads.</summary>
+    /// <summary>The file shown. Null while it loads.</summary>
     [ObservableProperty]
     public partial string? LocalPath { get; private set; }
 
@@ -118,7 +118,7 @@ public sealed partial class PersonPhoto(int id, string name, string? profilePath
     /// <summary>What the name's tooltip shows: this photo, or null when the person has none, so no empty card opens.</summary>
     public PersonPhoto? Tip => !_missing && (profilePath is not null || HasChosen) ? this : null;
 
-    /// <summary>Fetches the photo unless the one shown is current; completes when it is shown. Call on the UI thread.</summary>
+    /// <summary>Fetches the photo unless the one shown is current. Completes when it is shown. Call on the UI thread.</summary>
     public Task Load()
     {
         if (_loadedVersion == photos.Version) return _loading;

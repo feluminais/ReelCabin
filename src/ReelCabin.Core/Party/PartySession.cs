@@ -11,7 +11,7 @@ namespace ReelCabin.Core.Party;
 /// every <see cref="PartyRules.StatusEvery"/>. Leaving, or the room going, leaves the player playing on its own.
 /// </summary>
 /// <remarks>
-/// The tick, the fetch after <see cref="IPartyService.Changed"/> and the calls below take turns under one gate; a tick
+/// The tick, the fetch after <see cref="IPartyService.Changed"/> and the calls below take turns under one gate. A tick
 /// that finds it taken is skipped. Nothing the player or the server does throws out of a tick. A server that can't be
 /// reached makes the session <see cref="OutOfSync"/>: the player is left alone and each tick asks to rejoin.
 /// </remarks>
@@ -53,7 +53,7 @@ public sealed class PartySession : IAsyncDisposable
     private int _playerPaused;
     private int _refreshQueued;
 
-    // The file the playback service last said plays, or NothingPlays; heard while opening too.
+    // The file the playback service last said plays, or NothingPlays. Heard while opening too.
     private int _nowPlaying = NothingPlays;
 
     public PartySession(IPartyService service, IPlaybackService playback, TimeProvider time)
@@ -132,7 +132,7 @@ public sealed class PartySession : IAsyncDisposable
         }
     });
 
-    /// <summary>Leaves the room; the player plays on.</summary>
+    /// <summary>Leaves the room. The player plays on.</summary>
     public Task LeaveAsync() => UnderGateAsync(LeaveCoreAsync);
 
     /// <summary>Stops following without telling the room, which lets the member go after <see cref="PartyRules.SilentAfter"/>.</summary>
@@ -316,7 +316,7 @@ public sealed class PartySession : IAsyncDisposable
 
     /// <summary>
     /// Called with _gate held. Takes a reply in: the clock learns from it and it becomes <see cref="State"/> unless it is
-    /// older. A room that is gone, or that this device is no longer in, ends the session; a server that can't be reached
+    /// older. A room that is gone, or that this device is no longer in, ends the session. A server that can't be reached
     /// makes it out of sync.
     /// </summary>
     /// <returns>Whether the session goes on in step.</returns>
@@ -451,7 +451,7 @@ public sealed class PartySession : IAsyncDisposable
         }
     }
 
-    // Called with _gate held. A player that is gone, or going, does nothing; the session hears that it closed on its own.
+    // Called with _gate held. A player that is gone, or going, does nothing. The session hears that it closed on its own.
     private async Task ToPlayerAsync(Func<IControllablePlayer, CancellationToken, Task> command)
     {
         if (_player is not { } player)

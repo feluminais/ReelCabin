@@ -123,7 +123,7 @@
                     <ItemsRepeater x:Name="Cards" ItemsSource="{Binding Items}" ItemTemplate="{StaticResource PosterCardTemplate}"
                                    IsVisible="{Binding IsItemsExpanded}">
                         <ItemsRepeater.Layout>
-                            <!-- The cell size follows the poster size resources; PosterRepeater binds them. -->
+                            <!-- The cell size follows the poster size resources. PosterRepeater binds them. -->
                             <UniformGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
                         </ItemsRepeater.Layout>
                     </ItemsRepeater>

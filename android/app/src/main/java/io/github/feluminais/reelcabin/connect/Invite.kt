@@ -9,8 +9,8 @@ import java.nio.charset.CodingErrorAction
 import java.util.Base64
 
 /**
- * What an invite carries. [addresses] are where to reach the server, in the order to try them; [fingerprint] is the
- * SHA-256 of its certificate, which the client pins; [code] is spent by redeeming it, so toString leaves it out.
+ * What an invite carries. [addresses] are where to reach the server, in the order to try them. [fingerprint] is the
+ * SHA-256 of its certificate, which the client pins. [code] is spent by redeeming it, so toString leaves it out.
  */
 @Serializable
 public class InvitePayload(

@@ -6,8 +6,8 @@ using ReelCabin.Core.Storage;
 namespace ReelCabin.Core.Library;
 
 /// <summary>A title with files on disk, and when it was last watched or played.</summary>
-/// <param name="Watched">The latest play of a watched file; null if none is.</param>
-/// <param name="Played">The latest play of a watched or half-played file; null if there is none.</param>
+/// <param name="Watched">The latest play of a watched file. Null if none is.</param>
+/// <param name="Played">The latest play of a watched or half-played file. Null if there is none.</param>
 internal sealed record HeldTitle(int TitleId, DateTime? Watched, DateTime? Played)
 {
     /// <summary>What takes a saved title off the watchlist: a movie watched, a show started.</summary>
@@ -52,7 +52,7 @@ public sealed partial class LocalLibrary
         var snapshot = Snapshot();
         return Cards(snapshot, includeHidden: false, kind)
             .Where(c => c.Kind != TitleKind.Show || snapshot.Titles[c.TitleId].TmdbId is not null)
-            // Removed by the user; it returns when a file of the title is added later.
+            // Removed by the user. It returns when a file of the title is added later.
             .Where(c => !snapshot.RecentDismissed.TryGetValue(c.TitleId, out var dismissedAt) || c.DateAdded > dismissedAt)
             .OrderByDescending(c => c.DateAdded).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal)
             .Take(limit).ToList();
@@ -79,7 +79,7 @@ public sealed partial class LocalLibrary
         var cards = Cards(snapshot, includeHidden).Where(c => c.Kind == kind);
         if (sort != TitleSort.Custom) return Sorted(cards, sort).ToList();
 
-        // Never placed first, newest first; then the placed ones by place.
+        // Never placed first, newest first. Then the placed ones by place.
         var places = snapshot.Library.TitlePlaces;
         return Sorted(cards, TitleSort.DateAdded)
             .OrderBy(c => places.TryGetValue(c.TitleId, out var place) ? place : int.MinValue).ToList();
@@ -376,7 +376,7 @@ public sealed partial class LocalLibrary
     private readonly record struct Resume(FileEntry File, bool IsNext, DateTime LastPlayed);
 
     /// <summary>
-    /// Where the user would pick up. Looks at the file played last: left half-way, it is the answer; finished, a
+    /// Where the user would pick up. Looks at the file played last: left half-way, it is the answer. Finished, a
     /// show moves on to the next episode that has a file and is not watched. A movie that was finished has none.
     /// </summary>
     private static Resume? ResumePoint(LibrarySnapshot snapshot, TitleRow title, List<FileEntry> allFiles)
@@ -482,7 +482,7 @@ public sealed partial class LocalLibrary
 
     /// <summary>
     /// A movie by its mark. A show when every regular episode that has aired, and is not hidden itself or by its
-    /// season, is watched; a show with none such stored (one known only by its files, or one whose air dates are
+    /// season, is watched. A show with none such stored (one known only by its files, or one whose air dates are
     /// unknown) when every file of it is.
     /// </summary>
     private static bool IsTitleWatched(LibrarySnapshot snapshot, TitleRow title, List<FileEntry> files)
@@ -607,7 +607,7 @@ public sealed partial class LocalLibrary
             })
             .ToArray();
 
-        // A change that landed while the list was being built leaves it stale; the next search builds it again.
+        // A change that landed while the list was being built leaves it stale. The next search builds it again.
         lock (_indexGate)
         {
             if (version == _shared.Version)

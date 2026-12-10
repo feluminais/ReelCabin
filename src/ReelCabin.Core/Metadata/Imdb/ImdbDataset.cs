@@ -40,7 +40,7 @@ public sealed class ImdbDataset : IRatingLookup
     /// <summary>Raised after the data was loaded or removed, on the thread that did it.</summary>
     public event Action? Changed;
 
-    /// <summary>What is loaded; null when nothing is.</summary>
+    /// <summary>What is loaded. Null when nothing is.</summary>
     public ImdbDatasetInfo? Info
     {
         get
@@ -62,7 +62,7 @@ public sealed class ImdbDataset : IRatingLookup
 
     public bool IsLoaded => Info is not null;
 
-    /// <summary>The rating of a title; null when the data has none for it or nothing is loaded.</summary>
+    /// <summary>The rating of a title. Null when the data has none for it or nothing is loaded.</summary>
     public ImdbRating? Title(string imdbId)
     {
         if (!IsLoaded || Number(imdbId) is not { } id) return null;
@@ -75,7 +75,7 @@ public sealed class ImdbDataset : IRatingLookup
         return reader.Read() ? new ImdbRating(reader.GetDouble(0), reader.GetInt32(1)) { From = ImdbOrigin.File } : null;
     }
 
-    /// <summary>The rated episodes of one season, by episode number; empty when there are none or nothing is loaded.</summary>
+    /// <summary>The rated episodes of one season, by episode number. Empty when there are none or nothing is loaded.</summary>
     public IReadOnlyDictionary<int, ImdbRating> Season(string showImdbId, int season)
     {
         var found = new Dictionary<int, ImdbRating>();
@@ -101,7 +101,7 @@ public sealed class ImdbDataset : IRatingLookup
     /// Replaces what is loaded with the two files, in one step: a failure or a cancel part-way leaves the earlier data
     /// as it was. Both streams are the gzipped files as IMDb serves them.
     /// </summary>
-    /// <param name="episodesRead">Told how many bytes of the episode file were read so far; it is the long one.</param>
+    /// <param name="episodesRead">Told how many bytes of the episode file were read so far. It is the long one.</param>
     /// <exception cref="InvalidDataException">A file is not what IMDb publishes under that name.</exception>
     public ImdbDatasetInfo Import(
         Stream ratingsGz, Stream episodesGz, DateTimeOffset dataDate, IProgress<long>? episodesRead = null, CancellationToken ct = default)

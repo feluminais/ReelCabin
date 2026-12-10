@@ -223,7 +223,7 @@ public sealed class PosterImage : Control
         var bitmap = await decode; // resumes on the UI thread
         if (Decoding.TryGetValue(key, out var current) && ReferenceEquals(current, decode)) Decoding.Remove(key);
 
-        // The first control back stores the bitmap; the others find it there.
+        // The first control back stores the bitmap. The others find it there.
         var entry = Shared.Acquire(key) ?? Shared.Add(key, bitmap);
         if (generation != _generation || !Active)
         {

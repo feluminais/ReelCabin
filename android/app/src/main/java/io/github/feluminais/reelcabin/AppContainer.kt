@@ -50,7 +50,7 @@ public class AppContainer(context: Context, private val logs: LogFile, private v
 
     private val preferences = Preferences(File(app.filesDir, "preferences.json"))
 
-    /** Live active theme; loaded once at app startup so Connect and Library both wear it immediately. */
+    /** Live active theme. Loaded once at app startup so Connect and Library both wear it immediately. */
     public val theme: StateFlow<AppTheme> = preferences.themeFlow
 
     init {
@@ -60,7 +60,7 @@ public class AppContainer(context: Context, private val logs: LogFile, private v
     // In app-private storage, which no other app reads and no backup copies. Another player reads a file by a content URI.
     private val downloadsDir = File(app.filesDir, "downloads")
 
-    /** Kept across sessions: a server's sign-out locks them; signing out in Settings, or another account signing in, deletes them. */
+    /** Kept across sessions: a server's sign-out locks them. Signing out in Settings, or another account signing in, deletes them. */
     public val downloads: DownloadsRepository = DownloadsRepository(
         DownloadDatabase.open(app).downloads(),
         downloadsDir,

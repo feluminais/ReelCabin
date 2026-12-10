@@ -36,7 +36,7 @@ public static class Facets
 
     /// <summary>
     /// The facets the query names: a decade ("1990s", "90s"), or a genre or person with every typed word starting a word
-    /// of it. Whole-name matches come first, then names starting with the query, then the others; more titles win a tie.
+    /// of it. Whole-name matches come first, then names starting with the query, then the others. More titles win a tie.
     /// </summary>
     public static IReadOnlyList<Facet> Find(string query, IEnumerable<FilterSubject> subjects, int limit)
     {

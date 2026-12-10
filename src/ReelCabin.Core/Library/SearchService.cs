@@ -55,7 +55,7 @@ public sealed class SearchService(
             }
             catch (MetadataUnavailableException e)
             {
-                Failure(e); // genre discovery is optional; a title/person answer remains useful
+                Failure(e); // genre discovery is optional. A title/person answer remains useful
             }
 
             var online = found.Titles.Take(MaxOnlineResults)

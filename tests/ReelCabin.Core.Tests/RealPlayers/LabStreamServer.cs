@@ -99,7 +99,7 @@ public sealed class LabStreamServer : IDisposable
         }
     }
 
-    // "bytes=a-b", "bytes=a-" or "bytes=-n"; anything else is the whole file.
+    // "bytes=a-b", "bytes=a-" or "bytes=-n". Anything else is the whole file.
     private static (long From, long To) Range(string? header, long length)
     {
         var last = length - 1;

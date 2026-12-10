@@ -14,7 +14,7 @@ class TokenStoreTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    // The Android Keystore isn't on the JVM; a key of the same kind stands in for it.
+    // The Android Keystore isn't on the JVM. A key of the same kind stands in for it.
     private val key = aesKey()
 
     @Test

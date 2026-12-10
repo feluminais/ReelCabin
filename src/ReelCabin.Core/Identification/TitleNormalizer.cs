@@ -21,7 +21,7 @@ public static class TitleNormalizer
         {
             if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
             {
-                // Only Latin accents are folded; a Cyrillic breve (й) or diaeresis (ё) is part of the letter.
+                // Only Latin accents are folded. A Cyrillic breve (й) or diaeresis (ё) is part of the letter.
                 if (!lastBaseIsAscii) sb.Append(ch);
                 continue;
             }

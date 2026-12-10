@@ -125,7 +125,7 @@ public sealed class PartyReconciler
             // Further than playing and whole-second positions take it: the player jumped.
             leapt = Math.Abs(nowS - predictedS) > PartyRules.PositionStep.TotalSeconds;
 
-            // A player can show this app's seek later than EchoWindow; jumping onto its target, it is that seek landing.
+            // A player can show this app's seek later than EchoWindow. Jumping onto its target, it is that seek landing.
             var landing = _guard is { Landed: false } pending && leapt && OnTarget(pending, nowS);
             jumped = moved && !landing && !Recent(_seekSentMs, serverNowMs, PartyRules.EchoWindow);
             if (moved)

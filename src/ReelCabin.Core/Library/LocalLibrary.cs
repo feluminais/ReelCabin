@@ -9,7 +9,7 @@ using ReelCabin.Core.Storage;
 namespace ReelCabin.Core.Library;
 
 /// <summary>
-/// <see cref="IOwnerLibrary"/> over the local database. This half holds the edits and the delete; the queries are in
+/// <see cref="IOwnerLibrary"/> over the local database. This half holds the edits and the delete. The queries are in
 /// LocalLibrary.Queries.cs.
 /// <para>
 /// Edits only write to the database, apart from the copy of a chosen poster in the app's data.
@@ -141,7 +141,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
     /// <summary>
     /// Keeps what a scan found that the database does not: the non-media folders it skipped and whether the folder
-    /// could be read. The app calls this with every scan result; it also raises <see cref="Changed"/>.
+    /// could be read. The app calls this with every scan result. It also raises <see cref="Changed"/>.
     /// </summary>
     public void RecordScan(int folderId, ScanResult result)
     {
@@ -337,7 +337,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var snapshot = Snapshot();
         var titles = titleIds.Distinct().Where(snapshot.Titles.ContainsKey).ToLookup(id => snapshot.Titles[id].Kind);
 
-        // A show gets its own mark, which leaves its episodes as they are; a movie is its files.
+        // A show gets its own mark, which leaves its episodes as they are. A movie is its files.
         var shows = titles[TitleKind.Show].Where(id => snapshot.MarkedShows.ContainsKey(id) != watched).ToList();
         var named = titles[TitleKind.Movie].SelectMany(id => snapshot.FilesByTitle[id])
             .Concat(fileIds.Where(snapshot.FilesById.ContainsKey).Select(id => snapshot.FilesById[id]));
@@ -497,7 +497,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
     /// <summary>
     /// Everything TMDB has to say is fetched first and stored after, so a failed lookup leaves the file as it was.
-    /// An episode gets a rule for its show folder and parsed title; the match, the rule and the other files of
+    /// An episode gets a rule for its show folder and parsed title. The match, the rule and the other files of
     /// that show waiting in review or offline (set back to pending) are written in one transaction, and the next
     /// identification run applies the rule to those files. A movie, or a file outside a show folder, gets no rule.
     /// </summary>
@@ -707,8 +707,8 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
     /// <summary>
     /// The episodes the file holds in the chosen show, found the way identification finds them (titles and
-    /// numbers, the other seasons for a release numbered differently; see <see cref="EpisodeResolver.ResolveAsync"/>).
-    /// When that cannot decide, the numbers parsed from the name are used as they are; a title that names no episode
+    /// numbers, the other seasons for a release numbered differently. See <see cref="EpisodeResolver.ResolveAsync"/>).
+    /// When that cannot decide, the numbers parsed from the name are used as they are. A title that names no episode
     /// TMDB has links none, not the one at the number. The seasons returned for
     /// storing are the file's own, the specials and those its episodes are in, not every season looked through.
     /// </summary>
@@ -801,7 +801,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
     /// <summary>
     /// The paths come from the database again, not from the preview, and a file that does not resolve to a place
-    /// below one of the library folders is refused. A file that cannot be sent keeps its row; the rest are removed.
+    /// below one of the library folders is refused. A file that cannot be sent keeps its row. The rest are removed.
     /// </summary>
     public Task<DeleteResult> DeleteFromDiskAsync(DeletePreview preview) => Task.Run(() => DeleteFiles(preview));
 
@@ -891,7 +891,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
     // ---- Helpers ----
 
-    /// <summary>UNC paths have no drive letter; they and anything Windows cannot classify count as not fixed.</summary>
+    /// <summary>UNC paths have no drive letter. They and anything Windows cannot classify count as not fixed.</summary>
     private static DriveType DriveTypeOf(string path)
     {
         var root = Path.GetPathRoot(path);

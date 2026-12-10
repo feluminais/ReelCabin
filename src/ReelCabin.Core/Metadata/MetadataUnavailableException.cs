@@ -3,7 +3,7 @@ namespace ReelCabin.Core.Metadata;
 public enum UnavailableReason { Offline, NoKey, KeyRejected, ServerError, RateLimited }
 
 /// <summary>Why a metadata source could not answer, for whoever has to say so or wait for it to end.</summary>
-/// <param name="Service">The source that could not answer; null when either would have done (no key at all) or it is unknown.</param>
+/// <param name="Service">The source that could not answer. Null when either would have done (no key at all) or it is unknown.</param>
 /// <param name="RetryAt">
 /// For <see cref="UnavailableReason.RateLimited"/>: when a request would next be allowed, if known. For work that
 /// waits and tries again by itself: when it does.

@@ -109,7 +109,7 @@ internal sealed class OutOfTheWay : IDisposable
         if (!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), ref info) || (info.Flags & MONITORINFOF_PRIMARY) == 0) return;
         if (SecondMonitor() is not { } work) return;
 
-        // A maximized window does not move; shown at its own size, it does.
+        // A maximized window does not move. Shown at its own size, it does.
         if (IsZoomed(window)) ShowWindow(window, SW_SHOWNOACTIVATE);
         SetWindowPos(window, 0, work.Left + Margin, work.Top + Margin, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }

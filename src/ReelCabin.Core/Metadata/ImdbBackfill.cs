@@ -8,7 +8,7 @@ namespace ReelCabin.Core.Metadata;
 /// Fetches the IMDb ratings library titles were stored without: the ones from before an OMDb key was set, and the ones
 /// an identification run skipped because OMDb's allowance was used up. Each title and each stored season is one OMDb
 /// request, made as background work, so it keeps to the request limits and leaves room for what the owner does
-/// meanwhile. Over a limit it waits until the allowance frees up and goes on; when OMDb cannot be asked for another
+/// meanwhile. Over a limit it waits until the allowance frees up and goes on. When OMDb cannot be asked for another
 /// reason it tries again after <see cref="RetryAfter"/>. It ends when nothing is missing or the OMDb key is gone.
 /// </summary>
 public sealed class ImdbBackfill(
@@ -53,7 +53,7 @@ public sealed class ImdbBackfill(
         }
     }
 
-    /// <summary>Ends when the job does; done at once when it is not running. For tests.</summary>
+    /// <summary>Ends when the job does. Done at once when it is not running. For tests.</summary>
     public Task WhenIdleAsync()
     {
         lock (_gate) return _running ?? Task.CompletedTask;
@@ -78,7 +78,7 @@ public sealed class ImdbBackfill(
             var fetched = false;
             while (!ct.IsCancellationRequested)
             {
-                if (!settings.Load().HasImdbRatings) break; // the key and the file are gone; the next call finds what is missing then
+                if (!settings.Load().HasImdbRatings) break; // the key and the file are gone. The next call finds what is missing then
 
                 var missing = cache.MissingImdb();
                 if (missing.Count == 0)
@@ -99,7 +99,7 @@ public sealed class ImdbBackfill(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // Closing; what is still missing is found again on the next start.
+            // Closing. What is still missing is found again on the next start.
         }
         catch (Exception e)
         {
@@ -107,8 +107,8 @@ public sealed class ImdbBackfill(
         }
     }
 
-    // OMDb stopped answering. When the allowance is why, the wait ends as it frees up and the log says when;
-    // otherwise the client has logged what is wrong and the job looks again later.
+    // OMDb stopped answering. When the allowance is why, the wait ends as it frees up and the log says when.
+    // Otherwise the client has logged what is wrong and the job looks again later.
     private async Task WaitAsync(int left, CancellationToken ct)
     {
         DateTimeOffset? free;
@@ -127,7 +127,7 @@ public sealed class ImdbBackfill(
     private void Say(string message, int left, string reason = "") => hub.Log(
         ActivityLevel.Info, message, string.Create(CultureInfo.InvariantCulture, $"{reason}{left} left to fetch."), LogKey);
 
-    // True when every item was answered; false when OMDb stopped answering and the job should wait.
+    // True when every item was answered. False when OMDb stopped answering and the job should wait.
     private async Task<bool> WorkThroughAsync(IReadOnlyList<(int TmdbId, TitleKind Kind, int? Season)> missing, CancellationToken ct)
     {
         var answered = 0;

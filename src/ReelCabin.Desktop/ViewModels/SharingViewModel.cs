@@ -50,12 +50,12 @@ public sealed record SharingServices(
     IFirewall Firewall);
 
 /// <summary>The page's seams to the windowing system, so a test needs no window.</summary>
-/// <param name="Confirm">Asks the question with the given yes button, marked as dangerous when the last argument is true; true when the owner agreed.</param>
+/// <param name="Confirm">Asks the question with the given yes button, marked as dangerous when the last argument is true. True when the owner agreed.</param>
 /// <param name="ShowPanel">Shows the modal panel and finishes when it has closed.</param>
 /// <param name="Copy">Puts text on the clipboard.</param>
 /// <param name="ShowGuide">Opens "Sharing security" in the guide, for a port.</param>
 /// <param name="ConnectToServer">Opens the Connect dialog to join another shared library.</param>
-/// <param name="SaveTextFile">Asks where to save a text file; null when cancelled.</param>
+/// <param name="SaveTextFile">Asks where to save a text file. Null when cancelled.</param>
 public sealed record SharingDialogs(
     Func<string, string, bool, Task<bool>> Confirm,
     Func<SharingPanel, Task> ShowPanel,
@@ -125,7 +125,7 @@ public sealed partial class SharingViewModel : PageViewModel
 
     public bool CanConnectToServer => _dialogs.ConnectToServer is not null;
 
-    /// <summary>Why the switch to a server didn't happen; null when it went ahead.</summary>
+    /// <summary>Why the switch to a server didn't happen. Null when it went ahead.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasConnectMessage))]
     public partial string? ConnectMessage { get; private set; }
@@ -302,7 +302,7 @@ public sealed partial class SharingViewModel : PageViewModel
 
     public bool HasLocalAddressNote => LocalAddressNote is not null;
 
-    /// <summary>What Check connection found; null until it's run.</summary>
+    /// <summary>What Check connection found. Null until it's run.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCheckResult))]
     public partial string? CheckResult { get; private set; }

@@ -31,7 +31,7 @@ public data class PartyPerson(val name: String, val state: MemberState, val isHo
 
 /** The bar's line under the people, the most pressing first. */
 public sealed interface PartyLine {
-    /** The server can't be reached; the session rejoins by itself. */
+    /** The server can't be reached. The session rejoins by itself. */
     public data object OutOfSync : PartyLine
 
     /** Everyone waits for [name], whose player stalled. */
@@ -42,7 +42,7 @@ public sealed interface PartyLine {
 
 /**
  * The bar across the top of every screen while in a session. [canChangeControl]: this phone is the host, so the control
- * is a button; a guest sees it as text. [inStep]: the server answers, so the room's buttons work.
+ * is a button. A guest sees it as text. [inStep]: the server answers, so the room's buttons work.
  */
 public data class PartyBar(
     val title: String,
@@ -150,7 +150,7 @@ public class PartyBarViewModel(private val session: PartySession, private val se
         viewModelScope.launch { session.setControl(other) }
     }
 
-    /** Leaves the room; the player plays on. */
+    /** Leaves the room. The player plays on. */
     override fun onLeave() {
         viewModelScope.launch { session.leave() }
     }

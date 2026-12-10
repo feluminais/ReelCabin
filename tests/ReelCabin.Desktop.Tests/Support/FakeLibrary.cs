@@ -22,7 +22,7 @@ internal sealed class FakeLibrary : IOwnerLibrary
 
     public List<ContinueItem> Continue { get; } = [];
 
-    /// <summary>The titles of both kinds; <see cref="Titles"/> filters and sorts them the way the real library does.</summary>
+    /// <summary>The titles of both kinds. <see cref="Titles"/> filters and sorts them the way the real library does.</summary>
     public List<TitleCard> TitleCards { get; } = [];
 
     /// <summary>The limit of each ContinueWatching and RecentlyAdded call, in order.</summary>
@@ -175,7 +175,7 @@ internal sealed class FakeLibrary : IOwnerLibrary
         return FolderRows.ToList();
     }
 
-    /// <summary>What <see cref="SearchLocal"/> answers; by default every title page the fake holds.</summary>
+    /// <summary>What <see cref="SearchLocal"/> answers. By default every title page the fake holds.</summary>
     public Func<string, IReadOnlyList<TitleCard>>? LocalSearch { get; set; }
 
     public IReadOnlyList<TitleCard> SearchLocal(string query, int limit) =>
@@ -268,10 +268,10 @@ internal sealed class FakeLibrary : IOwnerLibrary
     /// <summary>The id of the title a fix match moves files to, for a TMDB id.</summary>
     public static int MatchedTitleId(int tmdbId) => 1000 + tmdbId;
 
-    /// <summary>Moves the file to the title for <paramref name="tmdbId"/> (made on first use); a title left with no file goes away.</summary>
+    /// <summary>Moves the file to the title for <paramref name="tmdbId"/> (made on first use). A title left with no file goes away.</summary>
     public Task FixMatchAsync(int fileId, int tmdbId, TitleKind kind, CancellationToken ct) => MoveAsync("fix", fileId, tmdbId, kind);
 
-    /// <summary>What <see cref="ShowsWithLooseFiles"/> answers; null makes it throw.</summary>
+    /// <summary>What <see cref="ShowsWithLooseFiles"/> answers. Null makes it throw.</summary>
     public IReadOnlyList<ShowLooseFiles>? LooseFiles { get; set; } = [];
 
     public IReadOnlyList<ShowLooseFiles> ShowsWithLooseFiles() => LooseFiles ?? throw new InvalidOperationException("The library is closed.");
@@ -284,7 +284,7 @@ internal sealed class FakeLibrary : IOwnerLibrary
     /// <summary>The same move, logged as "fixfile".</summary>
     public Task FixFileMatchAsync(int fileId, int tmdbId, TitleKind kind, CancellationToken ct) => MoveAsync("fixfile", fileId, tmdbId, kind);
 
-    /// <summary>What <see cref="ProposeFolderMatchAsync"/> answers; by default a proposal for the chosen file alone.</summary>
+    /// <summary>What <see cref="ProposeFolderMatchAsync"/> answers. By default a proposal for the chosen file alone.</summary>
     public Func<int, int, FolderMatchProposal>? Proposal { get; set; }
 
     public Task<FolderMatchProposal> ProposeFolderMatchAsync(int fileId, int tmdbId, CancellationToken ct)
@@ -381,7 +381,7 @@ internal sealed class FakeLibrary : IOwnerLibrary
             FolderRows[i] = FolderRows[i] with { NotMedia = FolderRows[i].NotMedia?.Where(f => f.FileId != fileId).ToList() };
     }
 
-    /// <summary>How many files <see cref="RemoveMissing"/> says it removed; a title it removed from leaves the fake.</summary>
+    /// <summary>How many files <see cref="RemoveMissing"/> says it removed. A title it removed from leaves the fake.</summary>
     public int RemoveMissingResult { get; set; } = 1;
 
     public int RemoveMissing(TargetKind kind, int id)

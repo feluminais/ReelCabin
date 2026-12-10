@@ -9,7 +9,7 @@ public enum ApiService { Tmdb, Omdb }
 /// <summary>
 /// How many requests the app lets itself send to each metadata service: a rolling hour for both, and for OMDb (whose
 /// free key allows 1,000 a day) a rolling 24 hours as well. Every request is a row in <c>api_usage</c>, so a restart
-/// does not start the count over. A request the person asked for may use the whole allowance; one made in a
+/// does not start the count over. A request the person asked for may use the whole allowance. One made in a
 /// <see cref="BackgroundScope"/> (an identification run) stops at <see cref="BackgroundShare"/> of each limit, the
 /// daily one included, so a big scan cannot leave the person's own searches without requests.
 /// </summary>
@@ -37,7 +37,7 @@ public sealed class ApiBudget(LibraryDatabase db, TimeProvider? timeProvider = n
         return new Restore(before);
     }
 
-    /// <summary>Records a request and returns true when the service's limits allow one now; false records nothing.</summary>
+    /// <summary>Records a request and returns true when the service's limits allow one now. False records nothing.</summary>
     public bool TryTake(ApiService service)
     {
         var now = _time.GetUtcNow();
@@ -73,7 +73,7 @@ public sealed class ApiBudget(LibraryDatabase db, TimeProvider? timeProvider = n
         return free;
     }
 
-    // The time the oldest request inside the window leaves it, when the window is full; null while it has room.
+    // The time the oldest request inside the window leaves it, when the window is full. Null while it has room.
     private static DateTimeOffset? FreeAt(Microsoft.Data.Sqlite.SqliteConnection connection, string name, DateTimeOffset now,
         TimeSpan window, int cap)
     {

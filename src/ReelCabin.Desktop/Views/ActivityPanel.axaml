@@ -67,7 +67,7 @@
                             <Grid ColumnDefinitions="52,*" Margin="0,3">
                                 <TextBlock Classes="muted" Text="{Binding Time}" />
                                 <StackPanel Grid.Column="1" Spacing="2">
-                                    <!-- Selectable, so an error or a path can be copied; no tab stop, the mouse does the selecting. -->
+                                    <!-- Selectable, so an error or a path can be copied. No tab stop, the mouse does the selecting. -->
                                     <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" IsTabStop="False"
                                                          Classes.error="{Binding IsError}"
                                                          Classes.warning="{Binding IsWarning}" />

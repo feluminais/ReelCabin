@@ -457,7 +457,7 @@ public sealed class LocalLibraryTests : IDisposable
         var fetched = _clock.GetUtcNow().AddHours(-5);
         cache.PutTitle(CacheScope.Library, new TitleDetails(100, TitleKind.Show, "Cached", 2015, null, null, 8.5, null, 45, [1]), fetched, null);
 
-        // The cache's time wins; a title it has nothing for falls back to when the library row was written.
+        // The cache's time wins. A title it has nothing for falls back to when the library row was written.
         Assert.Equal(fetched, library.Title(withCache)!.UpdatedAt);
         Assert.Equal(_titles.Get(legacy)!.FetchedAt, library.Title(legacy)!.UpdatedAt?.UtcDateTime);
     }
@@ -1479,7 +1479,7 @@ public sealed class LocalLibraryTests : IDisposable
         _library.SetShowWatched(show, true);
         _library.SetShowEpisodesWatched(show, false);
 
-        // The finished file starts over; the one left half-way keeps its place.
+        // The finished file starts over. The one left half-way keeps its place.
         page = _library.Title(show)!;
         Assert.Equal(
             [(false, 0.0), (false, 600.0), (false, 0.0)], page.Seasons[0].Episodes.Select(e => (e.Watched, e.PositionS)));
@@ -1576,7 +1576,7 @@ public sealed class LocalLibraryTests : IDisposable
         Assert.Single(_library.SearchLocal("heat", 10));
         Assert.Empty(_library.SearchLocal("ice cream", 10));
 
-        // The new name is found; the TMDB name still is, for a user who remembers the old one.
+        // The new name is found. The TMDB name still is, for a user who remembers the old one.
         _library.Rename(TargetKind.Title, movie, "Ice Cream");
         Assert.Equal("Ice Cream", Assert.Single(_library.SearchLocal("ice cream", 10)).Name);
         Assert.Equal("Ice Cream", Assert.Single(_library.SearchLocal("heat", 10)).Name);

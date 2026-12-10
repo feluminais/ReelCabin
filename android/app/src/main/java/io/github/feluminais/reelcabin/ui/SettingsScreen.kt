@@ -397,7 +397,7 @@ private fun KeyValueRow(label: String, value: String) {
     }
 }
 
-/** Asks before signing out; with downloads on the phone, the question says they go too. */
+/** Asks before signing out. With downloads on the phone, the question says they go too. */
 @Composable
 private fun SignOutDialog(state: SettingsState, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val question = if (state.hasDownloads) {

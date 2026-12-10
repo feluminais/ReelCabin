@@ -240,7 +240,7 @@ public class KodiSessionTests
             _events.All.Skip(3).Take(3));
     }
 
-    // Kodi is asked every half second; a play and a pause between two looks are known only from what it announces.
+    // Kodi is asked every half second. A play and a pause between two looks are known only from what it announces.
     [Fact]
     public async Task PlayedAndPausedBetweenTwoLooks_RaisesPlayingThenPaused()
     {

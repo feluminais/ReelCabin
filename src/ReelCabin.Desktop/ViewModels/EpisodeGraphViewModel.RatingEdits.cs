@@ -17,14 +17,14 @@ public sealed record MissingRating(int Season, int Episode)
 // Ratings entered by hand, the episodes left without a rating, and what Activity is told about both.
 public sealed partial class EpisodeGraphViewModel
 {
-    /// <summary>Up to this many missing ratings are listed at once; more start as a count the viewer can open.</summary>
+    /// <summary>Up to this many missing ratings are listed at once. More start as a count the viewer can open.</summary>
     public const int MissingRatingsShownAtOnce = 3;
 
     /// <summary>The start of the key of an Activity entry about a show's missing episode ratings.</summary>
     public const string MissingKeyPrefix = "episode-ratings-missing:";
 
     private IReadOnlyDictionary<EpisodeRatingKey, double> _manualRatings = new Dictionary<EpisodeRatingKey, double>();
-    private int _editRevision; // goes up when a save starts and again when it lands; a read that saw neither is current
+    private int _editRevision; // goes up when a save starts and again when it lands. A read that saw neither is current
     private bool _reportedMissing;
 
     internal EpisodeRatingStore? RatingEdits { get; init; }
@@ -66,7 +66,7 @@ public sealed partial class EpisodeGraphViewModel
 
     public bool ShowMissingRatingLinks => HasMissingRatings && (!HasManyMissingRatings || MissingRatingsExpanded);
 
-    /// <summary>"2 IMDb ratings unavailable"; null when none is missing.</summary>
+    /// <summary>"2 IMDb ratings unavailable". Null when none is missing.</summary>
     public string? MissingRatingsSummary => MissingRatings.Count switch
     {
         0 => null,
@@ -99,7 +99,7 @@ public sealed partial class EpisodeGraphViewModel
             ? RatingSource.Imdb
             : RatingSource.Tmdb;
 
-    // Reads the ratings entered by hand again; they can change on the Settings page while this one is away. A loaded
+    // Reads the ratings entered by hand again. They can change on the Settings page while this one is away. A loaded
     // season that lost an edit is asked for again, since its provider score may be newer than the one loaded here.
     private async Task ReadRatingEditsAsync(CancellationToken ct)
     {
@@ -131,7 +131,7 @@ public sealed partial class EpisodeGraphViewModel
         Rebuild();
     }
 
-    /// <summary>What an episode's right-click menu offers for its rating; empty where ratings can't be edited.</summary>
+    /// <summary>What an episode's right-click menu offers for its rating. Empty where ratings can't be edited.</summary>
     public IReadOnlyList<MenuEntry> RatingMenu(int season, int episode)
     {
         if (RatingEdits is null || AskRating is null || _tmdbId == 0) return [];
@@ -256,7 +256,7 @@ public sealed partial class EpisodeGraphViewModel
         (LibraryTitleId is { } id ? new ActivityTarget.LibraryTitle(id) : (ActivityTarget)new ActivityTarget.OnlineShow(_tmdbId))
         .Link("Go to show");
 
-    // One Activity entry per library show and provider, holding the count; it changes with the count and leaves at
+    // One Activity entry per library show and provider, holding the count. It changes with the count and leaves at
     // zero. A show that is only looked at online gets none: its page lists the episodes, and nothing would end the entry.
     // Nothing is reported while a load runs: the count would climb season by season, and start from zero on every
     // visit. A graph that never had every season leaves an entry it did not write alone, since a fuller look wrote it.
@@ -301,7 +301,7 @@ public sealed partial class EpisodeGraphViewModel
         };
     }
 
-    // One Activity entry per show for the seasons the last load left out; it leaves when they all arrived.
+    // One Activity entry per show for the seasons the last load left out. It leaves when they all arrived.
     private void ReportLoad()
     {
         if (_hub is not { } hub || _tmdbId == 0) return;

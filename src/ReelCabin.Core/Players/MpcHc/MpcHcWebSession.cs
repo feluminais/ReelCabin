@@ -6,14 +6,14 @@ namespace ReelCabin.Core.Players.MpcHc;
 /// Follows an MPC-HC (or MPC-BE) the viewer started without ReelCabin, through its web interface: the session polls
 /// <c>variables.html</c> on 127.0.0.1 for the open file, the state and the position. MPC-HC accepts the app's own
 /// connection (<c>/slave</c>) only at launch, which is why a player that is already running needs this instead.
-/// The viewer turns the web interface on in the player's options; ReelCabin never changes the player's settings.
+/// The viewer turns the web interface on in the player's options. ReelCabin never changes the player's settings.
 /// </summary>
 /// <remarks>
 /// <see cref="Event"/> is raised on a thread-pool thread, one at a time and in order, with no lock held. Handlers
 /// must return quickly, must not block on this session, and must marshal to the UI thread with
 /// <c>InvokeAsync</c>/<c>Post</c>. <see cref="PlaybackEvent.Closed"/> is final. Disposing the session stops the
 /// polling and never closes the player. The web interface has no end-of-file message, so a file counts as ended when
-/// MPC-HC goes to stopped after playing; one it closes at the end is seen as <see cref="PlaybackEvent.FileChanged"/>
+/// MPC-HC goes to stopped after playing. One it closes at the end is seen as <see cref="PlaybackEvent.FileChanged"/>
 /// to nothing, with the last position kept.
 /// </remarks>
 public sealed class MpcHcWebSession : IAttachableSession
@@ -111,7 +111,7 @@ public sealed class MpcHcWebSession : IAttachableSession
     public Task StartAsync(string filePath, TimeSpan? startAt, CancellationToken ct) =>
         throw new NotSupportedException("An attached MPC-HC is followed, not started. Use AttachAsync.");
 
-    /// <summary>Asks the web interface for the position right now; null when it does not answer or no file plays.</summary>
+    /// <summary>Asks the web interface for the position right now. Null when it does not answer or no file plays.</summary>
     public async Task<TimeSpan?> GetPositionAsync(CancellationToken ct)
     {
         string? file;
@@ -232,7 +232,7 @@ public sealed class MpcHcWebSession : IAttachableSession
 
                 break;
             case MpcWebState.Stopped:
-                // Stopped is also what MPC-HC says before it has started the file; only a stop after playing is the end.
+                // Stopped is also what MPC-HC says before it has started the file. Only a stop after playing is the end.
                 if (_sawPlaying && !_endedRaised)
                 {
                     _endedRaised = true;

@@ -40,7 +40,7 @@ import kotlin.time.TimeSource
 /**
  * One server: where to reach it and the certificate to pin.
  *
- * [addresses] are host and port with no scheme, in the order to try them; IPv6 literals are in brackets.
+ * [addresses] are host and port with no scheme, in the order to try them. IPv6 literals are in brackets.
  * [fingerprint] is the SHA-256 of the server's certificate in hex.
  */
 @Serializable
@@ -77,7 +77,7 @@ public class Api(
         Watch.of(call)
     }.build()
 
-    // A PC that sleeps or loses power sends no goodbye; two missed keep-alives end the events.
+    // A PC that sleeps or loses power sends no goodbye. Two missed keep-alives end the events.
     private val eventsHttp: OkHttpClient = http.newBuilder().readTimeout(SILENCE_LIMIT_S, TimeUnit.SECONDS).build()
 
     // A malformed address can only come from a bad invite, and the others may still work.
@@ -141,7 +141,7 @@ public class Api(
             try {
                 reading.join()
             } finally {
-                // Closing the socket ends a read that is waiting at once; the reader then closes the response itself.
+                // Closing the socket ends a read that is waiting at once. The reader then closes the response itself.
                 opened.call?.cancel()
             }
         } finally {

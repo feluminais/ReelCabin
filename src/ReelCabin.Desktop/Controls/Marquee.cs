@@ -51,7 +51,7 @@ public sealed class Marquee : Decorator
         set => SetValue(IsScrollingProperty, value);
     }
 
-    /// <summary>What pops up while the line is cut short; null for nothing.</summary>
+    /// <summary>What pops up while the line is cut short. Null for nothing.</summary>
     public string? Tip
     {
         get => GetValue(TipProperty);

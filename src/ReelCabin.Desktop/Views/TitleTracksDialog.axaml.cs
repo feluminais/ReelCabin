@@ -5,7 +5,7 @@ using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Views;
 
-/// <summary>Result of <see cref="TitleTracksDialog"/>: null when cancelled; <see cref="Tracks"/> is null when reset to default.</summary>
+/// <summary>Result of <see cref="TitleTracksDialog"/>: null when cancelled. <see cref="Tracks"/> is null when reset to default.</summary>
 public sealed record TitleTracksDialogResult(PlaybackTracks? Tracks);
 
 public partial class TitleTracksDialog : Window

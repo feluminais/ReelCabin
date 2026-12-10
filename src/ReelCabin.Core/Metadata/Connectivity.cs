@@ -33,7 +33,7 @@ public sealed class Connectivity : IDisposable
         _hub = hub;
     }
 
-    /// <summary>Raised from a background thread when the state flips; not raised for a repeat of the same state.</summary>
+    /// <summary>Raised from a background thread when the state flips. Not raised for a repeat of the same state.</summary>
     public event Action<bool>? Changed;
 
     public bool IsOnline
@@ -43,7 +43,7 @@ public sealed class Connectivity : IDisposable
 
     /// <summary>
     /// The usual probe: a HEAD request, with no key, to the service <paramref name="inUse"/> names when the probe runs.
-    /// Any answer, even a 401, means the host is reachable; only a failed or timed-out request means offline.
+    /// Any answer, even a 401, means the host is reachable. Only a failed or timed-out request means offline.
     /// </summary>
     public static Func<CancellationToken, Task<bool>> ProbeFor(HttpClient http, Func<ApiService> inUse) => async ct =>
     {
@@ -81,7 +81,7 @@ public sealed class Connectivity : IDisposable
 
     /// <summary>
     /// Probes in the background, for a caller whose own failure says little about the service: an image host that did
-    /// not answer, or a change of the service in use. One probe at a time; a call made during one is covered by it.
+    /// not answer, or a change of the service in use. One probe at a time. A call made during one is covered by it.
     /// </summary>
     public void CheckSoon()
     {

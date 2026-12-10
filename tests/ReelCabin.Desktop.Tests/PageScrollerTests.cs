@@ -49,7 +49,7 @@ public sealed class PageScrollerTests
     }
 
     // A hover ring around the first episode cell, or a focus ring around a button at the page's left edge, draws a few
-    // pixels left of the content; the scroller clips at its presenter, so the presenter starts that far left of the content.
+    // pixels left of the content. The scroller clips at its presenter, so the presenter starts that far left of the content.
     [AvaloniaTheory]
     [InlineData(MainWindowViewModel.MoviesPage)]
     [InlineData(MainWindowViewModel.SettingsPage)]

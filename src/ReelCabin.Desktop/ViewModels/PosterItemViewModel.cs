@@ -16,7 +16,7 @@ public abstract partial class PosterItemViewModel : ObservableObject
         Name = name;
     }
 
-    /// <summary>The record this shows; two refreshes that read equal records can keep the same item.</summary>
+    /// <summary>The record this shows. Two refreshes that read equal records can keep the same item.</summary>
     public object Source { get; }
 
     /// <summary>Identifies the item across refreshes.</summary>
@@ -43,10 +43,10 @@ public abstract partial class PosterItemViewModel : ObservableObject
     /// <summary>The item went away (scrolled off, or the page closed): stop looking.</summary>
     public abstract void CancelPoster();
 
-    /// <summary>Builds the right-click menu, set by the page that shows the item; null offers what the item has of its own.</summary>
+    /// <summary>Builds the right-click menu, set by the page that shows the item. Null offers what the item has of its own.</summary>
     internal Func<IReadOnlyList<MenuEntry>>? Menu { get; set; }
 
-    /// <summary>What the right-click menu offers now; nothing opens no menu.</summary>
+    /// <summary>What the right-click menu offers now. Nothing opens no menu.</summary>
     public virtual IReadOnlyList<MenuEntry> MenuEntries() => Menu?.Invoke() ?? [];
 
     /// <summary>Clicking the poster.</summary>

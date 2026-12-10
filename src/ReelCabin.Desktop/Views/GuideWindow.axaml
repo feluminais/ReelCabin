@@ -10,7 +10,7 @@
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <controls:DialogFrame Title="Guide">
         <controls:DialogFrame.CaptionButtons>
-            <!-- The content is the word, for screen readers and tests; the style draws the pin. -->
+            <!-- The content is the word, for screen readers and tests. The style draws the pin. -->
             <ToggleButton x:Name="GuidePin" Classes="caption pin" Content="Pin" ToolTip.Tip="Always on top of ReelCabin"
                           IsChecked="{Binding IsPinned}">
                 <ToggleButton.ContentTemplate>

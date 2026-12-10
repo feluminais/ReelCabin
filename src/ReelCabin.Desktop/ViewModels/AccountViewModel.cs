@@ -24,7 +24,7 @@ public sealed partial class AccountViewModel : ObservableObject
     /// <param name="account">This PC's place on the server.</param>
     /// <param name="mode">Goes to this PC's library.</param>
     /// <param name="hub">Says whether a file plays.</param>
-    /// <param name="confirm">Asks a question before leaving, with the label of the button that goes ahead; true when it's pressed.</param>
+    /// <param name="confirm">Asks a question before leaving, with the label of the button that goes ahead. True when it's pressed.</param>
     public AccountViewModel(ViewerAccount account, ModeSwitch mode, ActivityHub hub, Func<string, string, Task<bool>> confirm)
     {
         _account = account;

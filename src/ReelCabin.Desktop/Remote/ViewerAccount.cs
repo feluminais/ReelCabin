@@ -276,7 +276,7 @@ public sealed class ViewerAccount
         }
         catch (OperationCanceledException)
         {
-            // Next sign-in won't keep the token anyway; leaving cleanly is more important.
+            // Next sign-in won't keep the token anyway. Leaving cleanly is more important.
         }
     }
 

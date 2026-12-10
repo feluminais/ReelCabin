@@ -42,7 +42,7 @@ public object PinnedClient {
             .readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS)
             .followRedirects(false)
             .followSslRedirects(false)
-            // A request the server may have acted on is never sent twice; Api moves on to the next address itself.
+            // A request the server may have acted on is never sent twice. Api moves on to the next address itself.
             .retryOnConnectionFailure(false)
             .proxy(Proxy.NO_PROXY)
     }

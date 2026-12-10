@@ -168,7 +168,7 @@ public sealed class TrayController
         foreach (var reason in _reasons) reason.Changed += () => Dispatcher.UIThread.Post(Sync);
     }
 
-    /// <summary>The icon; the application lists it in <see cref="TrayIcon.IconsProperty"/>.</summary>
+    /// <summary>The icon. The application lists it in <see cref="TrayIcon.IconsProperty"/>.</summary>
     public TrayIcon Icon { get; }
 
     /// <summary>

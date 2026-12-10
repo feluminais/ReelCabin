@@ -10,7 +10,7 @@ public static class PosterImport
 {
     public const int MaxSide = 2400;
 
-    // Far past any poster or photo; a file or a picture beyond this would take gigabytes to read.
+    // Far past any poster or photo. A file or a picture beyond this would take gigabytes to read.
     private const long MaxFileBytes = 50 * 1024 * 1024;
     private const long MaxPixels = 100_000_000;
 
@@ -41,7 +41,7 @@ public static class PosterImport
         if (width <= 0 || height <= 0 || (long)width * height > MaxPixels)
             throw new InvalidDataException("That picture is too large for a poster.");
 
-        // The size is read from the header first; a codec that can (JPEG) decodes a large picture smaller.
+        // The size is read from the header first. A codec that can (JPEG) decodes a large picture smaller.
         var size = codec.GetScaledDimensions(Math.Min(1f, MaxSide / (float)Math.Max(width, height)));
         var info = new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
         var decoded = new SKBitmap(info);

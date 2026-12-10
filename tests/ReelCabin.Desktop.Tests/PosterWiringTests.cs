@@ -15,7 +15,7 @@ namespace ReelCabin.Desktop.Tests;
 /// <summary>The wiring that keeps posters cheap: what a scrolled-away card, a left page and a busy loader do.</summary>
 public class PosterWiringTests
 {
-    // 5 columns x 3 rows are in view at 1000x700; the repeater builds a row or two beyond. Far below 5,000.
+    // 5 columns x 3 rows are in view at 1000x700. The repeater builds a row or two beyond. Far below 5,000.
     private const int MaxBuilt = 40;
 
     private readonly ActivityHub _hub = new();

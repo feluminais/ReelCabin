@@ -11,8 +11,8 @@ namespace ReelCabin.Desktop.Views;
 /// <summary>
 /// Base of the views that show a <see cref="PosterItemViewModel"/>. An item looks for its poster only while its view is
 /// shown: attached to a window, visible, and not parked in a panel's recycle pool. A panel that recycles views may keep
-/// them in the tree (an <c>ItemsRepeater</c> pool, a hidden container), so leaving the tree is not the only signal;
-/// the grid calls <see cref="Park"/>, <see cref="Unpark"/> and <see cref="SetOffScreen"/>.
+/// them in the tree (an <c>ItemsRepeater</c> pool, a hidden container), so leaving the tree is not the only signal.
+/// The grid calls <see cref="Park"/>, <see cref="Unpark"/> and <see cref="SetOffScreen"/>.
 /// <para>The right-click menu (also the Menu key and Shift+F10) is the item's, built each time it opens.</para>
 /// </summary>
 public abstract class PosterHost : UserControl
@@ -31,7 +31,7 @@ public abstract class PosterHost : UserControl
 
         var menu = new ContextMenu();
         ContextMenu = menu;
-        // Tunnel, so the entries are in place before the menu opens; with none, nothing opens.
+        // Tunnel, so the entries are in place before the menu opens. With none, nothing opens.
         AddHandler(ContextRequestedEvent, (_, e) =>
         {
             if (e.Handled) return;

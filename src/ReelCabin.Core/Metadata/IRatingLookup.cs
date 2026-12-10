@@ -9,18 +9,18 @@ public interface IRatingLookup
 {
     Task<ImdbRating?> GetTitleAsync(string imdbId, CancellationToken ct);
 
-    /// <summary>The ratings of one season's episodes, by episode number; an episode with no rating is left out.</summary>
+    /// <summary>The ratings of one season's episodes, by episode number. An episode with no rating is left out.</summary>
     Task<IReadOnlyDictionary<int, ImdbRating>> GetSeasonAsync(string showImdbId, int season, CancellationToken ct);
 
     /// <summary>
-    /// The season's ratings as OMDb's API has them, whatever <see cref="GetSeasonAsync"/> answers from; null from a
+    /// The season's ratings as OMDb's API has them, whatever <see cref="GetSeasonAsync"/> answers from. Null from a
     /// source that does not ask OMDb, or has no key for it.
     /// </summary>
     Task<IReadOnlyDictionary<int, ImdbRating>?> GetOmdbSeasonAsync(string showImdbId, int season, CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<int, ImdbRating>?>(null);
 
     /// <summary>
-    /// IMDb's episodes of one season with their titles and air dates, as OMDb's API lists them; null from a source that
+    /// IMDb's episodes of one season with their titles and air dates, as OMDb's API lists them. Null from a source that
     /// does not ask OMDb, or has no key for it. <see cref="ImdbNumbering"/> places TMDB's episodes on them.
     /// </summary>
     Task<IReadOnlyList<ImdbListedEpisode>?> GetEpisodeListAsync(string showImdbId, int season, CancellationToken ct) =>

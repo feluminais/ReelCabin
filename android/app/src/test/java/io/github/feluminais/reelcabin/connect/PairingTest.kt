@@ -26,7 +26,7 @@ class PairingTest {
     private val session = text("session")
     private val fingerprint = text("fingerprint")
 
-    // The desktop's two ends with fixed randoms wrote this exchange; the device side here, with the same randoms, must
+    // The desktop's two ends with fixed randoms wrote this exchange. The device side here, with the same randoms, must
     // send the same bytes and come out with the same key.
     @Test
     fun Pairing_MatchesTheServerExchange() {

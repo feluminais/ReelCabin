@@ -270,7 +270,7 @@ public sealed class ViewerAccessTests : IDisposable
 
         Assert.Null(As(_sam).Title(movie));
         Assert.NotNull(As(Viewer.Owner).Title(movie));
-        // includeHidden is the owner's wish; a viewer who can't see hidden items still doesn't get them.
+        // includeHidden is the owner's wish. A viewer who can't see hidden items still doesn't get them.
         Assert.Empty(As(_sam).Titles(TitleKind.Movie, TitleSort.Name, includeHidden: true));
         Assert.Empty(As(_sam).SearchLocal("heat", 10));
         Assert.Empty(As(_sam).RecentlyAdded(10));

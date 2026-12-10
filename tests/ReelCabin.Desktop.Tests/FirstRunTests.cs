@@ -180,7 +180,7 @@ public sealed class FirstRunTests : IDisposable
         Settle(window);
         Assert.Contains("Find on this network", ShownButtons(window));
 
-        // The step changes at once; the search itself is not waited for.
+        // The step changes at once. The search itself is not waited for.
         _ = model.Connect.FindCommand.ExecuteAsync(null);
         Settle(window);
         Assert.Equal("SearchButton", Assert.IsType<Button>(Focused(window)).Name);

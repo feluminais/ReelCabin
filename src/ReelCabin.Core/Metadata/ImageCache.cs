@@ -14,7 +14,7 @@ namespace ReelCabin.Core.Metadata;
 /// <param name="maxBytes">Past this the folder has no room for viewers' requests. This PC's own posters still download.</param>
 /// <param name="custom">The pictures chosen as posters, which are served from their own folder and never downloaded.</param>
 /// <param name="hub">Told while the folder can't be written to.</param>
-/// <param name="bodyTimeout">How long one picture may take to arrive once its headers are in; a minute when null.</param>
+/// <param name="bodyTimeout">How long one picture may take to arrive once its headers are in. A minute when null.</param>
 public sealed class ImageCache(
     HttpClient http, Connectivity connectivity, string imagesDir, TimeProvider? time = null, long maxBytes = 5L * 1024 * 1024 * 1024,
     CustomPosters? custom = null, ActivityHub? hub = null, TimeSpan? bodyTimeout = null)
@@ -180,7 +180,7 @@ public sealed class ImageCache(
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // A leftover temp file is harmless; the next run does not read it.
+                // A leftover temp file is harmless. The next run does not read it.
             }
         }
     }

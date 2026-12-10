@@ -4,7 +4,7 @@ using ReelCabin.Desktop.Controls;
 namespace ReelCabin.Desktop.Views;
 
 /// <summary>
-/// Asked when a player that reports no progress closes. Closes with true (Yes) or false (No); closing the window
+/// Asked when a player that reports no progress closes. Closes with true (Yes) or false (No). Closing the window
 /// any other way answers nothing, and the app records nothing.
 /// </summary>
 public partial class FinishedPromptDialog : Window

@@ -117,7 +117,7 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
     /// Applies a command. Next moves the room to <c>nextFile</c> of the current one, for the host only, and first lets go
     /// of every member who can't reach that file. A next file that is gone from disk refuses it.
     /// </summary>
-    /// <returns>Null unless the caller is a member; otherwise the state, whether or not the command took.</returns>
+    /// <returns>Null unless the caller is a member. Otherwise the state, whether or not the command took.</returns>
     public PartyState? Command(PartyGuest who, string id, PartyCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);

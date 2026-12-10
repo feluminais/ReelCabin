@@ -12,7 +12,7 @@ namespace ReelCabin.Core.Players.Kodi;
 public interface IKodiLink : IAsyncDisposable
 {
     /// <summary>
-    /// The result of one call; null when Kodi answers with an error, does not answer in time, or has gone.
+    /// The result of one call. Null when Kodi answers with an error, does not answer in time, or has gone.
     /// <paramref name="parameters"/> is a JSON object, or null for none.
     /// </summary>
     Task<JsonElement?> CallAsync(string method, string? parameters, CancellationToken ct);
@@ -66,7 +66,7 @@ public sealed class KodiLink : IKodiLink
         }
     }
 
-    /// <summary>A link to the Kodi that listens on <paramref name="port"/>; null when nothing listens there or it is no Kodi.</summary>
+    /// <summary>A link to the Kodi that listens on <paramref name="port"/>. Null when nothing listens there or it is no Kodi.</summary>
     public static async Task<IKodiLink?> ConnectAsync(int port, CancellationToken ct)
     {
         // Windows takes two seconds to refuse a connection to a local port nothing listens on.

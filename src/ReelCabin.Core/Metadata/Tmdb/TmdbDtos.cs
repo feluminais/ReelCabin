@@ -18,7 +18,7 @@ internal sealed class TmdbSearchItem
 {
     [JsonPropertyName("id")] public int Id { get; set; }
 
-    /// <summary>"movie", "tv" or "person"; only present in /search/multi.</summary>
+    /// <summary>"movie", "tv" or "person". Only present in /search/multi.</summary>
     [JsonPropertyName("media_type")] public string? MediaType { get; set; }
 
     [JsonPropertyName("title")] public string? Title { get; set; }

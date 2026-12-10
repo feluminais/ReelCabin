@@ -34,7 +34,7 @@ public sealed class PlayerDetector
     ];
 
     // Reading the registry takes tens of milliseconds and detection runs at every Play and title page, so the paths it names are
-    // kept this long; whether each file is still there is checked every time.
+    // kept this long. Whether each file is still there is checked every time.
     private static readonly TimeSpan RegistryCacheLifetime = TimeSpan.FromMinutes(5);
 
     private readonly Func<string, bool> _fileExists;

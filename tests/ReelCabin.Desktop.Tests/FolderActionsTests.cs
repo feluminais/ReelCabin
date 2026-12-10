@@ -302,7 +302,7 @@ public sealed class FolderActionsTests
         Assert.True((await stack.Actions.AddAsync(root)).Ok);
         Assert.True(gate.Reached.Wait(Wait, Ct), "the scan never started");
         var id = OnlyFolderId(stack);
-        // A second scan queues behind the held one; removing cancels it before it ever runs.
+        // A second scan queues behind the held one. Removing cancels it before it ever runs.
         await stack.Services.GetRequiredService<FolderActions>().RescanAllAsync();
 
         var remove = stack.Actions.RemoveAsync(id);

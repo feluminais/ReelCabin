@@ -44,7 +44,7 @@ internal fun PartyOpens(party: PartySession, onOpen: (PartyOpen) -> Unit) {
     LaunchedEffect(party) { party.opens.collect { open(it) } }
 }
 
-/** The app out of sight for long leaves the session; back in time, it stays. */
+/** The app out of sight for long leaves the session. Back in time, it stays. */
 @Composable
 internal fun PartyInBackground(party: PartySession) {
     DisposableEffect(party) {

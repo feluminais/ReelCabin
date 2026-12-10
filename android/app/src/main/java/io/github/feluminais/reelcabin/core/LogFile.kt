@@ -14,7 +14,7 @@ import java.util.concurrent.TimeoutException
 
 /**
  * The app's log lines on disk, in [folder], so a problem seen on the phone can be shared and read later. Lines are
- * written in order on a thread of their own; the file starts over in a second one once it passes [mostBytes], so the
+ * written in order on a thread of their own. The file starts over in a second one once it passes [mostBytes], so the
  * two never take more than twice that.
  *
  * It holds what [Log] is given and nothing more, under the same rule: no token, fingerprint, invite or file path.

@@ -61,14 +61,14 @@ public sealed partial class GuideEntry(GuidePage page, string title) : Observabl
     public partial bool IsSelected { get; set; }
 }
 
-/// <summary>A heading in the guide's sidebar and its pages; the overview's group has no heading.</summary>
+/// <summary>A heading in the guide's sidebar and its pages. The overview's group has no heading.</summary>
 public sealed record GuideGroup(string? Name, IReadOnlyList<GuideEntry> Entries)
 {
     public bool HasName => Name is not null;
 }
 
 /// <param name="Heading">Null for a section right under the intro.</param>
-/// <param name="Numbered">Steps to follow in order; otherwise points.</param>
+/// <param name="Numbered">Steps to follow in order. Otherwise points.</param>
 /// <param name="Table">A table under the heading, in place of lines or above them.</param>
 /// <param name="Picture">A picture under the heading, above the lines: a <see cref="GuidePicture"/>.</param>
 public sealed record GuideSection(
@@ -84,13 +84,13 @@ public sealed record GuideLine(string Marker, string Text);
 
 /// <summary>A comparison: a header row, then one row per thing compared.</summary>
 /// <param name="Columns">The header, the first column's included.</param>
-/// <param name="Widths">Each column's share of the width; null for the first column half again as wide as the others.</param>
+/// <param name="Widths">Each column's share of the width. Null for the first column half again as wide as the others.</param>
 public sealed record GuideTable(IReadOnlyList<string> Columns, IReadOnlyList<GuideTableRow> Rows, IReadOnlyList<double>? Widths = null);
 
 /// <summary>One row of a <see cref="GuideTable"/>: its name, with an icon when it is a player, and a cell per other column.</summary>
 /// <param name="PlayerIds">The players the row is about: the icon is the first one found on this PC.</param>
 /// <param name="FallbackIcon">The key of a drawn icon (an image) or a stroke icon (a geometry), used when no player of
-/// <paramref name="PlayerIds"/> is on this PC; null for no icon.</param>
+/// <paramref name="PlayerIds"/> is on this PC. Null for no icon.</param>
 /// <param name="IconPath">The program of the player found, filled in when the page is shown.</param>
 public sealed record GuideTableRow(
     string Name, IReadOnlyList<string> Cells, IReadOnlyList<string>? PlayerIds = null, string? FallbackIcon = null, string? IconPath = null);

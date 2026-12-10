@@ -26,7 +26,7 @@ public sealed record FilterSubject(
 
 public enum RuntimeBand { UpTo30, UpTo60, UpTo90, UpTo120, Over120 }
 
-/// <summary>How far a title has been watched; each title is in exactly one.</summary>
+/// <summary>How far a title has been watched. Each title is in exactly one.</summary>
 public enum WatchState { Unwatched, Started, Watched }
 
 /// <summary>

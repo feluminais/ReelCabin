@@ -141,7 +141,7 @@ public sealed class PartySessionTests : IAsyncLifetime
         _clock.Advance(PartyRules.TickEvery);
         Assert.Equal("pause", Player.Commands[^1]);
 
-        // The pause lands; then the person plays in their player.
+        // The pause lands. Then the person plays in their player.
         var at = PositionS();
         Player.Snapshot = () => new PlayerSnapshot(false, TimeSpan.FromSeconds(at));
         _clock.Advance(PartyRules.TickEvery);
@@ -233,7 +233,7 @@ public sealed class PartySessionTests : IAsyncLifetime
         _clock.Advance(PartyRules.TickEvery);
         var reports = _parties.Reports.Count;
 
-        // The host pauses just before a status is due; the pause finds the player gone, and the tick goes on to report.
+        // The host pauses just before a status is due. The pause finds the player gone, and the tick goes on to report.
         _clock.Advance(PartyRules.StatusEvery - PartyRules.TickEvery);
         _parties.Room!.Command(HostSeat, new PartyCommand(PartyCommandKind.Pause, null, _parties.Room.Seq), NowMs);
         _parties.RaiseChanged();
@@ -306,7 +306,7 @@ public sealed class PartySessionTests : IAsyncLifetime
         Assert.False(_session.OutOfSync);
         Assert.False(_session.State!.Playing);
 
-        // The room paused at 112 s; the player ran on alone to 114.5 s, so it goes back there too.
+        // The room paused at 112 s. The player ran on alone to 114.5 s, so it goes back there too.
         _clock.Advance(PartyRules.TickEvery);
         Assert.Equal(["seek 112", "pause"], Player.Commands);
     }
@@ -448,7 +448,7 @@ public sealed class PartySessionTests : IAsyncLifetime
 
     /// <summary>
     /// One room on a server, with this device in seat 0 and a host in <see cref="HostSeat"/>. <see cref="Room"/> set to
-    /// null is a room that is gone; <see cref="Unreachable"/> is a server that can't be reached.
+    /// null is a room that is gone. <see cref="Unreachable"/> is a server that can't be reached.
     /// </summary>
     private sealed class FakeParties(SteppedClock clock) : IPartyService
     {

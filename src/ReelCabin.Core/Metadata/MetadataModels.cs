@@ -15,11 +15,11 @@ public sealed record ImdbRating(double Value, int Votes)
 }
 
 /// <param name="TmdbId">The title's id: TMDB's, or for a title found through OMDb its IMDb number as a negative (see <see cref="ImdbKeys"/>).</param>
-/// <param name="Rating">The rating shown first; <see cref="RatingFrom"/> says whose it is.</param>
-/// <param name="ImdbRating">The IMDb rating of a title already known to the cache; null when it has none.</param>
-/// <param name="TmdbRating">TMDB's rating, once the cache has chosen which one leads; before that it is <see cref="Rating"/>.</param>
-/// <param name="RatingFrom">Whose rating <see cref="Rating"/> is, once the cache has chosen; null before that.</param>
-/// <param name="Role">In a person's credits, the character they played ("Homer Simpson (voice)"); null elsewhere.</param>
+/// <param name="Rating">The rating shown first. <see cref="RatingFrom"/> says whose it is.</param>
+/// <param name="ImdbRating">The IMDb rating of a title already known to the cache. Null when it has none.</param>
+/// <param name="TmdbRating">TMDB's rating, once the cache has chosen which one leads. Before that it is <see cref="Rating"/>.</param>
+/// <param name="RatingFrom">Whose rating <see cref="Rating"/> is, once the cache has chosen. Null before that.</param>
+/// <param name="Role">In a person's credits, the character they played ("Homer Simpson (voice)"). Null elsewhere.</param>
 public sealed record SearchCandidate(
     int TmdbId,
     TitleKind Kind,
@@ -55,8 +55,8 @@ public sealed record SearchCandidate(
 public sealed record PersonRef(int Id, string Name);
 
 /// <summary>An actor of a title, as its source lists them.</summary>
-/// <param name="Id">TMDB's id of the person; from OMDb, a negative id made from the name.</param>
-/// <param name="Role">The character; for a show, the one played in the most episodes. Null when the source gives none.</param>
+/// <param name="Id">TMDB's id of the person. From OMDb, a negative id made from the name.</param>
+/// <param name="Role">The character. For a show, the one played in the most episodes. Null when the source gives none.</param>
 /// <param name="Episodes">For a show, how many episodes the actor is in.</param>
 /// <param name="ProfilePath">TMDB's photo of the person, for the image cache.</param>
 public sealed record CastMember(int Id, string Name, string? Role = null, int? Episodes = null, string? ProfilePath = null);
@@ -92,11 +92,11 @@ public sealed record TitleFacts(
 /// <param name="Ongoing">TMDB does not call the show Ended or Canceled. A movie is never ongoing.</param>
 /// <param name="ImdbId">The IMDb id ("tt0944947"), when the source knows it.</param>
 /// <param name="ImdbRating">The IMDb rating, when it was fetched.</param>
-/// <param name="FetchedAt">When the details came from the source, set by the cache; null for details straight from a client.</param>
-/// <param name="Facts">Genres and people; null for details stored before they were collected.</param>
+/// <param name="FetchedAt">When the details came from the source, set by the cache. Null for details straight from a client.</param>
+/// <param name="Facts">Genres and people. Null for details stored before they were collected.</param>
 /// <param name="TmdbRating">TMDB's rating, once the cache has chosen which one leads.</param>
-/// <param name="RatingFrom">Whose rating <see cref="Rating"/> is, once the cache has chosen; null before that.</param>
-/// <param name="From">The sources that answered; <see cref="AnsweredBy"/> reads it.</param>
+/// <param name="RatingFrom">Whose rating <see cref="Rating"/> is, once the cache has chosen. Null before that.</param>
+/// <param name="From">The sources that answered. <see cref="AnsweredBy"/> reads it.</param>
 /// <param name="Cast">
 /// Every actor the source lists, in billing order. Null for details stored before it was kept;
 /// <see cref="TitleFacts.Cast"/> has the first-billed names for the filters.
@@ -160,7 +160,7 @@ public sealed record SeasonDetails(int Season, IReadOnlyList<EpisodeDetails> Epi
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SeasonRatingsIssue? RatingsIssue { get; init; }
 
-    /// <summary>The source that answered; <see cref="AnsweredBy"/> reads it.</summary>
+    /// <summary>The source that answered. <see cref="AnsweredBy"/> reads it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public TitleSource From { get; init; }
 
@@ -181,9 +181,9 @@ public sealed record SeasonDetails(int Season, IReadOnlyList<EpisodeDetails> Epi
 /// </param>
 /// <param name="StillPath">A TMDB image path for the episode's still frame.</param>
 /// <param name="TmdbRating">TMDB's rating, once the cache has chosen which one leads.</param>
-/// <param name="RatingFrom">Whose rating <see cref="Rating"/> is, once the cache has chosen; null before that.</param>
-/// <param name="ImdbId">The episode's own IMDb id, from OMDb; its description is fetched with it.</param>
-/// <param name="ImdbFrom">Where <see cref="ImdbRating"/> came from; null for one stored before this was recorded, which is OMDb's.</param>
+/// <param name="RatingFrom">Whose rating <see cref="Rating"/> is, once the cache has chosen. Null before that.</param>
+/// <param name="ImdbId">The episode's own IMDb id, from OMDb. Its description is fetched with it.</param>
+/// <param name="ImdbFrom">Where <see cref="ImdbRating"/> came from. Null for one stored before this was recorded, which is OMDb's.</param>
 public sealed record EpisodeDetails(
     int Season,
     int Number,
@@ -214,7 +214,7 @@ public sealed record EpisodeDetails(
 
     /// <summary>
     /// IMDb's number for this episode in a season IMDb numbers differently (one IMDb episode holding two of TMDB's, as
-    /// SpongeBob's segments), 0 when IMDb has no episode for it, null while the season is not placed; see
+    /// SpongeBob's segments), 0 when IMDb has no episode for it, null while the season is not placed. See
     /// <see cref="ImdbNumbering"/>.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -225,7 +225,7 @@ public sealed record EpisodeDetails(
     public int ImdbNumber => ImdbEpisode ?? Number;
 
     /// <summary>
-    /// IMDb's score as OMDb's API gave it: the one kept beside the pack's, else <see cref="ImdbRating"/> itself; null
+    /// IMDb's score as OMDb's API gave it: the one kept beside the pack's, else <see cref="ImdbRating"/> itself. Null
     /// when OMDb gave none.
     /// </summary>
     [JsonIgnore]

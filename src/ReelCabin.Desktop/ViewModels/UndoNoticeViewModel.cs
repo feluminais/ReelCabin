@@ -19,7 +19,7 @@ public sealed partial class UndoNoticeViewModel : ObservableObject
 
     public UndoNoticeViewModel(TimeProvider? time = null) => _time = time ?? TimeProvider.System;
 
-    /// <summary>The message; null while none shows.</summary>
+    /// <summary>The message. Null while none shows.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOpen))]
     public partial string? Text { get; private set; }

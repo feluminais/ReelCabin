@@ -70,7 +70,7 @@ public sealed record UiSizes(
     public static int StepFor(double width, bool growWithWindow) =>
         growWithWindow ? StepWidths.Count(w => width >= w) : 0;
 
-    /// <param name="animations">Windows' animation effects are on; without them nothing moves.</param>
+    /// <param name="animations">Windows' animation effects are on. Without them nothing moves.</param>
     public static UiSizes For(AppSettings settings, double windowWidth, bool animations = true)
     {
         var motion = animations && !settings.LowSpec.NoMotion;

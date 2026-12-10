@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Answers a MockWebServer by path, so a test doesn't depend on the order of requests to different routes. Each path
- * gives its answers in turn and repeats the last; a path with none is 404. [requests] are every request, in order.
+ * gives its answers in turn and repeats the last. A path with none is 404. [requests] are every request, in order.
  */
 internal class Routes : Dispatcher() {
     private val answers = mutableMapOf<String, ArrayDeque<() -> MockResponse>>()

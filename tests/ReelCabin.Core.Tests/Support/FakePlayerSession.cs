@@ -12,7 +12,7 @@ public sealed class FakePlayerSession(bool tracksProgress = true) : IControllabl
 
     public event Action<PlaybackEvent>? Event;
 
-    /// <summary>What each start asked for; <c>Paused</c> is null for a start that didn't say.</summary>
+    /// <summary>What each start asked for. <c>Paused</c> is null for a start that didn't say.</summary>
     public List<(string FilePath, TimeSpan? StartAt, bool? Paused)> Starts { get; } = [];
 
     /// <summary>"play", "pause" and "seek {seconds}", in order, including those that failed.</summary>

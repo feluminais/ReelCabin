@@ -56,7 +56,7 @@ internal static class PlayerLaunch
 
     /// <summary>
     /// The final event for a player that exited: Failed when it never answered and left right after starting, or
-    /// left with a non-zero code; Closed otherwise.
+    /// left with a non-zero code. Closed otherwise.
     /// </summary>
     public static PlaybackEvent ExitEvent(string name, int exitCode, bool answered, TimeSpan sinceStart) =>
         !answered && sinceStart < EarlyExitWindow ? new PlaybackEvent.Failed($"{name} closed right after starting")

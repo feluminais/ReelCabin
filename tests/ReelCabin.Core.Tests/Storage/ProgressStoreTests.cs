@@ -109,7 +109,7 @@ public sealed class ProgressStoreTests : IDisposable
         Assert.Equal(new Progress(_fileId, 1200, 3000, false, _clock.GetUtcNow().UtcDateTime), _store.Get(Owner, _fileId));
     }
 
-    // The position goes exactly when WatchRules calls it finished; an unknown length never is.
+    // The position goes exactly when WatchRules calls it finished. An unknown length never is.
     [Theory]
     [InlineData(2699, 3000)]
     [InlineData(2700, 3000)]

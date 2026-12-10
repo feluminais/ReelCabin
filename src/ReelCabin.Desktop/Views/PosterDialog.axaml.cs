@@ -65,7 +65,7 @@ public partial class PosterDialog : Window
         {
             if (!PictureInput.MayHold(e.DataTransfer)) return;
 
-            // The drop's data is read before the handler returns; the picture is then made into a PNG off this thread.
+            // The drop's data is read before the handler returns. The picture is then made into a PNG off this thread.
             var dropped = PictureInput.FromDropAsync(e.DataTransfer);
             _ = picker.DropAsync(() => dropped, PlaceAsync);
             e.Handled = true;

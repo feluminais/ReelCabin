@@ -113,7 +113,7 @@ private fun ControlView(bar: PartyBar, onToggle: () -> Unit) {
     }
 }
 
-// "Sam (Playing), Anna (Ready)"; a state this app has no word for leaves the name alone.
+// "Sam (Playing), Anna (Ready)". A state this app has no word for leaves the name alone.
 @Composable
 private fun peopleText(people: List<PartyPerson>): String {
     val resources = LocalResources.current

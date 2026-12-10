@@ -85,7 +85,7 @@ public sealed class RemotePlaybackSource : IPlaybackSource
 
         var saved = Overlay(file.Saved, waiting);
 
-        // A missing file can't be opened; the name is all the log needs.
+        // A missing file can't be opened. The name is all the log needs.
         if (file.Missing) return new PlayTarget(fileId, file.FileName, file.Title, file.DurationS, saved, Missing: true);
 
         // Asked now, not when a stream fails: by then the server may be why.

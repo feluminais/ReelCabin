@@ -38,7 +38,7 @@ public sealed partial class ImdbDataViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ActionLabel), nameof(CanRemove))]
     public partial bool IsLoaded { get; private set; }
 
-    /// <summary>"Data from 1 Dec 2026"; null while nothing is loaded.</summary>
+    /// <summary>"Data from 1 Dec 2026". Null while nothing is loaded.</summary>
     public string? DateText { get; private set; }
 
     [ObservableProperty]
@@ -50,7 +50,7 @@ public sealed partial class ImdbDataViewModel : ObservableObject
     [ObservableProperty]
     public partial string ProgressText { get; private set; } = "";
 
-    /// <summary>Why the last download or removal failed, with what to do; null after one that worked.</summary>
+    /// <summary>Why the last download or removal failed, with what to do. Null after one that worked.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowProblem))]
     public partial string? Problem { get; private set; }
@@ -82,7 +82,7 @@ public sealed partial class ImdbDataViewModel : ObservableObject
         }
         catch (OperationCanceledException) when (download.IsCancellationRequested)
         {
-            // Stopped by the person; what was loaded before is still there.
+            // Stopped by the person. What was loaded before is still there.
         }
         catch (HttpRequestException e)
         {
