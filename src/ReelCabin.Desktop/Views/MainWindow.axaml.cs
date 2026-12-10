@@ -68,7 +68,10 @@ public partial class MainWindow : Window
 
     private Flyout? WatchingRoomsFlyout => WatchingRoomsButton.Flyout as Flyout;
 
-    private void OnWatchingRoomJoined(object? sender, RoutedEventArgs e) => WatchingRoomsFlyout?.Hide();
+    // Click comes before the button runs its Join command, and hiding the flyout now would take the button out of the
+    // window first, so its command would never run. The flyout closes once the click is done.
+    private void OnWatchingRoomJoined(object? sender, RoutedEventArgs e) =>
+        Dispatcher.UIThread.Post(() => WatchingRoomsFlyout?.Hide());
 
     protected override void OnDataContextChanged(EventArgs e)
     {

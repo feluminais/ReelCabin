@@ -274,6 +274,33 @@ public class HomeViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task WatchingTag_JoinClick_JoinsTheRoom()
+    {
+        var world = WithParties(Summary("r1", "Anna", "Dune", people: 1));
+        world.Parties.Room = PartyWorld.Room(host: false);
+        var (shell, _) = await LoadedHome();
+        await Ui.WaitUntil(() => world.Bar.Rooms.Count == 1);
+        var window = new MainWindow { DataContext = shell, Width = 1000, Height = 700 };
+        window.Show();
+        Ui.Flush();
+        var tag = window.FindControl<Button>("WatchingRoomsButton")!;
+        var flyout = Assert.IsType<Flyout>(tag.Flyout);
+        flyout.ShowAt(tag);
+        Ui.Flush();
+        var content = Assert.IsAssignableFrom<Control>(flyout.Content);
+        var join = content.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Join"));
+
+        // Through the button's own click, as a mouse press does: Click and then the command.
+        new Avalonia.Automation.Peers.ButtonAutomationPeer(join).Invoke();
+        Ui.Flush();
+
+        await Ui.WaitUntil(() => world.Parties.Calls.Contains("join r1"));
+        Ui.Flush();
+        Assert.False(flyout.IsOpen);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task WatchingTag_None_IsHiddenInTopBar()
     {
         var world = WithParties();
