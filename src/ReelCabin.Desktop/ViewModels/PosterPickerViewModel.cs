@@ -9,9 +9,9 @@ using SkiaSharp;
 namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>
-/// "Change poster": the poster shown, the default (TMDB's, or one found with the files) and TMDB's other posters, a picture of the viewer's own (the Upload
-/// menu: a file, a drop or a paste), and a way back to the default. Choosing one applies it and closes. A failure stays
-/// in the dialog.
+/// "Change poster": the poster shown, the default (TMDB's, or one found with the files) and TMDB's other posters, a
+/// picture of the viewer's own (the Upload menu: a file, a drop or a paste), and a way back to the default. Choosing
+/// one applies it and closes. A failure stays in the dialog.
 /// </summary>
 [SuppressMessage("Design", "CA1001", Justification = "A cancellation source with no timer or linked token holds nothing to release.")]
 public sealed partial class PosterPickerViewModel : ObservableObject
