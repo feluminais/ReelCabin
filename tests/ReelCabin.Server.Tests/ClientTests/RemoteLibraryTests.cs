@@ -58,7 +58,8 @@ public sealed class RemoteLibraryTests
 
         public Viewer SamViewer => new(Sam.Id, null);
 
-        public static async Task<World> StartAsync()
+        /// <param name="monitorTime">A clock only the monitor uses, or null for the real one.</param>
+        public static async Task<World> StartAsync(TimeProvider? monitorTime = null)
         {
             var clock = new FakeTimeProvider();
             var fixture = new ServerFixture(time: clock);
@@ -76,7 +77,7 @@ public sealed class RemoteLibraryTests
             var endpoint = new ServerEndpoint("Library", [$"127.0.0.1:{port}"], CertificateStore.Fingerprint(fixture.NewCertificate()));
             ConnectionMonitor monitor = null!;
             var client = new ApiClient(endpoint, () => world.Phone.Token, happened => monitor.Report(happened));
-            monitor = new ConnectionMonitor(client);
+            monitor = new ConnectionMonitor(client, monitorTime);
             world.Client = client;
             world.Monitor = monitor;
             world.Library = new RemoteLibrary(client, monitor);
@@ -523,7 +524,8 @@ public sealed class RemoteLibraryTests
     [Fact]
     public async Task Changed_FiresOnReconnect()
     {
-        await using var world = await World.StartAsync();
+        var monitorClock = new SteppedClock();
+        await using var world = await World.StartAsync(monitorClock);
         var heard = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         world.Library.Changed += () => heard.TrySetResult();
 
@@ -536,6 +538,8 @@ public sealed class RemoteLibraryTests
         await world.ReachAsync(ConnectionState.Unreachable);
         Assert.False(heard.Task.IsCompleted);
         await world.StartAgainAsync();
+        await Wait.UntilAsync(() => monitorClock.Armed.Count == 1, Within, "the monitor waits to try again");
+        monitorClock.Advance(monitorClock.Armed[0]);
 
         await heard.Task.WaitAsync(Within, Ct);
     }

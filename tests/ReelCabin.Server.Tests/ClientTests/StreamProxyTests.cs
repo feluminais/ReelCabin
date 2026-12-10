@@ -60,14 +60,20 @@ public sealed class StreamProxyTests
     {
         private readonly TaskCompletionSource<(int FileId, ApiErrorCode Code)> _failed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        private Fake(ServerFixture fixture, FakeApi api, ConcurrentQueue<string> ranges, ConcurrentQueue<string> calls, TimeProvider? time)
+        private Fake(
+            ServerFixture fixture,
+            FakeApi api,
+            ConcurrentQueue<string> ranges,
+            ConcurrentQueue<string> calls,
+            TimeProvider? time,
+            TimeProvider? proxyTime)
         {
             Fixture = fixture;
             Api = api;
             Ranges = ranges;
             Calls = calls;
             Client = new ApiClient(new ServerEndpoint("Library", [api.Address], CertificateStore.Fingerprint(fixture.NewCertificate())), () => Token, _ => { }, time);
-            Proxy = new StreamProxy(Client);
+            Proxy = new StreamProxy(Client, time: proxyTime);
             Proxy.StreamFailed += (fileId, _, code) =>
             {
                 Failures.Enqueue((fileId, code));
@@ -96,7 +102,9 @@ public sealed class StreamProxyTests
 
         /// <param name="answer">Takes the context and which request this is, from 1.</param>
         /// <param name="time">The client's clock, or null for the real one.</param>
-        public static async Task<Fake> StartAsync(Func<HttpContext, int, Task> answer, TimeProvider? time = null)
+        /// <param name="proxyTime">The proxy's clock, or null for the real one.</param>
+        public static async Task<Fake> StartAsync(
+            Func<HttpContext, int, Task> answer, TimeProvider? time = null, TimeProvider? proxyTime = null)
         {
             var fixture = new ServerFixture();
             var ranges = new ConcurrentQueue<string>();
@@ -108,7 +116,7 @@ public sealed class StreamProxyTests
                 calls.Enqueue(context.Request.Path);
                 return answer(context, Interlocked.Increment(ref count));
             });
-            var fake = new Fake(fixture, api, ranges, calls, time);
+            var fake = new Fake(fixture, api, ranges, calls, time, proxyTime);
             await fake.Proxy.StartAsync();
             return fake;
         }
@@ -390,6 +398,7 @@ public sealed class StreamProxyTests
         response.Dispose();
 
         await left.Task.WaitAsync(Within, Ct);
+        // Room for a failure the proxy must not raise. That none comes cannot be waited for.
         await Task.Delay(200, Ct);
         Assert.Single(world.Ranges);
         Assert.Empty(world.Failures);
@@ -407,6 +416,7 @@ public sealed class StreamProxyTests
         var body = await response.Content.ReadAsByteArrayAsync(Ct);
 
         Assert.Equal(Film, body);
+        // Room for a failure the proxy must not raise. That none comes cannot be waited for.
         await Task.Delay(200, Ct);
         Assert.Single(world.Ranges);
         Assert.Empty(world.Failures);
@@ -541,6 +551,7 @@ public sealed class StreamProxyTests
         // The player gives up while the server hasn't said why yet.
         await body.DisposeAsync();
         response.Dispose();
+        // Room for the proxy to see the player leave first: nothing outside the proxy shows that it has.
         await Task.Delay(200, Ct);
         answer.SetResult();
 
@@ -572,6 +583,7 @@ public sealed class StreamProxyTests
 
         await body.DisposeAsync();
         response.Dispose();
+        // Room for the proxy to see the player leave first: nothing outside the proxy shows that it has.
         await Task.Delay(200, Ct);
         clock.Advance(TimeSpan.FromSeconds(30));
 
@@ -604,9 +616,11 @@ public sealed class StreamProxyTests
 
         await body.DisposeAsync();
         response.Dispose();
+        // Room for the proxy to see the player leave first: nothing outside the proxy shows that it has.
         await Task.Delay(200, Ct);
         answer.SetResult();
         await answered.Task.WaitAsync(Within, Ct);
+        // Room for a failure the proxy must not raise. That none comes cannot be waited for.
         await Task.Delay(200, Ct);
 
         Assert.Empty(world.Failures);
@@ -642,6 +656,7 @@ public sealed class StreamProxyTests
         world.Proxy.Release(url);
         answer.SetResult();
         await refused.Task.WaitAsync(Within, Ct);
+        // Room for a failure the proxy must not raise. That none comes cannot be waited for.
         await Task.Delay(200, Ct);
         await body.DisposeAsync();
         response.Dispose();
@@ -750,6 +765,7 @@ public sealed class StreamProxyTests
         Assert.NotEqual(first, second);
 
         world.Proxy.Release(first);
+        // Room for a stop the release must not cause. That none comes cannot be waited for.
         await Task.Delay(200, Ct);
 
         using var refused = await world.PlayAsync(first);
@@ -761,16 +777,22 @@ public sealed class StreamProxyTests
     [Fact]
     public async Task Dispose_WithAnOpenResponse_EndsItAndSaysNothing()
     {
-        await using var world = await Fake.StartAsync(async (context, _) =>
-        {
-            await FakeApi.SendAsync(context, "start");
-            await FakeApi.HangAsync(context);
-        });
+        var proxyClock = new SteppedClock();
+        await using var world = await Fake.StartAsync(
+            async (context, _) =>
+            {
+                await FakeApi.SendAsync(context, "start");
+                await FakeApi.HangAsync(context);
+            },
+            proxyTime: proxyClock);
         using var response = await world.PlayAsync(world.Url());
         await using var body = await response.Content.ReadAsStreamAsync(Ct);
         await body.ReadExactlyAsync(new byte[5], Ct);
 
-        await world.Proxy.DisposeAsync().AsTask().WaitAsync(Within, Ct);
+        var disposing = world.Proxy.DisposeAsync().AsTask();
+        await Wait.UntilAsync(() => proxyClock.Armed.Count == 1, Within, "the proxy's stop waits for the response");
+        proxyClock.Advance(proxyClock.Armed[0]);
+        await disposing.WaitAsync(Within, Ct);
 
         await Assert.ThrowsAnyAsync<Exception>(() => body.CopyToAsync(Stream.Null, Ct).WaitAsync(Within, Ct));
         Assert.Empty(world.Failures);

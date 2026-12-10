@@ -48,7 +48,8 @@ public sealed class HostTests
     [Fact]
     public async Task Stop_EndsOnTime_WhenARequestHangs_AndFreesThePort()
     {
-        await using var fixture = new ServerFixture();
+        var time = new SteppedClock();
+        await using var fixture = new ServerFixture(time: time);
         var port = await StartAsync(fixture);
         var content = new HangingContent();
         using var request = new HttpRequestMessage(HttpMethod.Post, Url(port, "/api/v1/sign-in")) { Content = content };
@@ -57,34 +58,17 @@ public sealed class HostTests
         await content.Started.WaitAsync(Ct);
 
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        await fixture.Server.StopAsync();
+        var stopping = fixture.Server.StopAsync();
+        await Wait.UntilAsync(
+            () => time.Armed.Contains(SharingServer.StopTimeout), because: "the stop waits for the hanging request");
+        time.Advance(SharingServer.StopTimeout);
+        await stopping;
 
         Assert.InRange(clock.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));
         Assert.False(fixture.Server.IsRunning);
         await endClient.CancelAsync();
         await Assert.ThrowsAnyAsync<Exception>(() => pending);
         await fixture.Server.StartAsync(Options(fixture, port), Ct);
-    }
-
-    [Fact]
-    public async Task Discovery_AnswersWithTheCertificate_OnlyWhileStarted()
-    {
-        await using var fixture = new ServerFixture();
-        Assert.Null(fixture.Server.DiscoveryPort);
-        var port = ServerFixture.FreePort();
-        var options = Options(fixture, port);
-        await fixture.Server.StartAsync(options, Ct);
-        var discovery = new IPEndPoint(IPAddress.Loopback, fixture.Server.DiscoveryPort!.Value);
-
-        var found = await new ServerFinder(() => [discovery], TimeSpan.FromSeconds(1)).FindAsync(null, Ct);
-        await fixture.Server.StopAsync();
-
-        var server = Assert.Single(found);
-        Assert.Equal($"127.0.0.1:{port}", server.Address);
-        Assert.Equal(CertificateStore.Fingerprint(options.Certificate), server.Fingerprint);
-        Assert.Null(server.Name);
-        Assert.Null(fixture.Server.DiscoveryPort);
-        Assert.Empty(await new ServerFinder(() => [discovery], TimeSpan.FromMilliseconds(500)).FindAsync(null, Ct));
     }
 
     [Fact]
@@ -224,7 +208,7 @@ public sealed class HostTests
     {
         await using var fixture = new ServerFixture();
         var port = ServerFixture.FreePort();
-        var client = fixture.TlsClient();
+        using var client = RefusedAtOnce();
 
         Assert.False(fixture.Server.IsRunning);
 
@@ -331,7 +315,45 @@ public sealed class HostTests
             || line.Contains("Authorization", StringComparison.OrdinalIgnoreCase));
     }
 
+    // A search listens for a whole real window: no event says a reply was read, and "nobody answers" takes all of it.
+    [Collection(RealTime.Name)]
+    public sealed class RealDiscoveryWindow
+    {
+        [Fact]
+        public async Task Discovery_AnswersWithTheCertificate_OnlyWhileStarted()
+        {
+            await using var fixture = new ServerFixture();
+            Assert.Null(fixture.Server.DiscoveryPort);
+            var port = ServerFixture.FreePort();
+            var options = Options(fixture, port);
+            await fixture.Server.StartAsync(options, Ct);
+            var discovery = new IPEndPoint(IPAddress.Loopback, fixture.Server.DiscoveryPort!.Value);
+
+            var found = await new ServerFinder(() => [discovery], TimeSpan.FromSeconds(1)).FindAsync(null, Ct);
+            await fixture.Server.StopAsync();
+
+            var server = Assert.Single(found);
+            Assert.Equal($"127.0.0.1:{port}", server.Address);
+            Assert.Equal(CertificateStore.Fingerprint(options.Certificate), server.Fingerprint);
+            Assert.Null(server.Name);
+            Assert.Null(fixture.Server.DiscoveryPort);
+            Assert.Empty(await new ServerFinder(() => [discovery], TimeSpan.FromMilliseconds(500)).FindAsync(null, Ct));
+        }
+    }
+
     private static Uri Url(int port, string route) => new($"https://127.0.0.1:{port}{route}");
+
+    /// <summary>
+    /// As <see cref="ServerFixture.TlsClient"/>, but a connect to a port nothing listens on is refused at once instead
+    /// of after 2 s.
+    /// </summary>
+    private static HttpClient RefusedAtOnce() => new(new SocketsHttpHandler
+    {
+        ConnectCallback = FastRefusal.ConnectAsync,
+#pragma warning disable MA0039, CA5359 // The test certificate is self-signed, as the real one is.
+        SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = (_, _, _, _) => true },
+#pragma warning restore MA0039, CA5359
+    });
 
     private static SharingOptions Options(ServerFixture fixture, int port) =>
         new(port, fixture.NewCertificate()) { LoopbackOnly = true };

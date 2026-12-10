@@ -3,13 +3,14 @@ using System.Net;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Storage;
-using Microsoft.Extensions.Time.Testing;
 
 namespace ReelCabin.Server.Tests;
 
 /// <summary>The posters and stills fetched ahead of time, so viewers have them with no internet.</summary>
 public sealed class ImagePrefetchTests
 {
+    private static readonly TimeSpan Within = TimeSpan.FromSeconds(30);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -62,33 +63,34 @@ public sealed class ImagePrefetchTests
     public async Task Kept_RunsAfterAStart_AndAgainAfterTheLibraryChanges()
     {
         await using var world = await World.OpenAsync();
-        var time = new FakeTimeProvider();
+        var time = new SteppedClock();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
         var keeping = world.Prefetch(time: time).KeepAsync(stop.Token);
         Assert.Empty(world.Asked);
 
-        await AdvanceUntilAsync(time, () => world.Asked.Count == 3);
+        await SettleWaitsOutAsync(time);
+        await Wait.UntilAsync(() => world.Asked.Count == 3, Within);
 
         File.Delete(Path.Combine(world.Fixture.ImagesDir, "w342movie.jpg"));
         world.Clear();
         world.Fixture.Owner.Rename(TargetKind.Title, world.MovieId, "Renamed");
 
-        await AdvanceUntilAsync(time, () => world.Asked.Contains("w342/movie.jpg"));
+        await SettleWaitsOutAsync(time);
+        await Wait.UntilAsync(() => world.Asked.Contains("w342/movie.jpg"), Within);
 
         await stop.CancelAsync();
-        await keeping.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        await keeping.WaitAsync(Within, Ct);
     }
 
-    private static async Task AdvanceUntilAsync(FakeTimeProvider time, Func<bool> met)
+    /// <summary>
+    /// Waits until the prefetch waits for the library to settle, the one timer on its clock, then moves the clock by
+    /// exactly that wait.
+    /// </summary>
+    private static async Task SettleWaitsOutAsync(SteppedClock time)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(30));
-        while (!met())
-        {
-            time.Advance(TimeSpan.FromSeconds(5));
-            await Task.Delay(20, limit.Token);
-        }
+        await Wait.UntilAsync(() => time.Armed.Count == 1, Within, "the prefetch waits for the library to settle");
+        time.Advance(time.Armed[0]);
     }
 
     /// <summary>A movie and a show with files, one season of the show stored, and a TMDB that serves every image.</summary>
