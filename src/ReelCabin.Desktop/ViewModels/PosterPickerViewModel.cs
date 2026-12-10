@@ -9,7 +9,7 @@ using SkiaSharp;
 namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>
-/// "Change poster": the poster shown, TMDB's default and its other posters, a picture of the viewer's own (the Upload
+/// "Change poster": the poster shown, the default (TMDB's, or one found with the files) and TMDB's other posters, a picture of the viewer's own (the Upload
 /// menu: a file, a drop or a paste), and a way back to the default. Choosing one applies it and closes. A failure stays
 /// in the dialog.
 /// </summary>
@@ -55,7 +55,7 @@ public sealed partial class PosterPickerViewModel : ObservableObject
 
     public bool HasMessage => Message is not null;
 
-    /// <summary>A poster other than TMDB's is shown.</summary>
+    /// <summary>A poster other than the default is shown.</summary>
     public bool CanReset => _state.IsChosen;
 
     /// <summary>A choice is being read or saved: the buttons wait for it.</summary>

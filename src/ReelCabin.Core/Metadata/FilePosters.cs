@@ -21,8 +21,7 @@ public sealed class FilePosters(FilePosterStore store, FileStore files, IFilePro
     public const int FilesOpened = 3;
 
     private static readonly string[] Extensions = [".jpg", ".jpeg", ".png", ".webp"];
-    private static readonly string[] MovieFolderPictures = ["poster", "folder", "cover", "movie"];
-    private static readonly string[] ShowFolderPictures = ["poster", "folder", "show", "cover"];
+    private static readonly string[] FolderPictures = ["poster", "folder", "cover", "movie", "show"];
 
     // One run at a time: a run deletes the copies no title keeps, which a run beside it may have just made.
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -87,13 +86,15 @@ public sealed class FilePosters(FilePosterStore store, FileStore files, IFilePro
 
             foreach (var file in title.Files.DistinctBy(f => (f.FolderId, Folder(f.RelPath))))
             {
+                // Its subfolders count: a film loose in Movies\ beside folders of other films doesn't own Movies\.
                 var folder = Folder(file.RelPath);
+                var below = folder.Length == 0 ? "" : folder + "\\";
                 var alone = ownersOf(file.FolderId)
-                    .Where(o => o.TitleId is not null && Folder(o.RelPath).Equals(folder, StringComparison.OrdinalIgnoreCase))
+                    .Where(o => o.TitleId is not null && o.RelPath.StartsWith(below, StringComparison.OrdinalIgnoreCase))
                     .All(o => o.TitleId == title.TitleId);
                 if (!alone) continue;
 
-                foreach (var path in Named(Path.Combine(file.FolderPath, folder), MovieFolderPictures)) yield return path;
+                foreach (var path in Named(Path.Combine(file.FolderPath, folder))) yield return path;
             }
         }
         else
@@ -107,7 +108,7 @@ public sealed class FilePosters(FilePosterStore store, FileStore files, IFilePro
                     .All(o => o.TitleId == title.TitleId);
                 if (!alone) continue;
 
-                foreach (var path in Named(Path.Combine(file.FolderPath, file.Parsed.ShowFolder!), ShowFolderPictures)) yield return path;
+                foreach (var path in Named(Path.Combine(file.FolderPath, file.Parsed.ShowFolder!))) yield return path;
             }
         }
     }
@@ -149,8 +150,8 @@ public sealed class FilePosters(FilePosterStore store, FileStore files, IFilePro
         }
     }
 
-    private static IEnumerable<string> Named(string folder, string[] names) =>
-        names.SelectMany(name => Extensions.Select(ext => Path.Combine(folder, name + ext)));
+    private static IEnumerable<string> Named(string folder) =>
+        FolderPictures.SelectMany(name => Extensions.Select(ext => Path.Combine(folder, name + ext)));
 
     private static string Folder(string relPath) => Path.GetDirectoryName(relPath) ?? "";
 }
