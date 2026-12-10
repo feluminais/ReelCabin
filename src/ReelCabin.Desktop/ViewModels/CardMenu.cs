@@ -404,15 +404,7 @@ public sealed class CardMenu
 
     private async Task<bool> ListEditAsync(string what, Action<ILibrary> edit, PosterCardViewModel card, ICardPage page)
     {
-        try
-        {
-            await Task.Run(() => edit(_s.Library));
-        }
-        catch (Exception e)
-        {
-            _s.Hub.Log(ActivityLevel.Error, $"Couldn't {what}: {e.Message}");
-            return false;
-        }
+        if (!await BackgroundWrite.RunAsync(_s.Hub, what, () => edit(_s.Library))) return false;
 
         await page.AfterEditAsync([card]);
         return true;
@@ -580,15 +572,7 @@ public sealed class CardMenu
     // On the thread pool, then the page catches up. A failed edit is logged, the page stays as it is and the answer is false.
     private async Task<bool> EditAsync(string what, Action<IOwnerLibrary> edit, IReadOnlyList<PosterItemViewModel> items, ICardPage page)
     {
-        try
-        {
-            await Task.Run(() => edit(_s.Edits));
-        }
-        catch (Exception e)
-        {
-            _s.Hub.Log(ActivityLevel.Error, $"Couldn't {what}: {e.Message}");
-            return false;
-        }
+        if (!await BackgroundWrite.RunAsync(_s.Hub, what, () => edit(_s.Edits))) return false;
 
         await RefreshCollectionsAsync();
         await page.AfterEditAsync(items);

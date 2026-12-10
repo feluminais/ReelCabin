@@ -251,21 +251,9 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 /// <summary>Builds the cards of a list, keeping the previous card for every record that didn't change and shows the same ratings.</summary>
 internal static class PosterCards
 {
-    /// <summary>
-    /// Runs on the thread pool because a viewer's library waits for the server, and this is called from a click. The list
-    /// refreshes from the library's <c>Changed</c>, so nothing waits for the result; a failure goes to the activity log.
-    /// </summary>
-    public static void Dismiss(ILibrary library, ActivityHub hub, int titleId) => _ = Task.Run(() =>
-    {
-        try
-        {
-            library.DismissRecent(titleId);
-        }
-        catch (Exception e)
-        {
-            hub.Log(ActivityLevel.Error, $"Couldn't remove it from Recently added: {e.Message}");
-        }
-    });
+    /// <summary>The list refreshes from the library's <c>Changed</c>, so nothing waits for the result.</summary>
+    public static void Dismiss(ILibrary library, ActivityHub hub, int titleId) =>
+        _ = BackgroundWrite.RunAsync(hub, "remove it from Recently added", () => library.DismissRecent(titleId));
 
     public static List<PosterCardViewModel> Build<T>(
         IReadOnlyList<T> records, IReadOnlyDictionary<string, PosterCardViewModel> previous, Func<T, PosterCardViewModel> create)

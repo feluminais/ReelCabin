@@ -307,17 +307,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         }
 
         CollectionUpdate.Apply(group, order);
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                store(_library);
-            }
-            catch (Exception e)
-            {
-                _hub.Log(ActivityLevel.Error, $"Couldn't store the new order: {e.Message}");
-            }
-        });
+        _ = BackgroundWrite.RunAsync(_hub, "store the new order", () => store(_library));
     }
 
     /// <summary>Over the cards while one is dragged in the Name sort; null in the custom sort.</summary>
@@ -431,17 +421,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
 
         var member = !card.IsSelected;
         card.IsSelected = member;
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                CardMenu.SetMembership(_library, id, [card], member);
-            }
-            catch (Exception e)
-            {
-                _hub.Log(ActivityLevel.Error, $"Couldn't change the collection: {e.Message}");
-            }
-        });
+        _ = BackgroundWrite.RunAsync(_hub, "change the collection", () => CardMenu.SetMembership(_library, id, [card], member));
     }
 
     private IReadOnlyList<MenuEntry> MenuOf(PosterCardViewModel card)
