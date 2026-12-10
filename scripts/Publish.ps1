@@ -9,6 +9,10 @@
     a published app keeps its library, settings and certificate under %LOCALAPPDATA%\ReelCabin, never beside the exe.
     Nothing is signed, so Windows SmartScreen warns once on the first start.
 
+    Before the zip, Test-Smoke.ps1 starts the published app on a desktop of its own and a new data folder and checks
+    that it shows its main window and closes cleanly. A publish whose app does not start fails there. The publish runs
+    at below-normal priority with the build limits and the one-run-at-a-time lock of scripts/Test.ps1 (HeavyJob.psm1).
+
 .PARAMETER Version
     The version in the file name. Defaults to the date and the short commit, such as 2026.11.05-23074c7.
 
@@ -23,12 +27,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+Import-Module (Join-Path $PSScriptRoot 'HeavyJob.psm1')
 Push-Location -LiteralPath $root
 try {
 
 $dirty = git status --porcelain --untracked-files=all
 if ($LASTEXITCODE -ne 0) { throw 'git status failed.' }
 if ($dirty) { throw "The working tree has uncommitted changes. Commit or stash them first:`n$($dirty -join "`n")" }
+# After the check above, so a tree that cannot be published is refused at once instead of after a wait in line.
+Enter-HeavyJob "scripts/Publish.ps1 in $root"
 
 if (-not $Version) {
     $sha = (git rev-parse --short HEAD).Trim()
@@ -48,11 +55,13 @@ if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 
 # ReelCabinNoShortcut: a publish builds first, and a build would move the desktop shortcut to this folder.
 dotnet publish src/ReelCabin.Desktop -c Release -r win-x64 --self-contained true -o $folder `
-    -p:ReelCabinNoShortcut=true -p:DebugType=None -p:DebugSymbols=false -p:Version=$Version
+    -p:ReelCabinNoShortcut=true -p:DebugType=None -p:DebugSymbols=false -p:Version=$Version @(Get-DotnetBuildCaps)
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 
 # ffprobe reads durations and tracks. Build-Ffprobe.ps1 builds it once and reuses it while the pinned version holds.
-$ffprobe = Join-Path $Output 'ffprobe'
+# The copy it reuses stays in the repository's artifacts\ffprobe whatever -Output is, so a publish into another folder,
+# as Test-Smoke.ps1 makes, does not build it again.
+$ffprobe = Join-Path $root 'artifacts\ffprobe'
 & (Join-Path $PSScriptRoot 'Build-Ffprobe.ps1') -Output $ffprobe
 Copy-Item -LiteralPath $ffprobe -Destination (Join-Path $folder 'ffprobe') -Recurse
 
@@ -62,6 +71,10 @@ foreach ($needed in 'ReelCabin.Desktop.exe', 'hostfxr.dll', 'coreclr.dll', 'Micr
 }
 # A package can bring its own symbols (libHarfBuzzSharp.pdb). The app ships none.
 Get-ChildItem -LiteralPath $folder -Recurse -Force -Filter *.pdb | Remove-Item -Force
+
+# Before the check below, which then also catches a file the app writes beside itself.
+& (Join-Path $PSScriptRoot 'Test-Smoke.ps1') -Exe $folder
+
 $unwanted = Get-ChildItem -LiteralPath $folder -Recurse -Force | ForEach-Object {
     $relative = $_.FullName.Substring($folder.Length).TrimStart([char]92)
     if ($_.Extension -in '.db', '.sqlite', '.pfx', '.bin' -or $_.Name -in 'settings.json', 'pending-progress.json' -or
@@ -77,5 +90,6 @@ Write-Host "Wrote $zip ($megabytes MB)"
 
 }
 finally {
+    Exit-HeavyJob
     Pop-Location
 }
