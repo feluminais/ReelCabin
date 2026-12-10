@@ -42,15 +42,16 @@ public sealed class MpcHcSession : IControllablePlayer
     private readonly Func<ProcessStartInfo, IPlayerProcess> _start;
     private readonly TimeSpan _pollInterval;
     private readonly TimeSpan _closeTimeout;
+    private readonly TimeProvider _time;
 
     private readonly Lock _gate = new();
     private readonly EventPump _pump;
-    private readonly Stopwatch _sinceStart = new();
 
     private IMpcTransport? _transport;
     private IPlayerProcess? _process;
     private nint _playerWindow;
     private bool _started;
+    private long _startStamp;
     private volatile bool _disposed;
     private volatile bool _detached;
     private string _filePath = "";
@@ -65,7 +66,7 @@ public sealed class MpcHcSession : IControllablePlayer
     private TimeSpan _loadedAt;
     private int _seeks;
     private MpcPlayState? _playState;
-    private Timer? _pollTimer;
+    private ITimer? _pollTimer;
     private int _polling;
     private TaskCompletionSource<TimeSpan>? _positionReply;
     private bool _startTracksApplied;
@@ -80,18 +81,21 @@ public sealed class MpcHcSession : IControllablePlayer
     /// <param name="start">Starts the player process.</param>
     /// <param name="pollInterval">How often the position is asked for while playing (default 5 s).</param>
     /// <param name="closeTimeout">How long disposal waits for MPC-HC to close before killing it (default 3 s).</param>
+    /// <param name="time">The clock for the position polls, the check after a seek and judging an early exit.</param>
     public MpcHcSession(
         PlayerInfo player,
         Func<IMpcTransport> transportFactory,
         Func<ProcessStartInfo, IPlayerProcess> start,
         TimeSpan? pollInterval = null,
-        TimeSpan? closeTimeout = null)
+        TimeSpan? closeTimeout = null,
+        TimeProvider? time = null)
     {
         _player = player;
         _transportFactory = transportFactory;
         _start = start;
         _pollInterval = pollInterval ?? DefaultPollInterval;
         _closeTimeout = closeTimeout ?? PlayerLaunch.DefaultCloseTimeout;
+        _time = time ?? TimeProvider.System;
         _pump = new EventPump(Name, () => Event);
     }
 
@@ -144,7 +148,7 @@ public sealed class MpcHcSession : IControllablePlayer
         if (paused || _playAfterSelectingTracks) startInfo.ArgumentList.Add("/open");
         startInfo.ArgumentList.Add(filePath);
 
-        _sinceStart.Start();
+        _startStamp = _time.GetTimestamp();
         var process = PlayerLaunch.TryStart(_start, startInfo, Name, _player.ExePath, out var failure);
         if (process is null)
         {
@@ -225,7 +229,7 @@ public sealed class MpcHcSession : IControllablePlayer
         lock (_gate)
         {
             seeks = ++_seeks;
-            justLoaded = _loadedRaised && _sinceStart.Elapsed - _loadedAt <= LoadSeekWindow;
+            justLoaded = _loadedRaised && _time.GetElapsedTime(_startStamp) - _loadedAt <= LoadSeekWindow;
         }
 
         if (SendToPlayer(MpcApi.CMD_SETPOSITION, MpcApi.FormatSeconds(at)) && justLoaded) _ = CheckSeekAsync(at, seeks);
@@ -245,7 +249,7 @@ public sealed class MpcHcSession : IControllablePlayer
     {
         IPlayerProcess? process;
         IMpcTransport? transport;
-        Timer? timer;
+        ITimer? timer;
         TaskCompletionSource<TimeSpan>? reply;
         lock (_gate)
         {
@@ -445,7 +449,7 @@ public sealed class MpcHcSession : IControllablePlayer
         {
             if (_loadedRaised || !_fileLoaded || _nowPlaying is null || _awaitedName is not null) return;
             _loadedRaised = true;
-            _loadedAt = _sinceStart.Elapsed;
+            _loadedAt = _time.GetElapsedTime(_startStamp);
             duration = _nowPlaying.Duration;
             (startAt, _startAt) = (_startAt, null); // only the launched file is resumed
             seeks = _seeks;
@@ -495,7 +499,7 @@ public sealed class MpcHcSession : IControllablePlayer
     /// </summary>
     private async Task CheckSeekAsync(TimeSpan target, int seeks)
     {
-        await Task.Delay(ResumeCheckDelay).ConfigureAwait(false);
+        await Task.Delay(ResumeCheckDelay, _time).ConfigureAwait(false);
         var at = await GetPositionAsync(CancellationToken.None).ConfigureAwait(false);
         lock (_gate)
         {
@@ -516,12 +520,12 @@ public sealed class MpcHcSession : IControllablePlayer
             _playState = state;
             if (state == MpcPlayState.Play)
             {
-                _pollTimer ??= new Timer(_ => Poll());
+                _pollTimer ??= _time.CreateTimer(_ => Poll(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
                 _pollTimer.Change(_pollInterval, _pollInterval);
             }
             else
             {
-                _pollTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+                _pollTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             }
         }
 
@@ -583,14 +587,14 @@ public sealed class MpcHcSession : IControllablePlayer
         }
 
         // A CMD_DISCONNECT before the exit has already raised the final Closed, so a crash code after it is moot.
-        var exit = PlayerLaunch.ExitEvent(Name, PlayerLaunch.ExitCodeOrZero(process), answered, _sinceStart.Elapsed);
+        var exit = PlayerLaunch.ExitEvent(Name, PlayerLaunch.ExitCodeOrZero(process), answered, _time.GetElapsedTime(_startStamp));
         StopPolling();
         Raise(exit);
     }
 
     private void StopPolling()
     {
-        lock (_gate) _pollTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+        lock (_gate) _pollTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     private Task CommandAsync(uint cmd, string payload, CancellationToken ct)
