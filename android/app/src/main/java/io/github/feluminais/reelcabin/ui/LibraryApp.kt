@@ -370,6 +370,7 @@ private fun TitlePage(navController: NavHostController, session: LibrarySession,
         online = online,
         downloadBadge = badges[id] ?: DownloadBadge.None,
         onRemoveDownload = shared.downloads::onRemove,
+        onStopDownload = shared.downloads::onStop,
     )
 }
 
@@ -540,6 +541,7 @@ private fun NavGraphBuilder.tabs(
             session.images,
             onPlay = shared.external::onPlay,
             onRetry = shared.downloads::onRetry,
+            onStop = shared.downloads::onStop,
             onRemove = shared.downloads::onRemove,
             status = status.value,
             watching = watching.value,
