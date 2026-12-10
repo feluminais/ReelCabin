@@ -449,7 +449,8 @@ public sealed class SharingViewModelTests
     public async Task WatchingNow_UpdatesFromRegistry()
     {
         await using var world = new SharingWorld();
-        var page = Open(world);
+        var clock = new ManualClock();
+        var page = Open(world, clock: clock);
 
         var lease = world.OpenStream();
         await Ui.WaitUntil(() => page.Watching.Count == 1);
@@ -462,9 +463,11 @@ public sealed class SharingViewModelTests
 
         var session = world.Streams.Current[0];
         await Task.Run(() => world.Streams.Heartbeat(session.DeviceId, session.FileId, 725, 5400));
+        clock.Advance(TimeSpan.FromSeconds(1)); // the page refreshes Watching now at most once a second
         await Ui.WaitUntil(() => row.Position == "12:05 of 1:30:00");
 
         world.Streams.Close(lease.Session);
+        clock.Advance(TimeSpan.FromSeconds(1));
         await Ui.WaitUntil(() => page.Watching.Count == 0);
         Assert.True(page.IsNobodyWatching);
     }
@@ -1285,6 +1288,7 @@ public sealed class SharingViewModelTests
         await using var world = new SharingWorld();
         world.LocalAddresses = ["192.168.1.20"];
         await world.Sharing.SetOnAsync(true);
+        var clock = new ManualClock();
         var owner = new OwnerAtDialogs();
         InviteStep? shown = null;
         owner.InPanel = async panel =>
@@ -1298,9 +1302,10 @@ public sealed class SharingViewModelTests
             Assert.NotNull(Invites(world).Consume(payload.Code));
             Assert.Null(Invites(world).Consume(payload.Code)); // a second device gets nowhere
 
+            clock.Advance(TimeSpan.FromSeconds(2)); // the step checks its invite every 2 s
             await Ui.WaitUntil(() => shown.IsUsed);
         };
-        var page = await OpenLoaded(world, owner);
+        var page = await OpenLoaded(world, owner, clock);
 
         await page.AddPersonCommand.ExecuteAsync(null);
 
@@ -1801,35 +1806,6 @@ public sealed class SharingViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task CheckConnection_EditWhileRunning_DropsTheResult_AndAllowsNoSecondCheck()
-    {
-        await using var world = new SharingWorld();
-        var page = await OpenLoaded(world);
-        await world.Sharing.SetOnAsync(true);
-        await Ui.WaitUntil(() => page.StatusLine.StartsWith("Sharing on", StringComparison.Ordinal));
-
-        // It takes the connection and never answers, so the check waits until the listener goes.
-        var silent = new TcpListener(IPAddress.Loopback, 0);
-        silent.Start();
-        page.PublicAddress = $"127.0.0.1:{((IPEndPoint)silent.LocalEndpoint).Port}";
-        await page.SaveConnectionCommand.ExecuteAsync(null);
-
-        var check = page.CheckConnectionCommand.ExecuteAsync(null);
-        Assert.Equal("Checking…", page.CheckResult);
-
-        page.PublicAddress = "other.example.org";
-        var second = page.CheckConnectionCommand.ExecuteAsync(null);
-
-        Assert.True(second.IsCompleted);
-        Assert.Equal("Checking…", page.CheckResult);
-
-        silent.Stop();
-        await check;
-
-        Assert.Null(page.CheckResult); // it answered for an address no longer on screen
-    }
-
-    [AvaloniaFact]
     public async Task FailedResume_CheckAndInvite_DontSayToTurnItOn()
     {
         await using var world = new SharingWorld();
@@ -1880,23 +1856,6 @@ public sealed class SharingViewModelTests
         await page.CheckConnectionCommand.ExecuteAsync(null);
 
         Assert.Contains("public address", page.CheckResult);
-    }
-
-    [AvaloniaFact]
-    public async Task CheckConnection_Pass_And_NotConclusive()
-    {
-        await using var world = new SharingWorld();
-        var page = await OpenLoaded(world);
-        await world.Sharing.SetOnAsync(true);
-        await Ui.WaitUntil(() => page.StatusLine.StartsWith("Sharing on", StringComparison.Ordinal));
-
-        world.SetSharing(s => s with { PublicAddress = $"127.0.0.1:{world.Port}" });
-        await page.CheckConnectionCommand.ExecuteAsync(null);
-        Assert.Contains("looks right", page.CheckResult);
-
-        world.SetSharing(s => s with { PublicAddress = $"127.0.0.1:{SharingWorld.FreePort()}" });
-        await page.CheckConnectionCommand.ExecuteAsync(null);
-        Assert.Contains("router may block", page.CheckResult);
     }
 
     [AvaloniaFact]
@@ -2032,6 +1991,7 @@ public sealed class SharingViewModelTests
         world.Accounts.AddPerson("Anna", null);
         clock.Advance(TimeSpan.FromSeconds(5));
         Ui.Flush();
+        // A reload that should not happen has nothing to wait on, so it gets a moment to show itself.
         await Task.Delay(100, TestContext.Current.CancellationToken);
         Ui.Flush();
 
@@ -2051,6 +2011,7 @@ public sealed class SharingViewModelTests
         world.Accounts.AddPerson("Anna", null);
         clock.Advance(TimeSpan.FromSeconds(5));
         Ui.Flush();
+        // A reload that should not happen has nothing to wait on, so it gets a moment to show itself.
         await Task.Delay(100, TestContext.Current.CancellationToken);
         Ui.Flush();
 
@@ -2100,5 +2061,56 @@ public sealed class SharingViewModelTests
     {
         world.Services.GetRequiredService<CertificateStore>().LoadOrCreate().Dispose();
         return await File.ReadAllBytesAsync(world.Paths.Certificate, TestContext.Current.CancellationToken);
+    }
+
+    // The check makes its own HTTP handler, whose connect Windows takes about 2 s to give up on where nothing listens.
+    [Collection(RealTime.Name)]
+    public sealed class RealConnect
+    {
+        [AvaloniaFact]
+        public async Task CheckConnection_EditWhileRunning_DropsTheResult_AndAllowsNoSecondCheck()
+        {
+            await using var world = new SharingWorld();
+            var page = await OpenLoaded(world);
+            await world.Sharing.SetOnAsync(true);
+            await Ui.WaitUntil(() => page.StatusLine.StartsWith("Sharing on", StringComparison.Ordinal));
+
+            // It takes the connection and never answers, so the check waits until the listener goes.
+            var silent = new TcpListener(IPAddress.Loopback, 0);
+            silent.Start();
+            page.PublicAddress = $"127.0.0.1:{((IPEndPoint)silent.LocalEndpoint).Port}";
+            await page.SaveConnectionCommand.ExecuteAsync(null);
+
+            var check = page.CheckConnectionCommand.ExecuteAsync(null);
+            Assert.Equal("Checking…", page.CheckResult);
+
+            page.PublicAddress = "other.example.org";
+            var second = page.CheckConnectionCommand.ExecuteAsync(null);
+
+            Assert.True(second.IsCompleted);
+            Assert.Equal("Checking…", page.CheckResult);
+
+            silent.Stop();
+            await check;
+
+            Assert.Null(page.CheckResult); // it answered for an address no longer on screen
+        }
+
+        [AvaloniaFact]
+        public async Task CheckConnection_Pass_And_NotConclusive()
+        {
+            await using var world = new SharingWorld();
+            var page = await OpenLoaded(world);
+            await world.Sharing.SetOnAsync(true);
+            await Ui.WaitUntil(() => page.StatusLine.StartsWith("Sharing on", StringComparison.Ordinal));
+
+            world.SetSharing(s => s with { PublicAddress = $"127.0.0.1:{world.Port}" });
+            await page.CheckConnectionCommand.ExecuteAsync(null);
+            Assert.Contains("looks right", page.CheckResult);
+
+            world.SetSharing(s => s with { PublicAddress = $"127.0.0.1:{SharingWorld.FreePort()}" });
+            await page.CheckConnectionCommand.ExecuteAsync(null);
+            Assert.Contains("router may block", page.CheckResult);
+        }
     }
 }

@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Settings;
+using ReelCabin.Core.Storage;
 using ReelCabin.Desktop.Remote;
 using ReelCabin.Desktop.Sharing;
 using ReelCabin.Desktop.Tests.Support;
@@ -506,60 +508,6 @@ public sealed class ConnectViewModelTests
         Assert.NotNull(saved.Connection?.ProtectedToken);
     }
 
-    // The first address has failed, the failure is waiting to resume, and the next address would go to a disposed client.
-    [Fact]
-    public async Task ClosingBetweenAddresses_EndsQuietly()
-    {
-        await using var room = await Room.OpenAsync();
-        var connect = room.Connect();
-        var invite = room.Invite(room.Person()) with { Addresses = [$"127.0.0.1:{SharingWorld.FreePort()}", $"127.0.0.1:{SharingWorld.FreePort()}"] };
-        connect.InviteText = InviteString.Encode(invite);
-        var outer = SynchronizationContext.Current;
-        var held = new HeldContext();
-        SynchronizationContext.SetSynchronizationContext(held);
-        try
-        {
-            var running = connect.ContinueCommand.ExecuteAsync(null);
-            held.WaitForPost();
-
-            connect.Dispose();
-
-            held.RunUntil(running);
-            await running;
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(outer);
-        }
-
-        Assert.Equal(0, room.Restarts);
-    }
-
-    [Fact]
-    public async Task CantReach_ShowsRetry()
-    {
-        await using var room = await Room.OpenAsync();
-        var connect = room.Connect();
-        var invite = room.Invite(room.Person());
-        await room.World.Sharing.SetOnAsync(false);
-
-        await Paste(connect, invite);
-
-        Assert.Equal(
-            $"Can't reach {invite.ServerName}. Their PC may be off or asleep, or sharing is off.",
-            connect.Message);
-        Assert.True(connect.CanRetry);
-        Assert.Equal("Retry", connect.ActionLabel);
-
-        await room.World.Sharing.SetOnAsync(true);
-        await connect.ContinueCommand.ExecuteAsync(null);
-
-        Assert.Equal(ConnectStep.NewPassword, connect.Step);
-        Assert.Null(connect.Message);
-        Assert.False(connect.CanRetry);
-        Assert.NotEqual("Retry", connect.ActionLabel);
-    }
-
     [Fact]
     public async Task IdentityChanged_ShowsRetry()
     {
@@ -622,7 +570,7 @@ public sealed class ConnectViewModelTests
 
     private static async Task<ConnectViewModel> OnCodeStep(Room room, ConnectViewModel? connect = null)
     {
-        connect ??= room.Connect();
+        connect ??= room.Connect(finder: new RoomFinder(room));
         await connect.FindCommand.ExecuteAsync(null);
         connect.PickCommand.Execute(Assert.Single(connect.Found));
         return connect;
@@ -672,7 +620,7 @@ public sealed class ConnectViewModelTests
     {
         await using var room = await Room.OpenAsync();
         room.Code(room.Person());
-        var connect = room.Connect();
+        var connect = room.Connect(finder: new RoomFinder(room));
         await connect.FindCommand.ExecuteAsync(null);
         Assert.Equal((false, false, false, false), Asks(connect));
 
@@ -817,24 +765,6 @@ public sealed class ConnectViewModelTests
     }
 
     [Fact]
-    public async Task NobodyAtTheAddress_SaysSo_AndOffersARetry()
-    {
-        await using var room = await Room.OpenAsync();
-        await room.World.Sharing.SetOnAsync(false);
-        var connect = room.Connect(finder: new HeldFinder());
-        connect.TypeAddressCommand.Execute(null);
-        connect.AddressText = room.Address;
-
-        await SubmitCode(connect, "123456");
-
-        Assert.Equal("Can't reach that PC", connect.Message);
-        Assert.Equal(
-            ["Check the address.", "Connect both PCs to the same network.", "Keep ReelCabin open on the other PC."], connect.Steps);
-        Assert.True(connect.CanRetry);
-        Assert.Equal("123456", connect.CodeText);
-    }
-
-    [Fact]
     public async Task Back_WalksTheNearbyStepsInReverse()
     {
         await using var room = await Room.OpenAsync();
@@ -869,21 +799,6 @@ public sealed class ConnectViewModelTests
         Assert.True(finder.Cancelled);
     }
 
-    [Fact]
-    public async Task SignedOutDevice_WhoseServerMoved_SignsIn_AndSavesTheNewAddress()
-    {
-        await using var room = await Room.OpenAsync();
-        room.KnownPerson();
-        var saved = room.SignedOut();
-        saved = saved with { Endpoint = saved.Endpoint with { Addresses = [$"127.0.0.1:{SharingWorld.FreePort()}"] } };
-        var connect = room.Connect(saved);
-
-        await SubmitPassword(connect, Password);
-
-        Assert.Equal(1, room.Restarts);
-        Assert.Equal(room.Address, room.Viewer.Load().Connection!.Endpoint.Addresses[0]);
-    }
-
     [Theory]
     [InlineData("192.168.1.20", "192.168.1.20:47880")]
     [InlineData("den.local:5000", "den.local:5000")]
@@ -891,6 +806,30 @@ public sealed class ConnectViewModelTests
     [InlineData("  ", null)]
     public void ATypedAddress_GetsTheDefaultPort(string typed, string? expected) =>
         Assert.Equal(expected, SharingController.ConnectAddress(typed, new SharingSettings().Port));
+
+    /// <summary>
+    /// A search that answers at once with what the real one finds for the room's server: its address, its fingerprint,
+    /// and its name only while a code shows, read back through the discovery reply. For tests about the steps after the
+    /// search, which would otherwise wait out the whole listening window. Each search leaves one pending owner invite,
+    /// since an invite is the only place outside the server that carries the name its discovery answers with.
+    /// </summary>
+    private sealed class RoomFinder(Room room) : IServerFinder
+    {
+        public Task<IReadOnlyList<FoundServer>> FindAsync(string? fingerprint, CancellationToken ct)
+        {
+            var sharing = room.World.Sharing;
+            Assert.True(InviteString.TryDecode(sharing.CreateInvite(LibraryDatabase.OwnerId), out var own));
+            if (fingerprint is not null && !string.Equals(fingerprint, own.Fingerprint, StringComparison.OrdinalIgnoreCase))
+                return Task.FromResult<IReadOnlyList<FoundServer>>([]);
+
+            var showing = room.World.Services.GetRequiredService<PairingCodes>().Active is not null;
+            var sent = Discovery.Reply("nonce", sharing.Port!.Value, own.Fingerprint, showing ? own.ServerName : null);
+            var reply = Discovery.ReadReply(sent)!;
+            var address = string.Create(CultureInfo.InvariantCulture, $"{IPAddress.Loopback}:{reply.Port}");
+            return Task.FromResult<IReadOnlyList<FoundServer>>(
+                [new FoundServer(address, reply.Fingerprint.ToLowerInvariant(), reply.Name, reply.Api)]);
+        }
+    }
 
     /// <summary>A search that answers when the test says, whether or not it was cancelled meanwhile.</summary>
     private sealed class HeldFinder : IServerFinder
@@ -946,5 +885,99 @@ public sealed class ConnectViewModelTests
         connect.InviteText = "nonsens";
 
         Assert.Null(connect.Message);
+    }
+
+    // A sign-in or pairing client makes its own HTTP handler, whose connect Windows takes about 2 s to give up on where
+    // nothing listens.
+    [Collection(RealTime.Name)]
+    public sealed class RealConnect
+    {
+        // The first address has failed, the failure is waiting to resume, and the next address would go to a disposed
+        // client.
+        [Fact]
+        public async Task ClosingBetweenAddresses_EndsQuietly()
+        {
+            await using var room = await Room.OpenAsync();
+            var connect = room.Connect();
+            var invite = room.Invite(room.Person()) with { Addresses = [$"127.0.0.1:{SharingWorld.FreePort()}", $"127.0.0.1:{SharingWorld.FreePort()}"] };
+            connect.InviteText = InviteString.Encode(invite);
+            var outer = SynchronizationContext.Current;
+            var held = new HeldContext();
+            SynchronizationContext.SetSynchronizationContext(held);
+            try
+            {
+                var running = connect.ContinueCommand.ExecuteAsync(null);
+                held.WaitForPost();
+
+                connect.Dispose();
+
+                held.RunUntil(running);
+                await running;
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(outer);
+            }
+
+            Assert.Equal(0, room.Restarts);
+        }
+
+        [Fact]
+        public async Task CantReach_ShowsRetry()
+        {
+            await using var room = await Room.OpenAsync();
+            var connect = room.Connect();
+            var invite = room.Invite(room.Person());
+            await room.World.Sharing.SetOnAsync(false);
+
+            await Paste(connect, invite);
+
+            Assert.Equal(
+                $"Can't reach {invite.ServerName}. Their PC may be off or asleep, or sharing is off.",
+                connect.Message);
+            Assert.True(connect.CanRetry);
+            Assert.Equal("Retry", connect.ActionLabel);
+
+            await room.World.Sharing.SetOnAsync(true);
+            await connect.ContinueCommand.ExecuteAsync(null);
+
+            Assert.Equal(ConnectStep.NewPassword, connect.Step);
+            Assert.Null(connect.Message);
+            Assert.False(connect.CanRetry);
+            Assert.NotEqual("Retry", connect.ActionLabel);
+        }
+
+        [Fact]
+        public async Task NobodyAtTheAddress_SaysSo_AndOffersARetry()
+        {
+            await using var room = await Room.OpenAsync();
+            await room.World.Sharing.SetOnAsync(false);
+            var connect = room.Connect(finder: new HeldFinder());
+            connect.TypeAddressCommand.Execute(null);
+            connect.AddressText = room.Address;
+
+            await SubmitCode(connect, "123456");
+
+            Assert.Equal("Can't reach that PC", connect.Message);
+            Assert.Equal(
+                ["Check the address.", "Connect both PCs to the same network.", "Keep ReelCabin open on the other PC."], connect.Steps);
+            Assert.True(connect.CanRetry);
+            Assert.Equal("123456", connect.CodeText);
+        }
+
+        [Fact]
+        public async Task SignedOutDevice_WhoseServerMoved_SignsIn_AndSavesTheNewAddress()
+        {
+            await using var room = await Room.OpenAsync();
+            room.KnownPerson();
+            var saved = room.SignedOut();
+            saved = saved with { Endpoint = saved.Endpoint with { Addresses = [$"127.0.0.1:{SharingWorld.FreePort()}"] } };
+            var connect = room.Connect(saved);
+
+            await SubmitPassword(connect, Password);
+
+            Assert.Equal(1, room.Restarts);
+            Assert.Equal(room.Address, room.Viewer.Load().Connection!.Endpoint.Addresses[0]);
+        }
     }
 }
