@@ -94,6 +94,11 @@ public class DownloadsViewModel(
         }
     }
 
+    /** Stops a file that is downloading or waiting to; its bytes stay for Download to go on from. */
+    public fun onStop(fileId: Int) {
+        viewModelScope.launch { downloads.stopDownload(fileId) }
+    }
+
     public fun onRetry(fileId: Int) {
         viewModelScope.launch { downloads.retry(fileId) }
     }

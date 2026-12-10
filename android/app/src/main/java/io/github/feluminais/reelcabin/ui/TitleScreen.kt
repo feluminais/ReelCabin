@@ -67,6 +67,7 @@ public fun TitleScreen(
     online: Boolean = true,
     downloadBadge: DownloadBadge = DownloadBadge.None,
     onRemoveDownload: ((fileId: Int) -> Unit)? = null,
+    onStopDownload: ((fileId: Int) -> Unit)? = null,
 ) {
     val actions = RowActions(
         onWatchedChange,
@@ -75,6 +76,7 @@ public fun TitleScreen(
         onWatchTogether,
         onDownload?.let { download -> { fileId -> download(listOf(fileId)) } },
         onRemoveDownload,
+        onStopDownload,
     )
     val downloadedIds = downloads.filterValues { it.state == DownloadState.Done }.keys
     // The page reaches under the status bar; the back button keeps clear of it.

@@ -10,6 +10,7 @@ import io.github.feluminais.reelcabin.net.MeReply
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
@@ -19,6 +20,7 @@ import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -236,6 +238,46 @@ class DownloadsRepositoryTest {
         assertEquals(26.125, local.positionS)
         assertEquals(3600.0, local.durationS)
         assertTrue(!local.watched)
+    }
+
+    // Stop ends the file under way; the next in the queue goes on, and Download asks for the stopped one again.
+    @Test
+    fun Stop_EndsTheRunningFile_AndTheQueueGoesOn() = runTest {
+        val test = library()
+        test.routes.on("files/11") { json(fileReply(fileId = 11, sizeBytes = SIZE.toLong())) }
+            .on("files/12") { json(fileReply(fileId = 12, sizeBytes = SIZE.toLong())) }
+            .on("files/11/download") { MockResponse().setBody(Buffer().write(bytes(SIZE))).throttleBody(1024, 1, TimeUnit.SECONDS) }
+            .on("files/12/download") { MockResponse().setBody(Buffer().write(bytes(SIZE, seed = 2))) }
+        val db = FakeDownloadDb()
+        val downloads = repository(db)
+        assertNull(downloads.enqueue(source(test.api), TITLE_ID, listOf(11, 12)))
+        val queue = backgroundScope.launch { downloads.runQueue(source(test.api)) }
+        db.all().first { rows -> rows.any { it.fileId == 11 && it.state == DownloadState.Running } }
+
+        downloads.stopDownload(11)
+        queue.join()
+
+        val stopped = db.now.single { it.fileId == 11 }
+        assertEquals(DownloadState.Failed, stopped.state)
+        assertEquals(DownloadProblem.Stopped, stopped.reason)
+        assertEquals(DownloadState.Done, db.now.single { it.fileId == 12 }.state)
+        assertNull(downloads.enqueue(source(test.api), TITLE_ID, listOf(11)))
+        assertEquals(DownloadState.Queued, db.now.single { it.fileId == 11 }.state)
+    }
+
+    @Test
+    fun Stop_OfAQueuedFile_KeepsItOutOfTheQueue() = runTest {
+        val test = library()
+        test.routes.on("files/11") { json(fileReply(fileId = 11)) }
+        val db = FakeDownloadDb()
+        val downloads = repository(db)
+        assertNull(downloads.enqueue(source(test.api), TITLE_ID, listOf(11)))
+
+        downloads.stopDownload(11)
+        downloads.runQueue(source(test.api))
+
+        assertEquals(DownloadProblem.Stopped, db.now.single().reason)
+        assertEquals(0, test.routes.count("files/11/download"))
     }
 
     private fun TestScope.library(canDownload: Boolean = true): TestLibrary {

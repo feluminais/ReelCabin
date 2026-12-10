@@ -51,20 +51,43 @@ public object DownloadWork {
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun schedule(context: Context, bytes: Long) {
         val scheduler = context.getSystemService(JobScheduler::class.java)
-        if (scheduler.getPendingJob(JOB_ID) != null) return
-        // The server is on the local network: a network without internet access still reaches it.
-        val network = NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+        val network = network()
+        // One asked for with another network rule, as by an older version of the app, could wait for ever: it is replaced.
+        if (scheduler.getPendingJob(JOB_ID)?.requiredNetwork?.capabilities?.contentEquals(network.capabilities) == true) {
+            Log.d(TAG, "The download queue is waiting for the system to run it.")
+            return
+        }
         val job = JobInfo.Builder(JOB_ID, ComponentName(context, DownloadJob::class.java))
             .setUserInitiated(true)
             .setRequiredNetwork(network)
             .setEstimatedNetworkBytes(bytes, 0)
             .build()
-        if (scheduler.schedule(job) != JobScheduler.RESULT_SUCCESS) Log.w(TAG, "The download wasn't scheduled.")
+        if (scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS) {
+            Log.d(TAG, "Asked the system to run the download queue.")
+        } else {
+            Log.w(TAG, "The download wasn't scheduled.")
+        }
     }
+
+    /**
+     * Any network the app can use. The server is on the local network, so a network without internet access still
+     * reaches it, and so does one behind a VPN: Android's own rule for "any network" drops the same defaults. Kept, the
+     * default "not a VPN" means the job never runs while a VPN is on.
+     */
+    internal fun network(): NetworkRequest = NetworkRequest.Builder()
+        .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+        .build()
 
     /** One run of the queue for the signed-in account. Returns whether some of it is still to come. */
     internal suspend fun runOnce(context: Context, notifications: DownloadNotifications): Boolean {
-        val session = (context.applicationContext as ReelCabinApp).container.sessions.current() ?: return false
+        val session = (context.applicationContext as ReelCabinApp).container.sessions.current()
+        if (session == null) {
+            Log.w(TAG, "The download queue ran with no library signed in.")
+            return false
+        }
+        Log.d(TAG, "The download queue runs.")
         val downloads = session.downloads
         coroutineScope {
             val showing = launch { downloads.all.collect { rows -> notifications.show(notifications.of(rows)) } }
