@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Scanning;
 using ReelCabin.Core.Storage;
@@ -7,6 +6,10 @@ using Microsoft.Data.Sqlite;
 
 namespace ReelCabin.Core.Tests.Scanning;
 
+/// <summary>
+/// Real files and Windows' own change notifications, with the watcher's waits on a clock only the test moves. A test
+/// waits until the watcher has armed a timer, which shows that it heard of a change, then moves the clock.
+/// </summary>
 public sealed class LibraryWatcherTests : IDisposable
 {
     private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(300);
@@ -15,6 +18,11 @@ public sealed class LibraryWatcherTests : IDisposable
     private static readonly TimeSpan Never = TimeSpan.FromHours(1); // an interval no test outlives
     private static readonly TimeSpan HeldCheck = TimeSpan.FromMilliseconds(100);
 
+    // Nothing shows that the watcher ignored a change or never heard of it, so this long is left for Windows to
+    // deliver the notification before a test asserts that nothing was planned.
+    private static readonly TimeSpan Unheard = TimeSpan.FromMilliseconds(300);
+
+    private readonly SteppedClock _clock = new();
     private readonly TempLibrary _lib = new();
     private readonly string _dbDir = Path.Combine(Path.GetTempPath(), "reelcabin-test-" + Guid.NewGuid().ToString("N"));
     private readonly LibraryDatabase _db;
@@ -37,7 +45,8 @@ public sealed class LibraryWatcherTests : IDisposable
 
     private LibraryWatcher NewWatcher(TimeSpan interval)
     {
-        var watcher = new LibraryWatcher(new LibraryScanner(_db, _hub), _folders, _hub, Debounce, interval, HeldCheck);
+        var watcher = new LibraryWatcher(
+            new LibraryScanner(_db, _hub), _folders, _hub, Debounce, interval, HeldCheck, _clock);
         watcher.Rescanned += OnRescanned;
         return watcher;
     }
@@ -91,17 +100,25 @@ public sealed class LibraryWatcherTests : IDisposable
         return await task;
     }
 
-    [Fact]
-    public async Task NewFile_TriggersRescan_WithinFiveSeconds()
+    /// <summary>
+    /// Waits until the watcher has a timer armed, for a change it heard of or for the end of its interval, then
+    /// moves the clock by exactly the soonest wait.
+    /// </summary>
+    private async Task WaitsOutAsync(string because = "the watcher heard of the change")
     {
-        var folder = _folders.Add(_lib.Root);
-        _watcher.Start();
-        var rescan = NextRescan();
+        await Wait.UntilAsync(() => _clock.Armed.Count > 0, Deadline, because);
+        _clock.Advance(_clock.Armed[0]);
+    }
 
-        _lib.File(@"Movies\Heat.1995.1080p.mkv");
-
-        Assert.Equal(folder.Id, await Within(rescan, Deadline));
-        Assert.Equal(@"Movies\Heat.1995.1080p.mkv", _files.ByFolder(folder.Id).Single().RelPath);
+    /// <summary>
+    /// Waits until the last rescan has armed its check of the files it had to skip, then runs two checks: the first
+    /// sees a freed file, the second sees it unchanged and rescans for it.
+    /// </summary>
+    private async Task ChecksHeldFilesTwiceAsync()
+    {
+        await Wait.UntilAsync(() => _clock.Armed.Contains(HeldCheck), Deadline, "the watcher checks the held files");
+        _clock.Advance(HeldCheck);
+        _clock.Advance(HeldCheck);
     }
 
     [Fact]
@@ -126,8 +143,9 @@ public sealed class LibraryWatcherTests : IDisposable
         _lib.File(@".sync\Dune.2021.mkv", 4096);
         _lib.File(@"Movies\notes.txt", 10);
         _lib.Resize(@"Movies\Dune.2021.mkv.!qB", 8192);
-        await Task.Delay(Debounce * 3, TestContext.Current.CancellationToken);
+        await Task.Delay(Unheard, TestContext.Current.CancellationToken);
 
+        Assert.Empty(_clock.Armed); // no rescan is planned
         Assert.Equal(0, RescanCount());
     }
 
@@ -145,6 +163,7 @@ public sealed class LibraryWatcherTests : IDisposable
         var elsewhere = Path.Combine(Path.GetDirectoryName(_lib.Root)!, "elsewhere");
         Directory.CreateDirectory(elsewhere);
         Directory.Move(_lib.PathOf(name), Path.Combine(elsewhere, name));
+        await WaitsOutAsync();
 
         Assert.Equal(folder.Id, await Within(rescan, Deadline));
         Assert.True(_files.ByFolder(folder.Id).Single().Missing);
@@ -162,6 +181,7 @@ public sealed class LibraryWatcherTests : IDisposable
 
         // The new path is hidden, so only the old one can tell the watcher something changed.
         Directory.Move(_lib.PathOf(name), _lib.PathOf(".old"));
+        await WaitsOutAsync();
 
         Assert.Equal(folder.Id, await Within(rescan, Deadline));
         Assert.True(_files.ByFolder(folder.Id).Single().Missing);
@@ -177,6 +197,7 @@ public sealed class LibraryWatcherTests : IDisposable
         var rescan = NextRescan();
 
         File.Move(_lib.PathOf(@"Movies\Heat.1995.mkv.!qB"), _lib.PathOf(@"Movies\Heat.1995.mkv"));
+        await WaitsOutAsync();
 
         Assert.Equal(folder.Id, await Within(rescan, Deadline));
     }
@@ -189,6 +210,7 @@ public sealed class LibraryWatcherTests : IDisposable
         var rescan = NextRescan();
 
         _lib.Folder("Shows");
+        await WaitsOutAsync();
 
         Assert.Equal(folder.Id, await Within(rescan, Deadline));
     }
@@ -200,15 +222,18 @@ public sealed class LibraryWatcherTests : IDisposable
         _watcher.Start();
         var rescan = NextRescan();
 
+        // Each change starts the quiet period over, and the pause after it is shorter than that. A rescan started
+        // in the middle would stop the timer from being armed again, and this wait would time out.
         for (var i = 0; i < 20; i++)
         {
             _lib.File($@"Movies\Film.{i:00}.2000.mkv");
-            await Task.Delay(50, TestContext.Current.CancellationToken);
+            await Wait.UntilAsync(
+                () => _clock.Armed is [var left] && left == Debounce, Deadline, $"the watcher heard of file {i}");
+            _clock.Advance(Debounce / 6);
         }
 
+        await WaitsOutAsync();
         await Within(rescan, Deadline);
-        // Give a wrongly split burst the time to show up as a second rescan.
-        await Task.Delay(Debounce * 3, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, RescanCount());
         Assert.Equal(20, _files.ByFolder(folder.Id).Count);
@@ -221,10 +246,12 @@ public sealed class LibraryWatcherTests : IDisposable
         _watcher.Start();
         var first = NextRescan();
         _lib.File(@"Movies\Heat.1995.mkv");
+        await WaitsOutAsync();
         await Within(first, Deadline);
 
         var second = NextRescan();
         _lib.File(@"Movies\Alien.1979.mkv");
+        await WaitsOutAsync();
 
         await Within(second, Deadline);
         Assert.Equal(2, RescanCount());
@@ -238,13 +265,16 @@ public sealed class LibraryWatcherTests : IDisposable
         _watcher.Start();
         var first = NextRescan();
         _lib.File(@"Movies\Heat.1995.mkv", 1024);
+        await WaitsOutAsync();
         await Within(first, Deadline);
 
         // An upload writes, pauses for longer than the debounce, and writes again.
         for (var i = 2; i <= 4; i++)
         {
             _lib.Resize(@"Movies\Heat.1995.mkv", 1024 * i);
-            await Task.Delay(Debounce * 2, TestContext.Current.CancellationToken);
+            await Wait.UntilAsync(() => _clock.Armed.Count > 0, Deadline, "the watcher heard of the write");
+            Assert.All(_clock.Armed, left => Assert.True(left > Debounce * 2, $"A rescan is due in {left}."));
+            _clock.Advance(Debounce * 2);
         }
 
         Assert.Equal(1, RescanCount());
@@ -258,15 +288,17 @@ public sealed class LibraryWatcherTests : IDisposable
         _watcher.Start();
         var first = NextRescan();
         _lib.File(@"Movies\Heat.1995.mkv");
+        await WaitsOutAsync();
         await Within(first, Deadline);
-        var since = Stopwatch.StartNew();
+        var since = _clock.GetTimestamp();
 
         var second = NextRescan();
         _lib.File(@"Movies\Alien.1979.mkv");
+        await WaitsOutAsync();
         await Within(second, Deadline);
 
-        // The first rescan ended just before the stopwatch started, so allow for that gap.
-        Assert.True(since.Elapsed > Debounce * 4, $"Rescanned again after {since.Elapsed.TotalSeconds:0.0} s.");
+        var waited = _clock.GetElapsedTime(since);
+        Assert.True(waited > Debounce * 4, $"Rescanned again after {waited.TotalSeconds:0.0} s.");
         Assert.Equal(2, _files.ByFolder(folder.Id).Count);
     }
 
@@ -278,13 +310,16 @@ public sealed class LibraryWatcherTests : IDisposable
         _watcher.Start();
         var first = NextRescan();
         var copying = Hold(@"Movies\Heat.1995.mkv");
+        await WaitsOutAsync();
         await Within(first, Deadline);
-        await Task.Delay(HeldCheck * 5, TestContext.Current.CancellationToken);
+        await Wait.UntilAsync(() => _clock.Armed.Contains(HeldCheck), Deadline, "the watcher checks the held file");
+        _clock.Advance(HeldCheck * 5); // five checks, each on this thread
         Assert.Equal(1, RescanCount()); // nothing happens while it is held
         Assert.Empty(_files.ByFolder(folder.Id));
 
         var second = NextRescan();
         copying.Dispose();
+        await ChecksHeldFilesTwiceAsync();
 
         await Within(second, Deadline);
         Assert.Single(_files.ByFolder(folder.Id));
@@ -299,13 +334,16 @@ public sealed class LibraryWatcherTests : IDisposable
         var first = NextRescan();
         var heat = Hold(@"Movies\Heat.1995.mkv");
         var alien = Hold(@"Movies\Alien.1979.mkv");
+        await WaitsOutAsync();
         await Within(first, Deadline);
 
         var second = NextRescan();
         heat.Dispose();
+        await ChecksHeldFilesTwiceAsync();
         await Within(second, Deadline);
         var third = NextRescan();
         alien.Dispose();
+        await ChecksHeldFilesTwiceAsync();
 
         await Within(third, Deadline);
         Assert.Equal(2, _files.ByFolder(folder.Id).Count);
@@ -320,14 +358,18 @@ public sealed class LibraryWatcherTests : IDisposable
         _watcher.Start();
         var first = NextRescan();
         var heat = Hold(@"Movies\Heat.1995.mkv");
+        await WaitsOutAsync();
         await Within(first, Deadline);
         var alien = Hold(@"Movies\Alien.1979.mkv");
         var second = NextRescan();
         heat.Dispose();
+        await ChecksHeldFilesTwiceAsync();
         await Within(second, Deadline);
+        await Wait.UntilAsync(() => _clock.Armed.Count > 0, Deadline, "the watcher planned its next rescan");
+        Assert.Equal([Never], _clock.Armed); // the interval, and no check for the held file
 
         alien.Dispose();
-        await Task.Delay(HeldCheck * 10, TestContext.Current.CancellationToken);
+        _clock.Advance(HeldCheck * 10);
 
         Assert.Equal(2, RescanCount());
     }
@@ -340,13 +382,17 @@ public sealed class LibraryWatcherTests : IDisposable
         _watcher.Start();
         var first = NextRescan();
         var heat = Hold(@"Movies\Heat.1995.mkv");
+        await WaitsOutAsync();
         await Within(first, Deadline);
         using var alien = Hold(@"Movies\Alien.1979.mkv"); // stays held, and nothing writes to it again
         var second = NextRescan();
         heat.Dispose();
+        await ChecksHeldFilesTwiceAsync();
         await Within(second, Deadline);
 
-        await Within(NextRescan(), Deadline);
+        var third = NextRescan();
+        await WaitsOutAsync("the watcher waits out the interval");
+        await Within(third, Deadline);
     }
 
     /// <summary>A new file held open without sharing, as a copy in progress holds it.</summary>
@@ -368,6 +414,7 @@ public sealed class LibraryWatcherTests : IDisposable
         var rescan = NextRescan();
 
         _lib.File(@"Movies\Heat.1995.mkv");
+        await WaitsOutAsync();
 
         Assert.Equal(folder.Id, await Within(rescan, Deadline));
     }
@@ -380,13 +427,15 @@ public sealed class LibraryWatcherTests : IDisposable
         _watcher.Start();
 
         _lib.File(@"Movies\Heat.1995.mkv");
-        await Task.Delay(Debounce * 3, TestContext.Current.CancellationToken);
+        await Task.Delay(Unheard, TestContext.Current.CancellationToken);
+        Assert.Empty(_clock.Armed);
         Assert.Equal(0, RescanCount());
 
         _folders.SetEnabled(folder.Id, true);
         _watcher.Refresh();
         var rescan = NextRescan();
         _lib.File(@"Movies\Alien.1979.mkv");
+        await WaitsOutAsync();
 
         Assert.Equal(folder.Id, await Within(rescan, Deadline));
     }
@@ -400,8 +449,9 @@ public sealed class LibraryWatcherTests : IDisposable
         _watcher.Refresh();
 
         _lib.File(@"Movies\Heat.1995.mkv");
-        await Task.Delay(Debounce * 3, TestContext.Current.CancellationToken);
+        await Task.Delay(Unheard, TestContext.Current.CancellationToken);
 
+        Assert.Empty(_clock.Armed);
         Assert.Equal(0, RescanCount());
     }
 
@@ -412,12 +462,14 @@ public sealed class LibraryWatcherTests : IDisposable
         _watcher.Start();
         var lost = NextRescan();
         Directory.Delete(_lib.Root, recursive: true); // the watcher reports an error and rescans
+        await WaitsOutAsync("the watcher heard that the folder is gone");
         await Within(lost, Deadline);
 
         Directory.CreateDirectory(_lib.Root);
         _watcher.Refresh();
         var rescan = NextRescan();
         _lib.File(@"Movies\Heat.1995.mkv");
+        await WaitsOutAsync();
 
         Assert.Equal(folder.Id, await Within(rescan, Deadline));
     }
@@ -436,6 +488,7 @@ public sealed class LibraryWatcherTests : IDisposable
         // that file be created, so only a rescan scheduled by Refresh can find it.
         _lib.File(@"Movies\Heat.1995.mkv");
         _watcher.Refresh();
+        await WaitsOutAsync("the replacement planned a rescan");
 
         await Wait.UntilAsync(
             () => _files.ByFolder(folder.Id).Any(f => f.RelPath == @"Movies\Heat.1995.mkv"),
@@ -462,12 +515,14 @@ public sealed class LibraryWatcherTests : IDisposable
         _watcher.Stop();
 
         _lib.File(@"Movies\Heat.1995.mkv");
-        await Task.Delay(Debounce * 3, TestContext.Current.CancellationToken);
+        await Task.Delay(Unheard, TestContext.Current.CancellationToken);
+        Assert.Empty(_clock.Armed);
         Assert.Equal(0, RescanCount());
 
         _watcher.Start();
         var rescan = NextRescan();
         _lib.File(@"Movies\Alien.1979.mkv");
+        await WaitsOutAsync();
 
         Assert.Equal(folder.Id, await Within(rescan, Deadline));
     }
@@ -488,6 +543,7 @@ public sealed class LibraryWatcherTests : IDisposable
         }
 
         _lib.File(@"Movies\Heat.1995.mkv");
+        await WaitsOutAsync();
 
         Assert.Equal(folder.Id, (await Within(failed.Task, Deadline)).Id);
         Assert.Equal(0, RescanCount()); // it did not work, so no Rescanned
@@ -504,6 +560,7 @@ public sealed class LibraryWatcherTests : IDisposable
         _throwOnce = 1;
         var rescan = NextRescan();
         _lib.File(@"Movies\Heat.1995.mkv");
+        await WaitsOutAsync();
         await Within(rescan, Deadline);
         await Wait.UntilAsync(() => _hub.Recent.Any(e => e.Level == ActivityLevel.Error), Deadline);
 
@@ -511,7 +568,56 @@ public sealed class LibraryWatcherTests : IDisposable
 
         var next = NextRescan();
         _lib.File(@"Movies\Alien.1979.mkv");
+        await WaitsOutAsync();
 
         await Within(next, Deadline);
+    }
+
+    // No clock passed: the watcher's own system-clock timers stay covered.
+    [Collection(RealTime.Name)]
+    public sealed class RealClock : IDisposable
+    {
+        private readonly TempLibrary _lib = new();
+        private readonly string _dbDir =
+            Path.Combine(Path.GetTempPath(), "reelcabin-test-" + Guid.NewGuid().ToString("N"));
+        private readonly LibraryDatabase _db;
+        private readonly FolderStore _folders;
+        private readonly FileStore _files;
+        private readonly LibraryWatcher _watcher;
+        private readonly TaskCompletionSource<int> _next = NewSignal();
+
+        public RealClock()
+        {
+            Directory.CreateDirectory(_dbDir);
+            _db = new LibraryDatabase(Path.Combine(_dbDir, "library.db"));
+            _folders = new FolderStore(_db);
+            _files = new FileStore(_db);
+            var hub = new ActivityHub();
+            _watcher = new LibraryWatcher(new LibraryScanner(_db, hub), _folders, hub, Debounce, Interval, HeldCheck);
+            _watcher.Rescanned += id => _next.TrySetResult(id);
+        }
+
+        public void Dispose()
+        {
+            _watcher.Dispose();
+            SqliteConnection.ClearAllPools();
+            if (Directory.Exists(_dbDir)) Directory.Delete(_dbDir, recursive: true);
+            _lib.Dispose();
+        }
+
+        private Task<int> NextRescan() => _next.Task;
+
+        [Fact]
+        public async Task NewFile_TriggersRescan_WithinFiveSeconds()
+        {
+            var folder = _folders.Add(_lib.Root);
+            _watcher.Start();
+            var rescan = NextRescan();
+
+            _lib.File(@"Movies\Heat.1995.mkv");
+
+            Assert.Equal(folder.Id, await Within(rescan, Deadline));
+            Assert.Equal(@"Movies\Heat.1995.mkv", _files.ByFolder(folder.Id).Single().RelPath);
+        }
     }
 }
