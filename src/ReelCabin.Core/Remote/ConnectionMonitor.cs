@@ -29,7 +29,8 @@ public sealed class ConnectionMonitor(ApiClient client, TimeProvider? time = nul
 {
     private const string SignedOutEvent = "signed-out";
 
-    private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(1);
+    /// <summary>The first wait before trying again. Each try after it that fails doubles the wait.</summary>
+    internal static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(30);
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;

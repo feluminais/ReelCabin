@@ -5,6 +5,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ReelCabin.Core.Tests" />
     <InternalsVisibleTo Include="ReelCabin.Server.Tests" />
+    <InternalsVisibleTo Include="ReelCabin.Desktop.Tests" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Storage\Schema.sql" LogicalName="Schema.sql" />

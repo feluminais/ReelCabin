@@ -83,6 +83,19 @@ public sealed class RemoteUiTests : IDisposable
         return (shell, panel, monitor);
     }
 
+    /// <summary>
+    /// Counts the failed loads the open page has taken in on the UI thread, where the shell hears of them.
+    /// </summary>
+    private static Func<int> LoadFailures(MainWindowViewModel shell)
+    {
+        var count = 0;
+        ((PageViewModel)shell.CurrentPage).PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PageViewModel.LoadFailed)) count++;
+        };
+        return () => count;
+    }
+
     private SettingsViewModel NewSettings(AppCapabilities? capabilities = null) => new(
         new SettingsStore(SettingsPath), new PlayerDetector(_ => false, () => [], _hub), _hub,
         () => Task.FromResult<string?>(null), _ => { }, capabilities, null);
@@ -433,7 +446,10 @@ public sealed class RemoteUiTests : IDisposable
 
         await account.SignOutCommand.ExecuteAsync(null);
         await world.Sharing.SetOnAsync(true);
-        await Task.Delay(TimeSpan.FromSeconds(2.5), Ct); // longer than the monitor's wait from its first failure
+        await viewer.MonitorWaitsOutAsync(ConnectionMonitor.FirstWait);
+
+        // In a final state the monitor's next try sends nothing and arms no timer, so nothing shows it has run.
+        await Task.Delay(100, Ct);
 
         Assert.Contains("Restart", account.LeaveMessage, StringComparison.Ordinal);
         Assert.Equal(ConnectionState.SignedOut, viewer.Monitor.State);
@@ -690,10 +706,10 @@ public sealed class RemoteUiTests : IDisposable
         Ui.Flush();
         await Ui.WaitUntil(() => shell.IsPageCovered);
         var before = Volatile.Read(ref tries);
+        var failures = LoadFailures(shell);
 
         panel.ActCommand.Execute(null);
-        await Ui.WaitUntil(() => Volatile.Read(ref tries) > before);
-        await Task.Delay(50, Ct);
+        await Ui.WaitUntil(() => Volatile.Read(ref tries) > before && failures() > 0);
         Ui.Flush();
 
         Assert.True(shell.IsPageCovered);
@@ -866,6 +882,7 @@ public sealed class RemoteUiTests : IDisposable
         await Ui.WaitUntil(() => viewer.Monitor.State == ConnectionState.Unreachable);
         await world.AddLongMovieAsync();
         await world.Sharing.SetOnAsync(true);
+        await viewer.MonitorWaitsOutAsync(ConnectionMonitor.FirstWait);
 
         await Ui.WaitUntil(() => grid.Items.Count == 1);
         Assert.Equal("Movie", grid.Items[0].Name);
@@ -1242,11 +1259,11 @@ public sealed class RemoteUiTests : IDisposable
             Interlocked.Increment(ref failed);
             throw failure;
         };
+        var failures = LoadFailures(shell);
 
         _library.RaiseChanged();
         Ui.Flush();
-        await Ui.WaitUntil(() => Volatile.Read(ref failed) > 0);
-        await Task.Delay(50, Ct);
+        await Ui.WaitUntil(() => Volatile.Read(ref failed) > 0 && failures() > 0);
         Ui.Flush();
 
         Assert.Empty(_hub.Recent);
@@ -1282,7 +1299,8 @@ public sealed class RemoteUiTests : IDisposable
         palette.Query = "m";
         palette.Query = "ma";
         palette.Query = "mat";
-        await Task.Delay(50, Ct);
+        // Both searches wait behind the last keystroke's pause, which only this clock can end.
+        await Ui.WaitUntil(() => clock.PendingTimers == 1);
         Ui.Flush();
         Assert.Empty(asked);
         Assert.Empty(search.Queries);
@@ -1443,6 +1461,8 @@ public sealed class RemoteUiTests : IDisposable
 
         heatLocal.Set();
         heatOnline.SetResult(new SearchResults([], [new OnlineResult(Severance, null)], OnlineState.Ok));
+
+        // A stale answer is dropped without a trace, and Settled covers only the newest searches.
         await Task.Delay(100, Ct);
         Ui.Flush();
 
@@ -1862,6 +1882,7 @@ public sealed class RemoteUiTests : IDisposable
 
         // Server restarts: RemoteHost reconnect sync flushes queued rename, migrates outbox path, and syncs progress
         await world.Sharing.SetOnAsync(true);
+        await viewer.MonitorWaitsOutAsync(ConnectionMonitor.FirstWait);
         await Ui.WaitUntil(() => account.AccountName == "Samuel" && !account.HasPendingName);
 
         var saved = viewer.Services.GetRequiredService<SettingsStore>().Load().Connection!;
