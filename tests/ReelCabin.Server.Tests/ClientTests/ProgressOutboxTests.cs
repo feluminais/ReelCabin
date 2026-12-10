@@ -74,10 +74,13 @@ public sealed class ProgressOutboxTests
         /// <summary>Long enough for a send that shouldn't happen to have happened.</summary>
         public static Task SettleAsync() => Task.Delay(200, Ct);
 
+        // The outboxes close first, while the server still answers: each sends what is left as it closes, under a limit
+        // on the test's clock that nothing moves. A test's own answer could hang, so the normal one takes over.
         public async ValueTask DisposeAsync()
         {
-            await _api.DisposeAsync();
+            Override = null;
             foreach (var outbox in _outboxes) await outbox.DisposeAsync();
+            await _api.DisposeAsync();
             Client.Dispose();
             await _fixture.DisposeAsync();
             if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
@@ -273,27 +276,6 @@ public sealed class ProgressOutboxTests
 
         var file = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(world.PathOnDisk)!));
         Assert.Equal(world.PathOnDisk, file);
-    }
-
-    [Fact]
-    public async Task WatchedMark_DuringOutage_ReachesServerLater()
-    {
-        await using var world = await World.StartAsync();
-        await world.StopApiAsync();
-        world.Outbox.Save(FileId, 95, 100);
-        world.Outbox.SetWatched(FileId, true);
-
-        await world.Outbox.FlushAsync(Ct);
-
-        Assert.True(world.Outbox.Waiting(FileId)?.Watched);
-        await world.StartApiAsync();
-
-        await world.Outbox.FlushAsync(Ct);
-
-        var entry = Assert.Single(world.Received).Entry!;
-        Assert.Equal(95, entry.PositionS);
-        Assert.True(entry.Watched);
-        Assert.Null(world.Outbox.Waiting(FileId));
     }
 
     [Fact]
@@ -768,5 +750,31 @@ public sealed class ProgressOutboxTests
         await afterRestart.FlushAsync(Ct);
 
         Assert.Empty(hub.Recent);
+    }
+
+    // On the handler's own connect, so an outbox send that a real refused connect ends stays covered.
+    [Collection(RealTime.Name)]
+    public sealed class RealConnect
+    {
+        [Fact]
+        public async Task WatchedMark_DuringOutage_ReachesServerLater()
+        {
+            await using var world = await World.StartAsync();
+            await world.StopApiAsync();
+            world.Outbox.Save(FileId, 95, 100);
+            world.Outbox.SetWatched(FileId, true);
+
+            await world.Outbox.FlushAsync(Ct);
+
+            Assert.True(world.Outbox.Waiting(FileId)?.Watched);
+            await world.StartApiAsync();
+
+            await world.Outbox.FlushAsync(Ct);
+
+            var entry = Assert.Single(world.Received).Entry!;
+            Assert.Equal(95, entry.PositionS);
+            Assert.True(entry.Watched);
+            Assert.Null(world.Outbox.Waiting(FileId));
+        }
     }
 }

@@ -18,27 +18,17 @@ public sealed class AddressRecoveryTests
     private static ApiClient Client(ServerEndpoint endpoint, IServerLocator locator, ConcurrentQueue<ConnectionEvent> reports, LiveServer server) =>
         new(endpoint, () => server.Phone.Token, reports.Enqueue, locator: locator);
 
+    // For a saved address on a ClosedPort: refused at once instead of after 2 s.
+    private static ApiClient FastClient(
+        ServerEndpoint endpoint, IServerLocator locator, ConcurrentQueue<ConnectionEvent> reports, LiveServer server) =>
+        new(endpoint, () => server.Phone.Token, reports.Enqueue, locator: locator)
+        {
+            Connect = FastRefusal.ConnectAsync,
+        };
+
     private static string At(LiveServer server) => $"127.0.0.1:{server.Port}";
 
     // ---- The client ----
-
-    [Fact]
-    public async Task ADeadSavedAddress_IsFoundByDiscovery_AndRemembered()
-    {
-        await using var server = await LiveServer.StartAsync(Ct);
-        var reached = new List<string>();
-        var finder = new ServerFinder(
-            () => [new IPEndPoint(IPAddress.Loopback, server.Fixture.Server.DiscoveryPort!.Value)], TimeSpan.FromMilliseconds(700));
-        var reports = new ConcurrentQueue<ConnectionEvent>();
-        using var client = Client(Saved(server, Nobody()), new ServerLocator(finder, server.Fingerprint, reached.Add), reports, server);
-
-        await client.GetAsync<PingReply>("ping", Ct);
-
-        Assert.Equal([At(server)], reached);
-        // The found address now goes first, for a caller that can't search too.
-        client.Get<PingReply>("ping");
-        Assert.DoesNotContain(ConnectionEvent.Unreachable, reports);
-    }
 
     [Fact]
     public async Task AnotherServerAtTheOldAddress_IsPassedOver_WithoutCryingIdentity()
@@ -78,7 +68,8 @@ public sealed class AddressRecoveryTests
         await using var stranger = await LiveServer.StartAsync(Ct);
         var locator = new FakeLocator(At(stranger));
         var reports = new ConcurrentQueue<ConnectionEvent>();
-        using var client = Client(Saved(server, Nobody()), locator, reports, server);
+        using var nobody = new ClosedPort();
+        using var client = FastClient(Saved(server, nobody.Address), locator, reports, server);
 
         await Assert.ThrowsAsync<ServerUnreachableException>(() => client.GetAsync<PingReply>("ping", Ct));
 
@@ -106,7 +97,8 @@ public sealed class AddressRecoveryTests
     {
         await using var server = await LiveServer.StartAsync(Ct);
         var locator = new FakeLocator(At(server));
-        using var client = Client(Saved(server, Nobody()), locator, [], server);
+        using var nobody = new ClosedPort();
+        using var client = FastClient(Saved(server, nobody.Address), locator, [], server);
 
         var reply = await client.SendAsync<SessionReply>(
             HttpMethod.Post, "sign-in", new SignInRequest { Name = "Sam", Password = ServerFixture.Password, DeviceName = "Laptop" }, Ct);
@@ -156,8 +148,15 @@ public sealed class AddressRecoveryTests
     {
         await using var server = await LiveServer.StartAsync(Ct);
         ConnectionMonitor monitor = null!;
+        using var nobody = new ClosedPort();
         using var client = new ApiClient(
-            Saved(server, Nobody()), () => server.Phone.Token, happened => monitor.Report(happened), locator: new FakeLocator(At(server)));
+            Saved(server, nobody.Address),
+            () => server.Phone.Token,
+            happened => monitor.Report(happened),
+            locator: new FakeLocator(At(server)))
+        {
+            Connect = FastRefusal.ConnectAsync,
+        };
         monitor = new ConnectionMonitor(client);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
@@ -263,5 +262,29 @@ public sealed class AddressRecoveryTests
         public SettingsStore Settings { get; }
 
         public void Dispose() => Directory.Delete(_dir, recursive: true);
+    }
+
+    // On the handler's own connect, so a saved address that a real refused connect rules out, and the search after it,
+    // stay covered.
+    [Collection(RealTime.Name)]
+    public sealed class RealConnect
+    {
+        [Fact]
+        public async Task ADeadSavedAddress_IsFoundByDiscovery_AndRemembered()
+        {
+            await using var server = await LiveServer.StartAsync(Ct);
+            var reached = new List<string>();
+            var finder = new ServerFinder(
+                () => [new IPEndPoint(IPAddress.Loopback, server.Fixture.Server.DiscoveryPort!.Value)], TimeSpan.FromMilliseconds(700));
+            var reports = new ConcurrentQueue<ConnectionEvent>();
+            using var client = Client(Saved(server, Nobody()), new ServerLocator(finder, server.Fingerprint, reached.Add), reports, server);
+
+            await client.GetAsync<PingReply>("ping", Ct);
+
+            Assert.Equal([At(server)], reached);
+            // The found address now goes first, for a caller that can't search too.
+            client.Get<PingReply>("ping");
+            Assert.DoesNotContain(ConnectionEvent.Unreachable, reports);
+        }
     }
 }
