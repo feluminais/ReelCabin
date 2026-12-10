@@ -64,12 +64,16 @@ function Get-FilterQueries([string]$Text) {
     return @("/*/*/$($parts[-2])/$($parts[-1])", "/*/$($parts[0..($parts.Count - 2)] -join '.')/$($parts[-1])/*")
 }
 
-# Prints the command, runs it and returns its exit code. -Keep also keeps its output in $script:output.
-function Invoke-Step([string]$Command, [string[]]$Arguments, [switch]$Keep) {
+# Prints the command, runs it and returns its exit code. Gradle's output is also kept in $script:output.
+function Invoke-Step([string]$Command, [string[]]$Arguments) {
     Write-Host "$(Get-Date -Format 'HH:mm:ss') > $Command $($Arguments -join ' ')"
     if ($WhatIfPreference) { return 0 }
-    if ($Keep) { & $Command @Arguments 2>&1 | Tee-Object -Variable lines | Out-Host; $script:output = $lines -join "`n" }
-    else { & $Command @Arguments | Out-Host }
+    if ($Command -eq '.\gradlew.bat') {
+        $result = Invoke-Gradle $Arguments
+        $script:output = $result.Output
+        return $result.Code
+    }
+    & $Command @Arguments | Out-Host
     return $LASTEXITCODE
 }
 
@@ -135,7 +139,7 @@ try {
         try {
             $gradle = @('--console=plain') + (Get-GradleCaps -Full:$Full)
             if ($Filter) {
-                $code = Invoke-Step '.\gradlew.bat' ($gradle + ':app:testDebugUnitTest' + '--tests' + "*$Filter") -Keep
+                $code = Invoke-Step '.\gradlew.bat' ($gradle + ':app:testDebugUnitTest' + '--tests' + "*$Filter")
                 # Next to the .NET suites, a filter that matches only there is fine.
                 $noMatch = $code -ne 0 -and $script:output -match 'No tests found for given includes'
                 if ($noMatch -and $dotnetSuites.Count -gt 0 -and $matched) { $code = 0 }

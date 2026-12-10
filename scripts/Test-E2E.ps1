@@ -45,8 +45,9 @@ try {
 
         Push-Location (Join-Path $root 'android')
         try {
-            & .\gradlew.bat @(Get-GradleCaps) :app:testDebugUnitTest --tests 'io.github.feluminais.reelcabin.e2e.*' --rerun --console=plain
-            $failed = $LASTEXITCODE -ne 0
+            $gradle = Invoke-Gradle (@(Get-GradleCaps) + ':app:testDebugUnitTest' + '--tests' +
+                'io.github.feluminais.reelcabin.e2e.*' + '--rerun' + '--console=plain')
+            $failed = $gradle.Code -ne 0
         }
         finally {
             Pop-Location
