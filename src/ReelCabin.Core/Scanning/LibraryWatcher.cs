@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Parsing;
 using ReelCabin.Core.Storage;
@@ -24,6 +23,7 @@ public sealed class LibraryWatcher : IDisposable
 
     private const int BufferSize = 64 * 1024;
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Off = Timeout.InfiniteTimeSpan;
 
     // Extensions of files that are never videos or folders. A path that is already gone can't be checked, so
     // one with any other extension might have been a folder ("Heat.1995.1080p.x264-GRP", "Mr. Robot").
@@ -39,13 +39,15 @@ public sealed class LibraryWatcher : IDisposable
     private readonly TimeSpan _debounce;
     private readonly TimeSpan _interval;
     private readonly TimeSpan _heldCheck;
+    private readonly TimeProvider _time;
     private readonly object _gate = new();
     private readonly Dictionary<int, Watch> _watches = [];
     private bool _started;
     private bool _disposed;
 
+    /// <param name="time">The clock of the debounce, interval and held-file waits. Null is the system clock.</param>
     public LibraryWatcher(LibraryScanner scanner, FolderStore folders, ActivityHub hub, TimeSpan? debounce = null,
-        TimeSpan? interval = null, TimeSpan? heldCheck = null)
+        TimeSpan? interval = null, TimeSpan? heldCheck = null, TimeProvider? time = null)
     {
         _scanner = scanner;
         _folders = folders;
@@ -53,6 +55,7 @@ public sealed class LibraryWatcher : IDisposable
         _debounce = debounce ?? DefaultDebounce;
         _interval = interval ?? DefaultInterval;
         _heldCheck = heldCheck ?? DefaultHeldCheck;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <summary>Raised on a background thread after a folder's rescan finished, with the folder id.</summary>
@@ -156,8 +159,8 @@ public sealed class LibraryWatcher : IDisposable
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size | NotifyFilters.LastWrite,
             };
             var created = watch = new Watch(folder, fsw);
-            created.Timer = new Timer(_ => OnTimer(created), null, Timeout.Infinite, Timeout.Infinite);
-            created.HeldTimer = new Timer(_ => OnHeldCheck(created), null, Timeout.Infinite, Timeout.Infinite);
+            created.Timer = _time.CreateTimer(_ => OnTimer(created), null, Off, Off);
+            created.HeldTimer = _time.CreateTimer(_ => OnHeldCheck(created), null, Off, Off);
 
             // Only changes the scanner cares about: a torrent client writing a partial download, or a file in a
             // hidden folder, would otherwise keep the folder rescanning for as long as the download runs.
@@ -232,7 +235,7 @@ public sealed class LibraryWatcher : IDisposable
     // Sets the timer to the end of the quiet period, or to the end of the interval when that is later. Needs _gate.
     private void Arm(Watch watch)
     {
-        var rest = watch.ScannedAt is { } at ? _interval - Stopwatch.GetElapsedTime(at) : TimeSpan.Zero;
+        var rest = watch.ScannedAt is { } at ? _interval - _time.GetElapsedTime(at) : TimeSpan.Zero;
         watch.Timer!.Change(rest > _debounce ? rest : _debounce, Timeout.InfiniteTimeSpan);
     }
 
@@ -247,8 +250,8 @@ public sealed class LibraryWatcher : IDisposable
         if (watch.Closed || watch.Scanning) return;
         watch.Scanning = true;
         watch.Changed = false;
-        watch.Timer!.Change(Timeout.Infinite, Timeout.Infinite); // this scan covers what the timer was set for
-        watch.HeldTimer!.Change(Timeout.Infinite, Timeout.Infinite);
+        watch.Timer!.Change(Off, Off); // this scan covers what the timer was set for
+        watch.HeldTimer!.Change(Off, Off);
         watch.Running = Task.Run(() => RunScan(watch, forFreedFile));
     }
 
@@ -275,7 +278,7 @@ public sealed class LibraryWatcher : IDisposable
         lock (_gate)
         {
             watch.Scanning = false;
-            watch.ScannedAt = Stopwatch.GetTimestamp();
+            watch.ScannedAt = _time.GetTimestamp();
             if (watch.Closed) return;
 
             // A failed scan is not tried again for a held file: it would fail again at every check.
@@ -394,8 +397,8 @@ public sealed class LibraryWatcher : IDisposable
         public LibraryFolder Folder { get; } = folder;
         public FileSystemWatcher Watcher { get; } = watcher;
         public CancellationTokenSource Cancel { get; } = new();
-        public Timer? Timer { get; set; }
-        public Timer? HeldTimer { get; set; }
+        public ITimer? Timer { get; set; }
+        public ITimer? HeldTimer { get; set; }
         public Task? Running { get; set; }
         public volatile bool Closed;
         public volatile bool Broken;
@@ -404,7 +407,7 @@ public sealed class LibraryWatcher : IDisposable
         /// <summary>Something changed while the running scan was under way.</summary>
         public bool Changed { get; set; }
 
-        /// <summary>When the last rescan ended, as a <see cref="Stopwatch"/> timestamp. Null before the first.</summary>
+        /// <summary>When the last rescan ended, as a timestamp of the watcher's clock. Null before the first.</summary>
         public long? ScannedAt { get; set; }
 
         /// <summary>The skipped files to try again, each with what the last check saw of it.</summary>
