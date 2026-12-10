@@ -33,9 +33,9 @@ internal sealed class LiveServer : IAsyncDisposable
     public static async Task<LiveServer> StartAsync(CancellationToken ct)
     {
         var fixture = new ServerFixture();
-        var port = ServerFixture.FreePort();
-        await fixture.Server.StartAsync(new SharingOptions(port, fixture.NewCertificate()) { LoopbackOnly = true }, ct);
-        var live = new LiveServer(fixture, port) { Sam = fixture.NewPerson("Sam") };
+        var started = await fixture.StartOnFreePortAsync(
+            free => new SharingOptions(free, fixture.NewCertificate()) { LoopbackOnly = true }, ct);
+        var live = new LiveServer(fixture, started.Port) { Sam = fixture.NewPerson("Sam") };
         live.Phone = fixture.Join(live.Sam);
         return live;
     }

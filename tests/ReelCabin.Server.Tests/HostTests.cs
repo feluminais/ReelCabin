@@ -53,8 +53,10 @@ public sealed class HostTests
         var port = await StartAsync(fixture);
         var content = new HangingContent();
         using var request = new HttpRequestMessage(HttpMethod.Post, Url(port, "/api/v1/sign-in")) { Content = content };
+        request.Headers.ExpectContinue = true;
         using var endClient = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        var pending = fixture.TlsClient().SendAsync(request, endClient.Token);
+        using var client = AwaitsContinue();
+        var pending = client.SendAsync(request, endClient.Token);
         await content.Started.WaitAsync(Ct);
 
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -140,9 +142,9 @@ public sealed class HostTests
     public async Task OneAddress_CanHoldOnlyItsShareOfConnections()
     {
         await using var fixture = new ServerFixture();
-        var port = ServerFixture.FreePort();
-        var options = Options(fixture, port) with { ConnectionsPerAddress = 2 };
-        await fixture.Server.StartAsync(options, Ct);
+        var options = await fixture.StartOnFreePortAsync(
+            free => Options(fixture, free) with { ConnectionsPerAddress = 2 }, Ct);
+        var port = options.Port;
 
         // Through TLS, so the server has certainly counted each.
         using var first = new TcpClient();
@@ -207,12 +209,11 @@ public sealed class HostTests
     public async Task Start_Stop_Start_Works()
     {
         await using var fixture = new ServerFixture();
-        var port = ServerFixture.FreePort();
         using var client = RefusedAtOnce();
 
         Assert.False(fixture.Server.IsRunning);
 
-        await fixture.Server.StartAsync(Options(fixture, port), Ct);
+        var port = await StartAsync(fixture);
         Assert.True(fixture.Server.IsRunning);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Url(port, "/api/v1/ping"), Ct)).StatusCode);
 
@@ -324,9 +325,8 @@ public sealed class HostTests
         {
             await using var fixture = new ServerFixture();
             Assert.Null(fixture.Server.DiscoveryPort);
-            var port = ServerFixture.FreePort();
-            var options = Options(fixture, port);
-            await fixture.Server.StartAsync(options, Ct);
+            var options = await fixture.StartOnFreePortAsync(free => Options(fixture, free), Ct);
+            var port = options.Port;
             var discovery = new IPEndPoint(IPAddress.Loopback, fixture.Server.DiscoveryPort!.Value);
 
             var found = await new ServerFinder(() => [discovery], TimeSpan.FromSeconds(1)).FindAsync(null, Ct);
@@ -358,12 +358,22 @@ public sealed class HostTests
     private static SharingOptions Options(ServerFixture fixture, int port) =>
         new(port, fixture.NewCertificate()) { LoopbackOnly = true };
 
-    private static async Task<int> StartAsync(ServerFixture fixture)
+    private static async Task<int> StartAsync(ServerFixture fixture) =>
+        (await fixture.StartOnFreePortAsync(free => Options(fixture, free), Ct)).Port;
+
+    /// <summary>
+    /// As <see cref="ServerFixture.TlsClient"/>, but a request that expects 100 Continue sends its body only once the
+    /// server answers, which Kestrel does when the endpoint first reads the body. A stop waits only for a request
+    /// Kestrel has begun, and on a busy PC a body sent at once can reach a server that has not parsed the request yet.
+    /// The stop then closes the connection and ends without waiting.
+    /// </summary>
+    private static HttpClient AwaitsContinue() => new(new SocketsHttpHandler
     {
-        var port = ServerFixture.FreePort();
-        await fixture.Server.StartAsync(Options(fixture, port), Ct);
-        return port;
-    }
+        Expect100ContinueTimeout = Timeout.InfiniteTimeSpan,
+#pragma warning disable MA0039, CA5359 // The test certificate is self-signed, as the real one is.
+        SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = (_, _, _, _) => true },
+#pragma warning restore MA0039, CA5359
+    });
 
     /// <summary>Sends one byte and then nothing, until the client gives up.</summary>
     private sealed class HangingContent : HttpContent

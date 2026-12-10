@@ -80,8 +80,8 @@ public sealed class ApiClientTests
         public static async Task<Live> StartAsync()
         {
             var fixture = new ServerFixture();
-            var port = ServerFixture.FreePort();
-            await fixture.Server.StartAsync(new SharingOptions(port, fixture.NewCertificate()) { LoopbackOnly = true }, Ct);
+            var port = (await fixture.StartOnFreePortAsync(
+                free => new SharingOptions(free, fixture.NewCertificate()) { LoopbackOnly = true }, Ct)).Port;
             var live = new Live(fixture, port) { Sam = fixture.NewPerson("Sam") };
             live.Phone = fixture.Join(live.Sam);
             return live;
