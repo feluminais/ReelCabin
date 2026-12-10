@@ -434,7 +434,7 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
             }
             catch (JsonException)
             {
-                _log.Failed("TMDB sent a response we could not read.");
+                _log.Failed("TMDB sent an unreadable response.");
                 throw new MetadataUnavailableException(UnavailableReason.ServerError, "TMDB sent an unreadable response.", service: ApiService.Tmdb);
             }
         }

@@ -76,7 +76,7 @@ public class MediaControlsSessionTests
 
         await session.StartAsync(File, null, Ct);
 
-        Assert.Equal(new PlaybackEvent.Failed("Media Player could not open the file"), await _events.WaitFor<PlaybackEvent.Failed>());
+        Assert.Equal(new PlaybackEvent.Failed("Media Player couldn't open the file"), await _events.WaitFor<PlaybackEvent.Failed>());
     }
 
     [Fact]

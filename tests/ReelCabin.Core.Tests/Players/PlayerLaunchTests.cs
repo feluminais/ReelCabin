@@ -38,7 +38,7 @@ public class PlayerLaunchTests
         var started = PlayerLaunch.TryStart(_ => throw new Win32Exception(5, "Access is denied"), new ProcessStartInfo(), "VLC", Exe, out var failure);
 
         Assert.Null(started);
-        Assert.Equal("VLC could not start: Access is denied", failure);
+        Assert.Equal("VLC couldn't start: Access is denied", failure);
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public class PlayerLaunchTests
         var started = PlayerLaunch.TryStart(_ => throw new InvalidOperationException("boom"), new ProcessStartInfo(), "VLC", Exe, out var failure);
 
         Assert.Null(started);
-        Assert.Equal("VLC could not start: boom", failure);
+        Assert.Equal("VLC couldn't start: boom", failure);
     }
 
     [Fact]

@@ -111,7 +111,7 @@ public sealed class VotesBackfillTests : IDisposable
 
         _tmdb.FailingTitles[10] = new MetadataUnavailableException(UnavailableReason.ServerError, "TMDB answered 404.");
         Assert.Equal(1, await _backfill.RunAsync(Ct)); // skips 10 with warning, still fetches 20
-        Assert.Contains(_hub.Recent, e => e.Level == ActivityLevel.Warning && e.Message == "A title's vote count could not be fetched.");
+        Assert.Contains(_hub.Recent, e => e.Level == ActivityLevel.Warning && e.Message == "Couldn't fetch a title's vote count.");
         Assert.Equal(500, _store.GetTitle(CacheScope.Library, 20, TitleKind.Movie)!.Details.TmdbVotes);
     }
 }

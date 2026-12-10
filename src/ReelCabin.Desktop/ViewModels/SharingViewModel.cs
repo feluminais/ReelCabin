@@ -1202,7 +1202,7 @@ public sealed partial class SharingViewModel : PageViewModel
     private InviteStep InviteFor(SharingPanel panel, int userId, string name, bool isOwner, string invite)
     {
         Action? nearby = _s.Controller.Status == SharingStatus.On ? () => panel.Step = NewPairing(userId) : null;
-        var life = "Works once, for 24 hours. Copy it now; it's shown only once.";
+        var life = "Works once, for 24 hours. Copy it now. It's shown only once.";
         if (SwitchedOnButNotRunning) life += " Sharing isn't running, so it won't work until sharing starts.";
         else if (_s.Controller.Status != SharingStatus.On) life += " Turn sharing on before it's used.";
         Func<bool>? isLive = InviteString.TryDecode(invite, out var payload) ? () => _s.Invites.Peek(payload.Code) is not null : null;

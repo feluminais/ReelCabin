@@ -343,7 +343,7 @@ public sealed class IdentificationService : IDisposable
                 }
                 catch (Exception e)
                 {
-                    _hub.Log(ActivityLevel.Error, $"Could not identify {Path.GetFileName(file.RelPath)}.", e.Message);
+                    _hub.Log(ActivityLevel.Error, $"Couldn't identify {Path.GetFileName(file.RelPath)}.", e.Message);
                 }
             }
 

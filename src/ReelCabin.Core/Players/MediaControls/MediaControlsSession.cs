@@ -205,7 +205,7 @@ public sealed class MediaControlsSession : IPlayerSession, IAttachableSession, I
         catch (InvalidOperationException e)
         {
             Trace.TraceError($"{_app.Name} session: opening the file failed: {e.Message}");
-            _pump.Raise(new PlaybackEvent.Failed($"{_app.Name} could not open the file"));
+            _pump.Raise(new PlaybackEvent.Failed($"{_app.Name} couldn't open the file"));
             return;
         }
 

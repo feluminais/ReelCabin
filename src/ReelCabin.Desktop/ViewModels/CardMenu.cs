@@ -38,7 +38,7 @@ public sealed record CollectionName(int Id, string Name)
 /// </summary>
 public sealed class CardMenu
 {
-    public const string RemoveFromRecent = "Remove from recently added";
+    public const string RemoveFromRecent = "Remove from Recently added";
 
     private const string NameUsed = "Name already used";
     private const int MaxCollectionName = CollectionStore.MaxNameLength;

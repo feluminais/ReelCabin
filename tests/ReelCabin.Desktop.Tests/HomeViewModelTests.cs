@@ -546,7 +546,7 @@ public class HomeViewModelTests : IDisposable
                 Assert.Empty(item.GetVisualDescendants().OfType<TextBlock>());
                 Assert.Single(item.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>());
             });
-            Assert.Equal(["All", "Movies", "Series"], items.Select(ToolTip.GetTip).ToArray());
+            Assert.Equal(["All", "Movies", "Shows"], items.Select(ToolTip.GetTip).ToArray());
 
             var selected = items[0];
             var unselected = items[1];
@@ -624,7 +624,7 @@ public class HomeViewModelTests : IDisposable
             button.RaiseEvent(new ContextRequestedEventArgs());
 
             Assert.Equal(removable, view.ContextMenu!.IsOpen);
-            if (removable) Assert.Equal(["Remove from recently added"], view.ContextMenu.Items.OfType<MenuItem>().Select(i => i.Header));
+            if (removable) Assert.Equal(["Remove from Recently added"], view.ContextMenu.Items.OfType<MenuItem>().Select(i => i.Header));
             view.ContextMenu.Close();
         }
     }

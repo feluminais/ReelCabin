@@ -35,7 +35,7 @@ internal static class PlayerLaunch
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
-            failure = $"{name} could not start: {e.Message}";
+            failure = $"{name} couldn't start: {e.Message}";
         }
 
         return null;

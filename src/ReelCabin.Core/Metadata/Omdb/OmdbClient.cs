@@ -282,7 +282,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
             }
             catch (JsonException)
             {
-                _log.Failed("OMDb sent a response we could not read.");
+                _log.Failed("OMDb sent an unreadable response.");
                 throw new MetadataUnavailableException(UnavailableReason.ServerError, "OMDb sent an unreadable response.", service: ApiService.Omdb);
             }
 

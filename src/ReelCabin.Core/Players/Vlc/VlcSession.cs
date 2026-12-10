@@ -235,7 +235,7 @@ public sealed class VlcSession : IPlayerSession, IAttachableSession, IControllab
         }
         catch (SocketException e)
         {
-            _pump.Raise(new PlaybackEvent.Failed($"{Name} could not start: {e.Message}"));
+            _pump.Raise(new PlaybackEvent.Failed($"{Name} couldn't start: {e.Message}"));
             return Task.CompletedTask;
         }
 

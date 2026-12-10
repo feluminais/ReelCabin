@@ -25,7 +25,7 @@ namespace ReelCabin.Core.Players.MpcHc;
 public sealed class MpcHcSession : IControllablePlayer
 {
     private const string Name = "MPC-HC";
-    private const string OpenFailedMessage = "MPC-HC could not open the file";
+    private const string OpenFailedMessage = "MPC-HC couldn't open the file";
 
     private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan PositionReplyTimeout = TimeSpan.FromSeconds(2);
@@ -128,7 +128,7 @@ public sealed class MpcHcSession : IControllablePlayer
         }
         catch (Win32Exception e)
         {
-            Raise(new PlaybackEvent.Failed($"MPC-HC could not start: {e.Message}"));
+            Raise(new PlaybackEvent.Failed($"MPC-HC couldn't start: {e.Message}"));
             return Task.CompletedTask;
         }
 

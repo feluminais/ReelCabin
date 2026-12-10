@@ -420,7 +420,7 @@ public class MpcHcSessionTests
         _transport.Receive(MpcApi.CMD_STATE, "0");
 
         var failed = Assert.IsType<PlaybackEvent.Failed>(Assert.Single(_events.All));
-        Assert.Equal("MPC-HC could not open the file", failed.Message);
+        Assert.Equal("MPC-HC couldn't open the file", failed.Message);
     }
 
     [Fact]

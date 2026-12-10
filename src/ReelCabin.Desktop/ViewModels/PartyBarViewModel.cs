@@ -71,8 +71,8 @@ public sealed partial class PartyRow(string id, Func<string, Task> join) : Obser
 }
 
 /// <summary>
-/// The Watch Together window and its shortcut in the library. The session raises Changed on timer, request and
-/// network threads; the view model takes what the session says on the UI thread.
+/// The Watch together window and its shortcut in the library. The session raises Changed on timer, request and
+/// network threads. The view model takes what the session says on the UI thread.
 /// </summary>
 public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
 {

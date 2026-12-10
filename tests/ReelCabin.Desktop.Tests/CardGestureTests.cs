@@ -1391,7 +1391,7 @@ public class CardGestureTests
         var window = Show(view);
         Poster(view, "Film 2").Focus();
 
-        await home.RecentlyAdded.Single(c => c.Name == "Film 2").MenuEntries().Choose("Remove from recently added");
+        await home.RecentlyAdded.Single(c => c.Name == "Film 2").MenuEntries().Choose("Remove from Recently added");
         Settle(window);
 
         Assert.Equal(["Film 3", "Film 1"], home.RecentlyAdded.Select(c => c.Name));

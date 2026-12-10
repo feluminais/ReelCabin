@@ -81,7 +81,7 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     public const int RowLimit = 20;
 
     public static IReadOnlyList<HomeShelfType> ShelfTypes { get; } =
-        [new("All", null), new("Movies", TitleKind.Movie), new("Series", TitleKind.Show)];
+        [new("All", null), new("Movies", TitleKind.Movie), new("Shows", TitleKind.Show)];
 
     private readonly ILibrary _library;
     private readonly PosterLoader _posters;
@@ -162,14 +162,14 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     public string ContinueEmptyText => ContinueType.Kind switch
     {
         TitleKind.Movie => "No movies in progress",
-        TitleKind.Show => "No series in progress",
+        TitleKind.Show => "No shows in progress",
         _ => "Nothing in progress",
     };
 
     public string RecentEmptyText => RecentType.Kind switch
     {
         TitleKind.Movie => "No movies added yet",
-        TitleKind.Show => "No series added yet",
+        TitleKind.Show => "No shows added yet",
         _ => "Nothing added yet",
     };
 
