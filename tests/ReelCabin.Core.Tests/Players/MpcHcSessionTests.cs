@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Players.MpcHc;
+using ReelCabin.Core.Tests.Support;
 
 namespace ReelCabin.Core.Tests.Players;
 
@@ -11,14 +12,24 @@ public class MpcHcSessionTests
     private const nint PlayerHwnd = 4660;
     private static readonly PlayerInfo Player = new("mpc-hc", "MPC-HC", Exe, TracksProgress: true);
 
+    // MpcHcSession checks where the player is this long after a seek that may lose against its own resume.
+    private static readonly TimeSpan ResumeCheckDelay = TimeSpan.FromMilliseconds(500);
+
     private readonly FakeTransport _transport = new();
     private readonly FakePlayerProcess _process = new();
     private readonly PlaybackLog _events = new();
+
+    // For the tests that wait on the position polls or the check after a seek. The others run on the system clock.
+    private readonly SteppedClock _clock = new();
     private ProcessStartInfo? _startInfo;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private MpcHcSession Create(TimeSpan? pollInterval = null, TimeSpan? closeTimeout = null, Func<ProcessStartInfo, IPlayerProcess>? start = null)
+    private MpcHcSession Create(
+        TimeSpan? pollInterval = null,
+        TimeSpan? closeTimeout = null,
+        Func<ProcessStartInfo, IPlayerProcess>? start = null,
+        TimeProvider? time = null)
     {
         var session = new MpcHcSession(
             Player,
@@ -29,22 +40,24 @@ public class MpcHcSessionTests
                 return _process;
             }),
             pollInterval,
-            closeTimeout);
+            closeTimeout,
+            time);
         session.Event += _events.Add;
         return session;
     }
 
-    private async Task<MpcHcSession> StartConnectedAsync(TimeSpan? startAt = null, TimeSpan? pollInterval = null)
+    private async Task<MpcHcSession> StartConnectedAsync(
+        TimeSpan? startAt = null, TimeSpan? pollInterval = null, TimeProvider? time = null)
     {
-        var session = Create(pollInterval);
+        var session = Create(pollInterval, time: time);
         await session.StartAsync(@"C:\Videos\test.mp4", startAt, Ct);
         _transport.Receive(MpcApi.CMD_CONNECT, "4660");
         return session;
     }
 
-    private async Task<MpcHcSession> LoadedAsync()
+    private async Task<MpcHcSession> LoadedAsync(TimeProvider? time = null)
     {
-        var session = await StartConnectedAsync();
+        var session = await StartConnectedAsync(time: time);
         _transport.Receive(MpcApi.CMD_STATE, "2");
         _transport.Receive(MpcApi.CMD_NOWPLAYING, @"test|||C:\Videos\test.mp4|1500.000");
         return session;
@@ -123,10 +136,11 @@ public class MpcHcSessionTests
     public async Task Session_ResumeOverriddenByPlayer_SeeksAgain()
     {
         _transport.Reply = (cmd, _) => cmd == MpcApi.CMD_GETCURRENTPOSITION ? (MpcApi.CMD_CURRENTPOSITION, "31.200") : null;
-        await using var session = await StartConnectedAsync(startAt: TimeSpan.FromSeconds(600));
+        await using var session = await StartConnectedAsync(startAt: TimeSpan.FromSeconds(600), time: _clock);
 
         _transport.Receive(MpcApi.CMD_STATE, "2");
         _transport.Receive(MpcApi.CMD_NOWPLAYING, @"test|||C:\Videos\test.mp4|1500.000");
+        _clock.Advance(ResumeCheckDelay);
 
         await Wait.UntilAsync(() => _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION).Count == 2, Waiting.Timeout);
         Assert.Equal(["600", "600"], _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION));
@@ -136,13 +150,15 @@ public class MpcHcSessionTests
     public async Task Session_ResumeKept_SeeksOnce()
     {
         _transport.Reply = (cmd, _) => cmd == MpcApi.CMD_GETCURRENTPOSITION ? (MpcApi.CMD_CURRENTPOSITION, "600.480") : null;
-        await using var session = await StartConnectedAsync(startAt: TimeSpan.FromSeconds(600));
+        await using var session = await StartConnectedAsync(startAt: TimeSpan.FromSeconds(600), time: _clock);
 
         _transport.Receive(MpcApi.CMD_STATE, "2");
         _transport.Receive(MpcApi.CMD_NOWPLAYING, @"test|||C:\Videos\test.mp4|1500.000");
+        _clock.Advance(ResumeCheckDelay);
 
         await Wait.UntilAsync(
             () => _transport.SentTo(PlayerHwnd, MpcApi.CMD_GETCURRENTPOSITION).Count == 1, Waiting.Timeout);
+        // A check that finds the player in place sends nothing, and nothing marks that it has decided.
         await Task.Delay(100, Ct);
         Assert.Single(_transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION));
     }
@@ -204,6 +220,7 @@ public class MpcHcSessionTests
 
         _transport.Receive(MpcApi.CMD_DISCONNECT, "");
         _process.Exit(exitCode: 1);
+        // An event after Closed would come from the exit watcher, which nothing can wait on.
         await Task.Delay(50, Ct);
 
         Assert.Equal([new PlaybackEvent.Closed()], _events.All);
@@ -395,6 +412,8 @@ public class MpcHcSessionTests
             if (e is not PlaybackEvent.Position) return;
             // The process exits while this thread is still delivering, so the exit's Closed is queued behind us.
             _process.Exit();
+            // Nothing marks that the exit's Closed is queued. A watcher slower than this only makes the test pass
+            // without the queue, never fail.
             Thread.Sleep(200);
             throw new InvalidOperationException("handler bug");
         };
@@ -441,19 +460,20 @@ public class MpcHcSessionTests
     public async Task Session_PollsPositionOnlyWhilePlaying()
     {
         _transport.Reply = (cmd, _) => cmd == MpcApi.CMD_GETCURRENTPOSITION ? (MpcApi.CMD_CURRENTPOSITION, "12.500") : null;
-        await using var session = await StartConnectedAsync(pollInterval: TimeSpan.FromMilliseconds(30));
+        var interval = TimeSpan.FromMilliseconds(30);
+        await using var session = await StartConnectedAsync(pollInterval: interval, time: _clock);
 
-        await Task.Delay(150, Ct);
+        _clock.Advance(5 * interval);
         Assert.Empty(_transport.SentTo(PlayerHwnd, MpcApi.CMD_GETCURRENTPOSITION));
 
         _transport.Receive(MpcApi.CMD_PLAYMODE, "0");
+        _clock.Advance(2 * interval);
         await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Position>().Count >= 2, Waiting.Timeout);
         Assert.All(_events.OfType<PlaybackEvent.Position>(), p => Assert.Equal(TimeSpan.FromSeconds(12.5), p.At));
 
         _transport.Receive(MpcApi.CMD_PLAYMODE, "1");
-        await Task.Delay(60, Ct);
         var polls = _transport.SentTo(PlayerHwnd, MpcApi.CMD_GETCURRENTPOSITION).Count;
-        await Task.Delay(150, Ct);
+        _clock.Advance(5 * interval);
         Assert.Equal(polls, _transport.SentTo(PlayerHwnd, MpcApi.CMD_GETCURRENTPOSITION).Count);
     }
 
@@ -617,9 +637,10 @@ public class MpcHcSessionTests
     public async Task SeekRightAfterLoad_IsRepeatedWhenDropped()
     {
         _transport.Reply = (cmd, _) => cmd == MpcApi.CMD_GETCURRENTPOSITION ? (MpcApi.CMD_CURRENTPOSITION, "0.000") : null;
-        await using var session = await LoadedAsync();
+        await using var session = await LoadedAsync(_clock);
 
         await session.SeekAsync(TimeSpan.FromSeconds(600), Ct);
+        _clock.Advance(ResumeCheckDelay);
 
         await Wait.UntilAsync(() => _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION).Count == 2, Waiting.Timeout);
         Assert.Equal(["600", "600"], _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION));
@@ -629,13 +650,15 @@ public class MpcHcSessionTests
     public async Task SeekRightAfterLoad_ALaterSeekIsNotUndone()
     {
         _transport.Reply = (cmd, _) => cmd == MpcApi.CMD_GETCURRENTPOSITION ? (MpcApi.CMD_CURRENTPOSITION, "300.000") : null;
-        await using var session = await LoadedAsync();
+        await using var session = await LoadedAsync(_clock);
 
         await session.SeekAsync(TimeSpan.FromSeconds(600), Ct);
         await session.SeekAsync(TimeSpan.FromSeconds(300), Ct);
+        _clock.Advance(ResumeCheckDelay);
 
         await Wait.UntilAsync(
             () => _transport.SentTo(PlayerHwnd, MpcApi.CMD_GETCURRENTPOSITION).Count == 2, Waiting.Timeout);
+        // A check that finds the player in place sends nothing, and nothing marks that it has decided.
         await Task.Delay(100, Ct);
         Assert.Equal(["600", "300"], _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION));
     }
@@ -690,6 +713,7 @@ public class MpcHcSessionTests
         await session.StartAsync(@"C:\Videos\test.mp4", null, Ct);
 
         await session.DisposeAsync();
+        // A read after DisposeAsync would come from the exit watcher, which nothing can wait on.
         await Task.Delay(50, Ct);
 
         Assert.Equal(0, Volatile.Read(ref exitCodeReads));

@@ -184,7 +184,6 @@ public sealed class PartySessionTests : IAsyncLifetime
         Player.Raise(new PlaybackEvent.Closed());
 
         await UntilAsync(() => _session.State is null);
-        await UntilLeftAsync();
         Assert.Contains("leave", _parties.Calls);
         Assert.Equal([HostSeat], _parties.Room!.Seats.Select(s => s.Id));
     }
@@ -245,7 +244,6 @@ public sealed class PartySessionTests : IAsyncLifetime
         Player.Raise(new PlaybackEvent.Closed());
 
         await UntilAsync(() => _session.State is null);
-        await UntilLeftAsync();
         Assert.Contains("leave", _parties.Calls);
         Assert.Equal(130, _progress.Get(Owner, file)!.PositionS, 3);
     }
@@ -259,7 +257,6 @@ public sealed class PartySessionTests : IAsyncLifetime
         Player.Raise(new PlaybackEvent.FileChanged(_library.PathOf("Other (2021).mkv")));
 
         await UntilAsync(() => _session.State is null);
-        await UntilLeftAsync();
         Assert.Contains("leave", _parties.Calls);
         Assert.False(Player.Disposed);
     }
@@ -407,6 +404,8 @@ public sealed class PartySessionTests : IAsyncLifetime
 
     private double PositionS() => Player.Snapshot()!.Value.Position.TotalSeconds;
 
+    // Then waits for the work that raised the change to end: it can still be telling the room, and a tick on the test's
+    // thread meanwhile would be skipped.
     private async Task UntilAsync(Func<bool> condition)
     {
         using var changed = new SemaphoreSlim(0);
@@ -421,10 +420,9 @@ public sealed class PartySessionTests : IAsyncLifetime
         {
             _session.Changed -= OnChanged;
         }
-    }
 
-    // The session ends and tells its listeners before it tells the room, so the call can come a moment later.
-    private Task UntilLeftAsync() => Wait.UntilAsync(() => _parties.Calls.Contains("leave"), Within);
+        await _session.WhenIdleAsync();
+    }
 
     private int AddFile(string relPath)
     {

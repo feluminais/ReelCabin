@@ -372,6 +372,7 @@ public class MpcHcWebSessionTests
         await session.DisposeAsync();
         await session.DisposeAsync();
         var requests = RequestCount;
+        // DisposeAsync does not wait for the poll loop, so only a pause can show that asking stops.
         await Task.Delay(100, Ct);
 
         Assert.InRange(RequestCount, requests, requests + 1);

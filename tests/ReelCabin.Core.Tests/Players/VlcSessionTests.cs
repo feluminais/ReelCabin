@@ -325,6 +325,7 @@ public class VlcSessionTests
         _process.Exit();
 
         await _events.WaitFor<PlaybackEvent.Closed>();
+        // Nothing waits for the poll loop to end, so only a pause can show that no request follows.
         await Task.Delay(100, Ct);
         var requests = RequestCount;
         await Task.Delay(100, Ct);
@@ -577,6 +578,7 @@ public class VlcSessionTests
         Assert.False(_process.Killed);
         Assert.True(_process.Disposed);
         var requests = RequestCount;
+        // DisposeAsync does not wait for the poll loop, so only a pause can show that no request follows.
         await Task.Delay(100, Ct);
         Assert.Equal(requests, RequestCount);
         Assert.Empty(_events.All);

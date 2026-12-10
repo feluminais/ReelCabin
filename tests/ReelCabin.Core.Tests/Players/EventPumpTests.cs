@@ -21,6 +21,9 @@ public class EventPumpTests
         then?.Invoke(e);
     });
 
+    private static Task OnOwnThread(Action action) =>
+        Task.Factory.StartNew(action, Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
     [Fact]
     public void Raise_DeliversEventsInOrder()
     {
@@ -111,24 +114,32 @@ public class EventPumpTests
     public async Task Handler_BlockingUntilStop_DoesNotDeadlock()
     {
         using var handlerEntered = new ManualResetEventSlim();
-        using var stopCalled = new ManualResetEventSlim();
-        var handlerSawStop = false;
+        using var release = new ManualResetEventSlim();
         var pump = Create(e =>
         {
             if (e is not PlaybackEvent.Playing) return;
             handlerEntered.Set();
             // Like a synchronous Dispatcher.Invoke onto a UI thread that is busy in DisposeAsync.
-            handlerSawStop = stopCalled.Wait(TimeSpan.FromSeconds(2));
+            release.Wait(Ct);
         });
 
-        var raise = Task.Run(() => pump.Raise(new PlaybackEvent.Playing()), Ct);
-        Assert.True(handlerEntered.Wait(Waiting.Timeout, Ct));
-        var stop = Task.Run(pump.Stop, Ct);
-        await stop.WaitAsync(Waiting.Timeout, Ct);
-        stopCalled.Set();
+        // Own threads: the handler holds one thread on purpose, and a thread pool short of threads must not delay Stop.
+        var raise = OnOwnThread(() => pump.Raise(new PlaybackEvent.Playing()));
+        Task stop;
+        try
+        {
+            Assert.True(handlerEntered.Wait(Waiting.Timeout, Ct));
+            stop = OnOwnThread(pump.Stop);
+            await Task.WhenAny(stop, Task.Delay(Waiting.Timeout, Ct));
+            Assert.True(stop.IsCompleted && !raise.IsCompleted, "Stop blocked while a handler was running");
+        }
+        finally
+        {
+            release.Set();
+        }
 
         await raise.WaitAsync(Waiting.Timeout, Ct);
-        Assert.True(handlerSawStop, "Stop blocked while a handler was running");
+        await stop;
     }
 
     [Fact]
