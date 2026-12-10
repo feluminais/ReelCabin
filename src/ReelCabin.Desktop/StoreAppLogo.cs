@@ -7,11 +7,11 @@ namespace ReelCabin.Desktop;
 
 /// <summary>
 /// The logo a Microsoft Store app ships for lists and the taskbar (<c>Square44x44Logo</c> in its manifest), read from
-/// the app's own files. The shell's picture of such an app has a coloured plate behind the logo; the file has none.
+/// the app's own files. The shell's picture of such an app has a coloured plate behind the logo. The file has none.
 /// </summary>
 internal static partial class StoreAppLogo
 {
-    /// <summary>The file to draw at <paramref name="pixels"/> for the app with this user model id; null when none is found.</summary>
+    /// <summary>The file to draw at <paramref name="pixels"/> for the app with this user model id. Null when none is found.</summary>
     public static string? PathFor(string appId, int pixels, bool lightTheme)
     {
         var bang = appId.IndexOf('!', StringComparison.Ordinal);

@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 /**
  * The player's Rotate button: turns the app between portrait and landscape and leaves the phone's own rotation setting
  * as it is. With auto-rotate off, the app stays turned until Rotate is pressed again or the player closes. With
- * auto-rotate on, the turn holds until the phone is held the same way; from then on the phone's turns lead again, so
+ * auto-rotate on, the turn holds until the phone is held the same way. From then on the phone's turns lead again, so
  * turning it back undoes the turn. Returns what the button does.
  */
 @Composable

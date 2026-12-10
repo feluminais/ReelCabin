@@ -14,7 +14,7 @@ public interface IPlayerProcess : IDisposable
 
     bool HasExited { get; }
 
-    /// <summary>The exit code; read only after <see cref="Exited"/> has completed.</summary>
+    /// <summary>The exit code. Read only after <see cref="Exited"/> has completed.</summary>
     int ExitCode { get; }
 
     /// <summary>Asks the player to close (WM_CLOSE to its main window).</summary>

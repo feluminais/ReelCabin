@@ -38,7 +38,7 @@
             <ScrollViewer x:Name="Scroller" Classes="page" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <ItemsRepeater x:Name="Cards" ItemsSource="{Binding Items}">
                     <ItemsRepeater.Layout>
-                        <!-- The cell size follows the poster size resources; GridView binds them. -->
+                        <!-- The cell size follows the poster size resources. GridView binds them. -->
                         <UniformGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>

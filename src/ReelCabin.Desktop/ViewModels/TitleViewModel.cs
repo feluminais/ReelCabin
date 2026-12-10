@@ -14,7 +14,7 @@ namespace ReelCabin.Desktop.ViewModels;
 /// The title page. For a library title: poster, description, rating, year, the Play or Resume button naming the player,
 /// seasons and episodes with their watched state, and the display-only edits (rename, hide, mark watched, fix match)
 /// plus the explicit "Delete from disk". For an online title (<see cref="Online"/>): the same header with a
-/// "Not in library" tag and nothing to play or edit. Every library read and write runs on the thread pool; the
+/// "Not in library" tag and nothing to play or edit. Every library read and write runs on the thread pool. The
 /// shell refreshes the page whenever the library changes.
 /// </summary>
 public sealed partial class TitleViewModel : PageViewModel, IServerPage
@@ -38,14 +38,14 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     private int? _playFileId;
     private TitleKind _kind;
     private IReadOnlyList<(int FileId, bool Watched)> _files = [];
-    private bool _showMarked; // the show's own watched mark; its episodes say what each of them is
+    private bool _showMarked; // the show's own watched mark. Its episodes say what each of them is
     private bool _movieWatched; // the movie's mark, which outlives the copy it was watched on
     private bool _anyProgress; // something of the title is watched or started, so "Reset progress" changes something
     private string? _posterPath;
     private (RatingVisibility Visibility, RatingSource Lead)? _onlineRatings;
     private bool _headerLoaded;
     private Dictionary<(TargetKind, int), EditableItem> _items = [];
-    private int? _chosenSeason; // the season number the viewer picked; null until they pick one
+    private int? _chosenSeason; // the season number the viewer picked. Null until they pick one
     private SeasonItem? _selected;
     private EpisodeItem? _nextItem;
     private bool _graphCanLoad;
@@ -101,7 +101,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     [ObservableProperty]
     public partial double ListHeight { get; private set; }
 
-    /// <summary>The season whose episodes are listed; the viewer picks it in the graph or with the arrows on its header.</summary>
+    /// <summary>The season whose episodes are listed. The viewer picks it in the graph or with the arrows on its header.</summary>
     [ObservableProperty]
     public partial SeasonItem? ListedSeason { get; private set; }
 
@@ -126,12 +126,12 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     /// </summary>
     public bool ConfirmOnOpen { get; init; }
 
-    /// <summary>When the title's data last came from the source; null if it never did.</summary>
+    /// <summary>When the title's data last came from the source. Null if it never did.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UpdatedText), nameof(UpdatedTooltip))]
     public partial DateTimeOffset? UpdatedAt { get; private set; }
 
-    /// <summary>The page has a TMDB title to say something about; a title known only by its file name has not.</summary>
+    /// <summary>The page has a TMDB title to say something about. A title known only by its file name has not.</summary>
     public bool ShowUpdated => _refreshTmdbId is not null;
 
     /// <summary>The Refresh button shows: the title has a TMDB id and this PC may refresh (a viewer's may not).</summary>
@@ -143,7 +143,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     public string? UpdatedTooltip => UpdatedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
-    /// <summary>Why the last Refresh changed nothing, in a few words; null when it worked or was not pressed.</summary>
+    /// <summary>Why the last Refresh changed nothing, in a few words. Null when it worked or was not pressed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRefreshNote))]
     public partial string? RefreshNote { get; private set; }
@@ -319,7 +319,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     [ObservableProperty]
     public partial string? YearText { get; private set; }
 
-    /// <summary>A movie's length under the year, "1 h 35 min"; null for a show or while unknown.</summary>
+    /// <summary>A movie's length under the year, "1 h 35 min". Null for a show or while unknown.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasLengthText))]
     public partial string? LengthText { get; private set; }
@@ -346,7 +346,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     [NotifyPropertyChangedFor(nameof(HasOfflineMessage), nameof(ShowDetails))]
     public partial string? OfflineMessage { get; private set; }
 
-    /// <summary>Under <see cref="OfflineMessage"/>: what ends it, "Try again at 14:32."; null when there is nothing to do.</summary>
+    /// <summary>Under <see cref="OfflineMessage"/>: what ends it, "Try again at 14:32.". Null when there is nothing to do.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasOfflineAdvice))]
     public partial string? OfflineAdvice { get; private set; }
@@ -390,14 +390,14 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     [NotifyPropertyChangedFor(nameof(ShowFiles))]
     public partial IReadOnlyList<EpisodeItem> Files { get; private set; } = [];
 
-    /// <summary>A movie's only file is the movie itself; list files for shows and for several versions.</summary>
+    /// <summary>A movie's only file is the movie itself. List files for shows and for several versions.</summary>
     public bool ShowFiles => Files.Count > 1 || (Files.Count == 1 && _kind == TitleKind.Show);
 
     public bool HasSeasons => Seasons.Count > 0;
 
     public string HideText => Header.HideText;
 
-    /// <summary>A show's button sets or clears the show's own mark; a movie's marks its files, and its mark with them.</summary>
+    /// <summary>A show's button sets or clears the show's own mark. A movie's marks its files, and its mark with them.</summary>
     public string WatchedText => IsWatched ? "Mark unwatched" : "Mark watched";
 
     public bool IsWatched => _kind == TitleKind.Show ? _showMarked : _movieWatched;
@@ -436,7 +436,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     public bool HasNotice => Notice is not null;
 
-    /// <summary>The Fix match search; null while it is closed.</summary>
+    /// <summary>The Fix match search. Null while it is closed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPicker))]
     public partial FixMatchPickerViewModel? Picker { get; private set; }
@@ -465,7 +465,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     private Task RefreshOnlineAsync()
     {
-        // The library changing says nothing new about a TMDB title; whether it is on the watchlist may have.
+        // The library changing says nothing new about a TMDB title. Whether it is on the watchlist may have.
         if (_onlineRatings == (_s.VisibleRatings, _s.LeadRating()))
         {
             if (Graph is { } graph) FollowRatings(graph);
@@ -615,7 +615,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             ?? seasons.FirstOrDefault();
     }
 
-    // A show gets the episode graph above its list; it is told the library again after every change, so a watched
+    // A show gets the episode graph above its list. It is told the library again after every change, so a watched
     // episode changes colour at once.
     private void UpdateGraph(TitleDetailsView d)
     {
@@ -766,7 +766,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         ShowGraph(details);
     }
 
-    // A show not in the library gets the episode graph under its header; the seasons load in the background.
+    // A show not in the library gets the episode graph under its header. The seasons load in the background.
     private void ShowGraph(TitleDetails details)
     {
         Graph = null;
@@ -802,7 +802,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             _s.Hub.Log(ActivityLevel.Warning, "Couldn't save the episode graph's rating source.", "Close any program that has settings.json open.");
     }
 
-    /// <summary>The episode graph of a show: ratings for one that is not in the library, progress for one that is; null for a movie.</summary>
+    /// <summary>The episode graph of a show: ratings for one that is not in the library, progress for one that is. Null for a movie.</summary>
     [ObservableProperty]
     public partial EpisodeGraphViewModel? Graph { get; private set; }
 
@@ -867,7 +867,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         : endYear is { } end && end != y ? string.Create(CultureInfo.InvariantCulture, $"{y}–{end}")
         : y.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>"1 h 35 min", or "45 min" under an hour; null for a show.</summary>
+    /// <summary>"1 h 35 min", or "45 min" under an hour. Null for a show.</summary>
     private static string? LengthOf(TitleKind kind, int? runtimeMin) =>
         kind != TitleKind.Movie || runtimeMin is not ({ } m and > 0) ? null
         : m < 60 ? string.Create(CultureInfo.InvariantCulture, $"{m} min")
@@ -899,7 +899,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         if (path == _posterPath) PosterLocalPath = local;
     }
 
-    // The item the last refresh made for this season, episode or file, brought up to date; a new one when there was none.
+    // The item the last refresh made for this season, episode or file, brought up to date. A new one when there was none.
     private static T Reuse<T>(
         Dictionary<(TargetKind, int), EditableItem> known, Dictionary<(TargetKind, int), EditableItem> next,
         (TargetKind, int) key, Action<T> refresh, Func<T> create)
@@ -951,7 +951,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     internal Task ResetProgressAsync(int fileId) => EditAsync("reset the progress", () => _s.Library.ResetProgress(fileId));
 
-    // The library raises Changed after an edit and the shell refreshes the page; refreshing here as well keeps the page
+    // The library raises Changed after an edit and the shell refreshes the page. Refreshing here as well keeps the page
     // right without the shell, at the price of one more read.
     private async Task EditAsync(string what, Action edit)
     {
@@ -1066,7 +1066,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         ? _s.ShowMediaInfoAsync(id, label, fileId)
         : Task.CompletedTask;
 
-    /// <param name="playerId">The player for this one start; null for the one Play names.</param>
+    /// <param name="playerId">The player for this one start. Null for the one Play names.</param>
     internal Task PlayFileAsync(int fileId, string? playerId = null, bool fromStart = false)
     {
         if (playerId is null && _playerKnown && _playerName is null)
@@ -1101,7 +1101,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     [RelayCommand(CanExecute = nameof(CanWatchTogether))]
     private Task WatchTogetherAsync() => _playFileId is { } file ? StartRoomAsync(file) : Task.CompletedTask;
 
-    /// <summary>Opens a room on the file with this device as host; why it couldn't goes to the activity log.</summary>
+    /// <summary>Opens a room on the file with this device as host. Why it couldn't goes to the activity log.</summary>
     internal Task StartRoomAsync(int fileId) => _s.Party?.StartRoomAsync(fileId) ?? Task.CompletedTask;
 
     private void RaisePlaybackActionsChanged()
@@ -1160,7 +1160,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         await ShowFixedMatchAsync(choice);
     }
 
-    // The pick is taken back and the files are identified again; the page goes where they end up.
+    // The pick is taken back and the files are identified again. The page goes where they end up.
     private async Task MatchAutomaticallyAsync()
     {
         Picker = null;
@@ -1189,8 +1189,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         else _nav.Back();
     }
 
-    // The file moved to the title TMDB's pick stands for. This page is still there when other files stay on it;
-    // otherwise show the new title, or step back when it can't be found.
+    // The file moved to the title TMDB's pick stands for. This page is still there when other files stay on it.
+    // Otherwise show the new title, or step back when it can't be found.
     private async Task ShowFixedMatchAsync(SearchCandidate choice)
     {
         int? target = null;

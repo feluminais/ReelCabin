@@ -25,7 +25,7 @@ public static class ReleaseNameParser
         @"|AMZN|ATVP|NF|DSNP|HMAX|HULU|PCOK" +                           // streaming service
         ")" + TokenEnd;
 
-    // A square-bracket group is always noise; a parenthesis group only when it holds a noise token.
+    // A square-bracket group is always noise. A parenthesis group only when it holds a noise token.
     private static readonly Regex Noise = new(
         @"\[[^\]]*\]|\((?=[^)]*" + NoiseTokens + @")[^)]*\)|" + NoiseTokens,
         RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -220,7 +220,7 @@ public static class ReleaseNameParser
             CutAtNoise(text[(m.Index + m.Length)..]).Trim(Separators.ToCharArray()).Length == 0);
 
         // Release tags the noise list does not know (UHD, REMASTERED, DDP5.1, Atmos) can follow the year.
-        // In a title the last bare year still ends it; after an episode marker the strict rule stays,
+        // In a title the last bare year still ends it. After an episode marker the strict rule stays,
         // so a number inside an episode title is not read as a year.
         var match = strict ?? (allowAtStart ? null : candidates.FirstOrDefault());
         return match is null ? null : new YearMatch(match.Index, match.Length, int.Parse(match.Groups["y"].Value));

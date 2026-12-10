@@ -239,7 +239,7 @@ internal sealed class CurrentLibraryBase(LibraryDatabase db)
 /// 5,000 titles. It is dropped on every change the library reports, and after <see cref="MaxAge"/> for a write that
 /// reported nothing.
 /// </summary>
-/// <param name="read">How the base is read; tests pass their own to land a change in the middle of a read.</param>
+/// <param name="read">How the base is read. Tests pass their own to land a change in the middle of a read.</param>
 internal sealed class SharedLibraryBase(LibraryDatabase db, TimeProvider time, Func<LibraryDatabase, LibraryBase>? read = null)
 {
     internal static readonly TimeSpan MaxAge = TimeSpan.FromSeconds(5);
@@ -307,7 +307,7 @@ internal sealed class SharedLibraryBase(LibraryDatabase db, TimeProvider time, F
             fresh.Generation = Interlocked.Increment(ref _generation);
             lock (_gate)
             {
-                // A change that landed during the read outdates it; the next request reads again.
+                // A change that landed during the read outdates it. The next request reads again.
                 if (version == _version)
                 {
                     _kept = fresh;

@@ -34,7 +34,7 @@ public sealed class FakeRatingLookup : IRatingLookup
         return this;
     }
 
-    /// <summary>IMDb's episodes of a season as OMDb lists them; a season with none registered has no list (no OMDb key).</summary>
+    /// <summary>IMDb's episodes of a season as OMDb lists them. A season with none registered has no list (no OMDb key).</summary>
     public FakeRatingLookup OnEpisodeList(string showImdbId, int season, params ImdbListedEpisode[] episodes)
     {
         _lists[(showImdbId, season)] = episodes;

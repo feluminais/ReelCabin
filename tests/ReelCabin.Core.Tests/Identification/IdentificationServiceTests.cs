@@ -158,7 +158,7 @@ public sealed class IdentificationServiceTests : IDisposable
         Assert.Equal("Lost", LinkedTitleName(episode.Id));
         Assert.Equal("auto", LinkSource(episode.Id));
 
-        // The whole season is stored; the file points at episode 2 only.
+        // The whole season is stored. The file points at episode 2 only.
         Assert.Equal(2, Scalar<int>("SELECT COUNT(*) FROM episodes WHERE title_id = @id", new { id = show.Id }));
         Assert.Equal("Walkabout", Scalar<string>(
             "SELECT e.name FROM file_episodes fe JOIN episodes e ON e.id = fe.episode_id WHERE fe.file_id = @id",
@@ -224,7 +224,7 @@ public sealed class IdentificationServiceTests : IDisposable
         Assert.Equal("auto", LinkSource(first.Id));
         Assert.Equal(0.0, Scalar<double>("SELECT confidence FROM file_titles WHERE file_id = @id", new { id = first.Id }));
 
-        // Both episodes share one provisional show; the film keeps its year.
+        // Both episodes share one provisional show. The film keeps its year.
         Assert.Equal(
             Scalar<int>("SELECT title_id FROM file_titles WHERE file_id = @id", new { id = first.Id }),
             Scalar<int>("SELECT title_id FROM file_titles WHERE file_id = @id", new { id = second.Id }));
@@ -235,7 +235,7 @@ public sealed class IdentificationServiceTests : IDisposable
         Assert.Equal(3, _hub.Current.PendingIdentification);
     }
 
-    /// <summary>A clock whose timers never fire by themselves; a test fires them.</summary>
+    /// <summary>A clock whose timers never fire by themselves. A test fires them.</summary>
     private sealed class HeldClock : TimeProvider
     {
         public List<(TimeSpan Due, TimerCallback Callback)> Timers { get; } = [];
@@ -276,7 +276,7 @@ public sealed class IdentificationServiceTests : IDisposable
 
         await service.RunPendingAsync(Ct);
 
-        // The connection is fine, so nothing says offline; the file waits and the log says why.
+        // The connection is fine, so nothing says offline. The file waits and the log says why.
         Assert.True(_connectivity.IsOnline);
         Assert.Equal("offline", Row("Heat (1995).mkv").Status); // the status a file waits in
         var line = Assert.Single(_hub.Recent);
@@ -620,7 +620,7 @@ public sealed class IdentificationServiceTests : IDisposable
         Assert.Equal("5x2 Kif Gets Knocked Up a Notch", EpisodeOf(@"Futurama\Season 04\S04E01 Kif Gets Knocked Up a Notch.mkv"));
         Assert.Equal("5x3 Obsoletely Fabulous", EpisodeOf(@"Futurama\Season 04\S04E13 Obsoletely Fabulous.mkv"));
         Assert.Equal("4x2 A Tale of Two Santas", EpisodeOf(@"Futurama\Season 04\S04E02 A Tale of Two Santas.mkv"));
-        // Each season once in the run; season 4 came from the stored episodes.
+        // Each season once in the run. Season 4 came from the stored episodes.
         Assert.Equal([(615, 0), (615, 1), (615, 5)], _tmdb.SeasonFetches.Order());
     }
 
@@ -1272,7 +1272,7 @@ public sealed class IdentificationServiceTests : IDisposable
         Assert.Equal("2 new copies took the place of missing files", entry.Message);
     }
 
-    /// <summary>Scans and runs offline, so every file lands on one placeholder title; returns its id.</summary>
+    /// <summary>Scans and runs offline, so every file lands on one placeholder title. Returns its id.</summary>
     private async Task<int> OfflineFirst()
     {
         _tmdb.Unavailable = UnavailableReason.Offline;

@@ -4,7 +4,7 @@
              x:Class="ReelCabin.Desktop.Views.SearchPalette"
              x:DataType="vm:SearchPaletteViewModel">
     <UserControl.Styles>
-        <!-- A flat choice; the selected one is shaded, and so is the one under the mouse. -->
+        <!-- A flat choice. The selected one is shaded, and so is the one under the mouse. -->
         <Style Selector="Button.choice">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />

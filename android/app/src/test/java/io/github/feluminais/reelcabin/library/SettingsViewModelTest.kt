@@ -39,7 +39,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope; both are still marked experimental.
+// setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope. Both are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
     @get:Rule
@@ -177,7 +177,7 @@ class SettingsViewModelTest {
         assertEquals("Bearer ${TestLibrary.TOKEN}", told.getHeader("Authorization"))
     }
 
-    // The screen asks "Delete downloads and sign out?" first; the answer Yes is onSignOut.
+    // The screen asks "Delete downloads and sign out?" first. The answer Yes is onSignOut.
     @Test
     fun SignOutHere_DeletesAfterConfirming() = runTest(main) {
         val test = joined()

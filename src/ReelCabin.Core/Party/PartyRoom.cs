@@ -39,7 +39,7 @@ public enum CommandOutcome
 /// A member left behind holds no one, and a member whose hold ended by catching up who stalls again is left behind
 /// without a hold, until they have reported playing within <see cref="PartyRules.DriftLimit"/> of the room, without
 /// buffering, for <see cref="PartyRules.SteadyAfter"/> while it plays. Time the room doesn't play neither counts nor
-/// starts that over; buffering or drifting further does. So each member holds the room at most once per
+/// starts that over. Buffering or drifting further does. So each member holds the room at most once per
 /// <see cref="PartyRules.SteadyAfter"/> of steady play.
 /// </para>
 /// </remarks>
@@ -450,7 +450,7 @@ public sealed class PartyRoom
         _atMs = nowMs;
     }
 
-    // Pins the expected position to nowMs and stops there; Play starts again from it.
+    // Pins the expected position to nowMs and stops there. Play starts again from it.
     private void Freeze(long nowMs)
     {
         Accrue(nowMs);

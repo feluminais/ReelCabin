@@ -17,7 +17,7 @@ public sealed partial class GuideViewModel : ObservableObject
     private readonly GuideKeys _keys;
     private IReadOnlyDictionary<string, Action> _targets = new Dictionary<string, Action>();
 
-    // Both last as long as the app runs; the lasting choice is in the settings, which may not take it.
+    // Both last as long as the app runs. The lasting choice is in the settings, which may not take it.
     private bool _closed;
     private bool _muted;
 
@@ -49,7 +49,7 @@ public sealed partial class GuideViewModel : ObservableObject
 
     public SettingsViewModel Keys { get; }
 
-    /// <summary>The look for players that showing the Players page started; a finished task until then.</summary>
+    /// <summary>The look for players that showing the Players page started. A finished task until then.</summary>
     public Task PlayersLookup { get; private set; } = Task.CompletedTask;
 
     /// <summary>The sidebar, in order.</summary>
@@ -81,7 +81,7 @@ public sealed partial class GuideViewModel : ObservableObject
             _ => WithIcons(Linked(GuideTopics.Articles.Single(a => a.Page == page))),
         };
         Select(page);
-        // The players' own icons come from the players found on this PC; nothing has looked for them before Settings opens.
+        // The players' own icons come from the players found on this PC. Nothing has looked for them before Settings opens.
         if (page == GuidePage.Players && Keys.Players.Count == 0 && !_playersAsked)
         {
             _playersAsked = true;

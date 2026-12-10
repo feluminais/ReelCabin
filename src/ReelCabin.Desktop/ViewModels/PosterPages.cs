@@ -51,7 +51,7 @@ public sealed partial class ListViewModel : PageViewModel, IServerPage, ICardPag
 
     public ListKind Kind => _kind;
 
-    /// <summary>Poster tiles or rows; the choice is kept for this list's next visit.</summary>
+    /// <summary>Poster tiles or rows. The choice is kept for this list's next visit.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowRows))]
     public partial ListLook Look { get; set; }
@@ -74,7 +74,7 @@ public sealed partial class ListViewModel : PageViewModel, IServerPage, ICardPag
 
     public string EmptyText => _kind == ListKind.ContinueWatching ? "Nothing in progress" : BusyTitle ?? "Nothing added yet";
 
-    /// <summary>"Titles appear as they're found." under <see cref="EmptyText"/> while the library is filling; empty otherwise.</summary>
+    /// <summary>"Titles appear as they're found." under <see cref="EmptyText"/> while the library is filling. Empty otherwise.</summary>
     public string EmptyHint => BusyTitle is null ? "" : LibraryBusy.Line;
 
     public bool HasEmptyHint => EmptyHint.Length > 0;
@@ -128,7 +128,7 @@ public sealed partial class ListViewModel : PageViewModel, IServerPage, ICardPag
         _feed = null;
     }
 
-    // A scan only ever adds to the newest-first list; nothing it finds is in progress yet.
+    // A scan only ever adds to the newest-first list. Nothing it finds is in progress yet.
     private void FollowScans()
     {
         if (_kind != ListKind.RecentlyAdded || _feed is not null) return;
@@ -188,7 +188,7 @@ public sealed record SortOption(TitleSort Sort, string Label);
 
 /// <summary>
 /// The Movies or Shows page: a poster grid of every title of its kind, with a sort, a text filter and the Filters panel,
-/// whose "Show hidden" box makes the page load hidden titles too. The library sorts and hides; the text filter runs in
+/// whose "Show hidden" box makes the page load hidden titles too. The library sorts and hides. The text filter runs in
 /// memory on the loaded titles, so typing never queries the database. In the custom sort, dragging a title moves it,
 /// and the library stores the order.
 /// </summary>
@@ -265,7 +265,7 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
     }
 
     /// <summary>
-    /// Moves the cards, in the order they have, to before the card now at <paramref name="index"/> of the page; the
+    /// Moves the cards, in the order they have, to before the card now at <paramref name="index"/> of the page. The
     /// page's count is its end. A filter hides some titles: the cards land right before that card among all of them,
     /// or right after the last one shown. The page shows the new order at once and the library stores it.
     /// </summary>
@@ -285,20 +285,10 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         _all = rest;
         ApplyFilter();
         var titleIds = rest.Select(c => c.TitleId).ToList();
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                owner.ReorderTitles(titleIds);
-            }
-            catch (Exception e)
-            {
-                _hub.Log(ActivityLevel.Error, $"Couldn't store the new order: {e.Message}");
-            }
-        });
+        _ = BackgroundWrite.RunAsync(_hub, "store the new order", () => owner.ReorderTitles(titleIds));
     }
 
-    /// <summary>Over the cards while one is dragged in a sort that can't be rearranged; null in the custom sort.</summary>
+    /// <summary>Over the cards while one is dragged in a sort that can't be rearranged. Null in the custom sort.</summary>
     public string? SortHint =>
         CanReorder || !SortOptions.Any(o => o.Sort == TitleSort.Custom) ? null : "Choose Custom sorting to rearrange titles";
 
@@ -307,7 +297,7 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         [new DropTarget(null, "New collection"), .. DropTarget.For(_menu?.Collections ?? [], carried)];
 
     /// <summary>
-    /// Adds the dropped cards' titles to the collection, or takes them out of one that holds them all; a new one asks
+    /// Adds the dropped cards' titles to the collection, or takes them out of one that holds them all. A new one asks
     /// for its name first.
     /// </summary>
     public Task DropOnAsync(DropTarget target, IReadOnlyList<PosterItemViewModel> items)
@@ -336,7 +326,7 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         set => Filter.Text = value;
     }
 
-    /// <summary>Also list the titles the user hid; they are drawn faded. The Filters panel holds the switch.</summary>
+    /// <summary>Also list the titles the user hid. They are drawn faded. The Filters panel holds the switch.</summary>
     public bool ShowHidden
     {
         get => Filter.ShowHidden;
@@ -345,7 +335,7 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
 
     /// <summary>
     /// The title cards that match the filter. A refresh that adds or removes a few changes the list item by item, so
-    /// the focused one stays; another sort or a typed filter replaces it in one change.
+    /// the focused one stays. Another sort or a typed filter replaces it in one change.
     /// </summary>
     public BulkObservableCollection<PosterItemViewModel> Items { get; } = new();
 
@@ -368,7 +358,7 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
 
     public bool HasEmptyHint => EmptyHint.Length > 0;
 
-    /// <summary>"Scanning folders…" or "Identifying 3 files…" while the library is filling; null otherwise.</summary>
+    /// <summary>"Scanning folders…" or "Identifying 3 files…" while the library is filling. Null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EmptyTitle), nameof(EmptyHint), nameof(HasEmptyHint))]
     private partial string? BusyTitle { get; set; }

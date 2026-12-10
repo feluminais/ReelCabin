@@ -54,7 +54,7 @@ if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 foreach ($needed in 'ReelCabin.Desktop.exe', 'hostfxr.dll', 'coreclr.dll', 'Microsoft.AspNetCore.dll', 'Microsoft.AspNetCore.Server.Kestrel.Core.dll') {
     if (-not (Test-Path -LiteralPath (Join-Path $folder $needed))) { throw "The published folder has no $needed." }
 }
-# A package can bring its own symbols (libHarfBuzzSharp.pdb); the app ships none.
+# A package can bring its own symbols (libHarfBuzzSharp.pdb). The app ships none.
 Get-ChildItem -LiteralPath $folder -Recurse -Force -Filter *.pdb | Remove-Item -Force
 $unwanted = Get-ChildItem -LiteralPath $folder -Recurse -Force | ForEach-Object {
     $relative = $_.FullName.Substring($folder.Length).TrimStart([char]92)

@@ -8,7 +8,7 @@ namespace ReelCabin.Core.Storage;
 /// Brings stored parses up to <see cref="PathParser.Version"/>. A rescan re-parses only files whose folder
 /// changed, so when the parser starts reading names differently every file is parsed again here, once. Each
 /// file identification decided on its own is queued again (status pending), since the old parse may have
-/// sent it to review or to the wrong title; a file the user matched, a file a user's rule matched, and a
+/// sent it to review or to the wrong title. A file the user matched, a file a user's rule matched, and a
 /// file marked as not a movie or show keep their status.
 /// </summary>
 internal static class ParseUpgrade
@@ -32,7 +32,7 @@ internal static class ParseUpgrade
             "SELECT id, folder_id AS FolderId, rel_path AS RelPath, missing, parsed_json AS ParsedJson FROM files",
             transaction: transaction).ToList();
 
-        // The scanner passes the other video files of the same folder; the rows that are still on disk are those.
+        // The scanner passes the other video files of the same folder. The rows that are still on disk are those.
         static string Dir(string relPath) => Path.GetDirectoryName(relPath) ?? "";
         var siblings = rows.Where(r => r.Missing == 0)
             .GroupBy(r => (r.FolderId, Dir(r.RelPath).ToUpperInvariant()))

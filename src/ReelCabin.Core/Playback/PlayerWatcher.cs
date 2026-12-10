@@ -21,10 +21,10 @@ namespace ReelCabin.Core.Playback;
 /// </summary>
 public sealed class PlayerWatcher : IAsyncDisposable
 {
-    // One entry while looks fail; it leaves when a look works again.
+    // One entry while looks fail. It leaves when a look works again.
     private const string FailedKey = "player-watcher";
 
-    /// <summary>The pipe name ReelCabin looks for; the viewer puts it in <c>mpv.conf</c>.</summary>
+    /// <summary>The pipe name ReelCabin looks for. The viewer puts it in <c>mpv.conf</c>.</summary>
     public const string MpvPipeName = "reelcabin-mpv";
 
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(3);
@@ -43,7 +43,7 @@ public sealed class PlayerWatcher : IAsyncDisposable
     private int _disposed;
 
     /// <param name="settings">Read on every look, so a change takes effect at once.</param>
-    /// <param name="attach">Hands a session to the playback service; false when it did not attach.</param>
+    /// <param name="attach">Hands a session to the playback service. False when it did not attach.</param>
     /// <param name="currentPlayer">The name of the player the playback service follows now, or null when none.</param>
     /// <param name="probes">The players to look for, in order (default <see cref="DefaultProbes"/>).</param>
     /// <param name="findByTitle">

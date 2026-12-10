@@ -69,7 +69,7 @@ internal static class Library
     internal static LocalLibrary ViewerLibrary(HttpContext context, SharedLibrary shared) =>
         shared.Owner.ForViewer(DeviceAuth.Viewer(context).Viewer);
 
-    /// <summary>Answers 400 for a <c>limit</c> that isn't a positive number; <paramref name="fallback"/> stands for none.</summary>
+    /// <summary>Answers 400 for a <c>limit</c> that isn't a positive number. <paramref name="fallback"/> stands for none.</summary>
     private static IResult Shelf(HttpContext context, Func<int, TitleKind?, IResult> answer)
     {
         if (string.IsNullOrEmpty(context.Request.Query["kind"]))

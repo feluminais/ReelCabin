@@ -61,7 +61,7 @@ public sealed class PlaybackSourceTests : IDisposable
         session.Raise(new PlaybackEvent.Position(TimeSpan.FromSeconds(0.5)));
         session.Raise(new PlaybackEvent.Position(TimeSpan.FromSeconds(20)));
 
-        // The target's saved position holds saving back until the player is past the start; its duration came with it too.
+        // The target's saved position holds saving back until the player is past the start. Its duration came with it too.
         Assert.Equal([(8, 20d, 6000d)], _sink.Saves);
     }
 

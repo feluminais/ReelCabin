@@ -18,8 +18,8 @@ public enum EpisodeState { Unknown, NoFile, Missing, Unwatched, Started, Watched
 
 /// <summary>One episode on the graph: its place, its rating (null while nobody rated it), where the viewer is with it, and what the hover card shows.</summary>
 /// <param name="Rating">The rating shown first, which colours the cell.</param>
-/// <param name="Progress">0 to 1, how far through the file the viewer is; only for <see cref="EpisodeState.Started"/>.</param>
-/// <param name="Ratings">Every rating of the episode with its source, the one shown first leading; null for none.</param>
+/// <param name="Progress">0 to 1, how far through the file the viewer is. Only for <see cref="EpisodeState.Started"/>.</param>
+/// <param name="Ratings">Every rating of the episode with its source, the one shown first leading. Null for none.</param>
 /// <param name="IsEdited">The rating in the cell was entered by hand.</param>
 /// <param name="IsFallback">The cell shows the other source's rating, as the first source has none (the Auto view).</param>
 /// <param name="ImdbFromFile">The IMDb rating came from the IMDb pack, not from OMDb.</param>
@@ -87,7 +87,7 @@ public sealed record LibraryEpisode(
 /// </summary>
 /// <remarks>
 /// Everything here runs on the UI thread. One load runs at a time: <c>_run</c> is its cancellation source, and null
-/// when none runs. <see cref="Stop"/> ends a load by clearing <c>_run</c> and cancelling it; the stopped load checks its
+/// when none runs. <see cref="Stop"/> ends a load by clearing <c>_run</c> and cancelling it. The stopped load checks its
 /// token after every await and leaves without touching the state, so a load started right after sees none of it.
 /// </remarks>
 [SuppressMessage("Design", "CA1001", Justification = "LoadAsync disposes the cancellation source it creates.")]
@@ -99,7 +99,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
     private readonly IReadOnlyList<int> _numbers;
     private readonly ISearchService _search;
     private readonly Dictionary<int, SeasonDetails> _loaded = [];
-    private readonly HashSet<int> _pending; // seasons to ask for; one that failed, or came without some ratings, stays
+    private readonly HashSet<int> _pending; // seasons to ask for. One that failed, or came without some ratings, stays
     private readonly HashSet<int> _failed = []; // of those, the seasons the last attempt got nothing for
     private readonly HashSet<int> _omdbAsked = []; // the loaded seasons that were asked for with OMDb's own scores
     private readonly RatingVisibility _visible; // the switches in Settings: what cards and the Auto view show
@@ -110,10 +110,10 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
     private CancellationTokenSource? _run;
     private string? _lastError; // what the last load's failed request said, for Activity
 
-    /// <param name="seasonNumbers">The show's seasons; season 0 (the specials) is not part of the graph.</param>
-    /// <param name="loadStill">Turns a still's TMDB path into a local file (the poster loader); null when there is none.</param>
+    /// <param name="seasonNumbers">The show's seasons. Season 0 (the specials) is not part of the graph.</param>
+    /// <param name="loadStill">Turns a still's TMDB path into a local file (the poster loader). Null when there is none.</param>
     /// <param name="library">The show is in the library: the graph starts on the viewer's progress and takes ratings as a second view.</param>
-    /// <param name="ratings">Which ratings are shown; null shows all.</param>
+    /// <param name="ratings">Which ratings are shown. Null shows all.</param>
     public EpisodeGraphViewModel(
         int tmdbId, IEnumerable<int> seasonNumbers, ISearchService search, Func<string, CancellationToken, Task<string?>> loadStill,
         bool library = false, RatingVisibility? ratings = null, ActivityHub? hub = null, string? showName = null)
@@ -151,7 +151,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
 
     private int _dataRevision = -1;
 
-    /// <summary>Which sources this PC can show; one it can't is offered, and opens Settings.</summary>
+    /// <summary>Which sources this PC can show. One it can't is offered, and opens Settings.</summary>
     internal GridSources Sources
     {
         get => _sources;
@@ -170,7 +170,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
     /// <summary>Keeps a picked source for the next page.</summary>
     internal Action<GridRatings>? SaveSource { get; init; }
 
-    /// <summary>The source the viewer picked; <see cref="ShownSource"/> is what applies.</summary>
+    /// <summary>The source the viewer picked. <see cref="ShownSource"/> is what applies.</summary>
     [ObservableProperty]
     public partial GridRatings Source { get; set; }
 
@@ -191,7 +191,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
     /// </summary>
     public IReadOnlyList<GridSourceOption> SourceOptions => _sourceOptions;
 
-    /// <summary>What the dot on a cell means in the Auto view ("From IMDb"); null while no cell has one.</summary>
+    /// <summary>What the dot on a cell means in the Auto view ("From IMDb"). Null while no cell has one.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFallbackLegend))]
     public partial string? FallbackLegend { get; private set; }
@@ -306,11 +306,11 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
     [RelayCommand]
     private void ShowRatings() => Mode = GraphMode.Ratings;
 
-    /// <summary>The season whose episodes the page lists under the graph (library shows); drawn as chosen in the graph.</summary>
+    /// <summary>The season whose episodes the page lists under the graph (library shows). Drawn as chosen in the graph.</summary>
     [ObservableProperty]
     public partial int? SelectedSeason { get; set; }
 
-    /// <summary>The card for the episode under the pointer; its <see cref="EpisodeCardViewModel.Episode"/> is null when none is.</summary>
+    /// <summary>The card for the episode under the pointer. Its <see cref="EpisodeCardViewModel.Episode"/> is null when none is.</summary>
     public EpisodeCardViewModel Card { get; }
 
     [ObservableProperty]
@@ -321,7 +321,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
 
     public bool ShowStatus => HasStatus && (!IsLibrary || _visible.ShowsAnySource);
 
-    /// <summary>The last load ended with seasons still to ask for; false while one runs and after <see cref="Stop"/>.</summary>
+    /// <summary>The last load ended with seasons still to ask for. False while one runs and after <see cref="Stop"/>.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowRetry))]
     public partial bool CanRetry { get; private set; }
@@ -387,7 +387,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
 
     /// <summary>
     /// Reads the ratings entered by hand, then loads the seasons that are not here yet. Returns when they all arrived
-    /// or failed, or <see cref="Stop"/> ran; at once while another load runs.
+    /// or failed, or <see cref="Stop"/> ran. At once while another load runs.
     /// </summary>
     [RelayCommand]
     public async Task LoadAsync()
@@ -514,7 +514,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
         Status = null;
     }
 
-    /// <summary>Asks for every season again; what is on screen stays until its season arrives.</summary>
+    /// <summary>Asks for every season again. What is on screen stays until its season arrives.</summary>
     public Task ReloadAsync()
     {
         Stop();
@@ -543,7 +543,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
         _ => null,
     };
 
-    // The cell shows the picked source's rating; Ratings keeps every rating, as Auto orders them, for the hover card.
+    // The cell shows the picked source's rating. Ratings keeps every rating, as Auto orders them, for the hover card.
     // In the IMDb view the IMDb rating is OMDb's own where the pack's leads and OMDb gave one.
     private GraphEpisode WithRatings(GraphEpisode episode, EpisodeDetails? details)
     {
@@ -567,7 +567,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
         return episode with { Ratings = ratings, RatingNote = note, Airs = airs, ImdbFromFile = fromFile };
     }
 
-    // The rating of the source; an IMDb score edited by hand counts for both IMDb views.
+    // The rating of the source. An IMDb score edited by hand counts for both IMDb views.
     private static RatingPick? Shown(GridRatings source, IReadOnlyList<RatingPick> ratings, bool fromFile)
     {
         foreach (var r in ratings)
@@ -745,7 +745,7 @@ public sealed partial class GridSourceOption(GridRatings value) : ObservableObje
     [ObservableProperty]
     public partial bool IsSelected { get; internal set; }
 
-    /// <summary>For Auto: the source its cells lead with ("IMDb pack"); null for the other options.</summary>
+    /// <summary>For Auto: the source its cells lead with ("IMDb pack"). Null for the other options.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Label))]
     public partial string? Leads { get; internal set; }

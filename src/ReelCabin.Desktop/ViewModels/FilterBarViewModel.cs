@@ -6,7 +6,7 @@ using ReelCabin.Core.Metadata;
 
 namespace ReelCabin.Desktop.ViewModels;
 
-/// <summary>One entry of a filter list; the "Any" entry has no value.</summary>
+/// <summary>One entry of a filter list. The "Any" entry has no value.</summary>
 public sealed record FilterChoice(string Label, object? Value);
 
 /// <summary>One button of the watch-state switch; "Any" has no value.</summary>
@@ -155,7 +155,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
     [ObservableProperty]
     public partial string? Text { get; set; } = "";
 
-    // A list can push null while its entries are replaced; null filters nothing, and Offer puts the pick back.
+    // A list can push null while its entries are replaced. Null filters nothing, and Offer puts the pick back.
     [ObservableProperty]
     public partial FilterChoice? SelectedType { get; set; }
 
@@ -187,7 +187,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowHidden { get; set; }
 
-    /// <summary>The watch state picked; null is Any.</summary>
+    /// <summary>The watch state picked. Null is Any.</summary>
     [ObservableProperty]
     public partial WatchState? Seen { get; set; }
 
@@ -205,7 +205,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
         DownloadedOnly,
         Seen);
 
-    /// <summary>How many filters of the panel are on; the text box is not one.</summary>
+    /// <summary>How many filters of the panel are on. The text box is not one.</summary>
     public int ActiveCount
     {
         get
@@ -263,7 +263,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
     [RelayCommand]
     private void PickSeen(SeenOption option) => Seen = option.Value;
 
-    /// <summary>Turns every filter of the panel off; the text stays.</summary>
+    /// <summary>Turns every filter of the panel off. The text stays.</summary>
     [RelayCommand]
     private void Clear()
     {

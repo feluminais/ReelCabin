@@ -15,7 +15,7 @@ using Microsoft.Data.Sqlite;
 namespace ReelCabin.Desktop;
 
 /// <summary>
-/// Runs the app's background work. <see cref="Start"/> returns at once; everything slow happens on the thread pool,
+/// Runs the app's background work. <see cref="Start"/> returns at once. Everything slow happens on the thread pool,
 /// so the window shows before the database is open or any scan has finished. Startup order: database, connectivity,
 /// identification (which picks up files left pending last time), sharing if it was on, a scan of each enabled folder
 /// followed by an identification run, the watcher and the lookout for players started outside the app, then one metadata refresh.
@@ -48,7 +48,7 @@ public sealed class AppHost(
     // "Rescan library" scans every enabled folder again, and a scan that works clears the failure.
     private const string RescanHint = "Press Rescan library in the status bar to scan it again.";
 
-    // One entry while the check for folders that came back fails; it leaves when a check works.
+    // One entry while the check for folders that came back fails. It leaves when a check works.
     private const string RecheckKey = "folder-recheck";
 
     private readonly CancellationTokenSource _stopping = new();
@@ -65,7 +65,7 @@ public sealed class AppHost(
     private MetadataProblem? _lastPause;
     private ITimer? _recheckTimer;
 
-    /// <summary>The background startup; completes when the first scans, identification and refresh are done.</summary>
+    /// <summary>The background startup. Completes when the first scans, identification and refresh are done.</summary>
     public Task Startup => _startup;
 
     /// <summary>Completes once sharing has resumed, failed to, or never will because startup ended early. Never throws.</summary>
@@ -74,7 +74,7 @@ public sealed class AppHost(
     /// <summary>Call once, from the UI thread, after the window was created.</summary>
     public void Start()
     {
-        // The hub starts out "key missing" and "offline"; show what is known now instead of waiting for TMDB.
+        // The hub starts out "key missing" and "offline". Show what is known now instead of waiting for TMDB.
         var saved = settings.Load();
         SyncKeyState(saved);
         SyncRatingsKey(saved);
@@ -111,11 +111,11 @@ public sealed class AppHost(
         if (imdb is not null) imdb.RatingsChanged -= library.NotifyChanged;
         if (imdbData is not null) imdbData.RatingsChanged -= library.NotifyChanged;
         await _stopping.CancelAsync().ConfigureAwait(false);
-        if (_recheckTimer is { } timer) await timer.DisposeAsync().ConfigureAwait(false);
 
         await players.DisposeAsync().ConfigureAwait(false);
         await playback.DisposeAsync().ConfigureAwait(false);
         await _startup.ConfigureAwait(false); // never throws: RunStartupAsync catches everything
+        if (_recheckTimer is { } timer) await timer.DisposeAsync().ConfigureAwait(false); // after startup, which creates it
         await sharing.StopForExitAsync().ConfigureAwait(false); // after startup, which may be resuming it
         watcher.Dispose();
         identification.Dispose();
@@ -150,7 +150,7 @@ public sealed class AppHost(
 
             // A run started by identification.Start() is not tied to ct, so stop waiting for it on close.
             await identification.WhenIdleAsync().WaitAsync(ct).ConfigureAwait(false);
-            // An ongoing show is checked when it is opened; the ratings shown follow the keys and the choice, from what
+            // An ongoing show is checked when it is opened. The ratings shown follow the keys and the choice, from what
             // is already stored.
             imdbData?.Reconcile(); // IMDb's file may have been deleted or copied in while the app was closed
             refresher.SyncRatings(settings.Load().LeadRating);
@@ -226,7 +226,7 @@ public sealed class AppHost(
 
     /// <summary>
     /// What to do about a library that won't open. Going back to a copy is done by hand, so the hint names the files
-    /// and their folder; the WAL and its index go out with the database, or SQLite would replay them into the copy.
+    /// and their folder. The WAL and its index go out with the database, or SQLite would replay them into the copy.
     /// </summary>
     public static string OpenHint(LibraryProblem problem, string databasePath)
     {
@@ -255,7 +255,7 @@ public sealed class AppHost(
 
     /// <summary>
     /// Scans one folder now and records the result. For a folder the user just added, enabled or re-pointed. A failed
-    /// scan is logged and shown on the status bar, not thrown; identification is a separate step
+    /// scan is logged and shown on the status bar, not thrown. Identification is a separate step
     /// (<see cref="IdentifyPendingAsync"/>), so a caller never waits on the library's whole identification queue.
     /// Throws <see cref="OperationCanceledException"/> when <paramref name="ct"/> or the app closing cancels it.
     /// </summary>
@@ -400,7 +400,7 @@ public sealed class AppHost(
     }
 
     // A watcher rescan only reports the folder id, so there is no result for RecordScan. The watcher raises this
-    // only after a scan that worked; a failed rescan is logged by the watcher itself.
+    // only after a scan that worked. A failed rescan is logged by the watcher itself.
     private void OnRescanned(int folderId)
     {
         SetScanFailed(folderId, null);
@@ -408,7 +408,7 @@ public sealed class AppHost(
         _ = IdentifyAsync(_stopping.Token);
     }
 
-    // Off the timer's thread; the timer is re-armed once a check is done, so checks never overlap.
+    // Off the timer's thread. The timer is re-armed once a check is done, so checks never overlap.
     private void OnRecheckDue() => _ = Task.Run(async () =>
     {
         try
@@ -515,7 +515,7 @@ public sealed class AppHost(
     private void OnProgressChanged() => library.NotifyProgressChanged();
 
     // Identification also runs by itself when the connection returns, the key changes or the request limit frees up.
-    // When its queue empties, the library has new matches to show; when what it waits for changes, the titles
+    // When its queue empties, the library has new matches to show. When what it waits for changes, the titles
     // without a match say so.
     private void OnStatusChanged(StatusSnapshot status)
     {
@@ -575,7 +575,7 @@ public sealed class AppHost(
         }
     }
 
-    // A new key is assumed to work until TMDB says otherwise; TmdbClient reports Rejected on its first 401. Titles can
+    // A new key is assumed to work until TMDB says otherwise. TmdbClient reports Rejected on its first 401. Titles can
     // come from OMDb instead, so a missing TMDB key is only a problem when there is no OMDb key either.
     // True when the TMDB key is new.
     private bool SyncKeyState(AppSettings current)

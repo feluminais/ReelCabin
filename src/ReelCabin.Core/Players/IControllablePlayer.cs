@@ -14,7 +14,7 @@ public readonly record struct PlayerSnapshot(bool Playing, TimeSpan Position);
 public interface IControllablePlayer : IPlayerSession
 {
     /// <summary>
-    /// Launches the player, like <see cref="IPlayerSession.StartAsync"/>; with <paramref name="paused"/> the file
+    /// Launches the player, like <see cref="IPlayerSession.StartAsync"/>. With <paramref name="paused"/> the file
     /// opens without starting to play.
     /// </summary>
     Task StartAsync(string filePath, TimeSpan? startAt, bool paused, CancellationToken ct);
@@ -26,7 +26,7 @@ public interface IControllablePlayer : IPlayerSession
     Task SeekAsync(TimeSpan at, CancellationToken ct);
 
     /// <summary>
-    /// Whether the player is playing and its position; null before <see cref="PlaybackEvent.Loaded"/>, after
+    /// Whether the player is playing and its position. Null before <see cref="PlaybackEvent.Loaded"/>, after
     /// <see cref="PlaybackEvent.Closed"/> or <see cref="PlaybackEvent.Failed"/>, and when the player cannot tell right now.
     /// </summary>
     Task<PlayerSnapshot?> SnapshotAsync(CancellationToken ct);

@@ -49,8 +49,8 @@ import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 
 /**
  * Downloads: what is on the phone or on its way, by title, with its poster and details as they were saved. It lists and
- * plays with no connection. A file on the phone plays; one on its way can be stopped; one that stopped can be tried
- * again; any can be deleted.
+ * plays with no connection. A file on the phone plays. One on its way can be stopped. One that stopped can be tried
+ * again. Any can be deleted.
  */
 @Composable
 public fun DownloadsScreen(

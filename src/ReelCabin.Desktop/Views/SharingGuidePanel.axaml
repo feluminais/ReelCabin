@@ -31,7 +31,7 @@
                 <SelectableTextBlock IsTabStop="False" Classes="muted" Text="A device that joins remembers your PC's certificate and connects only to it, so nobody in between can read the traffic or pose as your PC." />
             </StackPanel>
             <StackPanel>
-                <SelectableTextBlock IsTabStop="False" Classes="name" Text="Joining needs you" />
+                <SelectableTextBlock IsTabStop="False" Classes="name" Text="Joining by invite or code" />
                 <SelectableTextBlock IsTabStop="False" Classes="muted" Text="Only someone with your invite or code can join. A code allows 3 tries and works only on your own network." />
             </StackPanel>
             <StackPanel>
@@ -59,12 +59,12 @@
                 <SelectableTextBlock IsTabStop="False" Classes="muted" Text="For a new person, whoever opens the invite chooses the password. The sharing log shows who joined." />
             </StackPanel>
             <StackPanel>
-                <SelectableTextBlock IsTabStop="False" Classes="name" Text="A stranger gets in the way" />
+                <SelectableTextBlock IsTabStop="False" Classes="name" Text="Sign-in or connections get blocked" />
                 <SelectableTextBlock IsTabStop="False" Classes="muted" Text="Someone who can reach your PC can lock a name's sign-in, or use several addresses to fill every connection for a while. A locked name's signed-in devices keep working." />
             </StackPanel>
             <StackPanel>
                 <SelectableTextBlock IsTabStop="False" Classes="name" Text="An old version stays installed" />
-                <SelectableTextBlock IsTabStop="False" Classes="muted" Text="A new version may fix a security problem. ReelCabin announces it, and installing it is up to you." />
+                <SelectableTextBlock IsTabStop="False" Classes="muted" Text="A new version may fix a security problem." />
             </StackPanel>
         </StackPanel>
 

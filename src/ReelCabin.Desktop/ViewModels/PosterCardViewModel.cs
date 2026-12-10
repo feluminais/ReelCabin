@@ -45,7 +45,7 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 
     public int TitleId { get; }
 
-    /// <summary>The file a Continue watching card plays; null for a title card.</summary>
+    /// <summary>The file a Continue watching card plays. Null for a title card.</summary>
     public int? FileId { get; }
 
     /// <summary>A click on the poster starts a file rather than opening the title page.</summary>
@@ -143,8 +143,8 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
             : For(card, loader, c => actions.OpenTitle(c.TitleId), withDate, waiting, remove);
 
     /// <param name="waiting">What identification waits for, which a title with no match yet names in its subtitle.</param>
-    /// <param name="remove">Takes the card off its list, Recently added; null where a card can't be taken off.</param>
-    /// <param name="openTitle">The text's click when the poster plays; null when both open the title page.</param>
+    /// <param name="remove">Takes the card off its list, Recently added. Null where a card can't be taken off.</param>
+    /// <param name="openTitle">The text's click when the poster plays. Null when both open the title page.</param>
     /// <param name="note">Goes last in the subtitle: the part a person had in it ("Voice").</param>
     public static PosterCardViewModel For(
         TitleCard card, PosterLoader loader, Action<PosterCardViewModel> open, bool withDate = false, MetadataProblem? waiting = null,
@@ -251,21 +251,9 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 /// <summary>Builds the cards of a list, keeping the previous card for every record that didn't change and shows the same ratings.</summary>
 internal static class PosterCards
 {
-    /// <summary>
-    /// Runs on the thread pool because a viewer's library waits for the server, and this is called from a click. The list
-    /// refreshes from the library's <c>Changed</c>, so nothing waits for the result; a failure goes to the activity log.
-    /// </summary>
-    public static void Dismiss(ILibrary library, ActivityHub hub, int titleId) => _ = Task.Run(() =>
-    {
-        try
-        {
-            library.DismissRecent(titleId);
-        }
-        catch (Exception e)
-        {
-            hub.Log(ActivityLevel.Error, $"Couldn't remove it from Recently added: {e.Message}");
-        }
-    });
+    /// <summary>The list refreshes from the library's <c>Changed</c>, so nothing waits for the result.</summary>
+    public static void Dismiss(ILibrary library, ActivityHub hub, int titleId) =>
+        _ = BackgroundWrite.RunAsync(hub, "remove it from Recently added", () => library.DismissRecent(titleId));
 
     public static List<PosterCardViewModel> Build<T>(
         IReadOnlyList<T> records, IReadOnlyDictionary<string, PosterCardViewModel> previous, Func<T, PosterCardViewModel> create)

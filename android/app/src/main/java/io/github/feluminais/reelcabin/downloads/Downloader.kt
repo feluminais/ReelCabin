@@ -31,7 +31,7 @@ public data class DownloadEnd(val state: DownloadState, val problem: DownloadPro
  * sent where a range was asked for, starts the part again from zero. The server sends the whole file to a range whose
  * If-Range stamp is no longer the file's.
  *
- * A connection that drops leaves the part for the next run and ends [DownloadState.Paused]; a refusal ends
+ * A connection that drops leaves the part for the next run and ends [DownloadState.Paused]. A refusal ends
  * [DownloadState.Failed] with its reason.
  *
  * @param freeBytes the space left where [dir] is.

@@ -38,8 +38,8 @@ public sealed unsafe partial class MessageWindow : IMpcTransport
     private nint _handle;
     private int _disposed;
 
-    /// <summary>Creates the window and its thread; returns once the window exists.</summary>
-    /// <param name="utf8">Payloads arrive as UTF-8, as PotPlayer sends them; MPC-HC sends UTF-16.</param>
+    /// <summary>Creates the window and its thread. Returns once the window exists.</summary>
+    /// <param name="utf8">Payloads arrive as UTF-8, as PotPlayer sends them. MPC-HC sends UTF-16.</param>
     /// <exception cref="Win32Exception">The window could not be created.</exception>
     public MessageWindow(bool utf8 = false)
     {

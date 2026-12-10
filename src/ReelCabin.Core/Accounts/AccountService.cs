@@ -377,7 +377,7 @@ public sealed class AccountService(
     }
 
     /// <param name="Failure">Null when the password was right.</param>
-    /// <param name="Account">The account as read in the gate; set when the password was right.</param>
-    /// <param name="Hash">The hash the password was checked against; set when the password was right.</param>
+    /// <param name="Account">The account as read in the gate. Set when the password was right.</param>
+    /// <param name="Hash">The hash the password was checked against. Set when the password was right.</param>
     private readonly record struct PasswordCheck(RedeemFailure? Failure, Account? Account, string? Hash);
 }

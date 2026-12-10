@@ -34,7 +34,7 @@ public sealed class RenameBox : TextBox
 
     public RenameBox()
     {
-        // A box inside a hidden panel has no size; it gets one in the layout pass that shows it. (IsEffectivelyVisible
+        // A box inside a hidden panel has no size. It gets one in the layout pass that shows it. (IsEffectivelyVisible
         // is not reported through PropertyChanged, so the size is the signal.)
         PropertyChanged += (_, e) =>
         {

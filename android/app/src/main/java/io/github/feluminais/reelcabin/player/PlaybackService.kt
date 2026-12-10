@@ -61,7 +61,7 @@ public class PlaybackService : Service() {
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (e: IllegalStateException) {
-                // Android refuses a start from the background. Playback goes on; only the protection is missing.
+                // Android refuses a start from the background. Playback goes on. Only the protection is missing.
                 Log.w(TAG, "The playback service couldn't start: ${e.javaClass.simpleName}")
             }
         }

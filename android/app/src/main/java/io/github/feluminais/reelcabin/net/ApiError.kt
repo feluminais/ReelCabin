@@ -10,7 +10,7 @@ public class ApiException(public val code: ApiErrorCode) : Exception("The server
 
 /**
  * No address gave a usable answer in time. [nothingListens]: none even took a connection, which only a server that is
- * off or gone does; a slow one, or one that answered with something unreadable, may still be there.
+ * off or gone does. A slow one, or one that answered with something unreadable, may still be there.
  */
 public class ServerUnreachableException(cause: Throwable? = null, public val nothingListens: Boolean = false) :
     Exception("The server can't be reached.", cause)

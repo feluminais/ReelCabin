@@ -30,10 +30,10 @@ import kotlin.math.abs
 
 /**
  * Keeps films and episodes on the phone, one download at a time, in [dir] in app-private storage. The table holds what
- * is kept and whose it is; the folder holds the bytes (see [DownloadFolder]).
+ * is kept and whose it is. The folder holds the bytes (see [DownloadFolder]).
  *
  * A download is queued here and run by [runQueue], which the system calls in a job or service that [start] asks for, so
- * it goes on with the app out of sight. A dropped connection pauses the queue; [resume] goes on once the server is back.
+ * it goes on with the app out of sight. A dropped connection pauses the queue. [resume] goes on once the server is back.
  *
  * @param freeBytes the space left where [dir] is.
  * @param start asks the system to run [runQueue], with the bytes still to come.
@@ -95,7 +95,7 @@ public class DownloadsRepository(
         keepDetails({ rows -> details.titleId.takeIf { id -> rows.any { it.titleId == id } } }) { details }
     }
 
-    // The title is found among the rows; a place that can't be saved is left as it was.
+    // The title is found among the rows. A place that can't be saved is left as it was.
     private suspend fun keepDetails(titleOf: (List<Download>) -> Int?, change: (TitleDetailsView?) -> TitleDetailsView?) {
         ioCall {
             val titleId = titleOf(db.list()) ?: return@ioCall
@@ -190,7 +190,7 @@ public class DownloadsRepository(
         current.value?.takeIf { it.fileId == fileId }?.job?.cancelAndJoin()
     }
 
-    /** Stops the file if it is downloading, and deletes it with its extras; the title's go with its last file. */
+    /** Stops the file if it is downloading, and deletes it with its extras. The title's go with its last file. */
     public suspend fun remove(fileId: Int): Outcome<Unit> {
         current.value?.takeIf { it.fileId == fileId }?.job?.cancelAndJoin()
         val row = db.list().firstOrNull { it.fileId == fileId }
@@ -246,7 +246,7 @@ public class DownloadsRepository(
         else -> null
     }
 
-    // Those on the server's disk; one gone from the library is left out.
+    // Those on the server's disk. One gone from the library is left out.
     private suspend fun filesOf(source: DownloadSource, ids: List<Int>): Outcome<List<FileReply>> {
         val files = mutableListOf<FileReply>()
         for (id in ids) {
@@ -278,7 +278,7 @@ public class DownloadsRepository(
     }
 
     /**
-     * Downloads [row]; false stops the queue. A connection that dropped stops it until the server is back. Anything
+     * Downloads [row]. False stops the queue. A connection that dropped stops it until the server is back. Anything
      * unexpected, such as a full disk under the database, fails this file and the queue goes on with the next, unless
      * even the failure can't be saved: then the file is still queued, and the next run tries it again.
      */
@@ -357,7 +357,7 @@ public class DownloadsRepository(
         return end
     }
 
-    /** Marks the file running if it is still queued; false when it was stopped first. */
+    /** Marks the file running if it is still queued. False when it was stopped first. */
     private suspend fun markRunning(fileId: Int): Boolean {
         var started = false
         write(fileId) { now ->
@@ -385,7 +385,7 @@ public class DownloadsRepository(
         }
     }
 
-    /** Changes every row by [change]; returns them all as they are after. */
+    /** Changes every row by [change]. Returns them all as they are after. */
     private suspend fun change(change: (Download) -> Download): List<Download> = writes.withLock {
         val rows = db.list()
         val changed = rows.map(change)

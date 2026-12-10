@@ -10,11 +10,11 @@ namespace ReelCabin.Core.Library;
 /// <param name="Offline">The title has no TMDB match (yet): it is named after the file and shows as "Not identified (offline)".</param>
 /// <param name="Missing">Every file of the title is missing from disk.</param>
 /// <param name="DateAdded">When the most recently added file of the title was first seen, in UTC.</param>
-/// <param name="Facts">Genres and people, for the filters; null until fetched.</param>
+/// <param name="Facts">Genres and people, for the filters. Null until fetched.</param>
 /// <param name="Watched">A watched movie, or a show marked watched or with every aired episode watched (every file, when no aired episode is known).</param>
 /// <param name="TmdbId">Null for a title TMDB does not know.</param>
 /// <param name="State">What can be done with the title from its card.</param>
-/// <param name="Rating">The rating shown first; <see cref="RatingFrom"/> says whose it is.</param>
+/// <param name="Rating">The rating shown first. <see cref="RatingFrom"/> says whose it is.</param>
 public sealed record TitleCard(
     int TitleId,
     TitleKind Kind,
@@ -64,7 +64,7 @@ public sealed record CollectionView(int Id, string Name, IReadOnlyList<TitleCard
 {
     public IReadOnlyList<SavedRef> Saved { get; init; } = Saved ?? [];
 
-    /// <summary>The picture its tile shows; null shows its titles' posters.</summary>
+    /// <summary>The picture its tile shows. Null shows its titles' posters.</summary>
     public string? PosterPath { get; init; }
 }
 
@@ -81,11 +81,11 @@ public sealed record PosterState(int TitleId, TitleKind Kind, int? TmdbId, strin
 }
 
 /// <summary>A Continue watching entry: a file left half-way, or the episode that follows a finished one.</summary>
-/// <param name="EpisodeLabel">"S01E04", or "S01E01-E02" for a file that holds several; null for a movie or a file with no episode.</param>
+/// <param name="EpisodeLabel">"S01E04", or "S01E01-E02" for a file that holds several. Null for a movie or a file with no episode.</param>
 /// <param name="IsNext">The file has not been started: it follows an episode that was finished.</param>
 /// <param name="LastPlayed">When the title was last played, in UTC.</param>
 /// <param name="State">What can be done with the title from its card.</param>
-/// <param name="Rating">The movie's or the show's rating (never an episode's); <see cref="RatingFrom"/> says whose it is.</param>
+/// <param name="Rating">The movie's or the show's rating (never an episode's). <see cref="RatingFrom"/> says whose it is.</param>
 public sealed record ContinueItem(
     int TitleId,
     int FileId,
@@ -112,7 +112,7 @@ public sealed record ContinueItem(
 /// <param name="ShowMarkedWatched">The show is marked watched as a whole. The episodes say what each of them is.</param>
 /// <param name="CanRemoveMissing">Every file is missing from a folder the last scan could read, so <see cref="ILibrary.RemoveMissing"/> applies.</param>
 /// <param name="Watched">The title is watched, as <see cref="TitleCard.Watched"/> says.</param>
-/// <param name="RuntimeMin">A movie's length in minutes: what the source lists, else the length of its file once played; null for a show.</param>
+/// <param name="RuntimeMin">A movie's length in minutes: what the source lists, else the length of its file once played. Null for a show.</param>
 public sealed record TitleDetailsView(
     int TitleId,
     TitleKind Kind,
@@ -145,14 +145,14 @@ public sealed record TitleDetailsView(
 public sealed record SeasonView(int Id, int Number, string Name, bool Hidden, IReadOnlyList<EpisodeRow> Episodes);
 
 /// <param name="EpisodeId">The target id for <see cref="TargetKind.Episode"/> edits.</param>
-/// <param name="FileId">The file that holds the episode; null when the library has no file for it.</param>
+/// <param name="FileId">The file that holds the episode. Null when the library has no file for it.</param>
 /// <param name="Watched">
 /// The viewer watched the episode, whether or not a file holds it now (for an episode in parts, every part was watched).
 /// </param>
 /// <param name="CanRemove">Every file of the episode is missing from a folder the last scan could read.</param>
 /// <param name="Parts">
 /// The files of an episode that is in several ("Part 1" to "Part 4" of a film), in order, each with its
-/// <see cref="FileView.Part"/>; null or empty for an episode in one file. <paramref name="FileId"/> is then the part to play next.
+/// <see cref="FileView.Part"/>. Null or empty for an episode in one file. <paramref name="FileId"/> is then the part to play next.
 /// </param>
 public sealed record EpisodeRow(
     int EpisodeId,
@@ -171,12 +171,12 @@ public sealed record EpisodeRow(
     IReadOnlyList<FileView>? Parts = null);
 
 /// <summary>What a file's name says about parts, for "Set episode".</summary>
-/// <param name="Part">The part number in the file's own name; null when it has none.</param>
+/// <param name="Part">The part number in the file's own name. Null when it has none.</param>
 /// <param name="Others">
 /// The other parts of the same story: files of the same title and folder that are linked to no episode and whose
 /// names differ from this file's only in the part number, in part order. A number two files claim is left out.
 /// </param>
-/// <param name="EpisodeId">The episode that holds parts of the same story from the same folder already; null when none or several do.</param>
+/// <param name="EpisodeId">The episode that holds parts of the same story from the same folder already. Null when none or several do.</param>
 public sealed record NamedParts(int? Part, IReadOnlyList<PartFile> Others, int? EpisodeId = null)
 {
     public static NamedParts None { get; } = new(null, []);
@@ -192,7 +192,7 @@ public sealed record ShowLooseFiles(int TitleId, string Name, int Count);
 /// place), or one part of an episode.
 /// </summary>
 /// <param name="CanRemove">The file is missing from a folder the last scan could read.</param>
-/// <param name="Part">The part of its episode the file is; null for a file with no episode.</param>
+/// <param name="Part">The part of its episode the file is. Null for a file with no episode.</param>
 public sealed record FileView(
     int FileId,
     string Name,
@@ -208,7 +208,7 @@ public sealed record FileView(
 public sealed record ReviewCandidate(int TmdbId, TitleKind Kind, string Name, int? Year);
 
 /// <param name="Candidates">The best TMDB matches found for the file, best first.</param>
-/// <param name="ShowFolder">Relative path of the show root folder for an episode inside one; null otherwise. A pick for one file covers the others of that folder.</param>
+/// <param name="ShowFolder">Relative path of the show root folder for an episode inside one. Null otherwise. A pick for one file covers the others of that folder.</param>
 public sealed record ReviewItem(
     int FileId,
     string FileName,
@@ -224,8 +224,8 @@ public sealed record ReviewItem(
 
 public sealed record EpisodeNumber(int Season, int Number);
 
-/// <param name="Label">The episodes as the viewer reads them ("S01E03 · Pilot"); null when no episode was found for the file.</param>
-/// <param name="Part">The file is this part of its one episode; null when it holds its episodes whole.</param>
+/// <param name="Label">The episodes as the viewer reads them ("S01E03 · Pilot"). Null when no episode was found for the file.</param>
+/// <param name="Part">The file is this part of its one episode. Null when it holds its episodes whole.</param>
 public sealed record FolderMatchFile(int FileId, string RelPath, IReadOnlyList<EpisodeNumber> Episodes, string? Label, int? Part = null);
 
 public sealed record FolderMatchSkipped(int FileId, string RelPath, string Reason);
@@ -257,7 +257,7 @@ public sealed record FolderMatchProposal(
 
 /// <param name="Unavailable">The folder could not be read (a drive that is not connected).</param>
 /// <param name="IgnoredFolders">Top-level folders with no video below them ("Ignored: no video"), as relative paths.</param>
-/// <param name="ShowCount">Shows the folder's files belong to; a show spread over several folders counts in each.</param>
+/// <param name="ShowCount">Shows the folder's files belong to. A show spread over several folders counts in each.</param>
 /// <param name="MovieCount">Movies the folder's files belong to.</param>
 /// <param name="NotMedia">The folder's files marked "not a movie or show", by path.</param>
 public sealed record FolderRow(

@@ -9,7 +9,7 @@ public sealed record EpisodeChoice(int EpisodeId, string Label);
 
 public sealed record SeasonChoice(string Name, IReadOnlyList<EpisodeChoice> Episodes);
 
-/// <param name="Part">Which part of the episode the file is, from 1; null for the whole episode.</param>
+/// <param name="Part">Which part of the episode the file is, from 1. Null for the whole episode.</param>
 public sealed record EpisodeAnswer(int EpisodeId, int? Part);
 
 /// <summary>
@@ -27,7 +27,7 @@ public sealed partial class EpisodePickerViewModel : ObservableObject
     private readonly IReadOnlyList<PartFile> _others;
 
     /// <param name="listedSeason">The season the page lists, where the file has no episode yet.</param>
-    /// <param name="named">What the file's name says about parts; null when nothing is known.</param>
+    /// <param name="named">What the file's name says about parts. Null when nothing is known.</param>
     public EpisodePickerViewModel(string fileName, TitleDetailsView show, int fileId, int? listedSeason, NamedParts? named = null)
     {
         FileName = fileName;
@@ -80,7 +80,7 @@ public sealed partial class EpisodePickerViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IncludeOthers { get; set; } = true;
 
-    /// <summary>The other parts to link to the same episode, each as the part its name says; empty when not asked for.</summary>
+    /// <summary>The other parts to link to the same episode, each as the part its name says. Empty when not asked for.</summary>
     public IReadOnlyList<PartFile> OthersToSet => HasOthers && IncludeOthers ? _others : [];
 
     public bool CanSave => SelectedEpisode is not null;

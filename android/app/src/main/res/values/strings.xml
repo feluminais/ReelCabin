@@ -274,8 +274,8 @@
     <string name="party_host_only_notice">Only the host can control playback</string>
     <string name="party_playback_restricted">The host restricted your playback controls</string>
     <string name="party_blocked">The host blocked you from this room.</string>
-    <string name="party_gone">This session has ended</string>
-    <string name="party_failed">Couldn\'t open the session</string>
+    <string name="party_gone">This room has ended</string>
+    <string name="party_failed">Couldn\'t open the room</string>
 
     <!-- Downloads -->
     <string name="downloads_download">Download</string>

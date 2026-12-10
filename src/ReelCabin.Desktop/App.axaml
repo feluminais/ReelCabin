@@ -14,7 +14,7 @@
                 <ResourceInclude Source="/Styles/ScrollBars.axaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Type: one UI face, one display face for page titles. Segoe UI Variable is on Windows 11; Segoe UI covers 10. -->
+            <!-- Type: one UI face, one display face for page titles. Segoe UI Variable is on Windows 11. Segoe UI covers 10. -->
             <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
             <!-- The app mark, on a 160 by 136 canvas: a film reel under a roof. -->
             <StreamGeometry x:Key="AppMarkReel">F0 M40,86 a40,40 0 1,0 80,0 a40,40 0 1,0 -80,0 Z M72,64 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z M92.9,79.2 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z M84.9,103.8 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z M59.1,103.8 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z M51.1,79.2 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z M76,86 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z</StreamGeometry>
@@ -157,11 +157,11 @@
             <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
             <CornerRadius x:Key="PanelRadius">10</CornerRadius>
             <CornerRadius x:Key="ChipRadius">6</CornerRadius>
-            <!-- Keep a focused text box at the same 1 px outline as at rest; only the colour shifts. -->
+            <!-- Keep a focused text box at the same 1 px outline as at rest. Only the colour shifts. -->
             <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
 
             <!-- Sizes: the defaults (100%, medium posters, a normal window). Sizing/UiSizes writes the live values over
-                 these from the Display settings and the window's width; every view reads them as DynamicResource. -->
+                 these from the Display settings and the window's width. Every view reads them as DynamicResource. -->
             <x:Double x:Key="CaptionFontSize">11</x:Double>
             <x:Double x:Key="SmallFontSize">12</x:Double>
             <x:Double x:Key="MetaFontSize">13</x:Double>
@@ -745,7 +745,7 @@
         <Style Selector="Button.textLink:pointerover Path.icon">
             <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
         </Style>
-        <!-- An icon in place of a label: a square button, named by its tooltip. A plain one fills on hover; an accent one stays boxed. -->
+        <!-- An icon in place of a label: a square button, named by its tooltip. A plain one fills on hover. An accent one stays boxed. -->
         <Style Selector="Button.icon">
             <Setter Property="Padding" Value="6" />
             <Setter Property="MinWidth" Value="32" />
@@ -863,7 +863,7 @@
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
         <!-- The sort choice looks like Button.tool: icon and order with no box and no arrow. The template keeps a fixed
-             column for the hidden arrow; the negative right padding lets the label run into it. The icon lets clicks
+             column for the hidden arrow. The negative right padding lets the label run into it. The icon lets clicks
              through, so a click on it opens the list. -->
         <Style Selector="ComboBox.sort">
             <Setter Property="MinWidth" Value="0" />
@@ -965,7 +965,7 @@
             <Setter Property="Height" Value="20" />
         </Style>
 
-        <!-- Every text box has a limit; a box that needs another one sets its own (the invite box takes 8192). -->
+        <!-- Every text box has a limit. A box that needs another one sets its own (the invite box takes 8192). -->
         <Style Selector="TextBox">
             <Setter Property="MaxLength" Value="512" />
         </Style>
@@ -1116,7 +1116,7 @@
             <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
         </Style>
 
-        <!-- Poster cards: a flat button; the frame takes an accent ring on keyboard focus, and a faded look when hidden or missing. -->
+        <!-- Poster cards: a flat button. The frame takes an accent ring on keyboard focus, and a faded look when hidden or missing. -->
         <Style Selector="Button.card">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -1169,7 +1169,7 @@
         <Style Selector="Button.card:pointerover Border.playOverlay, Button.card:focus-visible Border.playOverlay">
             <Setter Property="Opacity" Value="1" />
         </Style>
-        <!-- The text half of a card is its own button; hovering or focusing it tints the name instead of ringing the poster. -->
+        <!-- The text half of a card is its own button. Hovering or focusing it tints the name instead of ringing the poster. -->
         <Style Selector="Button.cardText:pointerover TextBlock.cardTitle, Button.cardText:focus-visible TextBlock.cardTitle">
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
@@ -1190,12 +1190,12 @@
         <Style Selector="StackPanel.dimmed, DockPanel.dimmed, Grid.dimmed">
             <Setter Property="Opacity" Value="0.5" />
         </Style>
-        <!-- A dragged card leaves its place in the grid empty; a copy of it follows the pointer. -->
+        <!-- A dragged card leaves its place in the grid empty. A copy of it follows the pointer. -->
         <Style Selector="ItemsRepeater :is(views|PosterHost).carried">
             <Setter Property="Opacity" Value="0" />
         </Style>
 
-        <!-- Selection: while a page is selecting, every card shows a round mark; a selected one is tinted and ticked.
+        <!-- Selection: while a page is selecting, every card shows a round mark. A selected one is tinted and ticked.
              The accent ring stays the keyboard focus cue. -->
         <Style Selector="DockPanel.row">
             <Setter Property="Background" Value="Transparent" />
@@ -1429,7 +1429,7 @@
         <Style Selector="ScrollViewer">
             <Setter Property="BringIntoViewOnFocusChange" Value="False" />
         </Style>
-        <!-- A page's own scroller runs to the window's edge, where its bar sits; what scrolls keeps the page gutter. -->
+        <!-- A page's own scroller runs to the window's edge, where its bar sits. What scrolls keeps the page gutter. -->
         <Style Selector="ScrollViewer.page">
             <Setter Property="Margin" Value="{DynamicResource PageScrollerMargin}" />
             <Setter Property="Padding" Value="{DynamicResource PageScrollerPadding}" />
@@ -1542,7 +1542,7 @@
                                 <TextBlock Text="{TemplateBinding Title}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
                                            Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                             </StackPanel>
-                            <!-- The content is the word, for screen readers and tests; the template draws the cross. -->
+                            <!-- The content is the word, for screen readers and tests. The template draws the cross. -->
                             <ContentPresenter Grid.Column="1" Content="{TemplateBinding CaptionButtons}" />
                             <Button Grid.Column="2" x:Name="PART_Close" Classes="caption close" Content="Close" ToolTip.Tip="Close">
                                 <Button.ContentTemplate>

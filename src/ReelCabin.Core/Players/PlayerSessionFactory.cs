@@ -13,7 +13,7 @@ public static class PlayerSessionFactory
     /// <summary>
     /// A new, unstarted session for <paramref name="player"/>: MPC-HC and MPC-BE (the same slave protocol), mpv and
     /// mpv.net (the same IPC), VLC, PotPlayer, Kodi, a Microsoft Store player, or launch-only for a custom program. An MPC or a VLC that opens the
-    /// file and never connects raises nothing until it closes; <c>PlaybackService</c> then says it reported no progress.
+    /// file and never connects raises nothing until it closes. <c>PlaybackService</c> then says it reported no progress.
     /// </summary>
     /// <exception cref="ArgumentException">The player id is not one of mpc-hc, mpc-be, mpv, mpv.net, vlc, potplayer, kodi, media-player, movies-tv, custom.</exception>
     public static IPlayerSession Create(PlayerInfo player) => Create(player, new PlaybackTracks());

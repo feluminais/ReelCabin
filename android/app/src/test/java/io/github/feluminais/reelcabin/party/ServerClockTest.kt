@@ -37,7 +37,7 @@ class ServerClockTest {
         clock.sample(monotonicMs, monotonicMs + 100, SERVER_MS)
         monotonicMs += 10_000
 
-        // The phone's clock is set three hours on; the monotonic clock doesn't move, and nor does the server's time.
+        // The phone's clock is set three hours on. The monotonic clock doesn't move, and nor does the server's time.
         wallMs += 3 * 60 * 60 * 1000
         clock.sample(monotonicMs, monotonicMs + 300, SERVER_MS + 10_000)
         monotonicMs += 10_000

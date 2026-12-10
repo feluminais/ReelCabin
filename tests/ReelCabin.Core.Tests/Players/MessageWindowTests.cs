@@ -2,7 +2,7 @@ using ReelCabin.Core.Players.MpcHc;
 
 namespace ReelCabin.Core.Tests.Players;
 
-/// <summary>Real WM_COPYDATA between two message windows in this process; no MPC-HC needed.</summary>
+/// <summary>Real WM_COPYDATA between two message windows in this process. No MPC-HC needed.</summary>
 public sealed class MessageWindowTests : IDisposable
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);

@@ -6,7 +6,7 @@ using ReelCabin.Core.Storage;
 namespace ReelCabin.Core.Remote;
 
 /// <summary>
-/// The palette's search for a viewer. The server asks TMDB with the owner's key, so none reaches this PC; a TMDB
+/// The palette's search for a viewer. The server asks TMDB with the owner's key, so none reaches this PC. A TMDB
 /// answer that can't be had is the same <see cref="OnlineState"/> it is locally, with the reason the server gave, and
 /// the library part still shows.
 /// </summary>

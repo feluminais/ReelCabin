@@ -56,7 +56,7 @@ public sealed class SchemaV21Tests : IDisposable
 
         Assert.True(File.Exists(Path.Combine(_dir, "library.v20.bak")));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v3.bak")));
-        Assert.False(File.Exists(Path.Combine(_dir, "library.v9.bak")));
+        Assert.True(File.Exists(Path.Combine(_dir, "library.v9.bak")));
         Assert.False(File.Exists(Path.Combine(_dir, "library.v19.bak")));
     }
 

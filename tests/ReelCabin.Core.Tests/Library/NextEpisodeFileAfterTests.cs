@@ -9,7 +9,7 @@ using Microsoft.Data.Sqlite;
 
 namespace ReelCabin.Core.Tests.Library;
 
-/// <summary>The episode a watch-together room moves on to. Sam reaches folder A only; the owner reaches both.</summary>
+/// <summary>The episode a watch-together room moves on to. Sam reaches folder A only. The owner reaches both.</summary>
 public sealed class NextEpisodeFileAfterTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "reelcabin-next-" + Guid.NewGuid().ToString("N"));
@@ -176,7 +176,7 @@ public sealed class NextEpisodeFileAfterTests : IDisposable
         var (show, e1, _, _) = await TwoSeasons();
         var copy = await FileIn(_folderA, _rootA, "Skippy.S01E02.x265.mkv", show, (1, 2));
 
-        // The copy that comes first in play order is gone from disk; the other copy of the same episode is there.
+        // The copy that comes first in play order is gone from disk. The other copy of the same episode is there.
         File.Delete(_rootA.PathOf("Skippy.S01E02.mkv"));
         await _scanner.ScanAsync(_folderA, Ct);
 

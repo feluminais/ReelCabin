@@ -10,7 +10,7 @@ public sealed class SchemaV4Tests : IDisposable
 
     private string DbPath => Path.Combine(_dir, "library.db");
 
-    private string BackupPath => Path.Combine(_dir, "library.v8.bak");
+    private string BackupPath => Path.Combine(_dir, "library.v19.bak");
 
     public void Dispose()
     {
@@ -18,7 +18,7 @@ public sealed class SchemaV4Tests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
     }
 
-    private void MakeV8File()
+    private void MakeV19File()
     {
         using (var connection = new LibraryDatabase(DbPath).Open())
         {
@@ -31,7 +31,7 @@ public sealed class SchemaV4Tests : IDisposable
             }
 
             connection.Execute("INSERT INTO progress(user_id, file_id, position_s) VALUES (1, 1, 10.5), (1, 2, 0), (1, 3, 55)");
-            SchemaV9Tests.DowngradeToV8(connection);
+            SchemaV20Tests.DowngradeToV19(connection);
         }
 
         SqliteConnection.ClearAllPools();
@@ -70,9 +70,9 @@ public sealed class SchemaV4Tests : IDisposable
     }
 
     [Fact]
-    public void V8Database_LeavesBackup()
+    public void V19Database_LeavesBackup()
     {
-        MakeV8File();
+        MakeV19File();
 
         new LibraryDatabase(DbPath).Open().Dispose();
 
@@ -81,7 +81,7 @@ public sealed class SchemaV4Tests : IDisposable
         using (var backup = new SqliteConnection($"Data Source={BackupPath};Pooling=False"))
         {
             backup.Open();
-            Assert.Equal(8, backup.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(19, backup.ExecuteScalar<int>("PRAGMA user_version"));
             Assert.Equal(3, backup.ExecuteScalar<int>("SELECT COUNT(*) FROM progress"));
         }
 
@@ -93,10 +93,10 @@ public sealed class SchemaV4Tests : IDisposable
     }
 
     [Fact]
-    public void V8Database_BackupHoldsWalOnlyCommit()
+    public void V19Database_BackupHoldsWalOnlyCommit()
     {
-        MakeV8File();
-        // Pooling off, so closing it does not leave the WAL folded in; this connection stays open through the migration.
+        MakeV19File();
+        // Pooling off, so closing it does not leave the WAL folded in. This connection stays open through the migration.
         using var writer = new SqliteConnection($"Data Source={DbPath};Pooling=False");
         writer.Open();
         writer.Execute("PRAGMA journal_mode = WAL");
@@ -107,14 +107,14 @@ public sealed class SchemaV4Tests : IDisposable
 
         using var backup = new SqliteConnection($"Data Source={BackupPath};Pooling=False");
         backup.Open();
-        Assert.Equal(8, backup.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(19, backup.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(99.0, backup.ExecuteScalar<double>("SELECT position_s FROM progress WHERE file_id = 3"));
     }
 
     [Fact]
-    public void V8Database_LeftoverTmp_StillBacksUp()
+    public void V19Database_LeftoverTmp_StillBacksUp()
     {
-        MakeV8File();
+        MakeV19File();
         File.WriteAllText(BackupPath + ".tmp", "half a copy");
 
         new LibraryDatabase(DbPath).Open().Dispose();
@@ -122,17 +122,19 @@ public sealed class SchemaV4Tests : IDisposable
         Assert.False(File.Exists(BackupPath + ".tmp"));
         using var backup = new SqliteConnection($"Data Source={BackupPath};Pooling=False");
         backup.Open();
-        Assert.Equal(8, backup.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(19, backup.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(3, backup.ExecuteScalar<int>("SELECT COUNT(*) FROM progress"));
     }
 
-    [Fact]
-    public void ATestReleaseFile_IsSetAside_AndANewLibraryStarts()
+    [Theory]
+    [InlineData(7)] // the 0.2 test release
+    [InlineData(18)] // the last build before 0.3
+    public void AFileOlderThanTheFirstRelease_IsSetAside_AndANewLibraryStarts(int version)
     {
         using (var connection = new LibraryDatabase(DbPath).Open())
         {
             connection.Execute("INSERT INTO folders(path, enabled, added_at) VALUES ('X:/Media', 1, '2026-01-01')");
-            connection.Execute("PRAGMA user_version = 7");
+            connection.Execute($"PRAGMA user_version = {version}");
         }
 
         SqliteConnection.ClearAllPools();
@@ -143,11 +145,11 @@ public sealed class SchemaV4Tests : IDisposable
             Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM folders"));
         }
 
-        var kept = Path.Combine(_dir, "library.v7.bak");
+        var kept = Path.Combine(_dir, $"library.v{version}.bak");
         Assert.Equal(kept, db.SetAside);
         using var old = new SqliteConnection($"Data Source={kept};Pooling=False");
         old.Open();
-        Assert.Equal(7, old.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(version, old.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(1, old.ExecuteScalar<int>("SELECT COUNT(*) FROM folders"));
     }
 

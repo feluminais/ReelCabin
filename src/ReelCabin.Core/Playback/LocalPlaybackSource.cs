@@ -16,7 +16,7 @@ public sealed class LocalPlaybackSource(FileStore files, ProgressStore progress,
         if (file is null) return Task.FromResult<PlayTarget?>(null);
 
         var path = files.TryFullPath(file);
-        // A file whose folder is gone can't be opened; the name is all the log needs.
+        // A file whose folder is gone can't be opened. The name is all the log needs.
         var target = path is null
             ? ToTarget(file, file.RelPath, missing: true)
             : ToTarget(file, path, missing: file.Missing || !File.Exists(path));

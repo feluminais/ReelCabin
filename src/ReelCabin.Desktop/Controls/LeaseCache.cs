@@ -44,7 +44,7 @@ public sealed class LeaseCache<T>(int capacity)
 
     public int Count => _entries.Count;
 
-    /// <summary>The entry for the key, held by the caller until <see cref="Release"/>; null when it is not cached.</summary>
+    /// <summary>The entry for the key, held by the caller until <see cref="Release"/>. Null when it is not cached.</summary>
     public Entry? Acquire(string key)
     {
         if (!_entries.TryGetValue(key, out var entry)) return null;

@@ -53,7 +53,7 @@ public sealed class PersonPictures(string directory)
         if (All().GetValueOrDefault(personId) is { } path) File.Delete(path);
     }
 
-    // An earlier picture that can't be removed costs only its space; All() may list it until then.
+    // An earlier picture that can't be removed costs only its space. All() may list it until then.
     private static void TryDelete(string path)
     {
         try

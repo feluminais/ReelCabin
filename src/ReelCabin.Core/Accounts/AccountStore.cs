@@ -86,7 +86,7 @@ public sealed class AccountStore(LibraryDatabase db, TimeProvider? time = null)
     }
 
     /// <summary>
-    /// Stores the hash from <see cref="Passwords.Hash"/>; null removes the password. Internal because a password change
+    /// Stores the hash from <see cref="Passwords.Hash"/>. Null removes the password. Internal because a password change
     /// can go with signing devices out: outside callers go through <see cref="AccountService"/>.
     /// </summary>
     internal void SetPasswordHash(int id, string? hash)

@@ -18,15 +18,15 @@ public interface IMetadataProvider
     async Task<SearchEverything> SearchEverythingAsync(string query, CancellationToken ct) =>
         new(await SearchAnyAsync(query, ct).ConfigureAwait(false), []);
 
-    /// <summary>Genres available for online discovery; empty from a source that does not expose them.</summary>
+    /// <summary>Genres available for online discovery. Empty from a source that does not expose them.</summary>
     Task<IReadOnlyList<GenreCandidate>> GetGenresAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<GenreCandidate>>([]);
 
-    /// <summary>Titles matching a genre, person and/or year filter; empty from a source without discovery.</summary>
+    /// <summary>Titles matching a genre, person and/or year filter. Empty from a source without discovery.</summary>
     Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
         TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<SearchCandidate>>([]);
 
-    /// <summary>What a person acted in and directed; empty from a source that knows no people.</summary>
+    /// <summary>What a person acted in and directed. Empty from a source that knows no people.</summary>
     Task<PersonCredits> GetPersonCreditsAsync(int personId, CancellationToken ct) => Task.FromResult(new PersonCredits([], []));
 
     Task<(int TmdbId, TitleKind Kind)?> FindByImdbIdAsync(string imdbId, CancellationToken ct);
@@ -51,7 +51,7 @@ public interface IMetadataProvider
     Task<SeasonDetails> GetSeasonWithOmdbScoresAsync(int showTmdbId, int season, CancellationToken ct) =>
         GetSeasonWithOverviewsAsync(showTmdbId, season, ct);
 
-    /// <summary>An episode's description by the episode's own IMDb id; null from a source that has none.</summary>
+    /// <summary>An episode's description by the episode's own IMDb id. Null from a source that has none.</summary>
     Task<string?> GetEpisodeOverviewAsync(string episodeImdbId, CancellationToken ct) => Task.FromResult<string?>(null);
 
     /// <summary>
@@ -60,9 +60,9 @@ public interface IMetadataProvider
     /// </summary>
     bool KeepsSeasons => false;
 
-    /// <summary>The season as the provider last stored it, without asking the source; null when it stores none.</summary>
+    /// <summary>The season as the provider last stored it, without asking the source. Null when it stores none.</summary>
     SeasonDetails? StoredSeason(int showTmdbId, int season) => null;
 
-    /// <summary>The stored title, however old, without asking the source; null from a source that keeps none.</summary>
+    /// <summary>The stored title, however old, without asking the source. Null from a source that keeps none.</summary>
     TitleDetails? Stored(int tmdbId, TitleKind kind) => null;
 }

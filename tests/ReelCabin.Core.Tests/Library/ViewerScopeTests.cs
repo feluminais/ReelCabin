@@ -209,7 +209,7 @@ public sealed class ViewerScopeTests : IDisposable
         Assert.Equal([e1, null, e3], episodes.Select(e => e.FileId));
         Assert.Equal([e1, e2, e3], _owner.Title(show)!.Seasons.Single().Episodes.Select(e => e.FileId));
 
-        // E1 is done; the next episode Sam can play is E3, not the E2 in a folder he can't reach.
+        // E1 is done. The next episode Sam can play is E3, not the E2 in a folder he can't reach.
         As(_sam).SetWatched(e1, true);
         Assert.Equal(e3, As(_sam).NextEpisodeFileId(show));
         Assert.Equal(e3, Assert.Single(As(_sam).ContinueWatching(10)).FileId);

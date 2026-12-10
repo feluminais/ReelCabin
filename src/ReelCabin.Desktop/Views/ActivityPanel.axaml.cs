@@ -7,7 +7,7 @@ namespace ReelCabin.Desktop.Views;
 
 public partial class ActivityPanel : UserControl
 {
-    /// <summary>Runs when the heading row is clicked; the window sets it to hide the panel.</summary>
+    /// <summary>Runs when the heading row is clicked. The window sets it to hide the panel.</summary>
     public static readonly StyledProperty<ICommand?> HeaderCommandProperty =
         AvaloniaProperty.Register<ActivityPanel, ICommand?>(nameof(HeaderCommand));
 
@@ -31,8 +31,8 @@ public partial class ActivityPanel : UserControl
 
     private bool AtEnd => Scroller.Offset.Y >= Scroller.Extent.Height - Scroller.Viewport.Height - EndSlack;
 
-    // A move of the offset is the reader scrolling (or this panel scrolling to the end, which lands at the end);
-    // a change of size alone is entries arriving, changing or leaving, or the panel resizing.
+    // A move of the offset is the reader scrolling (or this panel scrolling to the end, which lands at the end).
+    // A change of size alone is entries arriving, changing or leaving, or the panel resizing.
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         if (e.OffsetDelta.Y != 0) IsFollowing = AtEnd;

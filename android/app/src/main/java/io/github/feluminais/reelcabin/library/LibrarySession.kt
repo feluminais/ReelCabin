@@ -38,7 +38,7 @@ import java.time.Instant
  * Everything that talks to the joined server, for as long as the phone stays signed in to it. Its view models live in
  * its own store, so closing it ends them along with its connection.
  *
- * @param parent the app's scope; the session runs in a child of it.
+ * @param parent the app's scope. The session runs in a child of it.
  * @param outboxes the folder of every account's unsent progress. This account's file outlives the session until the
  *   server has it, and no other account's session sends it.
  * @param downloads the app's downloads: they go on when the server is back, and lock when it signs this phone out.

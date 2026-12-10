@@ -30,7 +30,7 @@ public partial class MainWindowViewModelTests
 
     private static void Flush() => Dispatcher.UIThread.RunJobs();
 
-    // The pages only need something to call; nothing in these tests adds or removes a folder.
+    // The pages only need something to call. Nothing in these tests adds or removes a folder.
     private sealed class IdleFolderActions : IFolderActions
     {
         public Task<FolderOutcome> AddAsync(string path) => Task.FromResult(FolderOutcome.Done);
@@ -46,7 +46,7 @@ public partial class MainWindowViewModelTests
         public Task WhenIdleAsync() => Task.CompletedTask;
     }
 
-    // Queries run on the thread pool; pump the UI thread until their results are applied.
+    // Queries run on the thread pool. Pump the UI thread until their results are applied.
     private static async Task WaitUntil(Func<bool> done)
     {
         var deadline = DateTime.UtcNow.AddSeconds(10);
@@ -264,7 +264,7 @@ public partial class MainWindowViewModelTests
         var vm = Create();
 
         _library.RaiseChanged();
-        Flush(); // runs the posted refresh; it must not wait for the blocked queries
+        Flush(); // runs the posted refresh. It must not wait for the blocked queries
 
         Assert.Equal(0, vm.ReviewCount);
         gate.Set();
@@ -624,7 +624,7 @@ public partial class MainWindowViewModelTests
         await Ui.WaitUntil(() => folders.Folders[0].Summary == "810 files");
     }
 
-    // The hub outlives every page; a page made for one visit must not stay on its event.
+    // The hub outlives every page. A page made for one visit must not stay on its event.
     private int StatusSubscribers()
     {
         var field = typeof(ActivityHub).GetField(nameof(ActivityHub.StatusChanged),

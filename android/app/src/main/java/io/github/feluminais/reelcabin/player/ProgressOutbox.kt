@@ -49,7 +49,7 @@ public data class PendingProgress(
  *
  * Every change is in [file] before anything is sent. A file that can't be written leaves the entries in memory, still
  * on their way to the server, and the next change tries the file again. Its methods read or write the file on the
- * caller's thread; it is a few hundred bytes. What the server takes is told to [places], so a downloaded file starts
+ * caller's thread. It is a few hundred bytes. What the server takes is told to [places], so a downloaded file starts
  * there offline too.
  *
  * Keep in step with ProgressOutbox.cs: what an entry holds, which refusals drop it and the unwatched rule decide what
@@ -116,7 +116,7 @@ public class ProgressOutbox(
             try {
                 if (oldFile.exists()) oldFile.delete()
             } catch (_: SecurityException) {
-                // Left behind harmlessly; file now points to newFile.
+                // Left behind harmlessly. File now points to newFile.
             }
         }
     }

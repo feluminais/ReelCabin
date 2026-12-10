@@ -73,7 +73,7 @@ public class CollectionTileShapeTests
             Assert.True(IsAccent(pixels.GetPixel(ox + 32, oy + 1)), "tab top edge should carry the accent outline");
             Assert.True(IsAccent(pixels.GetPixel(ox + 63, oy + 9)), "tab right edge should carry the accent outline");
 
-            // The base of the tab stays open into the folder body — no line cutting across it.
+            // The base of the tab stays open into the folder body, with no line cutting across it.
             Assert.False(IsAccent(pixels.GetPixel(ox + 32, oy + 12)), "tab base must not be cut by an outline");
             Assert.False(IsAccent(pixels.GetPixel(ox + 32, oy + 13)), "tab base must not be cut by an outline");
 

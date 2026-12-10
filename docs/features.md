@@ -7,7 +7,7 @@
   rating of a show outside your library. Type `>` for commands such as *Rescan library*. With nothing typed it lists your
   last 20 searches.
 - `Ctrl+F` also finds genres, actors, directors and decades ("90s") among your titles and your watchlist, and picking
-  one lists what has it. A person found online lists their films and shows.
+  one lists what has it. A person found online lists their movies and shows.
 - **Movies**, **Shows** and the **Watchlist** filter by name, and under **Filters** by genre, actor, director or
   creator, decade, rating, length and language. Movies and shows can be narrowed to unwatched ones.
 - A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got.
@@ -26,17 +26,17 @@
 
 ## Watchlist
 
-The **Watchlist** keeps films and shows you want to get or watch later. Find one with `Ctrl+F`, open its page and choose
+The **Watchlist** keeps movies and shows you want to get or watch later. Find one with `Ctrl+F`, open its page and choose
 **Add to Watchlist**. Its description, rating, poster, seasons, genres and cast are stored, so the list works offline.
 
-A title whose files are in your library is marked **Downloaded**. It leaves the list once you watch the film, or start
+A title whose files are in your library is marked **Downloaded**. It leaves the list once you watch the movie, or start
 the show, after adding it. People watching your shared library don't have a watchlist.
 
-A saved film's data stays as it was fetched; **Refresh** on its page fetches it again.
+A saved movie's data stays as it was fetched; **Refresh** on its page fetches it again.
 
 ## Collections
 
-Collections group titles that belong together, such as a film series and its spin-off show. They have their own page,
+Collections group titles that belong together, such as a movie series and its spin-off show. They have their own page,
 **Collections**, where each one is a folder. Make one there with **New collection**, or with **Add to collection** on a
 title or a selection. A title can be in several collections and stays on **Movies** or **Shows**.
 
@@ -58,7 +58,7 @@ People watching your shared library don't see collections.
 ## Ratings and fresh data
 
 **IMDb and TMDB ratings.** Every rating carries a small TMDB or IMDb label, and cards show it under the title. A
-**Continue watching** card shows the rating of the film or show, whichever episode it is on. With both keys, cards,
+**Continue watching** card shows the rating of the movie or show, whichever episode it is on. With both keys, cards,
 full lists, title pages and the episode hover card show both ratings, and **Show TMDB first** decides which one
 leads on cards and in search. Under **Episode graph ratings**, **Auto** follows that order and fills gaps from the other source.
 Choose **IMDb** (via OMDb), **TMDB** or **IMDb pack** to colour the graph using one source.
@@ -86,7 +86,7 @@ found through TMDB updates through TMDB, and one found through OMDb (stored unde
 - Opening a show from search that is already in your library fetches it again first, so you can confirm it was not renewed.
 
 **Refresh.** A title's page says when its data last came from the source ("Updated 3 h ago", exact time on hover) and has a
-**Refresh** button. It fetches the whole show or film again: description, ratings, episodes, and whether a show is still
+**Refresh** button. It fetches the whole show or movie again: description, ratings, episodes, and whether a show is still
 airing. It works once a minute per title. A viewer on a shared library sees the time but cannot refresh.
 
 **Request limits.** ReelCabin counts its requests and keeps them under 900 a day and 150 an hour for OMDb (its free key

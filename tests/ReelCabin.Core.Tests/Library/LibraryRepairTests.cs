@@ -243,7 +243,7 @@ public sealed class LibraryRepairTests : IDisposable
         _matches.SetMatch(old, movie, [], 1, "auto");
         Played(old, watched: true);
 
-        // The first folder's drive is unplugged; a better copy arrives in the second folder.
+        // The first folder's drive is unplugged. A better copy arrives in the second folder.
         var unplugged = _lib.Root + "-unplugged";
         Directory.Move(_lib.Root, unplugged);
         try
@@ -551,7 +551,7 @@ public sealed class LibraryRepairTests : IDisposable
         var movie = Movie("Heat", 949);
         var file = await Scanned(@"heat.mkv");
         _matches.SetMatch(file, movie, [], 1, "auto");
-        // The row says missing; the file returned since the last scan.
+        // The row says missing. The file returned since the last scan.
         Sql("UPDATE files SET missing = 1 WHERE id = @file", new { file });
 
         Assert.Equal(0, _library.RemoveMissing(TargetKind.Title, movie));

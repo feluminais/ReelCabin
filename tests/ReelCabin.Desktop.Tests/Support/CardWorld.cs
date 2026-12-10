@@ -43,7 +43,7 @@ internal sealed class CardWorld
 
     // ---- What the dialogs answer, and what they were asked ----
 
-    /// <summary>What the name dialog answers; null cancels.</summary>
+    /// <summary>What the name dialog answers. Null cancels.</summary>
     public string? NameAnswer { get; set; }
 
     /// <summary>Answers the name question instead of <see cref="NameAnswer"/>, for a test with a real dialog.</summary>

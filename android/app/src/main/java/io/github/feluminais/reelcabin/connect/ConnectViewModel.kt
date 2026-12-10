@@ -41,7 +41,7 @@ public data class ConnectHandoff(
 public sealed interface Nearby {
     public data object Searching : Nearby
 
-    /** In name order; never empty. */
+    /** In name order. Never empty. */
     public data class Found(val servers: List<FoundServer>) : Nearby
 
     public data object NothingFound : Nearby
@@ -108,7 +108,7 @@ public sealed interface ConnectEvent {
  * Joining a server: a nearby one with the 6-digit code it shows, or any one with a pasted invite. Both end in a
  * redeem, which saves the connection. A password stays in its field only until the server has answered.
  *
- * Downloads kept for another account, or from another server, are deleted before the new one is saved; the same account
+ * Downloads kept for another account, or from another server, are deleted before the new one is saved. The same account
  * on the same server gets back the ones the server's sign-out locked.
  *
  * @param deviceName what the server's owner sees this phone called.
@@ -162,7 +162,7 @@ public class ConnectViewModel(
     // Redeemed but not saved: the invite is spent, so a retry saves this again.
     private var joined: Joined? = null
 
-    // Asked once before an invite's first connection to a private address; the answer stands for the rest of the screen.
+    // Asked once before an invite's first connection to a private address. The answer stands for the rest of the screen.
     private var askedForInvite = false
 
     // The invite waits for that answer.

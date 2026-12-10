@@ -100,7 +100,7 @@ public sealed class ImdbDataUpdater(
         }
     }
 
-    // The setting says whether IMDb ratings are at hand, which decides the rating shown first; then the stored titles
+    // The setting says whether IMDb ratings are at hand, which decides the rating shown first. Then the stored titles
     // take the file's ratings and the library's rows follow.
     private void Use()
     {

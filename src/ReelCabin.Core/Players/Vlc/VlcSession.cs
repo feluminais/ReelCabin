@@ -23,7 +23,7 @@ namespace ReelCabin.Core.Players.Vlc;
 /// <see cref="PlaybackEvent.FileChanged"/> and what follows belongs to that file.
 /// </para>
 /// <para>
-/// While VLC is still starting its HTTP interface does not answer yet; failed requests are ignored for as long as
+/// While VLC is still starting its HTTP interface does not answer yet. Failed requests are ignored for as long as
 /// the process lives, and asked again quickly until VLC answers the first time.
 /// </para>
 /// <para>
@@ -78,10 +78,10 @@ public sealed class VlcSession : IPlayerSession, IAttachableSession, IControllab
     private bool _attached;
     private int _misses;
 
-    /// <param name="player">VLC as detected; <see cref="PlayerInfo.ExePath"/> is launched.</param>
+    /// <param name="player">VLC as detected. <see cref="PlayerInfo.ExePath"/> is launched.</param>
     /// <param name="fetch">Asks VLC's HTTP interface for the status.</param>
-    /// <param name="fetchPlaylist">Asks VLC's HTTP interface for the playlist, to learn which file it moved to; null to follow the launched file only.</param>
-    /// <param name="sendCommand">Sends VLC's HTTP interface play, pause and seek commands; null to leave them undone.</param>
+    /// <param name="fetchPlaylist">Asks VLC's HTTP interface for the playlist, to learn which file it moved to. Null to follow the launched file only.</param>
+    /// <param name="sendCommand">Sends VLC's HTTP interface play, pause and seek commands. Null to leave them undone.</param>
     /// <param name="start">Starts the player process.</param>
     /// <param name="time">The clock for judging an early exit.</param>
     /// <param name="pollInterval">How often the status is asked for once VLC answers (default 5 s).</param>
@@ -216,7 +216,7 @@ public sealed class VlcSession : IPlayerSession, IAttachableSession, IControllab
     public Task StartAsync(string filePath, TimeSpan? startAt, CancellationToken ct) =>
         StartAsync(filePath, startAt, paused: false, ct);
 
-    /// <summary>Launches VLC; with <paramref name="paused"/> it opens the file without playing (<c>--start-paused</c>).</summary>
+    /// <summary>Launches VLC. With <paramref name="paused"/> it opens the file without playing (<c>--start-paused</c>).</summary>
     public Task StartAsync(string filePath, TimeSpan? startAt, bool paused, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -235,7 +235,7 @@ public sealed class VlcSession : IPlayerSession, IAttachableSession, IControllab
         }
         catch (SocketException e)
         {
-            _pump.Raise(new PlaybackEvent.Failed($"{Name} could not start: {e.Message}"));
+            _pump.Raise(new PlaybackEvent.Failed($"{Name} couldn't start: {e.Message}"));
             return Task.CompletedTask;
         }
 
@@ -280,7 +280,7 @@ public sealed class VlcSession : IPlayerSession, IAttachableSession, IControllab
         return Task.CompletedTask;
     }
 
-    /// <summary>Asks VLC for its position right now; null when it does not answer or is not playing.</summary>
+    /// <summary>Asks VLC for its position right now. Null when it does not answer or is not playing.</summary>
     public async Task<TimeSpan?> GetPositionAsync(CancellationToken ct)
     {
         int port;
@@ -296,7 +296,7 @@ public sealed class VlcSession : IPlayerSession, IAttachableSession, IControllab
     }
 
     /// <summary>
-    /// What VLC says right now, from one status request; null until Loaded, once VLC has gone, and when it does not
+    /// What VLC says right now, from one status request. Null until Loaded, once VLC has gone, and when it does not
     /// answer or has stopped.
     /// </summary>
     public async Task<PlayerSnapshot?> SnapshotAsync(CancellationToken ct)
@@ -414,7 +414,7 @@ public sealed class VlcSession : IPlayerSession, IAttachableSession, IControllab
         return await TryFetchAsync(port, password, stop).ConfigureAwait(false) ?? status;
     }
 
-    /// <summary>Sends one command; a VLC that does not take it (gone or going) is traced, not thrown.</summary>
+    /// <summary>Sends one command. A VLC that does not take it (gone or going) is traced, not thrown.</summary>
     private async Task CommandAsync(string query, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -452,7 +452,7 @@ public sealed class VlcSession : IPlayerSession, IAttachableSession, IControllab
     }
 
     /// <summary>
-    /// VLC reports the item it plays by id only, so a new id is looked up in the playlist; when that is another file
+    /// VLC reports the item it plays by id only, so a new id is looked up in the playlist. When that is another file
     /// than before, <see cref="PlaybackEvent.FileChanged"/> goes out ahead of the status, which already belongs to it.
     /// A playlist that does not answer is asked again at the next poll.
     /// </summary>
@@ -508,7 +508,7 @@ public sealed class VlcSession : IPlayerSession, IAttachableSession, IControllab
 
                 break;
             case VlcState.Stopped:
-                // Stopped is also what VLC says before it has opened the file; only a stop after playing is the end.
+                // Stopped is also what VLC says before it has opened the file. Only a stop after playing is the end.
                 if (_sawPlaying && !_endedRaised)
                 {
                     _endedRaised = true;

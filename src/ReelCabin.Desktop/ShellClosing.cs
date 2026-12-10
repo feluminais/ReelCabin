@@ -34,7 +34,7 @@ public sealed class ShellClosing(TrayController tray, PlayerExitPrompt? prompt, 
         }
         catch (Exception ex)
         {
-            // Closing goes ahead; AppHost.StopAsync still saves and closes whatever is left.
+            // Closing goes ahead. AppHost.StopAsync still saves and closes whatever is left.
             System.Diagnostics.Trace.TraceWarning($"Exit prompt failed: {ex}");
         }
 

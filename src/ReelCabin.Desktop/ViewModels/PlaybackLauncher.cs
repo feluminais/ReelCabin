@@ -20,7 +20,7 @@ public sealed class PlaybackLauncher
     private readonly Func<Task<TrackStart?>>? _chooseTracks;
     private int _starting;
 
-    /// <param name="askFinished">Shows "Did you finish ...?" and answers yes or no; null when the viewer closed it without answering.</param>
+    /// <param name="askFinished">Shows "Did you finish ...?" and answers yes or no. Null when the viewer closed it without answering.</param>
     public PlaybackLauncher(IPlaybackService playback, ActivityHub hub, Func<string, Task<bool?>> askFinished,
         Func<Task<TrackStart?>>? chooseTracks = null)
     {
@@ -32,7 +32,7 @@ public sealed class PlaybackLauncher
     }
 
     /// <summary>Call on the UI thread. Resumes the file where the viewer left it, or starts from the beginning when <paramref name="fromStart"/> is set. A failed start is logged, not thrown.</summary>
-    /// <param name="playerId">The player for this one start; null for the chosen one.</param>
+    /// <param name="playerId">The player for this one start. Null for the chosen one.</param>
     public Task PlayAsync(int fileId, string? playerId = null, bool fromStart = false) =>
         PlayAsync(fileId, playerId, prompt: false, fromStart);
 

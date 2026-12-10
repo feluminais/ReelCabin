@@ -85,7 +85,7 @@ public sealed class BulkObservableCollection<T> : ObservableCollection<T>, IMova
 
     int IMovableList.IndexOf(object item) => item is T found ? IndexOf(found) : -1;
 
-    /// <summary>Replaces the contents; the list control sees one change, not one per item.</summary>
+    /// <summary>Replaces the contents. The list control sees one change, not one per item.</summary>
     public void ReplaceAll(IEnumerable<T> items)
     {
         Items.Clear();

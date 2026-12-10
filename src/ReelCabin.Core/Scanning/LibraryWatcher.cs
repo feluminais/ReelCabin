@@ -81,7 +81,7 @@ public sealed class LibraryWatcher : IDisposable
     /// </summary>
     public void Refresh()
     {
-        // Read the store outside the lock; it only touches the database.
+        // Read the store outside the lock. It only touches the database.
         var wanted = _folders.All()
             .Where(f => f.Enabled && Directory.Exists(f.Path))
             .ToDictionary(f => f.Id);
@@ -94,7 +94,7 @@ public sealed class LibraryWatcher : IDisposable
 
             foreach (var (id, watch) in _watches.ToArray())
             {
-                // A watcher that reported an error may be dead (its folder vanished); a fresh one replaces it.
+                // A watcher that reported an error may be dead (its folder vanished). A fresh one replaces it.
                 if (wanted.TryGetValue(id, out var folder) && watch.Folder.Path == folder.Path && !watch.Broken) continue;
                 // The broken watch had a rescan planned or running that its shutdown cancels.
                 if (watch.Broken && wanted.ContainsKey(id)) recovering.Add(id);
@@ -184,7 +184,7 @@ public sealed class LibraryWatcher : IDisposable
                 // The buffer overflowed or the folder vanished: individual events are lost, so rescan it all.
                 created.Broken = true;
                 _hub.Log(ActivityLevel.Warning,
-                    $"Lost track of changes in {Path.GetFileName(folder.Path)}; rescanning it.",
+                    $"Lost track of changes in {Path.GetFileName(folder.Path)}. Rescanning it.",
                     e.GetException().Message);
                 Schedule(created);
             };
@@ -314,7 +314,7 @@ public sealed class LibraryWatcher : IDisposable
             held = watch.Held;
         }
 
-        // Read the files outside the lock; a slow drive must not stall the other folders.
+        // Read the files outside the lock. A slow drive must not stall the other folders.
         var seen = held.Keys.ToDictionary(path => path, path => Stamp(Path.Combine(watch.Folder.Path, path)));
 
         lock (_gate)
@@ -383,7 +383,7 @@ public sealed class LibraryWatcher : IDisposable
         }
         catch (AggregateException)
         {
-            // RunScan handles its own failures; nothing to surface here.
+            // RunScan handles its own failures. Nothing to surface here.
         }
 
         watch.Cancel.Dispose();
@@ -404,7 +404,7 @@ public sealed class LibraryWatcher : IDisposable
         /// <summary>Something changed while the running scan was under way.</summary>
         public bool Changed { get; set; }
 
-        /// <summary>When the last rescan ended, as a <see cref="Stopwatch"/> timestamp; null before the first.</summary>
+        /// <summary>When the last rescan ended, as a <see cref="Stopwatch"/> timestamp. Null before the first.</summary>
         public long? ScannedAt { get; set; }
 
         /// <summary>The skipped files to try again, each with what the last check saw of it.</summary>

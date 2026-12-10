@@ -24,7 +24,7 @@ internal sealed class FakeParties : IPartyService
     /// <summary>Every call about a room fails as a server that can't be reached does.</summary>
     public bool Unreachable { get; set; }
 
-    /// <summary>What every call about a room answers; null for a room that is gone.</summary>
+    /// <summary>What every call about a room answers. Null for a room that is gone.</summary>
     public PartyState? Room
     {
         get => _room;

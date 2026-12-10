@@ -49,7 +49,7 @@ public sealed record RatingVisibility
     [System.Text.Json.Serialization.JsonIgnore]
     public bool ShowsAnySource => Tmdb || Imdb;
 
-    /// <summary>The source whose icon goes beside a rating; null where it is switched off or no source is recorded.</summary>
+    /// <summary>The source whose icon goes beside a rating. Null where it is switched off or no source is recorded.</summary>
     public RatingSource? Icon(RatingSource? source) =>
         source == RatingSource.Tmdb && TmdbIcon || source == RatingSource.Imdb && ImdbIcon ? source : null;
 

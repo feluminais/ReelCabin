@@ -46,7 +46,7 @@ public sealed class ServerClockTests
         clock.Sample(Stamp(time, TimeSpan.Zero), Stamp(time, TimeSpan.FromMilliseconds(100)), ServerMs);
         time.Advance(TimeSpan.FromSeconds(10));
 
-        // Someone sets this PC's clock three hours on; the timestamps don't move, and nor does the server's time.
+        // Someone sets this PC's clock three hours on. The timestamps don't move, and nor does the server's time.
         time.SetWallClock(time.GetUtcNow().AddHours(3));
         clock.Sample(Stamp(time, TimeSpan.Zero), Stamp(time, TimeSpan.FromMilliseconds(300)), ServerMs + 10_000);
         time.Advance(TimeSpan.FromSeconds(10));

@@ -16,7 +16,7 @@ namespace ReelCabin.Desktop;
 
 public partial class App : Application
 {
-    // Closing waits at most this long for services to stop; the window is already gone by then.
+    // Closing waits at most this long for services to stop. The window is already gone by then.
     private static readonly TimeSpan ShutdownWait = TimeSpan.FromSeconds(10);
 
     private ServiceProvider? _services;

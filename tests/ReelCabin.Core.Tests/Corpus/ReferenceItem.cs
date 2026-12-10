@@ -16,11 +16,11 @@ namespace ReelCabin.Core.Tests.Corpus;
 /// show folder is its own item, with the movie file's relative path. If one top-level folder holds
 /// episodes of several different titles, each title is an item with path "folder#tmdbId".</item>
 /// <item><c>kind</c>: "movie" or "show". A show folder's kind and id are the show's.</item>
-/// <item><c>tmdbId</c>, <c>name</c>, <c>year</c>: the matched TMDB title; <c>tmdbId</c> is null when
+/// <item><c>tmdbId</c>, <c>name</c>, <c>year</c>: the matched TMDB title. <c>tmdbId</c> is null when
 /// nothing was matched, and then name/year come from the file name (a provisional title) or are null.</item>
-/// <item><c>status</c>: "matched" when every file of the item was matched; otherwise the first of
+/// <item><c>status</c>: "matched" when every file of the item was matched. Otherwise the first of
 /// "review", "offline", "pending" that applies. Entries the owner leaves at "review" are items that
-/// must stay unmatched; correcting one means setting its tmdbId, name, year and status "matched".</item>
+/// must stay unmatched. Correcting one means setting its tmdbId, name, year and status "matched".</item>
 /// </list>
 /// The same file shape is written to <c>expected-identification.draft.json</c> by the Record test.
 /// </summary>
@@ -42,7 +42,7 @@ public static class ReferenceFile
     /// <summary>The owner-reviewed list. Absent until the owner has reviewed the draft.</summary>
     public static string ReviewedPath => System.IO.Path.Combine(SourceTree.CorpusDirectory, "expected-identification.json");
 
-    /// <summary>Written by the Record test; the owner reviews it, then it becomes the reviewed list.</summary>
+    /// <summary>Written by the Record test. The owner reviews it, then it becomes the reviewed list.</summary>
     public static string DraftPath => System.IO.Path.Combine(SourceTree.CorpusDirectory, "expected-identification.draft.json");
 
     public static IReadOnlyList<ReferenceItem> Read(string path) =>

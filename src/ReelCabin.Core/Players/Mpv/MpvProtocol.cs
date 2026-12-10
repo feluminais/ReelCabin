@@ -17,7 +17,7 @@ public abstract record MpvMessage
     /// <summary>Whether playback has reached the end of the file (<c>eof-reached</c>).</summary>
     public sealed record EofReached(bool Reached) : MpvMessage;
 
-    /// <summary>The file mpv has open (<c>path</c>), as it was given to mpv; null when mpv has none.</summary>
+    /// <summary>The file mpv has open (<c>path</c>), as it was given to mpv. Null when mpv has none.</summary>
     public sealed record Path(string? File) : MpvMessage;
 
     /// <summary>The file stopped playing. <paramref name="Reason"/> is mpv's: eof, stop, quit, error, redirect.</summary>
@@ -25,7 +25,7 @@ public abstract record MpvMessage
 }
 
 /// <summary>
-/// mpv's JSON IPC: one JSON object per line. Commands go in as <c>{"command":[...]}</c>; property changes and
+/// mpv's JSON IPC: one JSON object per line. Commands go in as <c>{"command":[...]}</c>. Property changes and
 /// events come back as <c>{"event":"property-change","name":...,"data":...}</c> and <c>{"event":"end-file",...}</c>.
 /// </summary>
 public static class MpvProtocol
@@ -36,7 +36,7 @@ public static class MpvProtocol
     public const string EofReachedProperty = "eof-reached";
     public const string PathProperty = "path";
 
-    // Longer than any file; keeps a garbage number from overflowing TimeSpan.
+    // Longer than any file. Keeps a garbage number from overflowing TimeSpan.
     private const double MaxSeconds = 10_000_000;
 
     /// <summary>The command that asks mpv to report every change of <paramref name="property"/>.</summary>
@@ -117,7 +117,7 @@ public static class MpvProtocol
         if (!root.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String) return null;
         if (!root.TryGetProperty("data", out var data))
         {
-            // mpv leaves data out when the property is unavailable; for the path that means no file.
+            // mpv leaves data out when the property is unavailable. For the path that means no file.
             return name.GetString() == PathProperty ? new MpvMessage.Path(null) : null;
         }
 

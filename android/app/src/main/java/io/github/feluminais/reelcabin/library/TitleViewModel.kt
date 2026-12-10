@@ -41,7 +41,7 @@ public data class TitleState(
 }
 
 public sealed interface TitleEvent {
-    /** A watched mark didn't reach the server; the page shows it as it was. */
+    /** A watched mark didn't reach the server. The page shows it as it was. */
     public data object MarkNotSaved : TitleEvent
 }
 

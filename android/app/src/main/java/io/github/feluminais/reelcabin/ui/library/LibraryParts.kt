@@ -31,7 +31,7 @@ import io.github.feluminais.reelcabin.library.FileStatus
 import io.github.feluminais.reelcabin.library.Poster
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinSecondaryButton
 
-/** A poster at the card width, loaded by [images]; a plain tile when the title has none. */
+/** A poster at the card width, loaded by [images]. A plain tile when the title has none. */
 @Composable
 internal fun PosterImage(path: String?, images: ImageLoader, modifier: Modifier = Modifier) {
     val poster = remember(path) { Poster.of(path) }

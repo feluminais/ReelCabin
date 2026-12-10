@@ -17,12 +17,12 @@ and lets you share your library with family on Windows or Android.
 
 The beta runs on Windows 11 and is available in English. Download the installer ending in `win-x64-setup.exe` from
 the [latest Windows release](https://github.com/feluminais/ReelCabin/releases). You can install it without administrator
-rights or a separate .NET install. There’s also a portable zip.
+rights or a separate .NET install. There's also a portable zip.
 
 The installer isn't signed, so Windows SmartScreen warns once: choose **More info**, then **Run anyway**. Each release
 lists its files' SHA-256 hashes in the file ending in `SHA256SUMS.txt`; compare with `Get-FileHash <file>` in PowerShell.
 
-To watch someone else’s library, choose **Join a shared library** when you open ReelCabin.
+To watch someone else's library, choose **Join a shared library** when you open ReelCabin.
 [Connection steps](docs/sharing.md)
 
 1. For your own files, open ReelCabin and choose **Add folder**.
@@ -36,7 +36,7 @@ To watch someone else’s library, choose **Join a shared library** when you ope
   <img src="docs/screenshots/identify.webp" alt="Needs review shows three possible titles for Metropolis.mkv" width="860">
 </p>
 
-ReelCabin matches your files to movies and shows automatically. If it’s unsure, pick the right title in **Needs review**.
+ReelCabin matches your files to movies and shows automatically. If it's unsure, pick the right title in **Needs review**.
 [How matching works](docs/identification.md)
 
 ## Playback and progress
@@ -66,7 +66,7 @@ one-time invite from elsewhere. [Sharing setup](docs/sharing.md)
 
 ### Watch together
 
-Choose **Watch together** on a title’s page. Others can choose **Join** on **Home** to watch with you. By default,
+Choose **Watch together** on a title's page. Others can choose **Join** on **Home** to watch with you. By default,
 playback stays in sync when someone pauses or skips ahead. [Watch together setup](docs/sharing.md#watch-together)
 
 ### Android
@@ -75,7 +75,7 @@ You can watch a shared ReelCabin library on a phone or tablet with Android 10 or
 the library, or download movies and episodes to watch offline. ReelCabin syncs your progress when you reconnect.
 [Install the Android app and connect to a library](docs/sharing.md#android)
 
-## Customize
+## Customise
 
 <p align="center">
   <img src="docs/screenshots/settings.webp" alt="Display settings with size controls and the theme picker open" width="860">
@@ -106,7 +106,7 @@ use, change and share it, but a modified version you distribute must come with i
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata and images come from
 [The Movie Database](https://www.themoviedb.org). IMDb ratings, and titles when there is no TMDB key, come from IMDb through
-[OMDb](https://www.omdbapi.com). Screenshots show public-domain and Creative Commons films, and series with public-domain episodes.
+[OMDb](https://www.omdbapi.com). Screenshots show public-domain and Creative Commons movies, and shows with public-domain episodes.
 
 The Hierophant Green theme uses the colours of [Gruvbox](https://github.com/morhetz/gruvbox) by Pavel Pertsev, under the MIT
 licence. The Gruvbox name belongs to that project.

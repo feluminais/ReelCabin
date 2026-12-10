@@ -35,7 +35,7 @@ public sealed class ProgressOutboxTests
         /// <summary>What the server was sent, in order, each with the route it came on.</summary>
         public ConcurrentQueue<(string Route, ProgressEntry? Entry, WatchedRequest? Watched)> Received { get; } = new();
 
-        /// <summary>Replaces the normal answer of 204; returns true when it answered.</summary>
+        /// <summary>Replaces the normal answer of 204. Returns true when it answered.</summary>
         public Func<HttpContext, Task<bool>>? Override { get; set; }
 
         public ApiClient Client { get; private set; } = null!;

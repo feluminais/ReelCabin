@@ -4,7 +4,7 @@ namespace ReelCabin.Core.Metadata.Tmdb;
 
 /// <summary>
 /// TMDB issues two kinds of credentials. The v4 read access token is a JWT (starts with "eyJ") and goes
-/// in an Authorization header; the v3 API key is a short hex string and goes in the api_key query parameter.
+/// in an Authorization header. The v3 API key is a short hex string and goes in the api_key query parameter.
 /// </summary>
 public static class TmdbAuth
 {

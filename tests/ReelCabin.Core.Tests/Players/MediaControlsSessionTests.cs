@@ -76,7 +76,7 @@ public class MediaControlsSessionTests
 
         await session.StartAsync(File, null, Ct);
 
-        Assert.Equal(new PlaybackEvent.Failed("Media Player could not open the file"), await _events.WaitFor<PlaybackEvent.Failed>());
+        Assert.Equal(new PlaybackEvent.Failed("Media Player couldn't open the file"), await _events.WaitFor<PlaybackEvent.Failed>());
     }
 
     [Fact]
@@ -487,7 +487,7 @@ public class TimelineClockTests
     }
 }
 
-/// <summary>Windows media controls for one app; a test plays the app with <see cref="Set"/> and <see cref="Clear"/>.</summary>
+/// <summary>Windows media controls for one app. A test plays the app with <see cref="Set"/> and <see cref="Clear"/>.</summary>
 internal sealed class FakeMediaControls(string appId) : IMediaControls
 {
     private readonly Lock _gate = new();

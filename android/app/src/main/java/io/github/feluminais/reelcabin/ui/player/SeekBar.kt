@@ -43,7 +43,7 @@ import kotlin.math.roundToInt
 
 /**
  * Where the film is, and where a finger takes it: a thin line at rest, lit in the accent up to the knob. While a finger
- * is on it the line thickens, the knob grows and the time (and chapter, when enabled) shows above the knob; the seek
+ * is on it the line thickens, the knob grows and the time (and chapter, when enabled) shows above the knob. The seek
  * goes when the finger lifts. A tap seeks to where it lands.
  */
 @Composable

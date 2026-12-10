@@ -44,7 +44,7 @@ public data class SearchHit(
 )
 
 /**
- * The library of the server this phone joined. Every call goes over the network when reachable; a failure comes back
+ * The library of the server this phone joined. Every call goes over the network when reachable. A failure comes back
  * as an [Outcome.Err] and is told to the [monitor], which shows the states that hold.
  *
  * A read that finds the server out of reach gives the last answer kept in [cache] (persisted on disk across restarts)
@@ -90,7 +90,7 @@ public class LibraryRepository(
                         down = false
                         connected = true
                     }
-                    // A first try passes through Connecting, which says nothing about what was missed; a dropped
+                    // A first try passes through Connecting, which says nothing about what was missed. A dropped
                     // connection that tries again at once goes back to it, and whatever changed meanwhile was missed.
                     state != ConnectionState.Connecting || connected -> {
                         down = true
@@ -101,7 +101,7 @@ public class LibraryRepository(
         }
     }
 
-    /** The server answered last time it was asked; a call now likely gets through. */
+    /** The server answered last time it was asked. A call now likely gets through. */
     public val connected: Boolean
         get() = monitor.state.value == ConnectionState.Connected
 
@@ -162,7 +162,7 @@ public class LibraryRepository(
         }
     }
 
-    /** Titles in the library whose name matches [text]; blank text matches nothing and asks nothing. */
+    /** Titles in the library whose name matches [text]. Blank text matches nothing and asks nothing. */
     public suspend fun search(text: String): Outcome<List<SearchHit>> {
         val query = text.trim()
         if (query.isEmpty()) return Outcome.Ok(emptyList())
@@ -186,7 +186,7 @@ public class LibraryRepository(
         return if (outcome.isNotFound()) Outcome.Ok(null) else outcome.map { it.fileId }
     }
 
-    /** A file's name, length and saved progress; null when it is no longer shared with this account. */
+    /** A file's name, length and saved progress. Null when it is no longer shared with this account. */
     public suspend fun file(fileId: Int): Outcome<FileReply?> {
         val outcome = told(apiCall { api.get<FileReply>("files/$fileId") })
         val saved = (outcome as? Outcome.Ok)?.value?.saved

@@ -7,7 +7,7 @@
         <StackPanel Spacing="3">
             <SelectableTextBlock IsTabStop="False" FontWeight="SemiBold" Text="IMDb pack" />
             <SelectableTextBlock IsTabStop="False" Classes="muted" TextWrapping="Wrap"
-                                 Text="IMDb ratings for films, shows and episodes. Needs a TMDB or OMDb key." />
+                                 Text="IMDb ratings for movies, shows and episodes. Needs a TMDB or OMDb key." />
         </StackPanel>
         <SelectableTextBlock IsTabStop="False" x:Name="ImdbDataStatus" Text="{Binding Status}" TextWrapping="Wrap" />
         <WrapPanel ItemSpacing="8" LineSpacing="8">

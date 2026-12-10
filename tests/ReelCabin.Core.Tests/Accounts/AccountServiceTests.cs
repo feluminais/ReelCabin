@@ -683,7 +683,7 @@ public sealed class AccountServiceTests : IDisposable
             Interlocked.Decrement(ref hashing);
         };
 
-        // Two hash and 8 wait; the other 6 must come straight back.
+        // Two hash and 8 wait. The other 6 must come straight back.
         var busy = 0;
         var threads = Enumerable.Range(0, 16).Select(_ => new Thread(() =>
         {

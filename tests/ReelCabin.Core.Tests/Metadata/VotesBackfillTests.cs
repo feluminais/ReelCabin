@@ -91,7 +91,7 @@ public sealed class VotesBackfillTests : IDisposable
         Assert.Equal(4200, stored10.TmdbVotes);
         Assert.Equal((7.3, 554_000), (stored10.ImdbRating, stored10.ImdbVotes));
 
-        // Movie 20 genuinely had 0 votes and was already attempted in this session; no redundant fetch.
+        // Movie 20 genuinely had 0 votes and was already attempted in this session. No redundant fetch.
         Assert.Equal(0, await _backfill.RunAsync(Ct));
         Assert.Equal(2, _tmdb.TitleFetches.Count);
     }
@@ -111,7 +111,7 @@ public sealed class VotesBackfillTests : IDisposable
 
         _tmdb.FailingTitles[10] = new MetadataUnavailableException(UnavailableReason.ServerError, "TMDB answered 404.");
         Assert.Equal(1, await _backfill.RunAsync(Ct)); // skips 10 with warning, still fetches 20
-        Assert.Contains(_hub.Recent, e => e.Level == ActivityLevel.Warning && e.Message == "A title's vote count could not be fetched.");
+        Assert.Contains(_hub.Recent, e => e.Level == ActivityLevel.Warning && e.Message == "Couldn't fetch a title's vote count.");
         Assert.Equal(500, _store.GetTitle(CacheScope.Library, 20, TitleKind.Movie)!.Details.TmdbVotes);
     }
 }

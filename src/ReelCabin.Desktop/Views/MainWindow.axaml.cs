@@ -156,7 +156,7 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(ConnectionPanelViewModel.HasAction)) FocusNewPage();
     }
 
-    // Raised before the guide opens, so a new window knows it was asked for; an open one comes forward now.
+    // Raised before the guide opens, so a new window knows it was asked for. An open one comes forward now.
     private void OnGuideAsked()
     {
         _guideOpener = FocusedHere() ?? _guideOpener;
@@ -341,7 +341,7 @@ public partial class MainWindow : Window
         return true;
     }
 
-    // Backspace goes back and the right arrow forward; Alt with the left or right arrow as in a browser.
+    // Backspace goes back and the right arrow forward. Alt with the left or right arrow as in a browser.
     private static bool? HistoryStep(KeyEventArgs e) => (e.Key, e.KeyModifiers) switch
     {
         (Key.Back, KeyModifiers.None) or (Key.Left, KeyModifiers.Alt) or (Key.BrowserBack, _) => true,

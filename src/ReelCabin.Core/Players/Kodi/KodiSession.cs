@@ -19,16 +19,16 @@ namespace ReelCabin.Core.Players.Kodi;
 /// <para>
 /// Kodi runs once: a Kodi that is open already takes the file, and the session then stops the file when it is
 /// disposed and leaves Kodi open. Otherwise the session starts Kodi and closes it. A Kodi with a
-/// <c>portable_data</c> folder beside it is started in portable mode (<c>-p</c>); Kodi from the Microsoft Store is
+/// <c>portable_data</c> folder beside it is started in portable mode (<c>-p</c>). Kodi from the Microsoft Store is
 /// started by its app id. A Kodi the session started that does not answer within a minute (its remote control is
 /// off, or another program has the port) raises <see cref="PlaybackEvent.Failed"/>.
 /// </para>
 /// <para>
 /// When Kodi opens another file, the session raises <see cref="PlaybackEvent.FileChanged"/> and what follows belongs
-/// to that file; a file the viewer stops raises it with no path. <see cref="PlaybackEvent.Position"/> is raised at
+/// to that file. A file the viewer stops raises it with no path. <see cref="PlaybackEvent.Position"/> is raised at
 /// most once a second. <see cref="PlaybackEvent.Playing"/> and <see cref="PlaybackEvent.Paused"/> come as Kodi
 /// announces them, so a pause right after a play is raised too, however soon it follows. Kodi has no way to open a file paused, so a paused start pauses it the moment it starts
-/// playing; <see cref="PlaybackEvent.Loaded"/> comes once it is paused. A Kodi that was playing something else takes
+/// playing. <see cref="PlaybackEvent.Loaded"/> comes once it is paused. A Kodi that was playing something else takes
 /// a moment to switch: what it played before is reported only if it is still there 3 s after the file was sent.
 /// </para>
 /// <para>
@@ -105,8 +105,8 @@ public sealed class KodiSession : IPlayerSession, IAttachableSession, IControlla
     private string? _currentFile;
     private int _looksWithNothing;
 
-    /// <param name="player">Kodi as detected; <see cref="PlayerInfo.ExePath"/> is launched when no Kodi is open.</param>
-    /// <param name="connect">A link to the Kodi that is open now; null when there is none.</param>
+    /// <param name="player">Kodi as detected. <see cref="PlayerInfo.ExePath"/> is launched when no Kodi is open.</param>
+    /// <param name="connect">A link to the Kodi that is open now. Null when there is none.</param>
     /// <param name="start">Starts the player process.</param>
     /// <param name="folderExists">Whether a folder exists (default <see cref="Directory.Exists"/>).</param>
     /// <param name="time">The clock for throttling positions and judging an early exit.</param>
@@ -184,7 +184,7 @@ public sealed class KodiSession : IPlayerSession, IAttachableSession, IControlla
         StartAsync(filePath, startAt, paused: false, ct);
 
     /// <summary>
-    /// Opens the file in the Kodi that is open, or in one it launches; with <paramref name="paused"/> the file is
+    /// Opens the file in the Kodi that is open, or in one it launches. With <paramref name="paused"/> the file is
     /// paused as soon as it starts playing.
     /// </summary>
     public async Task StartAsync(string filePath, TimeSpan? startAt, bool paused, CancellationToken ct)
@@ -225,11 +225,11 @@ public sealed class KodiSession : IPlayerSession, IAttachableSession, IControlla
         _ = Task.Run(() => RunAsync(link, filePath, startAt, stop), CancellationToken.None);
     }
 
-    /// <summary>Asks Kodi for its position right now; null when no video plays or it does not answer.</summary>
+    /// <summary>Asks Kodi for its position right now. Null when no video plays or it does not answer.</summary>
     public async Task<TimeSpan?> GetPositionAsync(CancellationToken ct) =>
         (await ReadAsync(ct).ConfigureAwait(false))?.Position;
 
-    /// <summary>What Kodi says right now; null until Loaded, once Kodi has gone, and when no video plays or it does not answer.</summary>
+    /// <summary>What Kodi says right now. Null until Loaded, once Kodi has gone, and when no video plays or it does not answer.</summary>
     public Task<PlayerSnapshot?> SnapshotAsync(CancellationToken ct)
     {
         lock (_gate)
@@ -279,7 +279,7 @@ public sealed class KodiSession : IPlayerSession, IAttachableSession, IControlla
         if (process is not null) await PlayerLaunch.ReleaseAsync(process, _closeTimeout, _detached).ConfigureAwait(false);
     }
 
-    // The link and the player to talk to; null when there is none to talk to now.
+    // The link and the player to talk to. Null when there is none to talk to now.
     private (IKodiLink Link, int PlayerId)? Target()
     {
         lock (_gate)
@@ -310,7 +310,7 @@ public sealed class KodiSession : IPlayerSession, IAttachableSession, IControlla
         }
     }
 
-    // Takes the link as the session's own; false when the session was disposed meanwhile.
+    // Takes the link as the session's own. False when the session was disposed meanwhile.
     private bool Adopt(IKodiLink link)
     {
         lock (_gate)
@@ -378,7 +378,7 @@ public sealed class KodiSession : IPlayerSession, IAttachableSession, IControlla
                 {
                     if (_time.GetElapsedTime(_startStamp) >= ConnectTimeout)
                     {
-                        _pump.Raise(new PlaybackEvent.Failed($"Could not connect to {Name}"));
+                        _pump.Raise(new PlaybackEvent.Failed($"Couldn't connect to {Name}"));
                         return;
                     }
 
@@ -394,7 +394,7 @@ public sealed class KodiSession : IPlayerSession, IAttachableSession, IControlla
 
             if (file is not null && !await OpenAsync(link, file, startAt, stop).ConfigureAwait(false))
             {
-                _pump.Raise(new PlaybackEvent.Failed($"{Name} could not open the file"));
+                _pump.Raise(new PlaybackEvent.Failed($"{Name} couldn't open the file"));
                 return;
             }
 

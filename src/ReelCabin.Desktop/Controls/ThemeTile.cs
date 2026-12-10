@@ -17,7 +17,7 @@ public sealed class ThemeTile : Control
 
     public ThemeTile() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
 
-    /// <summary>The id a theme is saved under (Appearance); any id it does not know is the theme that follows Windows.</summary>
+    /// <summary>The id a theme is saved under (Appearance). Any id it does not know is the theme that follows Windows.</summary>
     public string? ThemeId
     {
         get => GetValue(ThemeIdProperty);

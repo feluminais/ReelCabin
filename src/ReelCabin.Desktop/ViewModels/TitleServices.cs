@@ -10,9 +10,9 @@ namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>What a title page and a card's menu need from the rest of the app. Every dialog and every call into the shell is a seam, so a test needs no window.</summary>
 /// <param name="PlayerName">The player the Play button names, or null when none is installed or chosen. Slow and it logs: a page asks once.</param>
-/// <param name="ConfirmDelete">Shows the files that would go to the Recycle Bin; true when the viewer confirmed.</param>
-/// <param name="ConfirmNotMedia">Asks whether to mark a title (named) as not a movie or show; true when the viewer confirmed.</param>
-/// <param name="IdentifyPending">Starts identification of what is pending (after a fix). Returns at once; the task ends with the queue.</param>
+/// <param name="ConfirmDelete">Shows the files that would go to the Recycle Bin. True when the viewer confirmed.</param>
+/// <param name="ConfirmNotMedia">Asks whether to mark a title (named) as not a movie or show. True when the viewer confirmed.</param>
+/// <param name="IdentifyPending">Starts identification of what is pending (after a fix). Returns at once. The task ends with the queue.</param>
 public sealed record TitleServices(
     ILibrary Library,
     ISearchService Search,
@@ -25,7 +25,7 @@ public sealed record TitleServices(
     Func<Task> IdentifyPending)
 {
     /// <summary>
-    /// Shows what a show chosen for one waiting file would do to the files around it; answers with what the viewer
+    /// Shows what a show chosen for one waiting file would do to the files around it. Answers with what the viewer
     /// chose to apply, or null for nothing. With no window to ask in, nothing is confirmed.
     /// </summary>
     public Func<FolderMatchProposal, Task<FolderMatchProposal?>> ConfirmFolderMatch { get; init; } = _ => Task.FromResult<FolderMatchProposal?>(null);
@@ -36,13 +36,13 @@ public sealed record TitleServices(
     /// <summary>What this run of the app can do, which decides the edits a page offers.</summary>
     public AppCapabilities Capabilities { get; init; } = AppCapabilities.Local;
 
-    /// <summary>This PC's own library, the same one as <see cref="Library"/>, which takes the edits; null for a viewer, whose pages offer none.</summary>
+    /// <summary>This PC's own library, the same one as <see cref="Library"/>, which takes the edits. Null for a viewer, whose pages offer none.</summary>
     public IOwnerLibrary? Owner { get; init; }
 
-    /// <summary>The owner's watchlist; null for a viewer, whose pages offer none.</summary>
+    /// <summary>The owner's watchlist. Null for a viewer, whose pages offer none.</summary>
     public IWatchlist? Watchlist { get; init; }
 
-    /// <summary>Which ratings are shown; null shows all.</summary>
+    /// <summary>Which ratings are shown. Null shows all.</summary>
     public RatingSwitches? Ratings { get; init; }
 
     /// <summary>Tiles or rows on the Continue watching and Recently added pages.</summary>
@@ -63,22 +63,22 @@ public sealed record TitleServices(
     /// <summary>The dialogs a card's menu opens.</summary>
     public CardDialogs Dialogs { get; init; } = CardDialogs.None;
 
-    /// <summary>Asks before a change that can't be taken back; true when the viewer confirmed. With no window to ask in, nothing is confirmed.</summary>
+    /// <summary>Asks before a change that can't be taken back. True when the viewer confirmed. With no window to ask in, nothing is confirmed.</summary>
     public Func<ConfirmPrompt, Task<bool>> Confirm { get; init; } = _ => Task.FromResult(false);
 
-    /// <summary>Where "Change poster" finds other posters; null where the owner's PC isn't this one.</summary>
+    /// <summary>Where "Change poster" finds other posters. Null where the owner's PC isn't this one.</summary>
     public IPosterSource? PosterSource { get; init; }
 
-    /// <summary>People's photos for the cast under a description; null shows none.</summary>
+    /// <summary>People's photos for the cast under a description. Null shows none.</summary>
     public PersonPhotos? People { get; init; }
 
-    /// <summary>The session bar, which "Watch together" opens a room through; null for a run without watch together.</summary>
+    /// <summary>The session bar, which "Watch together" opens a room through. Null for a run without watch together.</summary>
     public PartyBarViewModel? Party { get; init; }
 
-    /// <summary>Per-title audio and subtitle overrides; null for a viewer or test without a local database.</summary>
+    /// <summary>Per-title audio and subtitle overrides. Null for a viewer or test without a local database.</summary>
     public TitleTracksStore? TitleTracks { get; init; }
 
-    /// <summary>Probes local media files for Media info and file-aware track pickers; null when unavailable.</summary>
+    /// <summary>Probes local media files for Media info and file-aware track pickers. Null when unavailable.</summary>
     public IMediaInfoProbe? MediaInfo { get; init; }
 
     /// <summary>Current global audio and subtitle defaults from Settings.</summary>
@@ -181,7 +181,7 @@ public sealed record TitleServices(
     /// <summary>The library's files are on this PC, so File Explorer can show them.</summary>
     public bool FilesHere => Capabilities.ManagesFolders;
 
-    /// <summary>Shows "Change poster" for a library title; true when its poster changed. Call on the UI thread.</summary>
+    /// <summary>Shows "Change poster" for a library title. True when its poster changed. Call on the UI thread.</summary>
     public async Task<bool> ChangePosterAsync(int titleId, string name)
     {
         PosterState? state;

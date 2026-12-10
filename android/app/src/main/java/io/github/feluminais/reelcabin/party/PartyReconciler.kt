@@ -129,7 +129,7 @@ public class PartyReconciler {
         // Further than playing and whole-second positions take it: the player jumped.
         val leapt = abs(nowS - predictedS) > POSITION_STEP_S
 
-        // A player can show this app's seek later than EchoWindow; jumping onto its target, it is that seek landing.
+        // A player can show this app's seek later than EchoWindow. Jumping onto its target, it is that seek landing.
         val pending = guard
         val landing = pending != null && !pending.landed && leapt && onTarget(pending, nowS)
         val jumped = moved && !landing && !recent(seekSentMs, serverNowMs, ECHO_WINDOW_MS)

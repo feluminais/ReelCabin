@@ -4,7 +4,7 @@ using ReelCabin.Core.Library;
 
 namespace ReelCabin.Desktop.ViewModels;
 
-/// <summary>A file that would be matched; the viewer can leave it out.</summary>
+/// <summary>A file that would be matched. The viewer can leave it out.</summary>
 public sealed partial class FolderMatchRow(FolderMatchFile file) : ObservableObject
 {
     public FolderMatchFile File { get; } = file;

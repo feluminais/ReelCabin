@@ -1,4 +1,3 @@
-# ─────────────────────────────────────────────────────────────────────────────
 # ReelCabin detekt config (1.23.x)
 #
 # Catches real bugs and Compose mistakes. No baseline: any finding fails
@@ -7,7 +6,6 @@
 # detekt 1.23.7 ships kotlin-compiler-embeddable 1.9, so it runs without
 # type resolution against this Kotlin 2.3 code: the rules that need types
 # are off below.
-# ─────────────────────────────────────────────────────────────────────────────
 
 build:
   maxIssues: 0
@@ -27,7 +25,7 @@ console-reports:
 output-reports:
   active: true
 
-# ── Complexity ─────────────────────────────────────────────────────────────
+# Complexity
 complexity:
   active: true
   CognitiveComplexMethod:
@@ -40,7 +38,7 @@ complexity:
     active: true
   CyclomaticComplexMethod:
     active: true
-    threshold: 25  # generous — Compose UI methods naturally branch
+    threshold: 25  # generous: Compose UI methods naturally branch
   LargeClass:
     active: true
     threshold: 600
@@ -60,7 +58,7 @@ complexity:
   TooManyFunctions:
     active: false  # Composable files routinely have many small functions
 
-# ── Empty blocks ───────────────────────────────────────────────────────────
+# Empty blocks
 empty-blocks:
   active: true
   EmptyCatchBlock:
@@ -93,7 +91,7 @@ empty-blocks:
   EmptyWhileBlock:
     active: true
 
-# ── Exception handling ─────────────────────────────────────────────────────
+# Exception handling
 exceptions:
   active: true
   # Catching Exception is fine when a CancellationException is rethrown
@@ -115,18 +113,18 @@ exceptions:
   RethrowCaughtException:
     active: true
 
-# ── Naming ─────────────────────────────────────────────────────────────────
+# Naming
 naming:
   active: true
-  # Compose composables are CamelCase by Compose convention — detekt's
+  # Compose composables are CamelCase by Compose convention. detekt's
   # default flags them as "function name should be lowerCamelCase".
   # Exclude functions annotated @Composable or returning Unit and starting
   # with a capital letter. (See compose-rules ComposableNaming for the
-  # opposite — non-UI composables should be lowerCamelCase.)
+  # opposite: non-UI composables should be lowerCamelCase.)
   FunctionNaming:
     active: true
     ignoreAnnotated: ['Composable']
-  # Top-level constants in feature files (e.g. MAX_NAME_LENGTH) — fine.
+  # Top-level constants in feature files (e.g. MAX_NAME_LENGTH) are fine.
   TopLevelPropertyNaming:
     active: true
     constantPattern: '[A-Z][_A-Z0-9]*'
@@ -135,7 +133,7 @@ naming:
     active: true
     constantPattern: '[A-Z][_A-Z0-9]*|[a-z][A-Za-z0-9]*'
 
-# ── Performance ────────────────────────────────────────────────────────────
+# Performance
 performance:
   active: true
   ArrayPrimitive:
@@ -147,7 +145,7 @@ performance:
   UnnecessaryTemporaryInstantiation:
     active: true
 
-# ── Potential bugs (HIGHEST PAYOFF) ───────────────────────────────────────
+# Potential bugs (HIGHEST PAYOFF)
 # These are the rules that catch real defects. Almost everything here
 # stays at default + active=true.
 potential-bugs:
@@ -188,7 +186,7 @@ potential-bugs:
     active: true
   NullableToStringCall:
     active: false  # Requires type resolution
-  # RedundantElseInWhen — removed in detekt 1.23, the Kotlin compiler
+  # RedundantElseInWhen: removed in detekt 1.23, the Kotlin compiler
   # already enforces this with `NO_ELSE_IN_WHEN` warnings.
   UnconditionalJumpStatementInLoop:
     active: true
@@ -212,7 +210,7 @@ potential-bugs:
   WrongEqualsTypeParameter:
     active: true
 
-# ── Style ──────────────────────────────────────────────────────────────────
+# Style
 style:
   active: true
   WildcardImport:
@@ -220,14 +218,14 @@ style:
   # Magic numbers in Compose UI (dp, sp values) are everywhere by design.
   MagicNumber:
     active: false
-  # FunctionMaxLength was removed in detekt 1.23 — ours go long for
+  # FunctionMaxLength was removed in detekt 1.23. Ours go long for
   # clarity anyway, so the rule wouldn't have helped much.
-  # ReturnCount — `Outcome` chains can have many early-returns, that's the
+  # ReturnCount: `Outcome` chains can have many early-returns, that's the
   # whole point. Loosen.
   ReturnCount:
     active: true
     max: 6
-  # MaxLineLength — set to 140 to match what most files comfortably fit.
+  # MaxLineLength: set to 140 to match what most files comfortably fit.
   MaxLineLength:
     active: true
     maxLineLength: 140
@@ -236,19 +234,19 @@ style:
     excludeCommentStatements: true
   NewLineAtEndOfFile:
     active: true
-  # `data class` toString — fine. We don't override.
+  # `data class` toString is fine. We don't override.
   DataClassContainsFunctions:
     active: false
   ForbiddenComment:
     active: true
     comments:
-      - reason: 'Forbidden TODO — write the open item down outside the code'
+      - reason: 'Forbidden TODO: write the open item down outside the code'
         value: 'TODO[:\\(]'
-      - reason: 'Forbidden FIXME — write the open item down outside the code'
+      - reason: 'Forbidden FIXME: write the open item down outside the code'
         value: 'FIXME[:\\(]'
-      - reason: 'Date provenance — git holds the history'
+      - reason: 'Date provenance: git holds the history'
         value: '\(20[0-9][0-9]-[0-9][0-9]'
-      - reason: 'Analogy-as-spec — state the contract, or write "Keep in step with X.cs" and why'
+      - reason: 'Analogy-as-spec: state the contract, or write "Keep in step with X.cs" and why'
         value: '[Ss]ame shape as|[Aa]s on the desktop'
     excludes: ['**/test/**']
   UnusedImports:
@@ -264,8 +262,8 @@ style:
   UtilityClassWithPublicConstructor:
     active: true
 
-# ── Coroutines ─────────────────────────────────────────────────────────────
-# Hugely valuable — these catch our exact CancellationException patterns.
+# Coroutines
+# These catch our exact CancellationException patterns.
 coroutines:
   active: true
   GlobalCoroutineUsage:
@@ -281,7 +279,7 @@ coroutines:
   SuspendFunWithFlowReturnType:
     active: true
 
-# ── Formatting (ktlint via detekt-formatting) ──────────────────────────────
+# Formatting (ktlint via detekt-formatting)
 formatting:
   active: true
   android: false
@@ -366,7 +364,7 @@ formatting:
     active: true
     maxLineLength: 140
 
-# ── Compose rules (mrmans0n/compose-rules) ─────────────────────────────────
+# Compose rules (mrmans0n/compose-rules)
 Compose:
   CompositionLocalAllowlist:
     active: true

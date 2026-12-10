@@ -20,7 +20,7 @@ public sealed class Identifier(IMetadataProvider provider)
 
     /// <summary>
     /// One pool candidate. <see cref="BaseScore"/> is the best score over all attempts (each already reduced
-    /// for dropped words); the duration penalty is kept apart so a later attempt cannot undo it.
+    /// for dropped words). The duration penalty is kept apart so a later attempt cannot undo it.
     /// </summary>
     private sealed record Entry(SearchCandidate Candidate, double BaseScore, bool DurationMismatch)
     {
@@ -327,7 +327,7 @@ public sealed class Identifier(IMetadataProvider provider)
     /// </summary>
     private async Task<EpisodeMatch?> ResolveEpisodesAsync(ParsedMedia parsed, TitleDetails show, CancellationToken ct)
     {
-        // A season the show does not list is never fetched; with no list at all, only season 0 is skipped.
+        // A season the show does not list is never fetched. With no list at all, only season 0 is skipped.
         async Task<SeasonDetails?> Season(int number) =>
             show.SeasonNumbers.Contains(number) || (number != 0 && show.SeasonNumbers.Count == 0)
                 ? await provider.GetSeasonAsync(show.TmdbId, number, ct).ConfigureAwait(false)

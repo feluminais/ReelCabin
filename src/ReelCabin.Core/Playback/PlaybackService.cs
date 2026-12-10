@@ -15,14 +15,14 @@ public interface IPlaybackService
     /// Plays a library file in the chosen player, resuming at the saved position unless the file is watched or
     /// <paramref name="fromStart"/> is set. Problems are logged to the activity hub, not thrown.
     /// </summary>
-    /// <param name="playerId">The player for this one start (see <see cref="PlayerDetector.Installed"/>); null for the chosen one.</param>
+    /// <param name="playerId">The player for this one start (see <see cref="PlayerDetector.Installed"/>). Null for the chosen one.</param>
     /// <param name="tracks">Track preferences for this start, or null to use Settings.</param>
     Task PlayAsync(int fileId, bool fromStart, CancellationToken ct, string? playerId = null, PlaybackTracks? tracks = null);
 
     /// <summary>
     /// A launch-only player closed, or a player that reports progress closed without having reported anything, so
     /// nobody knows whether the viewer finished the file: the arguments are the file that was playing and its title.
-    /// Raised on a background thread; answer with <see cref="AnswerFinished"/>.
+    /// Raised on a background thread. Answer with <see cref="AnswerFinished"/>.
     /// </summary>
     event Action<int, string>? AskFinished;
 
@@ -38,7 +38,7 @@ public interface IPlaybackService
     /// <summary>The name of the player running the current file, or null when nothing plays.</summary>
     string? CurrentPlayer { get; }
 
-    /// <summary>Asks the current player where it is and saves that position; the file keeps playing.</summary>
+    /// <summary>Asks the current player where it is and saves that position. The file keeps playing.</summary>
     Task SavePositionAsync(CancellationToken ct);
 
     /// <summary>
@@ -66,14 +66,14 @@ public interface IPlaybackService
     /// <summary>
     /// The library file the current session is on: raised when a session starts, when its player moves to another file,
     /// and with null when the session ends or its player moves to a file outside the library. Raised only on a change, on
-    /// whichever thread made it; handlers must not wait on the service.
+    /// whichever thread made it. Handlers must not wait on the service.
     /// </summary>
     event Action<int?>? NowPlayingChanged;
 }
 
 /// <summary>
 /// Plays files in external players and keeps the viewer's progress. One file plays at a time: starting another
-/// saves and closes the first. Player events arrive on background threads; each session's state is guarded by its
+/// saves and closes the first. Player events arrive on background threads. Each session's state is guarded by its
 /// own lock, and every save is one short upsert.
 /// </summary>
 public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
@@ -82,7 +82,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
     private const double RealPositionS = 1;
     private static readonly TimeSpan PositionTimeout = TimeSpan.FromSeconds(2);
 
-    // One entry while a player has stopped reporting; it leaves when a player is heard again.
+    // One entry while a player has stopped reporting. It leaves when a player is heard again.
     private const string SilentKey = "player-silent";
 
     private readonly IPlaybackSource _source;
@@ -298,7 +298,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
     }
 
     /// <param name="controlled">How to start a player the app drives, or null to start as Play does.</param>
-    /// <returns>The player when <paramref name="controlled"/> is set and it started; otherwise null.</returns>
+    /// <returns>The player when <paramref name="controlled"/> is set and it started. Otherwise null.</returns>
     private async Task<IControllablePlayer?> PlayGatedAsync(int fileId, bool fromStart, string? playerId, PlaybackTracks? tracks,
         ControlledStart? controlled, CancellationToken ct)
     {
@@ -370,7 +370,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         var player = playerId is null ? _detector.Resolve(settings) : _detector.Installed(settings).FirstOrDefault(p => p.Id == playerId);
         if (player is null)
         {
-            // Resolve logs its own reason; a player picked for this one start has only this.
+            // Resolve logs its own reason. A player picked for this one start has only this.
             if (playerId is not null) _hub.Log(ActivityLevel.Warning, "Player not found", "Choose another player in Settings");
             _source.Released(target.Locator);
             return null;
@@ -528,7 +528,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
             }
             catch (Exception ex) when (IsSaveFailure(ex))
             {
-                // The player keeps playing; say so once instead of on every position.
+                // The player keeps playing. Say so once instead of on every position.
                 Trace.TraceWarning($"Could not save progress: {ex}");
                 LogSaveFailureOnce(playing);
             }
@@ -583,7 +583,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         _hub.Resolve(SilentKey);
     }
 
-    // The session lost the player while it may still be playing. What was saved stands; nothing more comes.
+    // The session lost the player while it may still be playing. What was saved stands. Nothing more comes.
     private void LogReportingStopped(Playing playing)
     {
         lock (playing.Gate)
@@ -608,7 +608,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
 
     /// <summary>
     /// The player moved to another file (or closed its file). The file it leaves keeps the position it had reached,
-    /// and marked watched when that counts as watched; from here on the positions belong to the new file, or to
+    /// and marked watched when that counts as watched. From here on the positions belong to the new file, or to
     /// nothing when the new file is not in the library.
     /// </summary>
     private void OnFileChanged(Playing playing, string? path)
@@ -789,13 +789,13 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // The player may be gone already; the last reported position stands.
+            // The player may be gone already. The last reported position stands.
             Trace.TraceInformation($"No final position from {playing.Title}: {ex.Message}");
             return null;
         }
     }
 
-    /// <summary>Saves <paramref name="position"/> (or the last reported one); <paramref name="final"/> ends the session's saving.</summary>
+    /// <summary>Saves <paramref name="position"/> (or the last reported one). <paramref name="final"/> ends the session's saving.</summary>
     /// <returns>False when the session had already ended.</returns>
     private bool SaveAt(Playing playing, TimeSpan? position, bool final)
     {
@@ -923,7 +923,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         public string? Locator => locator;
         public long StartStamp => startStamp;
 
-        // Everything below is guarded by Gate. The file changes when the player moves on to another one; it is
+        // Everything below is guarded by Gate. The file changes when the player moves on to another one. It is
         // null while the player has a file that is not in the library, or none.
         public int? FileId = fileId;
         public string Title = title;

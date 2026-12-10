@@ -16,7 +16,7 @@ public class FfprobeDurationProbeTests
         }
         """;
 
-    // Matroska files often carry no format duration; the stream tags have it.
+    // Matroska files often carry no format duration. The stream tags have it.
     private const string StreamTagJson = """
         {
           "streams": [

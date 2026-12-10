@@ -51,7 +51,7 @@ internal fun previousChapterTimeS(chapters: List<Chapter>, positionS: Double): D
     val index = chapterIndexAt(chapters, positionS)
     if (index < 0) return null
     val current = chapters[index]
-    // If more than 3 seconds into the current chapter, jump to its start; otherwise go to the previous chapter.
+    // If more than 3 seconds into the current chapter, jump to its start. Otherwise go to the previous chapter.
     return when {
         positionS - current.timeS > RESTART_CHAPTER_THRESHOLD_S -> current.timeS
         index > 0 -> chapters[index - 1].timeS

@@ -86,7 +86,7 @@ public sealed class PairingCodes(TimeProvider? time = null)
     }
 
     /// <summary>
-    /// Takes the answer of one try. A match uses the code up; a mismatch counts against it. One step, so two tries at
+    /// Takes the answer of one try. A match uses the code up. A mismatch counts against it. One step, so two tries at
     /// once can neither both succeed nor slip past the limit.
     /// </summary>
     /// <returns>True only for the match that used up an active code.</returns>

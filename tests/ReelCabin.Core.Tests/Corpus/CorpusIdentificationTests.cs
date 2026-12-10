@@ -43,7 +43,7 @@ public class CorpusIdentificationTests
     }
 
     /// <summary>
-    /// Amazon's Futurama season 5 is the four films in four parts each; TMDB lists each film once, in Specials.
+    /// Amazon's Futurama season 5 is the four films in four parts each. TMDB lists each film once, in Specials.
     /// Every part links to its film, with its number.
     /// </summary>
     [Fact]

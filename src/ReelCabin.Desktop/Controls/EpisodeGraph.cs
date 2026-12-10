@@ -8,7 +8,7 @@ using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Controls;
 
-/// <summary>The episode under the pointer, and where its cell is in the graph's own coordinates; null when the pointer is on none.</summary>
+/// <summary>The episode under the pointer, and where its cell is in the graph's own coordinates. Null when the pointer is on none.</summary>
 public sealed class GraphHoverEventArgs(GraphEpisode? episode, Rect cell) : EventArgs
 {
     public GraphEpisode? Episode { get; } = episode;
@@ -33,7 +33,7 @@ public sealed class GraphChosenEventArgs(int season, int? episode) : EventArgs
 /// </summary>
 public sealed class EpisodeGraph : Control
 {
-    /// <summary>How strongly the outline of an episode with no file shows; the legend's swatch uses the same value.</summary>
+    /// <summary>How strongly the outline of an episode with no file shows. The legend's swatch uses the same value.</summary>
     public const double NoFileOpacity = 0.7;
 
     /// <summary>Room inside the control's bounds for the hover ring, which inflates 2.5 px past each cell.</summary>
@@ -45,7 +45,7 @@ public sealed class EpisodeGraph : Control
     public static readonly StyledProperty<GraphMode> ModeProperty =
         AvaloniaProperty.Register<EpisodeGraph, GraphMode>(nameof(Mode), GraphMode.Ratings);
 
-    /// <summary>The season the page lists below the graph; its heading is marked.</summary>
+    /// <summary>The season the page lists below the graph. Its heading is marked.</summary>
     public static readonly StyledProperty<int?> SelectedSeasonProperty =
         AvaloniaProperty.Register<EpisodeGraph, int?>(nameof(SelectedSeason));
 
@@ -141,9 +141,6 @@ public sealed class EpisodeGraph : Control
     /// <summary>A cell or a season heading was pressed.</summary>
     public event EventHandler<GraphChosenEventArgs>? Chosen;
 
-    /// <summary>The cell the pointer is on, if any (for tests and the page).</summary>
-    public GraphEpisode? Hovered => _hover is { } h ? Seasons?[h.Season].Episodes[h.Episode] : null;
-
     public GraphLayout Layout => _layout;
 
     internal GraphEpisode? EpisodeAt(Point point) =>
@@ -176,7 +173,7 @@ public sealed class EpisodeGraph : Control
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        // The page may give a different width than it measured with; wrap to the width the control really has.
+        // The page may give a different width than it measured with. Wrap to the width the control really has.
         if (Relayout(Math.Max(0, finalSize.Width - 2 * RingPad))) InvalidateMeasure();
         return finalSize;
     }
@@ -288,7 +285,7 @@ public sealed class EpisodeGraph : Control
         }
     }
 
-    // Watched is the accent; started is part accent, in proportion; not watched is a plain tile; no file is an outline in the muted colour.
+    // Watched is the accent. Started is part accent, in proportion. Not watched is a plain tile. No file is an outline in the muted colour.
     private void DrawProgressCell(DrawingContext context, GraphEpisode episode, Rect rect)
     {
         if (episode.Hidden)

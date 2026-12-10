@@ -62,7 +62,7 @@ public sealed class PhotoEditorTests : IDisposable
         var wide = new SKSize(400, 200);
 
         Assert.Equal(SKRect.Create(0, 100, 200, 100), PosterPhoto.Place(wide, frame, new PhotoPlacement()));
-        // Sideways it can't leave the frame's edges; downwards it goes as far as the bottom edge.
+        // Sideways it can't leave the frame's edges. Downwards it goes as far as the bottom edge.
         Assert.Equal(SKRect.Create(0, 200, 200, 100), PosterPhoto.Place(wide, frame, new PhotoPlacement(X: 0.9, Y: 2)));
     }
 

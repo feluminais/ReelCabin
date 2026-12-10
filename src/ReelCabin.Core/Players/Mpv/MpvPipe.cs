@@ -15,7 +15,7 @@ public interface IMpvPipe : IDisposable
 /// <summary>An <see cref="IMpvPipe"/> over a Windows named pipe.</summary>
 internal sealed class NamedPipeMpvPipe : IMpvPipe
 {
-    // mpv creates the pipe a moment after it starts; each attempt waits this long for it to appear.
+    // mpv creates the pipe a moment after it starts. Each attempt waits this long for it to appear.
     private static readonly TimeSpan AttemptTimeout = TimeSpan.FromMilliseconds(200);
 
     private readonly NamedPipeClientStream _stream;
@@ -33,7 +33,7 @@ internal sealed class NamedPipeMpvPipe : IMpvPipe
         };
     }
 
-    /// <summary>One attempt to connect to <c>\\.\pipe\&lt;pipeName&gt;</c>; null when it is not there yet.</summary>
+    /// <summary>One attempt to connect to <c>\\.\pipe\&lt;pipeName&gt;</c>. Null when it is not there yet.</summary>
     public static async Task<IMpvPipe?> TryConnectAsync(string pipeName, CancellationToken ct)
     {
         var stream = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);

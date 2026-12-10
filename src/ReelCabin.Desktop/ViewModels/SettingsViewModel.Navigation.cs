@@ -226,7 +226,7 @@ public sealed partial class SettingsViewModel
 
     private void InitNavigation()
     {
-        // Open API keys automatically when nothing is configured yet; fold once set up.
+        // Open API keys automatically when nothing is configured yet. Fold once set up.
         ShowsKeys = !_savedKeys.Tmdb && !_savedKeys.Omdb;
 
         _sectionSpecs =

@@ -28,7 +28,7 @@ public sealed class ListLooks(SettingsStore? settings = null)
         }
     }
 
-    /// <summary>Keeps the choice for the next visit; it holds for this run even when settings.json can't be written.</summary>
+    /// <summary>Keeps the choice for the next visit. It holds for this run even when settings.json can't be written.</summary>
     public void Save(ListKind kind, ListLook look)
     {
         if (For(kind) == look) return;
@@ -43,7 +43,7 @@ public sealed class ListLooks(SettingsStore? settings = null)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SettingsUnreadableException)
         {
-            // The page shows the choice; only the next run forgets it.
+            // The page shows the choice. Only the next run forgets it.
         }
     }
 }

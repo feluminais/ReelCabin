@@ -8,7 +8,7 @@ namespace ReelCabin.Desktop.Views;
 
 /// <summary>
 /// The "Fix match" search. Its owner shows it by giving it a view model and hides it by taking the view model away
-/// (the view stays in the tree, hidden). Opening puts the caret in the search box; closing gives the focus back to
+/// (the view stays in the tree, hidden). Opening puts the caret in the search box. Closing gives the focus back to
 /// what had it before, normally the button that opened the search.
 /// </summary>
 public partial class FixMatchPickerView : UserControl

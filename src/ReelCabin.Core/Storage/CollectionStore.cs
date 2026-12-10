@@ -6,7 +6,7 @@ using Microsoft.Data.Sqlite;
 namespace ReelCabin.Core.Storage;
 
 /// <param name="Position">Its place among the collections. Equal places go by name.</param>
-/// <param name="PosterPath">The picture its tile shows, kept in <see cref="CustomPosters"/>; null shows its titles' posters.</param>
+/// <param name="PosterPath">The picture its tile shows, kept in <see cref="CustomPosters"/>. Null shows its titles' posters.</param>
 public sealed record CollectionRow(int Id, string Name, int Position = 0, string? PosterPath = null);
 
 /// <summary>A library title in a collection.</summary>
@@ -18,13 +18,13 @@ public sealed record CollectionSavedMember(int CollectionId, int TmdbId, TitleKi
 
 /// <summary>
 /// Collections: named groups of titles that exist only in the database. A title can be in several, and a collection
-/// can be empty. A collection holds library titles and watchlist titles; the two are kept apart because a watchlist
+/// can be empty. A collection holds library titles and watchlist titles. The two are kept apart because a watchlist
 /// title has no library row. A title id that no longer exists is skipped. Each collection, and each title in one, has
 /// a place: what is added goes last, and a reorder rewrites the places of what it names.
 /// </summary>
 public sealed class CollectionStore(LibraryDatabase db)
 {
-    /// <summary>The longest name. The dialogs stop at it too; this holds for every other caller.</summary>
+    /// <summary>The longest name. The dialogs stop at it too. This holds for every other caller.</summary>
     public const int MaxNameLength = 100;
 
     /// <summary>How many collections a library takes: each one is a tile on its page and a line in every card's menu.</summary>
@@ -55,7 +55,7 @@ public sealed class CollectionStore(LibraryDatabase db)
             .ToList();
     }
 
-    /// <summary>Makes a collection holding the titles; none makes an empty one. Returns its id.</summary>
+    /// <summary>Makes a collection holding the titles. None makes an empty one. Returns its id.</summary>
     /// <exception cref="ArgumentException">The name is blank.</exception>
     public int Create(string name, IReadOnlyCollection<int> titleIds)
     {
@@ -81,14 +81,14 @@ public sealed class CollectionStore(LibraryDatabase db)
     }
 
     /// <summary>Removes the collection. Its titles stay.</summary>
-    /// <returns>The picture its tile showed, which nothing shows any more; null when it had none.</returns>
+    /// <returns>The picture its tile showed, which nothing shows any more. Null when it had none.</returns>
     public string? Delete(int id)
     {
         using var connection = db.Open();
         return connection.ExecuteScalar<string?>("DELETE FROM collections WHERE id = @id RETURNING poster_path", new { id });
     }
 
-    /// <summary>Sets the picture the collection's tile shows; null goes back to its titles' posters.</summary>
+    /// <summary>Sets the picture the collection's tile shows. Null goes back to its titles' posters.</summary>
     /// <returns>The picture it showed before, or null.</returns>
     /// <exception cref="ArgumentException">There is no such collection.</exception>
     public string? SetPoster(int id, string? posterPath)

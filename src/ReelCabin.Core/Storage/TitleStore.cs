@@ -6,9 +6,9 @@ using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Core.Storage;
 
-/// <param name="TmdbId">Null for a provisional title made from a file name; below zero for one found through OMDb.</param>
-/// <param name="Rating">The rating shown first; <see cref="RatingFrom"/> says whose it is.</param>
-/// <param name="FetchedAt">When the details came from the source, in UTC; null for a provisional title.</param>
+/// <param name="TmdbId">Null for a provisional title made from a file name. Below zero for one found through OMDb.</param>
+/// <param name="Rating">The rating shown first. <see cref="RatingFrom"/> says whose it is.</param>
+/// <param name="FetchedAt">When the details came from the source, in UTC. Null for a provisional title.</param>
 public sealed record TitleRow(
     int Id,
     int? TmdbId,
@@ -50,7 +50,7 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
 
     /// <summary>
     /// Inserts the title, or refreshes the stored one with the same id and kind. Returns its row id. Details the cache
-    /// handed out keep the rating it chose to show first; details straight from a source show TMDB's first.
+    /// handed out keep the rating it chose to show first. Details straight from a source show TMDB's first.
     /// </summary>
     public int Upsert(TitleDetails title)
     {
@@ -136,7 +136,7 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
             .ToList();
     }
 
-    /// <summary>The stored genres and people of a title; null when it has none or is not stored.</summary>
+    /// <summary>The stored genres and people of a title. Null when it has none or is not stored.</summary>
     public TitleFacts? Facts(int tmdbId, TitleKind kind)
     {
         using var connection = db.Open();
@@ -279,7 +279,7 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
         _ => null,
     };
 
-    /// <summary>Row ids of the given (season, number) episodes of a title; ones that are not stored are left out.</summary>
+    /// <summary>Row ids of the given (season, number) episodes of a title. Ones that are not stored are left out.</summary>
     public IReadOnlyList<int> EpisodeIds(int titleId, IEnumerable<(int Season, int Number)> episodes)
     {
         using var connection = db.Open();

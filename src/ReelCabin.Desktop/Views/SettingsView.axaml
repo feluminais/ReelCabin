@@ -527,8 +527,8 @@
                                         <ToggleSwitch x:Name="TmdbRatingsFirstSwitch" IsChecked="{Binding TmdbRatingsFirst}" OnContent="Show TMDB first"
                                                       OffContent="Show TMDB first" AutomationProperties.Name="Show TMDB first"
                                                       IsVisible="{Binding ShowRatingOrder}" />
-                                        <ToggleSwitch x:Name="ColoredIconsSwitch" IsChecked="{Binding ColoredIconsOn}" OnContent="Color icons"
-                                                      OffContent="Color icons" AutomationProperties.Name="Color icons"
+                                        <ToggleSwitch x:Name="ColoredIconsSwitch" IsChecked="{Binding ColoredIconsOn}" OnContent="Colour icons"
+                                                      OffContent="Colour icons" AutomationProperties.Name="Colour icons"
                                                       IsVisible="{Binding ShowColoredIconsSwitch}" />
                                         <ToggleSwitch x:Name="VoteCountsSwitch" IsChecked="{Binding ShowVoteCounts}" OnContent="Show vote counts"
                                                       OffContent="Show vote counts" AutomationProperties.Name="Show vote counts" />

@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <!-- Downloads: a user-initiated data transfer job on Android 14 and newer, which needs a network to run on; a
+    <!-- Downloads: a user-initiated data transfer job on Android 14 and newer, which needs a network to run on. A
          foreground service of type dataSync before that. The notification shows how far a download is. -->
     <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

@@ -93,7 +93,7 @@ public sealed class SettingsStore(string path)
 
     /// <summary>
     /// Reads the file, applies <paramref name="change"/> and saves the result, under one lock. A corrupt file counts
-    /// as defaults once it is moved aside; a file that can't be read, or a corrupt one that can't be moved, throws
+    /// as defaults once it is moved aside. A file that can't be read, or a corrupt one that can't be moved, throws
     /// <see cref="SettingsUnreadableException"/> and nothing is written.
     /// </summary>
     public void Update(Func<AppSettings, AppSettings> change)

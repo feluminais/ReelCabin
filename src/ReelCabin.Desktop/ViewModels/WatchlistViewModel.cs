@@ -135,17 +135,8 @@ public sealed class WatchlistViewModel : CardPageViewModel
     }
 
     // The library's change event reloads the page.
-    private Task RemoveAsync(WatchlistEntry entry) => Task.Run(() =>
-    {
-        try
-        {
-            _watchlist.Remove(entry.TmdbId, entry.Kind);
-        }
-        catch (Exception e)
-        {
-            _hub.Log(ActivityLevel.Error, $"Couldn't remove it from the watchlist: {e.Message}");
-        }
-    });
+    private Task RemoveAsync(WatchlistEntry entry) =>
+        BackgroundWrite.RunAsync(_hub, "remove it from the watchlist", () => _watchlist.Remove(entry.TmdbId, entry.Kind));
 
     private void ApplyFilter()
     {

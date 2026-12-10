@@ -71,7 +71,7 @@ public static class PosterPhoto
         var sampling = new SKSamplingOptions(SKCubicResampler.Mitchell);
         if (fill == PhotoFill.Blur)
         {
-            // Enlarged to cover the frame; the edges are clamped so the blur does not fade them to nothing.
+            // Enlarged to cover the frame. The edges are clamped so the blur does not fade them to nothing.
             var cover = Math.Max(frame.Width / photo.Width, frame.Height / photo.Height);
             var (w, h) = (photo.Width * cover, photo.Height * cover);
             using var blur = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(width / 30f, width / 30f, SKShaderTileMode.Clamp) };
@@ -103,7 +103,7 @@ public static class PosterPhoto
         return dot?.GetPixel(0, 0).WithAlpha(255) ?? SKColors.Black;
     }
 
-    // A side as large as the frame or larger covers it; a smaller one stays inside.
+    // A side as large as the frame or larger covers it. A smaller one stays inside.
     private static double Centre(double wanted, double size, double frame) =>
         size >= frame
             ? Math.Clamp(wanted, frame - (size / 2), size / 2)

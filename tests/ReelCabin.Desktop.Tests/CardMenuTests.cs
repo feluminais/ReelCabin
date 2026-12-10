@@ -213,10 +213,10 @@ public class CardMenuTests
         _world.Library.Continue.Add(FakeLibrary.Resume(3, "Klaus"));
         var home = await _world.Home();
 
-        Assert.Contains("Remove from recently added", home.RecentlyAdded[0].MenuEntries().Headers());
-        Assert.DoesNotContain("Remove from recently added", home.ContinueWatching[0].MenuEntries().Headers());
+        Assert.Contains("Remove from Recently added", home.RecentlyAdded[0].MenuEntries().Headers());
+        Assert.DoesNotContain("Remove from Recently added", home.ContinueWatching[0].MenuEntries().Headers());
 
-        await home.RecentlyAdded[0].MenuEntries().Choose("Remove from recently added");
+        await home.RecentlyAdded[0].MenuEntries().Choose("Remove from Recently added");
 
         Assert.Contains("dismiss:2", _world.Library.Edits);
         Assert.Empty(home.RecentlyAdded);
@@ -466,7 +466,7 @@ public class CardMenuTests
             Assert.True(primary.Bounds.Width > 0 && sub.Bounds.Width > 0);
             Assert.InRange(hostItem.Bounds.Height, openItem.Bounds.Height - 2, openItem.Bounds.Height + 2);
 
-            // Hovering "Resume in" highlights it; moving to a sibling clears both its submenu and :selected state.
+            // Hovering "Resume in" highlights it. Moving to a sibling clears both its submenu and :selected state.
             var subPt = Avalonia.VisualExtensions.TranslatePoint(sub, new Avalonia.Point(sub.Bounds.Width / 2, sub.Bounds.Height / 2), window);
             if (subPt is { } pSub) { window.MouseMove(pSub); Ui.Flush(); }
             Assert.True(sub.IsSelected);
@@ -795,7 +795,7 @@ public class CardMenuTests
     [InlineData(UnavailableReason.KeyRejected, "TMDB rejected the key. Check it in Settings.")]
     public async Task ThePicker_SaysWhyThereAreNoMorePosters(UnavailableReason reason, string message)
     {
-        // The other posters come from TMDB; a missing key names no service when neither has one.
+        // The other posters come from TMDB. A missing key names no service when neither has one.
         _world.PosterSource.Failure = new MetadataUnavailableException(
             reason, "x", service: reason == UnavailableReason.NoKey ? null : ApiService.Tmdb);
         var picker = Picker(Chosen());

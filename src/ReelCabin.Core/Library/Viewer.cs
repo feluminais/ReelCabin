@@ -6,7 +6,7 @@ namespace ReelCabin.Core.Library;
 /// Whose library a query answers for: their own progress, and only the folders they may reach. Two viewers are equal
 /// when they reach the same folders, whatever set holds them: the server makes a viewer anew for each request.
 /// </summary>
-/// <param name="AllowedFolderIds">The folders the viewer may reach; null means all of them.</param>
+/// <param name="AllowedFolderIds">The folders the viewer may reach. Null means all of them.</param>
 /// <param name="OverNetwork">Asked for through the sharing server, not at this PC. Holds for the owner's own devices too.</param>
 public sealed record Viewer(int UserId, IReadOnlySet<int>? AllowedFolderIds, bool OverNetwork = false)
 {
