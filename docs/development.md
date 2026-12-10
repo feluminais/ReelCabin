@@ -32,8 +32,11 @@ the first.
 The Core and Server tests run their test collections in parallel. The Desktop tests run one at a time: the headless
 Avalonia tests share one dispatcher, so the project turns parallel runs off for itself in `TestAppBuilder.cs`. A
 `--parallel` switch on the command line would override that. Tests that need real time to pass run alone in the
-`RealTime` collection. `scripts/Coverage.ps1` runs the tests with coverage and writes an HTML report to
-`coverage-report/`. Warnings are errors, and the Meziantou analyzers run on every build.
+`RealTime` collection. `scripts/Coverage.ps1` runs the tests with coverage, writes an HTML report to
+`coverage-report/` and fails when the line coverage of `ReelCabin.Core` or `ReelCabin.Server` is under 85%. A line
+counts as covered when any test project covers it, and Desktop has no floor. The Coverage workflow on GitHub runs the
+same check every Monday and on demand. `scripts/Test-CoverageFloor.ps1 -Floor 90` checks the files a run already
+left in `TestResults/` against another floor. Warnings are errors, and the Meziantou analyzers run on every build.
 
 On GitHub, the Windows app workflow builds and tests with `dotnet` directly, without the local limits. When a test
 fails there, the run keeps each test project's TRX report for 7 days: download `test-reports` from the run's
