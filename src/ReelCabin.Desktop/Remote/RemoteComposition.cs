@@ -42,7 +42,11 @@ public static class RemoteComposition
                 address => ConnectionAddresses.Remember(settings, fingerprint, address),
                 sp.GetRequiredService<TimeProvider>());
         });
-        services.AddSingleton(sp => Link.Open(connection, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IServerLocator>()));
+        services.AddSingleton(sp => Link.Open(
+            connection,
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<IServerLocator>(),
+            sp.GetService<LinkParts>()));
         services.AddSingleton(sp => sp.GetRequiredService<Link>().Client);
         services.AddSingleton(sp => sp.GetRequiredService<Link>().Monitor);
         services.AddSingleton(sp => sp.GetRequiredService<Link>().Token);
@@ -126,13 +130,32 @@ public static class RemoteComposition
     /// <summary>The client reports to the monitor, which listens through the client, so the two are made together.</summary>
     private sealed record Link(ApiClient Client, ConnectionMonitor Monitor, DeviceToken Token)
     {
-        public static Link Open(StoredConnection connection, TimeProvider time, IServerLocator locator)
+        public static Link Open(
+            StoredConnection connection, TimeProvider time, IServerLocator locator, LinkParts? parts)
         {
             var token = new DeviceToken(connection.ProtectedToken);
             ConnectionMonitor? monitor = null;
-            var client = new ApiClient(connection.Endpoint, token.Read, happened => monitor?.Report(happened), time, locator);
-            monitor = new ConnectionMonitor(client, time);
+            void Report(ConnectionEvent happened) => monitor?.Report(happened);
+            var client = parts?.NewClient?.Invoke(connection.Endpoint, token.Read, Report, time, locator)
+                ?? new ApiClient(connection.Endpoint, token.Read, Report, time, locator);
+            monitor = new ConnectionMonitor(client, parts?.MonitorTime ?? time);
             return new Link(client, monitor, token);
         }
     }
 }
+
+/// <summary>Makes the viewer's client from the arguments of <see cref="ApiClient"/>'s constructor.</summary>
+internal delegate ApiClient NewApiClient(
+    ServerEndpoint endpoint,
+    Func<string?> token,
+    Action<ConnectionEvent> report,
+    TimeProvider time,
+    IServerLocator locator);
+
+/// <summary>
+/// What makes the viewer's link to its server differ from the default, for tests: the app registers none. A test
+/// makes the client itself to give it a connect of its own, which only Core and the tests can set.
+/// </summary>
+/// <param name="NewClient">Makes the client, or null for <see cref="ApiClient"/>'s constructor.</param>
+/// <param name="MonitorTime">The clock of the monitor's waits between tries, or null for the app's clock.</param>
+internal sealed record LinkParts(NewApiClient? NewClient = null, TimeProvider? MonitorTime = null);
