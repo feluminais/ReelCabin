@@ -285,17 +285,7 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         _all = rest;
         ApplyFilter();
         var titleIds = rest.Select(c => c.TitleId).ToList();
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                owner.ReorderTitles(titleIds);
-            }
-            catch (Exception e)
-            {
-                _hub.Log(ActivityLevel.Error, $"Couldn't store the new order: {e.Message}");
-            }
-        });
+        _ = BackgroundWrite.RunAsync(_hub, "store the new order", () => owner.ReorderTitles(titleIds));
     }
 
     /// <summary>Over the cards while one is dragged in a sort that can't be rearranged; null in the custom sort.</summary>
