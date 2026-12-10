@@ -43,6 +43,32 @@ On GitHub, the Windows app workflow builds and tests with `dotnet` directly, wit
 fails there, the run keeps each test project's TRX report for 7 days: download `test-reports` from the run's
 artifacts.
 
+## Frame baselines
+
+`GoldenTests` in the Desktop tests render each main page and window (Home, Movies, a film, a show, Collections,
+Watchlist, the search palette, Settings, first run, a sharing dialog and the guide) in the Dark and Light themes, and
+Home and the show page also at 150%. Each frame is compared pixel for pixel with a PNG in
+`tests/ReelCabin.Desktop.Tests/Golden/Frames/`. The pages show a made-up library with drawn posters and fixed dates,
+and the app as it looks with Windows' animation effects off: nothing moves, and floating surfaces such as the search
+palette have no shadow.
+
+A frame that differs fails with the number of changed pixels and where they are. The actual frame, the baseline and a
+difference picture with the changed pixels in magenta go to `TestResults/golden/` of the checkout that was built. When
+the change is intended, record the baselines again and look at every changed PNG before committing it:
+
+```powershell
+$env:REELCABIN_GOLDEN_RECORD = '1'
+scripts/Test.ps1 -Suite desktop -Filter GoldenTests
+Remove-Item Env:REELCABIN_GOLDEN_RECORD
+```
+
+A recording run writes only the frames that changed, into the source tree, and reports each as a skipped test that
+names the file. Text is drawn with the fonts Windows has installed, so the baselines belong to the Windows build they
+were recorded on: after a Windows update that changes them, record again and review the PNGs. For the same reason the
+frame tests skip on GitHub's runners (`GITHUB_ACTIONS=true`) and run locally and in the merge gate. To run them on
+GitHub too, delete the `Assert.SkipWhen` in `Golden.Begin` once the runners have rendered the baselines unchanged for a
+week.
+
 ## Real-player tests
 
 The real-player tests start each supported player and check that ReelCabin plays, drives and follows it. They need a
