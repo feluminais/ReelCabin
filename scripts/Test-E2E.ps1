@@ -8,7 +8,8 @@
   a desktop seat in any room the phone opens; the phone side runs as LanE2ETest in the Android unit tests, on the JVM.
 
   The script builds the server tests, starts the host, waits for it to write server.json, runs the phone tests, then
-  stops the host. The host's desktop.log and the Gradle report are kept in the folder it prints.
+  stops the host. The host's desktop.log and the Gradle report are kept in the folder it prints. It runs with the
+  priority, caps and one-run-at-a-time lock of scripts/Test.ps1 (HeavyJob.psm1).
 .PARAMETER Configuration
   The .NET build configuration. Default: Debug.
 .EXAMPLE
@@ -20,39 +21,45 @@ $root = Split-Path -Parent $PSScriptRoot
 $dir = Join-Path ([IO.Path]::GetTempPath()) "reelcabin-e2e-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory $dir | Out-Null
 $env:REELCABIN_E2E_DIR = $dir
-
-$project = Join-Path $root 'tests\ReelCabin.Server.Tests'
-dotnet build $project --configuration $Configuration --nologo -v quiet
-if ($LASTEXITCODE -ne 0) { throw "dotnet build failed ($LASTEXITCODE)" }
-$exe = Get-ChildItem (Join-Path $project "bin\$Configuration") -Filter 'ReelCabin.Server.Tests.exe' -Recurse |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if (-not $exe) { throw "ReelCabin.Server.Tests.exe was not built under $project\bin\$Configuration" }
-
-$hostLog = Join-Path $dir 'host.log'
-$server = Start-Process $exe.FullName -ArgumentList '-method', '*.LanHost.ServeUntilStopped' -NoNewWindow -PassThru `
-    -RedirectStandardOutput $hostLog -RedirectStandardError (Join-Path $dir 'host.err.log')
+Import-Module (Join-Path $PSScriptRoot 'HeavyJob.psm1')
+Enter-HeavyJob "scripts/Test-E2E.ps1 in $root"
 try {
-    $ready = Join-Path $dir 'server.json'
-    $until = (Get-Date).AddSeconds(60)
-    while (-not (Test-Path $ready)) {
-        if ($server.HasExited) { Get-Content $hostLog; throw 'The sharing server stopped before it was ready.' }
-        if ((Get-Date) -gt $until) { throw 'The sharing server was not ready within 60 seconds.' }
-        Start-Sleep -Milliseconds 200
-    }
+    $project = Join-Path $root 'tests\ReelCabin.Server.Tests'
+    dotnet build $project --configuration $Configuration --nologo -v quiet @(Get-DotnetBuildCaps)
+    if ($LASTEXITCODE -ne 0) { throw "dotnet build failed ($LASTEXITCODE)" }
+    $exe = Get-ChildItem (Join-Path $project "bin\$Configuration") -Filter 'ReelCabin.Server.Tests.exe' -Recurse |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $exe) { throw "ReelCabin.Server.Tests.exe was not built under $project\bin\$Configuration" }
 
-    Push-Location (Join-Path $root 'android')
+    $hostLog = Join-Path $dir 'host.log'
+    $server = Start-Process $exe.FullName -ArgumentList '-method', '*.LanHost.ServeUntilStopped' -NoNewWindow -PassThru `
+        -RedirectStandardOutput $hostLog -RedirectStandardError (Join-Path $dir 'host.err.log')
     try {
-        & .\gradlew.bat :app:testDebugUnitTest --tests 'io.github.feluminais.reelcabin.e2e.*' --rerun --console=plain
-        $failed = $LASTEXITCODE -ne 0
+        $ready = Join-Path $dir 'server.json'
+        $until = (Get-Date).AddSeconds(60)
+        while (-not (Test-Path $ready)) {
+            if ($server.HasExited) { Get-Content $hostLog; throw 'The sharing server stopped before it was ready.' }
+            if ((Get-Date) -gt $until) { throw 'The sharing server was not ready within 60 seconds.' }
+            Start-Sleep -Milliseconds 200
+        }
+
+        Push-Location (Join-Path $root 'android')
+        try {
+            & .\gradlew.bat @(Get-GradleCaps) :app:testDebugUnitTest --tests 'io.github.feluminais.reelcabin.e2e.*' --rerun --console=plain
+            $failed = $LASTEXITCODE -ne 0
+        }
+        finally {
+            Pop-Location
+        }
     }
     finally {
-        Pop-Location
+        New-Item -ItemType File (Join-Path $dir 'stop') -Force | Out-Null
+        if (-not $server.WaitForExit(15000)) { $server.Kill() }
+        Remove-Item Env:REELCABIN_E2E_DIR
     }
 }
 finally {
-    New-Item -ItemType File (Join-Path $dir 'stop') -Force | Out-Null
-    if (-not $server.WaitForExit(15000)) { $server.Kill() }
-    Remove-Item Env:REELCABIN_E2E_DIR
+    Exit-HeavyJob
 }
 
 Write-Host "Desktop seat log: $(Join-Path $dir 'desktop.log')"

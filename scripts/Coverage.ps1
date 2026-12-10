@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
-  Runs all tests with code coverage and writes a summary plus an HTML report to coverage-report/.
+  Runs the .NET tests with code coverage and writes a summary plus an HTML report to coverage-report/.
 .NOTES
-  --parallel none: the headless Avalonia tests are not reliable under default parallelism.
+  The tests run through scripts/Test.ps1, with its priority, caps and one-run-at-a-time lock.
   Needs the local tools: dotnet tool restore
 #>
 param(
@@ -19,8 +19,8 @@ try {
 
     $env:ReelCabinNoShortcut = 'true'
     dotnet tool restore | Out-Null
-    dotnet test --solution ReelCabin.sln --configuration $Configuration -- --parallel none --coverage --coverage-output-format cobertura --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "dotnet test failed ($LASTEXITCODE)" }
+    & (Join-Path $PSScriptRoot 'Test.ps1') -Suite core, desktop, server -Coverage -Configuration $Configuration
+    if ($LASTEXITCODE -ne 0) { throw "The tests failed ($LASTEXITCODE)" }
 
     dotnet reportgenerator "-reports:$results\**\*.cobertura.xml" "-targetdir:$report" '-assemblyfilters:+ReelCabin.*;-*.Tests' '-reporttypes:TextSummary;Html'
     Get-Content (Join-Path $report 'Summary.txt')

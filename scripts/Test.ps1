@@ -1,0 +1,169 @@
+<#
+.SYNOPSIS
+  Builds and tests ReelCabin on this PC without taking it over. Every local build and test run goes through here.
+.DESCRIPTION
+  Runs at BelowNormal priority with thread and worker caps (about 10 of 28 threads) and holds the machine-wide mutex
+  Global\ReelCabinHeavyJob, so a second run waits in line instead of doubling the load (see HeavyJob.psm1). It builds,
+  then tests. The .NET suites run before Android, never beside it.
+
+  CI calls dotnet and Gradle directly and does not get these caps.
+
+  Exit code: 0 when everything passed, 1 when a test or the Android build failed, 2 when the .NET build failed.
+.PARAMETER Suite
+  core, desktop, server, android or all (the default). Several are given as core,server.
+.PARAMETER Filter
+  A test class or method: MediaFileRulesTests, MediaFileRulesTests.IsVideo_ChecksExtension, or a fully qualified name.
+  On Android it runs only the unit tests that match, without detekt and lint.
+.PARAMETER Coverage
+  Collects .NET code coverage as Cobertura into TestResults/. The Android tests run without it.
+.PARAMETER Full
+  Lifts the thread and worker caps for a run when the PC is free. The priority and the mutex stay.
+.PARAMETER NoBuild
+  Tests the .NET build that is already there.
+.PARAMETER Configuration
+  The .NET build configuration. Default: Debug.
+.EXAMPLE
+  scripts/Test.ps1
+.EXAMPLE
+  scripts/Test.ps1 -Suite core -Filter MediaFileRulesTests
+.EXAMPLE
+  scripts/Test.ps1 -Full -WhatIf
+  Prints the commands a run would start, without starting them.
+#>
+[CmdletBinding(SupportsShouldProcess)]
+param(
+    [string[]]$Suite = @('all'),
+    [string]$Filter,
+    [switch]$Coverage,
+    [switch]$Full,
+    [switch]$NoBuild,
+    [string]$Configuration = 'Debug'
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Import-Module (Join-Path $PSScriptRoot 'HeavyJob.psm1')
+
+$projects = [ordered]@{
+    core = 'tests/ReelCabin.Core.Tests/ReelCabin.Core.Tests.csproj'
+    desktop = 'tests/ReelCabin.Desktop.Tests/ReelCabin.Desktop.Tests.csproj'
+    server = 'tests/ReelCabin.Server.Tests/ReelCabin.Server.Tests.csproj'
+}
+# -File passes core,server as one string.
+$names = @($Suite -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+foreach ($name in $names) {
+    if ($name -notin @($projects.Keys) + 'android', 'all') { throw "Unknown suite '$name'. Use core, desktop, server, android or all." }
+}
+if ('all' -in $names) { $names = @($projects.Keys) + 'android' }
+$dotnetSuites = @($projects.Keys | Where-Object { $_ -in $names })
+$android = 'android' -in $names
+
+# xunit v3 query filters, any of which may match: /assembly/namespace/class/method.
+function Get-FilterQueries([string]$Text) {
+    $parts = $Text.Split('.')
+    if ($parts.Count -eq 1) { return @("/*/*/$Text/*", "/*/*/*/$Text") }
+    return @("/*/*/$($parts[-2])/$($parts[-1])", "/*/$($parts[0..($parts.Count - 2)] -join '.')/$($parts[-1])/*")
+}
+
+# Prints the command, runs it and returns its exit code. -Keep also keeps its output in $script:output.
+function Invoke-Step([string]$Command, [string[]]$Arguments, [switch]$Keep) {
+    Write-Host "$(Get-Date -Format 'HH:mm:ss') > $Command $($Arguments -join ' ')"
+    if ($WhatIfPreference) { return 0 }
+    if ($Keep) { & $Command @Arguments 2>&1 | Tee-Object -Variable lines | Out-Host; $script:output = $lines -join "`n" }
+    else { & $Command @Arguments | Out-Host }
+    return $LASTEXITCODE
+}
+
+$failed = [Collections.Generic.List[string]]::new()
+$buildFailed = $false
+$started = Get-Date
+if (-not $WhatIfPreference) { Enter-HeavyJob "scripts/Test.ps1 -Suite $($names -join ',') in $root" }
+Push-Location $root
+try {
+    if ($dotnetSuites.Count -gt 0 -and -not $NoBuild) {
+        $all = $dotnetSuites.Count -eq $projects.Count
+        $targets = if ($all) { @('ReelCabin.sln') } else { @($dotnetSuites | ForEach-Object { $projects[$_] }) }
+        foreach ($target in $targets) {
+            $code = Invoke-Step 'dotnet' (@('build', $target, '--configuration', $Configuration, '--nologo', '-v', 'quiet') +
+                (Get-DotnetBuildCaps -Full:$Full))
+            if ($code -ne 0) {
+                Write-Host "The .NET build failed (exit $code)."
+                $buildFailed = $true
+                break
+            }
+        }
+    }
+
+    if ($dotnetSuites.Count -gt 0 -and -not $buildFailed) {
+        # --parallel none: the headless Avalonia tests are not reliable under parallel runs yet.
+        $platform = @('--parallel', 'none')
+        if (-not $Full) { $platform += '--max-threads', '8' }
+        if ($Coverage) {
+            $platform += '--coverage', '--coverage-output-format', 'cobertura', '--results-directory', (Join-Path $root 'TestResults')
+        }
+
+        if ($Filter) {
+            # One project at a time: a project without a match exits with 8, which is fine while another one matches.
+            $matched = $false
+            foreach ($s in $dotnetSuites) {
+                $code = Invoke-Step 'dotnet' (@('test', '--project', $projects[$s], '--configuration', $Configuration, '--no-build', '--') +
+                    $platform + '--filter-query' + (Get-FilterQueries $Filter))
+                if ($code -eq 0) { $matched = $true }
+                elseif ($code -ne 8) { $failed.Add($s) }
+            }
+            if (-not $matched -and -not $android -and $failed.Count -eq 0 -and -not $WhatIfPreference) {
+                Write-Host "No .NET test matches '$Filter'."
+                $failed.Add('filter')
+            }
+        }
+        elseif ($dotnetSuites.Count -eq $projects.Count) {
+            $modules = if ($Full) { @() } else { @('--max-parallel-test-modules', '2') }
+            $code = Invoke-Step 'dotnet' (@('test', '--solution', 'ReelCabin.sln', '--configuration', $Configuration, '--no-build') +
+                $modules + '--' + $platform)
+            if ($code -ne 0) { $failed.Add('.NET') }
+        }
+        else {
+            foreach ($s in $dotnetSuites) {
+                $code = Invoke-Step 'dotnet' (@('test', '--project', $projects[$s], '--configuration', $Configuration, '--no-build', '--') + $platform)
+                if ($code -ne 0) { $failed.Add($s) }
+            }
+        }
+    }
+
+    if ($android -and -not $buildFailed) {
+        if ($Coverage) { Write-Host 'The Android tests run without coverage.' }
+        Push-Location (Join-Path $root 'android')
+        try {
+            $gradle = @('--console=plain') + (Get-GradleCaps -Full:$Full)
+            if ($Filter) {
+                $code = Invoke-Step '.\gradlew.bat' ($gradle + ':app:testDebugUnitTest' + '--tests' + "*$Filter") -Keep
+                # Next to the .NET suites, a filter that matches only there is fine.
+                $noMatch = $code -ne 0 -and $script:output -match 'No tests found for given includes'
+                if ($noMatch -and $dotnetSuites.Count -gt 0 -and $matched) { $code = 0 }
+                if ($code -ne 0) { $failed.Add('android') }
+            }
+            else {
+                $code = Invoke-Step '.\gradlew.bat' ($gradle + ':app:assembleDebug')
+                if ($code -ne 0) { $failed.Add('android build') }
+                else {
+                    # Detekt, Android lint and the unit tests.
+                    $code = Invoke-Step '.\gradlew.bat' ($gradle + 'qualityCheck')
+                    if ($code -ne 0) { $failed.Add('android') }
+                }
+            }
+        }
+        finally {
+            Pop-Location
+        }
+    }
+}
+finally {
+    Pop-Location
+    if (-not $WhatIfPreference) { Exit-HeavyJob }
+}
+
+if ($WhatIfPreference) { exit 0 }
+$took = '{0:mm\:ss}' -f ((Get-Date) - $started)
+if ($buildFailed) { Write-Host "$(Get-Date -Format 'HH:mm:ss') Build failed after $took."; exit 2 }
+if ($failed.Count -gt 0) { Write-Host "$(Get-Date -Format 'HH:mm:ss') Failed after ${took}: $($failed -join ', ')."; exit 1 }
+Write-Host "$(Get-Date -Format 'HH:mm:ss') Passed in $took."
+exit 0
