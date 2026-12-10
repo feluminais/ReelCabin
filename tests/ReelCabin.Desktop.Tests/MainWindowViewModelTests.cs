@@ -33,22 +33,6 @@ public partial class MainWindowViewModelTests
 
     private static void Flush() => Dispatcher.UIThread.RunJobs();
 
-    // The pages only need something to call. Nothing in these tests adds or removes a folder.
-    private sealed class IdleFolderActions : IFolderActions
-    {
-        public Task<FolderOutcome> AddAsync(string path) => Task.FromResult(FolderOutcome.Done);
-
-        public Task<FolderOutcome> RemoveAsync(int folderId) => Task.FromResult(FolderOutcome.Done);
-
-        public Task<FolderOutcome> SetEnabledAsync(int folderId, bool enabled) => Task.FromResult(FolderOutcome.Done);
-
-        public Task<FolderOutcome> RepointAsync(int folderId, string newPath) => Task.FromResult(FolderOutcome.Done);
-
-        public Task<FolderOutcome> RestoreFileAsync(int fileId) => Task.FromResult(FolderOutcome.Done);
-
-        public Task WhenIdleAsync() => Task.CompletedTask;
-    }
-
     [AvaloniaFact]
     public async Task Sidebar_ReviewCountUpdates_OnLibraryChanged()
     {
