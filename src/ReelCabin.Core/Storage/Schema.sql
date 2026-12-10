@@ -1,4 +1,4 @@
--- Schema v8 for a new database. Applied once by LibraryDatabase when PRAGMA user_version is 0; an older
+-- Schema for a new database. Applied once by LibraryDatabase when PRAGMA user_version is 0. An older
 -- database is migrated step by step there instead.
 -- Timestamps are ISO 8601 text; booleans are 0/1 integers.
 -- Tables an overrides row can point at use AUTOINCREMENT so a deleted id is never reused (overrides has no foreign key).
