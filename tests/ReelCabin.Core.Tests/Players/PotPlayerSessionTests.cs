@@ -62,7 +62,7 @@ public class PotPlayerSessionTests
         await using var session = Create();
 
         await session.StartAsync(File, null, Ct);
-        await Waiting.Until(() => _window.Asked(PotApi.GetPlayStatus));
+        await Wait.UntilAsync(() => _window.Asked(PotApi.GetPlayStatus), Waiting.Timeout);
 
         lock (_lookedFor) Assert.Equal([_process.Id], _lookedFor.Distinct());
         Assert.DoesNotContain(_startInfo!.ArgumentList, a => a.StartsWith("/seek", StringComparison.Ordinal));
@@ -92,7 +92,7 @@ public class PotPlayerSessionTests
         _window.Set(PotApi.Playing, timeMs: 0, totalMs: 0, File);
 
         await session.StartAsync(File, null, Ct);
-        await Waiting.Until(() => _window.AskCount(PotApi.GetTotalTime) > 3);
+        await Wait.UntilAsync(() => _window.AskCount(PotApi.GetTotalTime) > 3, Waiting.Timeout);
 
         Assert.Empty(_events.All);
         Assert.Null(await session.SnapshotAsync(Ct));
@@ -108,11 +108,11 @@ public class PotPlayerSessionTests
 
         _window.Set(PotApi.Playing, timeMs: 1500, totalMs: 60_000, File);
         var asked = _window.AskCount(PotApi.GetPlayStatus);
-        await Waiting.Until(() => _window.AskCount(PotApi.GetPlayStatus) > asked + 3);
+        await Wait.UntilAsync(() => _window.AskCount(PotApi.GetPlayStatus) > asked + 3, Waiting.Timeout);
         Assert.Single(_events.OfType<PlaybackEvent.Position>());
 
         _clock.Advance(TimeSpan.FromSeconds(1));
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Position>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Position>().Count == 2, Waiting.Timeout);
         Assert.Equal(TimeSpan.FromSeconds(1.5), _events.OfType<PlaybackEvent.Position>()[1].At);
     }
 
@@ -126,7 +126,7 @@ public class PotPlayerSessionTests
 
         _window.Set(PotApi.Paused, timeMs: 4000, totalMs: 60_000, File);
         await _events.WaitFor<PlaybackEvent.Paused>();
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Position>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Position>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(TimeSpan.FromSeconds(4), _events.OfType<PlaybackEvent.Position>()[1].At);
     }
@@ -142,7 +142,7 @@ public class PotPlayerSessionTests
         _window.Set(status: 0, timeMs: 0, totalMs: 60_000, File);
         await _events.WaitFor<PlaybackEvent.Ended>();
         var asked = _window.AskCount(PotApi.GetPlayStatus);
-        await Waiting.Until(() => _window.AskCount(PotApi.GetPlayStatus) > asked + 3);
+        await Wait.UntilAsync(() => _window.AskCount(PotApi.GetPlayStatus) > asked + 3, Waiting.Timeout);
 
         Assert.Single(_events.OfType<PlaybackEvent.Ended>());
     }
@@ -157,7 +157,7 @@ public class PotPlayerSessionTests
         await _events.WaitFor<PlaybackEvent.Position>();
 
         _window.Set(PotApi.Playing, timeMs: 0, totalMs: 90_000, next);
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Loaded>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Loaded>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(
             [new PlaybackEvent.FileChanged(next), new PlaybackEvent.Loaded(TimeSpan.FromSeconds(90)), new PlaybackEvent.Playing()],

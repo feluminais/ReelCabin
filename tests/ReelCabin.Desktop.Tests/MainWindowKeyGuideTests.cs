@@ -272,7 +272,7 @@ public partial class MainWindowViewModelTests
         var home = Assert.IsType<HomeViewModel>(shell.CurrentPage);
         var window = Shown(shell);
         _library.RaiseChanged();
-        await WaitUntil(() => home.ShowKeyPrompt);
+        await Ui.WaitUntil(() => home.ShowKeyPrompt, Within);
 
         home.AddKeyCommand.Execute(null);
         Flush();

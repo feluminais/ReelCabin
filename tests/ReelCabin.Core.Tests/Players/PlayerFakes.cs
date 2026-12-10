@@ -74,16 +74,6 @@ internal sealed class PlaybackLog
 internal static class Waiting
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
-
-    public static async Task Until(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + Timeout;
-        while (!condition())
-        {
-            if (DateTime.UtcNow > deadline) Assert.Fail("Condition not met in time");
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
-    }
 }
 
 /// <summary>A clock that moves only when a test moves it.</summary>

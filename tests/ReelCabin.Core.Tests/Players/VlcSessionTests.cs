@@ -184,10 +184,10 @@ public class VlcSessionTests
         _status = Status("paused", 14, 600);
         await _events.WaitFor<PlaybackEvent.Paused>();
         var requests = RequestCount;
-        await Waiting.Until(() => RequestCount >= requests + 3);
+        await Wait.UntilAsync(() => RequestCount >= requests + 3, Waiting.Timeout);
 
         _status = Status("playing", 14, 600);
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Playing>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Playing>().Count == 2, Waiting.Timeout);
 
         Assert.Single(_events.OfType<PlaybackEvent.Loaded>());
         Assert.Single(_events.OfType<PlaybackEvent.Paused>());
@@ -202,7 +202,7 @@ public class VlcSessionTests
         await session.StartAsync(File, null, Ct);
         await _events.WaitFor<PlaybackEvent.Position>();
         var requests = RequestCount;
-        await Waiting.Until(() => RequestCount >= requests + 3);
+        await Wait.UntilAsync(() => RequestCount >= requests + 3, Waiting.Timeout);
 
         Assert.Equal(
         [
@@ -224,7 +224,7 @@ public class VlcSessionTests
 
         await _events.WaitFor<PlaybackEvent.Ended>();
         var requests = RequestCount;
-        await Waiting.Until(() => RequestCount >= requests + 3);
+        await Wait.UntilAsync(() => RequestCount >= requests + 3, Waiting.Timeout);
         Assert.Single(_events.OfType<PlaybackEvent.Ended>());
     }
 
@@ -235,7 +235,7 @@ public class VlcSessionTests
         await using var session = Create();
 
         await session.StartAsync(File, null, Ct);
-        await Waiting.Until(() => RequestCount >= 4);
+        await Wait.UntilAsync(() => RequestCount >= 4, Waiting.Timeout);
 
         Assert.Empty(_events.All);
     }
@@ -251,10 +251,10 @@ public class VlcSessionTests
         await _events.WaitFor<PlaybackEvent.Ended>();
 
         _status = Status("playing", 5, 120);
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Playing>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Playing>().Count == 2, Waiting.Timeout);
         _status = Status("stopped", 0, 0);
 
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Ended>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Ended>().Count == 2, Waiting.Timeout);
         Assert.Single(_events.OfType<PlaybackEvent.Loaded>());
     }
 
@@ -264,7 +264,7 @@ public class VlcSessionTests
         _httpDown = true;
         await using var session = Create();
         await session.StartAsync(File, null, Ct);
-        await Waiting.Until(() => RequestCount >= 4);
+        await Wait.UntilAsync(() => RequestCount >= 4, Waiting.Timeout);
         Assert.Empty(_events.All);
 
         _status = Status("playing", 7, 90);
@@ -284,7 +284,7 @@ public class VlcSessionTests
         {
             _status = junk;
             var requests = RequestCount;
-            await Waiting.Until(() => RequestCount >= requests + 2);
+            await Wait.UntilAsync(() => RequestCount >= requests + 2, Waiting.Timeout);
         }
 
         Assert.Empty(_events.All);
@@ -429,7 +429,7 @@ public class VlcSessionTests
 
         await session.StartAsync(File, TimeSpan.FromSeconds(20), paused: true, Ct);
         await _events.WaitFor<PlaybackEvent.Position>();
-        await Waiting.Until(() => RequestCount >= 4);
+        await Wait.UntilAsync(() => RequestCount >= 4, Waiting.Timeout);
 
         Assert.Equal(["command=seek&val=20"], Commands.Select(c => c.Query));
         Assert.Equal(
@@ -447,7 +447,7 @@ public class VlcSessionTests
         await using var session = Create();
 
         await session.StartAsync(File, TimeSpan.FromSeconds(20), paused: true, Ct);
-        await Waiting.Until(() => RequestCount >= 3);
+        await Wait.UntilAsync(() => RequestCount >= 3, Waiting.Timeout);
 
         Assert.Empty(Commands);
     }
@@ -459,7 +459,7 @@ public class VlcSessionTests
         await using var session = Create();
 
         await session.StartAsync(File, TimeSpan.FromSeconds(20), Ct);
-        await Waiting.Until(() => RequestCount >= 3);
+        await Wait.UntilAsync(() => RequestCount >= 3, Waiting.Timeout);
 
         Assert.Empty(Commands);
     }
@@ -470,7 +470,7 @@ public class VlcSessionTests
         _status = Status("stopped", 0, 0);
         await using var session = Create(pollInterval: Slow);
         await session.StartAsync(File, null, Ct);
-        await Waiting.Until(() => RequestCount >= 1);
+        await Wait.UntilAsync(() => RequestCount >= 1, Waiting.Timeout);
 
         // VLC has the file open by now, but the session has not seen it load.
         _status = Status("playing", 5, 600);
@@ -509,7 +509,7 @@ public class VlcSessionTests
         await using var session = Create();
         await session.PlayAsync(Ct);
         await session.StartAsync(File, null, Ct);
-        await Waiting.Until(() => RequestCount >= 1);
+        await Wait.UntilAsync(() => RequestCount >= 1, Waiting.Timeout);
 
         await session.PlayAsync(Ct);
         await session.PauseAsync(Ct);
@@ -569,7 +569,7 @@ public class VlcSessionTests
     {
         var session = Create();
         await session.StartAsync(File, null, Ct);
-        await Waiting.Until(() => RequestCount >= 2);
+        await Wait.UntilAsync(() => RequestCount >= 2, Waiting.Timeout);
 
         await session.DisposeAsync();
 
@@ -653,7 +653,8 @@ public class VlcSessionTests
 
         _status = StatusOf("playing", 3, 1320, plid: 5);
         await _events.WaitFor<PlaybackEvent.FileChanged>();
-        await Waiting.Until(() => _events.All.Contains(new PlaybackEvent.Position(TimeSpan.FromSeconds(3))));
+        await Wait.UntilAsync(
+            () => _events.All.Contains(new PlaybackEvent.Position(TimeSpan.FromSeconds(3))), Waiting.Timeout);
 
         var events = _events.All;
         var changed = events.FindIndex(e => e is PlaybackEvent.FileChanged);
@@ -697,7 +698,7 @@ public class VlcSessionTests
 
         Assert.True(await session.AttachAsync(Ct));
         var requests = RequestCount;
-        await Waiting.Until(() => RequestCount >= requests + 3);
+        await Wait.UntilAsync(() => RequestCount >= requests + 3, Waiting.Timeout);
 
         Assert.Empty(_events.All);
     }
@@ -744,7 +745,7 @@ public class VlcSessionTests
         await using var session = Create(withPlaylist: true);
         await session.StartAsync(File, null, Ct);
         await _events.WaitFor<PlaybackEvent.Position>();
-        await Waiting.Until(() => PlaylistRequests >= 1);
+        await Wait.UntilAsync(() => PlaylistRequests >= 1, Waiting.Timeout);
 
         Assert.Empty(_events.OfType<PlaybackEvent.FileChanged>());
     }
@@ -756,7 +757,7 @@ public class VlcSessionTests
         _playlist = null;
         await using var session = Create(withPlaylist: true);
         await session.StartAsync(File, null, Ct);
-        await Waiting.Until(() => PlaylistRequests >= 2);
+        await Wait.UntilAsync(() => PlaylistRequests >= 2, Waiting.Timeout);
         Assert.Empty(_events.OfType<PlaybackEvent.FileChanged>());
 
         _playlist = Playlist;

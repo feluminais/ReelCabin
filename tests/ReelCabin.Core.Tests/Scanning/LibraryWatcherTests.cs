@@ -91,16 +91,6 @@ public sealed class LibraryWatcherTests : IDisposable
         return await task;
     }
 
-    private static async Task WaitUntil(Func<bool> condition)
-    {
-        var stop = DateTime.UtcNow + Deadline;
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < stop, "Condition not met before the deadline.");
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
-    }
-
     [Fact]
     public async Task NewFile_TriggersRescan_WithinFiveSeconds()
     {
@@ -438,14 +428,18 @@ public sealed class LibraryWatcherTests : IDisposable
         var folder = _folders.Add(_lib.Root);
         _watcher.Start();
         Directory.Delete(_lib.Root, recursive: true); // the watcher reports an error and plans a rescan
-        await WaitUntil(() => _hub.Recent.Any(e => e.Level == ActivityLevel.Warning && e.Message.StartsWith("Lost track")));
+        await Wait.UntilAsync(
+            () => _hub.Recent.Any(e => e.Level == ActivityLevel.Warning && e.Message.StartsWith("Lost track")),
+            Deadline);
 
         // The folder is back and holds a file before the planned rescan runs. The replacement doesn't see
         // that file be created, so only a rescan scheduled by Refresh can find it.
         _lib.File(@"Movies\Heat.1995.mkv");
         _watcher.Refresh();
 
-        await WaitUntil(() => _files.ByFolder(folder.Id).Any(f => f.RelPath == @"Movies\Heat.1995.mkv"));
+        await Wait.UntilAsync(
+            () => _files.ByFolder(folder.Id).Any(f => f.RelPath == @"Movies\Heat.1995.mkv"),
+            Deadline);
     }
 
     [Fact]
@@ -511,7 +505,7 @@ public sealed class LibraryWatcherTests : IDisposable
         var rescan = NextRescan();
         _lib.File(@"Movies\Heat.1995.mkv");
         await Within(rescan, Deadline);
-        await WaitUntil(() => _hub.Recent.Any(e => e.Level == ActivityLevel.Error));
+        await Wait.UntilAsync(() => _hub.Recent.Any(e => e.Level == ActivityLevel.Error), Deadline);
 
         Assert.Equal(0, Volatile.Read(ref failures)); // the scan worked. Only a subscriber broke
 

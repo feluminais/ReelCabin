@@ -25,7 +25,7 @@ public partial class MainWindowViewModelTests
         var vm = Create();
         vm.OpenSearchCommand.Execute(null);
         vm.Search.Query = "heat";
-        await WaitUntil(() => vm.Search.Rows.Count > 0);
+        await Ui.WaitUntil(() => vm.Search.Rows.Count > 0, Within);
 
         vm.CloseSearchCommand.Execute(null);
         vm.OpenSearchCommand.Execute(null);
@@ -44,7 +44,7 @@ public partial class MainWindowViewModelTests
         var home = vm.CurrentPage;
         vm.OpenSearchCommand.Execute(null);
         vm.Search.Query = "heat";
-        await WaitUntil(() => vm.Search.Rows.Count > 0);
+        await Ui.WaitUntil(() => vm.Search.Rows.Count > 0, Within);
 
         vm.Search.OpenSelectedCommand.Execute(null);
 
@@ -65,15 +65,15 @@ public partial class MainWindowViewModelTests
         var vm = Create(titles, clock: clock);
         vm.OpenSearchCommand.Execute(null);
         vm.Search.Query = "matrix";
-        await WaitUntil(() => vm.Search.LibraryTask.IsCompleted);
+        await Ui.WaitUntil(() => vm.Search.LibraryTask.IsCompleted, Within);
         clock.Advance(SearchPaletteViewModel.OnlineDelay);
-        await WaitUntil(() => vm.Search.Rows.Any(r => r.Text == "The Matrix"));
+        await Ui.WaitUntil(() => vm.Search.Rows.Any(r => r.Text == "The Matrix"), Within);
 
         vm.Search.OpenSelectedCommand.Execute(null);
 
         var page = Assert.IsType<TitleViewModel>(vm.CurrentPage);
         Assert.True(page.IsOnline);
-        await WaitUntil(() => page.IsLoaded);
+        await Ui.WaitUntil(() => page.IsLoaded, Within);
         Assert.Equal("Not in library", page.Tag);
         Assert.False(vm.IsSearchOpen);
     }
@@ -108,7 +108,7 @@ public partial class MainWindowViewModelTests
         Assert.Equal("Movies", movies.Title);
         Assert.True(movies.ShowHidden);
         Assert.True(vm.NavItems.Single(i => i.Key == MainWindowViewModel.MoviesPage).IsSelected);
-        await WaitUntil(() => movies.IsLoaded);
+        await Ui.WaitUntil(() => movies.IsLoaded, Within);
     }
 
     [AvaloniaFact]
@@ -126,7 +126,7 @@ public partial class MainWindowViewModelTests
 
         Assert.Same(shows, vm.CurrentPage);
         Assert.True(shows.ShowHidden);
-        await WaitUntil(() => shows.IsLoaded);
+        await Ui.WaitUntil(() => shows.IsLoaded, Within);
     }
 
     [AvaloniaFact]
@@ -144,7 +144,7 @@ public partial class MainWindowViewModelTests
         vm.Search.Query = ">";
 
         vm.Search.Rows.Single(r => r.Text == "Rescan library").OpenCommand.Execute(null);
-        await WaitUntil(() => threads.Count == 1);
+        await Ui.WaitUntil(() => threads.Count == 1, Within);
 
         Assert.NotEqual(Environment.CurrentManagedThreadId, threads[0]);
         Assert.False(vm.IsSearchOpen);
@@ -161,7 +161,7 @@ public partial class MainWindowViewModelTests
 
         vm.Search.Rows.Single(r => r.Text == "Rescan library").OpenCommand.Execute(null);
 
-        await WaitUntil(() => _hub.Recent.Any(e => e.Level == ActivityLevel.Error));
+        await Ui.WaitUntil(() => _hub.Recent.Any(e => e.Level == ActivityLevel.Error), Within);
         Assert.Contains(_hub.Recent, e => e.Message.Contains("disk gone"));
     }
 
@@ -241,7 +241,7 @@ public partial class MainWindowViewModelTests
         Flush();
 
         window.KeyTextInput("du");
-        await WaitUntil(() => vm.Search.Rows.Count == 3);
+        await Ui.WaitUntil(() => vm.Search.Rows.Count == 3, Within);
         Assert.Equal("du", vm.Search.Query);
         window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
         Assert.Equal("Dune: Part Two", vm.Search.Selected?.Text);
@@ -275,7 +275,7 @@ public partial class MainWindowViewModelTests
             SavePaletteFrame(window, "active");
 
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-            await WaitUntil(() => vm.Search.Filters.Count == 1);
+            await Ui.WaitUntil(() => vm.Search.Filters.Count == 1, Within);
             Flush();
             Assert.Equal("Years: 1990–1999", Assert.Single(vm.Search.Filters).Text);
             Assert.Null(vm.Search.ActiveFilter);
@@ -313,13 +313,13 @@ public partial class MainWindowViewModelTests
 
             window.KeyTextInput("@year2000");
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-            await WaitUntil(() => vm.Search.Filters.Count == 1);
+            await Ui.WaitUntil(() => vm.Search.Filters.Count == 1, Within);
 
             window.KeyTextInput("@directorChristopher Nolan");
             clock.Advance(SearchPaletteViewModel.OnlineDelay);
-            await WaitUntil(() => titles.Search.Queries.Count > 0);
+            await Ui.WaitUntil(() => titles.Search.Queries.Count > 0, Within);
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-            await WaitUntil(() => vm.Search.Filters.Count == 2);
+            await Ui.WaitUntil(() => vm.Search.Filters.Count == 2, Within);
             Flush();
 
             var input = palette.FindControl<TextBox>("Input")!;
@@ -372,7 +372,7 @@ public partial class MainWindowViewModelTests
             Assert.Equal(PaletteFilterKind.Year, vm.Search.ActiveFilter);
             Assert.Equal("2000", vm.Search.Query);
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-            await WaitUntil(() => vm.Search.Filters.Count == 1);
+            await Ui.WaitUntil(() => vm.Search.Filters.Count == 1, Within);
             Flush();
             Assert.Equal("Matrix", vm.Search.Query);
             Assert.Contains(vm.Search.Rows, row => row.Key == "filters:browse");

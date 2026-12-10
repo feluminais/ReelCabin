@@ -81,7 +81,7 @@ public partial class MainWindowViewModelTests
         vm.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
         var movies = vm.CurrentPage;
         vm.OpenTitle(1);
-        await WaitUntil(() => vm.CurrentPage is TitleViewModel { IsLoaded: true });
+        await Ui.WaitUntil(() => vm.CurrentPage is TitleViewModel { IsLoaded: true }, Within);
 
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         Flush();
@@ -106,7 +106,7 @@ public partial class MainWindowViewModelTests
         vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
         vm.NavigateCommand.Execute(MainWindowViewModel.CollectionsPage);
         var page = Assert.IsType<CollectionsViewModel>(vm.CurrentPage);
-        await WaitUntil(() => page.IsLoaded);
+        await Ui.WaitUntil(() => page.IsLoaded, Within);
         page.OpenCollection(1);
         Flush();
 
@@ -128,7 +128,7 @@ public partial class MainWindowViewModelTests
         window.Show();
         vm.NavigateCommand.Execute(MainWindowViewModel.CollectionsPage);
         var page = Assert.IsType<CollectionsViewModel>(vm.CurrentPage);
-        await WaitUntil(() => page.IsLoaded);
+        await Ui.WaitUntil(() => page.IsLoaded, Within);
         page.OpenCollection(1);
         page.StartAdding();
         Flush();

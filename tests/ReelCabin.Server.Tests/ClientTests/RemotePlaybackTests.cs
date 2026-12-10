@@ -329,7 +329,9 @@ public sealed class RemotePlaybackTests
         world.Player.Raise(new PlaybackEvent.Position(TimeSpan.FromSeconds(300)));
         world.Player.Raise(new PlaybackEvent.Paused());
 
-        await WaitUntilAsync(() => world.Live.Fixture.Progress.Get(world.Live.Sam.Id, world.File)?.PositionS == 300);
+        await Wait.UntilAsync(
+            () => world.Live.Fixture.Progress.Get(world.Live.Sam.Id, world.File)?.PositionS == 300,
+            Within);
     }
 
     [Fact]
@@ -343,7 +345,9 @@ public sealed class RemotePlaybackTests
 
         world.Player.Raise(new PlaybackEvent.Closed());
 
-        await WaitUntilAsync(() => world.Live.Fixture.Progress.Get(world.Live.Sam.Id, world.File)?.DurationS == Duration);
+        await Wait.UntilAsync(
+            () => world.Live.Fixture.Progress.Get(world.Live.Sam.Id, world.File)?.DurationS == Duration,
+            Within);
     }
 
     // ---- Streams that fail ----
@@ -681,7 +685,7 @@ public sealed class RemotePlaybackTests
 
         world.Player.Raise(new PlaybackEvent.Failed("no"));
 
-        await WaitUntilAsync(() => urls.Released.Count > 0);
+        await Wait.UntilAsync(() => urls.Released.Count > 0, Within);
         Assert.Equal(urls.Handed, urls.Released);
     }
 
@@ -741,7 +745,7 @@ public sealed class RemotePlaybackTests
                 break;
         }
 
-        await WaitUntilAsync(() => urls.Released.Count > 0);
+        await Wait.UntilAsync(() => urls.Released.Count > 0, Within);
         Assert.Equal(urls.Handed, urls.Released);
     }
 
@@ -794,7 +798,10 @@ public sealed class RemotePlaybackTests
 
         world.Player.Raise(new PlaybackEvent.Closed());
 
-        await WaitUntilAsync(() => !IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(listener => listener.Port == first.Port));
+        await Wait.UntilAsync(
+            () => !IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()
+                .Any(listener => listener.Port == first.Port),
+            Within);
 
         await world.PlayAsync();
 
@@ -848,7 +855,7 @@ public sealed class RemotePlaybackTests
         player.Raise(new PlaybackEvent.Position(TimeSpan.FromSeconds(Duration)));
         player.Raise(new PlaybackEvent.Ended());
         await player.Closed.Task.WaitAsync(Within, Ct);
-        await WaitUntilAsync(() => changes > 0);
+        await Wait.UntilAsync(() => changes > 0, Within);
 
         var waiting = world.Outbox.Waiting(world.File);
         Assert.Equal(115, waiting?.PositionS);
@@ -904,11 +911,5 @@ public sealed class RemotePlaybackTests
         world.Player.Raise(new PlaybackEvent.Ended());
 
         Assert.True(world.Outbox.Waiting(world.File)?.Watched);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(Within);
-        while (!condition()) await Task.Delay(10, timeout.Token);
     }
 }
