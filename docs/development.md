@@ -35,6 +35,10 @@ Avalonia tests share one dispatcher, so the project turns parallel runs off for 
 `RealTime` collection. `scripts/Coverage.ps1` runs the tests with coverage and writes an HTML report to
 `coverage-report/`. Warnings are errors, and the Meziantou analyzers run on every build.
 
+On GitHub, the Windows app workflow builds and tests with `dotnet` directly, without the local limits. When a test
+fails there, the run keeps each test project's TRX report for 7 days: download `test-reports` from the run's
+artifacts.
+
 ## Real-player tests
 
 The real-player tests start each supported player and check that ReelCabin plays, drives and follows it. They need a
