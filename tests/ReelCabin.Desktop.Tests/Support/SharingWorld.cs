@@ -56,7 +56,8 @@ internal sealed class SharingWorld : IAsyncDisposable
                 },
                 loopbackOnly: true,
                 localAddresses: () => LocalAddresses,
-                onPublicNetwork: _ => ConnectionsArePublic));
+                onPublicNetwork: _ => ConnectionsArePublic,
+                time: Clock));
         });
         Settings.Update(s => s with { Sharing = s.Sharing with { Port = Port } });
     }
@@ -77,6 +78,9 @@ internal sealed class SharingWorld : IAsyncDisposable
 
     /// <summary>Holds the network check until set.</summary>
     public ManualResetEventSlim? NetworkHangs { get; set; }
+
+    /// <summary>The clock of the sharing controller's waits. Read when the controller is first asked for.</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
 
     /// <summary>What the network check throws, when set.</summary>
     public Exception? NetworkFailure { get; set; }
@@ -130,9 +134,11 @@ internal sealed class SharingWorld : IAsyncDisposable
 
     public async Task AssertRefusedAsync()
     {
-        using var client = new TcpClient();
-        var thrown = await Assert.ThrowsAnyAsync<SocketException>(
-            () => client.ConnectAsync(IPAddress.Loopback, Port, TestContext.Current.CancellationToken).AsTask());
+        var at = new IPEndPoint(IPAddress.Loopback, Port);
+        var thrown = await Assert.ThrowsAnyAsync<SocketException>(async () =>
+        {
+            await using var connected = await FastRefusal.ConnectAsync(at, TestContext.Current.CancellationToken);
+        });
         Assert.Equal(SocketError.ConnectionRefused, thrown.SocketErrorCode);
     }
 

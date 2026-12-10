@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 
-namespace ReelCabin.Server.Tests.ClientTests;
+namespace ReelCabin.Tests;
 
 /// <summary>
 /// An address where nothing listens, for a server that is gone. The port stays bound without listening until disposed,
