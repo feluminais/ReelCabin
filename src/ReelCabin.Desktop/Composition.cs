@@ -180,7 +180,8 @@ public static class Composition
         services.AddSingleton(sp => new LibraryScanner(
             sp.GetRequiredService<LibraryDatabase>(), sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new LibraryWatcher(
-            sp.GetRequiredService<LibraryScanner>(), sp.GetRequiredService<FolderStore>(), sp.GetRequiredService<ActivityHub>()));
+            sp.GetRequiredService<LibraryScanner>(), sp.GetRequiredService<FolderStore>(), sp.GetRequiredService<ActivityHub>(),
+            time: sp.GetRequiredService<TimeProvider>()));
 
         services.AddSingleton<IDurationProbe>(sp =>
         {
