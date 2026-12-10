@@ -570,9 +570,11 @@ public class ReviewViewModelTests
 
     // ---- The real stack: a pick for one episode reaches its siblings through the folder rule ----
 
-    private sealed class NoProbe : IDurationProbe
+    private sealed class NoProbe : IFileProbe
     {
-        public Task<double?> GetDurationSecondsAsync(string path, CancellationToken ct) => Task.FromResult<double?>(null);
+        public Task<FileProbe?> ProbeAsync(string path, CancellationToken ct) => Task.FromResult<FileProbe?>(null);
+
+        public Task<byte[]?> ReadCoverAsync(string path, int stream, CancellationToken ct) => Task.FromResult<byte[]?>(null);
     }
 
     /// <summary>Answers for the one show the test picks, and nothing else.</summary>
@@ -609,7 +611,7 @@ public class ReviewViewModelTests
         using var stack = new ShellStack(services =>
         {
             services.AddSingleton<IMetadataProvider>(provider);
-            services.AddSingleton<IDurationProbe>(new NoProbe());
+            services.AddSingleton<IFileProbe>(new NoProbe());
         });
         stack.Settings.Save(new AppSettings { TmdbKey = "key" });
         var ct = TestContext.Current.CancellationToken;
@@ -670,7 +672,7 @@ public class ReviewViewModelTests
     public async Task Opened_DropsReviewFilesDeletedFromDiskWithoutAFullRescan()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var stack = new ShellStack(services => services.AddSingleton<IDurationProbe>(new NoProbe()));
+        using var stack = new ShellStack(services => services.AddSingleton<IFileProbe>(new NoProbe()));
         var root = stack.MakeLibrary("Movies", "Keep (2001).mkv", "Deleted (2001).mkv");
         var folder = stack.Services.GetRequiredService<FolderStore>().Add(root);
         await stack.Services.GetRequiredService<LibraryScanner>().ScanAsync(folder, ct);

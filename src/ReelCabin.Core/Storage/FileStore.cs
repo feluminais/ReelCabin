@@ -1,11 +1,13 @@
 using System.Globalization;
 using Dapper;
 using ReelCabin.Core.Parsing;
+using ReelCabin.Core.Probing;
 
 namespace ReelCabin.Core.Storage;
 
 /// <param name="RelPath">Path below the library folder, with backslashes.</param>
 /// <param name="FirstSeen">When the scanner first saw the file, in UTC.</param>
+/// <param name="Tags">What the file's own tags say. Null until ffprobe read them.</param>
 public sealed record MediaFileRow(
     int Id,
     int FolderId,
@@ -15,7 +17,8 @@ public sealed record MediaFileRow(
     bool Missing,
     ParsedMedia Parsed,
     string Status,
-    double? DurationS);
+    double? DurationS,
+    FileTags? Tags = null);
 
 /// <summary>
 /// Read access to the files table. The scanner owns the writes. Besides it, rows go only with a delete from disk, on
@@ -25,7 +28,7 @@ public sealed class FileStore(LibraryDatabase db)
 {
     private const string Select =
         "SELECT id, folder_id AS FolderId, rel_path AS RelPath, size, first_seen AS FirstSeen, missing, " +
-        "parsed_json AS ParsedJson, status, duration_s AS DurationS FROM files";
+        "parsed_json AS ParsedJson, status, duration_s AS DurationS, tags FROM files";
 
     public MediaFileRow? Get(int id)
     {
@@ -137,6 +140,13 @@ public sealed class FileStore(LibraryDatabase db)
         connection.Execute("UPDATE files SET duration_s = @seconds WHERE id = @id", new { id, seconds });
     }
 
+    /// <summary>Stores what ffprobe read from the file's tags, so it is read once.</summary>
+    public void SetTags(int id, FileTags tags)
+    {
+        using var connection = db.Open();
+        connection.Execute("UPDATE files SET tags = @json WHERE id = @id", new { id, json = FileTagsJson.Serialize(tags) });
+    }
+
     /// <summary>
     /// Forgets files after they were sent to the Recycle Bin. By cascade their title and episode links, progress
     /// and review candidates go too. Nothing on disk is touched.
@@ -234,9 +244,10 @@ public sealed class FileStore(LibraryDatabase db)
         public string ParsedJson { get; set; } = "";
         public string Status { get; set; } = "";
         public double? DurationS { get; set; }
+        public string? Tags { get; set; }
 
         public MediaFileRow ToRow() => new(
             (int)Id, (int)FolderId, RelPath, Size, ParseTime(FirstSeen), Missing != 0,
-            Storage.ParsedJson.Deserialize(ParsedJson), Status, DurationS);
+            Storage.ParsedJson.Deserialize(ParsedJson), Status, DurationS, FileTagsJson.Deserialize(Tags));
     }
 }

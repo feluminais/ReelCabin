@@ -17,11 +17,15 @@ public sealed class SchemaV21Tests : IDisposable
     }
 
     /// <summary>Turns an open current-schema database into what a v20 file looked like: no title_tracks table.</summary>
-    internal static void DowngradeToV20(SqliteConnection connection) => connection.Execute(
-        """
-        DROP TABLE title_tracks;
-        PRAGMA user_version = 20;
-        """);
+    internal static void DowngradeToV20(SqliteConnection connection)
+    {
+        SchemaV22Tests.DowngradeToV21(connection);
+        connection.Execute(
+            """
+            DROP TABLE title_tracks;
+            PRAGMA user_version = 20;
+            """);
+    }
 
     private void MakeV20File()
     {
@@ -39,7 +43,7 @@ public sealed class SchemaV21Tests : IDisposable
         MakeV20File();
 
         using var connection = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(21, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(22, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM title_tracks"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v20.bak")));
     }
