@@ -19,6 +19,7 @@ public class KodiSessionTests
     private readonly ManualClock _clock = new();
     private readonly FakeKodiLink _kodi = new();
     private volatile bool _kodiOpen = true;
+    private int _connects;
     private bool _portable;
     private ProcessStartInfo? _startInfo;
 
@@ -28,7 +29,11 @@ public class KodiSessionTests
     {
         var session = new KodiSession(
             player ?? Player,
-            _ => Task.FromResult<IKodiLink?>(_kodiOpen ? _kodi : null),
+            _ =>
+            {
+                Interlocked.Increment(ref _connects);
+                return Task.FromResult<IKodiLink?>(_kodiOpen ? _kodi : null);
+            },
             psi =>
             {
                 _startInfo = psi;
@@ -85,7 +90,9 @@ public class KodiSessionTests
         await session.StartAsync(File, null, Ct);
 
         _clock.Advance(TimeSpan.FromSeconds(59));
-        await Task.Delay(100, Ct);
+        // The second try after the move starts once the first has checked the time and found it short of a minute.
+        var tries = Volatile.Read(ref _connects);
+        await Wait.UntilAsync(() => Volatile.Read(ref _connects) >= tries + 2, Waiting.Timeout);
         Assert.Empty(_events.All);
 
         _clock.Advance(TimeSpan.FromSeconds(2));
