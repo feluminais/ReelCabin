@@ -79,4 +79,34 @@ function Get-GradleCaps([switch]$Full) {
     return $caps
 }
 
-Export-ModuleMember -Function Enter-HeavyJob, Exit-HeavyJob, Get-DotnetBuildCaps, Get-GradleCaps
+Add-Type -Namespace ReelCabin -Name StdHandles -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int which);
+[DllImport("kernel32.dll")] public static extern bool GetHandleInformation(IntPtr handle, out uint flags);
+[DllImport("kernel32.dll")] public static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
+'@
+
+# Runs gradlew in the current folder and returns its exit code and output. Windows hands every inheritable handle of
+# this process down to the Gradle client and from there to a daemon it starts, and the daemon then holds this
+# script's stdout and stderr open for its whole life. A caller that reads them to the end would wait until the
+# daemon stops, up to its idle timeout. So this script's own output handles are not inheritable while gradlew runs, and
+# gradlew writes to pipes of this PowerShell instead.
+function Invoke-Gradle([string[]]$Arguments) {
+    $handles = @(-11, -12 | ForEach-Object { [ReelCabin.StdHandles]::GetStdHandle($_) })
+    $inherit = @($handles | ForEach-Object {
+            $flags = [uint32]0
+            $null = [ReelCabin.StdHandles]::GetHandleInformation($_, [ref]$flags)
+            $flags -band 1
+        })
+    try {
+        foreach ($handle in $handles) { $null = [ReelCabin.StdHandles]::SetHandleInformation($handle, 1, 0) }
+        & .\gradlew.bat @Arguments 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable lines | Out-Host
+        return [pscustomobject]@{ Code = $LASTEXITCODE; Output = $lines -join "`n" }
+    }
+    finally {
+        for ($i = 0; $i -lt $handles.Count; $i++) {
+            $null = [ReelCabin.StdHandles]::SetHandleInformation($handles[$i], 1, $inherit[$i])
+        }
+    }
+}
+
+Export-ModuleMember -Function Enter-HeavyJob, Exit-HeavyJob, Get-DotnetBuildCaps, Get-GradleCaps, Invoke-Gradle
