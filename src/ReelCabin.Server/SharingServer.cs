@@ -78,7 +78,7 @@ public sealed class SharingServer(
     private const string Api = "/api/v1";
 
     // Kestrel cuts whatever is still open after this, so a stuck client can't hold up closing the app.
-    private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
+    internal static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
 
     // Shorter than Kestrel's defaults, which let a silent connection sit for minutes. Neither touches a response in progress.
     private static readonly TimeSpan IdleConnectionLimit = TimeSpan.FromSeconds(30);
@@ -143,7 +143,7 @@ public sealed class SharingServer(
 
             try
             {
-                using var timeout = new CancellationTokenSource(StopTimeout);
+                using var timeout = new CancellationTokenSource(StopTimeout, _time);
                 await app.StopAsync(timeout.Token);
             }
             finally
