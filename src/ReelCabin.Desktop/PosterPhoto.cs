@@ -96,6 +96,23 @@ public static class PosterPhoto
         return data.ToArray();
     }
 
+    /// <summary>
+    /// A picture found with a title's files made into a poster the way Edit poster makes one by default: whole, over a
+    /// blurred copy of itself. Null for bytes that are no picture, or far too large for one.
+    /// </summary>
+    public static byte[]? FromPicture(byte[] picture)
+    {
+        try
+        {
+            using var photo = PosterImport.Load(picture);
+            return ToPng(photo, new PhotoPlacement(), PhotoFill.Blur, Average(photo));
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The photo's average colour, offered as a fill that goes with it.</summary>
     public static SKColor Average(SKBitmap photo)
     {

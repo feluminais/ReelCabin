@@ -103,6 +103,20 @@ public sealed class PhotoEditorTests : IDisposable
     }
 
     [Fact]
+    public void FromPicture_FitsAFoundPictureWholeOverItsBlur_AndRefusesWhatIsNoPicture()
+    {
+        using var wide = Solid(400, 200, SKColors.Red);
+        using var encoded = wide.Encode(SKEncodedImageFormat.Png, 100);
+
+        using var poster = SKBitmap.Decode(PosterPhoto.FromPicture(encoded.ToArray()));
+
+        Assert.Equal((PosterPhoto.Width, PosterPhoto.Height), (poster.Width, poster.Height));
+        Assert.Equal(SKColors.Red, poster.GetPixel(PosterPhoto.Width / 2, 10));
+        Assert.Null(PosterPhoto.FromPicture("hello"u8.ToArray()));
+        Assert.Null(PosterPhoto.FromPicture([]));
+    }
+
+    [Fact]
     public void Average_IsThePhotosColour()
     {
         using var photo = Solid(40, 20, new SKColor(10, 120, 200));
