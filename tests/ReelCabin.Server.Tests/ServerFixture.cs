@@ -175,13 +175,27 @@ public sealed class ServerFixture : IAsyncDisposable
         return client;
     }
 
+    /// <summary>
+    /// A port free on both loopback addresses, as a server that listens on "localhost" needs. It is released before it
+    /// is returned, so something else can bind it before the caller does. Windows hands out ports in turn, so another
+    /// socket asking for any port does not get this one back soon, but one asking for this number can.
+    /// </summary>
     public static int FreePort()
     {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
+        using var v4 = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        v4.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var port = ((IPEndPoint)v4.LocalEndPoint!).Port;
+        using var v6 = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp);
+        try
+        {
+            v6.Bind(new IPEndPoint(IPAddress.IPv6Loopback, port));
+            return port;
+        }
+        catch (SocketException e) when (e.SocketErrorCode == SocketError.AddressAlreadyInUse)
+        {
+            // Taken on ::1 only. The IPv4 one is still held, so the next choice is another port.
+            return FreePort();
+        }
     }
 
     /// <summary>A library folder on disk, registered.</summary>
