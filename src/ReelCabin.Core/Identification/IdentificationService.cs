@@ -285,8 +285,6 @@ public sealed class IdentificationService : IDisposable
     {
         // Parses stored by an older parser are redone first, and the files they may have misled are queued again.
         ParseUpgrade.Run(_db);
-        ShowFolderFilms.QueueOnce(_db, _titles, _matches);
-        OvaSpecials.QueueOnce(_db);
 
         var edited = EditedPlaceholders();
         // Disabled folders wait until they are switched on again; removed ones have no files left.

@@ -1,5 +1,4 @@
 using System.Globalization;
-using Dapper;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Parsing;
 using ReelCabin.Core.Storage;
@@ -15,8 +14,6 @@ namespace ReelCabin.Core.Identification;
 /// </summary>
 internal static class OvaSpecials
 {
-    private const string DoneKey = "ova_specials";
-
     // The folder's year is the disc's, the special may have aired the year before or after.
     private const int YearSlack = 1;
 
@@ -96,24 +93,4 @@ internal static class OvaSpecials
 
     // "OVA-2" before "OVA-10".
     private static int Compare(string? a, string? b) => Natural.Compare(a, b, CompareOptions.NumericOrdering | CompareOptions.IgnoreCase);
-
-    /// <summary>
-    /// Libraries identified before OVA folders were placed hold their files in review. Once per library they are
-    /// queued again; the ones set aside or matched by hand are not touched. Returns how many files were queued.
-    /// </summary>
-    public static int QueueOnce(LibraryDatabase db)
-    {
-        using var connection = db.Open();
-        if (connection.ExecuteScalar<string?>("SELECT value FROM meta WHERE key = @key", new { key = DoneKey }) is not null) return 0;
-
-        var waiting = connection.Query<(long Id, string ParsedJson)>(
-            "SELECT id, parsed_json FROM files WHERE status = 'review' AND missing = 0").ToList();
-        var queue = waiting.Where(f => IsOva(ParsedJson.Deserialize(f.ParsedJson))).Select(f => f.Id).ToList();
-
-        using var transaction = connection.BeginTransaction();
-        connection.Execute("UPDATE files SET status = 'pending' WHERE id IN @queue AND status = 'review'", new { queue }, transaction);
-        connection.Execute("INSERT OR REPLACE INTO meta(key, value) VALUES (@key, '1')", new { key = DoneKey }, transaction);
-        transaction.Commit();
-        return queue.Count;
-    }
 }
