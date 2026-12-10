@@ -13,14 +13,24 @@ leaves the shortcut alone. Set `ReelCabinNoShortcut=true` to skip it everywhere.
 
 ## Build and test
 
-```bash
-dotnet build
-dotnet test --solution ReelCabin.sln -- --parallel none
+```powershell
+scripts/Test.ps1
 ```
 
-`--parallel none` is needed because the headless Avalonia tests aren't reliable under default parallelism.
-`scripts/Coverage.ps1` runs the tests with coverage and writes an HTML report to `coverage-report/`. Warnings are errors, and
-the Meziantou analyzers run on every build.
+`scripts/Test.ps1` builds, then runs the .NET tests and the Android checks. It leaves the PC usable meanwhile: it runs at
+below-normal priority, keeps to about 10 threads, and runs one build or test run at a time, so a second run waits for
+the first.
+
+| Switch | Does |
+| --- | --- |
+| `-Suite core`, `-Suite desktop,server` | Only those suites: `core`, `desktop`, `server`, `android` or `all` (the default). |
+| `-Filter MediaFileRulesTests` | Only that test class or method (`Class.Method` or a fully qualified name). |
+| `-Coverage` | Also collects .NET code coverage into `TestResults/`. |
+| `-Full` | Lifts the thread limits when the PC is free. |
+
+The .NET tests run with `--parallel none` because the headless Avalonia tests aren't reliable under default
+parallelism. `scripts/Coverage.ps1` runs the tests with coverage and writes an HTML report to `coverage-report/`. Warnings
+are errors, and the Meziantou analyzers run on every build.
 
 ## Real-player tests
 
@@ -71,17 +81,16 @@ The app reaches the library through an interface, so a shared library on another
 
 The Android app is in `android/` and builds with JDK 17 or newer (CI uses Temurin 21) and Android SDK 36:
 
-```bash
-cd android
-./gradlew qualityCheck :app:assembleDebug
+```powershell
+scripts/Test.ps1 -Suite android
 ```
 
-`qualityCheck` runs detekt, Android lint and the unit tests, which also decode the JSON samples the C# tests write to
-`tests/fixtures/`. `scripts/release-android.ps1` builds the signed release APKs, commits the new version and tags it
-`android-v<version>`, locally. It reads `RELEASE_KEYSTORE_PATH`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
-`RELEASE_KEY_PASSWORD` from `android/local.properties` or the environment, and stops without them. The passwords can
-stay out of both: `scripts/release-android.ps1 -SavePassword` saves the keystore password in Windows Credential
-Manager once, and later runs take it from there.
+It builds the debug APK and runs `qualityCheck`: detekt, Android lint and the unit tests, which also decode the JSON
+samples the C# tests write to `tests/fixtures/`. `scripts/release-android.ps1` builds the signed release APKs, commits
+the new version and tags it `android-v<version>`, locally. It reads `RELEASE_KEYSTORE_PATH`, `RELEASE_STORE_PASSWORD`,
+`RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` from `android/local.properties` or the environment, and stops without
+them. The passwords can stay out of both: `scripts/release-android.ps1 -SavePassword` saves the keystore password in
+Windows Credential Manager once, and later runs take it from there.
 `./gradlew :app:assembleR8check` builds the same shrunk APKs signed with the debug key, as "ReelCabin R8" under its own
 application id, to check R8's output without the release key.
 
