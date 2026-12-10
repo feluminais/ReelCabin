@@ -174,6 +174,22 @@ public class DownloadsRepository(
         kick()
     }
 
+    /**
+     * Stops the file if it is downloading or waiting to, and keeps the bytes it has: Download goes on from them. The
+     * queue goes on with the next file.
+     */
+    public suspend fun stopDownload(fileId: Int) {
+        // Marked first, so the queue can't start it again once the run below ends.
+        change { row ->
+            if (row.fileId == fileId && row.state in COMING) {
+                row.copy(state = DownloadState.Failed, reason = DownloadProblem.Stopped)
+            } else {
+                row
+            }
+        }
+        current.value?.takeIf { it.fileId == fileId }?.job?.cancelAndJoin()
+    }
+
     /** Stops the file if it is downloading, and deletes it with its extras; the title's go with its last file. */
     public suspend fun remove(fileId: Int): Outcome<Unit> {
         current.value?.takeIf { it.fileId == fileId }?.job?.cancelAndJoin()
@@ -298,7 +314,8 @@ public class DownloadsRepository(
 
     // Goes on while each try gets further: a connection that drops now and then still finishes the file.
     private suspend fun attempt(source: DownloadSource, row: Download): DownloadEnd {
-        write(row.fileId) { it.copy(state = DownloadState.Running, reason = null) }
+        // Stopped while the queue got to it: left as it is.
+        if (!markRunning(row.fileId)) return DownloadEnd(DownloadState.Failed, DownloadProblem.Stopped)
         val downloader = Downloader(source.api, dir, freeBytes, io)
         val step = maxOf(row.sizeBytes / PROGRESS_STEPS, MIN_PROGRESS_STEP)
         val bytes = MutableStateFlow(row.doneBytes)
@@ -333,10 +350,22 @@ public class DownloadsRepository(
             when {
                 now.state == DownloadState.Locked -> now.copy(localName = file?.name ?: now.localName)
                 file != null -> now.copy(state = DownloadState.Done, doneBytes = now.sizeBytes, localName = file.name, reason = null)
+                now.reason == DownloadProblem.Stopped -> now.copy(doneBytes = bytes.value)
                 else -> now.copy(state = end.state, reason = end.problem, doneBytes = bytes.value)
             }
         }
         return end
+    }
+
+    /** Marks the file running if it is still queued; false when it was stopped first. */
+    private suspend fun markRunning(fileId: Int): Boolean {
+        var started = false
+        write(fileId) { now ->
+            if (now.state != DownloadState.Queued) return@write now
+            started = true
+            now.copy(state = DownloadState.Running, reason = null)
+        }
+        return started
     }
 
     private suspend fun kick() {

@@ -291,6 +291,8 @@
     <string name="downloads_no_space">Not enough space on the phone</string>
     <string name="downloads_storage">The phone couldn\'t save this file</string>
     <string name="downloads_failed">Couldn\'t download this file</string>
+    <string name="downloads_stop">Stop download</string>
+    <string name="downloads_stopped">Stopped</string>
     <string name="downloads_not_removed">Couldn\'t delete the download</string>
 
     <!-- Download notification -->

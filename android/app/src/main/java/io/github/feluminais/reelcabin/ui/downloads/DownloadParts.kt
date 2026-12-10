@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +64,7 @@ internal fun problemText(problem: DownloadProblem): String = stringResource(
         DownloadProblem.Storage -> R.string.downloads_storage
         DownloadProblem.Failed -> R.string.downloads_failed
         DownloadProblem.ServerBehind -> R.string.connection_server_behind
+        DownloadProblem.Stopped -> R.string.downloads_stopped
     },
 )
 
@@ -171,25 +173,33 @@ internal fun DownloadedTag(modifier: Modifier = Modifier, partial: Boolean = fal
 
 /**
  * A file's download button: Download while there is none, or to try again one that stopped; its progress while it is
- * queued or on its way; a mark once it is on the phone.
+ * queued or on its way, which [onStop] stops when given; a mark once it is on the phone.
  */
 @Composable
-internal fun DownloadButton(download: Download?, onDownload: () -> Unit, modifier: Modifier = Modifier) {
+internal fun DownloadButton(download: Download?, onDownload: () -> Unit, modifier: Modifier = Modifier, onStop: (() -> Unit)? = null) {
     val label = download?.let { downloadText(it) } ?: stringResource(R.string.downloads_download)
     when (download?.state) {
         null, DownloadState.Paused, DownloadState.Failed -> IconButton(onClick = onDownload, modifier) {
             Icon(Icons.Filled.Download, contentDescription = label)
         }
-        DownloadState.Queued, DownloadState.Running -> Box(
-            modifier
-                .size(48.dp)
-                .semantics { contentDescription = label },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (download.state == DownloadState.Running) {
-                CircularProgressIndicator(progress = { percentOf(download) / PERCENT }, Modifier.size(24.dp))
+        DownloadState.Queued, DownloadState.Running -> {
+            val progress: @Composable () -> Unit = {
+                if (download.state == DownloadState.Running) {
+                    CircularProgressIndicator(progress = { percentOf(download) / PERCENT }, Modifier.size(24.dp))
+                } else {
+                    CircularProgressIndicator(Modifier.size(24.dp))
+                }
+            }
+            if (onStop == null) {
+                Box(modifier.size(48.dp).semantics { contentDescription = label }, contentAlignment = Alignment.Center) { progress() }
             } else {
-                CircularProgressIndicator(Modifier.size(24.dp))
+                val stop = stringResource(R.string.downloads_stop)
+                IconButton(onClick = onStop, modifier.semantics { contentDescription = "$label. $stop" }) {
+                    Box(contentAlignment = Alignment.Center) {
+                        progress()
+                        Icon(Icons.Filled.Stop, contentDescription = null, Modifier.size(14.dp))
+                    }
+                }
             }
         }
         DownloadState.Done -> IconButton(onClick = {}, modifier, enabled = false) {
