@@ -39,6 +39,12 @@ public sealed record TitleServices(
     /// <summary>This PC's own library, the same one as <see cref="Library"/>, which takes the edits. Null for a viewer, whose pages offer none.</summary>
     public IOwnerLibrary? Owner { get; init; }
 
+    /// <summary>
+    /// Stores the regular seasons a library show (title id, TMDB id) has no episodes of yet. True when any was stored.
+    /// Null for a viewer.
+    /// </summary>
+    public Func<int, int, Task<bool>>? FillSeasons { get; init; }
+
     /// <summary>The owner's watchlist. Null for a viewer, whose pages offer none.</summary>
     public IWatchlist? Watchlist { get; init; }
 
