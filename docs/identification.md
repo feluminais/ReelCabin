@@ -2,7 +2,8 @@
 
 ReelCabin reads the whole path, folder names included, and handles release noise, fansub names and episode ranges.
 
-1. A `[tmdbid-123]` or `[imdbid-tt123]` tag in a file or folder name, or an `.nfo` file with an ID, is a certain match.
+1. A `[tmdbid-123]` or `[imdbid-tt123]` tag in a file or folder name, an `.nfo` file with an ID, or an IMDb or TMDB ID
+   stored inside the video file is a certain match.
 2. Otherwise the path is parsed: release noise (resolution, codec, source, group, language tags) is stripped, then the year,
    `S01E01`, `S01E01-E02`, `1x02` and season folders are read. A bare episode number counts when the folder is one season.
 3. TMDB is searched, retrying with shorter titles and without the year when nothing fits.
@@ -10,6 +11,10 @@ ReelCabin reads the whole path, folder names included, and handles release noise
    and the file's duration (read with the `ffprobe` that comes with ReelCabin).
 5. A confident match is accepted. Anything else goes to **Needs review** with candidates and a search box, and your choice is
    remembered for the other episodes of the same show folder.
+
+When the name gives no match, the title stored inside the file is tried, or its show, season and episode for a file
+from iTunes. That helps with ripped discs named `VTS_01_1.mkv` or `title_t00.mkv`. A title with a website address in
+it is skipped.
 
 One file can hold several episodes, and a movie inside a show folder is identified as a movie. Folders with no video, partial
 downloads and sample files are ignored, and the Folders view says why.

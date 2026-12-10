@@ -43,7 +43,8 @@ public sealed class AppHost(
     ImdbBackfill? imdb = null,
     UpdateChecker? updates = null,
     ImdbDataUpdater? imdbData = null,
-    VotesBackfill? votes = null)
+    VotesBackfill? votes = null,
+    FilePosters? filePosters = null)
 {
     // "Rescan library" scans every enabled folder again, and a scan that works clears the failure.
     private const string RescanHint = "Press Rescan library in the status bar to scan it again.";
@@ -376,10 +377,12 @@ public sealed class AppHost(
         }
     }
 
-    // Shows get the seasons they have no files of, first because a missing season is what the owner sees, then titles
-    // stored without genres and cast get them. Never throws: some callers don't watch the task.
+    // Titles with no poster get one found with their files, and shows get the seasons they have no files of, first
+    // because both are what the owner sees, then titles stored without genres and cast get them. Never throws: some
+    // callers don't watch the task.
     private async Task BackfillAsync(CancellationToken ct)
     {
+        if (filePosters is not null) await BackfillOneAsync(filePosters.RunAsync, "Couldn't read posters from the video files", ct).ConfigureAwait(false);
         await BackfillOneAsync(seasons.RunAsync, "Couldn't load show seasons", ct).ConfigureAwait(false);
         await BackfillOneAsync(facts.RunAsync, "Couldn't fetch genres and cast", ct).ConfigureAwait(false);
         if (votes is not null) await BackfillOneAsync(votes.RunAsync, "Couldn't fetch TMDB vote counts", ct).ConfigureAwait(false);

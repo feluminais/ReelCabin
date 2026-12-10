@@ -22,6 +22,7 @@ CREATE TABLE files (
     parsed_json TEXT    NOT NULL,
     status      TEXT    NOT NULL DEFAULT 'pending'
                 CHECK (status IN ('pending', 'matched', 'review', 'offline', 'not_media')),
+    tags        TEXT,   -- what the file's own tags say, as JSON (Probing.FileTags). Null until ffprobe read it
     UNIQUE (folder_id, rel_path)
 );
 CREATE INDEX ix_files_status ON files(status);
@@ -42,7 +43,9 @@ CREATE TABLE titles (
     -- A tmdb_id below zero is an IMDb title read from OMDb: tt0944947 is -944947.
     tmdb_rating   REAL,
     imdb_rating   REAL,
-    rating_source TEXT
+    rating_source TEXT,
+    -- A picture found beside or inside the title's files (Metadata.FilePosters), shown when it has no other poster.
+    file_poster   TEXT
 );
 CREATE UNIQUE INDEX ux_titles_tmdb ON titles(kind, tmdb_id) WHERE tmdb_id IS NOT NULL;
 

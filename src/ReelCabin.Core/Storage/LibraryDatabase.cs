@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 21;
+    private const int CurrentVersion = 22;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -214,6 +214,7 @@ public sealed class LibraryDatabase
             _step = Step.Upgrading;
             if (version < 20) MigrateToV20(connection);
             if (version < 21) MigrateToV21(connection);
+            if (version < 22) MigrateToV22(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -385,6 +386,13 @@ public sealed class LibraryDatabase
             audio_language TEXT,
             subtitles      TEXT
         );
+        """);
+
+    // To v22: the tags read from each file and the poster found for a title in its files.
+    private static void MigrateToV22(SqliteConnection connection) => Execute(connection,
+        """
+        ALTER TABLE files ADD COLUMN tags TEXT;
+        ALTER TABLE titles ADD COLUMN file_poster TEXT;
         """);
 
     private static long ReadVersion(SqliteConnection connection)

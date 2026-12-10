@@ -28,5 +28,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\Media\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

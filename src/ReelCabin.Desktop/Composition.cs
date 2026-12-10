@@ -183,10 +183,10 @@ public static class Composition
             sp.GetRequiredService<LibraryScanner>(), sp.GetRequiredService<FolderStore>(), sp.GetRequiredService<ActivityHub>(),
             time: sp.GetRequiredService<TimeProvider>()));
 
-        services.AddSingleton<IDurationProbe>(sp =>
+        services.AddSingleton<IFileProbe>(sp =>
         {
             var settings = sp.GetRequiredService<SettingsStore>();
-            return new FfprobeDurationProbe(
+            return new FfprobeFileProbe(
                 () => FfprobeLocation.Resolve(settings.Load().FfprobePath, AppContext.BaseDirectory),
                 sp.GetRequiredService<ActivityHub>());
         });
@@ -199,7 +199,7 @@ public static class Composition
         services.AddSingleton(sp => new IdentificationService(
             sp.GetRequiredService<LibraryDatabase>(),
             sp.GetRequiredService<IMetadataProvider>(),
-            sp.GetRequiredService<IDurationProbe>(),
+            sp.GetRequiredService<IFileProbe>(),
             sp.GetRequiredService<Connectivity>(),
             sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ActivityHub>(),
@@ -236,6 +236,13 @@ public static class Composition
             sp.GetRequiredService<MetadataCache>(),
             sp.GetRequiredService<TitleStore>(),
             sp.GetRequiredService<ActivityHub>()));
+
+        services.AddSingleton(sp => new FilePosters(
+            new FilePosterStore(sp.GetRequiredService<LibraryDatabase>()),
+            sp.GetRequiredService<FileStore>(),
+            sp.GetRequiredService<IFileProbe>(),
+            sp.GetRequiredService<CustomPosters>(),
+            PosterPhoto.FromPicture));
 
         services.AddSingleton(sp => new SeasonsBackfill(
             sp.GetRequiredService<MetadataCache>(),
