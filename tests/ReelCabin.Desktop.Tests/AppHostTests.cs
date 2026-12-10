@@ -5,6 +5,7 @@ using ReelCabin.Core.Library;
 using ReelCabin.Core.Playback;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Scanning;
 using ReelCabin.Core.Storage;
 using ReelCabin.Desktop.Sharing;
 using ReelCabin.Desktop.Tests.Support;
@@ -19,7 +20,9 @@ public sealed class AppHostTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("reelcabin-host-").FullName;
 
-    public void Dispose()
+    public void Dispose() => DeleteDataFolder(_dir);
+
+    private static void DeleteDataFolder(string dir)
     {
         // Pooled connections keep library.db open, and a query the shell started may still be finishing.
         for (var attempt = 1; ; attempt++)
@@ -27,7 +30,7 @@ public sealed class AppHostTests : IDisposable
             SqliteConnection.ClearAllPools();
             try
             {
-                Directory.Delete(_dir, recursive: true);
+                Directory.Delete(dir, recursive: true);
                 return;
             }
             catch (IOException) when (attempt < 50)
@@ -43,11 +46,24 @@ public sealed class AppHostTests : IDisposable
             throw new HttpRequestException("Tests don't use the network.");
     }
 
-    private ServiceProvider Build(string databasePath, TimeProvider? folderClock = null) => Composition.Build(
-        new DataPaths(databasePath, Path.Combine(_dir, "settings.json"), Path.Combine(_dir, "images")),
+    /// <param name="watcherClock">The folder watcher's own clock. Null leaves the app's watcher as composed.</param>
+    private ServiceProvider Build(
+        string databasePath, TimeProvider? folderClock = null, TimeProvider? watcherClock = null) =>
+        Compose(_dir, databasePath, folderClock, watcherClock);
+
+    private static ServiceProvider Compose(
+        string dir, string databasePath, TimeProvider? folderClock, TimeProvider? watcherClock) => Composition.Build(
+        new DataPaths(databasePath, Path.Combine(dir, "settings.json"), Path.Combine(dir, "images")),
         services =>
         {
             if (folderClock is not null) services.AddSingleton(new FolderRecheck(folderClock, FolderRecheck.DefaultInterval));
+            if (watcherClock is not null)
+            {
+                services.AddSingleton(sp => new LibraryWatcher(
+                    sp.GetRequiredService<LibraryScanner>(), sp.GetRequiredService<FolderStore>(),
+                    sp.GetRequiredService<ActivityHub>(), time: watcherClock));
+            }
+
             services.AddSingleton(_ => new HttpClient(new NoNetwork()));
             services.AddSingleton(sp => new Connectivity(
                 _ => Task.FromResult(false), TimeProvider.System, sp.GetRequiredService<ActivityHub>()));
@@ -128,6 +144,16 @@ public sealed class AppHostTests : IDisposable
         });
     }
 
+    /// <summary>
+    /// Waits until the folder watcher has armed its quiet period, which shows that it heard of a change, then moves
+    /// its clock by exactly that wait. The clock is the watcher's alone, so no other service arms a timer on it.
+    /// </summary>
+    private static async Task WatcherWaitsOutAsync(SteppedClock watcherClock)
+    {
+        await Ui.WaitUntil(() => watcherClock.Armed.Count > 0);
+        watcherClock.Advance(watcherClock.Armed[0]);
+    }
+
     /// <param name="beforeStartupEnds">Runs after Start and before waiting for startup, for a test that acts mid-startup.</param>
     private static async Task RunAsync(ServiceProvider services, Func<MainWindowViewModel, Task> check, Func<Task>? beforeStartupEnds = null)
     {
@@ -206,8 +232,9 @@ public sealed class AppHostTests : IDisposable
     public async Task FolderThatComesBack_IsScannedAndWatchedAgain()
     {
         var clock = new ManualClock();
+        var watcherClock = new SteppedClock();
         var movies = Path.Combine(_dir, "Movies"); // not there yet: the drive is unplugged
-        var services = Build(Path.Combine(_dir, "library.db"), clock);
+        var services = Build(Path.Combine(_dir, "library.db"), clock, watcherClock);
         services.GetRequiredService<FolderStore>().Add(movies);
 
         await RunAsync(services, async vm =>
@@ -227,6 +254,7 @@ public sealed class AppHostTests : IDisposable
             // re-arms its timer, so a file written before that would never be seen.
             await Ui.WaitUntil(() => clock.PendingTimers == 1);
             await File.WriteAllBytesAsync(Path.Combine(movies, "Alien.1979.mkv"), new byte[4096]);
+            await WatcherWaitsOutAsync(watcherClock);
             await Ui.WaitUntil(() => files.ByFolder(folderId).Count == 2);
         });
     }
@@ -367,7 +395,8 @@ public sealed class AppHostTests : IDisposable
     {
         var movies = Directory.CreateDirectory(Path.Combine(_dir, "Movies")).FullName;
         await File.WriteAllBytesAsync(Path.Combine(movies, "Heat.1995.mkv"), new byte[4096]);
-        var services = Build(Path.Combine(_dir, "library.db"));
+        var watcherClock = new SteppedClock();
+        var services = Build(Path.Combine(_dir, "library.db"), watcherClock: watcherClock);
         var folder = services.GetRequiredService<FolderStore>().Add(movies);
 
         await RunAsync(services, async vm =>
@@ -385,6 +414,7 @@ public sealed class AppHostTests : IDisposable
 
             using var gate = new FirstScanGate(services.GetRequiredService<ActivityHub>()); // holds the rescan once started
             await File.WriteAllBytesAsync(Path.Combine(movies, "Alien.1979.mkv"), new byte[4096]); // the watcher rescans
+            await WatcherWaitsOutAsync(watcherClock);
             await Ui.WaitUntil(() => page.Folders[0].IsScanning);
             gate.Release();
 
@@ -392,60 +422,6 @@ public sealed class AppHostTests : IDisposable
             Assert.False(page.Folders[0].IsScanning);
             Assert.Equal([folder.Id], services.GetRequiredService<ActivityHub>().Current.FailedScanIds);
             Assert.Equal("Scan failed: Movies", vm.StatusBar.FailedScans);
-        });
-    }
-
-    [AvaloniaFact]
-    public async Task FolderThatCantBeReadAtItsTurn_IsSkipped_AndStartupCarriesOn()
-    {
-        var clock = new ManualClock();
-        var first = Directory.CreateDirectory(Path.Combine(_dir, "First")).FullName;
-        var broken = Directory.CreateDirectory(Path.Combine(_dir, "Broken")).FullName;
-        var last = Directory.CreateDirectory(Path.Combine(_dir, "Last")).FullName;
-        await File.WriteAllBytesAsync(Path.Combine(broken, "Lost.S01E01.mkv"), new byte[4096]);
-        await File.WriteAllBytesAsync(Path.Combine(last, "Heat.1995.mkv"), new byte[4096]);
-        var services = Build(Path.Combine(_dir, "library.db"), clock);
-        var store = services.GetRequiredService<FolderStore>();
-        store.Add(first);
-        var brokenFolder = store.Add(broken);
-        var lastFolder = store.Add(last);
-        var hub = services.GetRequiredService<ActivityHub>();
-        var db = services.GetRequiredService<LibraryDatabase>();
-        void Sql(string sql)
-        {
-            using var connection = db.Open();
-            using var command = connection.CreateCommand();
-            command.CommandText = sql;
-            command.ExecuteNonQuery();
-        }
-
-        // While the first folder scans, the folders table goes away, so the next folder's turn can't read it. The
-        // table comes back as soon as that failure is logged, so the folder after it can be read again.
-        hub.EntryLogged += entry =>
-        {
-            if (entry.Message.StartsWith("Couldn't scan", StringComparison.Ordinal) && entry.Message.Contains("Broken"))
-                Sql("ALTER TABLE folders_away RENAME TO folders");
-        };
-        using var gate = new FirstScanGate(hub);
-        var files = services.GetRequiredService<FileStore>();
-
-        await RunAsync(services, async _ =>
-        {
-            Assert.Empty(files.ByFolder(brokenFolder.Id)); // skipped
-            Assert.Single(files.ByFolder(lastFolder.Id)); // the others still scanned
-            Assert.Contains(brokenFolder.Id, hub.Current.FailedScanIds);
-            Assert.Empty(hub.Current.FolderScans);
-            Assert.DoesNotContain(hub.Recent, e => e.Message.StartsWith("Library update stopped", StringComparison.Ordinal));
-            Assert.Equal(1, clock.PendingTimers); // the recheck timer is armed
-
-            await File.WriteAllBytesAsync(Path.Combine(last, "Alien.1979.mkv"), new byte[4096]);
-            await Ui.WaitUntil(() => files.ByFolder(lastFolder.Id).Count == 2); // and the watcher runs
-        }, beforeStartupEnds: () =>
-        {
-            Assert.True(gate.Reached.Wait(TimeSpan.FromSeconds(10)), "startup never scanned");
-            Sql("ALTER TABLE folders RENAME TO folders_away");
-            gate.Dispose();
-            return Task.CompletedTask;
         });
     }
 
@@ -608,5 +584,71 @@ public sealed class AppHostTests : IDisposable
 
             await Ui.WaitUntil(() => hub.Recent.Any(e => e.Message == "Fetching IMDb ratings." && e.Hint == "1 left to fetch."));
         });
+    }
+
+    // The app's watcher as composed, on the app's clock and its 2 s debounce, so one test runs it end to end.
+    [Collection(RealTime.Name)]
+    public sealed class RealWatcher : IDisposable
+    {
+        private readonly string _dir = Directory.CreateTempSubdirectory("reelcabin-host-").FullName;
+
+        public void Dispose() => DeleteDataFolder(_dir);
+
+        private ServiceProvider Build(string databasePath, TimeProvider? folderClock = null) =>
+            Compose(_dir, databasePath, folderClock, watcherClock: null);
+
+        [AvaloniaFact]
+        public async Task FolderThatCantBeReadAtItsTurn_IsSkipped_AndStartupCarriesOn()
+        {
+            var clock = new ManualClock();
+            var first = Directory.CreateDirectory(Path.Combine(_dir, "First")).FullName;
+            var broken = Directory.CreateDirectory(Path.Combine(_dir, "Broken")).FullName;
+            var last = Directory.CreateDirectory(Path.Combine(_dir, "Last")).FullName;
+            await File.WriteAllBytesAsync(Path.Combine(broken, "Lost.S01E01.mkv"), new byte[4096]);
+            await File.WriteAllBytesAsync(Path.Combine(last, "Heat.1995.mkv"), new byte[4096]);
+            var services = Build(Path.Combine(_dir, "library.db"), clock);
+            var store = services.GetRequiredService<FolderStore>();
+            store.Add(first);
+            var brokenFolder = store.Add(broken);
+            var lastFolder = store.Add(last);
+            var hub = services.GetRequiredService<ActivityHub>();
+            var db = services.GetRequiredService<LibraryDatabase>();
+            void Sql(string sql)
+            {
+                using var connection = db.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = sql;
+                command.ExecuteNonQuery();
+            }
+
+            // While the first folder scans, the folders table goes away, so the next folder's turn can't read it. The
+            // table comes back as soon as that failure is logged, so the folder after it can be read again.
+            hub.EntryLogged += entry =>
+            {
+                if (entry.Message.StartsWith("Couldn't scan", StringComparison.Ordinal) && entry.Message.Contains("Broken"))
+                    Sql("ALTER TABLE folders_away RENAME TO folders");
+            };
+            using var gate = new FirstScanGate(hub);
+            var files = services.GetRequiredService<FileStore>();
+
+            await RunAsync(services, async _ =>
+            {
+                Assert.Empty(files.ByFolder(brokenFolder.Id)); // skipped
+                Assert.Single(files.ByFolder(lastFolder.Id)); // the others still scanned
+                Assert.Contains(brokenFolder.Id, hub.Current.FailedScanIds);
+                Assert.Empty(hub.Current.FolderScans);
+                Assert.DoesNotContain(hub.Recent, e => e.Message.StartsWith("Library update stopped", StringComparison.Ordinal));
+                Assert.Equal(1, clock.PendingTimers); // the recheck timer is armed
+
+                await File.WriteAllBytesAsync(Path.Combine(last, "Alien.1979.mkv"), new byte[4096]);
+                await Ui.WaitUntil(() => files.ByFolder(lastFolder.Id).Count == 2); // and the watcher runs
+            }, beforeStartupEnds: () =>
+            {
+                Assert.True(gate.Reached.Wait(TimeSpan.FromSeconds(10)), "startup never scanned");
+                Sql("ALTER TABLE folders RENAME TO folders_away");
+                gate.Dispose();
+                return Task.CompletedTask;
+            });
+        }
     }
 }

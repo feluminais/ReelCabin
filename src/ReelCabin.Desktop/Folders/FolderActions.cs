@@ -156,6 +156,15 @@ public sealed class FolderActions(
         }
     }
 
+    /// <summary>
+    /// The cancellation token of the folder's scan run, or <see cref="CancellationToken.None"/> when it has none. A
+    /// stop cancels it before it waits for the run. The app does not call this.
+    /// </summary>
+    internal CancellationToken ScanToken(int folderId)
+    {
+        lock (_gate) return _scans.TryGetValue(folderId, out var run) ? run.Cancel.Token : CancellationToken.None;
+    }
+
     private static readonly FolderOutcome Gone = FolderOutcome.Refused("That folder is no longer in the library.");
 
     // The database work runs on the thread pool, and a failure reaches the page as a message, not an exception.
