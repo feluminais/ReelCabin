@@ -455,37 +455,6 @@ class ConnectViewModelTest {
         return "mb1-" + Base64.getUrlEncoder().withoutPadding().encodeToString(json.toString().encodeToByteArray())
     }
 
-    private class FakeJoiner(
-        private val paired: Outcome<InvitePayload> = Outcome.Err(AppError.Unreachable()),
-        private val redeemed: Outcome<Joined> = Outcome.Err(AppError.Unreachable()),
-    ) : Joiner {
-        val pairs = mutableListOf<Pair<String, String>>()
-        val passwords = mutableListOf<String?>()
-
-        override suspend fun pair(address: String, code: String): Outcome<InvitePayload> {
-            pairs += address to code
-            return paired
-        }
-
-        override suspend fun redeem(invite: InvitePayload, password: String?, deviceName: String): Outcome<Joined> {
-            passwords += password
-            return redeemed
-        }
-    }
-
-    private class NearbyFinder(private vararg val servers: FoundServer) : ServerFinder {
-        var searches = 0
-
-        override suspend fun find(fingerprint: String?): List<FoundServer> {
-            searches++
-            return servers.toList()
-        }
-    }
-
-    private class FakeLocalNetwork(var needsAsking: Boolean) : LocalNetworkAccess {
-        override fun needsAsking(): Boolean = needsAsking
-    }
-
     private companion object {
         const val PRINT = "ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34"
         val ANNA = Owner("Anna", PRINT)
