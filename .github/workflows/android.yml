@@ -37,5 +37,23 @@ jobs:
           java-version: '21'
           cache: gradle
 
+      # --continue: the configuration cache runs tasks in parallel with no set order, so without it a failed coverage
+      # floor or a detekt or lint finding can stop the coverage report or the tests before they start.
       - name: Detekt, lint, unit tests and the debug APK
-        run: ./gradlew qualityCheck :app:assembleDebug
+        run: ./gradlew qualityCheck :app:assembleDebug --continue
+
+      # Roborazzi writes a _compare.png and an _actual.png only for screenshots that differ from their baselines.
+      # defaults.run applies to run steps only, so these paths start at the repository root.
+      - name: Upload the test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-reports
+          path: |
+            android/app/build/outputs/roborazzi/
+            android/app/build/test-results/roborazzi/debug/results-summary.json
+            android/app/build/test-results/testDebugUnitTest/*.xml
+            android/app/build/reports/tests/testDebugUnitTest/
+            android/app/build/reports/kover/reportDebug.xml
+          if-no-files-found: ignore
+          retention-days: 7
