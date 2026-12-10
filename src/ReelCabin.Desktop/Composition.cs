@@ -186,12 +186,14 @@ public static class Composition
         services.AddSingleton<IDurationProbe>(sp =>
         {
             var settings = sp.GetRequiredService<SettingsStore>();
-            return new FfprobeDurationProbe(() => settings.Load().FfprobePath, sp.GetRequiredService<ActivityHub>());
+            return new FfprobeDurationProbe(
+                () => FfprobeLocation.Resolve(settings.Load().FfprobePath, AppContext.BaseDirectory),
+                sp.GetRequiredService<ActivityHub>());
         });
         services.AddSingleton<IMediaInfoProbe>(sp =>
         {
             var settings = sp.GetRequiredService<SettingsStore>();
-            return new FfprobeMediaInfoProbe(() => settings.Load().FfprobePath);
+            return new FfprobeMediaInfoProbe(() => FfprobeLocation.Resolve(settings.Load().FfprobePath, AppContext.BaseDirectory));
         });
         services.AddSingleton(sp => new TitleTracksStore(sp.GetRequiredService<LibraryDatabase>()));
         services.AddSingleton(sp => new IdentificationService(
