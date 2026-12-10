@@ -7,7 +7,7 @@ ReelCabin reads the whole path, folder names included, and handles release noise
    `S01E01`, `S01E01-E02`, `1x02` and season folders are read. A bare episode number counts when the folder is one season.
 3. TMDB is searched, retrying with shorter titles and without the year when nothing fits.
 4. Candidates are scored on title similarity, year, type and popularity, and checked against the episode list, episode titles
-   and the file's duration (read with `ffprobe` when it's available).
+   and the file's duration (read with the `ffprobe` that comes with ReelCabin).
 5. A confident match is accepted. Anything else goes to **Needs review** with candidates and a search box, and your choice is
    remembered for the other episodes of the same show folder.
 

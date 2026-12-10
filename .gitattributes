@@ -4,3 +4,6 @@
 # The Gradle wrapper runs under sh on Linux and macOS, and under cmd on Windows.
 android/gradlew text eol=lf
 android/gradlew.bat text eol=crlf
+
+# Runs under bash in a Linux container.
+scripts/ffprobe/*.sh text eol=lf

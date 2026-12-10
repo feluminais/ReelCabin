@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Refuses to run when the working tree has uncommitted changes, so a zip always matches a commit. The folder carries
-    .NET and ASP.NET Core (the desktop app hosts the sharing server). It holds no debug symbols and none of your data:
+    .NET and ASP.NET Core (the desktop app hosts the sharing server) and a small ffprobe (Build-Ffprobe.ps1, which needs
+    Docker Desktop the first time and after the FFmpeg version changes). It holds no debug symbols and none of your data:
     a published app keeps its library, settings and certificate under %LOCALAPPDATA%\ReelCabin, never beside the exe.
     Nothing is signed, so Windows SmartScreen warns once on the first start.
 
@@ -50,8 +51,13 @@ dotnet publish src/ReelCabin.Desktop -c Release -r win-x64 --self-contained true
     -p:ReelCabinNoShortcut=true -p:DebugType=None -p:DebugSymbols=false -p:Version=$Version
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 
+# ffprobe reads durations and tracks. Build-Ffprobe.ps1 builds it once and reuses it while the pinned version holds.
+$ffprobe = Join-Path $Output 'ffprobe'
+& (Join-Path $PSScriptRoot 'Build-Ffprobe.ps1') -Output $ffprobe
+Copy-Item -LiteralPath $ffprobe -Destination (Join-Path $folder 'ffprobe') -Recurse
+
 # The folder must hold the runtimes, and nothing a user or this repository's tooling left behind.
-foreach ($needed in 'ReelCabin.Desktop.exe', 'hostfxr.dll', 'coreclr.dll', 'Microsoft.AspNetCore.dll', 'Microsoft.AspNetCore.Server.Kestrel.Core.dll') {
+foreach ($needed in 'ReelCabin.Desktop.exe', 'hostfxr.dll', 'coreclr.dll', 'Microsoft.AspNetCore.dll', 'Microsoft.AspNetCore.Server.Kestrel.Core.dll', 'ffprobe\ffprobe.exe', 'ffprobe\LICENSE.txt') {
     if (-not (Test-Path -LiteralPath (Join-Path $folder $needed))) { throw "The published folder has no $needed." }
 }
 # A package can bring its own symbols (libHarfBuzzSharp.pdb). The app ships none.
