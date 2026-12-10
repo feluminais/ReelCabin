@@ -1,9 +1,10 @@
-namespace ReelCabin.Core.Tests.Support;
+namespace ReelCabin.Tests;
 
 /// <summary>
 /// A <see cref="TimeProvider"/> that moves only when a test moves it. <see cref="Advance"/> fires every timer that comes
 /// due on the way, in order, on the test's thread. The wall clock can also be set apart from the timestamps, as when a
-/// PC's clock is changed by hand.
+/// PC's clock is changed by hand. <see cref="Armed"/> shows what is waiting on it, so a test can wait until the code
+/// under test waits, then move it by exactly that wait.
 /// </summary>
 internal sealed class SteppedClock : TimeProvider
 {
@@ -12,6 +13,19 @@ internal sealed class SteppedClock : TimeProvider
     private long _ticks;
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    /// <summary>The time left on each armed timer, soonest first.</summary>
+    public IReadOnlyList<TimeSpan> Armed
+    {
+        get
+        {
+            lock (_timers)
+            {
+                var now = GetTimestamp();
+                return [.. _timers.Select(timer => TimeSpan.FromTicks(timer.DueTicks - now)).Order()];
+            }
+        }
+    }
 
     public override long GetTimestamp() => Interlocked.Read(ref _ticks);
 

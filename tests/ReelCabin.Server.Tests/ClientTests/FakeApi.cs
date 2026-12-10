@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using HttpProtocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols;
 using ListenOptions = Microsoft.AspNetCore.Server.Kestrel.Core.ListenOptions;
 
@@ -127,17 +128,23 @@ internal sealed class FakeApi : IAsyncDisposable
         await context.Response.Body.FlushAsync(context.RequestAborted);
     }
 
-    /// <summary>Holds a request open until the client leaves.</summary>
+    /// <summary>Holds a request open until the client leaves. A held request is cut when the fake stops.</summary>
     public static async Task HangAsync(HttpContext context)
     {
+        var stopping = context.RequestServices.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, stopping);
         try
         {
-            await Task.Delay(Timeout.Infinite, context.RequestAborted);
+            await Task.Delay(Timeout.Infinite, either.Token);
         }
         catch (OperationCanceledException)
         {
-            // The client left, which is the normal end here.
+            // The client left or the server is stopping, the two ends there are.
         }
+
+        // A stop waits for open requests, so one held here would wait out the stop limit before disposing cut it. A
+        // client can keep a connection open after it has stopped reading, so its leaving cannot be waited for.
+        if (stopping.IsCancellationRequested) context.Abort();
     }
 
     /// <summary>Can be called early, to take a server down in the middle of a test.</summary>

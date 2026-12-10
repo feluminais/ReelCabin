@@ -24,13 +24,15 @@ namespace ReelCabin.Desktop.Remote;
 /// </summary>
 /// <param name="api">The server.</param>
 /// <param name="port">The loopback port, or 0 for any free one.</param>
-public sealed class StreamProxy(ApiClient api, int port = 0) : IStreamUrls, IAsyncDisposable
+/// <param name="time">The clock, or null for the real one.</param>
+public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time = null) : IStreamUrls, IAsyncDisposable
 {
     private const int BufferBytes = 64 * 1024;
 
     // Leaving the app ends both, so an open response gets a moment and no more.
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(1);
 
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly ConcurrentDictionary<string, int> _files = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private WebApplication? _app;
@@ -230,7 +232,7 @@ public sealed class StreamProxy(ApiClient api, int port = 0) : IStreamUrls, IAsy
         if (_app is not { } app) return;
 
         _app = null;
-        using var timeout = new CancellationTokenSource(StopTimeout);
+        using var timeout = new CancellationTokenSource(StopTimeout, _time);
         try
         {
             await app.StopAsync(timeout.Token);

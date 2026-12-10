@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -346,9 +345,7 @@ public sealed class PartyEndpointTests
         world.Fixture.Owner.SetHidden(TargetKind.File, world.Film, true);
 
         // The recheck runs on the pool: a library edit can come from the UI thread.
-        var waited = Stopwatch.StartNew();
-        while (world.Fixture.Parties.List(Viewer.Owner).Count > 0 && waited.Elapsed < TimeSpan.FromSeconds(10))
-            await Task.Delay(20, Ct);
+        await Wait.UntilAsync(() => world.Fixture.Parties.List(Viewer.Owner).Count == 0, TimeSpan.FromSeconds(10));
         Assert.Empty(world.Fixture.Parties.List(Viewer.Owner));
         Assert.Equal(HttpStatusCode.NotFound, (await world.SendAsync("GET", $"parties/{started.Id}", world.Sams)).StatusCode);
     }
