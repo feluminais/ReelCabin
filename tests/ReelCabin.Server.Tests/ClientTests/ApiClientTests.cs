@@ -105,13 +105,32 @@ public sealed class ApiClientTests
         public ValueTask DisposeAsync() => Fixture.DisposeAsync();
     }
 
-    /// <summary>A monitor and its client, tied together as the app will tie them.</summary>
-    private static (ConnectionMonitor Monitor, ApiClient Client) Watched(ServerEndpoint endpoint, string? token, TimeProvider? time = null)
+    /// <summary>A monitor and its client, tied together as the app will tie them. A refusal comes at once.</summary>
+    /// <param name="endpoint">The server.</param>
+    /// <param name="token">The device token.</param>
+    /// <param name="time">The client's clock, and the monitor's when <paramref name="monitorTime"/> is null.</param>
+    /// <param name="monitorTime">
+    /// A clock only the monitor uses, so its one armed timer is the wait before the next try (see
+    /// <see cref="MonitorWaitsOutAsync"/>).
+    /// </param>
+    private static (ConnectionMonitor Monitor, ApiClient Client) Watched(
+        ServerEndpoint endpoint, string? token, TimeProvider? time = null, TimeProvider? monitorTime = null)
     {
         ConnectionMonitor monitor = null!;
-        var client = new ApiClient(endpoint, () => token, happened => monitor.Report(happened), time);
-        monitor = new ConnectionMonitor(client, time);
+        var client = new ApiClient(endpoint, () => token, happened => monitor.Report(happened), time)
+        {
+            Connect = FastRefusal.ConnectAsync,
+        };
+        monitor = new ConnectionMonitor(client, monitorTime ?? time);
         return (monitor, client);
+    }
+
+    /// <summary>Waits until the monitor waits to try again, then moves its clock by exactly that wait.</summary>
+    /// <param name="clock">The clock only the monitor uses.</param>
+    private static async Task MonitorWaitsOutAsync(SteppedClock clock)
+    {
+        await Wait.UntilAsync(() => clock.Armed.Count == 1, Within, "the monitor waits to try again");
+        clock.Advance(clock.Armed[0]);
     }
 
     private static async Task ReachAsync(ConnectionMonitor monitor, ConnectionState state)
@@ -232,42 +251,15 @@ public sealed class ApiClientTests
         await using var fixture = new ServerFixture();
         await using var stranger = new ServerFixture();
         await using var wrong = await FakeApi.ForEventsAsync(stranger.NewCertificate(), FakeApi.HangAsync);
+        using var refusing = new ClosedPort();
         var reports = new List<ConnectionEvent>();
-        using var client = new ApiClient(Endpoint(FingerprintOf(fixture), wrong.Address, $"127.0.0.1:{ServerFixture.FreePort()}"), () => Token, reports.Add);
+        using var client = new ApiClient(
+            Endpoint(FingerprintOf(fixture), wrong.Address, refusing.Address), () => Token, reports.Add)
+        {
+            Connect = FastRefusal.ConnectAsync,
+        };
 
         await Assert.ThrowsAsync<IdentityChangedException>(() => client.GetAsync<PingReply>("ping", Ct));
-
-        Assert.Equal([ConnectionEvent.IdentityChanged], reports);
-    }
-
-    // The clock never moves, so only the 5 s connect limit can end the wait. These two also pin that limit, which has to
-    // stay under the request's 10 s or a dead address would use up the time the wrong one needs to show its certificate.
-    [Fact]
-    public async Task Pin_DeadFirstAddress_ThenAWrongOne_IsIdentityChanged()
-    {
-        await using var fixture = new ServerFixture();
-        await using var stranger = new ServerFixture();
-        await using var wrong = await FakeApi.ForEventsAsync(stranger.NewCertificate(), FakeApi.HangAsync);
-        using var dead = SilentAddress(out var deadAddress);
-        var reports = new List<ConnectionEvent>();
-        using var client = new ApiClient(Endpoint(FingerprintOf(fixture), deadAddress, wrong.Address), () => Token, reports.Add, new FakeTimeProvider());
-
-        await Assert.ThrowsAsync<IdentityChangedException>(() => client.GetAsync<PingReply>("ping", Ct).WaitAsync(PastTheConnectLimit, Ct));
-
-        Assert.Equal([ConnectionEvent.IdentityChanged], reports);
-    }
-
-    [Fact]
-    public async Task Pin_WrongFirstAddress_ThenADeadOne_IsIdentityChanged()
-    {
-        await using var fixture = new ServerFixture();
-        await using var stranger = new ServerFixture();
-        await using var wrong = await FakeApi.ForEventsAsync(stranger.NewCertificate(), FakeApi.HangAsync);
-        using var dead = SilentAddress(out var deadAddress);
-        var reports = new List<ConnectionEvent>();
-        using var client = new ApiClient(Endpoint(FingerprintOf(fixture), wrong.Address, deadAddress), () => Token, reports.Add, new FakeTimeProvider());
-
-        await Assert.ThrowsAsync<IdentityChangedException>(() => client.GetAsync<PingReply>("ping", Ct).WaitAsync(PastTheConnectLimit, Ct));
 
         Assert.Equal([ConnectionEvent.IdentityChanged], reports);
     }
@@ -343,7 +335,11 @@ public sealed class ApiClientTests
         var downPort = ServerFixture.FreePort();
         await using var up = await FakeApi.ForEventsAsync(fixture.NewCertificate(), FakeApi.HangAsync);
         var reports = new List<ConnectionEvent>();
-        using var client = new ApiClient(Endpoint(FingerprintOf(fixture), $"127.0.0.1:{downPort}", up.Address), () => Token, reports.Add);
+        using var client = new ApiClient(
+            Endpoint(FingerprintOf(fixture), $"127.0.0.1:{downPort}", up.Address), () => Token, reports.Add)
+        {
+            Connect = FastRefusal.ConnectAsync,
+        };
 
         await client.GetAsync<PingReply>("ping", Ct);
         await using var cameUp = await FakeApi.ForEventsAsync(fixture.NewCertificate(), FakeApi.HangAsync, port: downPort);
@@ -355,25 +351,17 @@ public sealed class ApiClientTests
     }
 
     [Fact]
-    public async Task EveryAddressDown_IsUnreachable()
-    {
-        await using var fixture = new ServerFixture();
-        var reports = new List<ConnectionEvent>();
-        using var client = new ApiClient(Endpoint(FingerprintOf(fixture), $"127.0.0.1:{ServerFixture.FreePort()}"), () => Token, reports.Add);
-
-        await Assert.ThrowsAsync<ServerUnreachableException>(() => client.GetAsync<PingReply>("ping", Ct));
-
-        Assert.Equal([ConnectionEvent.Unreachable], reports);
-    }
-
-    [Fact]
     public async Task WorkingAddressGoesDown_ALaterRequestFallsBack()
     {
         await using var fixture = new ServerFixture();
         await using var first = await FakeApi.ForEventsAsync(fixture.NewCertificate(), FakeApi.HangAsync);
         await using var second = await FakeApi.ForEventsAsync(fixture.NewCertificate(), FakeApi.HangAsync);
         var reports = new List<ConnectionEvent>();
-        using var client = new ApiClient(Endpoint(FingerprintOf(fixture), first.Address, second.Address), () => Token, reports.Add);
+        using var client = new ApiClient(
+            Endpoint(FingerprintOf(fixture), first.Address, second.Address), () => Token, reports.Add)
+        {
+            Connect = FastRefusal.ConnectAsync,
+        };
         await client.GetAsync<PingReply>("ping", Ct);
         await first.DisposeAsync();
 
@@ -437,6 +425,7 @@ public sealed class ApiClientTests
         await arrived.Task.WaitAsync(Within, Ct);
 
         clock.Advance(TimeSpan.FromSeconds(9.9));
+        // Room for a timeout that fired too early to end the request. That it did not cannot be waited for.
         await Task.Delay(100, Ct);
         Assert.False(pending.IsCompleted);
 
@@ -748,6 +737,7 @@ public sealed class ApiClientTests
         await arrived.Task.WaitAsync(Within, Ct);
 
         clock.Advance(TimeSpan.FromSeconds(29.9));
+        // Room for a timeout that fired too early to end the request. That it did not cannot be waited for.
         await Task.Delay(100, Ct);
         Assert.False(pending.IsCompleted);
 
@@ -880,6 +870,7 @@ public sealed class ApiClientTests
         await listening.Task.WaitAsync(Within, Ct);
 
         clock.Advance(TimeSpan.FromSeconds(44));
+        // Room for a silence limit that fired too early to end the events. That it did not cannot be waited for.
         await Task.Delay(100, Ct);
         Assert.False(names.IsCompleted);
 
@@ -901,7 +892,7 @@ public sealed class ApiClientTests
             await finish.Task;
             await FakeApi.SendAsync(context, "event: late\ndata: \n\n");
         });
-        var clock = new FakeTimeProvider();
+        var clock = new SteppedClock();
         var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var client = new ApiClient(Endpoint(FingerprintOf(fixture), api.Address), () => Token, _ => listening.TrySetResult(), clock);
 
@@ -909,7 +900,9 @@ public sealed class ApiClientTests
         await listening.Task.WaitAsync(Within, Ct);
         clock.Advance(TimeSpan.FromSeconds(30));
         keepAlive.SetResult();
-        await Task.Delay(300, Ct);
+        // The silence limit, the client's one timer while it listens, starts again at the keep-alive.
+        await Wait.UntilAsync(
+            () => clock.Armed.SequenceEqual([TimeSpan.FromSeconds(45)]), Within, "the client has read the keep-alive");
         clock.Advance(TimeSpan.FromSeconds(30));
         finish.SetResult();
 
@@ -935,7 +928,9 @@ public sealed class ApiClientTests
     public async Task Monitor_Reconnects_AfterServerReturns()
     {
         await using var live = await Live.StartAsync();
-        var (monitor, client) = Watched(Endpoint(live.Fingerprint, live.Address), live.Phone.Token);
+        var monitorClock = new SteppedClock();
+        var (monitor, client) = Watched(
+            Endpoint(live.Fingerprint, live.Address), live.Phone.Token, monitorTime: monitorClock);
         using (client)
         {
             await using var running = new Running(monitor);
@@ -945,6 +940,7 @@ public sealed class ApiClientTests
             await ReachAsync(monitor, ConnectionState.Unreachable);
 
             await live.StartAgainAsync();
+            await MonitorWaitsOutAsync(monitorClock);
             await ReachAsync(monitor, ConnectionState.Connected);
         }
     }
@@ -985,6 +981,7 @@ public sealed class ApiClientTests
             await ReachAsync(monitor, ConnectionState.VersionMismatch);
             Assert.Equal(ApiVersion.Current + 1, monitor.ServerVersion);
             clock.Advance(TimeSpan.FromMinutes(5));
+            // Room for a try the monitor must not make. That it makes none cannot be waited for.
             await Task.Delay(200, Ct);
 
             Assert.Equal(1, api.Count("ping"));
@@ -1006,6 +1003,7 @@ public sealed class ApiClientTests
 
             await ReachAsync(monitor, ConnectionState.IdentityChanged);
             clock.Advance(TimeSpan.FromMinutes(5));
+            // Room for a try the monitor must not make. That it makes none cannot be waited for.
             await Task.Delay(200, Ct);
 
             Assert.Equal(ConnectionState.IdentityChanged, monitor.State);
@@ -1047,6 +1045,7 @@ public sealed class ApiClientTests
 
             monitor.Report(ConnectionEvent.IdentityChanged);
             clock.Advance(TimeSpan.FromMinutes(5));
+            // Room for a try the monitor must not make. That it makes none cannot be waited for.
             await Task.Delay(300, Ct);
 
             Assert.Equal(ConnectionState.IdentityChanged, monitor.State);
@@ -1062,15 +1061,17 @@ public sealed class ApiClientTests
     public async Task Monitor_PingWithNoVersion_IsAFailedTry()
     {
         await using var fixture = new ServerFixture();
-        var clock = new FakeTimeProvider();
+        var monitorClock = new SteppedClock();
         await using var api = await FakeApi.StartAsync(fixture.NewCertificate(), context => context.Response.WriteAsync("{}", context.RequestAborted));
-        var (monitor, client) = Watched(Endpoint(FingerprintOf(fixture), api.Address), Token, clock);
+        var (monitor, client) = Watched(
+            Endpoint(FingerprintOf(fixture), api.Address), Token, new FakeTimeProvider(), monitorClock);
         using (client)
         {
             await using var running = new Running(monitor);
 
             await ReachAsync(monitor, ConnectionState.Unreachable);
-            await WaitWhileMovingAsync(clock, () => api.Count("ping") >= 2);
+            await MonitorWaitsOutAsync(monitorClock);
+            await Wait.UntilAsync(() => api.Count("ping") >= 2, Within);
 
             Assert.Null(monitor.ServerVersion);
             Assert.Equal(ConnectionState.Unreachable, monitor.State);
@@ -1094,6 +1095,7 @@ public sealed class ApiClientTests
 
             await ReachAsync(monitor, ConnectionState.SignedOut);
             clock.Advance(TimeSpan.FromMinutes(5));
+            // Room for a try the monitor must not make. That it makes none cannot be waited for.
             await Task.Delay(200, Ct);
             Assert.Equal(1, api.Count("events"));
 
@@ -1143,6 +1145,7 @@ public sealed class ApiClientTests
             monitor.Changed += () => Interlocked.Increment(ref changes);
 
             monitor.Retry();
+            // Room for a change the retry must not cause. That none comes cannot be waited for.
             await Task.Delay(200, Ct);
 
             Assert.Equal(0, Volatile.Read(ref changes));
@@ -1176,14 +1179,15 @@ public sealed class ApiClientTests
     public async Task Monitor_BacksOff_WhenEventsKeepEnding_UpTo30Seconds()
     {
         await using var fixture = new ServerFixture();
-        var clock = new FakeTimeProvider();
+        var monitorClock = new SteppedClock();
         var connections = 0;
         await using var api = await FakeApi.ForEventsAsync(fixture.NewCertificate(), async context =>
         {
             await FakeApi.OpenEventsAsync(context);
             Interlocked.Increment(ref connections);
         });
-        var (monitor, client) = Watched(Endpoint(FingerprintOf(fixture), api.Address), Token, clock);
+        var (monitor, client) = Watched(
+            Endpoint(FingerprintOf(fixture), api.Address), Token, new FakeTimeProvider(), monitorClock);
         using (client)
         {
             await using var running = new Running(monitor);
@@ -1192,9 +1196,10 @@ public sealed class ApiClientTests
             for (var seen = 1; seen <= 7; seen++)
             {
                 await Wait.UntilAsync(() => Volatile.Read(ref connections) >= seen, Within);
-                var from = clock.GetUtcNow();
-                await WaitWhileMovingAsync(clock, () => Volatile.Read(ref connections) > seen);
-                gaps.Add((clock.GetUtcNow() - from).TotalSeconds);
+                var from = monitorClock.GetUtcNow();
+                await MonitorWaitsOutAsync(monitorClock);
+                await Wait.UntilAsync(() => Volatile.Read(ref connections) > seen, Within);
+                gaps.Add((monitorClock.GetUtcNow() - from).TotalSeconds);
             }
 
             double[] expected = [1, 2, 4, 8, 16, 30, 30];
@@ -1206,7 +1211,7 @@ public sealed class ApiClientTests
     public async Task Monitor_AfterASteadyConnection_RetriesAtOnceAgain()
     {
         await using var fixture = new ServerFixture();
-        var clock = new FakeTimeProvider();
+        var monitorClock = new SteppedClock();
         var connections = 0;
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var api = await FakeApi.ForEventsAsync(fixture.NewCertificate(), async context =>
@@ -1215,22 +1220,29 @@ public sealed class ApiClientTests
             var which = Interlocked.Increment(ref connections);
             if (which is 3) await release.Task;
         });
-        var (monitor, client) = Watched(Endpoint(FingerprintOf(fixture), api.Address), Token, clock);
+        var (monitor, client) = Watched(
+            Endpoint(FingerprintOf(fixture), api.Address), Token, new FakeTimeProvider(), monitorClock);
         using (client)
         {
             await using var running = new Running(monitor);
-            await Wait.UntilAsync(() => Volatile.Read(ref connections) >= 1, Within);
-            await WaitWhileMovingAsync(clock, () => Volatile.Read(ref connections) >= 3);
+            for (var seen = 1; seen < 3; seen++)
+            {
+                await Wait.UntilAsync(() => Volatile.Read(ref connections) >= seen, Within);
+                await MonitorWaitsOutAsync(monitorClock);
+            }
+
+            await Wait.UntilAsync(() => Volatile.Read(ref connections) >= 3, Within);
 
             await ReachAsync(monitor, ConnectionState.Connected);
-            clock.Advance(TimeSpan.FromSeconds(60));
+            monitorClock.Advance(TimeSpan.FromSeconds(60));
             release.SetResult();
             await ReachAsync(monitor, ConnectionState.Unreachable);
 
-            var from = clock.GetUtcNow();
-            await WaitWhileMovingAsync(clock, () => Volatile.Read(ref connections) >= 4);
+            var from = monitorClock.GetUtcNow();
+            await MonitorWaitsOutAsync(monitorClock);
+            await Wait.UntilAsync(() => Volatile.Read(ref connections) >= 4, Within);
 
-            Assert.InRange((clock.GetUtcNow() - from).TotalSeconds, 1, 3);
+            Assert.InRange((monitorClock.GetUtcNow() - from).TotalSeconds, 1, 3);
         }
     }
 
@@ -1257,6 +1269,7 @@ public sealed class ApiClientTests
             clock.Advance(TimeSpan.FromSeconds(10));
             await Assert.ThrowsAsync<ServerUnreachableException>(() => slow.WaitAsync(Within, Ct));
 
+            // Room for the failed request to reach the monitor. That it changes nothing cannot be waited for.
             await Task.Delay(200, Ct);
             Assert.Equal(ConnectionState.Connected, monitor.State);
             Assert.Equal(1, api.Count("events"));
@@ -1267,7 +1280,7 @@ public sealed class ApiClientTests
     public async Task Monitor_ConnectFailure_EndsTheConnection_AndMakesANewOne()
     {
         await using var fixture = new ServerFixture();
-        var clock = new FakeTimeProvider();
+        var monitorClock = new SteppedClock();
         var ended = 0;
         await using var api = await FakeApi.ForEventsAsync(fixture.NewCertificate(), async context =>
         {
@@ -1275,7 +1288,8 @@ public sealed class ApiClientTests
             await FakeApi.HangAsync(context);
             Interlocked.Increment(ref ended);
         });
-        var (monitor, client) = Watched(Endpoint(FingerprintOf(fixture), api.Address), Token, clock);
+        var (monitor, client) = Watched(
+            Endpoint(FingerprintOf(fixture), api.Address), Token, new FakeTimeProvider(), monitorClock);
         using (client)
         {
             await using var running = new Running(monitor);
@@ -1283,8 +1297,10 @@ public sealed class ApiClientTests
 
             monitor.Report(ConnectionEvent.Unreachable);
             await ReachAsync(monitor, ConnectionState.Unreachable);
-            await WaitWhileMovingAsync(clock, () => monitor.State == ConnectionState.Connected);
+            await MonitorWaitsOutAsync(monitorClock);
+            await Wait.UntilAsync(() => monitor.State == ConnectionState.Connected, Within);
 
+            // Can take 2 s: the handler may drain a dropped response that long before it closes the connection.
             await Wait.UntilAsync(() => Volatile.Read(ref ended) == 1, Within);
             Assert.Equal(2, api.Count("events"));
         }
@@ -1376,18 +1392,6 @@ public sealed class ApiClientTests
         }
     }
 
-    /// <summary>Moves the clock a second at a time until something happens, with a real pause for the loop to catch up.</summary>
-    private static async Task WaitWhileMovingAsync(FakeTimeProvider clock, Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + Within;
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "It never happened.");
-            clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(30, Ct);
-        }
-    }
-
     // ---- Secrets ----
 
     [Fact]
@@ -1428,7 +1432,11 @@ public sealed class ApiClientTests
     public async Task Token_NotInAnyException()
     {
         await using var fixture = new ServerFixture();
-        using var client = new ApiClient(Endpoint(FingerprintOf(fixture), $"127.0.0.1:{ServerFixture.FreePort()}"), () => Token, _ => { });
+        using var gone = new ClosedPort();
+        using var client = new ApiClient(Endpoint(FingerprintOf(fixture), gone.Address), () => Token, _ => { })
+        {
+            Connect = FastRefusal.ConnectAsync,
+        };
 
         var thrown = await Assert.ThrowsAsync<ServerUnreachableException>(() => client.GetAsync<MeReply>("me", Ct));
 
@@ -1486,6 +1494,60 @@ public sealed class ApiClientTests
         finally
         {
             Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // On the handler's own connect, so the real refusal, 2 s and all, stays covered.
+    [Collection(RealTime.Name)]
+    public sealed class RealConnect
+    {
+        [Fact]
+        public async Task EveryAddressDown_IsUnreachable()
+        {
+            await using var fixture = new ServerFixture();
+            var reports = new List<ConnectionEvent>();
+            using var client = new ApiClient(Endpoint(FingerprintOf(fixture), $"127.0.0.1:{ServerFixture.FreePort()}"), () => Token, reports.Add);
+
+            await Assert.ThrowsAsync<ServerUnreachableException>(() => client.GetAsync<PingReply>("ping", Ct));
+
+            Assert.Equal([ConnectionEvent.Unreachable], reports);
+        }
+    }
+
+    // The handler enforces its connect limit on real time, which no clock of the test can move.
+    [Collection(RealTime.Name)]
+    public sealed class RealConnectLimit
+    {
+        // The clock never moves, so only the 5 s connect limit can end the wait. These two also pin that limit, which has to
+        // stay under the request's 10 s or a dead address would use up the time the wrong one needs to show its certificate.
+        [Fact]
+        public async Task Pin_DeadFirstAddress_ThenAWrongOne_IsIdentityChanged()
+        {
+            await using var fixture = new ServerFixture();
+            await using var stranger = new ServerFixture();
+            await using var wrong = await FakeApi.ForEventsAsync(stranger.NewCertificate(), FakeApi.HangAsync);
+            using var dead = SilentAddress(out var deadAddress);
+            var reports = new List<ConnectionEvent>();
+            using var client = new ApiClient(Endpoint(FingerprintOf(fixture), deadAddress, wrong.Address), () => Token, reports.Add, new FakeTimeProvider());
+
+            await Assert.ThrowsAsync<IdentityChangedException>(() => client.GetAsync<PingReply>("ping", Ct).WaitAsync(PastTheConnectLimit, Ct));
+
+            Assert.Equal([ConnectionEvent.IdentityChanged], reports);
+        }
+
+        [Fact]
+        public async Task Pin_WrongFirstAddress_ThenADeadOne_IsIdentityChanged()
+        {
+            await using var fixture = new ServerFixture();
+            await using var stranger = new ServerFixture();
+            await using var wrong = await FakeApi.ForEventsAsync(stranger.NewCertificate(), FakeApi.HangAsync);
+            using var dead = SilentAddress(out var deadAddress);
+            var reports = new List<ConnectionEvent>();
+            using var client = new ApiClient(Endpoint(FingerprintOf(fixture), wrong.Address, deadAddress), () => Token, reports.Add, new FakeTimeProvider());
+
+            await Assert.ThrowsAsync<IdentityChangedException>(() => client.GetAsync<PingReply>("ping", Ct).WaitAsync(PastTheConnectLimit, Ct));
+
+            Assert.Equal([ConnectionEvent.IdentityChanged], reports);
         }
     }
 }
