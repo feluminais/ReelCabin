@@ -8,6 +8,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\Wait.cs" Link="Shared\Wait.cs" />
+    <Compile Include="..\Shared\SteppedClock.cs" Link="Shared\SteppedClock.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
