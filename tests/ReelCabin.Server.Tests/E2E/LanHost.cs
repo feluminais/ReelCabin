@@ -20,11 +20,24 @@ namespace ReelCabin.Server.Tests.E2E;
 /// Android emulator to <c>emulator-invite.txt</c>. What the desktop seat did goes to <c>desktop.log</c> there. It serves
 /// until a file named <c>stop</c> appears there, or for 15 minutes.
 /// </para>
+/// <para>
+/// The film is random bytes, which a download checks just as well as a video. <c>scripts/Test-SmokeAndroid.ps1</c> also
+/// plays it in the app, so it sets <c>REELCABIN_E2E_FILM</c> to <c>smoke-film.mkv</c> beside this file: 25 s of
+/// FFmpeg's test pattern and a sine tone, 320x180, H.264 Constrained Baseline and mono AAC in Matroska, 478 KB. Made with
+/// FFmpeg 9.0.2:
+/// <code>
+/// ffmpeg -f lavfi -i "testsrc2=size=320x180:rate=24:duration=25"
+///   -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=25"
+///   -c:v libx264 -profile:v baseline -pix_fmt yuv420p -preset veryslow -crf 32 -g 48 -c:a aac -b:a 48k -ac 1 -shortest
+///   -fflags +bitexact -flags:v +bitexact -flags:a +bitexact -map_metadata -1 smoke-film.mkv
+/// </code>
+/// </para>
 /// </summary>
 [Trait("Category", "E2E")]
 public sealed class LanHost
 {
     public const string DirVariable = "REELCABIN_E2E_DIR";
+    public const string FilmVariable = "REELCABIN_E2E_FILM";
     public const string FilmMbVariable = "REELCABIN_E2E_FILM_MB";
     private const int FilmBytes = 6 * 1024 * 1024 + 123;
     private static readonly TimeSpan Longest = TimeSpan.FromMinutes(15);
@@ -39,11 +52,15 @@ public sealed class LanHost
 
         await using var fixture = new ServerFixture();
         var folder = fixture.AddFolder("Films");
-        var titleId = fixture.Movie("Dune", 438631);
+        const string title = "Dune";
+        var titleId = fixture.Movie(title, 438631);
         var fileId = await fixture.AddFileAsync(folder, "Dune (2021).mkv", titleId);
         // The scan saw the placeholder. It sees the film's own size now. REELCABIN_E2E_FILM_MB makes it as big as a real one.
         var film = Path.Combine(folder.Path, "Dune (2021).mkv");
-        await File.WriteAllBytesAsync(film, RandomNumberGenerator.GetBytes(FilmBytes), ct);
+        if (Environment.GetEnvironmentVariable(FilmVariable) is { Length: > 0 } playable)
+            File.Copy(playable, film, overwrite: true);
+        else
+            await File.WriteAllBytesAsync(film, RandomNumberGenerator.GetBytes(FilmBytes), ct);
         if (int.TryParse(Environment.GetEnvironmentVariable(FilmMbVariable), CultureInfo.InvariantCulture, out var mb) && mb > 0)
         {
             await using var grown = File.OpenWrite(film);
@@ -69,7 +86,10 @@ public sealed class LanHost
             fingerprint = CertificateStore.Fingerprint(certificate),
             serverName = ServerFixture.ServerName,
             account = "Anna",
+            // The app on an emulator redeems the invite with the password the phone account already has.
+            password = ServerFixture.Password,
             token = phone.Token,
+            title,
             titleId,
             fileId,
             sizeBytes = new FileInfo(film).Length,
