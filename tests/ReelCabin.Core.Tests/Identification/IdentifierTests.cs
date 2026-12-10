@@ -1,6 +1,7 @@
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Parsing;
+using ReelCabin.Core.Probing;
 using ReelCabin.Core.Tests.Support;
 
 namespace ReelCabin.Core.Tests.Identification;
@@ -21,7 +22,7 @@ public class IdentifierTests : IDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private Task<IdentificationResult> Identify(ParsedMedia parsed, string? path = null, double? durationS = null) =>
-        new Identifier(_tmdb).IdentifyAsync(parsed, path ?? Path.Combine(_dir, "file.mkv"), durationS, Ct);
+        new Identifier(_tmdb).IdentifyAsync(parsed, path ?? Path.Combine(_dir, "file.mkv"), durationS, null, Ct);
 
     private static ParsedMedia Episode(string title, int? year = null, int season = 1, params int[] episodes) =>
         new(MediaKind.Episode, title, year, season, episodes.Length == 0 ? [1] : episodes, [], title, null, null);
@@ -792,6 +793,118 @@ public class IdentifierTests : IDisposable
         Assert.Equal(-113277, result.Title!.TmdbId);
     }
 
+    // ---- Tags inside the file ----
+
+    private Task<IdentificationResult> Identify(ParsedMedia parsed, FileTags tags) =>
+        new Identifier(_tmdb).IdentifyAsync(parsed, Path.Combine(_dir, "file.mkv"), null, tags, Ct);
+
+    [Fact]
+    public async Task IdTagsInTheFile_AreCertain_WithoutASearch()
+    {
+        _tmdb.OnTitle(FilmTitle(603, "The Matrix", 1999));
+
+        var result = await Identify(Movie("VTS 01 1"), new FileTags(TmdbId: 603, TmdbKind: TitleKind.Movie));
+
+        Assert.Equal(("id_tag", 603), (result.Source, result.Title!.TmdbId));
+        Assert.Empty(_tmdb.Searches);
+    }
+
+    [Fact]
+    public async Task AnImdbTagInTheFile_IsLookedUp()
+    {
+        _tmdb.OnImdb("tt0113277", 949, TitleKind.Movie).OnTitle(FilmTitle(949, "Heat", 1995));
+
+        var result = await Identify(Movie("Some Name"), new FileTags(ImdbId: "tt0113277"));
+
+        Assert.Equal(("id_tag", 949), (result.Source, result.Title!.TmdbId));
+    }
+
+    [Fact]
+    public async Task TheNfo_GoesBeforeTheIdTagsInTheFile()
+    {
+        WriteNfo("file.nfo", "<movie><tmdbid>949</tmdbid></movie>");
+        _tmdb.OnTitle(FilmTitle(949, "Heat", 1995)).OnTitle(FilmTitle(603, "The Matrix", 1999));
+
+        var result = await Identify(Movie("Heat", 1995), new FileTags(TmdbId: 603));
+
+        Assert.Equal(949, result.Title!.TmdbId);
+    }
+
+    [Fact]
+    public async Task ATitleTag_FindsTheMovie_WhenTheFileNameFindsNothing()
+    {
+        _tmdb.OnSearch("Heat", 1995, TitleKind.Movie, Film(949, "Heat", 1995)).OnTitle(FilmTitle(949, "Heat", 1995));
+
+        var result = await Identify(Movie("VTS 01 1"), new FileTags(Title: "Heat (1995)"));
+
+        Assert.Equal((IdentificationStatus.Matched, 949), (result.Status, result.Title!.TmdbId));
+    }
+
+    [Fact]
+    public async Task ATitleTag_TakesTheYearOfTheDateTag()
+    {
+        _tmdb.OnSearch("Heat", 1995, TitleKind.Movie, Film(949, "Heat", 1995), Film(1, "Heat", 1986))
+            .OnTitle(FilmTitle(949, "Heat", 1995));
+
+        var result = await Identify(Movie("title t00"), new FileTags(Title: "Heat", Year: 1995));
+
+        Assert.Equal(949, result.Title!.TmdbId);
+    }
+
+    [Fact]
+    public async Task ATitleTag_IsNotSearched_WhenTheFileNameMatched()
+    {
+        _tmdb.OnSearch("Heat", 1995, TitleKind.Movie, Film(949, "Heat", 1995)).OnTitle(FilmTitle(949, "Heat", 1995));
+
+        var result = await Identify(Movie("Heat", 1995), new FileTags(Title: "The Matrix"));
+
+        Assert.Equal(949, result.Title!.TmdbId);
+        Assert.DoesNotContain(_tmdb.Searches, s => s.Title == "The Matrix");
+    }
+
+    [Fact]
+    public async Task ATitleTag_ThatFindsNoMatch_LeavesTheFileNamesResult()
+    {
+        _tmdb.OnSearch("Heet", null, TitleKind.Movie, Film(949, "Heet", 1995), Film(1, "Heet", 2001));
+
+        var result = await Identify(Movie("Heet"), new FileTags(Title: "Nothing Like It"));
+
+        Assert.Equal(IdentificationStatus.NeedsReview, result.Status);
+        Assert.Contains(result.Candidates, c => c.TmdbId == 949);
+    }
+
+    [Theory]
+    [InlineData("Heat (1995) [rarbg.to]")]
+    [InlineData("www.YTS.MX - Heat")]
+    [InlineData("https://example.org/heat")]
+    public async Task ATitleTag_NamingAWebsite_IsNotSearched(string title)
+    {
+        await Identify(Movie("VTS 01 1"), new FileTags(Title: title));
+
+        Assert.All(_tmdb.Searches, s => Assert.StartsWith("VTS", s.Title, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task TheTitleTagOfAnEpisode_IsNotSearched()
+    {
+        // It names the episode, not the show.
+        await Identify(Episode("Unknown Show", null, 1, 1), new FileTags(Title: "Pilot"));
+
+        Assert.DoesNotContain(_tmdb.Searches, s => s.Title == "Pilot");
+    }
+
+    [Fact]
+    public async Task ShowTags_FindTheEpisode_WhenTheFileNameFindsNothing()
+    {
+        _tmdb.OnSearch("Mystery", null, TitleKind.Show, Show(77, "Mystery", 2001))
+            .OnTitle(ShowTitle(77, "Mystery", 2001, 1)).OnSeason(77, Season(1, "Pilot", "Second"));
+
+        var result = await Identify(Movie("01 Pilot"), new FileTags(Title: "Pilot", Show: "Mystery", Season: 1, Episode: 2));
+
+        Assert.Equal((IdentificationStatus.Matched, 77), (result.Status, result.Title!.TmdbId));
+        Assert.Equal((1, 2), (Assert.Single(result.Episodes).Season, result.Episodes[0].Number));
+    }
+
     [Fact]
     public async Task Cancellation_Propagates()
     {
@@ -799,6 +912,6 @@ public class IdentifierTests : IDisposable
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => new Identifier(_tmdb).IdentifyAsync(Movie("Heat", 1995), Path.Combine(_dir, "a.mkv"), null, cts.Token));
+            () => new Identifier(_tmdb).IdentifyAsync(Movie("Heat", 1995), Path.Combine(_dir, "a.mkv"), null, null, cts.Token));
     }
 }

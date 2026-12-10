@@ -614,6 +614,32 @@ public sealed class CollectionTests : IDisposable
     }
 
     [Fact]
+    public async Task AFilePoster_ShowsOnlyWhenTheTitleHasNoOtherPoster_AsItsDefault()
+    {
+        var heat = await Movie("Heat", 1);
+        Execute("UPDATE titles SET poster_path = NULL, file_poster = '/fileposter1.png' WHERE id = @heat", new { heat });
+
+        Assert.Equal("/fileposter1.png", Card(heat).PosterPath);
+        var state = _library.Poster(heat)!;
+        Assert.Equal(("/fileposter1.png", "/fileposter1.png", false), (state.Path, state.DefaultPath, state.IsChosen));
+
+        _library.SetPoster(heat, "/other.jpg");
+        Assert.Equal("/other.jpg", Card(heat).PosterPath);
+
+        _library.SetPoster(heat, "/fileposter1.png");
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM overrides"));
+
+        Execute("UPDATE titles SET poster_path = '/p1.jpg' WHERE id = @heat", new { heat });
+        Assert.Equal("/p1.jpg", Card(heat).PosterPath);
+    }
+
+    private void Execute(string sql, object args)
+    {
+        using (var connection = _db.Open()) connection.Execute(sql, args);
+        _library.NotifyChanged();
+    }
+
+    [Fact]
     public async Task APosterOverride_LivesBesideTheNameAndTheHide()
     {
         var heat = await Movie("Heat", 1);

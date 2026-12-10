@@ -28,6 +28,9 @@ public sealed record TitleRow(
     public int TmdbVotes { get; init; }
 
     public int ImdbVotes { get; init; }
+
+    /// <summary>The picture found beside or inside the title's files, shown when it has no other poster.</summary>
+    public string? FilePoster { get; init; }
 }
 
 /// <summary>An episode as stored, with the row id that overrides and file links point at.</summary>

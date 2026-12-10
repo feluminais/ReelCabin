@@ -172,9 +172,9 @@ internal sealed class LibrarySnapshot
     /// <summary>Display name precedence: the user's name, then TMDB's, then the name made from the file (provisional titles).</summary>
     public string TitleName(TitleRow title) => NameOverride(TargetKind.Title, title.Id) ?? title.Name;
 
-    /// <summary>The poster chosen for the title, else TMDB's.</summary>
+    /// <summary>The poster chosen for the title, else TMDB's (or OMDb's), else the picture found in its files.</summary>
     public string? PosterPath(TitleRow title) =>
-        (_overrides.TryGetValue((TargetKind.Title, title.Id), out var row) ? row.PosterPath : null) ?? title.PosterPath;
+        (_overrides.TryGetValue((TargetKind.Title, title.Id), out var row) ? row.PosterPath : null) ?? title.PosterPath ?? title.FilePoster;
 
     /// <summary>Hidden itself, or every file of it is hidden (its folder is, or the file is).</summary>
     public bool IsTitleHidden(int titleId) =>

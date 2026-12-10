@@ -112,7 +112,7 @@ public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInf
                         }
                     }
 
-                    if (duration is null) duration = FfprobeDurationProbe.ParseDuration(json);
+                    if (duration is null) duration = FfprobeFileProbe.ParseDuration(json);
                     if (bitRate is null && sizeBytes > 0 && duration is > 0)
                         bitRate = (long)(sizeBytes * 8.0 / duration.Value);
                 }

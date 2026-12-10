@@ -452,18 +452,25 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     {
         var snapshot = Snapshot();
         return snapshot.Titles.TryGetValue(titleId, out var title)
-            ? new PosterState(title.Id, title.Kind, title.TmdbId, snapshot.PosterPath(title), title.PosterPath)
+            ? new PosterState(title.Id, title.Kind, title.TmdbId, snapshot.PosterPath(title), title.PosterPath ?? title.FilePoster)
             : null;
     }
 
     public void SetPoster(int titleId, string? posterPath)
     {
         var title = RequireTitle(titleId);
+
+        // The default poster needs no override, so a newer one TMDB picks later still arrives.
+        if (posterPath == (title.PosterPath ?? title.FilePoster))
+        {
+            ReplacePoster(titleId, null);
+            return;
+        }
+
         if (posterPath is not null && !(posterPath is ['/', .. var name] && TmdbImageName.IsValid(name) && !CustomPosters.IsCustom(posterPath)))
             throw new ArgumentException($"\"{posterPath}\" is not a TMDB poster.", nameof(posterPath));
 
-        // TMDB's own poster needs no override, so a newer one TMDB picks later still arrives.
-        ReplacePoster(titleId, posterPath == title.PosterPath ? null : posterPath);
+        ReplacePoster(titleId, posterPath);
     }
 
     public void SetPosterImage(int titleId, byte[] png)

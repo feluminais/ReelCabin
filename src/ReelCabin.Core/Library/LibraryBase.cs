@@ -97,7 +97,7 @@ internal sealed class LibraryBase
                 """
                 SELECT t.id, t.tmdb_id AS TmdbId, t.kind, t.name, t.year, t.end_year AS EndYear, t.overview,
                        t.rating, t.poster_path AS PosterPath, t.facts, t.tmdb_rating AS TmdbRating,
-                       t.imdb_rating AS ImdbRating, t.rating_source AS RatingSource,
+                       t.imdb_rating AS ImdbRating, t.rating_source AS RatingSource, t.file_poster AS FilePoster,
                        CASE WHEN json_valid(c.json) THEN json_extract(c.json, '$.tmdbVotes') END AS TmdbVotes,
                        CASE WHEN json_valid(c.json) THEN json_extract(c.json, '$.imdbVotes') END AS ImdbVotes
                 FROM titles t
@@ -111,7 +111,10 @@ internal sealed class LibraryBase
                 return new TitleRow(
                     id, (int?)r.TmdbId, kind, r.Name, (int?)r.Year,
                     (int?)r.EndYear, r.Overview, r.Rating, r.PosterPath, null, facts,
-                    r.TmdbRating, r.ImdbRating, TitleStore.ParseSource(r.RatingSource)) { TmdbVotes = r.TmdbVotes, ImdbVotes = r.ImdbVotes };
+                    r.TmdbRating, r.ImdbRating, TitleStore.ParseSource(r.RatingSource))
+                {
+                    TmdbVotes = r.TmdbVotes, ImdbVotes = r.ImdbVotes, FilePoster = r.FilePoster,
+                };
             })
             .ToDictionary(t => t.Id);
 
@@ -194,6 +197,7 @@ internal sealed class LibraryBase
         public double? TmdbRating { get; set; }
         public double? ImdbRating { get; set; }
         public string? RatingSource { get; set; }
+        public string? FilePoster { get; set; }
         public int TmdbVotes { get; set; }
         public int ImdbVotes { get; set; }
     }

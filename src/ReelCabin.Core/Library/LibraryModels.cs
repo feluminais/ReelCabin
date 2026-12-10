@@ -73,10 +73,10 @@ public sealed record SavedRef(int TmdbId, TitleKind Kind);
 
 /// <summary>The poster of a title, for choosing another one.</summary>
 /// <param name="Path">The poster the title shows.</param>
-/// <param name="DefaultPath">The poster TMDB gave it.</param>
+/// <param name="DefaultPath">The poster TMDB gave it, else the picture found in its files.</param>
 public sealed record PosterState(int TitleId, TitleKind Kind, int? TmdbId, string? Path, string? DefaultPath)
 {
-    /// <summary>A poster was chosen in place of TMDB's.</summary>
+    /// <summary>A poster was chosen in place of the default one.</summary>
     public bool IsChosen => Path != DefaultPath;
 }
 

@@ -38,7 +38,7 @@ public sealed class IdentificationService : IDisposable
 
     private readonly LibraryDatabase _db;
     private readonly IMetadataProvider _provider;
-    private readonly IDurationProbe _probe;
+    private readonly IFileProbe _probe;
     private readonly Connectivity _connectivity;
     private readonly SettingsStore _settings;
     private readonly ActivityHub _hub;
@@ -60,7 +60,7 @@ public sealed class IdentificationService : IDisposable
     public IdentificationService(
         LibraryDatabase db,
         IMetadataProvider provider,
-        IDurationProbe probe,
+        IFileProbe probe,
         Connectivity connectivity,
         SettingsStore settings,
         ActivityHub hub,
@@ -483,18 +483,27 @@ public sealed class IdentificationService : IDisposable
             return null;
         }
 
-        var duration = file.DurationS;
-        if (duration is null)
+        // One read gives both, and each is kept so the file is read once.
+        var (duration, tags) = (file.DurationS, file.Tags);
+        if ((duration is null || tags is null) && await _probe.ProbeAsync(fullPath, ct).ConfigureAwait(false) is { } read)
         {
-            duration = await _probe.GetDurationSecondsAsync(fullPath, ct).ConfigureAwait(false);
-            if (duration is > 0) _files.SetDuration(file.Id, duration.Value);
-            else duration = null;
+            if (duration is null && read.DurationS is > 0 and var seconds)
+            {
+                duration = seconds;
+                _files.SetDuration(file.Id, seconds);
+            }
+
+            if (tags is null)
+            {
+                tags = read.Tags;
+                _files.SetTags(file.Id, read.Tags);
+            }
         }
 
         var outcome = await TryOvaSpecialAsync(file, run, ct).ConfigureAwait(false)
                       ?? await TryRuleAsync(file, run, ct).ConfigureAwait(false)
                       ?? await TryShowFolderFilmAsync(file, run, ct).ConfigureAwait(false)
-                      ?? new Outcome(await run.Identifier.IdentifyAsync(file.Parsed, fullPath, duration, ct).ConfigureAwait(false));
+                      ?? new Outcome(await run.Identifier.IdentifyAsync(file.Parsed, fullPath, duration, tags, ct).ConfigureAwait(false));
         var result = outcome.Result;
 
         switch (result.Status)
@@ -702,10 +711,11 @@ public sealed class IdentificationService : IDisposable
         foreach (var file in files)
         {
             if (file.DurationS is null && OvaSpecials.IsOva(file.Parsed) && _files.TryFullPath(file) is { } path
-                && await _probe.GetDurationSecondsAsync(path, ct).ConfigureAwait(false) is > 0 and var seconds)
+                && await _probe.ProbeAsync(path, ct).ConfigureAwait(false) is { DurationS: > 0 and var seconds } read)
             {
                 _files.SetDuration(file.Id, seconds);
-                all.Add(file with { DurationS = seconds });
+                if (file.Tags is null) _files.SetTags(file.Id, read.Tags);
+                all.Add(file with { DurationS = seconds, Tags = file.Tags ?? read.Tags });
             }
             else
             {

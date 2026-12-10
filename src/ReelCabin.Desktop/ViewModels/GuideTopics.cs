@@ -240,6 +240,11 @@ public static class GuideTopics
                     "Point at an actor's name to see their photo.",
                     "Change picture (right-click an actor's name): uses a picture from this PC for that person on every title. Only this PC shows it. Reset picture removes it.",
                 ]),
+                new("Posters from the files",
+                [
+                    "A title with no poster from TMDB or OMDb shows the first of these: <file name>-poster.jpg or <file name>.jpg beside a movie, then poster.jpg, folder.jpg, cover.jpg, movie.jpg or show.jpg in the movie's or show's own folder, then the cover stored inside the video file. A movie's folder picture is used only when no other title is in the folder, a show's only when no other show is.",
+                    ".jpeg, .png and .webp pictures work too.",
+                ]),
             ],
             new("Open Movies", MainWindowViewModel.MoviesPage)),
 
@@ -319,7 +324,9 @@ public static class GuideTopics
                 [
                     "An id tag in the file or folder name: [tmdbid-123] or [imdbid-tt0123456].",
                     "An nfo file with a TMDB or IMDb id: the video's own .nfo, or movie.nfo or tvshow.nfo in its folder or up to two folders above.",
+                    "A TMDB or IMDb id stored inside the video file.",
                     "The title and year in the name, searched online. A result that clearly beats the others is matched; otherwise the file waits in Needs review.",
+                    "The title stored inside the file, or its show, season and episode, searched the same way when the name gives no match. A title with a website address in it is skipped.",
                 ], Numbered: true),
                 new("Examples", [], Table: new(
                     ["File", "Matched as"],
