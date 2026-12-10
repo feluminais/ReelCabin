@@ -111,11 +111,11 @@ public sealed class AppHost(
         if (imdb is not null) imdb.RatingsChanged -= library.NotifyChanged;
         if (imdbData is not null) imdbData.RatingsChanged -= library.NotifyChanged;
         await _stopping.CancelAsync().ConfigureAwait(false);
-        if (_recheckTimer is { } timer) await timer.DisposeAsync().ConfigureAwait(false);
 
         await players.DisposeAsync().ConfigureAwait(false);
         await playback.DisposeAsync().ConfigureAwait(false);
         await _startup.ConfigureAwait(false); // never throws: RunStartupAsync catches everything
+        if (_recheckTimer is { } timer) await timer.DisposeAsync().ConfigureAwait(false); // after startup, which creates it
         await sharing.StopForExitAsync().ConfigureAwait(false); // after startup, which may be resuming it
         watcher.Dispose();
         identification.Dispose();
