@@ -93,12 +93,11 @@ Add-Type -Namespace ReelCabin -Name StdHandles -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
 '@
 
-# Runs gradlew in the current folder and returns its exit code and output. Windows hands every inheritable handle of
-# this process down to the Gradle client and from there to a daemon it starts, and the daemon then holds this
-# script's stdout and stderr open for its whole life. A caller that reads them to the end would wait until the
-# daemon stops, up to its idle timeout. So this script's own output handles are not inheritable while gradlew runs, and
-# gradlew writes to pipes of this PowerShell instead.
-function Invoke-Gradle([string[]]$Arguments) {
+# Runs a script block while this process's stdout and stderr are not inheritable. Windows hands every inheritable
+# handle of this process down to a program it starts, and from there to whatever that program leaves running (a Gradle
+# daemon, an adb server, an emulator). That process then holds this script's output open for its whole life, and a
+# caller that reads the output to the end waits until it stops.
+function Invoke-WithoutHandleInheritance([scriptblock]$Script) {
     $handles = @(-11, -12 | ForEach-Object { [ReelCabin.StdHandles]::GetStdHandle($_) })
     $inherit = @($handles | ForEach-Object {
             $flags = [uint32]0
@@ -107,8 +106,7 @@ function Invoke-Gradle([string[]]$Arguments) {
         })
     try {
         foreach ($handle in $handles) { $null = [ReelCabin.StdHandles]::SetHandleInformation($handle, 1, 0) }
-        & .\gradlew.bat @Arguments 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable lines | Out-Host
-        return [pscustomobject]@{ Code = $LASTEXITCODE; Output = $lines -join "`n" }
+        & $Script
     }
     finally {
         for ($i = 0; $i -lt $handles.Count; $i++) {
@@ -117,4 +115,14 @@ function Invoke-Gradle([string[]]$Arguments) {
     }
 }
 
-Export-ModuleMember -Function Enter-HeavyJob, Exit-HeavyJob, Get-DotnetBuildCaps, Get-GradleCaps, Invoke-Gradle
+# Runs gradlew in the current folder and returns its exit code and output. The daemon it may start outlives the run,
+# so gradlew writes to pipes of this PowerShell instead of to this script's own output.
+function Invoke-Gradle([string[]]$Arguments) {
+    Invoke-WithoutHandleInheritance {
+        & .\gradlew.bat @Arguments 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable lines | Out-Host
+        [pscustomobject]@{ Code = $LASTEXITCODE; Output = $lines -join "`n" }
+    }
+}
+
+Export-ModuleMember -Function Enter-HeavyJob, Exit-HeavyJob, Get-DotnetBuildCaps, Get-GradleCaps, Invoke-Gradle,
+    Invoke-WithoutHandleInheritance
