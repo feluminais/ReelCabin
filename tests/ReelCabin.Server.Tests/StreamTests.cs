@@ -69,8 +69,8 @@ public sealed class StreamTests
         public static async Task<World> OnSocketAsync(ILoggerProvider? logs = null)
         {
             var fixture = new ServerFixture(logs);
-            var port = ServerFixture.FreePort();
-            await fixture.Server.StartAsync(new SharingOptions(port, fixture.NewCertificate()) { LoopbackOnly = true }, Ct);
+            var port = (await fixture.StartOnFreePortAsync(
+                free => new SharingOptions(free, fixture.NewCertificate()) { LoopbackOnly = true }, Ct)).Port;
             var world = new World(fixture) { Client = fixture.TlsClient(), _base = $"https://127.0.0.1:{port}" };
             await world.FillAsync();
             await MakeBigAsync(world.FilePath);
@@ -668,8 +668,8 @@ public sealed class StreamTests
     {
         await using var world = await World.OnSocketAsync();
         await world.Fixture.Server.StopAsync();
-        var port = ServerFixture.FreePort();
-        await world.Fixture.Server.StartAsync(new SharingOptions(port, world.Fixture.NewCertificate()) { LoopbackOnly = true }, Ct);
+        var port = (await world.Fixture.StartOnFreePortAsync(
+            free => new SharingOptions(free, world.Fixture.NewCertificate()) { LoopbackOnly = true }, Ct)).Port;
         var token = world.Token;
         using var request = world.Fixture.Request("GET", $"https://127.0.0.1:{port}/api/v1/files/{world.File}/stream", token);
         var response = await world.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, Ct);

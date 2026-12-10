@@ -198,6 +198,30 @@ public sealed class ServerFixture : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Starts <see cref="Server"/> on a free port, for a test that does not care which, and returns the options it
+    /// started with. A port <see cref="FreePort"/> hands out can be taken by a test running in parallel before the
+    /// server binds it, and nothing outside the server can close that gap. So a start that finds the port in use
+    /// tries a fresh one, a few times at most. Only the start is tried again, never what the test does after it.
+    /// </summary>
+    public async Task<SharingOptions> StartOnFreePortAsync(Func<int, SharingOptions> options, CancellationToken ct)
+    {
+        const int tries = 3;
+        for (var tried = 1; ; tried++)
+        {
+            var chosen = options(FreePort());
+            try
+            {
+                await Server.StartAsync(chosen, ct);
+                return chosen;
+            }
+            catch (PortInUseException) when (tried < tries)
+            {
+                // Taken between the pick and the bind.
+            }
+        }
+    }
+
     /// <summary>A library folder on disk, registered.</summary>
     public LibraryFolder AddFolder(string name)
     {

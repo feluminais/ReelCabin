@@ -8,6 +8,10 @@ using ReelCabin.Desktop.Tests;
 // (DefaultRenderLoop.Add from the wrong thread) and xunit dropped that test as a cleanup error.
 [assembly: AvaloniaTestIsolation(AvaloniaTestIsolationLevel.PerAssembly)]
 [assembly: AssemblyFixture(typeof(HeadlessSetupGuard))]
+// The headless tests share one dispatcher and app-wide statics and are not reliable in parallel. Set here rather than
+// on the command line, so every runner (scripts/Test.ps1, CI, an IDE) keeps this project serial while Core and Server
+// run their test collections in parallel. A --parallel switch on the command line would override it.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
 
 namespace ReelCabin.Desktop.Tests;
 

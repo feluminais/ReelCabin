@@ -14,9 +14,8 @@ public sealed class RefusedAddressTests
     {
         await using var fixture = await ServerFixture.StartTestHostAsync();
         var asked = new List<IPAddress>();
-        var port = ServerFixture.FreePort();
         var certificate = fixture.NewCertificate();
-        await fixture.Server.StartAsync(new SharingOptions(port, certificate)
+        var port = (await fixture.StartOnFreePortAsync(free => new SharingOptions(free, certificate)
         {
             LoopbackOnly = true,
             Refuses = local =>
@@ -24,7 +23,7 @@ public sealed class RefusedAddressTests
                 lock (asked) asked.Add(local);
                 return refused;
             },
-        }, Ct);
+        }, Ct)).Port;
 #pragma warning disable MA0039, CA5359 // The certificate is self-signed.
         using var handler = new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, _, _, _) => true };
 #pragma warning restore MA0039, CA5359

@@ -33,6 +33,7 @@ jobs:
       - name: Build
         run: dotnet build ReelCabin.sln
 
-      # The headless Avalonia tests aren't reliable under default parallelism (README, Development).
+      # Core and Server run their test collections in parallel. The Desktop test project turns that off for
+      # itself (TestAppBuilder.cs), so no --parallel switch here: one would override it.
       - name: Test
-        run: dotnet test --solution ReelCabin.sln --no-build -- --parallel none
+        run: dotnet test --solution ReelCabin.sln --no-build

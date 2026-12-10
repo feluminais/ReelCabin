@@ -55,8 +55,8 @@ public sealed class LanHost
         var phone = fixture.Join(anna);
 
         var certificate = fixture.NewCertificate();
-        var port = ServerFixture.FreePort();
-        await fixture.Server.StartAsync(new SharingOptions(port, certificate) { LoopbackOnly = true }, ct);
+        var port = (await fixture.StartOnFreePortAsync(
+            free => new SharingOptions(free, certificate) { LoopbackOnly = true }, ct)).Port;
 
         string sha256;
         await using (var read = File.OpenRead(film))
