@@ -1004,9 +1004,11 @@ public sealed class LocalLibraryTests : IDisposable
         await identification.RunPendingAsync(Ct);
     }
 
-    private sealed class NoProbe : IDurationProbe
+    private sealed class NoProbe : IFileProbe
     {
-        public Task<double?> GetDurationSecondsAsync(string path, CancellationToken ct) => Task.FromResult<double?>(null);
+        public Task<FileProbe?> ProbeAsync(string path, CancellationToken ct) => Task.FromResult<FileProbe?>(null);
+
+        public Task<byte[]?> ReadCoverAsync(string path, int stream, CancellationToken ct) => Task.FromResult<byte[]?>(null);
     }
 
     [Fact]

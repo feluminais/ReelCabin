@@ -50,7 +50,7 @@ public sealed class SchemaV20Tests : IDisposable
         MakeV19File();
 
         using var connection = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(21, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(22, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal("2026-01-02T12:00:00.000Z", connection.ExecuteScalar<string>("SELECT updated_at FROM progress WHERE user_id = 1 AND file_id = 1"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v19.bak")));
     }

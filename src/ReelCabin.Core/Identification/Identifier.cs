@@ -1,6 +1,7 @@
 using System.Xml;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Parsing;
+using ReelCabin.Core.Probing;
 
 namespace ReelCabin.Core.Identification;
 
@@ -36,17 +37,30 @@ public sealed class Identifier(IMetadataProvider provider)
     }
 
     /// <param name="durationS">Probed length of the file, when known.</param>
+    public Task<IdentificationResult> IdentifyAsync(ParsedMedia parsed, string fullPath, double? durationS, CancellationToken ct) =>
+        IdentifyAsync(parsed, fullPath, durationS, null, ct);
+
+    /// <param name="durationS">Probed length of the file, when known.</param>
+    /// <param name="tags">What the file's own tags say, when read. Their ids are certain like an nfo's. Their title is
+    /// searched only when the file's name found no match, and is kept only when it finds one.</param>
     public async Task<IdentificationResult> IdentifyAsync(
-        ParsedMedia parsed, string fullPath, double? durationS, CancellationToken ct)
+        ParsedMedia parsed, string fullPath, double? durationS, FileTags? tags, CancellationToken ct)
     {
         try
         {
-            if (await FindHardIdTitleAsync(parsed, fullPath, ct).ConfigureAwait(false) is { } title)
+            if (await FindHardIdTitleAsync(parsed, fullPath, tags, ct).ConfigureAwait(false) is { } title)
             {
                 return await ResolveAsync(parsed, title, 1.0, "id_tag", [], ct).ConfigureAwait(false);
             }
 
-            return await SearchAndDecideAsync(parsed, durationS, ct).ConfigureAwait(false);
+            var result = await SearchAndDecideAsync(parsed, durationS, ct).ConfigureAwait(false);
+            if (result.Status != IdentificationStatus.Matched && TagHints.Parse(parsed, tags) is { } hinted)
+            {
+                var fromTags = await SearchAndDecideAsync(hinted, durationS, ct).ConfigureAwait(false);
+                if (fromTags.Status == IdentificationStatus.Matched) return fromTags;
+            }
+
+            return result;
         }
         catch (MetadataUnavailableException e)
         {
@@ -69,11 +83,12 @@ public sealed class Identifier(IMetadataProvider provider)
     // ---- Hard ids ----
 
     /// <summary>
-    /// The title a name tag or nfo id points to. An id TMDB answers with a server error for (a stale or wrong
-    /// id gives a 404) is skipped, so the next source or the normal search decides instead. So is an id of a
-    /// service that has no key: the search runs on the key that is set, and says so itself when none is.
+    /// The title a name tag, nfo id or id tag inside the file points to, in that order. An id TMDB answers with a
+    /// server error for (a stale or wrong id gives a 404) is skipped, so the next source or the normal search decides
+    /// instead. So is an id of a service that has no key: the search runs on the key that is set, and says so itself
+    /// when none is.
     /// </summary>
-    private async Task<TitleDetails?> FindHardIdTitleAsync(ParsedMedia parsed, string fullPath, CancellationToken ct)
+    private async Task<TitleDetails?> FindHardIdTitleAsync(ParsedMedia parsed, string fullPath, FileTags? tags, CancellationToken ct)
     {
         var fileKind = parsed.Kind == MediaKind.Episode ? TitleKind.Show : TitleKind.Movie;
 
@@ -91,7 +106,7 @@ public sealed class Identifier(IMetadataProvider provider)
             }
         }
 
-        return null;
+        return tags is null ? null : await TitleFromIdsAsync(tags.TmdbId, tags.ImdbId, tags.TmdbKind ?? fileKind, ct).ConfigureAwait(false);
     }
 
     private async Task<TitleDetails?> TitleFromIdsAsync(int? tmdbId, string? imdbId, TitleKind fileKind, CancellationToken ct)

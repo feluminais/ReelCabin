@@ -194,6 +194,63 @@ public sealed class IdentificationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Tags_AreReadWithTheDuration_AndStored()
+    {
+        KnowHeat();
+        _probe.Tags = new FileTags(Title: "Heat", CoverStream: 2);
+        _lib.File(@"Heat (1995).mkv");
+        await Scan();
+
+        await Run();
+
+        Assert.Single(_probe.Paths);
+        Assert.Equal(new FileTags(Title: "Heat", CoverStream: 2), Row("Heat (1995).mkv").Tags);
+    }
+
+    [Fact]
+    public async Task AFileWithItsDurationButNoTags_IsReadOnceMore_AndKeepsItsDuration()
+    {
+        KnowHeat();
+        _probe.Result = 1;
+        _lib.File(@"Heat (1995).mkv");
+        await Scan();
+        _files.SetDuration(Row("Heat (1995).mkv").Id, 6000); // a library from before tags were kept
+
+        await Run();
+        await Run();
+
+        Assert.Single(_probe.Paths);
+        Assert.Equal((6000, FileTags.None), (Row("Heat (1995).mkv").DurationS, Row("Heat (1995).mkv").Tags));
+    }
+
+    [Fact]
+    public async Task WithoutFfprobe_NoTagsAreStored()
+    {
+        KnowHeat();
+        _probe.Tags = null;
+        _lib.File(@"Heat (1995).mkv");
+        await Scan();
+
+        await Run();
+
+        Assert.Equal(("matched", null), (Row("Heat (1995).mkv").Status, Row("Heat (1995).mkv").Tags));
+    }
+
+    [Fact]
+    public async Task AnIdTagInsideTheFile_MatchesAFileWithAUselessName()
+    {
+        _tmdb.OnTitle(FilmTitle(949, "Heat", 1995));
+        _probe.Tags = new FileTags(TmdbId: 949, TmdbKind: TitleKind.Movie);
+        _lib.File(@"VTS_01_1.mkv");
+        await Scan();
+
+        await Run();
+
+        Assert.Equal("matched", Row("VTS_01_1.mkv").Status);
+        Assert.Empty(_tmdb.Searches);
+    }
+
+    [Fact]
     public async Task Offline_FileGetsProvisionalTitle_StatusOffline()
     {
         _tmdb.Unavailable = UnavailableReason.Offline;
@@ -1314,12 +1371,15 @@ public sealed class IdentificationServiceTests : IDisposable
         public Task<SeasonDetails> GetSeasonAsync(int showTmdbId, int season, CancellationToken ct) => inner.GetSeasonAsync(showTmdbId, season, ct);
     }
 
-    private sealed class StubProbe : IDurationProbe
+    private sealed class StubProbe : IFileProbe
     {
         private readonly object _gate = new();
         private readonly List<string> _paths = [];
 
         public double? Result { get; set; } = 5400;
+
+        /// <summary>The tags every file has. Null reads no file at all, as without ffprobe.</summary>
+        public FileTags? Tags { get; set; } = FileTags.None;
 
         public bool Throw { get; set; }
 
@@ -1330,13 +1390,15 @@ public sealed class IdentificationServiceTests : IDisposable
             get { lock (_gate) return [.. _paths]; }
         }
 
-        public async Task<double?> GetDurationSecondsAsync(string path, CancellationToken ct)
+        public async Task<FileProbe?> ProbeAsync(string path, CancellationToken ct)
         {
             lock (_gate) _paths.Add(path);
             if (Throw) throw new InvalidOperationException("probe broke");
             if (Gate is { } gate) await gate;
-            return Result;
+            return Tags is { } tags ? new FileProbe(Result, tags) : null;
         }
+
+        public Task<byte[]?> ReadCoverAsync(string path, int stream, CancellationToken ct) => Task.FromResult<byte[]?>(null);
     }
 
     private void KnowFuturama()

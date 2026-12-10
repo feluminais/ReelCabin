@@ -145,8 +145,10 @@ public static class CorpusPipeline
     }
 
     /// <summary>Sparse files have no content for ffprobe to read.</summary>
-    private sealed class NoDuration : IDurationProbe
+    private sealed class NoDuration : IFileProbe
     {
-        public Task<double?> GetDurationSecondsAsync(string path, CancellationToken ct) => Task.FromResult<double?>(null);
+        public Task<FileProbe?> ProbeAsync(string path, CancellationToken ct) => Task.FromResult<FileProbe?>(null);
+
+        public Task<byte[]?> ReadCoverAsync(string path, int stream, CancellationToken ct) => Task.FromResult<byte[]?>(null);
     }
 }
