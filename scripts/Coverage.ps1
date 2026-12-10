@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-  Runs the .NET tests with code coverage and writes a summary plus an HTML report to coverage-report/.
+  Runs the .NET tests with code coverage and writes a summary plus an HTML report to coverage-report/. Fails when
+  ReelCabin.Core or ReelCabin.Server is under the line coverage floor (scripts/Test-CoverageFloor.ps1).
 .NOTES
   The tests run through scripts/Test.ps1, with its priority, caps and one-run-at-a-time lock.
   Needs the local tools: dotnet tool restore
@@ -25,6 +26,10 @@ try {
     dotnet reportgenerator "-reports:$results\**\*.cobertura.xml" "-targetdir:$report" '-assemblyfilters:+ReelCabin.*;-*.Tests' '-reporttypes:TextSummary;Html'
     Get-Content (Join-Path $report 'Summary.txt')
     Write-Host "HTML report: $report\index.html"
+
+    # The floor the weekly coverage workflow holds Core and Server to.
+    & (Join-Path $PSScriptRoot 'Test-CoverageFloor.ps1') -Results $results
+    if ($LASTEXITCODE -ne 0) { throw 'Line coverage is under the floor.' }
 }
 finally {
     Pop-Location
