@@ -90,6 +90,7 @@ public sealed class AppHost(
         library.Changed += OnLibraryChanged;
         if (imdb is not null) imdb.RatingsChanged += library.NotifyChanged;
         if (imdbData is not null) imdbData.RatingsChanged += library.NotifyChanged;
+        seasons.Stored += library.NotifyChanged;
 
         updates?.Start(); // needs no library
         _startup = Task.Run(() => RunStartupAsync(_stopping.Token));
@@ -110,6 +111,7 @@ public sealed class AppHost(
         library.Changed -= OnLibraryChanged;
         if (imdb is not null) imdb.RatingsChanged -= library.NotifyChanged;
         if (imdbData is not null) imdbData.RatingsChanged -= library.NotifyChanged;
+        seasons.Stored -= library.NotifyChanged;
         await _stopping.CancelAsync().ConfigureAwait(false);
 
         await players.DisposeAsync().ConfigureAwait(false);
@@ -374,13 +376,13 @@ public sealed class AppHost(
         }
     }
 
-    // Titles stored without genres and cast get them, and shows get the seasons they have no files of. Never throws:
-    // some callers don't watch the task.
+    // Shows get the seasons they have no files of, first because a missing season is what the owner sees, then titles
+    // stored without genres and cast get them. Never throws: some callers don't watch the task.
     private async Task BackfillAsync(CancellationToken ct)
     {
+        await BackfillOneAsync(seasons.RunAsync, "Couldn't load show seasons", ct).ConfigureAwait(false);
         await BackfillOneAsync(facts.RunAsync, "Couldn't fetch genres and cast", ct).ConfigureAwait(false);
         if (votes is not null) await BackfillOneAsync(votes.RunAsync, "Couldn't fetch TMDB vote counts", ct).ConfigureAwait(false);
-        await BackfillOneAsync(seasons.RunAsync, "Couldn't load show seasons", ct).ConfigureAwait(false);
     }
 
     private async Task BackfillOneAsync(Func<CancellationToken, Task<int>> run, string failure, CancellationToken ct)

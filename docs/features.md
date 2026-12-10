@@ -81,6 +81,8 @@ found through TMDB updates through TMDB, and one found through OMDb (stored unde
 
 - Everything fetched about a title is stored: description, poster, ratings, genres, cast, seasons and episodes. A library
   from an earlier version gets genres and cast once in the background, one request per title.
+- A show lists every season TMDB has, including the ones you have no files of. Those are fetched in the background after
+  a scan, or as soon as you open the show. A season TMDB has announced without episodes is left out until it lists some.
 - A movie or a finished show is fetched once. An ongoing show is checked at most once a day, and only when you open it.
 - Titles you only looked at through search are kept for one day.
 - Opening a show from search that is already in your library fetches it again first, so you can confirm it was not renewed.
