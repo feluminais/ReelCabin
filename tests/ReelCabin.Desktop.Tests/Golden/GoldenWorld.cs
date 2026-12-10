@@ -50,6 +50,9 @@ internal sealed class GoldenWorld : IDisposable
     /// <summary>The show the title baselines open: three seasons, rated, some episodes watched or missing.</summary>
     public const int ShowId = 40;
 
+    /// <summary>The film the film baseline opens: half watched, with a poster, genres and an overview.</summary>
+    public const int FilmId = 13;
+
     /// <summary>
     /// The main window's view model, built as <see cref="HomeViewModelTests"/> builds it, with the watchlist and the
     /// guide the app gives an owner. No player is found: a found one would show this PC's paths and icons.
@@ -134,6 +137,61 @@ internal sealed class GoldenWorld : IDisposable
         });
 
         AddShowPage();
+        AddFilmPage();
+        AddCollections();
+        AddWatchlist();
+        AddSearch();
+    }
+
+    private void AddFilmPage()
+    {
+        Library.Details[FilmId] = FakeLibrary.Movie(FilmId, "Past Lives", position: 4200) with
+        {
+            Year = 2023,
+            Overview = "Nora and Hae Sung, two deeply connected childhood friends, are separated after Nora's family " +
+                       "emigrates from South Korea. Twenty years later, they are reunited for one fateful week.",
+            Rating = 7.8,
+            PosterPath = Poster(FilmId),
+            Facts = new TitleFacts(["Drama", "Romance"], [], []),
+        };
+        Library.Next[FilmId] = FilmId * 10; // its one file, which Movie names after the id
+    }
+
+    private void AddCollections()
+    {
+        Library.CollectionRows.Add((1, "Slow cinema", [14, 9, 7, 12]));
+        Library.CollectionRows.Add((2, "Science fiction", [1, 3, 6, 11, 5]));
+        Library.CollectionRows.Add((3, "Comfort shows", [ShowId, ShowId + 2]));
+        Library.CollectionRows.Add((4, "Rainy Sunday", [8]));
+    }
+
+    private void AddWatchlist()
+    {
+        (int TmdbId, TitleKind Kind, string Name, int Year, double Rating, int? LibraryId, string Genre)[] entries =
+        [
+            (501, TitleKind.Movie, "Aftersun", 2022, 7.7, null, "Drama"),
+            (502, TitleKind.Show, "Severance", 2022, 8.4, null, "Science Fiction"),
+            (503, TitleKind.Movie, "Drive My Car", 2021, 7.6, null, "Drama"),
+            (504, TitleKind.Movie, "Perfect Days", 2023, 7.8, null, "Drama"),
+            (505, TitleKind.Movie, "Ex Machina", 2014, 7.6, 6, "Science Fiction"),
+            (506, TitleKind.Show, "The Bear", 2022, 8.1, null, "Comedy"),
+        ];
+        foreach (var (tmdbId, kind, name, year, rating, libraryId, genre) in entries)
+        {
+            Watchlist.Listed.Add(new WatchlistEntry(tmdbId, kind, name, year, null, Poster(tmdbId), rating,
+                Added.AddDays(tmdbId - 510), libraryId, new TitleFacts([genre], [], [])));
+        }
+    }
+
+    // "dark" finds one show in the library and three films online.
+    private void AddSearch()
+    {
+        Library.LocalSearch = query => Library.TitleCards
+            .Where(c => c.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        foreach (var (tmdbId, name, year, rating) in new[] { (601, "Dark City", 1998, 7.3), (602, "The Dark Knight", 2008, 8.5),
+                     (603, "Dark Waters", 2019, 7.1) })
+            Titles.Search.Candidates.Add(new SearchCandidate(tmdbId, TitleKind.Movie, name, null, year, 30, rating, Poster(tmdbId), null));
     }
 
     private ContinueItem Resume(
