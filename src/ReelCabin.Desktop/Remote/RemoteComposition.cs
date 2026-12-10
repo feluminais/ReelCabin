@@ -59,7 +59,8 @@ public static class RemoteComposition
             sp.GetRequiredService<ApiClient>(), paths.Images, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ActivityHub>()));
         services.AddSingleton(sp => new PosterLoader(sp.GetRequiredService<RemoteImages>().GetAsync));
 
-        services.AddSingleton(sp => new StreamProxy(sp.GetRequiredService<ApiClient>()));
+        services.AddSingleton(sp => new StreamProxy(
+            sp.GetRequiredService<ApiClient>(), time: sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new ProgressOutbox(
             sp.GetRequiredService<ApiClient>(),
             paths.Outbox(connection.Endpoint.Fingerprint, connection.AccountName),
