@@ -127,6 +127,18 @@ public sealed class FilePostersTests : IDisposable
     }
 
     [Fact]
+    public async Task AFolderPicture_IsNotTaken_WhenItsSubfoldersHoldOtherTitles()
+    {
+        var heat = await Placeholder("Heat", TitleKind.Movie, @"Movies\Heat.mkv");
+        await Placeholder("Alien", TitleKind.Movie, @"Movies\Alien (1979)\Alien.mkv");
+        Picture(@"Movies\folder.jpg", "PIC movies folder");
+
+        await _posters.RunAsync(Ct);
+
+        Assert.Null(Shown(heat));
+    }
+
+    [Fact]
     public async Task AFileOfNoTitle_DoesNotMakeTheFolderShared()
     {
         var heat = await Placeholder("Heat", TitleKind.Movie, @"Heat (1995)\Heat.mkv");
