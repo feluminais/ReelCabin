@@ -43,6 +43,18 @@ scripts/Test-RealPlayers.ps1
 The player ids are listed in `tests/ReelCabin.Core.Tests/RealPlayers/PlayerLab.cs`, and the version each player was
 last tested with is in [players.md](players.md).
 
+## Phone-to-PC tests
+
+The phone-to-PC tests run the phone app's download queue and watch-together seat against the real sharing server, with
+a desktop seat that joins any room the phone opens. Everything runs on `127.0.0.1`, so nothing reaches the home
+network. They take about a minute and need the Android SDK (`ANDROID_HOME` or `android/local.properties`):
+
+```powershell
+scripts/Test-E2E.ps1
+```
+
+The script prints where the desktop seat's log and the phone's test report are. Without it the tests are skipped.
+
 ## Projects
 
 The solution has three projects under `src/`, each with a test project in `tests/`:
