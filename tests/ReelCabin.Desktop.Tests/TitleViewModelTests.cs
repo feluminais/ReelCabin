@@ -713,6 +713,7 @@ public class TitleViewModelTests
         picker.Query = "H";
         picker.Query = "Heat";
         await Ui.WaitUntil(() => _t.Search.Queries.Count >= 1);
+        // The cancelled pause of "H" must not search too. It runs on the real clock and leaves nothing to wait for.
         await Task.Delay(2 * FixMatchPickerViewModel.TypingPauseMs);
         Ui.Flush();
 

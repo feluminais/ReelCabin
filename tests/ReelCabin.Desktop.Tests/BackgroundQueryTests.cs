@@ -10,6 +10,37 @@ public class BackgroundQueryTests
 {
     private readonly ActivityHub _hub = new();
 
+    /// <summary>
+    /// The UI context, counting what is posted through it. A run awaits its query on the context it was started on, so
+    /// for a run started under this one a post means its query's continuation has come back to the UI context.
+    /// </summary>
+    private sealed class PostCounter(SynchronizationContext ui) : SynchronizationContext
+    {
+        private int _posts;
+
+        public int Posts => Volatile.Read(ref _posts);
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            ui.Post(d, state);
+            Interlocked.Increment(ref _posts);
+        }
+    }
+
+    private static T StartCounted<T>(PostCounter counter, Func<T> start)
+    {
+        var outer = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(counter);
+        try
+        {
+            return start();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(outer);
+        }
+    }
+
     [AvaloniaFact]
     public async Task SupersededRun_CompletesOnlyAfterTheNewerRunApplied()
     {
@@ -17,13 +48,14 @@ public class BackgroundQueryTests
         var applied = new List<int>();
         using var release = new ManualResetEventSlim();
 
-        var older = query.RunAsync(() => 1, applied.Add);
+        var back = new PostCounter(SynchronizationContext.Current!);
+        var older = StartCounted(back, () => query.RunAsync(() => 1, applied.Add));
         var newer = query.RunAsync(() =>
         {
             release.Wait(TimeSpan.FromSeconds(10));
             return 2;
         }, applied.Add);
-        await Task.Delay(200); // the older query is back, and stale
+        await Ui.WaitUntil(() => back.Posts > 0); // the older query is back, and stale
         Ui.Flush();
 
         try
@@ -48,13 +80,14 @@ public class BackgroundQueryTests
         var applied = new List<int>();
         using var release = new ManualResetEventSlim();
 
-        var older = query.RunAsync<int>(() => throw new IOException("drive asleep"), applied.Add);
+        var back = new PostCounter(SynchronizationContext.Current!);
+        var older = StartCounted(back, () => query.RunAsync<int>(() => throw new IOException("drive asleep"), applied.Add));
         _ = query.RunAsync(() =>
         {
             release.Wait(TimeSpan.FromSeconds(10));
             return 2;
         }, applied.Add);
-        await Task.Delay(200);
+        await Ui.WaitUntil(() => back.Posts > 0);
         Ui.Flush();
 
         try

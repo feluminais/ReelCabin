@@ -60,6 +60,13 @@ public sealed class ProgressOutbox(ApiClient api, string path, TimeProvider time
     private long _lastWrite;
     private bool _everWritten;
     private int _disposed;
+    private int _roundsDone;
+
+    /// <summary>
+    /// The rounds the background loop has finished, sent or not, so a test can wait for one that should send nothing.
+    /// Nothing in the app reads it.
+    /// </summary>
+    internal int RoundsDone => Volatile.Read(ref _roundsDone);
 
     /// <summary>Starts the background sends. The first is one interval away.</summary>
     public void Start()
@@ -252,6 +259,8 @@ public sealed class ProgressOutbox(ApiClient api, string path, TimeProvider time
                     // Nothing awaits this loop, and whatever failed may not fail next time.
                     Trace.TraceWarning($"Sending progress failed: {e.GetType().Name}");
                 }
+
+                Interlocked.Increment(ref _roundsDone);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
