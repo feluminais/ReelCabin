@@ -93,8 +93,11 @@ public sealed class RemoteLibraryTests
         /// <summary>A client for a port nothing listens on.</summary>
         public ApiClient DeadClient()
         {
-            var endpoint = new ServerEndpoint("Gone", [$"127.0.0.1:{ServerFixture.FreePort()}"], CertificateStore.Fingerprint(Fixture.NewCertificate()));
-            var client = new ApiClient(endpoint, () => Phone.Token, _ => { });
+            var gone = new ClosedPort();
+            _disposables.Add(gone);
+            var endpoint = new ServerEndpoint(
+                "Gone", [gone.Address], CertificateStore.Fingerprint(Fixture.NewCertificate()));
+            var client = new ApiClient(endpoint, () => Phone.Token, _ => { }) { Connect = FastRefusal.ConnectAsync };
             _disposables.Add(client);
             return client;
         }
@@ -766,19 +769,6 @@ public sealed class RemoteLibraryTests
     }
 
     [Fact]
-    public async Task Images_ServerHasNone_IsNull_AndServerGone_IsNull()
-    {
-        await using var world = await World.StartAsync();
-        var images = world.NewImages();
-
-        Assert.Null(await images.GetAsync("/missing.jpg", 342, Ct));
-        await world.Fixture.Server.StopAsync();
-        Assert.Null(await images.GetAsync("/other.jpg", 342, Ct));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => images.GetAsync("/third.jpg", 342, new CancellationToken(canceled: true)));
-        Assert.False(Directory.Exists(Path.Combine(world.ImagesDir, "remote")) && Directory.GetFiles(Path.Combine(world.ImagesDir, "remote")).Length > 0);
-    }
-
-    [Fact]
     public async Task Images_NotFound_IsAskedAgainAfterFiveMinutes()
     {
         await using var world = await World.StartAsync();
@@ -896,5 +886,23 @@ public sealed class RemoteLibraryTests
         Assert.Throws<ServerUnreachableException>(() => gone.SetWatched(1, true));
         Assert.Throws<ApiException>(() => world.Library.SetWatched(9999, true));
         await Assert.ThrowsAsync<ServerUnreachableException>(() => new RemoteSearchService(world.DeadClient()).SearchAsync("heat", Ct));
+    }
+
+    // On the handler's own connect, so a request to a server that stopped meets the real refusal, 2 s and all.
+    [Collection(RealTime.Name)]
+    public sealed class RealConnect
+    {
+        [Fact]
+        public async Task Images_ServerHasNone_IsNull_AndServerGone_IsNull()
+        {
+            await using var world = await World.StartAsync();
+            var images = world.NewImages();
+
+            Assert.Null(await images.GetAsync("/missing.jpg", 342, Ct));
+            await world.Fixture.Server.StopAsync();
+            Assert.Null(await images.GetAsync("/other.jpg", 342, Ct));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => images.GetAsync("/third.jpg", 342, new CancellationToken(canceled: true)));
+            Assert.False(Directory.Exists(Path.Combine(world.ImagesDir, "remote")) && Directory.GetFiles(Path.Combine(world.ImagesDir, "remote")).Length > 0);
+        }
     }
 }

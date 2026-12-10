@@ -848,19 +848,24 @@ public sealed class StreamProxyTests
         Assert.Contains($":{free}/", proxy.UrlFor(FileId, "Heat.mkv"), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task ServerGone_RaisesUnreachable()
+    // On the handler's own connect, so a stream whose server is gone meets the real refusal.
+    [Collection(RealTime.Name)]
+    public sealed class RealConnect
     {
-        var world = await Fake.StartAsync((context, _) => ServeAsync(context));
-        await using (world)
+        [Fact]
+        public async Task ServerGone_RaisesUnreachable()
         {
-            var url = world.Url();
-            await world.Api.DisposeAsync();
+            var world = await Fake.StartAsync((context, _) => ServeAsync(context));
+            await using (world)
+            {
+                var url = world.Url();
+                await world.Api.DisposeAsync();
 
-            using var response = await world.PlayAsync(url);
+                using var response = await world.PlayAsync(url);
 
-            Assert.False(response.IsSuccessStatusCode);
-            Assert.Equal((FileId, ApiErrorCode.Unreachable), await world.Failed);
+                Assert.False(response.IsSuccessStatusCode);
+                Assert.Equal((FileId, ApiErrorCode.Unreachable), await world.Failed);
+            }
         }
     }
 }
