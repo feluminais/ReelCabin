@@ -92,6 +92,16 @@ public class PosterWiringTests
         Assert.InRange(grid.Items.Count(c => c.IsLookingForPoster), 1, MaxBuilt);
     }
 
+    // A poster decode is never cancelled and keeps its file open until it ends, also after its control moved on.
+    // Waiting for every shown poster before scrolling and before the cleanup leaves no decode holding a file.
+    private static bool EveryShownPosterDecoded(GridView view)
+    {
+        var shown = view.GetVisualDescendants().OfType<PosterImage>()
+            .Where(i => i.IsEffectivelyVisible && !i.Suspended)
+            .ToList();
+        return shown.Count > 0 && shown.All(i => i.Image is not null);
+    }
+
     [AvaloniaFact]
     public async Task Grid_ScrolledAwayCards_LetGoOfTheirBitmaps()
     {
@@ -102,13 +112,13 @@ public class PosterWiringTests
             var files = Enumerable.Range(0, 400).Select(i => Posters.WritePng(dir, $"p{i}.png", 40, 60)).ToArray();
             var loader = new PosterLoader((path, _, _) => Task.FromResult<string?>(files[int.Parse(path[2..^4])]));
             var (grid, view, window, scroller) = await ShownGrid(loader, 400);
-            await Ui.WaitUntil(() => view.GetVisualDescendants().OfType<PosterImage>().Any(i => i.Image is not null));
+            await Ui.WaitUntil(() => EveryShownPosterDecoded(view));
             var first = view.GetVisualDescendants().OfType<PosterImage>().Where(i => i.Image is not null).Select(i => i.Image!).ToList();
             Assert.NotEmpty(first);
 
             scroller.Offset = new Vector(0, 100000);
             Settle(window);
-            await Ui.WaitUntil(() => view.GetVisualDescendants().OfType<PosterImage>().Any(i => i.Image is not null && !first.Contains(i.Image)));
+            await Ui.WaitUntil(() => EveryShownPosterDecoded(view));
 
             // No control still shows a bitmap of the first screen: the cache owns them, the controls don't.
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<PosterImage>(), i => i.Image is not null && first.Contains(i.Image));
