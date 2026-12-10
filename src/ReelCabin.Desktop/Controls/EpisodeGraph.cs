@@ -141,9 +141,6 @@ public sealed class EpisodeGraph : Control
     /// <summary>A cell or a season heading was pressed.</summary>
     public event EventHandler<GraphChosenEventArgs>? Chosen;
 
-    /// <summary>The cell the pointer is on, if any (for tests and the page).</summary>
-    public GraphEpisode? Hovered => _hover is { } h ? Seasons?[h.Season].Episodes[h.Episode] : null;
-
     public GraphLayout Layout => _layout;
 
     internal GraphEpisode? EpisodeAt(Point point) =>

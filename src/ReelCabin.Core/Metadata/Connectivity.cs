@@ -41,9 +41,6 @@ public sealed class Connectivity : IDisposable
         get { lock (_gate) return _online; }
     }
 
-    /// <summary>The probe of a TMDB setup; see <see cref="ProbeFor"/>.</summary>
-    public static Func<CancellationToken, Task<bool>> TmdbProbe(HttpClient http) => ProbeFor(http, () => ApiService.Tmdb);
-
     /// <summary>
     /// The usual probe: a HEAD request, with no key, to the service <paramref name="inUse"/> names when the probe runs.
     /// Any answer, even a 401, means the host is reachable; only a failed or timed-out request means offline.
@@ -156,10 +153,6 @@ public sealed class Connectivity : IDisposable
         try
         {
             return await _probe(ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            return false;
         }
         catch (Exception)
         {

@@ -186,8 +186,6 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public string HelpLinkText => "Get a free key";
 
-    public string HelpLinkUrl => HelpUrl;
-
     partial void OnTmdbKeyChanged(string value)
     {
         _tmdbEdits++;
