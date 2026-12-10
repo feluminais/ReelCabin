@@ -110,3 +110,6 @@ This product uses the TMDB API but is not endorsed or certified by TMDB. Metadat
 
 The Hierophant Green theme uses the colours of [Gruvbox](https://github.com/morhetz/gruvbox) by Pavel Pertsev, under the MIT
 licence. The Gruvbox name belongs to that project.
+
+The Windows release includes ffprobe from [FFmpeg](https://ffmpeg.org), under the LGPL 2.1 or later. The `ffprobe`
+folder beside `ReelCabin.Desktop.exe` holds its licence, source link and build settings.
