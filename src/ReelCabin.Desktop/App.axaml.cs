@@ -146,10 +146,12 @@ public partial class App : Application
                 OpenRoom(activate: false);
         };
 
+        var close = new CloseChoice(services.GetRequiredService<SettingsStore>(), dialogs.AskQuitOrTrayAsync,
+            question => dialogs.ConfirmAsync(question, "Quit"));
         var tray = new TrayController(window, [.. services.GetServices<ITrayReason>(), new PartyTrayReason(party)],
-            question => dialogs.ConfirmAsync(question, "Quit"),
+            close.ConfirmQuitAsync,
             () => OpenRoom(activate: true),
-            dialogs.AskQuitOrTrayAsync);
+            close.AskOnCloseAsync);
         _tray = tray;
         TrayIcon.SetIcons(this, [tray.Icon]);
         window.ToTrayRequested += tray.HideToTray;

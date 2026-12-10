@@ -100,10 +100,10 @@ public sealed class Dialogs
         return await dialog.ShowDialog<bool>(owner);
     }
 
-    /// <summary>Asks on window close while sharing is on, offering Hide to tray, Quit, or Cancel.</summary>
-    public async Task<Sharing.QuitAction> AskQuitOrTrayAsync(string question)
+    /// <summary>Asks on window close while sharing is on, offering Hide to tray, Quit, or Cancel, and "Don't ask again".</summary>
+    public async Task<Sharing.CloseAnswer> AskQuitOrTrayAsync(string question)
     {
-        if (ShownOwner() is not { } owner) return Sharing.QuitAction.Cancel;
+        if (ShownOwner() is not { } owner) return new(Sharing.QuitAction.Cancel);
 
         var dialog = new Window
         {
@@ -116,10 +116,11 @@ public sealed class Dialogs
         };
         var tray = new Button { Content = "Hide to tray", Classes = { "accent" }, MinWidth = 88, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
         var quit = new Button { Content = "Quit", MinWidth = 88, HorizontalContentAlignment = HorizontalAlignment.Center };
-        var cancel = new Button { Content = "Cancel", Classes = { "plain" }, MinWidth = 72, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
-        tray.Click += (_, _) => dialog.Close(Sharing.QuitAction.HideToTray);
-        quit.Click += (_, _) => dialog.Close(Sharing.QuitAction.Quit);
-        cancel.Click += (_, _) => dialog.Close(Sharing.QuitAction.Cancel);
+        var cancel = new Button { Content = "Cancel", MinWidth = 88, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
+        var dontAsk = new CheckBox { Content = "Don't ask again", Margin = new Thickness(0, -8, 0, 0) };
+        tray.Click += (_, _) => dialog.Close(new Sharing.CloseAnswer(Sharing.QuitAction.HideToTray, dontAsk.IsChecked == true));
+        quit.Click += (_, _) => dialog.Close(new Sharing.CloseAnswer(Sharing.QuitAction.Quit, dontAsk.IsChecked == true));
+        cancel.Click += (_, _) => dialog.Close(new Sharing.CloseAnswer(Sharing.QuitAction.Cancel));
         dialog.Content = new StackPanel
         {
             Margin = new Thickness(24, 4, 24, 24),
@@ -127,6 +128,7 @@ public sealed class Dialogs
             Children =
             {
                 new TextBlock { Text = question, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                dontAsk,
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -138,7 +140,8 @@ public sealed class Dialogs
         };
 
         DialogFrame.Apply(dialog, "ReelCabin");
-        return await dialog.ShowDialog<Sharing.QuitAction>(owner);
+        // The title bar's close button answers null.
+        return await dialog.ShowDialog<Sharing.CloseAnswer?>(owner) ?? new(Sharing.QuitAction.Cancel);
     }
 
     /// <summary>

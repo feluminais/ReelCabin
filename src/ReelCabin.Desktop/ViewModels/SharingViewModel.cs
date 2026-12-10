@@ -49,6 +49,9 @@ public sealed record SharingServices(
     PairingCodes Pairing,
     IFirewall Firewall);
 
+/// <summary>One answer to "Closing the window" on the Sharing page.</summary>
+public sealed record CloseOption(CloseWhileSharing Value, string Label);
+
 /// <summary>The page's seams to the windowing system, so a test needs no window.</summary>
 /// <param name="Confirm">Asks the question with the given yes button, marked as dangerous when the last argument is true. True when the owner agreed.</param>
 /// <param name="ShowPanel">Shows the modal panel and finishes when it has closed.</param>
@@ -95,6 +98,7 @@ public sealed partial class SharingViewModel : PageViewModel
     private volatile bool _open;
     private int _statusQueued;
     private int _accessWrites;
+    private int _closeWrites;
     private bool _acting;
     private bool _applying;
     private bool _fieldsFilled;
@@ -280,6 +284,17 @@ public sealed partial class SharingViewModel : PageViewModel
     [ObservableProperty]
     public partial bool StartsWithWindows { get; set; }
 
+    public static IReadOnlyList<CloseOption> CloseOptions { get; } =
+    [
+        new(CloseWhileSharing.Ask, "Ask"),
+        new(CloseWhileSharing.HideToTray, "Hide to tray"),
+        new(CloseWhileSharing.Quit, "Quit"),
+    ];
+
+    /// <summary>What closing the window does while sharing is on. "Don't ask again" in the close question sets it too.</summary>
+    [ObservableProperty]
+    public partial CloseOption SelectedClose { get; set; } = CloseOptions[0];
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasConnectionMessage))]
     public partial string? ConnectionMessage { get; private set; }
@@ -427,6 +442,9 @@ public sealed partial class SharingViewModel : PageViewModel
         _folders = data.Folders;
         _saved = data.Sharing;
         _local = data.LocalAddresses;
+        // The close question's "Don't ask again" can change it while the page is open. A read from before the
+        // page's own change would put the old answer back.
+        if (_closeWrites == 0) ShowClose(data.Sharing.CloseWindow);
         LocalAddressNote = _local.Count > 0 ? $"On your network: {string.Join(", ", _local)}" : null;
         RouterSteps = StepsFor(data.Sharing.Port);
         if (!_fieldsFilled) FillFields(data.Sharing);
@@ -665,6 +683,44 @@ public sealed partial class SharingViewModel : PageViewModel
             _applying = false;
             ConnectionMessage = ActionFailed;
         }
+    }
+
+    partial void OnSelectedCloseChanged(CloseOption value)
+    {
+        if (!_applying) _ = ChangeCloseAsync(value.Value);
+    }
+
+    private async Task ChangeCloseAsync(CloseWhileSharing value)
+    {
+        ConnectionMessage = null;
+        _closeWrites++;
+        try
+        {
+            _saved = await InTurnAsync(() =>
+            {
+                _s.Settings.Update(s => s with { Sharing = s.Sharing with { CloseWindow = value } });
+                return _s.Settings.Load().Sharing;
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Report(e, "Couldn't change what closing the window does.");
+            ShowClose(_saved.CloseWindow);
+            ConnectionMessage = ActionFailed;
+        }
+        finally
+        {
+            _closeWrites--;
+        }
+    }
+
+    private void ShowClose(CloseWhileSharing value)
+    {
+        if (SelectedClose.Value == value) return;
+
+        _applying = true;
+        SelectedClose = CloseOptions.First(option => option.Value == value);
+        _applying = false;
     }
 
     partial void OnStartsWithWindowsChanged(bool value)
