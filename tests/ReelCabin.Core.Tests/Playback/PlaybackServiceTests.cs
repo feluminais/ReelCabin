@@ -640,7 +640,7 @@ public sealed class PlaybackServiceTests : IDisposable
         transport.Receive(MpcApi.CMD_NOWPLAYING, $"Next|||{_library.PathOf("Next (2021).mkv")}|{Hour}.000"); // Next in MPC-HC
         transport.Receive(MpcApi.CMD_NOTIFYSEEK, "120.000");
 
-        await Waiting.Until(() => _progress.Get(Owner, next) is not null);
+        await Wait.UntilAsync(() => _progress.Get(Owner, next) is not null, Waiting.Timeout);
         Assert.False(process.CloseRequested);
         Assert.Equal("mpv", _hub.Current.PlayerName);
         AssertProgress(id, 300, Hour);
@@ -767,7 +767,7 @@ public sealed class PlaybackServiceTests : IDisposable
         session.Raise(new PlaybackEvent.Closed());
 
         Assert.Null(_service.CurrentPlayer);
-        await Waiting.Until(() => session.Disposed);
+        await Wait.UntilAsync(() => session.Disposed, Waiting.Timeout);
     }
 
     [Fact]

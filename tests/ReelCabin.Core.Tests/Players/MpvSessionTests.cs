@@ -280,7 +280,7 @@ public class MpvSessionTests
         await _pipe.FeedAsync("""{"event":"end-file","reason":"eof"}""");
         await _pipe.FeedAsync("""{"event":"property-change","id":1,"name":"path","data":"C:\\Videos\\test2.mp4"}""");
         await _pipe.FeedAsync("""{"event":"property-change","id":3,"name":"duration","data":1300}""");
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Loaded>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Loaded>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(
         [
@@ -902,7 +902,7 @@ public class MpvSessionTests
             return Task.CompletedTask;
         }
 
-        public Task WaitUntilReading() => Waiting.Until(() => Volatile.Read(ref _reads) >= 1);
+        public Task WaitUntilReading() => Wait.UntilAsync(() => Volatile.Read(ref _reads) >= 1, Waiting.Timeout);
 
         /// <summary>Hands the session a line and returns once it has been handled and the session asks for the next.</summary>
         public async Task FeedAsync(string line)
@@ -910,7 +910,7 @@ public class MpvSessionTests
             await WaitUntilReading();
             var before = Volatile.Read(ref _reads);
             _lines.Writer.TryWrite(line);
-            await Waiting.Until(() => Volatile.Read(ref _reads) > before);
+            await Wait.UntilAsync(() => Volatile.Read(ref _reads) > before, Waiting.Timeout);
         }
 
         /// <summary>Queues a line without waiting for the session to handle it.</summary>

@@ -123,16 +123,6 @@ public sealed class IdentificationServiceTests : IDisposable
     private string LinkSource(int fileId) =>
         Scalar<string>("SELECT source FROM file_titles WHERE file_id = @fileId", new { fileId });
 
-    private static async Task WaitUntil(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!condition())
-        {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("Condition was not met in time.");
-            await Task.Delay(10, Ct);
-        }
-    }
-
     [Fact]
     public async Task Matched_StoresTitleEpisodesAndStatus()
     {
@@ -487,7 +477,7 @@ public sealed class IdentificationServiceTests : IDisposable
         _tmdb.Unavailable = null;
         _networkUp = true;
         KnowHeat();
-        await WaitUntil(() => _connectivity.IsOnline);
+        await Wait.UntilAsync(() => _connectivity.IsOnline);
         await Run();
 
         Assert.Equal("matched", Row("Heat (1995).mkv").Status);
@@ -510,9 +500,9 @@ public sealed class IdentificationServiceTests : IDisposable
         _tmdb.Unavailable = null;
         _networkUp = true;
 
-        await WaitUntil(() => Row("Heat (1995).mkv").Status == "matched");
+        await Wait.UntilAsync(() => Row("Heat (1995).mkv").Status == "matched");
         Assert.Contains(TimeSpan.FromSeconds(60), _clock.Delays);
-        await WaitUntil(() => _hub.Current.PendingIdentification == 0);
+        await Wait.UntilAsync(() => _hub.Current.PendingIdentification == 0);
     }
 
     [Fact]
@@ -854,7 +844,7 @@ public sealed class IdentificationServiceTests : IDisposable
         _networkUp = true;
         _service.Start();
 
-        await WaitUntil(() => Row(rel).Status == "matched");
+        await Wait.UntilAsync(() => Row(rel).Status == "matched");
         Assert.Contains(_tmdb.Searches, s => s.Title == "Lost");
         Assert.Equal("Walkabout", Scalar<string>(
             "SELECT e.name FROM file_episodes fe JOIN episodes e ON e.id = fe.episode_id WHERE fe.file_id = @id", new { id }));
@@ -1046,7 +1036,7 @@ public sealed class IdentificationServiceTests : IDisposable
         _probe.Gate = gate.Task;
 
         var first = _service.RunPendingAsync(Ct);
-        await WaitUntil(() => _probe.Paths.Count == 1);
+        await Wait.UntilAsync(() => _probe.Paths.Count == 1);
         _lib.File(@"Heat (1995) 2.mkv");
         await Scan();
         var second = _service.RunPendingAsync(Ct);
@@ -1287,7 +1277,7 @@ public sealed class IdentificationServiceTests : IDisposable
         _tmdb.Unavailable = null;
         _networkUp = true;
         know();
-        await WaitUntil(() => _connectivity.IsOnline);
+        await Wait.UntilAsync(() => _connectivity.IsOnline);
         await Run();
     }
 

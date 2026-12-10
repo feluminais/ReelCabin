@@ -35,7 +35,7 @@ public class MediaControlsSessionTests
     private async Task LooksAsync(int count = 3)
     {
         var reads = _controls.Reads;
-        await Waiting.Until(() => _controls.Reads > reads + count);
+        await Wait.UntilAsync(() => _controls.Reads > reads + count, Waiting.Timeout);
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public class MediaControlsSessionTests
         Assert.Single(_events.OfType<PlaybackEvent.Position>());
 
         _clock.Advance(TimeSpan.FromSeconds(1));
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Position>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Position>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(TimeSpan.FromSeconds(11), _events.OfType<PlaybackEvent.Position>()[1].At);
         Assert.Equal(TimeSpan.FromSeconds(11), await session.GetPositionAsync(Ct));
@@ -181,7 +181,7 @@ public class MediaControlsSessionTests
 
         _controls.Set("test", playing: false, atS: 4);
         await _events.WaitFor<PlaybackEvent.Paused>();
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Position>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Position>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(TimeSpan.FromSeconds(4), _events.OfType<PlaybackEvent.Position>()[1].At);
         Assert.Empty(_events.OfType<PlaybackEvent.Ended>());
@@ -217,7 +217,7 @@ public class MediaControlsSessionTests
 
         _clock.Advance(TimeSpan.FromSeconds(1));
         _controls.Set("test", playing: true, atS: 10);
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Position>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Position>().Count == 2, Waiting.Timeout);
         _controls.Clear();
 
         Assert.Equal(new PlaybackEvent.FileChanged(null), await _events.WaitFor<PlaybackEvent.FileChanged>());
@@ -233,13 +233,13 @@ public class MediaControlsSessionTests
         await _events.WaitFor<PlaybackEvent.Position>();
 
         _controls.Set("Other", playing: true, atS: 0, lengthS: 90);
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Loaded>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Loaded>().Count == 2, Waiting.Timeout);
 
         Assert.Equal([new PlaybackEvent.FileChanged(Other)], _events.OfType<PlaybackEvent.FileChanged>());
         Assert.Equal(TimeSpan.FromSeconds(90), _events.OfType<PlaybackEvent.Loaded>()[1].Duration);
 
         _controls.Set("Not in the library", playing: true, atS: 0);
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.FileChanged>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.FileChanged>().Count == 2, Waiting.Timeout);
 
         Assert.Null(_events.OfType<PlaybackEvent.FileChanged>()[1].Path);
     }

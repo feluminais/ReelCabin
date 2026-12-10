@@ -128,7 +128,7 @@ public class MpcHcSessionTests
         _transport.Receive(MpcApi.CMD_STATE, "2");
         _transport.Receive(MpcApi.CMD_NOWPLAYING, @"test|||C:\Videos\test.mp4|1500.000");
 
-        await Waiting.Until(() => _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION).Count == 2);
+        await Wait.UntilAsync(() => _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION).Count == 2, Waiting.Timeout);
         Assert.Equal(["600", "600"], _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION));
     }
 
@@ -141,7 +141,8 @@ public class MpcHcSessionTests
         _transport.Receive(MpcApi.CMD_STATE, "2");
         _transport.Receive(MpcApi.CMD_NOWPLAYING, @"test|||C:\Videos\test.mp4|1500.000");
 
-        await Waiting.Until(() => _transport.SentTo(PlayerHwnd, MpcApi.CMD_GETCURRENTPOSITION).Count == 1);
+        await Wait.UntilAsync(
+            () => _transport.SentTo(PlayerHwnd, MpcApi.CMD_GETCURRENTPOSITION).Count == 1, Waiting.Timeout);
         await Task.Delay(100, Ct);
         Assert.Single(_transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION));
     }
@@ -446,7 +447,7 @@ public class MpcHcSessionTests
         Assert.Empty(_transport.SentTo(PlayerHwnd, MpcApi.CMD_GETCURRENTPOSITION));
 
         _transport.Receive(MpcApi.CMD_PLAYMODE, "0");
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Position>().Count >= 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Position>().Count >= 2, Waiting.Timeout);
         Assert.All(_events.OfType<PlaybackEvent.Position>(), p => Assert.Equal(TimeSpan.FromSeconds(12.5), p.At));
 
         _transport.Receive(MpcApi.CMD_PLAYMODE, "1");
@@ -620,7 +621,7 @@ public class MpcHcSessionTests
 
         await session.SeekAsync(TimeSpan.FromSeconds(600), Ct);
 
-        await Waiting.Until(() => _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION).Count == 2);
+        await Wait.UntilAsync(() => _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION).Count == 2, Waiting.Timeout);
         Assert.Equal(["600", "600"], _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION));
     }
 
@@ -633,7 +634,8 @@ public class MpcHcSessionTests
         await session.SeekAsync(TimeSpan.FromSeconds(600), Ct);
         await session.SeekAsync(TimeSpan.FromSeconds(300), Ct);
 
-        await Waiting.Until(() => _transport.SentTo(PlayerHwnd, MpcApi.CMD_GETCURRENTPOSITION).Count == 2);
+        await Wait.UntilAsync(
+            () => _transport.SentTo(PlayerHwnd, MpcApi.CMD_GETCURRENTPOSITION).Count == 2, Waiting.Timeout);
         await Task.Delay(100, Ct);
         Assert.Equal(["600", "300"], _transport.SentTo(PlayerHwnd, MpcApi.CMD_SETPOSITION));
     }
