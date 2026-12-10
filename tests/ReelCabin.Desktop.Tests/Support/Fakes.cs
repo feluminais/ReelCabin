@@ -102,6 +102,22 @@ internal sealed class FakePlayback : IPlaybackService
     public void RaiseNowPlayingChanged(int? fileId) => NowPlayingChanged?.Invoke(fileId);
 }
 
+/// <summary>Folder actions for a shell whose test adds or removes no folder: the pages only need something to call.</summary>
+internal sealed class IdleFolderActions : IFolderActions
+{
+    public Task<FolderOutcome> AddAsync(string path) => Task.FromResult(FolderOutcome.Done);
+
+    public Task<FolderOutcome> RemoveAsync(int folderId) => Task.FromResult(FolderOutcome.Done);
+
+    public Task<FolderOutcome> SetEnabledAsync(int folderId, bool enabled) => Task.FromResult(FolderOutcome.Done);
+
+    public Task<FolderOutcome> RepointAsync(int folderId, string newPath) => Task.FromResult(FolderOutcome.Done);
+
+    public Task<FolderOutcome> RestoreFileAsync(int fileId) => Task.FromResult(FolderOutcome.Done);
+
+    public Task WhenIdleAsync() => Task.CompletedTask;
+}
+
 internal static class Posters
 {
     /// <summary>A loader for a machine with no posters on disk and no network.</summary>
