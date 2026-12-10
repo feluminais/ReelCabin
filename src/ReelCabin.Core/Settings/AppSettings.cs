@@ -193,6 +193,17 @@ public sealed record SharingSettings
 
     /// <summary>Accept connections that arrive over a network Windows calls Public.</summary>
     public bool AllowPublicNetworks { get; init; }
+
+    /// <summary>What closing the window does while sharing is on: ask, or the answer saved with "Don't ask again".</summary>
+    public CloseWhileSharing CloseWindow { get; init; }
+}
+
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<CloseWhileSharing>))]
+public enum CloseWhileSharing
+{
+    Ask,
+    HideToTray,
+    Quit,
 }
 
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<AppMode>))]

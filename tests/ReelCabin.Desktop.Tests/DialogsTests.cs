@@ -104,6 +104,49 @@ public class DialogsTests
         owner.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData("Hide to tray", Sharing.QuitAction.HideToTray, true)]
+    [InlineData("Quit", Sharing.QuitAction.Quit, true)]
+    [InlineData("Cancel", Sharing.QuitAction.Cancel, false)]
+    public async Task AskQuitOrTray_ReturnsTheButton_AndDontAskAgainExceptForCancel(string button, Sharing.QuitAction expected, bool dontAsk)
+    {
+        var owner = new Window();
+        owner.Show();
+        var dialogs = new Dialogs { Owner = owner };
+
+        var answer = dialogs.AskQuitOrTrayAsync("Sharing is on. Quit and stop sharing?");
+        Ui.Flush();
+
+        var dialog = Assert.Single(owner.OwnedWindows);
+        dialog.GetVisualDescendants().OfType<CheckBox>().Single(c => (string?)c.Content == "Don't ask again").IsChecked = true;
+        dialog.GetVisualDescendants().OfType<Button>().Single(b => (string?)b.Content == button)
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        Assert.Equal(new Sharing.CloseAnswer(expected, dontAsk), await answer);
+        owner.Close();
+    }
+
+    // One accent button, and every other button in the same framed look: never a text-only one beside them.
+    [AvaloniaFact]
+    public async Task AskQuitOrTray_HasOneAccentButton_AndTheRestAlike()
+    {
+        var owner = new Window();
+        owner.Show();
+        var dialogs = new Dialogs { Owner = owner };
+
+        var answer = dialogs.AskQuitOrTrayAsync("Sharing is on. Quit and stop sharing?");
+        Ui.Flush();
+
+        var dialog = Assert.Single(owner.OwnedWindows);
+        var row = dialog.GetVisualDescendants().OfType<Button>().Where(b => b.Content is "Cancel" or "Quit" or "Hide to tray").ToList();
+        Assert.Equal(3, row.Count);
+        Assert.Equal("Hide to tray", (string?)Assert.Single(row, b => b.Classes.Contains("accent")).Content);
+        Assert.All(row, b => Assert.DoesNotContain("plain", b.Classes));
+        dialog.Close();
+        Assert.Equal(new Sharing.CloseAnswer(Sharing.QuitAction.Cancel), await answer);
+        owner.Close();
+    }
+
     [AvaloniaFact]
     public async Task Confirm_CentersEachButtonLabel()
     {
