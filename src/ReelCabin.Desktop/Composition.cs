@@ -237,6 +237,13 @@ public static class Composition
             sp.GetRequiredService<TitleStore>(),
             sp.GetRequiredService<ActivityHub>()));
 
+        services.AddSingleton(sp => new FilePosters(
+            new FilePosterStore(sp.GetRequiredService<LibraryDatabase>()),
+            sp.GetRequiredService<FileStore>(),
+            sp.GetRequiredService<IFileProbe>(),
+            sp.GetRequiredService<CustomPosters>(),
+            PosterPhoto.FromPicture));
+
         services.AddSingleton(sp => new SeasonsBackfill(
             sp.GetRequiredService<MetadataCache>(),
             sp.GetRequiredService<TitleStore>(),
