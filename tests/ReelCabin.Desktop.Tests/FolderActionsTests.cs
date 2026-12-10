@@ -1,5 +1,6 @@
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Scanning;
 using ReelCabin.Core.Storage;
 using ReelCabin.Desktop.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,6 +52,13 @@ public sealed class FolderActionsTests
     private static void AssertNoErrors(ShellStack stack) =>
         Assert.DoesNotContain(stack.Hub.Recent, e => e.Level == ActivityLevel.Error);
 
+    private static CancellationToken ScanTokenOf(ShellStack stack, int folderId) =>
+        stack.Services.GetRequiredService<FolderActions>().ScanToken(folderId);
+
+    /// <summary>Waits until a remove, disable or re-point has cancelled the scan run that the gate holds.</summary>
+    private static Task CancelledAsync(CancellationToken scan) =>
+        ReelCabin.Tests.Wait.UntilAsync(() => scan.IsCancellationRequested, Wait, "the stop cancelled the scan run");
+
     [Fact]
     public async Task Remove_DuringAScan_WaitsForTheScanToStop_AndLeavesNoRows()
     {
@@ -61,9 +69,10 @@ public sealed class FolderActionsTests
         Assert.True((await stack.Actions.AddAsync(root)).Ok);
         Assert.True(gate.Reached.Wait(Wait, Ct), "the scan never started");
         var id = OnlyFolderId(stack);
+        var scan = ScanTokenOf(stack, id);
 
         var remove = stack.Actions.RemoveAsync(id);
-        await Task.Delay(300, Ct); // long enough for it to cancel the scan and start waiting for it
+        await CancelledAsync(scan);
         Assert.False(remove.IsCompleted, "removing must wait for the scan, which is still stopping");
         gate.Release();
         var outcome = await remove.WaitAsync(Wait, Ct);
@@ -86,9 +95,10 @@ public sealed class FolderActionsTests
         await stack.Actions.AddAsync(root);
         Assert.True(gate.Reached.Wait(Wait, Ct), "the scan never started");
         var id = OnlyFolderId(stack);
+        var scan = ScanTokenOf(stack, id);
 
         var disable = stack.Actions.SetEnabledAsync(id, false);
-        await Task.Delay(300, Ct);
+        await CancelledAsync(scan);
         gate.Release();
         Assert.True((await disable.WaitAsync(Wait, Ct)).Ok);
         await stack.Actions.WhenIdleAsync();
@@ -117,8 +127,9 @@ public sealed class FolderActionsTests
         gate.Arm();
         await stack.Actions.SetEnabledAsync(id, true); // starts a scan, which the gate holds
         Assert.True(gate.Reached.Wait(Wait, Ct), "the scan never started");
+        var scan = ScanTokenOf(stack, id);
         var disable = stack.Actions.SetEnabledAsync(id, false);
-        await Task.Delay(300, Ct);
+        await CancelledAsync(scan);
         gate.Release();
         Assert.True((await disable.WaitAsync(Wait, Ct)).Ok);
         await stack.Actions.WhenIdleAsync();
@@ -140,9 +151,10 @@ public sealed class FolderActionsTests
         await stack.Actions.AddAsync(first);
         Assert.True(gate.Reached.Wait(Wait, Ct), "the scan never started");
         var id = OnlyFolderId(stack);
+        var scan = ScanTokenOf(stack, id);
 
         var repoint = stack.Actions.RepointAsync(id, second);
-        await Task.Delay(300, Ct);
+        await CancelledAsync(scan);
         gate.Release();
         Assert.True((await repoint.WaitAsync(Wait, Ct)).Ok);
         await stack.Actions.WhenIdleAsync();
@@ -185,7 +197,15 @@ public sealed class FolderActionsTests
     public async Task NewFolder_IsWatched_AndRemoveAndDisableReturn_WhileIdentificationIsStillRunning()
     {
         var provider = new GatedProvider();
-        using var stack = new ShellStack(services => services.AddSingleton<IMetadataProvider>(provider));
+        // The watcher's own clock: nothing else arms a timer on it, so an armed timer is the watcher's quiet period.
+        var watcherClock = new SteppedClock();
+        using var stack = new ShellStack(services =>
+        {
+            services.AddSingleton<IMetadataProvider>(provider);
+            services.AddSingleton(sp => new LibraryWatcher(
+                sp.GetRequiredService<LibraryScanner>(), sp.GetRequiredService<FolderStore>(),
+                sp.GetRequiredService<ActivityHub>(), time: watcherClock));
+        });
         try
         {
             stack.Watcher.Start();
@@ -198,12 +218,14 @@ public sealed class FolderActionsTests
             // 1. Identification is stuck, yet the new folder is already watched: a new file there gets rescanned.
             var rescanned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             stack.Watcher.Rescanned += _ => rescanned.TrySetResult();
-            // The watcher waits for a quiet spell before it rescans, so add one file per try and give it time.
-            for (var n = 0; !rescanned.Task.IsCompleted && n < 4; n++)
-            {
-                File.WriteAllBytes(Path.Combine(movies, $"New Film ({1990 + n}).mkv"), []);
-                await Task.WhenAny(rescanned.Task, Task.Delay(6000, Ct));
-            }
+            // The scan run refreshes the watcher before it starts identification (FolderActions.ScanThenWatchAsync),
+            // so the folder is watched by the time the provider is asked. The quiet period being armed shows that
+            // the watcher heard of the new file.
+            File.WriteAllBytes(Path.Combine(movies, "New Film (1990).mkv"), []);
+            await ReelCabin.Tests.Wait.UntilAsync(
+                () => watcherClock.Armed.Count > 0, Wait, "the watcher heard of the file");
+            watcherClock.Advance(watcherClock.Armed[0]);
+            await Task.WhenAny(rescanned.Task, Task.Delay(Wait, Ct));
 
             Assert.True(rescanned.Task.IsCompleted, "the folder was not watched while identification ran: " + string.Join(" | ", stack.Hub.Recent.Select(e => e.Level + " " + e.Message + " " + e.Hint)));
 
@@ -240,6 +262,7 @@ public sealed class FolderActionsTests
             var idle = stack.Actions.WhenIdleAsync();
             gate.Release();
             Assert.True(provider.Asked.Wait(Wait, Ct), "identification never started");
+            // Nothing shows that the wait for idle has seen the scan end, so it gets this long to finish wrongly.
             await Task.Delay(200, Ct);
             Assert.False(idle.IsCompleted, "idle while identification was still running");
 
