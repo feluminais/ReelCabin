@@ -13,7 +13,10 @@
   core, desktop, server, android or all (the default). Several are given as core,server.
 .PARAMETER Filter
   A test class or method: MediaFileRulesTests, MediaFileRulesTests.IsVideo_ChecksExtension, or a fully qualified name.
-  On Android it runs only the unit tests that match, without detekt and lint.
+  On Android it runs only the unit tests that match, without detekt and lint, and compares their screenshots.
+.PARAMETER Record
+  Android: writes the screenshot baselines again (Roborazzi's record mode) instead of comparing against them, for every
+  screenshot test or those -Filter matches. Review the changed PNGs before committing them.
 .PARAMETER Coverage
   Collects .NET code coverage as Cobertura into TestResults/. The Android tests run without it.
 .PARAMETER Trx
@@ -41,6 +44,7 @@ param(
     [switch]$Trx,
     [switch]$Full,
     [switch]$NoBuild,
+    [switch]$Record,
     [string]$Configuration = 'Debug'
 )
 $ErrorActionPreference = 'Stop'
@@ -60,6 +64,7 @@ foreach ($name in $names) {
 if ('all' -in $names) { $names = @($projects.Keys) + 'android' }
 $dotnetSuites = @($projects.Keys | Where-Object { $_ -in $names })
 $android = 'android' -in $names
+if ($Record -and -not $android) { throw '-Record writes Android screenshot baselines. Add android to -Suite.' }
 
 # xunit v3 query filters, any of which may match: /assembly/namespace/class/method.
 function Get-FilterQueries([string]$Text) {
@@ -143,8 +148,16 @@ try {
         Push-Location (Join-Path $root 'android')
         try {
             $gradle = @('--console=plain') + (Get-GradleCaps -Full:$Full)
-            if ($Filter) {
-                $code = Invoke-Step '.\gradlew.bat' ($gradle + ':app:testDebugUnitTest' + '--tests' + "*$Filter")
+            if ($Record) {
+                # --rerun: Gradle would otherwise take the results of an earlier run from its cache and record nothing.
+                $tests = if ($Filter) { @('--tests', "*$Filter") } else { @() }
+                $code = Invoke-Step '.\gradlew.bat' ($gradle + ':app:testDebugUnitTest' + $tests + '--rerun' + '-Proborazzi.test.record=true')
+                if ($code -ne 0) { $failed.Add('android') }
+            }
+            elseif ($Filter) {
+                # --rerun: a test asked for by name runs, even when Gradle has its result from an earlier run.
+                $code = Invoke-Step '.\gradlew.bat' ($gradle + ':app:testDebugUnitTest' + '--tests' + "*$Filter" + '--rerun' +
+                    '-Proborazzi.test.verify=true')
                 # Next to the .NET suites, a filter that matches only there is fine.
                 $noMatch = $code -ne 0 -and $script:output -match 'No tests found for given includes'
                 if ($noMatch -and $dotnetSuites.Count -gt 0 -and $matched) { $code = 0 }
