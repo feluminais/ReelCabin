@@ -430,6 +430,7 @@ public sealed class FoldersViewModelTests : IDisposable
 
         _stack.Hub.EndScan(1); // the scanner's finally: the result is not recorded yet
         Ui.Flush();
+        // A reload would run its query on the pool, and nothing shows one that never starts, so it gets this long.
         await Task.Delay(100);
         Ui.Flush();
         // The page does not reload on its own here (it would read the library before the result is in), and its old
