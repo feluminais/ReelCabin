@@ -424,12 +424,7 @@ public sealed class PartySessionTests : IAsyncLifetime
     }
 
     // The session ends and tells its listeners before it tells the room, so the call can come a moment later.
-    private async Task UntilLeftAsync()
-    {
-        var poll = TimeSpan.FromMilliseconds(10);
-        for (var waited = TimeSpan.Zero; !_parties.Calls.Contains("leave") && waited < Within; waited += poll)
-            await Task.Delay(poll, Ct);
-    }
+    private Task UntilLeftAsync() => Wait.UntilAsync(() => _parties.Calls.Contains("leave"), Within);
 
     private int AddFile(string relPath)
     {

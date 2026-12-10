@@ -6,6 +6,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="ReelCabin.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\Wait.cs" Link="Shared\Wait.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />

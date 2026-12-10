@@ -14,6 +14,9 @@ namespace ReelCabin.Desktop.Tests;
 
 public partial class MainWindowViewModelTests
 {
+    // Queries run on the thread pool. Ui.WaitUntil pumps the UI thread until their results are applied.
+    private static readonly TimeSpan Within = TimeSpan.FromSeconds(10);
+
     private readonly ActivityHub _hub = new();
     private readonly FakeLibrary _library = new();
 
@@ -46,46 +49,34 @@ public partial class MainWindowViewModelTests
         public Task WhenIdleAsync() => Task.CompletedTask;
     }
 
-    // Queries run on the thread pool. Pump the UI thread until their results are applied.
-    private static async Task WaitUntil(Func<bool> done)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!done())
-        {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("The view model never caught up.");
-            await Task.Delay(10);
-            Flush();
-        }
-    }
-
     [AvaloniaFact]
     public async Task Sidebar_ReviewCountUpdates_OnLibraryChanged()
     {
         var vm = Create();
         _library.RaiseChanged();
         Flush();
-        await WaitUntil(() => vm.CurrentPage is HomeViewModel { IsLoaded: true });
+        await Ui.WaitUntil(() => vm.CurrentPage is HomeViewModel { IsLoaded: true }, Within);
         Assert.Equal(0, vm.ReviewCount);
         Assert.False(vm.HasReview);
 
         _library.Review.Add(FakeLibrary.ReviewFile(1, "a.mkv"));
         _library.RaiseChanged();
         Flush();
-        await WaitUntil(() => vm.HasReview);
+        await Ui.WaitUntil(() => vm.HasReview, Within);
         Assert.Equal("1 needs review", vm.ReviewItem.Label);
 
         _library.Review.Add(FakeLibrary.ReviewFile(2, "b.mkv"));
         await Task.Run(_library.RaiseChanged); // a scan or identification run raises it off the UI thread
         Flush();
 
-        await WaitUntil(() => vm.ReviewCount == 2);
+        await Ui.WaitUntil(() => vm.ReviewCount == 2, Within);
         Assert.True(vm.HasReview);
         Assert.Equal("2 need review", vm.ReviewItem.Label);
 
         _library.Review.Clear();
         _library.RaiseChanged();
         Flush();
-        await WaitUntil(() => !vm.HasReview);
+        await Ui.WaitUntil(() => !vm.HasReview, Within);
     }
 
     [AvaloniaFact]
@@ -111,16 +102,16 @@ public partial class MainWindowViewModelTests
         var vm = Create();
         _library.RaiseChanged();
         Flush();
-        await WaitUntil(() => vm.HasReview);
+        await Ui.WaitUntil(() => vm.HasReview, Within);
         vm.NavigateCommand.Execute(MainWindowViewModel.ReviewPage);
         var page = Assert.IsType<ReviewViewModel>(vm.CurrentPage);
-        await WaitUntil(() => page.IsLoaded && page.Groups.Count > 0);
+        await Ui.WaitUntil(() => page.IsLoaded && page.Groups.Count > 0, Within);
 
         _library.MarkNotMedia(1);
         _library.RaiseChanged();
         Flush();
 
-        await WaitUntil(() => !vm.HasReview && page.Groups.Count == 0);
+        await Ui.WaitUntil(() => !vm.HasReview && page.Groups.Count == 0, Within);
         Assert.Same(page, vm.CurrentPage);
         Assert.True(vm.ReviewItem.IsSelected);
         Assert.Equal("Nothing to review", page.EmptyText);
@@ -141,7 +132,7 @@ public partial class MainWindowViewModelTests
         _library.Review.Add(FakeLibrary.ReviewFile(2, "b.mkv"));
         _library.RaiseChanged();
         Flush();
-        await WaitUntil(() => vm.HasReview);
+        await Ui.WaitUntil(() => vm.HasReview, Within);
         Flush();
         Assert.True(button().IsVisible);
         Assert.Contains("2 need review", TextsOf(window));
@@ -185,7 +176,7 @@ public partial class MainWindowViewModelTests
         button.Focus();
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
 
-        await WaitUntil(() => Volatile.Read(ref rescans) == 1);
+        await Ui.WaitUntil(() => Volatile.Read(ref rescans) == 1, Within);
         Assert.False(vm.IsActivityOpen); // the button is not part of the strip that opens the panel
         window.Close();
     }
@@ -211,14 +202,14 @@ public partial class MainWindowViewModelTests
 
         vm.NavigateCommand.Execute(MainWindowViewModel.ReviewPage);
         var page = Assert.IsType<ReviewViewModel>(vm.CurrentPage);
-        await WaitUntil(() => page.IsLoaded);
+        await Ui.WaitUntil(() => page.IsLoaded, Within);
         Assert.Equal([1], page.Groups.SelectMany(g => g.Rows).Select(r => r.FileId));
 
         _library.Review.Add(FakeLibrary.ReviewFile(2, "b.mkv"));
         _library.RaiseChanged(); // a scan or identification run
         Flush();
 
-        await WaitUntil(() => page.Groups.SelectMany(g => g.Rows).Count() == 2);
+        await Ui.WaitUntil(() => page.Groups.SelectMany(g => g.Rows).Count() == 2, Within);
     }
 
     [AvaloniaFact]
@@ -240,7 +231,7 @@ public partial class MainWindowViewModelTests
         var vm = Create(titles);
 
         vm.NavigateCommand.Execute(MainWindowViewModel.ReviewPage);
-        await WaitUntil(() => titles.Search.DetailRequests.Count == 1); // the first lookup is in flight
+        await Ui.WaitUntil(() => titles.Search.DetailRequests.Count == 1, Within); // the first lookup is in flight
         vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
         gate.Set();
         await Task.Delay(200);
@@ -268,7 +259,7 @@ public partial class MainWindowViewModelTests
 
         Assert.Equal(0, vm.ReviewCount);
         gate.Set();
-        await WaitUntil(() => vm.ReviewCount == 1 && vm.CurrentPage is HomeViewModel { IsLoaded: true });
+        await Ui.WaitUntil(() => vm.ReviewCount == 1 && vm.CurrentPage is HomeViewModel { IsLoaded: true }, Within);
         lock (queryThreads) Assert.DoesNotContain(uiThread, queryThreads);
     }
 
@@ -295,7 +286,7 @@ public partial class MainWindowViewModelTests
         _library.Review.Add(FakeLibrary.ReviewFile(2, "b.mkv"));
         _library.RaiseChanged(); // second count reads 2 and returns at once
         Flush();
-        await WaitUntil(() => vm.ReviewCount == 2);
+        await Ui.WaitUntil(() => vm.ReviewCount == 2, Within);
 
         firstGate.Set();
         Assert.True(firstDone.Wait(TimeSpan.FromSeconds(10)));
@@ -314,7 +305,7 @@ public partial class MainWindowViewModelTests
         _library.RaiseChanged();
         Flush();
         // Four queries read the library and fail: the review count, the collections, Home and Folders.
-        await WaitUntil(() => _hub.Recent.Count(e => e.Level == ActivityLevel.Error) == 4);
+        await Ui.WaitUntil(() => _hub.Recent.Count(e => e.Level == ActivityLevel.Error) == 4, Within);
 
         var error = _hub.Recent.First(e => e.Level == ActivityLevel.Error);
         Assert.Contains("database is locked", error.Message);
@@ -550,7 +541,7 @@ public partial class MainWindowViewModelTests
 
         links[0].Command.Execute(null);
         var page = Assert.IsType<TitleViewModel>(vm.CurrentPage);
-        await WaitUntil(() => page.IsLoaded);
+        await Ui.WaitUntil(() => page.IsLoaded, Within);
         Assert.Equal("Dark", page.Header.Name);
 
         links[0].Command.Execute(null);
@@ -681,15 +672,15 @@ public partial class MainWindowViewModelTests
         var vm = Create(titles);
 
         vm.Search.Query = "klaus";
-        await WaitUntil(() => vm.Search.Rows.Any(r => r.Text == "Klaus"));
+        await Ui.WaitUntil(() => vm.Search.Rows.Any(r => r.Text == "Klaus"), Within);
         vm.Search.Rows.Single(r => r.Text == "Klaus").OpenCommand.Execute(null);
-        await WaitUntil(() => titles.Search.RefreshCalls.Count > 0);
+        await Ui.WaitUntil(() => titles.Search.RefreshCalls.Count > 0, Within);
 
         Assert.Equal(["confirm:101"], titles.Search.RefreshCalls);
 
         titles.Search.RefreshCalls.Clear();
         vm.OpenTitle(1); // what a poster card does
-        await WaitUntil(() => titles.Search.RefreshCalls.Count > 0);
+        await Ui.WaitUntil(() => titles.Search.RefreshCalls.Count > 0, Within);
 
         Assert.Equal(["due:101"], titles.Search.RefreshCalls);
     }
@@ -728,7 +719,7 @@ public partial class MainWindowViewModelTests
 
         _library.RaiseChanged();
         Flush();
-        await WaitUntil(() => home.IsLoaded);
+        await Ui.WaitUntil(() => home.IsLoaded, Within);
 
         Assert.Equal(!hasFolder, home.ShowNoFolders);
         Assert.Equal(hasFolder, home.ShowRows);
@@ -741,7 +732,7 @@ public partial class MainWindowViewModelTests
         var home = Assert.IsType<HomeViewModel>(vm.CurrentPage);
         _library.RaiseChanged();
         Flush();
-        await WaitUntil(() => home.IsLoaded);
+        await Ui.WaitUntil(() => home.IsLoaded, Within);
 
         Assert.True(home.ShowNoFolders);
         Assert.True(home.ShowKeyPrompt); // no key yet
@@ -757,11 +748,11 @@ public partial class MainWindowViewModelTests
         var home = Assert.IsType<HomeViewModel>(vm.CurrentPage);
         _library.RaiseChanged();
         Flush();
-        await WaitUntil(() => home.IsLoaded);
+        await Ui.WaitUntil(() => home.IsLoaded, Within);
         Assert.True(home.ShowKeyPrompt);
 
         _hub.SetKeyState(KeyState.Ok);
-        await WaitUntil(() => !home.ShowKeyPrompt);
+        await Ui.WaitUntil(() => !home.ShowKeyPrompt, Within);
 
         Assert.True(home.ShowNoFolders); // the folder prompt stays
     }
@@ -780,7 +771,7 @@ public partial class MainWindowViewModelTests
         var home = Assert.IsType<HomeViewModel>(vm.CurrentPage);
 
         home.AddFolderCommand.Execute(null);
-        await WaitUntil(() => asked == 1);
+        await Ui.WaitUntil(() => asked == 1, Within);
 
         Assert.Same(folders, vm.CurrentPage);
         Assert.Equal("Folders", Assert.IsAssignableFrom<PageViewModel>(vm.CurrentPage).Title);

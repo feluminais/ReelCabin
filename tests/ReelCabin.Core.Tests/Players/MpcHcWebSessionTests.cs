@@ -174,7 +174,7 @@ public class MpcHcWebSessionTests
 
         Assert.True(await session.AttachAsync(Ct));
         var requests = RequestCount;
-        await Waiting.Until(() => RequestCount >= requests + 3);
+        await Wait.UntilAsync(() => RequestCount >= requests + 3, Waiting.Timeout);
 
         Assert.Empty(_events.All);
     }
@@ -210,7 +210,8 @@ public class MpcHcWebSessionTests
 
         _page = Page(Next, 2, 3_000, 1_320_000);
         await _events.WaitFor<PlaybackEvent.FileChanged>();
-        await Waiting.Until(() => _events.All.Contains(new PlaybackEvent.Position(TimeSpan.FromSeconds(3))));
+        await Wait.UntilAsync(
+            () => _events.All.Contains(new PlaybackEvent.Position(TimeSpan.FromSeconds(3))), Waiting.Timeout);
 
         var events = _events.All;
         var changed = events.FindIndex(e => e is PlaybackEvent.FileChanged { Path: Next });
@@ -233,7 +234,8 @@ public class MpcHcWebSessionTests
         await _events.WaitFor<PlaybackEvent.Position>();
 
         _page = Page(@"c:\videos\.\TEST.mp4", 2, 20_000, 600_000);
-        await Waiting.Until(() => _events.All.Contains(new PlaybackEvent.Position(TimeSpan.FromSeconds(20))));
+        await Wait.UntilAsync(
+            () => _events.All.Contains(new PlaybackEvent.Position(TimeSpan.FromSeconds(20))), Waiting.Timeout);
 
         Assert.Single(_events.OfType<PlaybackEvent.FileChanged>());
     }
@@ -247,7 +249,7 @@ public class MpcHcWebSessionTests
         await _events.WaitFor<PlaybackEvent.Position>();
 
         _page = Page("", 0, 0, 0);
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.FileChanged>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.FileChanged>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(new PlaybackEvent.FileChanged(null), _events.All[^1]);
     }
@@ -263,10 +265,10 @@ public class MpcHcWebSessionTests
         _page = Page(File, 1, 14_000, 600_000);
         await _events.WaitFor<PlaybackEvent.Paused>();
         var requests = RequestCount;
-        await Waiting.Until(() => RequestCount >= requests + 3);
+        await Wait.UntilAsync(() => RequestCount >= requests + 3, Waiting.Timeout);
 
         _page = Page(File, 2, 14_000, 600_000);
-        await Waiting.Until(() => _events.OfType<PlaybackEvent.Playing>().Count == 2);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Playing>().Count == 2, Waiting.Timeout);
 
         Assert.Single(_events.OfType<PlaybackEvent.Loaded>());
         Assert.Single(_events.OfType<PlaybackEvent.Paused>());
@@ -283,7 +285,7 @@ public class MpcHcWebSessionTests
         _page = Page(File, 0, 0, 600_000);
         await _events.WaitFor<PlaybackEvent.Ended>();
         var requests = RequestCount;
-        await Waiting.Until(() => RequestCount >= requests + 3);
+        await Wait.UntilAsync(() => RequestCount >= requests + 3, Waiting.Timeout);
 
         Assert.Single(_events.OfType<PlaybackEvent.Ended>());
     }
@@ -295,7 +297,7 @@ public class MpcHcWebSessionTests
         await using var session = Create();
         await session.AttachAsync(Ct);
         var requests = RequestCount;
-        await Waiting.Until(() => RequestCount >= requests + 3);
+        await Wait.UntilAsync(() => RequestCount >= requests + 3, Waiting.Timeout);
 
         Assert.DoesNotContain(_events.All, e => e is PlaybackEvent.Ended or PlaybackEvent.Loaded);
     }
@@ -323,10 +325,10 @@ public class MpcHcWebSessionTests
 
         _down = true;
         var requests = RequestCount;
-        await Waiting.Until(() => RequestCount > requests);
+        await Wait.UntilAsync(() => RequestCount > requests, Waiting.Timeout);
         _down = false;
         var after = RequestCount;
-        await Waiting.Until(() => RequestCount >= after + 3);
+        await Wait.UntilAsync(() => RequestCount >= after + 3, Waiting.Timeout);
 
         Assert.Empty(_events.OfType<PlaybackEvent.Closed>());
     }

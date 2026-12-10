@@ -1191,7 +1191,7 @@ public sealed class ApiClientTests
             List<double> gaps = [];
             for (var seen = 1; seen <= 7; seen++)
             {
-                await WaitForAsync(() => Volatile.Read(ref connections) >= seen);
+                await Wait.UntilAsync(() => Volatile.Read(ref connections) >= seen, Within);
                 var from = clock.GetUtcNow();
                 await WaitWhileMovingAsync(clock, () => Volatile.Read(ref connections) > seen);
                 gaps.Add((clock.GetUtcNow() - from).TotalSeconds);
@@ -1219,7 +1219,7 @@ public sealed class ApiClientTests
         using (client)
         {
             await using var running = new Running(monitor);
-            await WaitForAsync(() => Volatile.Read(ref connections) >= 1);
+            await Wait.UntilAsync(() => Volatile.Read(ref connections) >= 1, Within);
             await WaitWhileMovingAsync(clock, () => Volatile.Read(ref connections) >= 3);
 
             await ReachAsync(monitor, ConnectionState.Connected);
@@ -1285,7 +1285,7 @@ public sealed class ApiClientTests
             await ReachAsync(monitor, ConnectionState.Unreachable);
             await WaitWhileMovingAsync(clock, () => monitor.State == ConnectionState.Connected);
 
-            await WaitForAsync(() => Volatile.Read(ref ended) == 1);
+            await Wait.UntilAsync(() => Volatile.Read(ref ended) == 1, Within);
             Assert.Equal(2, api.Count("events"));
         }
     }
@@ -1357,7 +1357,7 @@ public sealed class ApiClientTests
 
             await using var running = new Running(monitor);
 
-            await WaitForAsync(() => monitor.State == ConnectionState.Connected);
+            await Wait.UntilAsync(() => monitor.State == ConnectionState.Connected, Within);
         }
     }
 
@@ -1373,16 +1373,6 @@ public sealed class ApiClientTests
             monitor.Report(ConnectionEvent.Unreachable);
 
             Assert.Equal(ConnectionState.SignedOut, monitor.State);
-        }
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + Within;
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "It never happened.");
-            await Task.Delay(5, Ct);
         }
     }
 
