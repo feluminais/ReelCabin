@@ -172,7 +172,7 @@ public class PosterWiringTests
         });
 
         var all = Enumerable.Range(0, 20).Select(i => loader.LoadAsync($"/{i}.jpg", CancellationToken.None)).ToList();
-        await Task.Delay(100);
+        await Wait.UntilAsync(() => Volatile.Read(ref running) == 6); // the lookups start on pool threads
         Assert.Equal(6, Volatile.Read(ref running));
 
         gate.SetResult();

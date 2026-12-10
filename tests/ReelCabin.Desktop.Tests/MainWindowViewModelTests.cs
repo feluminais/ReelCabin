@@ -232,9 +232,10 @@ public partial class MainWindowViewModelTests
 
         vm.NavigateCommand.Execute(MainWindowViewModel.ReviewPage);
         await Ui.WaitUntil(() => titles.Search.DetailRequests.Count == 1, Within); // the first lookup is in flight
+        var review = (ReviewViewModel)vm.CurrentPage!;
         vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
         gate.Set();
-        await Task.Delay(200);
+        await Ui.WaitUntil(() => review.Enrichment.IsCompleted, Within); // no lookup can follow once the loop has ended
         Flush();
 
         Assert.Single(titles.Search.DetailRequests);
@@ -290,6 +291,7 @@ public partial class MainWindowViewModelTests
 
         firstGate.Set();
         Assert.True(firstDone.Wait(TimeSpan.FromSeconds(10)));
+        // For the stale count to come back. Nothing outside the view model shows a result it dropped.
         await Task.Delay(50);
         Flush();
 
@@ -316,6 +318,7 @@ public partial class MainWindowViewModelTests
         var logged = _hub.Recent.Count;
         _library.RaiseChanged();
         Flush();
+        // For the four queries to fail again. A failure that is not logged leaves nothing else to wait for.
         await Task.Delay(100);
         Flush();
         Assert.Equal(logged, _hub.Recent.Count);
