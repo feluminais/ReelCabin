@@ -28,9 +28,6 @@ public static class AppPaths
 
     public static string ImagesDir => Path.Combine(DataDir, "images");
 
-    /// <summary>IMDb's ratings as loaded from its files; a database apart from the library's.</summary>
-    public static string ImdbDataPath => Path.Combine(DataDir, "imdb.db");
-
     public static string SettingsPath => Path.Combine(DataDir, "settings.json");
 
     /// <summary>Where unhandled exceptions are written, for a bug report.</summary>

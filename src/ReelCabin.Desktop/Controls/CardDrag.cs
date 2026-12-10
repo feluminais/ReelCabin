@@ -93,8 +93,6 @@ public sealed class CardDrag
         view.DetachedFromVisualTree += (_, _) => End();
     }
 
-    public bool IsDragging => _carrying is not null;
-
     /// <summary>
     /// How far a point of the view is from the drop targets shown during a drag, such as the strip of collections; 0 on
     /// them, and null when there are none.

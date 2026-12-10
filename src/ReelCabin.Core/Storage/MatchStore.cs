@@ -74,13 +74,7 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         }
 
         var key = TitleNormalizer.Normalize(rule.ParsedTitle);
-        connection.Execute(
-            """
-            INSERT INTO match_rules(folder_id, show_folder, parsed_title, title_id)
-            VALUES (@FolderId, @ShowFolder, @key, @titleId)
-            ON CONFLICT(folder_id, show_folder, parsed_title) DO UPDATE SET title_id = excluded.title_id
-            """,
-            new { rule.FolderId, rule.ShowFolder, key, titleId }, transaction);
+        StoreRule(connection, transaction, rule.FolderId, rule.ShowFolder, key, titleId);
 
         var requeued = 0;
         var waiting = connection.Query<WaitingRow>(
@@ -469,14 +463,17 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     public void AddRule(int folderId, string showFolder, string parsedTitle, int titleId)
     {
         using var connection = db.Open();
+        StoreRule(connection, null, folderId, showFolder, TitleNormalizer.Normalize(parsedTitle), titleId);
+    }
+
+    private static void StoreRule(SqliteConnection connection, SqliteTransaction? transaction, int folderId, string showFolder, string key, int titleId) =>
         connection.Execute(
             """
             INSERT INTO match_rules(folder_id, show_folder, parsed_title, title_id)
             VALUES (@folderId, @showFolder, @key, @titleId)
             ON CONFLICT(folder_id, show_folder, parsed_title) DO UPDATE SET title_id = excluded.title_id
             """,
-            new { folderId, showFolder, key = TitleNormalizer.Normalize(parsedTitle), titleId });
-    }
+            new { folderId, showFolder, key, titleId }, transaction);
 
     public int? FindRule(int folderId, string showFolder, string parsedTitle)
     {
