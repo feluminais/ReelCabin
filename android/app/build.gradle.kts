@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.roborazzi)
 }
 
 kotlin {
@@ -129,6 +130,8 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
         unitTests {
             // core/Log.kt calls android.util.Log, which the JVM's stub jar would otherwise throw from.
             isReturnDefaultValues = true
+            // Robolectric renders the screens with the app's own strings, themes and fonts.
+            isIncludeAndroidResources = true
             all {
                 it.systemProperty("reelcabin.fixtures", fixtures.path)
                 it.inputs.dir(fixtures)
@@ -139,6 +142,10 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
                 it.inputs.file(versions)
                 it.systemProperty("reelcabin.partyRules", partyRules.path)
                 it.inputs.file(partyRules)
+                // Screenshots drawn by the hardware renderer, as on a phone: Roborazzi warns that the default loses detail.
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                // The generated screenshot tests draw natively. The hand-written ones do too, so all share one sandbox.
+                it.systemProperty("robolectric.graphicsMode", "NATIVE")
             }
         }
     }
@@ -155,6 +162,18 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
             // targetSdk is the newest platform installed on the build machine; 37 needs that platform first.
             "OldTargetApi",
         )
+    }
+}
+
+// Every @Preview becomes a screenshot test. recordRoborazziDebug writes the baselines into git, beside the tests, and
+// verifyRoborazziDebug compares against them.
+roborazzi {
+    outputDir.set(layout.projectDirectory.dir("src/test/screenshots"))
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    generateComposePreviewRobolectricTests {
+        enable = true
+        packages = listOf("io.github.feluminais.reelcabin")
+        robolectricConfig = mapOf("sdk" to "[36]", "qualifiers" to "RobolectricDeviceQualifiers.Pixel7")
     }
 }
 
@@ -212,7 +231,16 @@ dependencies {
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     debugImplementation(libs.compose.ui.tooling)
+    // The empty activity the Compose test rule starts. Debug only, so the release manifest never declares it.
+    debugImplementation(libs.compose.ui.test.manifest)
 
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.preview.scanner.support)
+    testImplementation(libs.composable.preview.scanner)
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
