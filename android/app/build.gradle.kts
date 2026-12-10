@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.roborazzi)
+    alias(libs.plugins.kover)
 }
 
 kotlin {
@@ -174,6 +175,34 @@ roborazzi {
         enable = true
         packages = listOf("io.github.feluminais.reelcabin")
         robolectricConfig = mapOf("sdk" to "[36]", "qualifiers" to "RobolectricDeviceQualifiers.Pixel7")
+    }
+}
+
+// Line coverage of the debug unit tests, screenshot tests included. qualityCheck writes the XML report to
+// build/reports/kover/reportDebug.xml and fails under the floor.
+kover {
+    reports {
+        filters {
+            excludes {
+                // Generated: Room's database and DAO, kotlinx.serialization's serializers, BuildConfig.
+                classes("*_Impl", "*_Impl$*", "*$\$serializer", "*.BuildConfig")
+                // Preview-only code: the screenshot tests run it, the app never does. The screens the previews draw
+                // still count.
+                annotatedBy("androidx.compose.ui.tooling.preview.Preview")
+                classes(
+                    "io.github.feluminais.reelcabin.ui.*PreviewsKt*",
+                    "io.github.feluminais.reelcabin.ui.PreviewSamplesKt*",
+                )
+            }
+        }
+        variant("debug") {
+            verify {
+                // 2 points under the first measurement, 71.4% on 2026-12-10. Raise it as coverage grows.
+                rule("Line coverage") {
+                    minBound(69)
+                }
+            }
+        }
     }
 }
 
