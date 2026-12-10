@@ -351,6 +351,12 @@ internal sealed class Titles
     /// <summary>The session bar the pages start and join rooms through. Null for a run without watch together.</summary>
     public PartyBarViewModel? Party { get; set; }
 
+    /// <summary>Every show whose missing seasons a page asked for, as (title id, TMDB id).</summary>
+    public List<(int TitleId, int TmdbId)> SeasonFills { get; } = [];
+
+    /// <summary>Runs inside every such request: true when seasons were stored. A test changes what the library says here.</summary>
+    public Func<int, bool> OnFillSeasons { get; set; } = _ => false;
+
     public TitleServices Services() => new(
         Library, Search, Hub, Posters, Launcher, () => Player, preview => ConfirmDelete(preview),
         name => { NotMediaAsked.Add(name); return Task.FromResult(ConfirmNotMedia); },
@@ -363,6 +369,11 @@ internal sealed class Titles
         Dialogs = Dialogs,
         Owner = Library,
         People = People,
+        FillSeasons = (titleId, tmdbId) =>
+        {
+            lock (SeasonFills) SeasonFills.Add((titleId, tmdbId));
+            return Task.FromResult(OnFillSeasons(titleId));
+        },
     };
 
     public TitleNavigation Navigation() => new(() => WentBack++, () => SettingsOpened++, Replaced.Add);

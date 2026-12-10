@@ -205,7 +205,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         ProblemText.Line(outcome.Problem ?? new MetadataProblem(reason, RetryAt: outcome.RetryAt), _s.Time);
 
     // What a library page does the first time it has loaded: the daily check of an ongoing show, or, when the page was
-    // opened from search, a fresh look at the title. A viewer's page does neither, and nothing is said when it is skipped.
+    // opened from search, a fresh look at the title. A show also gets the seasons it has no episodes of, so it need not
+    // wait for the background pass. A viewer's page does none of it, and nothing is said when it is skipped.
     private async Task CheckOnOpenAsync(int tmdbId, TitleKind kind)
     {
         try
@@ -213,7 +214,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             var outcome = ConfirmOnOpen
                 ? await _s.Search.ConfirmTitleAsync(tmdbId, kind, CancellationToken.None)
                 : await _s.Search.RefreshIfDueAsync(tmdbId, kind, CancellationToken.None);
-            if (outcome.State == RefreshState.Updated) await RefreshAfterMetadataChangeAsync();
+            var filled = kind == TitleKind.Show && _s.FillSeasons is { } fill && await fill(_titleId, tmdbId);
+            if (outcome.State == RefreshState.Updated || filled) await RefreshAfterMetadataChangeAsync();
         }
         catch (Exception e)
         {

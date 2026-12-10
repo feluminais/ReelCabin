@@ -240,7 +240,8 @@ public static class Composition
         services.AddSingleton(sp => new SeasonsBackfill(
             sp.GetRequiredService<MetadataCache>(),
             sp.GetRequiredService<TitleStore>(),
-            sp.GetRequiredService<ActivityHub>()));
+            sp.GetRequiredService<ActivityHub>(),
+            sp.GetRequiredService<TimeProvider>()));
 
         services.AddSingleton(sp =>
         {
@@ -535,6 +536,9 @@ public static class Composition
                 LeadRating = () => ratings.Lead,
                 ShowCastEpisodeCount = () => settings.Load().ShowCastEpisodeCount,
                 Owner = sp.GetService<IOwnerLibrary>(), // only this PC's own library takes edits
+                FillSeasons = sp.GetService<SeasonsBackfill>() is { } seasons // only this PC's own library has one
+                    ? (titleId, tmdbId) => Task.Run(() => seasons.FillAsync(titleId, tmdbId, CancellationToken.None))
+                    : null,
                 Watchlist = sp.GetService<IWatchlist>(), // only this PC's own library has one
                 PosterSource = sp.GetService<IPosterSource>(),
                 People = new PersonPhotos(

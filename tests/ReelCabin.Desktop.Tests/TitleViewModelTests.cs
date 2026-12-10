@@ -257,6 +257,40 @@ public class TitleViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task OpeningALibraryShow_StoresItsMissingSeasons_AndShowsThem()
+    {
+        AddShow();
+        _t.Search.Outcome = new RefreshOutcome(RefreshState.NotDue);
+        _t.OnFillSeasons = id =>
+        {
+            _library.Details[id] = FakeLibrary.Show(id, "Dark",
+                FakeLibrary.Season(id, 1, FakeLibrary.Episode(205, 1, 5, "Dark Matter", 25)),
+                FakeLibrary.Season(id, 2, FakeLibrary.Episode(301, 2, 1, "Beginnings and Endings", null)));
+            return true;
+        };
+        var page = _t.Page(2);
+
+        await page.RefreshAsync();
+        await Ui.WaitUntil(() => page.Seasons.Count == 2);
+
+        Assert.Equal([(2, 102)], _t.SeasonFills);
+    }
+
+    [AvaloniaFact]
+    public async Task OpeningAMovie_AsksForNoSeasons()
+    {
+        AddMovie(1, FetchedAt);
+        _t.Search.Outcome = new RefreshOutcome(RefreshState.NotDue);
+        var page = _t.Page(1);
+
+        await page.RefreshAsync();
+        await Ui.WaitUntil(() => _t.Search.RefreshCalls.Count > 0);
+        Ui.Flush();
+
+        Assert.Empty(_t.SeasonFills);
+    }
+
+    [AvaloniaFact]
     public async Task APageOpenedFromSearch_ConfirmsInsteadOfRunningTheDailyCheck()
     {
         AddMovie(1, FetchedAt);
@@ -287,13 +321,17 @@ public class TitleViewModelTests
     public async Task AViewersPage_RunsNoChecks()
     {
         AddMovie(1, FetchedAt);
+        AddShow();
         _t.Search.CanRefresh = false;
-        var page = _t.Page(1, confirmOnOpen: true);
+        var movie = _t.Page(1, confirmOnOpen: true);
+        var show = _t.Page(2);
 
-        await page.RefreshAsync();
+        await movie.RefreshAsync();
+        await show.RefreshAsync();
         Ui.Flush();
 
         Assert.Empty(_t.Search.RefreshCalls);
+        Assert.Empty(_t.SeasonFills);
     }
 
     [AvaloniaFact]
