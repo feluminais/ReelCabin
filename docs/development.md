@@ -26,6 +26,7 @@ the first.
 | `-Suite core`, `-Suite desktop,server` | Only those suites: `core`, `desktop`, `server`, `android` or `all` (the default). |
 | `-Filter MediaFileRulesTests` | Only that test class or method (`Class.Method` or a fully qualified name). |
 | `-Coverage` | Also collects .NET code coverage into `TestResults/`. |
+| `-Trx` | Also writes a TRX report with each .NET test's duration into `TestResults/`, one file a test project. |
 | `-Full` | Lifts the thread limits when the PC is free. |
 
 The .NET tests run with `--parallel none` because the headless Avalonia tests aren't reliable under default

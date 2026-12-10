@@ -16,6 +16,9 @@
   On Android it runs only the unit tests that match, without detekt and lint.
 .PARAMETER Coverage
   Collects .NET code coverage as Cobertura into TestResults/. The Android tests run without it.
+.PARAMETER Trx
+  Writes a TRX report with every .NET test's duration into TestResults/, one file a test project (xunit v3's
+  --report-xunit-trx).
 .PARAMETER Full
   Lifts the thread and worker caps for a run when the PC is free. The priority and the mutex stay.
 .PARAMETER NoBuild
@@ -35,6 +38,7 @@ param(
     [string[]]$Suite = @('all'),
     [string]$Filter,
     [switch]$Coverage,
+    [switch]$Trx,
     [switch]$Full,
     [switch]$NoBuild,
     [string]$Configuration = 'Debug'
@@ -101,9 +105,9 @@ try {
         # --parallel none: the headless Avalonia tests are not reliable under parallel runs yet.
         $platform = @('--parallel', 'none')
         if (-not $Full) { $platform += '--max-threads', '8' }
-        if ($Coverage) {
-            $platform += '--coverage', '--coverage-output-format', 'cobertura', '--results-directory', (Join-Path $root 'TestResults')
-        }
+        if ($Coverage) { $platform += '--coverage', '--coverage-output-format', 'cobertura' }
+        if ($Trx) { $platform += '--report-xunit-trx' }
+        if ($Coverage -or $Trx) { $platform += '--results-directory', (Join-Path $root 'TestResults') }
 
         if ($Filter) {
             # One project at a time: a project without a match exits with 8, which is fine while another one matches.
