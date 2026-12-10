@@ -37,6 +37,7 @@ public enum CheckResult { Reachable, NotConclusive, NoAddress }
 /// <param name="onPublicNetwork">
 /// Whether one of this PC's addresses is on a Public network, null when Windows won't say. Or null to ask Windows.
 /// </param>
+/// <param name="time">The clock, or null for the real one.</param>
 [SuppressMessage("Design", "CA1001", Justification = "A semaphore whose wait handle is never taken holds nothing to release.")]
 public sealed class SharingController(
     SettingsStore settings,
@@ -49,7 +50,8 @@ public sealed class SharingController(
     Func<bool>? isPublicNetwork = null,
     bool loopbackOnly = false,
     Func<IReadOnlyList<string>>? localAddresses = null,
-    Func<IPAddress, bool?>? onPublicNetwork = null)
+    Func<IPAddress, bool?>? onPublicNetwork = null,
+    TimeProvider? time = null)
 {
     private const string PublicNetworkWarning = "This PC's network is set to Public, so connections on it are refused. Change it to Private in Windows settings.";
     private const string PublicAllowedWarning = "This PC's network is set to Public. If the firewall lets them through, others on that network can try to sign in.";
@@ -60,10 +62,11 @@ public sealed class SharingController(
     private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan NetworkProfileLimit = TimeSpan.FromSeconds(2);
 
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly Func<bool> _isPublicNetwork = isPublicNetwork ?? NetworkProfile.IsPublic;
     private readonly Func<IReadOnlyList<string>> _localAddresses = localAddresses ?? (() => LocalNetwork.Reachable(LocalNetwork.Adapters()));
     private readonly Func<IPAddress, bool?> _onPublicNetwork =
-        onPublicNetwork ?? new PublicNetworks(NetworkProfile.PublicAddresses, TimeProvider.System).Holds;
+        onPublicNetwork ?? new PublicNetworks(NetworkProfile.PublicAddresses, time ?? TimeProvider.System).Holds;
     private readonly SemaphoreSlim _gate = new(1, 1);
     // What arriving connections have shown since the start, which outdates what the start found.
     private string? _noticed;
@@ -376,7 +379,7 @@ public sealed class SharingController(
     {
         try
         {
-            if (!await Task.Run(_isPublicNetwork).WaitAsync(NetworkProfileLimit).ConfigureAwait(false)) return null;
+            if (!await Task.Run(_isPublicNetwork).WaitAsync(NetworkProfileLimit, _time).ConfigureAwait(false)) return null;
         }
         catch (Exception e)
         {
