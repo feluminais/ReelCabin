@@ -117,4 +117,103 @@ public sealed class SeasonsBackfillTests : IDisposable
         Assert.Equal(2, await _backfill.RunAsync(Ct));
         Assert.Equal([1, 2], _titles.StoredSeasons(second));
     }
+
+    [Fact]
+    public async Task WhenTheRequestLimitStopsARun_ItRunsAgainOnceTheLimitFrees()
+    {
+        var held = new HeldClock { Now = _clock.GetUtcNow() };
+        using var backfill = new SeasonsBackfill(_cache, _titles, _hub, held);
+        var id = await LibraryShowAsync(Show(7, 1, 2), Season(1, 3));
+        _tmdb.OnSeason(7, Season(2, 3));
+        _tmdb.Unavailable = UnavailableReason.RateLimited;
+        _tmdb.RetryAt = held.Now.AddMinutes(20);
+
+        Assert.Equal(0, await backfill.RunAsync(Ct));
+        var (due, fire) = Assert.Single(held.Timers);
+        Assert.InRange(due, TimeSpan.FromMinutes(20), TimeSpan.FromMinutes(21));
+
+        _tmdb.Unavailable = null;
+        var stored = new TaskCompletionSource();
+        backfill.Stored += () => stored.TrySetResult();
+        fire();
+        await stored.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+
+        Assert.Equal([1, 2], _titles.StoredSeasons(id));
+    }
+
+    [Fact]
+    public async Task WhenTheAppIsOffline_TheRunWaitsForTheNextOne_WithoutATimer()
+    {
+        var held = new HeldClock { Now = _clock.GetUtcNow() };
+        using var backfill = new SeasonsBackfill(_cache, _titles, _hub, held);
+        await LibraryShowAsync(Show(8, 1, 2), Season(1, 3));
+        _tmdb.Unavailable = UnavailableReason.Offline;
+
+        Assert.Equal(0, await backfill.RunAsync(Ct));
+        Assert.Empty(held.Timers);
+    }
+
+    [Fact]
+    public async Task FillingOneShow_StoresItsMissingSeasons_AndLeavesTheOthers()
+    {
+        var opened = await LibraryShowAsync(Show(9, 1, 2, 3), Season(1, 3));
+        var other = await LibraryShowAsync(Show(10, 1, 2), Season(1, 3));
+        _tmdb.OnSeason(9, Season(2, 3)).OnSeason(9, Season(3, 4)).OnSeason(10, Season(2, 3));
+
+        Assert.True(await _backfill.FillAsync(opened, 9, Ct));
+
+        Assert.Equal([1, 2, 3], _titles.StoredSeasons(opened));
+        Assert.Equal([1], _titles.StoredSeasons(other));
+        Assert.Equal([(9, 2), (9, 3)], _tmdb.SeasonFetches);
+    }
+
+    [Fact]
+    public async Task FillingOneShow_WhenTheSourceCannotBeAsked_StoresNothing_AndThrowsNothing()
+    {
+        var id = await LibraryShowAsync(Show(11, 1, 2), Season(1, 3));
+        _tmdb.Unavailable = UnavailableReason.RateLimited;
+
+        Assert.False(await _backfill.FillAsync(id, 11, Ct));
+        Assert.Equal([1], _titles.StoredSeasons(id));
+    }
+
+    [Fact]
+    public async Task ASeasonTheSourceKeepsRejecting_IsLoggedOnce()
+    {
+        var id = await LibraryShowAsync(Show(12, 1, 2), Season(1, 3)); // season 2 answers 404
+
+        await _backfill.FillAsync(id, 12, Ct);
+        await _backfill.FillAsync(id, 12, Ct);
+
+        Assert.Single(_hub.Recent, e => e.Message == "Couldn't load season 2 of Show 12.");
+    }
+
+    /// <summary>A clock whose timers never fire by themselves. A test fires them.</summary>
+    private sealed class HeldClock : TimeProvider
+    {
+        public List<(TimeSpan Due, Action Fire)> Timers { get; } = [];
+
+        public DateTimeOffset Now { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => Now;
+
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Timers.Add((dueTime, () => callback(state)));
+            return new NoTimer();
+        }
+
+        private sealed class NoTimer : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
+            public void Dispose()
+            {
+            }
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
 }
