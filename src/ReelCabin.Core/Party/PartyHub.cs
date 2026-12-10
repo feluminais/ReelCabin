@@ -329,7 +329,8 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
         return state with { CanMoveOn = room.CanMoveOn };
     }
 
-    // viewer, when given, replaces the stored one of each seat that matches.
+    // viewer, when given, replaces the stored one of each seat that matches. A seat whose check fails leaves like one
+    // that lost its access, and the checks after it still run.
     private void RemoveWhere(Func<PartySeat, bool> which, Viewer? viewer = null)
     {
         var changed = false;
@@ -342,7 +343,7 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
                 {
                     if (viewer is not null)
                         room.Viewers[seat.Id] = viewer;
-                    if (!CanReach(room.Viewers[seat.Id], room.Party.File.FileId))
+                    if (!StillReaches(room.Viewers[seat.Id], room.Party.File.FileId))
                         changed |= Remove(room, seat.Id, nowMs);
                 }
             }
@@ -390,6 +391,18 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
     }
 
     private bool CanReach(Viewer viewer, int fileId) => access.File(viewer, fileId) is not null;
+
+    private bool StillReaches(Viewer viewer, int fileId)
+    {
+        try
+        {
+            return CanReach(viewer, fileId);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
 
     private static bool IsMember(Room room, int seatId) => room.Party.Seats.Any(s => s.Id == seatId);
 
