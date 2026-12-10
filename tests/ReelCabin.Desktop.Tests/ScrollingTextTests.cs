@@ -160,22 +160,6 @@ public class ScrollingTextTests
         window.Close();
     }
 
-    [AvaloniaFact]
-    public async Task AnimationFrames_MoveALongLine_AfterItsRest()
-    {
-        var (line, _, window) = Show(Long, scrolling: true);
-        var shown = DateTime.UtcNow;
-
-        await Ui.WaitUntil(() =>
-        {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            return line.Offset > 0;
-        });
-
-        Assert.True(DateTime.UtcNow - shown > TimeSpan.FromSeconds(1.5));
-        window.Close();
-    }
-
     [Fact]
     public void Sizes_ScrollText_WhileTheSwitchAndWindowsBothAllowIt()
     {
@@ -194,5 +178,27 @@ public class ScrollingTextTests
         Assert.Equal(medium.PosterHeight + 86, medium.PosterCellHeight); // two ratings fit a medium card
         Assert.Equal(smallScrolling.PosterHeight + 86, smallScrolling.PosterCellHeight);
         Assert.Equal(smallStill.PosterHeight + 106, smallStill.PosterCellHeight);
+    }
+
+    // The headless render timer hands out frame times from a real stopwatch, which a test cannot move, so the line's
+    // 2 s rest is waited out.
+    [Collection(RealTime.Name)]
+    public sealed class RealFrames
+    {
+        [AvaloniaFact]
+        public async Task AnimationFrames_MoveALongLine_AfterItsRest()
+        {
+            var (line, _, window) = Show(Long, scrolling: true);
+            var shown = DateTime.UtcNow;
+
+            await Ui.WaitUntil(() =>
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                return line.Offset > 0;
+            });
+
+            Assert.True(DateTime.UtcNow - shown > TimeSpan.FromSeconds(1.5));
+            window.Close();
+        }
     }
 }

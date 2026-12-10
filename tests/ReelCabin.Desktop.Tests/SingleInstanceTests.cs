@@ -97,7 +97,7 @@ public sealed class SingleInstanceTests
     {
         var first = SingleInstance.For(_dir);
         var claim = Task.Run(() => SingleInstance.Claim(_dir, [SingleInstance.RestartArgument], TimeSpan.FromSeconds(30)), Ct);
-        await Task.Delay(200, Ct);
+        await Task.Delay(200, Ct); // the claim polls on the real clock and shows nothing while it waits
         Assert.False(claim.IsCompleted);
 
         first.Dispose();
