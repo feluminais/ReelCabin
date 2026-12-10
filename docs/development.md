@@ -71,6 +71,8 @@ scripts/Test-E2E.ps1
 ```
 
 The script prints where the desktop seat's log and the phone's test report are. Without it the tests are skipped.
+On GitHub, the Phone-to-PC workflow runs the same script on every push and pull request that changes more than docs.
+There it takes no run lock and runs at normal priority without the thread limits.
 
 ## Projects
 
