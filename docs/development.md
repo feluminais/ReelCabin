@@ -126,6 +126,41 @@ Without `-Exe` the script runs `scripts/Publish.ps1` into a temporary folder and
 on a published folder and about 30 seconds with the publish. It isn't part of `scripts/Test.ps1` or the merge check,
 because it publishes and starts a real process. `Publish.ps1` runs it on every folder it publishes.
 
+## Smoke test of the Android app
+
+The Android unit tests run the debug classes on a desktop JVM. `scripts/Test-SmokeAndroid.ps1` runs the shrunk APK
+on a real Android system instead, so a missing R8 keep rule, a broken manifest entry or a crash at startup shows up
+before a release:
+
+```powershell
+scripts/Test-SmokeAndroid.ps1
+scripts/Test-SmokeAndroid.ps1 -Apk android\app\build\outputs\apk\release\app-arm64-v8a-release.apk
+```
+
+Without `-Apk` it builds the `r8check` APK, which needs no release key. It starts the same test sharing server as the
+phone-to-PC tests, serving a 25-second test film, and a new Android emulator made for this run in a temporary folder.
+Your own emulators are never opened, and the new one keeps its files in that folder. In the app it types the
+server's invite and the account's password, then checks that Home says it is connected and shows the film, that the
+film's page opens, that the film plays for 5 seconds, and that a download ends as Downloaded. The app must not crash
+on the way. A failure keeps the run folder with the last screen, a screenshot, the logcat and the server's log, and
+prints where it is.
+
+It needs:
+
+- the Android SDK with the emulator, platform-tools and build-tools, and the system image
+  `system-images/android-35/google_apis/x86_64` (`android sdk install system-images/android-35/google_apis/x86_64`),
+- the `android` command-line tool on `PATH`, which reads the screen,
+- Windows Hypervisor Platform, so the emulator runs accelerated.
+
+A missing piece stops the script before it builds anything, with the package to install. A run takes about 2 minutes
+plus the build. The emulator runs without a window on 4 cores and 3 GB, at below-normal priority, and the script
+holds the same run lock as the tests for the whole run. The app is built for phones (arm64), so the emulator
+translates its code. A pass shows the app works on Android 15. It doesn't show the speed or the video decoders of a
+real phone.
+
+It isn't part of `scripts/Test.ps1` or CI. `scripts/release-android.ps1` runs it on the release APK
+it has just built, before anything is committed or tagged.
+
 ## Projects
 
 The solution has three projects under `src/`, each with a test project in `tests/`:
@@ -172,7 +207,8 @@ fake and on the real Room database in memory, so the fake can't drift from the S
 `qualityCheck` also measures line coverage with Kover and fails under 69%. Generated code and previews are left out.
 The report is `android/app/build/reports/kover/reportDebug.xml`.
 
-`scripts/release-android.ps1` builds the signed release APKs, commits the new version and tags it
+`scripts/release-android.ps1` builds the signed release APKs, runs the
+[smoke test](#smoke-test-of-the-android-app) on the arm64 one, commits the new version and tags it
 `android-v<version>`, locally. It reads `RELEASE_KEYSTORE_PATH`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
 `RELEASE_KEY_PASSWORD` from `android/local.properties` or the environment, and stops without them. The passwords can
 stay out of both: `scripts/release-android.ps1 -SavePassword` saves the keystore password in Windows Credential

@@ -8,7 +8,10 @@
 
     1. Runs qualityCheck (detekt, Android lint, the unit tests).
     2. Raises versionCode by one and the patch of versionName by one in android/app/version.properties.
-    3. Runs :app:assembleRelease. When the build fails, the old numbers go back and nothing is committed.
+    3. Runs :app:assembleRelease, then scripts/Test-SmokeAndroid.ps1 on the arm64-v8a APK it built: on a throwaway
+       emulator the app connects to a test sharing server, plays a film and downloads it (about 3 minutes, needs the
+       emulator and the system image that script names). When the build or the smoke test fails, the old numbers go
+       back and nothing is committed.
     4. Copies the arm64-v8a APK to reelcabin-<version>.apk and the armeabi-v7a one to
        reelcabin-<version>-armeabi-v7a.apk at the repository root, which git ignores.
     5. Commits the new numbers as "chore(release): android <version> (versionCode <n>)".
@@ -213,10 +216,14 @@ try {
     # An APK left from an earlier build must not be copied under the new name.
     if (Test-Path -LiteralPath $apks) { Remove-Item -LiteralPath $apks -Recurse -Force }
     Invoke-Gradle ':app:assembleRelease'
+    # The arm64 APK that ships, on a throwaway emulator against a test sharing server. A failure here takes the
+    # same way out as a failed build: the old numbers go back and nothing is copied, committed or tagged.
+    & (Join-Path $PSScriptRoot 'Test-SmokeAndroid.ps1') -Apk (Join-Path $apks 'app-arm64-v8a-release.apk')
     $built = $true
 }
 finally {
-    # Also when the build is stopped with Ctrl+C: no APK carries the new numbers, so they are free to use again.
+    # Also when the build is stopped with Ctrl+C: no APK with the new numbers left the build folder, which the next run
+    # empties, so they are free to use again.
     if (-not $built) {
         [System.IO.File]::WriteAllText($versionFile, $old, $utf8)
         Write-Host "Put back the old version in android/app/version.properties."
