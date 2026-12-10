@@ -228,18 +228,6 @@ public sealed class RemotePlaybackTests
     }
 
     [Fact]
-    public async Task Play_ServerDown_SaysCantReach()
-    {
-        await using var world = await World.StartAsync();
-        await world.Live.Fixture.Server.StopAsync();
-
-        await world.PlayAsync();
-
-        Assert.Empty(world.Players);
-        Assert.Contains(world.Hub.Recent, entry => entry.Message == "Can't reach the server");
-    }
-
-    [Fact]
     public async Task Play_ProxyCantBind_SaysSo()
     {
         var taken = new TcpListener(IPAddress.Loopback, 0);
@@ -911,5 +899,22 @@ public sealed class RemotePlaybackTests
         world.Player.Raise(new PlaybackEvent.Ended());
 
         Assert.True(world.Outbox.Waiting(world.File)?.Watched);
+    }
+
+    // On the handler's own connect, so starting a film on a server that stopped meets the real refusal.
+    [Collection(RealTime.Name)]
+    public sealed class RealConnect
+    {
+        [Fact]
+        public async Task Play_ServerDown_SaysCantReach()
+        {
+            await using var world = await World.StartAsync();
+            await world.Live.Fixture.Server.StopAsync();
+
+            await world.PlayAsync();
+
+            Assert.Empty(world.Players);
+            Assert.Contains(world.Hub.Recent, entry => entry.Message == "Can't reach the server");
+        }
     }
 }
