@@ -114,6 +114,12 @@ Each `@Preview` is also a screenshot test, and `qualityCheck` compares it with i
 the baselines again. Look over the changed PNGs before committing them. A failed comparison leaves the new image and a
 `_compare.png` beside it in `android/app/build/outputs/roborazzi/`.
 
+Most tests stand in for the downloads database with `FakeDownloadDb`. `DownloadDbContract` runs the same tests on the
+fake and on the real Room database in memory, so the fake can't drift from the SQL.
+
+`qualityCheck` also measures line coverage with Kover and fails under 69%. Generated code and previews are left out.
+The report is `android/app/build/reports/kover/reportDebug.xml`.
+
 `scripts/release-android.ps1` builds the signed release APKs, commits the new version and tags it
 `android-v<version>`, locally. It reads `RELEASE_KEYSTORE_PATH`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
 `RELEASE_KEY_PASSWORD` from `android/local.properties` or the environment, and stops without them. The passwords can
