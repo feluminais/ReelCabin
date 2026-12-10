@@ -12,6 +12,7 @@
     <Compile Include="..\Shared\Wait.cs" Link="Shared\Wait.cs" />
     <Compile Include="..\Shared\FastRefusal.cs" Link="Shared\FastRefusal.cs" />
     <Compile Include="..\Shared\ClosedPort.cs" Link="Shared\ClosedPort.cs" />
+    <Compile Include="..\Shared\SteppedClock.cs" Link="Shared\SteppedClock.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />
