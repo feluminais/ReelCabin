@@ -30,10 +30,29 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # setup-dotnet's own cache needs packages.lock.json files, which this repository does not have. Package versions
+      # are pinned in the project files and Directory.Build.props.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
       - name: Build
         run: dotnet build ReelCabin.sln
 
       # Core and Server run their test collections in parallel. The Desktop test project turns that off for
       # itself (TestAppBuilder.cs), so no --parallel switch here: one would override it.
       - name: Test
-        run: dotnet test --solution ReelCabin.sln --no-build
+        run: >-
+          dotnet test --solution ReelCabin.sln --no-build --
+          --report-xunit-trx --results-directory "${{ github.workspace }}/TestResults"
+
+      - name: Upload the test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: TestResults/*.trx
+          if-no-files-found: ignore
+          retention-days: 7
