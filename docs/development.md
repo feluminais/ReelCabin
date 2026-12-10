@@ -104,6 +104,28 @@ The script prints where the desktop seat's log and the phone's test report are. 
 On GitHub, the Phone-to-PC workflow runs the same script on every push and pull request that changes more than docs.
 There it takes no run lock and runs at normal priority without the thread limits.
 
+## Smoke test of the published app
+
+Every test above runs the code from a test host. `scripts/Test-Smoke.ps1` starts the app as it ships, from a published
+folder, so a missing native library, a file the publish left out or a crash on a real window shows up before a
+release:
+
+```powershell
+scripts/Test-Smoke.ps1 -Exe artifacts\ReelCabin-<version>-win-x64
+scripts/Test-Smoke.ps1
+```
+
+The app runs on a Windows desktop of its own, so no window shows or takes the focus, with a new data folder in
+`%TEMP%` that skips first run. Your own library and settings are never read. The test passes when, after 10 seconds,
+the app still runs and shows its main window, a screenshot of that window is not blank, it has logged no unhandled
+exception, and closing the window ends it within 20 seconds with exit code 0. A failure keeps the run folder with
+the screenshot, the app's output and its data folder, and prints where it is.
+
+Without `-Exe` the script runs `scripts/Publish.ps1` into a temporary folder and deletes it after a pass. Like
+`Publish.ps1`, it then refuses a working tree with uncommitted changes, so commit first. A run takes about 10 seconds
+on a published folder and about 30 seconds with the publish. It isn't part of `scripts/Test.ps1` or the merge check,
+because it publishes and starts a real process. `Publish.ps1` runs it on every folder it publishes.
+
 ## Projects
 
 The solution has three projects under `src/`, each with a test project in `tests/`:
@@ -122,7 +144,11 @@ The app reaches the library through an interface, so a shared library on another
 It needs Inno Setup 6 and, the first time, Docker Desktop running: `scripts/Build-Ffprobe.ps1` builds a small ffprobe
 (about 6 MB, LGPL) from the FFmpeg release pinned at its top, with only the parts ReelCabin reads, and the release
 ships it in `ffprobe/`. The app uses that one unless `FfprobePath` in `settings.json` names another. A build from
-source looks for `ffprobe` on `PATH`.
+source looks for `ffprobe` on `PATH`. The ffprobe build is kept in `artifacts/ffprobe` and reused.
+
+Before it writes the zip, `scripts/Publish.ps1` runs the [smoke test](#smoke-test-of-the-published-app) on the
+published folder, and a publish whose app doesn't start fails. Like the tests, the publish runs at below-normal
+priority and waits for any other build or test run to finish first.
 
 ## Android app
 
