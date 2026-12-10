@@ -54,22 +54,6 @@ public sealed class PairingEndpointTests
     }
 
     [Fact]
-    public async Task Discovery_NamesTheLibrary_OnlyWhileACodeIsActive()
-    {
-        await using var fixture = new ServerFixture();
-        await StartAsync(fixture);
-        var finder = new ServerFinder(
-            () => [new IPEndPoint(IPAddress.Loopback, fixture.Server.DiscoveryPort!.Value)], TimeSpan.FromMilliseconds(700));
-        Assert.Null(Assert.Single(await finder.FindAsync(null, Ct)).Name);
-
-        var ticket = fixture.Pairing.Start(fixture.NewPerson("Sam").Id);
-        Assert.Equal("Den", Assert.Single(await finder.FindAsync(null, Ct)).Name);
-
-        fixture.Pairing.Stop(ticket);
-        Assert.Null(Assert.Single(await finder.FindAsync(null, Ct)).Name);
-    }
-
-    [Fact]
     public async Task StoppingTheServer_EndsTheCode()
     {
         await using var fixture = new ServerFixture();
@@ -80,11 +64,6 @@ public sealed class PairingEndpointTests
 
         Assert.Equal(PairingState.Stopped, fixture.Pairing.StateOf(ticket));
     }
-
-    [Fact]
-    public async Task NoServerThere_IsUnreachable() =>
-        await Assert.ThrowsAsync<ServerUnreachableException>(
-            () => PairingClient.PairAsync($"127.0.0.1:{ServerFixture.FreePort()}", "000000", Ct));
 
     [Theory]
     [InlineData("")]
@@ -328,6 +307,37 @@ public sealed class PairingEndpointTests
         else fixture.Service.Disable(person.Id, true);
 
         await AssertCode(ApiErrorCode.NotFound, await device.ConfirmAsync());
+    }
+
+    // A search listens for a whole real window: no event says a reply was read, and "nobody answers" takes all of it.
+    [Collection(RealTime.Name)]
+    public sealed class RealDiscoveryWindow
+    {
+        [Fact]
+        public async Task Discovery_NamesTheLibrary_OnlyWhileACodeIsActive()
+        {
+            await using var fixture = new ServerFixture();
+            await StartAsync(fixture);
+            var finder = new ServerFinder(
+                () => [new IPEndPoint(IPAddress.Loopback, fixture.Server.DiscoveryPort!.Value)], TimeSpan.FromMilliseconds(700));
+            Assert.Null(Assert.Single(await finder.FindAsync(null, Ct)).Name);
+
+            var ticket = fixture.Pairing.Start(fixture.NewPerson("Sam").Id);
+            Assert.Equal("Den", Assert.Single(await finder.FindAsync(null, Ct)).Name);
+
+            fixture.Pairing.Stop(ticket);
+            Assert.Null(Assert.Single(await finder.FindAsync(null, Ct)).Name);
+        }
+    }
+
+    // PairingClient makes its own handler, so its connect to a port nothing listens on is the real one, 2 s and all.
+    [Collection(RealTime.Name)]
+    public sealed class RealConnect
+    {
+        [Fact]
+        public async Task NoServerThere_IsUnreachable() =>
+            await Assert.ThrowsAsync<ServerUnreachableException>(
+                () => PairingClient.PairAsync($"127.0.0.1:{ServerFixture.FreePort()}", "000000", Ct));
     }
 
     private static async Task AssertCode(ApiErrorCode expected, HttpResponseMessage response) =>
