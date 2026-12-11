@@ -224,6 +224,10 @@ public sealed class Dialogs
         }
     }
 
+    /// <summary>Shows "Folder look". True when the user pressed Save.</summary>
+    public async Task<bool> EditCollectionLookAsync(CollectionLookViewModel look) =>
+        ShownOwner() is { } owner && await new CollectionLookDialog(look).ShowDialog<bool>(owner);
+
     /// <summary>The "Fix match" search for a title. What it was answered with, or null.</summary>
     public async Task<MatchAnswer?> ChooseMatchAsync(Func<Action<MatchAnswer?>, FixMatchPickerViewModel> search, string name)
     {

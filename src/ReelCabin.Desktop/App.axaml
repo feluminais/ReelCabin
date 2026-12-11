@@ -1163,6 +1163,10 @@
         <Style Selector="Button.card:focus-visible controls|FolderShape.frame">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
+        <!-- On a folder in a colour of its own the accent may not show, so the ring is in the text's colour. -->
+        <Style Selector="Button.card:focus-visible controls|FolderShape.frame.tinted">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
         <Style Selector="Button.card Border.playOverlay">
             <Setter Property="Opacity" Value="0" />
             <Setter Property="Transitions">
