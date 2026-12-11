@@ -221,10 +221,11 @@ public class WatchlistViewModelTests
             Assert.Equal(["Owned"], page.Items.Select(c => c.Name));
             Assert.Equal(["High TMDB low IMDb", "Broadly rated"], page.MoreItems.Select(c => c.Name));
 
-            // Switch to IMDb: only Owned (500 IMDb votes) meets 100 IMDb votes. High TMDB low IMDb (5 IMDb votes) is excluded.
+            // Switch to IMDb: Owned has 500 IMDb votes, and High TMDB low IMDb with 5 is excluded. Broadly rated has no
+            // IMDb count, so its 500 TMDB votes decide.
             picker.SetCurrentValue(ComboBox.SelectedIndexProperty, 0);
             Assert.Equal(["Owned"], page.Items.Select(c => c.Name));
-            Assert.Empty(page.MoreItems);
+            Assert.Equal(["Broadly rated"], page.MoreItems.Select(c => c.Name));
 
             slider.SetCurrentValue(Slider.ValueProperty, 0d);
             Assert.Equal(4, page.MoreItems.Count);

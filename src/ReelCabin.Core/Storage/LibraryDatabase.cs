@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 22;
+    private const int CurrentVersion = 23;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -215,6 +215,7 @@ public sealed class LibraryDatabase
             if (version < 20) MigrateToV20(connection);
             if (version < 21) MigrateToV21(connection);
             if (version < 22) MigrateToV22(connection);
+            if (version < 23) MigrateToV23(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -393,6 +394,13 @@ public sealed class LibraryDatabase
         """
         ALTER TABLE files ADD COLUMN tags TEXT;
         ALTER TABLE titles ADD COLUMN file_poster TEXT;
+        """);
+
+    // To v23: tags with a name outside ASCII, which FileTagsJson writes as \u escapes, were read in the PC's code page
+    // instead of UTF-8. Forgotten, they are read from the file again. The tables stay as they are.
+    private static void MigrateToV23(SqliteConnection connection) => Execute(connection,
+        """
+        UPDATE files SET tags = NULL WHERE instr(tags, '\u') > 0;
         """);
 
     private static long ReadVersion(SqliteConnection connection)

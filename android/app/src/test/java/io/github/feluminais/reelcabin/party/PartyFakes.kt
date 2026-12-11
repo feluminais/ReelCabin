@@ -174,6 +174,8 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
 
     override fun open(url: String, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) = Unit
 
+    override fun reopen(startS: Double, paused: Boolean) = Unit
+
     override fun play() {
         commands += "play"
         put(positionAt(now()), playing = true)

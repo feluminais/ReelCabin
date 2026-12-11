@@ -42,6 +42,12 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
     @Volatile
     private var loaded = false
 
+    // The file open now, and the tracks to pick again once it has loaded: null lets mpv pick.
+    private var url: String? = null
+
+    @Volatile
+    private var picked: PickedTracks? = null
+
     // Whether mpv holds a surface, and the video track playing when it last gave one back. Main thread only, as are
     // attach, detach and close.
     private var attached = false
@@ -85,6 +91,7 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
                 MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> {
                     loaded = true
                     addSubtitles()
+                    pickTracks()
                 }
                 // A file that ends before it loaded never played.
                 MPVLib.MpvEvent.MPV_EVENT_END_FILE -> if (!loaded) _state.update { it.copy(failed = true) }
@@ -101,9 +108,25 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
             _state.update { it.copy(failed = true) }
             return
         }
+        this.url = url
         subtitles = subtitleUrls
-        lib.setOptionString("start", seconds(startS))
+        picked = null
         tracks.mpvOptions().forEach { (name, value) -> lib.setOptionString(name, value) }
+        load(lib, url, startS, paused)
+    }
+
+    override fun reopen(startS: Double, paused: Boolean) {
+        val lib = mpv ?: return
+        val file = url ?: return
+        // A second loss can come before the file has loaded again: the tracks are then still those of the first.
+        pickedTracks(_state.value.tracks)?.let { picked = it }
+        // mpv says neither of these again for the new load.
+        _state.update { it.copy(ended = false, failed = false) }
+        load(lib, file, startS, paused)
+    }
+
+    private fun load(lib: MPVLib, url: String, startS: Double, paused: Boolean) {
+        lib.setOptionString("start", seconds(startS))
         lib.setPropertyBoolean(PAUSE, paused)
         lib.command(arrayOf("loadfile", url))
     }
@@ -218,6 +241,16 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
         synchronized(gate) {
             val lib = mpv ?: return
             subtitles.forEach { lib.command(arrayOf("sub-add", it, "auto")) }
+        }
+    }
+
+    // On mpv's thread, after the subtitle files are back, under their old numbers.
+    private fun pickTracks() {
+        synchronized(gate) {
+            val lib = mpv ?: return
+            val tracks = picked ?: return
+            tracks.audio?.let { lib.setPropertyInt("aid", it) }
+            if (tracks.subtitle == null) lib.setPropertyString("sid", "no") else lib.setPropertyInt("sid", tracks.subtitle)
         }
     }
 
@@ -360,6 +393,16 @@ internal fun tracksOf(trackList: String?): List<Track> {
         }
         Track(track.id, kind, track.lang, track.title, track.codec, track.selected)
     }
+}
+
+/** The tracks playing. A null [subtitle] is subtitles turned off. */
+internal data class PickedTracks(val audio: Int?, val subtitle: Int?)
+
+/** Which of [tracks] are picked, or null when no file is loaded. */
+internal fun pickedTracks(tracks: List<Track>): PickedTracks? {
+    if (tracks.isEmpty()) return null
+    fun picked(kind: TrackKind) = tracks.firstOrNull { it.kind == kind && it.selected }?.id
+    return PickedTracks(picked(TrackKind.Audio), picked(TrackKind.Subtitle))
 }
 
 /**

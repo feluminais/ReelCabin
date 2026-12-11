@@ -1,3 +1,4 @@
+using System.Text;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Probing;
@@ -206,6 +207,25 @@ public class FfprobeFileProbeTests
         if (await probe.ProbeAsync(path, ct) is null) Assert.Skip("No ffprobe on this PC.");
 
         Assert.Null(await probe.ReadCoverAsync(path, 7, ct));
+    }
+
+    // The test runner has a UTF-8 console, where any process is read as UTF-8, so the setting is checked as well.
+    [Fact]
+    public void Ffprobe_IsReadAsUtf8() =>
+        Assert.Equal(Encoding.UTF8, FfprobeCommand.StartInfo(null, []).StandardOutputEncoding);
+
+    [Fact]
+    public async Task RealFfprobe_ReadsCyrillicNames()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Media", "cyrillic.mkv");
+        var ct = TestContext.Current.CancellationToken;
+
+        var read = await new FfprobeFileProbe(() => Ffprobe(), new ActivityHub()).ProbeAsync(path, ct);
+        if (read is null) Assert.Skip("No ffprobe on this PC.");
+        var info = await new FfprobeMediaInfoProbe(() => Ffprobe()).ProbeAsync(path, ct);
+
+        Assert.Equal("Клаус", read.Tags.Title);
+        Assert.Equal("Дубляж Netflix", Assert.Single(info!.AudioTracks).Title);
     }
 
     // The build the app ships when this checkout has made one, else the one on PATH.

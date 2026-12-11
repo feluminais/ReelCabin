@@ -342,7 +342,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         {
             var matches = cards.Where(card => card.Subject is { } s && filter.Matches(s));
             if (VoiceOnly || OnScreenOnly) matches = matches.Where(MatchesRole);
-            if (MinimumVotes > 0) matches = matches.Where(c => Rating(c) is > 0 && VotesFor(c, ActiveVoteSource) >= MinimumVotes);
+            if (MinimumVotes > 0) matches = matches.Where(c => Rating(c) is > 0 && KnownVotes(c, ActiveVoteSource) >= MinimumVotes);
             return SortIndex switch
             {
                 1 => matches.OrderBy(c => Year(c) ?? int.MaxValue).ToList(),
@@ -365,6 +365,12 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         SearchCandidate online => source == RatingSource.Imdb ? online.ImdbVotes : online.VoteCount,
         _ => 0,
     };
+
+    // TMDB's lists carry no IMDb counts, so most online titles have none. Such a title is judged by the count it has:
+    // a missing one taken for zero would hide them all.
+    private static int KnownVotes(PosterCardViewModel card, RatingSource source) => VotesFor(card, source) is > 0 and var votes
+        ? votes
+        : VotesFor(card, source == RatingSource.Imdb ? RatingSource.Tmdb : RatingSource.Imdb);
 
     // Thread pool. A person's page lists the library's titles apart from the others: those the filters find (their
     // names among the first-billed) and those their TMDB credits name.

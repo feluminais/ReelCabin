@@ -194,17 +194,8 @@ public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInf
 
     private async Task<string?> RunFfprobeAsync(string path, CancellationToken ct)
     {
-        var configured = ffprobePath();
-        var info = new ProcessStartInfo(string.IsNullOrWhiteSpace(configured) ? "ffprobe" : configured)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var arg in new[] { "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path })
-            info.ArgumentList.Add(arg);
-
+        var info = FfprobeCommand.StartInfo(
+            ffprobePath(), ["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path]);
         Process process;
         try
         {

@@ -41,7 +41,7 @@ public sealed class SchemaV22Tests : IDisposable
         MakeV21File();
 
         using var connection = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(22, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(23, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Null(connection.ExecuteScalar<string?>("SELECT file_poster FROM titles WHERE name = 'Heat'"));
         Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM files WHERE tags IS NOT NULL"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v21.bak")));

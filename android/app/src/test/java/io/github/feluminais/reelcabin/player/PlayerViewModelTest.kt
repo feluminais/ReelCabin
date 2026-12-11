@@ -40,6 +40,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.yield
 import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import org.junit.After
 import org.junit.Before
@@ -321,6 +322,99 @@ class PlayerViewModelTest {
         assertEquals(null, vm.state.value.nextFileId)
     }
 
+    // The floating window closed, the phone asleep for an hour: the idle stream is gone by the time the app is opened.
+    @Test
+    fun ConnectionLostOutOfSight_OpensAgainPausedWhereItStopped_OnReturn() = runTest(main) {
+        val world = world(saved = null)
+        val vm = world.viewModel()
+        val opened = player.opened.filterNotNull().first()
+        player.emit(PlayerState(playing = true, positionS = 3000.0, durationS = DURATION))
+        vm.onLeft()
+        player.emit(PlayerState(playing = false, positionS = 3004.0, durationS = DURATION))
+        val asked = world.test.routes.count("files/$FILE_ID")
+
+        streams.fail(opened.url, ApiErrorCode.Unreachable)
+        // The server isn't asked while nobody is looking.
+        yield()
+        assertEquals(asked, world.test.routes.count("files/$FILE_ID"))
+        assertNull(vm.state.value.problem)
+        assertFalse(player.closed)
+
+        vm.onShown()
+
+        assertEquals(Reopened(3004.0, paused = true), player.reopened.filterNotNull().first())
+        assertFalse(vm.state.first { !it.loading }.ended)
+        assertNull(vm.state.value.problem)
+        assertEquals(emptyList(), streams.released)
+    }
+
+    @Test
+    fun ConnectionLostWhilePlaying_PlaysOnOnceTheServerAnswers() = runTest(main) {
+        val world = world(saved = null)
+        val vm = world.viewModel()
+        val opened = player.opened.filterNotNull().first()
+        player.emit(PlayerState(playing = true, positionS = 3000.0, durationS = DURATION))
+        // Twice out of reach, then back.
+        world.test.routes.replace("files/$FILE_ID", ::dropped, ::dropped, { json(file(saved = null)) })
+
+        streams.fail(opened.url, ApiErrorCode.Unreachable)
+        // What the player makes of a broken stream: the end of the file, well before it.
+        player.emit(PlayerState(playing = false, positionS = 3010.0, durationS = DURATION, ended = true))
+
+        assertEquals(false, player.reopened.filterNotNull().first().paused)
+        val state = vm.state.first { !it.loading }
+        assertFalse(state.ended)
+        assertNull(state.problem)
+        assertNotEquals(true, world.outbox.waiting(FILE_ID)?.watched)
+    }
+
+    @Test
+    fun ConnectionLost_AndTheServerStaysAway_ClosesWithTheReason() = runTest(main) {
+        val world = world(saved = null)
+        val vm = world.viewModel()
+        val opened = player.opened.filterNotNull().first()
+        player.emit(PlayerState(playing = true, positionS = 3000.0, durationS = DURATION))
+        world.test.server.shutdown()
+
+        streams.fail(opened.url, ApiErrorCode.Unreachable)
+
+        assertEquals(PlayerProblem.Unreachable, vm.state.first { it.problem != null }.problem)
+        assertTrue(player.closed)
+        assertNull(player.reopened.value)
+        assertEquals(3000.0, world.outbox.waiting(FILE_ID)?.positionS)
+    }
+
+    // The server answers, yet the stream breaks every time: it can't go round for good.
+    @Test
+    fun AStreamThatKeepsBreaking_ClosesWithTheReason() = runTest(main) {
+        val vm = world(saved = null).viewModel()
+        val opened = player.opened.filterNotNull().first()
+        player.emit(PlayerState(playing = true, positionS = 3000.0, durationS = DURATION))
+
+        repeat(RECONNECTS) {
+            player.reopened.value = null
+            // Two requests were open: that is one loss.
+            streams.fail(opened.url, ApiErrorCode.Unreachable)
+            streams.fail(opened.url, ApiErrorCode.Unreachable)
+            player.reopened.filterNotNull().first()
+        }
+        streams.fail(opened.url, ApiErrorCode.Unreachable)
+
+        assertEquals(PlayerProblem.Unreachable, vm.state.first { it.problem != null }.problem)
+    }
+
+    // Android ended the app in the background: the player's page is back before the phone's network is.
+    @Test
+    fun ServerOutOfReachForAMoment_StillOpens() = runTest(main) {
+        val world = world(saved = null)
+        world.test.routes.replace("files/$FILE_ID", ::dropped, { json(file(progress(600.0, watched = false))) })
+
+        val vm = world.viewModel()
+
+        assertEquals(600.0, player.opened.filterNotNull().first().startS)
+        assertNull(vm.state.value.problem)
+    }
+
     @Test
     fun Offline_ListsAndPlaysTheLocalFile() = runTest(main) {
         val world = world(saved = null, extras = SUBTITLE)
@@ -472,6 +566,9 @@ class PlayerViewModelTest {
                 .also { viewModels.add(it) }
     }
 
+    /** The server, or the way to it, is gone while this is asked. */
+    private fun dropped() = MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+
     private fun file(saved: Progress?) = FileReply(
         fileId = FILE_ID,
         fileName = "The Wire S01E02.mkv",
@@ -502,6 +599,7 @@ class PlayerViewModelTest {
         private val _state = MutableStateFlow(PlayerState())
         override val state: StateFlow<PlayerState> = _state.asStateFlow()
         val opened = MutableStateFlow<Opened?>(null)
+        val reopened = MutableStateFlow<Reopened?>(null)
         var closed = false
         var pauses = 0
         val speeds = mutableListOf<Double>()
@@ -512,6 +610,11 @@ class PlayerViewModelTest {
 
         override fun open(url: String, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) {
             opened.value = Opened(url, startS, paused, subtitleUrls)
+        }
+
+        override fun reopen(startS: Double, paused: Boolean) {
+            _state.value = _state.value.copy(ended = false, failed = false)
+            reopened.value = Reopened(startS, paused)
         }
 
         override fun play() = Unit
@@ -561,10 +664,13 @@ class PlayerViewModelTest {
 
     private data class Opened(val url: String, val startS: Double, val paused: Boolean, val subtitleUrls: List<String>)
 
+    private data class Reopened(val startS: Double, val paused: Boolean)
+
     private companion object {
         const val TITLE_ID = 3
         const val FILE_ID = 7
         const val NEXT_FILE = 8
+        const val RECONNECTS = 3
         const val DURATION = 6120.0
         const val PROGRESS = "files/$FILE_ID/progress"
         const val NO_CONTENT = 204
