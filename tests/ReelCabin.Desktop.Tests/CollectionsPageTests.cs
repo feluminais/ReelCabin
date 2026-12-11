@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Storage;
 using ReelCabin.Desktop.Tests.Support;
 using ReelCabin.Desktop.ViewModels;
 using ReelCabin.Desktop.Views;
@@ -80,6 +81,36 @@ public class CollectionsPageTests
         {
             window.Close();
         }
+    }
+
+    // Another device of the same account got there first.
+    [AvaloniaFact]
+    public async Task AnEditTheLibraryRefusesAsOutOfDate_IsExplained_AndThePageShowsWhatIsThereNow()
+    {
+        var page = await Opened();
+        _world.NameAnswer = "Alien films";
+        _world.Library.EditFailure = new CollectionChangedException();
+        _world.Library.CollectionRows[0] = (1, "Xenomorphs", [1]);
+
+        await page.RenameCollectionCommand.ExecuteAsync(null);
+
+        Assert.Equal(["The change was not saved because the collection was changed elsewhere. Try again."], _world.Messages);
+        Assert.Equal("Xenomorphs", page.CollectionName);
+        Assert.Equal(["Alien"], page.Names());
+    }
+
+    [AvaloniaFact]
+    public async Task ATickTheLibraryRefusesAsOutOfDate_IsTakenBack()
+    {
+        var page = await Opened();
+        page.StartAdding();
+        var heat = page.Items.OfType<PosterCardViewModel>().Single(c => c.Name == "Heat");
+        _world.Library.EditFailure = new CollectionChangedException();
+
+        heat.OpenTitleCommand.Execute(null);
+        await Ui.WaitUntil(() => _world.Messages.Count > 0);
+
+        Assert.False(page.Items.OfType<PosterCardViewModel>().Single(c => c.Name == "Heat").IsSelected);
     }
 
     [AvaloniaFact]

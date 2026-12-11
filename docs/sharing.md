@@ -48,9 +48,9 @@ Invites carry this PC's addresses on your network and the public one, plus a hom
 
 ## What they get
 
-They browse, search and play from your library, and their progress is their own. A device unused for 90 days is signed
-out, and signing back in takes the password. If your router gives this PC a new address, their PC finds it again on the
-same network.
+They browse, search and play from your library, and their progress and collections are their own. A device unused for 90
+days is signed out, and signing back in takes the password. If your router gives this PC a new address, their PC finds
+it again on the same network.
 
 Each person's row on the Sharing page has a **Can download** switch under their folders. It starts on, and lets their
 devices save a copy of a file to watch later. With it off they can still play everything they see. A download shows in
@@ -107,7 +107,12 @@ code goes. The scanner comes from Google Play services; on a phone without them,
 
 ### On the phone
 
-- Home, Movies, Shows and Search work as on a PC. Tap **Play** on a title's page to watch in the built-in player.
+- Home, Movies and Shows work as on a PC. Tap **Play** on a title's page to watch in the built-in player.
+- Search finds titles, people, genres and titles that aren't in the library. A person's page has their photo,
+  biography and titles. Names under **Cast and crew** on a title's page open the same page.
+- Press and hold a poster for **Add to collection**, **Reset progress** and **Remove from Recently added**.
+- **Collections** are at the bottom of Home. They open with no connection too, as they were last loaded. Changing one
+  needs a connection.
 - **Settings > Player** picks **Built-in**, **Third-party player** or **Ask each time**. **Third-party player** on a title hands
   the file to VLC, mpv-android or another video player on the phone.
   VLC, mpv-android, MX Player, Just Player and Next Player tell the app where you stopped. With any other player the

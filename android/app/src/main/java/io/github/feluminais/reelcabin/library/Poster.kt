@@ -33,6 +33,9 @@ public data class Poster internal constructor(val name: String, val width: Int) 
         /** The width a card shows. The server keeps 300 (stills), 342 and 780; 342 fills a phone's card. */
         public const val CARD_WIDTH: Int = 342
 
+        /** The width the server keeps people's photos at. */
+        public const val PERSON_WIDTH: Int = 185
+
         /**
          * The poster at [path], such as "/abc123.jpg", or null when there is none or the path is anything but "/" and one
          * plain file name.

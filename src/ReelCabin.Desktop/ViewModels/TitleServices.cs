@@ -41,6 +41,13 @@ public sealed record TitleServices(
     /// <summary>This PC's own library, the same one as <see cref="Library"/>, which takes the edits. Null for a viewer, whose pages offer none.</summary>
     public IOwnerLibrary? Owner { get; init; }
 
+    /// <summary>Where this account's collections are: the owner's library, or a viewer's on the server. Null offers none.</summary>
+    public ICollectionLibrary? Collections
+    {
+        get => field ?? Owner;
+        init;
+    }
+
     /// <summary>
     /// Stores the regular seasons a library show (title id, TMDB id) has no episodes of yet. True when any was stored.
     /// Null for a viewer.

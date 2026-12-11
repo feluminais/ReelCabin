@@ -558,6 +558,7 @@ public static class Composition
                 OpenSite = new SiteOpener(settings, dialogs.AskAsync, dialogs.OpenUrl, sp.GetRequiredService<ActivityHub>()).OpenAsync,
                 TakeFrame = sp.GetService<EpisodeFrames>() is { } frames ? frames.GetAsync : null, // only this PC's own library has one
                 Owner = sp.GetService<IOwnerLibrary>(), // only this PC's own library takes edits
+                Collections = sp.GetService<ICollectionLibrary>(),
                 FillSeasons = sp.GetService<SeasonsBackfill>() is { } seasons // only this PC's own library has one
                     ? (titleId, tmdbId) => Task.Run(() => seasons.FillAsync(titleId, tmdbId, CancellationToken.None))
                     : null,

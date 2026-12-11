@@ -12,6 +12,11 @@ public sealed class FakeMetadataProvider : IMetadataProvider
 
     public PersonCredits Credits { get; set; } = new([], []);
 
+    public PersonDetails? Person { get; set; }
+
+    public Task<PersonDetails?> GetPersonAsync(int personId, CancellationToken ct) =>
+        Failure is null ? Task.FromResult(Person) : throw Failure;
+
     public Dictionary<(int TmdbId, TitleKind Kind), TitleDetails> Titles { get; } = [];
 
     public Dictionary<(int TmdbId, int Season), SeasonDetails> Seasons { get; } = [];

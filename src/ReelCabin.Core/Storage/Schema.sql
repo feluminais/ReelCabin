@@ -271,15 +271,19 @@ CREATE TABLE recent_searches (
     last_used TEXT NOT NULL
 );
 
--- Named groups of titles, shown as folders on the Movies and Shows pages. They live only here: no file moves.
+-- Named groups of titles, one account's own, shown as folders on its Collections page. They live only here: no file moves.
 CREATE TABLE collections (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     name     TEXT    NOT NULL,
     position INTEGER NOT NULL DEFAULT 0, -- its place among the collections. Equal places go by name
     poster_path TEXT, -- a picture from this PC kept as its tile ("/customposter….png"). Null shows its titles' posters
     color    TEXT, -- its folder's colour: "#RRGGBB", or "theme" for the theme's own. Null takes the app's setting
-    blur     INTEGER -- the blur of its picture, 0 to 100. Null takes the app's setting
+    blur     INTEGER, -- the blur of its picture, 0 to 100. Null takes the app's setting
+    user_id  INTEGER REFERENCES users(id) ON DELETE CASCADE, -- whose it is. Always set, and nullable only because SQLite can't add it otherwise
+    revision INTEGER NOT NULL DEFAULT 1, -- counts changes of its name and titles, so an edit made on an older state is noticed
+    name_revision INTEGER NOT NULL DEFAULT 1 -- the revision its name is from
 );
+CREATE INDEX ix_collections_user ON collections(user_id);
 
 -- A title can be in several collections. position is its place in the collection, counted together with
 -- collection_saved. Equal places go newest first.

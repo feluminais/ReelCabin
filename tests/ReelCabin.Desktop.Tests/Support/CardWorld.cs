@@ -104,10 +104,14 @@ internal sealed class CardWorld
 
     public CollectionLooks CollectionLooks { get; set; } = new();
 
+    /// <summary>A viewer with collections of their own, as the app wires one.</summary>
+    public bool CollectsAsViewer { get; set; }
+
     public TitleServices Services() => Titles.Services() with
     {
         Capabilities = Capabilities,
         Owner = Capabilities.CanEditLibrary ? Library : null, // as the app wires a viewer
+        Collections = Capabilities.CanEditLibrary || CollectsAsViewer ? Library : null,
         Dialogs = Dialogs,
         PosterSource = PosterSource,
         CollectionLooks = CollectionLooks,

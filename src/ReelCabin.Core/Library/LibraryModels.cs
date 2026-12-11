@@ -71,6 +71,9 @@ public sealed record CollectionView(int Id, string Name, IReadOnlyList<TitleCard
 
     /// <summary>How its tile is drawn where that differs from the app's setting.</summary>
     public CollectionLook Look { get; init; } = new();
+
+    /// <summary>Counts the changes of its name and titles. An edit names the one it was made on.</summary>
+    public int Revision { get; init; } = 1;
 }
 
 /// <summary>

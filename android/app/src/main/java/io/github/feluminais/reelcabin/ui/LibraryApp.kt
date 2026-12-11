@@ -3,7 +3,6 @@ package io.github.feluminais.reelcabin.ui
 import android.Manifest
 import android.content.Intent
 import android.os.Build
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -26,8 +25,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,16 +37,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -77,6 +81,11 @@ import io.github.feluminais.reelcabin.downloads.DownloadsEvent
 import io.github.feluminais.reelcabin.downloads.DownloadsViewModel
 import io.github.feluminais.reelcabin.external.ExternalPlaybackViewModel
 import io.github.feluminais.reelcabin.external.ExternalPlayers
+import io.github.feluminais.reelcabin.library.BrowseTarget
+import io.github.feluminais.reelcabin.library.BrowseViewModel
+import io.github.feluminais.reelcabin.library.CardEditsViewModel
+import io.github.feluminais.reelcabin.library.CardEvent
+import io.github.feluminais.reelcabin.library.CollectionsViewModel
 import io.github.feluminais.reelcabin.library.ConnectionEvent
 import io.github.feluminais.reelcabin.library.ConnectionViewModel
 import io.github.feluminais.reelcabin.library.Frame
@@ -93,12 +102,16 @@ import io.github.feluminais.reelcabin.library.SettingsEvent
 import io.github.feluminais.reelcabin.library.SettingsViewModel
 import io.github.feluminais.reelcabin.library.TitleEvent
 import io.github.feluminais.reelcabin.library.TitleViewModel
+import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.party.PartyBarViewModel
 import io.github.feluminais.reelcabin.party.PartyRoomRow
 import io.github.feluminais.reelcabin.player.MpvPlayer
 import io.github.feluminais.reelcabin.player.PlaybackTracks
 import io.github.feluminais.reelcabin.player.PlayerViewModel
 import io.github.feluminais.reelcabin.ui.downloads.problemText
+import io.github.feluminais.reelcabin.ui.library.CardMenu
+import io.github.feluminais.reelcabin.ui.library.CardTitle
+import io.github.feluminais.reelcabin.ui.library.ConfirmDialog
 import io.github.feluminais.reelcabin.ui.library.ConnectionStatus
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.WatchingStatus
@@ -129,6 +142,15 @@ import java.io.File
 @Serializable internal data object SearchRoute
 
 @Serializable internal data class TitleRoute(val id: Int)
+
+/** A person's page. [id] is TMDB's, 0 or less for one known only by name. */
+@Serializable internal data class PersonRoute(val id: Int, val name: String)
+
+@Serializable internal data class GenreRoute(val name: String)
+
+@Serializable internal data object CollectionsRoute
+
+@Serializable internal data class CollectionRoute(val id: Int)
 
 @Serializable internal data class PlayerRoute(val titleId: Int, val fileId: Int)
 
@@ -229,6 +251,23 @@ private fun SessionPages(
 }
 
 @Composable
+private fun externalPlayback(
+    session: LibrarySession,
+    players: ExternalPlayers,
+    access: DownloadAccess,
+): ExternalPlaybackViewModel = viewModel(
+    factory = ExternalPlaybackViewModel.factory(
+        session.library,
+        session.streams,
+        session.progress,
+        session.preferences,
+        players,
+        session.downloads,
+        access.contentUri,
+    ),
+)
+
+@Composable
 private fun Pages(
     navController: NavHostController,
     session: LibrarySession,
@@ -244,17 +283,7 @@ private fun Pages(
     val context = LocalContext.current.applicationContext
     val players = remember(context) { ExternalPlayers(context) }
     // The session's, so a page that hands a file over and the answer that comes back share it.
-    val external: ExternalPlaybackViewModel = viewModel(
-        factory = ExternalPlaybackViewModel.factory(
-            session.library,
-            session.streams,
-            session.progress,
-            session.preferences,
-            players,
-            session.downloads,
-            access.contentUri,
-        ),
-    )
+    val external = externalPlayback(session, players, access)
     val downloads: DownloadsViewModel = viewModel(
         factory = DownloadsViewModel.factory(
             session.downloads,
@@ -274,6 +303,11 @@ private fun Pages(
     PartyOpens(session.party) { open ->
         navController.navigate(PlayerRoute(open.titleId, open.fileId)) { popUpTo<PlayerRoute> { inclusive = true } }
     }
+    val connected = status.link == Link.Connected
+    val collections: CollectionsViewModel = viewModel(factory = CollectionsViewModel.factory(session.library))
+    val collecting = rememberCollectionActions(collections, snackbars, connected, onDelete = navController::leaveCollection)
+    val collectionEdits = rememberUpdatedState(collecting.edits)
+    val menu = rememberCardMenu(session, snackbars, connected, collecting.onAdd)
     val playing = entry?.destination?.hasRoute<PlayerRoute>() == true
     ExternalPlayback(
         external,
@@ -298,9 +332,11 @@ private fun Pages(
                 .padding(padding)
                 .consumeWindowInsets(padding),
         ) {
-            val shared = Shared(external, downloads, party)
+            val shared = Shared(external, downloads, party, menu, collections, collectionEdits)
             tabs(navController, session, players, shared, shareLog, current, watching)
             searchPage(navController, session, downloads)
+            browsePages(navController, session, shared)
+            collectionPages(navController, session, shared)
             composable<TitleRoute> { backStackEntry ->
                 TitlePage(
                     navController,
@@ -330,8 +366,120 @@ private fun NavGraphBuilder.searchPage(navController: NavHostController, session
             onOpen = { navController.navigate(TitleRoute(it)) },
             onBack = { navController.navigateUp() },
             downloadBadges = badges,
+            onOpenPerson = { id, name -> navController.navigate(PersonRoute(id, name)) },
+            onOpenGenre = { navController.navigate(GenreRoute(it)) },
         )
     }
+}
+
+private fun NavGraphBuilder.browsePages(navController: NavHostController, session: LibrarySession, shared: Shared) {
+    composable<PersonRoute> { entry ->
+        val person = entry.toRoute<PersonRoute>()
+        BrowsePage(navController, session, shared, BrowseTarget.Person(person.id, person.name))
+    }
+    composable<GenreRoute> { entry ->
+        BrowsePage(navController, session, shared, BrowseTarget.Genre(entry.toRoute<GenreRoute>().name))
+    }
+}
+
+private fun NavGraphBuilder.collectionPages(navController: NavHostController, session: LibrarySession, shared: Shared) {
+    composable<CollectionsRoute> {
+        val state by shared.collections.state.collectAsStateWithLifecycle()
+        CollectionsScreen(
+            state,
+            session.images,
+            shared.collectionEdits.value,
+            onOpen = { navController.navigate(CollectionRoute(it)) },
+            onRetry = shared.collections::onRetry,
+            onBack = { navController.navigateUp() },
+        )
+    }
+    composable<CollectionRoute> { entry ->
+        val state by shared.collections.state.collectAsStateWithLifecycle()
+        val badges by shared.downloads.badges.collectAsStateWithLifecycle()
+        CollectionScreen(
+            entry.toRoute<CollectionRoute>().id,
+            state,
+            session.images,
+            shared.collectionEdits.value,
+            onOpen = { navController.navigate(TitleRoute(it)) },
+            onRetry = shared.collections::onRetry,
+            onBack = { navController.navigateUp() },
+            downloadBadges = badges,
+            menu = shared.menu.value,
+        )
+    }
+}
+
+/** Closes the collection's page when it is the open one. */
+private fun NavHostController.leaveCollection(id: Int) {
+    val open = currentBackStackEntry?.takeIf { it.destination.hasRoute<CollectionRoute>() } ?: return
+    if (open.toRoute<CollectionRoute>().id == id) popBackStack()
+}
+
+@Composable
+private fun BrowsePage(navController: NavHostController, session: LibrarySession, shared: Shared, target: BrowseTarget) {
+    val browse: BrowseViewModel = viewModel(factory = BrowseViewModel.factory(session.library, target))
+    val state by browse.state.collectAsStateWithLifecycle()
+    val badges by shared.downloads.badges.collectAsStateWithLifecycle()
+    BrowseScreen(
+        target = target,
+        state = state,
+        images = session.images,
+        onOpen = { navController.navigate(TitleRoute(it)) },
+        onRetry = browse::onRetry,
+        onBack = { navController.navigateUp() },
+        downloadBadges = badges,
+        menu = shared.menu.value,
+    )
+}
+
+/** What the cards' menus do, with the question before a reset and the messages after an edit. */
+@Composable
+private fun rememberCardMenu(
+    session: LibrarySession,
+    snackbars: SnackbarHostState,
+    connected: Boolean,
+    onAddToCollection: ((CardTitle) -> Unit)?,
+): State<CardMenu> {
+    val edits: CardEditsViewModel = viewModel(factory = CardEditsViewModel.factory(session.library))
+    var resetting by remember { mutableStateOf<CardTitle?>(null) }
+    val resources = LocalResources.current
+    LaunchedEffect(edits, resources) {
+        edits.events.collect { event ->
+            when (event) {
+                CardEvent.NotSaved -> snackbars.showSnackbar(resources.getString(R.string.title_mark_not_saved))
+                is CardEvent.RemovedFromRecent -> {
+                    val answer = snackbars.showSnackbar(
+                        resources.getString(R.string.card_removed_recent, event.name),
+                        actionLabel = resources.getString(R.string.card_undo),
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (answer == SnackbarResult.ActionPerformed) edits.onRestoreRecent(event.titleId)
+                }
+            }
+        }
+    }
+    resetting?.let { title ->
+        ConfirmDialog(
+            question = stringResource(R.string.card_reset_question, title.name),
+            detail = stringResource(R.string.card_reset_detail),
+            confirm = stringResource(R.string.card_reset),
+            onConfirm = {
+                resetting = null
+                edits.onResetProgress(title.id)
+            },
+            onDismiss = { resetting = null },
+        )
+    }
+    return rememberUpdatedState(
+        CardMenu(
+            connected,
+            onResetProgress = { resetting = it },
+            onRemoveFromRecent = { edits.onRemoveFromRecent(it.id, it.name) },
+            onAddToCollection = onAddToCollection,
+        ),
+    )
 }
 
 @Composable
@@ -370,6 +518,8 @@ private fun TitlePage(navController: NavHostController, session: LibrarySession,
         downloadBadge = badges[id] ?: DownloadBadge.None,
         onRemoveDownload = shared.downloads::onRemove,
         onStopDownload = shared.downloads::onStop,
+        onOpenPerson = { personId, name -> navController.navigate(PersonRoute(personId, name)) },
+        onAddToCollection = shared.menu.value.onAddToCollection,
     )
 }
 
@@ -400,13 +550,7 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
             session.preferences.setSubtitleScale(state.subtitleScale)
         }
     }
-    // Locked, or another app in front: the film waits where it was. The small picture-in-picture window keeps the
-    // activity started, so the film plays on in it.
-    val activity = LocalActivity.current
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (activity?.isChangingConfigurations != true) player.onLeft()
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { player.onShown() }
+    PlayerInSight(player)
     PlayerScreen(
         state = state,
         playback = playback,
@@ -448,7 +592,14 @@ private fun rememberWatching(
 }
 
 /** The view models the pages share, in the session's store. */
-private class Shared(val external: ExternalPlaybackViewModel, val downloads: DownloadsViewModel, val party: PartyBarViewModel)
+private class Shared(
+    val external: ExternalPlaybackViewModel,
+    val downloads: DownloadsViewModel,
+    val party: PartyBarViewModel,
+    val menu: State<CardMenu>,
+    val collections: CollectionsViewModel,
+    val collectionEdits: State<CollectionEdits>,
+)
 
 /** Says what came of a download asked for, and asks for the notification permission once the first is queued. */
 @Composable
@@ -471,6 +622,13 @@ private fun DownloadEvents(downloads: DownloadsViewModel, snackbars: SnackbarHos
     }
 }
 
+private fun NavHostController.homeCollections(list: List<CollectionView>, edits: CollectionEdits) = HomeCollections(
+    list,
+    edits,
+    onOpen = { navigate(CollectionRoute(it)) },
+    onOpenAll = { navigate(CollectionsRoute) },
+)
+
 private fun NavGraphBuilder.tabs(
     navController: NavHostController,
     session: LibrarySession,
@@ -486,6 +644,7 @@ private fun NavGraphBuilder.tabs(
         val home: HomeViewModel = viewModel(factory = HomeViewModel.factory(session.library, session.progress.pending))
         val state by home.state.collectAsStateWithLifecycle()
         val badges by shared.downloads.badges.collectAsStateWithLifecycle()
+        val collections by shared.collections.state.collectAsStateWithLifecycle()
         // Back from the player or another tab: Continue watching reads where the film stopped.
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { home.onShown() }
         HomeScreen(
@@ -497,6 +656,8 @@ private fun NavGraphBuilder.tabs(
             status = status.value,
             watching = watching.value,
             downloadBadges = badges,
+            menu = shared.menu.value,
+            collections = collections.list?.let { navController.homeCollections(it, shared.collectionEdits.value) },
         )
     }
     composable<MoviesRoute> {
@@ -514,6 +675,7 @@ private fun NavGraphBuilder.tabs(
             status = status.value,
             watching = watching.value,
             downloadBadges = badges,
+            menu = shared.menu.value,
         )
     }
     composable<ShowsRoute> {
@@ -531,6 +693,7 @@ private fun NavGraphBuilder.tabs(
             status = status.value,
             watching = watching.value,
             downloadBadges = badges,
+            menu = shared.menu.value,
         )
     }
     composable<DownloadsRoute> {

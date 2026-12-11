@@ -17,28 +17,39 @@ public sealed class SchemaV26Tests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
     }
 
-    /// <summary>Turns an open current-schema database into what a v25 file looked like: no look of a collection's own.</summary>
+    /// <summary>Takes the tables of a new library back to what version 25 had.</summary>
     internal static void DowngradeToV25(SqliteConnection connection) => connection.Execute(
         """
+        DROP INDEX ix_collections_user;
         ALTER TABLE collections DROP COLUMN color;
         ALTER TABLE collections DROP COLUMN blur;
+        ALTER TABLE collections DROP COLUMN user_id;
+        ALTER TABLE collections DROP COLUMN revision;
+        ALTER TABLE collections DROP COLUMN name_revision;
         PRAGMA user_version = 25;
         """);
 
     [Fact]
-    public void SchemaV26_Upgrade_KeepsTheCollections_WithTheAppsLook()
+    public void SchemaV26_Upgrade_GivesTheCollectionsToTheOwner_WithTheirTitles()
     {
         using (var connection = new LibraryDatabase(DbPath).Open())
         {
+            connection.Execute(
+                """
+                INSERT INTO titles(id, kind, name) VALUES (7, 'movie', 'Heat');
+                INSERT INTO collections(id, name, position, poster_path) VALUES (3, 'Crime', 2, '/customposter1.png');
+                INSERT INTO collection_titles(collection_id, title_id, position) VALUES (3, 7, 1);
+                """);
             DowngradeToV25(connection);
-            connection.Execute("INSERT INTO collections(name, position, poster_path) VALUES ('Crime', 3, '/customposter1.png')");
         }
 
         SqliteConnection.ClearAllPools();
 
-        var row = new CollectionStore(new LibraryDatabase(DbPath)).All().Single();
-        Assert.Equal(("Crime", 3, "/customposter1.png"), (row.Name, row.Position, row.PosterPath));
-        Assert.Equal(new CollectionLook(), row.Look);
+        var upgraded = new LibraryDatabase(DbPath);
+        using (var connection = upgraded.Open()) Assert.Equal(26, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        var collections = new CollectionStore(upgraded);
+        Assert.Equal([new CollectionRow(3, "Crime", 2, "/customposter1.png", Revision: 1)], collections.All());
+        Assert.Equal([new CollectionMember(3, 7, 1)], collections.Members());
         Assert.Equal(SchemaV4Tests.ShapeOf(Path.Combine(_dir, "fresh.db")), SchemaV4Tests.ShapeOf(DbPath));
     }
 }

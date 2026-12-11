@@ -6,7 +6,7 @@ namespace ReelCabin.Core.Library;
 
 /// <summary>
 /// What a snapshot holds that no viewer's own data changes: the folders, files with their episodes and hides, titles,
-/// overrides and collections. Read-only once built. Progress and the dismissed list are the viewer's and never come
+/// and overrides. Read-only once built. Progress, the dismissed list and collections are the viewer's and never come
 /// from here.
 /// </summary>
 internal sealed class LibraryBase
@@ -15,18 +15,13 @@ internal sealed class LibraryBase
 
     private LibraryBase(
         IReadOnlyList<LibraryFolder> folders, List<FileEntry> files, Dictionary<int, TitleRow> titles,
-        Dictionary<(TargetKind, int), OverrideRow> overrides, IReadOnlyList<CollectionRow> collections,
-        ILookup<int, CollectionMember> collectionTitles, ILookup<int, CollectionSavedMember> collectionSaved,
-        IReadOnlyDictionary<int, int> titlePlaces)
+        Dictionary<(TargetKind, int), OverrideRow> overrides, IReadOnlyDictionary<int, int> titlePlaces)
     {
         TitlePlaces = titlePlaces;
         Folders = folders;
         Files = files;
         Titles = titles;
         Overrides = overrides;
-        Collections = collections;
-        CollectionTitles = collectionTitles;
-        CollectionSaved = collectionSaved;
     }
 
     public IReadOnlyList<LibraryFolder> Folders { get; }
@@ -36,14 +31,6 @@ internal sealed class LibraryBase
     public Dictionary<int, TitleRow> Titles { get; }
 
     public Dictionary<(TargetKind, int), OverrideRow> Overrides { get; }
-
-    public IReadOnlyList<CollectionRow> Collections { get; }
-
-    /// <summary>The library titles of each collection, by collection id.</summary>
-    public ILookup<int, CollectionMember> CollectionTitles { get; }
-
-    /// <summary>The watchlist titles of each collection, by collection id.</summary>
-    public ILookup<int, CollectionSavedMember> CollectionSaved { get; }
 
     /// <summary>Each placed title's place in the custom order of the Movies and Shows pages, by title id.</summary>
     public IReadOnlyDictionary<int, int> TitlePlaces { get; }
@@ -137,11 +124,7 @@ internal sealed class LibraryBase
                           || (overrides.TryGetValue((TargetKind.File, file.Id), out var o) && o.Hidden);
         }
 
-        var collections = new CollectionStore(db);
-        return new LibraryBase(
-            folders, files, titles, overrides, collections.All(),
-            collections.Members().ToLookup(m => m.CollectionId), collections.Saved().ToLookup(s => s.CollectionId),
-            new TitleOrderStore(db).All());
+        return new LibraryBase(folders, files, titles, overrides, new TitleOrderStore(db).All());
     }
 
     private static TitleFacts? WithFallbackEpisodeCount(

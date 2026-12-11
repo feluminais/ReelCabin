@@ -65,7 +65,7 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
         var results = response.Results ?? [];
         var people = results
             .Where(item => item.MediaType == "person" && !string.IsNullOrWhiteSpace(item.Name))
-            .Select(item => new PersonCandidate(item.Id, item.Name!, NullIfEmpty(item.Department)))
+            .Select(item => new PersonCandidate(item.Id, item.Name!, NullIfEmpty(item.Department)) { ProfilePath = NullIfEmpty(item.ProfilePath) })
             .ToList();
         return new SearchEverything(Candidates(results), people);
     }
@@ -158,6 +158,19 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
         return new PersonCredits(
             MostVoted(response.Cast ?? [], acting: true),
             MostVoted((response.Crew ?? []).Where(c => c.Job is "Director" or "Creator"), acting: false));
+    }
+
+    public async Task<PersonDetails?> GetPersonAsync(int personId, CancellationToken ct)
+    {
+        var person = await GetAsync<TmdbPerson>($"/3/person/{personId.ToString(CultureInfo.InvariantCulture)}", [], ct).ConfigureAwait(false);
+        return new PersonDetails(personId, person.Name ?? "", NullIfEmpty(person.Department))
+        {
+            ProfilePath = NullIfEmpty(person.ProfilePath),
+            Birthday = ParseDate(person.Birthday),
+            Deathday = ParseDate(person.Deathday),
+            Birthplace = NullIfEmpty(person.Birthplace),
+            Biography = NullIfEmpty(person.Biography),
+        };
     }
 
     // Show one card per title, keeping both kinds of acting credits when a person did both.

@@ -94,6 +94,10 @@ public sealed class MetadataSources(
         return new PersonCredits(Keyed(credits.Acting, linked), Keyed(credits.Directing, linked));
     }
 
+    /// <summary>Null for a person OMDb named.</summary>
+    public Task<PersonDetails?> GetPersonAsync(int personId, CancellationToken ct) =>
+        personId < 0 ? Task.FromResult<PersonDetails?>(null) : tmdb.GetPersonAsync(personId, ct);
+
     public async Task<(int TmdbId, TitleKind Kind)?> FindByImdbIdAsync(string imdbId, CancellationToken ct)
     {
         if (await AskAsync(s => s.FindByImdbIdAsync(imdbId, ct)).ConfigureAwait(false) is not { } found) return null;

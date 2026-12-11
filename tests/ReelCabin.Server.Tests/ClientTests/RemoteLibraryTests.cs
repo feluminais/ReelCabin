@@ -153,6 +153,34 @@ public sealed class RemoteLibraryTests
         }
     }
 
+    [Fact]
+    public async Task Collections_AreEditedThroughTheServer_WithTheLocalLibrarysRefusals()
+    {
+        await using var world = await World.StartAsync();
+        var changes = 0;
+        world.Library.Changed += () => changes++;
+
+        var id = world.Library.CreateCollection("Crime", [world.Heat]);
+        world.Library.AddToCollection(id, [world.Up], revision: 1);
+        world.Library.ReorderCollection(id, [world.Up, world.Heat]);
+        world.Library.RemoveFromCollection(id, [world.Heat], revision: 2);
+        world.Library.RenameCollection(id, "Balloons", revision: 3);
+        var other = world.Library.CreateCollection("Empty", []);
+        world.Library.ReorderCollections([other, id]);
+
+        var collections = world.Library.Collections(includeHidden: false);
+        Assert.Equal(["Empty", "Balloons"], collections.Select(c => c.Name));
+        Assert.Equal((4, world.Up), (collections[1].Revision, Assert.Single(collections[1].Titles).TitleId));
+        Assert.Equal(7, changes);
+
+        Assert.Throws<CollectionChangedException>(() => world.Library.RenameCollection(id, "Films", revision: 1));
+        Assert.Throws<CollectionChangedException>(() => world.Library.DeleteCollection(id, revision: 1));
+        world.Library.DeleteCollection(id, revision: 4);
+        Assert.Throws<ArgumentException>(() => world.Library.RenameCollection(id, "Films", revision: 4));
+        Assert.Equal(other, Assert.Single(world.Library.Collections(includeHidden: false)).Id);
+        Assert.Empty(world.Fixture.Owner.Collections(includeHidden: true));
+    }
+
     private static ApiClient ClientOf(FakeApi api, ServerFixture fixture, TimeProvider? time = null)
     {
         var endpoint = new ServerEndpoint("Fake", [api.Address], CertificateStore.Fingerprint(fixture.NewCertificate()));
@@ -580,6 +608,18 @@ public sealed class RemoteLibraryTests
         Assert.Equal(2, world.Fixture.Provider.Discoveries.Count);
         Assert.All(world.Fixture.Provider.Discoveries, request =>
             Assert.Equal((filter, 42, false, true), (request.Filter, request.PersonId, request.Acting, request.Directing)));
+    }
+
+    [Fact]
+    public async Task APersonsDetails_RoundTripThroughTheServer()
+    {
+        await using var world = await World.StartAsync();
+        var ann = new PersonDetails(42, "Ann", "Acting") { ProfilePath = "/ann.jpg", Birthday = new DateOnly(1970, 1, 2), Birthplace = "Rome" };
+        world.Fixture.Provider.Person = ann;
+
+        var answer = await new RemoteSearchService(world.Client).GetPersonAsync(42, Ct);
+
+        Assert.Equal(ann, answer.Value);
     }
 
     [Fact]

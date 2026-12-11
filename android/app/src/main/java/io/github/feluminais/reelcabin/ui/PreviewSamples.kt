@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import coil3.ImageLoader
+import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.net.ContinueItem
 import io.github.feluminais.reelcabin.net.EpisodeRow
+import io.github.feluminais.reelcabin.net.SavedRef
 import io.github.feluminais.reelcabin.net.SeasonView
 import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetailsView
@@ -35,6 +37,16 @@ internal val previewCards: List<TitleCard> = listOf(
     previewCard(4, "Arrival", 2016),
     previewCard(5, "Severance", 2022, TitleKind.Show),
     previewCard(6, "Collateral", 2004),
+)
+
+internal fun previewCollection(id: Int, name: String, titles: List<TitleCard>, saved: Int = 0, revision: Int = 1): CollectionView =
+    CollectionView(id, name, titles, List(saved) { SavedRef(900 + it, TitleKind.Movie) }, revision = revision)
+
+internal val previewCollections: List<CollectionView> = listOf(
+    previewCollection(1, "Noir", previewCards, saved = 2),
+    previewCollection(2, "Rainy days", previewCards.take(3)),
+    previewCollection(3, PREVIEW_LONG_NAME, previewCards.take(1)),
+    previewCollection(4, "For later", emptyList()),
 )
 
 internal fun previewContinue(id: Int, name: String, episode: String?, positionS: Double): ContinueItem = ContinueItem(

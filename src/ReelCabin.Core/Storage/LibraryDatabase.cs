@@ -425,11 +425,17 @@ public sealed class LibraryDatabase
         UPDATE OR IGNORE users SET name = 'Admin' WHERE id = 1 AND name = 'Owner';
         """);
 
-    // To v26: the colour of a collection's folder and the blur of its photo.
+    // To v26: a collection has a folder colour and a photo blur, belongs to an account, and counts its changes.
+    // The ones made before are the owner's.
     private static void MigrateToV26(SqliteConnection connection) => Execute(connection,
         """
         ALTER TABLE collections ADD COLUMN color TEXT;
         ALTER TABLE collections ADD COLUMN blur INTEGER;
+        ALTER TABLE collections ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
+        ALTER TABLE collections ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+        ALTER TABLE collections ADD COLUMN name_revision INTEGER NOT NULL DEFAULT 1;
+        UPDATE collections SET user_id = 1;
+        CREATE INDEX ix_collections_user ON collections(user_id);
         """);
 
     private static long ReadVersion(SqliteConnection connection)
