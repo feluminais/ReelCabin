@@ -326,6 +326,21 @@ public class TitleViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task TheDailyCheck_StartsOnceThePageShowsWhatItLoaded()
+    {
+        AddMovie(1, FetchedAt);
+        _t.Search.Outcome = new RefreshOutcome(RefreshState.NotDue);
+        var page = _t.Page(1);
+        var name = _library.Details[1]!.Name;
+        (string Name, int Rows, bool CanPlay)? shown = null;
+        _t.Search.OnRefresh = _ => shown ??= (page.Header.Name, page.Rows.Count, page.CanPlay);
+
+        await page.RefreshAsync();
+
+        Assert.Equal((name, page.Rows.Count, page.CanPlay), shown);
+    }
+
+    [AvaloniaFact]
     public async Task ADailyCheckThatUpdated_ReloadsThePage()
     {
         AddMovie(1, FetchedAt);
