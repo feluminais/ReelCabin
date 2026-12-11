@@ -58,8 +58,14 @@ public sealed class IdentityChangedException() : Exception("This server's identi
 /// Searches for the server when no address works, or null to keep to the endpoint's. Only calls that can await search:
 /// all but <see cref="Get{T}"/> and <see cref="Send"/>.
 /// </param>
+/// <param name="connect">
+/// Opens each connection in place of the handler's own connect, or null for the handler's. Tests pass one so a connect
+/// that is refused fails at once: Windows sends a refused SYN twice more, about 2 s.
+/// </param>
 public sealed class ApiClient(
-    ServerEndpoint endpoint, Func<string?> token, Action<ConnectionEvent> report, TimeProvider? time = null, IServerLocator? locator = null)
+    ServerEndpoint endpoint, Func<string?> token, Action<ConnectionEvent> report, TimeProvider? time = null,
+    IServerLocator? locator = null,
+    Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>>? connect = null)
     : IDisposable
 {
     private const string EventField = "event:";
@@ -76,29 +82,13 @@ public sealed class ApiClient(
     private static readonly TimeSpan SilenceLimit = TimeSpan.FromSeconds(45);
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private readonly HttpClient _http = NewHttp(Convert.FromHexString(endpoint.Fingerprint), connect: null);
-    private readonly Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>>? _connect;
+    private readonly HttpClient _http = NewHttp(Convert.FromHexString(endpoint.Fingerprint), connect);
 
     // A malformed address can only come from a bad invite, and the others may still work.
     private readonly List<string> _roots = [.. endpoint.Addresses.Select(RootOf).OfType<string>()];
 
     private string? _working;
     private int _listening;
-
-    /// <summary>
-    /// Opens each connection in place of the handler's own connect, or null for the handler's. Tests set it so a
-    /// connect that is refused fails at once: Windows sends a refused SYN twice more, about 2 s.
-    /// </summary>
-    internal Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>>? Connect
-    {
-        get => _connect;
-        init
-        {
-            _connect = value;
-            _http.Dispose();
-            _http = NewHttp(Convert.FromHexString(endpoint.Fingerprint), value);
-        }
-    }
 
     /// <summary>Blocks the caller. Safe on the UI thread, where a wait on an async call could deadlock.</summary>
     /// <exception cref="ApiException">The server refused.</exception>

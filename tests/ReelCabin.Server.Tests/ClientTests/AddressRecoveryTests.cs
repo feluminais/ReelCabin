@@ -21,10 +21,7 @@ public sealed class AddressRecoveryTests
     // For a saved address on a ClosedPort: refused at once instead of after 2 s.
     private static ApiClient FastClient(
         ServerEndpoint endpoint, IServerLocator locator, ConcurrentQueue<ConnectionEvent> reports, LiveServer server) =>
-        new(endpoint, () => server.Phone.Token, reports.Enqueue, locator: locator)
-        {
-            Connect = FastRefusal.ConnectAsync,
-        };
+        new(endpoint, () => server.Phone.Token, reports.Enqueue, locator: locator, connect: FastRefusal.ConnectAsync);
 
     private static string At(LiveServer server) => $"127.0.0.1:{server.Port}";
 
@@ -153,10 +150,8 @@ public sealed class AddressRecoveryTests
             Saved(server, nobody.Address),
             () => server.Phone.Token,
             happened => monitor.Report(happened),
-            locator: new FakeLocator(At(server)))
-        {
-            Connect = FastRefusal.ConnectAsync,
-        };
+            locator: new FakeLocator(At(server)),
+            connect: FastRefusal.ConnectAsync);
         monitor = new ConnectionMonitor(client);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 

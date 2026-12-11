@@ -117,10 +117,8 @@ public sealed class ApiClientTests
         ServerEndpoint endpoint, string? token, TimeProvider? time = null, TimeProvider? monitorTime = null)
     {
         ConnectionMonitor monitor = null!;
-        var client = new ApiClient(endpoint, () => token, happened => monitor.Report(happened), time)
-        {
-            Connect = FastRefusal.ConnectAsync,
-        };
+        var client = new ApiClient(
+            endpoint, () => token, happened => monitor.Report(happened), time, connect: FastRefusal.ConnectAsync);
         monitor = new ConnectionMonitor(client, monitorTime ?? time);
         return (monitor, client);
     }
@@ -254,10 +252,8 @@ public sealed class ApiClientTests
         using var refusing = new ClosedPort();
         var reports = new List<ConnectionEvent>();
         using var client = new ApiClient(
-            Endpoint(FingerprintOf(fixture), wrong.Address, refusing.Address), () => Token, reports.Add)
-        {
-            Connect = FastRefusal.ConnectAsync,
-        };
+            Endpoint(FingerprintOf(fixture), wrong.Address, refusing.Address), () => Token, reports.Add,
+            connect: FastRefusal.ConnectAsync);
 
         await Assert.ThrowsAsync<IdentityChangedException>(() => client.GetAsync<PingReply>("ping", Ct));
 
@@ -336,10 +332,8 @@ public sealed class ApiClientTests
         await using var up = await FakeApi.ForEventsAsync(fixture.NewCertificate(), FakeApi.HangAsync);
         var reports = new List<ConnectionEvent>();
         using var client = new ApiClient(
-            Endpoint(FingerprintOf(fixture), $"127.0.0.1:{downPort}", up.Address), () => Token, reports.Add)
-        {
-            Connect = FastRefusal.ConnectAsync,
-        };
+            Endpoint(FingerprintOf(fixture), $"127.0.0.1:{downPort}", up.Address), () => Token, reports.Add,
+            connect: FastRefusal.ConnectAsync);
 
         await client.GetAsync<PingReply>("ping", Ct);
         await using var cameUp = await FakeApi.ForEventsAsync(fixture.NewCertificate(), FakeApi.HangAsync, port: downPort);
@@ -358,10 +352,8 @@ public sealed class ApiClientTests
         await using var second = await FakeApi.ForEventsAsync(fixture.NewCertificate(), FakeApi.HangAsync);
         var reports = new List<ConnectionEvent>();
         using var client = new ApiClient(
-            Endpoint(FingerprintOf(fixture), first.Address, second.Address), () => Token, reports.Add)
-        {
-            Connect = FastRefusal.ConnectAsync,
-        };
+            Endpoint(FingerprintOf(fixture), first.Address, second.Address), () => Token, reports.Add,
+            connect: FastRefusal.ConnectAsync);
         await client.GetAsync<PingReply>("ping", Ct);
         await first.DisposeAsync();
 
@@ -1433,10 +1425,8 @@ public sealed class ApiClientTests
     {
         await using var fixture = new ServerFixture();
         using var gone = new ClosedPort();
-        using var client = new ApiClient(Endpoint(FingerprintOf(fixture), gone.Address), () => Token, _ => { })
-        {
-            Connect = FastRefusal.ConnectAsync,
-        };
+        using var client = new ApiClient(
+            Endpoint(FingerprintOf(fixture), gone.Address), () => Token, _ => { }, connect: FastRefusal.ConnectAsync);
 
         var thrown = await Assert.ThrowsAsync<ServerUnreachableException>(() => client.GetAsync<MeReply>("me", Ct));
 
