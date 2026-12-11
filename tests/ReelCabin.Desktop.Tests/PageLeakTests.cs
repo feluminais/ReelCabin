@@ -63,10 +63,9 @@ public sealed class PageLeakTests
         AssertLetGo(shell => shell.OpenBrowse(new BrowseTarget("Drama", [new TitleFilter(Genre: "Drama")])),
             page => page is BrowseViewModel { IsLoaded: true, DiscoveryTask.IsCompleted: true });
 
-    // Back before the page has loaded: its load lands on a page that was already closed. Found 2026-12-11: the load
-    // starts the "Updated ... ago" timer (TitleViewModel.StartTicking) after Closed, nothing disposes it, and each tick
-    // arms it again, so the clock's timer keeps the page.
-    [AvaloniaFact(Skip = "Known gap: a title page left before it loaded keeps its ticking timer, which keeps the page (see the comment)")]
+    // Back before the page has loaded: its load lands on a page that was already closed, and must not start the
+    // "Updated ... ago" timer there, as nothing would stop it and the clock's timer would keep the page.
+    [AvaloniaFact]
     public async Task FilmPage_LeftBeforeItLoaded_IsLetGo()
     {
         using var world = new GoldenWorld("dark");
