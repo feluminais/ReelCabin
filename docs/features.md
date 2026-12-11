@@ -21,6 +21,7 @@
 - Right-click a poster (or press the Menu key or `Shift+F10`) to play, mark watched or unwatched, reset progress,
   rename, change the poster, fix a wrong match, hide or delete a title without opening its page. A Recently added
   poster can also be removed from that list.
+- On a title's page, right-click the poster to see it large or save the picture to your PC.
 - A new poster can be another one from TMDB or a picture from your PC. The app keeps its own copy of the picture, and
   people watching your shared library see it too.
 - A title TMDB has no poster for gets one from its files: a `poster.jpg`, `folder.jpg` or `<file name>-poster.jpg`

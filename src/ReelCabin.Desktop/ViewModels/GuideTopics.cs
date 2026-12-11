@@ -242,6 +242,7 @@ public static class GuideTopics
                     "Ratings: click one to open the title on IMDb or TMDB in your browser.",
                     "Genres and cast: click a name to list its titles.",
                     "Show all (above the cast): lists the whole cast. A show's cast starts with the actors in the most episodes.",
+                    "View full size, Save poster (right-click the poster): shows it large, or saves the picture to your PC.",
                     "Point at an actor's name to see their photo.",
                     "Change picture (right-click an actor's name): uses a picture from this PC for that person on every title. Only this PC shows it. Reset picture removes it.",
                 ]),

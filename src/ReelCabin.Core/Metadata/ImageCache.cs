@@ -19,10 +19,16 @@ public sealed class ImageCache(
     HttpClient http, Connectivity connectivity, string imagesDir, TimeProvider? time = null, long maxBytes = 5L * 1024 * 1024 * 1024,
     CustomPosters? custom = null, ActivityHub? hub = null, TimeSpan? bodyTimeout = null)
 {
+    /// <summary>Asks <see cref="GetAsync"/> for a poster at the size it was uploaded in.</summary>
+    public const int OriginalWidth = int.MaxValue;
+
+    // What an OMDb poster is asked for at its largest. Amazon sends a smaller one as it is.
+    private const int OmdbOriginalWidth = 2000;
+
     private const string BaseUrl = "https://image.tmdb.org/t/p/";
     private const int MaxRememberedFailures = 1_000;
 
-    // The largest poster TMDB serves at these widths is well under a megabyte.
+    // A poster at a listed width is well under a megabyte, an original a few.
     private const long MaxImageBytes = 20 * 1024 * 1024;
 
     // The client's own timeout ends with the headers, and a download nobody stops would hold its name for good.
@@ -81,10 +87,10 @@ public sealed class ImageCache(
     /// fetched for a minute, and the activity log says so), or a path that is not a plain file name.
     /// A chosen picture has one size, whatever width is asked for.
     /// </summary>
-    /// <param name="width">342 or 780 for a poster, 300 for an episode still, 185 for a person's photo.</param>
+    /// <param name="width">342, 780 or <see cref="OriginalWidth"/> for a poster, 300 for an episode still, 185 for a person's photo.</param>
     public async Task<string?> GetAsync(string posterPath, int width, CancellationToken ct)
     {
-        if (width is not (185 or 300 or 342 or 780)) throw new ArgumentOutOfRangeException(nameof(width), width, "Only 185, 300, 342 and 780 are cached.");
+        if (width is not (185 or 300 or 342 or 780 or OriginalWidth)) throw new ArgumentOutOfRangeException(nameof(width), width, "Only 185, 300, 342 and 780 are cached.");
 
         if (CustomPosters.IsCustom(posterPath)) return custom?.PathOf(posterPath);
 
@@ -132,7 +138,8 @@ public sealed class ImageCache(
             }).ConfigureAwait(false);
 
             using var response = await http
-                .GetAsync(OmdbPosters.UrlOf(posterPath[1..], width) ?? new Uri($"{BaseUrl}w{width}{posterPath}"),
+                .GetAsync(OmdbPosters.UrlOf(posterPath[1..], width == OriginalWidth ? OmdbOriginalWidth : width)
+                        ?? new Uri($"{BaseUrl}{SizeName(width)}{posterPath}"),
                     HttpCompletionOption.ResponseHeadersRead)
                 .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
@@ -250,12 +257,15 @@ public sealed class ImageCache(
         _failed[name] = _time.GetUtcNow();
     }
 
+    // What TMDB calls a width.
+    private static string SizeName(int width) => width == OriginalWidth ? "original" : $"w{width}";
+
     // "w342" + the file name, or null when the path is anything but "/" followed by one plain file name.
     private static string? LocalName(string posterPath, int width)
     {
         if (posterPath is not ['/', .. var file] || file.Length == 0) return null;
         if (file.Contains("..", StringComparison.Ordinal) || file.IndexOfAny(InvalidNameChars) >= 0) return null;
 
-        return $"w{width}{file}";
+        return SizeName(width) + file;
     }
 }

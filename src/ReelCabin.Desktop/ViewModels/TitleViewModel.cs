@@ -732,9 +732,45 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     private IReadOnlyList<MenuEntry> EpisodeMenu(int season, int episode) =>
         Seasons.FirstOrDefault(s => s.Number == season)?.Episodes.FirstOrDefault(e => e.Number == episode)?.PlaybackMenu() ?? [];
 
-    /// <summary>The poster's right-click menu: Change poster, for a library title this app can edit.</summary>
-    public IReadOnlyList<MenuEntry> PosterMenu() =>
-        IsLibrary && CanEdit && IsLoaded && !NotFound ? [new MenuEntry("Change poster", ChangePosterAsync)] : [];
+    /// <summary>The poster's right-click menu: look at it and save it, and Change poster for a library title this app can edit.</summary>
+    public IReadOnlyList<MenuEntry> PosterMenu()
+    {
+        if (!ShowDetails) return [];
+
+        var entries = new List<MenuEntry>();
+        if (_posterPath is { } path)
+        {
+            entries.Add(new MenuEntry("View full size", () => _s.Dialogs.ViewPoster(new PosterPicture(
+                PosterLocalPath, ct => _s.Posters.LoadOriginalAsync(path, ct), () => SavePosterAsync(path)))));
+            entries.Add(new MenuEntry("Save poster…", async () =>
+            {
+                if (await SavePosterAsync(path) is { } problem) await _s.Dialogs.Message(problem);
+            }));
+        }
+
+        if (IsLibrary && CanEdit) entries.Add(new MenuEntry("Change poster", ChangePosterAsync));
+        return entries;
+    }
+
+    // What went wrong, or null when the poster was saved or the viewer cancelled.
+    private async Task<string?> SavePosterAsync(string path)
+    {
+        var name = YearText is { } year ? $"{Header.Name} ({year})" : Header.Name;
+        if (await _s.Posters.LoadOriginalAsync(path, CancellationToken.None) is not { } file) return PosterPicture.NotLoaded;
+
+        var plain = string.Concat(name.Split(Path.GetInvalidFileNameChars()));
+        if (await _s.Dialogs.PickSavePicture(plain + Path.GetExtension(file)) is not { } target) return null;
+
+        try
+        {
+            await Task.Run(() => File.Copy(file, target, overwrite: true));
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"Couldn't save the poster: {e.Message}";
+        }
+    }
 
     private async Task ChangePosterAsync()
     {
