@@ -107,7 +107,8 @@ airing. It works once a minute per title. A viewer on a shared library sees the 
 
 **Request limits.** ReelCabin counts its requests and keeps them under 900 a day and 150 an hour for OMDb (its free key
 allows 1,000 a day) and 2,000 an hour for TMDB. The counts survive a restart. Over a limit it shows what it has stored and
-says when requests are possible again.
+says when requests are possible again. With both keys, OMDb answers searches while TMDB's limit is used up or its key is
+rejected, and TMDB takes over again by itself.
 
 ## Library
 

@@ -349,6 +349,7 @@ public static class GuideTopics
                 new("Notes",
                 [
                     "With no TMDB or OMDb key, files wait until one is added.",
+                    "With both keys, OMDb finds titles while TMDB's request limit is reached or its key is rejected.",
                     "Tags also work as tmdb-123 or imdbid=tt0123456, in (), [] or {}.",
                 ]),
             ]),
@@ -359,13 +360,19 @@ public static class GuideTopics
                 new("Needs review",
                 [
                     "Open Needs review, at the bottom of the sidebar. It shows while files wait.",
-                    "Pick a candidate with Use this, or search for the right title first.",
+                    "Choose Play on a row to see what the file is. No progress is saved.",
+                    "Choose Use this beside the right title. Or choose Search titles, and pick it in the Fix match window.",
                 ], Numbered: true),
                 new("A wrong match",
                 [
                     "On the title's page, open More actions (⋯) and choose Fix match. Or right-click its poster.",
-                    "Search for the right title and choose Use this.",
+                    "In the Fix match window, search for the right title, select it and choose Use this.",
                 ], Numbered: true),
+                new("Leave unmatched",
+                [
+                    "On a row in Needs review: takes the file off the list and keeps it in Movies or Shows under its file name. For an episode, this includes the other waiting episodes of its show folder, and ones added there later.",
+                    "The file isn't identified again. To match it later, use Fix match on its page or card.",
+                ]),
                 new("Not a movie or show",
                 [
                     "For a sample, a clip or another stray file: choose Not a movie or show in More actions (⋯), or on its row in Needs review.",
@@ -382,6 +389,7 @@ public static class GuideTopics
                 new("Notes",
                 [
                     "Fix match on a show's page or card applies to the other episodes of its show folders, including ones added later.",
+                    "In the Fix match window, the search also takes a year after the title (Heat 1995). Press the Up or Down arrow key to select a title, then Enter to use it.",
                     "Match automatically, in the Fix match window: drops your pick and identifies the files again.",
                     "Fixing a match needs the internet and a TMDB or OMDb key.",
                 ]),

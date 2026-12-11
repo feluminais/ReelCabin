@@ -579,6 +579,7 @@ public sealed class AppHost(
         lock (_keyGate)
         {
             if (key is null || key != _lastOmdbKey || hub.Current.RatingsKeyState == KeyState.Missing) hub.SetRatingsKeyState(KeyState.Ok);
+            hub.SetHasOmdbKey(key is not null);
             _lastOmdbKey = key;
         }
     }

@@ -48,6 +48,15 @@ internal sealed class FakePlayback : IPlaybackService
         return PlayGate ?? Task.CompletedTask;
     }
 
+    /// <summary>The files opened to see what they are, in order.</summary>
+    public List<int> Previewed { get; } = [];
+
+    public Task PreviewAsync(int fileId, CancellationToken ct)
+    {
+        lock (Previewed) Previewed.Add(fileId);
+        return PlayGate ?? Task.CompletedTask;
+    }
+
     public void AnswerFinished(int fileId, bool finished)
     {
         lock (Answers) Answers.Add((fileId, finished));
@@ -184,6 +193,21 @@ internal sealed class FakeSearch : ISearchService
         return Task.FromResult(new SearchResults([], online, State, People, State == OnlineState.Ok ? null : Problem, Genres));
     }
 
+    /// <summary>Every SearchTitlesAsync call: the text and the kind asked for.</summary>
+    public List<(string Query, TitleKind? Kind)> TitleSearches { get; } = [];
+
+    /// <summary>Answers SearchTitlesAsync instead of <see cref="Candidates"/>.</summary>
+    public Func<string, CancellationToken, Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>>>? OnSearchTitles { get; set; }
+
+    public Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> SearchTitlesAsync(string query, TitleKind? kind, CancellationToken ct)
+    {
+        lock (TitleSearches) TitleSearches.Add((query, kind));
+        if (OnSearchTitles is not null) return OnSearchTitles(query, ct);
+
+        IReadOnlyList<SearchCandidate>? found = Problem is null ? Candidates.Where(c => kind is null || c.Kind == kind).ToList() : null;
+        return Task.FromResult(Answer(found));
+    }
+
     /// <summary>What GetPersonCreditsAsync answers.</summary>
     public PersonCredits? Credits { get; set; }
 
@@ -202,12 +226,17 @@ internal sealed class FakeSearch : ISearchService
     /// <summary>What GetDetailsWithCastAsync answers. A title not here gets no answer.</summary>
     public Dictionary<(int TmdbId, TitleKind Kind), TitleDetails> WithCast { get; } = [];
 
+    /// <summary>Answers GetDetailsWithCastAsync instead of <see cref="WithCast"/>.</summary>
+    public Func<int, CancellationToken, Task<OnlineAnswer<TitleDetails>>>? OnDetailsWithCast { get; set; }
+
     /// <summary>Every GetDetailsWithCastAsync call, in order.</summary>
     public List<(int TmdbId, TitleKind Kind)> CastRequests { get; } = [];
 
     public Task<OnlineAnswer<TitleDetails>> GetDetailsWithCastAsync(int tmdbId, TitleKind kind, CancellationToken ct)
     {
         lock (CastRequests) CastRequests.Add((tmdbId, kind));
+        if (OnDetailsWithCast is not null) return OnDetailsWithCast(tmdbId, ct);
+
         return Task.FromResult(new OnlineAnswer<TitleDetails>(WithCast.GetValueOrDefault((tmdbId, kind))));
     }
 
@@ -343,8 +372,24 @@ internal sealed class Titles
 
     public Func<string, Task<bool?>> AskFinished { get; set; } = _ => Task.FromResult<bool?>(null);
 
-    /// <summary>The dialogs the page asks through. Every question goes unanswered unless a test sets some.</summary>
-    public CardDialogs Dialogs { get; set; } = CardDialogs.None;
+    /// <summary>The dialogs the page asks through. Every question but "Fix match" goes unanswered unless a test sets some.</summary>
+    public CardDialogs Dialogs
+    {
+        get => field ??= CardDialogs.None with { ChooseMatch = AnswerMatch };
+        set => field = value.ChooseMatch == CardDialogs.None.ChooseMatch ? value with { ChooseMatch = AnswerMatch } : value;
+    }
+
+    /// <summary>Every time the "Fix match" window was asked for.</summary>
+    public List<MatchQuestion> MatchesAsked { get; } = [];
+
+    /// <summary>What the "Fix match" window answers. Null for cancelled.</summary>
+    public MatchAnswer? MatchAnswer { get; set; }
+
+    private Task<MatchAnswer?> AnswerMatch(MatchQuestion question)
+    {
+        MatchesAsked.Add(question);
+        return Task.FromResult(MatchAnswer);
+    }
 
     public int Identified { get; private set; }
 

@@ -89,6 +89,13 @@ public interface IOwnerLibrary : ILibrary
     /// </summary>
     void MarkNotMedia(int fileId);
 
+    /// <summary>
+    /// Leaves a file that needs review without a match: it leaves the review list and stays in the library under its
+    /// file name, until a match is picked for it or <see cref="ForgetMatch"/> sends it back to identification. An
+    /// episode takes the other waiting episodes of its show folder along. Returns the files left so.
+    /// </summary>
+    IReadOnlyList<int> LeaveUnmatched(int fileId);
+
     /// <summary>Takes back <see cref="MarkNotMedia"/>: the file waits for identification like a new one.</summary>
     void RestoreNotMedia(int fileId);
 

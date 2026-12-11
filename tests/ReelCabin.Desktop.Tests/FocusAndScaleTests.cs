@@ -176,26 +176,6 @@ public class FocusAndScaleTests
     }
 
     [AvaloniaFact]
-    public async Task TitlePage_FixMatch_FocusesTheSearchBoxAndComesBack()
-    {
-        _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
-        _library.Next[1] = 10;
-        var (page, view, window) = await ShownTitle(1);
-        var more = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MoreButton");
-
-        MoreMenu.Choose(window, more, "Fix match");
-        Settle(window);
-        var box = Assert.IsType<TextBox>(Focused(window));
-        Assert.Equal("Input", box.Name);
-
-        page.Picker!.CancelCommand.Execute(null);
-        Settle(window);
-
-        Assert.Same(more, Focused(window));
-        window.Close();
-    }
-
-    [AvaloniaFact]
     public async Task TitlePage_RenameFromTheMenu_FocusesTheBoxAndComesBack()
     {
         _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
@@ -260,37 +240,6 @@ public class FocusAndScaleTests
         window.Close();
     }
 
-    [AvaloniaFact]
-    public async Task Review_SubtleSearchBar_HidesWhilePickerIsOpen_AndRegainsFocusOnClose()
-    {
-        _library.Review.Add(new ReviewItem(1, "Mystery.mkv", "Mystery.mkv", "Mystery", null, Core.Parsing.MediaKind.Movie, null, [], false, []));
-        var page = new ReviewViewModel(_t.Services());
-        await page.RefreshAsync();
-        var view = new ReviewView { DataContext = page };
-        var window = new Window { Width = 1000, Height = 700, Content = view };
-        window.Show();
-        Settle(window);
-
-        var row = page.Items.OfType<ReviewRowViewModel>().Single();
-        var searchBar = view.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.Command, row.SearchCommand));
-        Assert.True(searchBar.IsVisible);
-        searchBar.Focus();
-
-        row.SearchCommand.Execute(null);
-        Settle(window);
-
-        Assert.False(searchBar.IsVisible);
-        var picker = view.GetVisualDescendants().OfType<FixMatchPickerView>().Single(p => p.DataContext is FixMatchPickerViewModel);
-        Assert.Same(picker.FindControl<TextBox>("Input"), Focused(window));
-
-        row.Picker!.CancelCommand.Execute(null);
-        Settle(window);
-
-        Assert.True(searchBar.IsVisible);
-        Assert.Same(searchBar, Focused(window));
-        window.Close();
-    }
-
     private static void PressEscape(Window window)
     {
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
@@ -316,26 +265,6 @@ public class FocusAndScaleTests
         PressEscape(window);
 
         Assert.Equal("", grid.FilterText);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task FixMatch_Escape_ClearsTheTextThenClosesTheSearch()
-    {
-        _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
-        _library.Next[1] = 10;
-        var (page, _, window) = await ShownTitle(1);
-        page.FixMatchCommand.Execute(null);
-        Settle(window);
-        var picker = page.Picker!;
-        Assert.NotEqual("", picker.Query);
-
-        PressEscape(window);
-        Assert.Equal("", picker.Query);
-        Assert.NotNull(page.Picker);
-
-        PressEscape(window);
-        Assert.Null(page.Picker);
         window.Close();
     }
 

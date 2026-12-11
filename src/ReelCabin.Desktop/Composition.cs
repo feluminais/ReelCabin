@@ -133,6 +133,18 @@ public static class Composition
             sp.GetRequiredService<TitleIdStore>(),
             sp.GetRequiredService<SourceAnswerStore>()));
 
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new MetadataSources(
+                sp.GetRequiredService<TmdbClient>(),
+                sp.GetRequiredService<OmdbClient>(),
+                () => settings.Load().HasTmdbKey,
+                () => settings.Load().HasOmdbKey,
+                sp.GetRequiredService<TitleAssembler>(),
+                sp.GetRequiredService<TitleIdStore>());
+        });
+
         // What the app reads titles through: stored answers first, then the sources that are on. IMDb ratings are added
         // to TMDB's titles from IMDb's file when it is loaded, and from OMDb with an OMDb key.
         services.AddSingleton(sp =>
@@ -140,15 +152,8 @@ public static class Composition
             var settings = sp.GetRequiredService<SettingsStore>();
             var titles = sp.GetRequiredService<TitleStore>();
             var saved = sp.GetRequiredService<WatchlistStore>();
-            var sources = new MetadataSources(
-                sp.GetRequiredService<TmdbClient>(),
-                sp.GetRequiredService<OmdbClient>(),
-                () => settings.Load().HasTmdbKey,
-                () => settings.Load().HasOmdbKey,
-                sp.GetRequiredService<TitleAssembler>(),
-                sp.GetRequiredService<TitleIdStore>());
             return new MetadataCache(
-                sources,
+                sp.GetRequiredService<MetadataSources>(),
                 sp.GetRequiredService<MetadataCacheStore>(),
                 (tmdbId, kind) => titles.ByTmdb(tmdbId, kind) is not null || saved.Contains(tmdbId, kind),
                 () => settings.Load().LeadRating,
@@ -203,7 +208,8 @@ public static class Composition
             sp.GetRequiredService<Connectivity>(),
             sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            () => sp.GetRequiredService<MetadataSources>().StandingInFor));
         services.AddSingleton(sp => new MetadataRefresher(
             sp.GetRequiredService<MetadataCache>(),
             sp.GetRequiredService<TitleStore>(),
@@ -562,24 +568,9 @@ public static class Composition
                     dialogs.AskNameAsync,
                     (question, yes) => dialogs.ConfirmAsync(question, yes, danger: true),
                     dialogs.ChoosePosterAsync,
-                    (name, kind, offerAutomatic) => dialogs.ChooseMatchAsync(
-                        answer => new FixMatchPickerViewModel(
-                            sp.GetRequiredService<ISearchService>(), sp.GetRequiredService<ActivityHub>(), name, kind,
-                            choice =>
-                            {
-                                answer(new MatchAnswer(choice));
-                                return Task.CompletedTask;
-                            },
-                            () => answer(null),
-                            offerAutomatic
-                                ? () =>
-                                {
-                                    answer(MatchAnswer.Automatic);
-                                    return Task.CompletedTask;
-                                }
-                                : null,
-                            ratings.Current),
-                        name),
+                    question => dialogs.ChooseMatchAsync(answer => new FixMatchPickerViewModel(
+                        sp.GetRequiredService<ISearchService>(), sp.GetRequiredService<PosterLoader>(), sp.GetRequiredService<ActivityHub>(),
+                        question, answer, ratings.Current)),
                     dialogs.ShowMessageAsync,
                     () => dialogs.PickImageAsync())
                 {
