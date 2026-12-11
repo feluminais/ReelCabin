@@ -175,8 +175,7 @@
             <x:Double x:Key="PosterHeight">264</x:Double>
             <x:Int32 x:Key="PosterDecodeWidth">280</x:Int32>
             <x:Double x:Key="PosterGap">16</x:Double>
-            <Thickness x:Key="PosterCardMargin">0,0,16,12</Thickness>
-            <x:Double x:Key="PosterCellWidth">192</x:Double>
+            <Thickness x:Key="PosterCardMargin">0,0,0,12</Thickness>
             <x:Double x:Key="PosterCellHeight">350</x:Double>
             <x:Boolean x:Key="ScrollLongText">True</x:Boolean>
             <x:Boolean x:Key="SmoothScrolling">True</x:Boolean>
