@@ -120,6 +120,9 @@ public sealed partial class ReviewRowViewModel : ObservableObject
     private Task PlayAsync() => _page.PlayAsync(this);
 
     [RelayCommand]
+    private Task LeaveUnmatchedAsync() => _page.LeaveUnmatchedAsync(this);
+
+    [RelayCommand]
     private Task NotMediaAsync() => _page.NotMediaAsync(this);
 
     private static string SummaryOf(ReviewItem item)
@@ -167,8 +170,8 @@ public sealed class ReviewGroup : ObservableObject
 }
 
 /// <summary>
-/// Needs review: the files the app could not identify with confidence, each with its best TMDB guesses, a search box and
-/// "Not a movie or show". Episodes of one show folder are listed together, because one pick covers them all: the
+/// Needs review: the files the app could not identify with confidence, each with its best guesses, a search, "Leave
+/// unmatched" and "Not a movie or show". Episodes of one show folder are listed together, because one pick covers them all: the
 /// library stores a rule for the folder and puts its other waiting files back in the identification queue.
 /// Every library read goes through a <see cref="BackgroundQuery"/>.
 /// </summary>
@@ -370,7 +373,7 @@ public sealed partial class ReviewViewModel : PageViewModel
 
                 var files = await Task.Run(() => _s.Edits.ApplyFolderMatchAsync(chosen, CancellationToken.None));
                 matched = $"Matched {Plural.Of(files.Count, "file")} to {chosen.ShowName}.";
-                Notice.Show(matched, () => UndoFolderMatchAsync(files));
+                Notice.Show(matched, () => UndoPickAsync(files));
             }
             else
             {
@@ -403,7 +406,7 @@ public sealed partial class ReviewViewModel : PageViewModel
     }
 
     // The files go back to identification, which puts those it still can't decide back on this page.
-    private async Task UndoFolderMatchAsync(IReadOnlyList<int> files)
+    private async Task UndoPickAsync(IReadOnlyList<int> files)
     {
         Hint = null;
         try
@@ -412,7 +415,7 @@ public sealed partial class ReviewViewModel : PageViewModel
         }
         catch (Exception e)
         {
-            _s.Hub.Log(ActivityLevel.Error, $"Couldn't undo the folder match: {e.Message}");
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't undo the change: {e.Message}");
             return;
         }
 
@@ -424,6 +427,33 @@ public sealed partial class ReviewViewModel : PageViewModel
 
     // To see what a file is before deciding. The launcher logs a failed start and ignores a start while another is starting.
     internal Task PlayAsync(ReviewRowViewModel row) => _s.Launcher.PlayAsync(row.FileId);
+
+    // ---- Leave unmatched ----
+
+    // The other waiting episodes of the show folder go along, so the notice counts them.
+    internal async Task LeaveUnmatchedAsync(ReviewRowViewModel row)
+    {
+        Hint = null;
+        row.Notice = null;
+        IReadOnlyList<int> files;
+        try
+        {
+            files = await Task.Run(() => _s.Edits.LeaveUnmatched(row.FileId));
+        }
+        catch (Exception e)
+        {
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't leave the file unmatched: {e.Message}");
+            row.Notice = "Couldn't leave it unmatched.";
+            return;
+        }
+
+        var item = row.Item;
+        var what = files.Count > 1 ? Plural.Of(files.Count, "file")
+            : string.IsNullOrWhiteSpace(item.ParsedTitle) ? item.FileName
+            : item.ParsedTitle;
+        Notice.Show($"Kept {what} in {(item.Kind == MediaKind.Episode ? "Shows" : "Movies")} without a match.", () => UndoPickAsync(files));
+        await RefreshAsync();
+    }
 
     // ---- Not a movie or show ----
 

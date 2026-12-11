@@ -35,7 +35,8 @@ public sealed record TitleCard(
     double? TmdbRating = null,
     double? ImdbRating = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int TmdbVotes = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LeftUnmatched = false);
 
 /// <summary>What a card's menu needs to know about its title, so it offers only what applies.</summary>
 /// <param name="CanPlay">A file of the title can be started.</param>
