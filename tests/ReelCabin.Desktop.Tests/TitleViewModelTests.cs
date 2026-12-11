@@ -376,7 +376,9 @@ public class TitleViewModelTests
 
         AddShow();
         _library.Next[2] = 24;
-        Assert.Equal("Resume S01E04 from 00:23:10", (await Loaded(2)).PlayText);
+        var show = await Loaded(2);
+        Assert.Equal("Resume S01E04 from 00:23:10", show.PlayText);
+        Assert.Equal("Resume S01E04", show.PlayLabel);
 
         _library.Next[2] = 25;
         var next = await Loaded(2);
