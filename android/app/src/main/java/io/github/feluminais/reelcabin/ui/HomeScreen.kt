@@ -24,12 +24,16 @@ import io.github.feluminais.reelcabin.downloads.DownloadBadge
 import io.github.feluminais.reelcabin.library.HomeState
 import io.github.feluminais.reelcabin.net.ContinueItem
 import io.github.feluminais.reelcabin.net.TitleCard
+import io.github.feluminais.reelcabin.ui.library.CardAction
+import io.github.feluminais.reelcabin.ui.library.CardMenu
+import io.github.feluminais.reelcabin.ui.library.CardTitle
 import io.github.feluminais.reelcabin.ui.library.ConnectionStatus
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
 import io.github.feluminais.reelcabin.ui.library.PosterCard
 import io.github.feluminais.reelcabin.ui.library.TabBar
 import io.github.feluminais.reelcabin.ui.library.WatchingStatus
+import io.github.feluminais.reelcabin.ui.library.actionsFor
 import io.github.feluminais.reelcabin.ui.library.yearsText
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 
@@ -47,6 +51,7 @@ public fun HomeScreen(
     status: ConnectionStatus? = null,
     watching: WatchingStatus? = null,
     downloadBadges: Map<Int, DownloadBadge> = emptyMap(),
+    menu: CardMenu? = null,
 ) {
     Scaffold(
         modifier,
@@ -60,7 +65,7 @@ public fun HomeScreen(
             state.failed -> PageMessage(stringResource(R.string.library_load_failed), page, onRetry)
             state.isEmpty -> PageMessage(stringResource(R.string.library_nothing_shared), page)
             state.loading && state.continueWatching.isEmpty() && state.recent.isEmpty() -> PageLoading(page)
-            else -> HomeRows(state, images, onOpen, padding, downloadBadges)
+            else -> HomeRows(state, images, onOpen, padding, downloadBadges, menu)
         }
     }
 }
@@ -72,6 +77,7 @@ private fun HomeRows(
     onOpen: (titleId: Int) -> Unit,
     padding: PaddingValues,
     downloadBadges: Map<Int, DownloadBadge>,
+    menu: CardMenu?,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -89,6 +95,7 @@ private fun HomeRows(
                             images,
                             onClick = { onOpen(item.titleId) },
                             downloadBadge = downloadBadges[item.titleId] ?: DownloadBadge.None,
+                            actions = menu?.actionsFor(CardTitle(item.titleId, item.titleName, item.state)).orEmpty(),
                         )
                     }
                 }
@@ -108,6 +115,7 @@ private fun HomeRows(
                             images,
                             onClick = { onOpen(card.titleId) },
                             downloadBadge = downloadBadges[card.titleId] ?: DownloadBadge.None,
+                            actions = menu?.actionsFor(CardTitle(card.titleId, card.name, card.state), recent = true).orEmpty(),
                         )
                     }
                 }
@@ -139,6 +147,7 @@ private fun ContinueCard(
     images: ImageLoader,
     onClick: () -> Unit,
     downloadBadge: DownloadBadge,
+    actions: List<CardAction>,
     modifier: Modifier = Modifier,
 ) {
     PosterCard(
@@ -150,6 +159,7 @@ private fun ContinueCard(
         modifier = modifier.width(CARD_WIDTH),
         progress = if (item.durationS > 0 && item.positionS > 0) (item.positionS / item.durationS).toFloat() else null,
         downloadBadge = downloadBadge,
+        actions = actions,
     )
 }
 
@@ -159,6 +169,7 @@ private fun RecentCard(
     images: ImageLoader,
     onClick: () -> Unit,
     downloadBadge: DownloadBadge,
+    actions: List<CardAction>,
     modifier: Modifier = Modifier,
 ) {
     PosterCard(
@@ -169,6 +180,7 @@ private fun RecentCard(
         onClick = onClick,
         modifier = modifier.width(CARD_WIDTH),
         downloadBadge = downloadBadge,
+        actions = actions,
     )
 }
 

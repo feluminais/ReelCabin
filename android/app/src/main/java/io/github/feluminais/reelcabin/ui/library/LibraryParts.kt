@@ -5,12 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +35,7 @@ import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.library.FileStatus
 import io.github.feluminais.reelcabin.library.Poster
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinSecondaryButton
+import java.util.Locale
 
 /** A poster at the card width, loaded by [images]. A plain tile when the title has none. */
 @Composable
@@ -99,6 +105,30 @@ internal fun yearsText(year: Int?, endYear: Int?): String? = when {
     year == null -> null
     endYear == null || endYear == year -> year.toString()
     else -> stringResource(R.string.title_years, year, endYear)
+}
+
+/** The scores that are known, each beside its source. Takes no space when there is none. */
+@Composable
+internal fun RatingsRow(imdb: Double?, tmdb: Double?, modifier: Modifier = Modifier) {
+    val scores = listOfNotNull(
+        imdb?.let { it to stringResource(R.string.title_imdb) },
+        tmdb?.let { it to stringResource(R.string.title_tmdb) },
+    )
+    if (scores.isEmpty()) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        scores.forEach { (score, source) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(String.format(Locale.ROOT, "%.1f", score), style = MaterialTheme.typography.labelLarge)
+                Text(source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }
 
 private const val POSTER_RATIO = 2f / 3f

@@ -110,10 +110,42 @@
     <string name="library_no_matches">No matches</string>
     <string name="library_search_failed">Couldn\'t search</string>
 
+    <!-- Library: search -->
+    <string name="search_people">People</string>
+    <string name="search_genres">Genres</string>
+    <string name="search_in_library">%1$d in library</string>
+    <string name="search_looking_online">Searching online…</string>
+    <string name="search_online_failed">Couldn\'t search online</string>
+
+    <!-- Library: a person, a genre, and titles the library doesn't have -->
+    <string name="person_actor">Actor</string>
+    <string name="person_director">Director</string>
+    <string name="person_writer">Writer</string>
+    <string name="person_producer">Producer</string>
+    <string name="person_editor">Editor</string>
+    <string name="person_born">Born %1$s</string>
+    <string name="person_died">Died %1$s</string>
+    <string name="browse_library">Library</string>
+    <string name="browse_nothing">Nothing found</string>
+    <string name="online_movie">Movie</string>
+    <string name="online_show">Show</string>
+    <string name="online_not_in_library">Not in library</string>
+
+    <!-- Library: a card's long-press menu -->
+    <string name="card_reset_progress">Reset progress</string>
+    <string name="card_reset_question">Reset progress of \"%1$s\"?</string>
+    <string name="card_reset_detail">It becomes unwatched. This can\'t be undone.</string>
+    <string name="card_reset">Reset</string>
+    <string name="card_remove_recent">Remove from Recently added</string>
+    <string name="card_removed_recent">%1$s removed from Recently added</string>
+    <string name="card_undo">Undo</string>
+    <string name="card_not_connected">Not connected</string>
+
     <!-- Library: a title -->
     <string name="title_gone">This title isn\'t in the library anymore.</string>
     <string name="title_years">%1$d–%2$d</string>
     <string name="title_files">Files</string>
+    <string name="title_people">Cast and crew</string>
     <string name="title_play">Play</string>
     <string name="title_stopped_at">Stopped at %1$s</string>
     <string name="title_file_missing">File missing</string>

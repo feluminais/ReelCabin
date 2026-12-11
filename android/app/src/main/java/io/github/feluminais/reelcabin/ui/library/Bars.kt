@@ -2,6 +2,7 @@ package io.github.feluminais.reelcabin.ui.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,7 +96,7 @@ internal fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
 /**
  * A title as a poster with its name under it, and [detail], such as its years, under that. [progress], from 0 to 1, is
- * drawn along the poster's bottom edge, so every card's name starts at the same height.
+ * drawn along the poster's bottom edge, so every card's name starts at the same height. A long press opens [actions].
  */
 @Composable
 internal fun PosterCard(
@@ -103,10 +108,22 @@ internal fun PosterCard(
     modifier: Modifier = Modifier,
     progress: Float? = null,
     downloadBadge: DownloadBadge = DownloadBadge.None,
+    actions: List<CardAction> = emptyList(),
 ) {
-    Column(modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val press = if (actions.isEmpty()) {
+        Modifier.clickable(onClick = onClick)
+    } else {
+        Modifier.combinedClickable(
+            onLongClickLabel = stringResource(R.string.title_more),
+            onLongClick = { menuOpen = true },
+            onClick = onClick,
+        )
+    }
+    Column(modifier.then(press), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)) {
             PosterImage(posterPath, images, Modifier.fillMaxWidth())
+            CardMenuPopup(actions, menuOpen, onDismiss = { menuOpen = false })
             if (downloadBadge != DownloadBadge.None) {
                 DownloadBadgeTag(
                     downloadBadge,

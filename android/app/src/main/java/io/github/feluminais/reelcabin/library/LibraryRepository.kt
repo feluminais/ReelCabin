@@ -11,7 +11,11 @@ import io.github.feluminais.reelcabin.net.ContinueItem
 import io.github.feluminais.reelcabin.net.ExtraReply
 import io.github.feluminais.reelcabin.net.FileReply
 import io.github.feluminais.reelcabin.net.NextReply
+import io.github.feluminais.reelcabin.net.PersonCredits
+import io.github.feluminais.reelcabin.net.PersonDetails
+import io.github.feluminais.reelcabin.net.SearchCandidate
 import io.github.feluminais.reelcabin.net.TitleCard
+import io.github.feluminais.reelcabin.net.TitleDetails
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
 import io.github.feluminais.reelcabin.net.WatchedRequest
@@ -27,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
 import java.util.Locale
+import io.github.feluminais.reelcabin.net.SearchResults as ServerSearchResults
 
 /** The two lists of the library. */
 public enum class MediaKind(public val wire: TitleKind) {
@@ -105,6 +110,10 @@ public class LibraryRepository(
     public val connected: Boolean
         get() = monitor.state.value == ConnectionState.Connected
 
+    /** The server couldn't be reached last time. What the phone keeps is all there is for now. */
+    public val unreachable: Boolean
+        get() = monitor.state.value == ConnectionState.Unreachable
+
     /** Tells every open screen to reload from the server (or cache). */
     public fun notifyChanged() {
         _changed.tryEmit(Unit)
@@ -169,12 +178,57 @@ public class LibraryRepository(
         if (monitor.state.value == ConnectionState.Unreachable) {
             cachedSearch(query)?.let { return Outcome.Ok(it) }
         }
-        val route = "search/local?q=${URLEncoder.encode(query, Charsets.UTF_8.name())}&limit=$SEARCH_LIMIT"
+        val route = "search/local?q=${query.encoded()}&limit=$SEARCH_LIMIT"
         val outcome = told(apiCall { api.get<List<TitleCard>>(route) }.map { cards -> cards.map(::hitOf) })
         if (outcome is Outcome.Err && outcome.error is AppError.Unreachable) {
             cachedSearch(query)?.let { return Outcome.Ok(it) }
         }
         return outcome
+    }
+
+    /** Every title of both lists: as last kept, or read now when one was never kept. Empty when neither can be read. */
+    public suspend fun allTitles(): List<TitleCard> =
+        MediaKind.entries.flatMap { kind -> cache.titles(kind) ?: (titles(kind) as? Outcome.Ok)?.value.orEmpty() }
+
+    /** The library, people, genres and online titles that match [text], as the PC's search finds them. */
+    public suspend fun searchOnline(text: String): Outcome<ServerSearchResults> =
+        online("search?q=${text.trim().encoded()}") { api.get(it) }
+
+    /** Who a person is. [id] is TMDB's. */
+    public suspend fun person(id: Int): Outcome<PersonDetails> = online("search/people/$id/details") { api.get(it) }
+
+    /** What a person acted in and directed. [id] is TMDB's. */
+    public suspend fun personCredits(id: Int): Outcome<PersonCredits> = online("search/people/$id") { api.get(it) }
+
+    /** TMDB's titles of a genre. */
+    public suspend fun onlineOfGenre(genre: String): Outcome<List<SearchCandidate>> =
+        online("search/discover?genre=${genre.encoded()}") { api.get(it) }
+
+    /** A title as its source describes it, with everyone in its cast. [tmdbId] as the library has it. */
+    public suspend fun titleWithCast(tmdbId: Int, kind: TitleKind): Outcome<TitleDetails> =
+        online("online/${if (kind == TitleKind.Show) "tv" else "movie"}/$tmdbId?cast=true") { api.get(it) }
+
+    /** Forgets that the title was watched and where it stopped. */
+    public suspend fun resetProgress(titleId: Int): Outcome<Unit> {
+        val outcome = told(apiCall { api.send<Unit>("DELETE", "titles/$titleId/progress") })
+        if (outcome is Outcome.Ok) {
+            refreshTitles(listOf(titleId))
+            notifyChanged()
+        }
+        return outcome
+    }
+
+    /** Takes the title off Recently added until a new file of it is added, or with [dismissed] false puts it back. */
+    public suspend fun setRecentDismissed(titleId: Int, dismissed: Boolean): Outcome<Unit> {
+        val outcome = told(apiCall { api.send<Unit>(if (dismissed) "POST" else "DELETE", "recent/$titleId/dismiss") })
+        if (outcome is Outcome.Ok) notifyChanged()
+        return outcome
+    }
+
+    // A question only the server can answer. Out of reach, it isn't asked: the page has shown what the phone keeps.
+    private suspend fun <T> online(route: String, call: suspend (String) -> T): Outcome<T> {
+        if (monitor.state.value == ConnectionState.Unreachable) return Outcome.Err(AppError.Unreachable())
+        return told(apiCall { call(route) })
     }
 
     /** The file of the episode to play next, or null when there is none or the title is gone. */
@@ -246,6 +300,8 @@ public class LibraryRepository(
 }
 
 private fun Outcome<*>.isNotFound(): Boolean = ((this as? Outcome.Err)?.error as? AppError.Api)?.code == ApiErrorCode.NotFound
+
+private fun String.encoded(): String = URLEncoder.encode(this, Charsets.UTF_8.name())
 
 private fun <T, R> Outcome<T>.map(transform: (T) -> R): Outcome<R> = when (this) {
     is Outcome.Ok -> Outcome.Ok(transform(value))
