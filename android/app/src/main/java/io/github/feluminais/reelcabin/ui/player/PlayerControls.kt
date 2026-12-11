@@ -26,7 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -203,7 +203,7 @@ private fun MoreMenuButton(loading: Boolean, menu: PlayerMenu, onMenuOpenChange:
     }
     Box {
         IconButton(onClick = { setMore(true) }) {
-            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.player_more))
+            Icon(Icons.Rounded.MoreHoriz, contentDescription = stringResource(R.string.player_more))
         }
         ReelCabinDropdownMenu(expanded = moreOpen, onDismissRequest = { setMore(false) }) {
             DropdownMenuItem(

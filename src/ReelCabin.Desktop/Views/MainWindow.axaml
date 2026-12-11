@@ -127,16 +127,16 @@
             <Setter Property="Data" Value="{StaticResource IconSeries}" />
         </Style>
         <Style Selector="Path.icon[Tag=Watchlist]">
-            <Setter Property="Data" Value="M6 3.8 H14 Q14.5 3.8 14.5 4.3 V16.2 L10 13.2 L5.5 16.2 V4.3 Q5.5 3.8 6 3.8 Z" />
+            <Setter Property="Data" Value="{StaticResource IconWatchlist}" />
         </Style>
         <Style Selector="Path.icon[Tag=Collections]">
-            <Setter Property="Data" Value="M4 7 H16 Q16.5 7 16.5 7.5 V15.5 Q16.5 16 16 16 H4 Q3.5 16 3.5 15.5 V7.5 Q3.5 7 4 7 Z M5.5 4.8 H14.5 M7 2.8 H13" />
+            <Setter Property="Data" Value="{StaticResource IconCollections}" />
         </Style>
         <Style Selector="Path.icon[Tag=Folders]">
-            <Setter Property="Data" Value="M3.5 5.5 Q3.5 5 4 5 H8 L9.8 7 H16 Q16.5 7 16.5 7.5 V14.5 Q16.5 15 16 15 H4 Q3.5 15 3.5 14.5 Z" />
+            <Setter Property="Data" Value="{StaticResource IconFolder}" />
         </Style>
         <Style Selector="Path.icon[Tag=Sharing]">
-            <Setter Property="Data" Value="M5 8 A2 2 0 1 0 5 12 A2 2 0 1 0 5 8 Z M14.5 3 A2 2 0 1 0 14.5 7 A2 2 0 1 0 14.5 3 Z M14.5 13 A2 2 0 1 0 14.5 17 A2 2 0 1 0 14.5 13 Z M6.8 9.1 L12.7 5.9 M6.8 10.9 L12.7 14.1" />
+            <Setter Property="Data" Value="{StaticResource IconSharing}" />
         </Style>
         <Style Selector="Path.icon[Tag=Settings]">
             <Setter Property="Data" Value="M3.5 6.5 H16.5 M3.5 13.5 H16.5 M7 4.5 V8.5 M13 11.5 V15.5" />
@@ -152,7 +152,7 @@
             <Setter Property="ClipToBounds" Value="False" />
         </Style>
         <Style Selector="Path.icon.search">
-            <Setter Property="Data" Value="M9 3.8 A5.2 5.2 0 1 0 9 14.2 A5.2 5.2 0 1 0 9 3.8 Z M12.9 12.9 L16.3 16.3" />
+            <Setter Property="Data" Value="{StaticResource IconSearch}" />
             <Setter Property="Width" Value="18" />
             <Setter Property="Height" Value="18" />
             <Setter Property="Margin" Value="-1,0,0,0" />
@@ -327,7 +327,7 @@
                                                IsVisible="{Binding StatusBar.UnavailableFolders, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                     <StackPanel Orientation="Horizontal" Spacing="6"
                                                 IsVisible="{Binding StatusBar.Player, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                        <Path Data="M0 0 L8 4.5 L0 9 Z" Fill="{DynamicResource AccentTextBrush}"
+                                        <Path Data="{StaticResource IconPlay}" Fill="{DynamicResource AccentTextBrush}" Stretch="Uniform"
                                               Width="8" Height="9" VerticalAlignment="Center" />
                                         <TextBlock Text="{Binding StatusBar.Player}" />
                                     </StackPanel>

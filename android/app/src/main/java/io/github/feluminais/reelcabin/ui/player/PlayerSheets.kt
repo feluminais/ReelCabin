@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +61,7 @@ import io.github.feluminais.reelcabin.player.Chapter
 import io.github.feluminais.reelcabin.player.EpisodeChoice
 import io.github.feluminais.reelcabin.player.PlayerState
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinButton
+import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinSecondaryButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
@@ -356,7 +356,7 @@ internal fun PartyStatusPill(bar: PartyBar, onClick: () -> Unit, modifier: Modif
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Groups, contentDescription = null, tint = fgColor, modifier = Modifier.size(18.dp))
+        Icon(ReelCabinIcons.WatchTogether, contentDescription = null, tint = fgColor, modifier = Modifier.size(18.dp))
         Text(bar.people.size.toString(), style = MaterialTheme.typography.labelLarge, color = fgColor)
         if (summary != null) {
             Text(
