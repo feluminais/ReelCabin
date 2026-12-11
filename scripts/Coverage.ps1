@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Runs the .NET tests with code coverage and writes a summary plus an HTML report to coverage-report/. Fails when

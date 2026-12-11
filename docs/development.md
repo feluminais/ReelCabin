@@ -19,7 +19,8 @@ scripts/Test.ps1
 
 `scripts/Test.ps1` builds, then runs the .NET tests and the Android checks. It leaves the PC usable meanwhile: it runs at
 below-normal priority, keeps to about 10 threads, and runs one build or test run at a time, so a second run waits for
-the first.
+the first. A .NET test run still going after 20 minutes is stopped with everything it started, and the run fails with
+the suite and "(time limit)", so a hung test can't keep the other runs waiting.
 
 | Switch | Does |
 | --- | --- |

@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Installs the minified Android app on a throwaway emulator and uses it against a test sharing server: the smoke test
@@ -35,6 +37,9 @@
   activity are read from the APK.
 .PARAMETER Keep
   Keeps the run folder after a pass too.
+.PARAMETER CheckOnly
+  Checks only that the run has everything it needs, and fails as a run would when something is missing. Builds and
+  starts nothing. scripts/release-android.ps1 checks this before its build.
 .EXAMPLE
   scripts/Test-SmokeAndroid.ps1
 .EXAMPLE
@@ -42,7 +47,8 @@
 #>
 param(
     [string]$Apk,
-    [switch]$Keep
+    [switch]$Keep,
+    [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -100,6 +106,7 @@ if ($Apk) {
 }
 $accel = & $emulator -accel-check 2>&1
 if ($LASTEXITCODE -ne 0) { throw "The emulator cannot use hardware acceleration here:`n$($accel -join "`n")" }
+if ($CheckOnly) { return }
 
 $id = [guid]::NewGuid().ToString('N').Substring(0, 8)
 $run = Join-Path ([IO.Path]::GetTempPath()) "reelcabin-smoke-android-$id"
@@ -244,7 +251,6 @@ try {
     if (-not $Apk) {
         Push-Location (Join-Path $root 'android')
         try {
-            # By module: release-android.ps1, which calls this script, has an Invoke-Gradle of its own.
             $gradle = HeavyJob\Invoke-Gradle (@(Get-GradleCaps) + ':app:assembleR8check' + '--console=plain')
         }
         finally {

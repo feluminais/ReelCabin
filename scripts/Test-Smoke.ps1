@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Starts the published desktop app and checks that it really runs: the smoke test of what ships.
