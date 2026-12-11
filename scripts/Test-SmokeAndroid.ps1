@@ -185,45 +185,43 @@ function Invoke-Tap($node) {
     Invoke-Adb shell input tap $x $y | Out-Null
 }
 
-# Types $Value into the field that $Find returns, and checks what arrived. The app's text fields drop characters
-# when key events come faster than it updates them (seen under load). So the text goes in chunks, and after each
-# chunk the field is read back from the screen: typing continues from what is really there, and a chunk that arrived
-# damaged is deleted and typed again. This verifies the driver's own input. It is not a second try of a stage: a
-# stage still fails on the first wrong outcome. Masked fields are read with the password shown.
-function Set-FieldText([scriptblock]$Find, [string]$Value, [string]$Name) {
+# Types $Value into the field that $Find returns, then reads the field back once and fails the stage on any
+# difference. Masked fields are read with the password shown.
+# One `input text` command stamps all its key events with the time it starts (KeyCharacterMap::getEvents in AOSP)
+# and injects them one after another, each waiting for the app. Android's input dispatcher drops any key event it
+# delivers 10 s or more after its stamp (isStaleEvent in InputDispatcherPolicyInterface.h) and logs "Dropped event
+# because it is stale.". On a loaded emulator a whole invite took over 10 s and lost its end. So the text goes in
+# pieces of $Piece characters, each its own command, which took at most about 5 s under load (measured 2026-12-11).
+# Nothing is read back, deleted or typed again between pieces.
+function Set-FieldText([scriptblock]$Find, [string]$Value, [string]$Name, [int]$Piece = 40) {
+    $field = Wait-Screen $Find "the $Name field"
+    # Keys go to the focused view, and an empty field has no focus until it is tapped.
+    if (-not "$($field.text)") { Invoke-Tap $field }
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    $chunk = 40
-    $retyped = 0
-    $wanted = ''
-    $null = Wait-Screen $Find "the $Name field"
-    while ($true) {
-        $field = & $Find @(Get-Screen -Settled)
-        if (-not $field) { throw "The $Name field went away while it was typed in." }
-        $text = "$($field.text)"
-        if ($text -eq $Value) { break }
-        # An empty field may not have the focus: a tap during a layout change can land beside it.
-        if (-not $text) { Invoke-Tap $field }
-        if ($text -ne $wanted) {
-            # The last chunk arrived short or damaged.
-            if (++$retyped -gt 10) {
-                throw "The $Name field held '$text' after 10 chunks arrived wrong. Wanted '$Value'."
-            }
-        }
-        $same = 0
-        while ($same -lt $text.Length -and $same -lt $Value.Length -and $text[$same] -eq $Value[$same]) { $same++ }
-        if ($same -lt $text.Length) {
-            # Deletes back to the part that is right. The cursor stays at the end while text is typed.
-            Invoke-Adb shell input keyevent @(1..($text.Length - $same) | ForEach-Object { 'KEYCODE_DEL' }) | Out-Null
-        }
-        $wanted = $Value.Substring(0, [math]::Min($Value.Length, $same + $chunk))
-        # Nothing is left to type when the deletion alone made the field right.
-        if ($wanted.Length -gt $same) {
-            # input text ends at a space: %s stands for one.
-            Invoke-Adb shell input text ($wanted.Substring($same) -replace ' ', '%s') | Out-Null
-        }
+    $slowest = 0.0
+    for ($at = 0; $at -lt $Value.Length; $at += $Piece) {
+        $part = $Value.Substring($at, [math]::Min($Piece, $Value.Length - $at))
+        $pieceClock = [Diagnostics.Stopwatch]::StartNew()
+        # input text ends its argument at a space: %s stands for one.
+        Invoke-Adb shell input text ($part -replace ' ', '%s') | Out-Null
+        $slowest = [math]::Max($slowest, $pieceClock.Elapsed.TotalSeconds)
     }
-    $script:typing[$Name] = '{0} characters in {1:N1} s, {2} chunk(s) arrived wrong' -f $Value.Length,
-        $clock.Elapsed.TotalSeconds, $retyped
+    $field = & $Find @(Get-Screen -Settled)
+    $text = "$($field.text)"
+    if ($text -cne $Value) {
+        # Logcat was cleared after the install, so a stale drop found here happened during this run.
+        $stale = @(Invoke-Adb logcat -d -s InputDispatcher:I |
+                Where-Object { $_ -match 'Dropped event because it is stale' })
+        $who = if ($stale) {
+            "Android's input dispatcher dropped $($stale.Count) stale key event(s): the driver's pieces were too slow"
+        }
+        else { "Android's input dispatcher dropped no key event as stale: the app lost or changed the text" }
+        $took = '{0:N1}' -f $slowest
+        throw "The $Name field holds '$text' ($($text.Length) characters). Wanted '$Value' ($($Value.Length)). " +
+            "$who. Slowest piece: $took s."
+    }
+    $script:typing[$Name] = '{0} characters in {1:N1} s, slowest piece {2:N1} s' -f $Value.Length,
+        $clock.Elapsed.TotalSeconds, $slowest
     Write-Step "  $Name typed: $($script:typing[$Name])"
 }
 
