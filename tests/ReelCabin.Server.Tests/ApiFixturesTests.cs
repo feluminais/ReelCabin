@@ -29,7 +29,7 @@ public sealed class ApiFixturesTests
     private static readonly Type[] OtherRoots =
     [
         typeof(ApiErrorBody), typeof(ProgressEntry), typeof(ContinueItem), typeof(TitleCard), typeof(TitleDetailsView),
-        typeof(SearchResults), typeof(TitleDetails), typeof(SeasonDetails),
+        typeof(SearchResults), typeof(TitleDetails), typeof(SeasonDetails), typeof(PersonCredits), typeof(PersonDetails),
     ];
 
     private static readonly CardState Card = new(true, true, true, false, true, false, true, true, true);
@@ -105,11 +105,20 @@ public sealed class ApiFixturesTests
         new EpisodeRow(40, 1, 2, "The Detail", "2002-06-09", 60, false, 12, true, 600.25, 3480, false, true),
         new FileView(13, "Extra.mkv", "Extra.mkv", false, true, 30.5, 900, false, true),
         new SearchResults(
-            [Card1], [new OnlineResult(Candidate, 7)], OnlineState.Ok, [new PersonCandidate(1158, "Al Pacino", "Acting")],
+            [Card1], [new OnlineResult(Candidate, 7)], OnlineState.Ok, [new PersonCandidate(1158, "Al Pacino", "Acting") { ProfilePath = "/al.jpg" }],
             new MetadataProblem(UnavailableReason.Offline, ApiService.Omdb, WhenOffset), ["Crime", "Drama"]),
         new OnlineResult(Candidate, 7),
         Candidate,
-        new PersonCandidate(1158, "Al Pacino", "Acting"),
+        new PersonCandidate(1158, "Al Pacino", "Acting") { ProfilePath = "/al.jpg" },
+        new PersonCredits([Candidate], [Candidate]),
+        new PersonDetails(1158, "Al Pacino", "Acting")
+        {
+            ProfilePath = "/al.jpg",
+            Birthday = new DateOnly(1940, 4, 25),
+            Deathday = new DateOnly(2040, 4, 25),
+            Birthplace = "New York City",
+            Biography = "An American actor.",
+        },
         new TitleDetails(
             1438, TitleKind.Show, "The Wire", 2002, 2008, "Baltimore.", 9.3, "/wire.jpg", 60, [1, 2], false, "tt0306414", 9.3, 400_000,
             WhenOffset, Facts, 8.6, RatingSource.Imdb) { Cast = [new CastMember(1158, "Al Pacino", "Vincent Hanna", 62, "/al.jpg")] },

@@ -29,6 +29,9 @@ public interface IMetadataProvider
     /// <summary>What a person acted in and directed. Empty from a source that knows no people.</summary>
     Task<PersonCredits> GetPersonCreditsAsync(int personId, CancellationToken ct) => Task.FromResult(new PersonCredits([], []));
 
+    /// <summary>Who a person is. Null from a source that knows no people.</summary>
+    Task<PersonDetails?> GetPersonAsync(int personId, CancellationToken ct) => Task.FromResult<PersonDetails?>(null);
+
     Task<(int TmdbId, TitleKind Kind)?> FindByImdbIdAsync(string imdbId, CancellationToken ct);
 
     Task<TitleDetails> GetTitleAsync(int tmdbId, TitleKind kind, CancellationToken ct);

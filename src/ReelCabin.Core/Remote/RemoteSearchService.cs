@@ -91,6 +91,9 @@ public sealed class RemoteSearchService(ApiClient client) : ISearchService
     public Task<OnlineAnswer<PersonCredits>> GetPersonCreditsAsync(int personId, CancellationToken ct) =>
         TryAsync(() => client.GetAsync<PersonCredits>(string.Create(CultureInfo.InvariantCulture, $"search/people/{personId}"), ct));
 
+    public Task<OnlineAnswer<PersonDetails>> GetPersonAsync(int personId, CancellationToken ct) =>
+        TryAsync(() => client.GetAsync<PersonDetails>(string.Create(CultureInfo.InvariantCulture, $"search/people/{personId}/details"), ct));
+
     public Task<OnlineAnswer<SeasonDetails>> GetOnlineSeasonAsync(int tmdbId, int season, CancellationToken ct) =>
         GetOnlineSeasonAsync(tmdbId, season, omdbScores: false, ct);
 

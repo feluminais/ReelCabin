@@ -52,6 +52,8 @@ class ApiModelsTest {
         Record("PartyStatus", PartyStatus.serializer()),
         Record("PartySummary", PartySummary.serializer()),
         Record("PersonCandidate", PersonCandidate.serializer()),
+        Record("PersonCredits", PersonCredits.serializer()),
+        Record("PersonDetails", PersonDetails.serializer()),
         Record("PersonRef", PersonRef.serializer()),
         Record("PingReply", PingReply.serializer()),
         Record("Progress", Progress.serializer()),

@@ -581,6 +581,18 @@ public sealed class RemoteLibraryTests
     }
 
     [Fact]
+    public async Task APersonsDetails_RoundTripThroughTheServer()
+    {
+        await using var world = await World.StartAsync();
+        var ann = new PersonDetails(42, "Ann", "Acting") { ProfilePath = "/ann.jpg", Birthday = new DateOnly(1970, 1, 2), Birthplace = "Rome" };
+        world.Fixture.Provider.Person = ann;
+
+        var answer = await new RemoteSearchService(world.Client).GetPersonAsync(42, Ct);
+
+        Assert.Equal(ann, answer.Value);
+    }
+
+    [Fact]
     public async Task ViewerFacets_IncludeOnlyReachableCollectionFacts()
     {
         await using var world = await World.StartAsync();

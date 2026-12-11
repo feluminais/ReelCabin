@@ -559,7 +559,29 @@ public data class SearchCandidate(
 public data class OnlineResult(public val candidate: SearchCandidate, public val libraryTitleId: Int? = null)
 
 @Serializable
-public data class PersonCandidate(public val id: Int, public val name: String, public val department: String? = null)
+public data class PersonCandidate(
+    public val id: Int,
+    public val name: String,
+    public val department: String? = null,
+    public val profilePath: String? = null,
+)
+
+/** A person's movies and shows, most voted first. */
+@Serializable
+public data class PersonCredits(public val acting: List<SearchCandidate>, public val directing: List<SearchCandidate>)
+
+/** Who a person is. Null for whatever TMDB leaves empty. */
+@Serializable
+public data class PersonDetails(
+    public val id: Int,
+    public val name: String,
+    public val department: String? = null,
+    public val profilePath: String? = null,
+    public val birthday: String? = null,
+    public val deathday: String? = null,
+    public val birthplace: String? = null,
+    public val biography: String? = null,
+)
 
 @Serializable
 public data class SearchResults(
@@ -568,7 +590,7 @@ public data class SearchResults(
     public val state: OnlineState,
     public val people: List<PersonCandidate>? = null,
     public val problem: MetadataProblem? = null,
-    /** Genres whose names match the query, which the PC's search offers to browse. The phone doesn't yet. */
+    /** Every genre TMDB knows. The search offers those whose names match. */
     public val genres: List<String>? = null,
 )
 
