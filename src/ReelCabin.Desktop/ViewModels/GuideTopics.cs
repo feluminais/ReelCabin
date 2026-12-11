@@ -357,6 +357,7 @@ public static class GuideTopics
                 new("Needs review",
                 [
                     "Open Needs review, at the bottom of the sidebar. It shows while files wait.",
+                    "Choose Play on a row to see what the file is. No progress is saved.",
                     "Pick a candidate with Use this, or search for the right title first.",
                 ], Numbered: true),
                 new("A wrong match",

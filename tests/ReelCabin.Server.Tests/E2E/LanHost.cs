@@ -188,6 +188,8 @@ public sealed class LanHost
         public Task PlayAsync(int fileId, bool fromStart, CancellationToken ct, string? playerId = null, PlaybackTracks? tracks = null) =>
             Task.CompletedTask;
 
+        public Task PreviewAsync(int fileId, CancellationToken ct) => Task.CompletedTask;
+
         public void AnswerFinished(int fileId, bool finished)
         {
         }

@@ -50,6 +50,8 @@ of new copies that replaced missing files.
 
 - **Fix match** and **Not a movie or show** on a title apply to every file of it, including second versions and
   missing files.
+- **Play** in Needs review opens the file from the start in the chosen player. No progress is saved and nothing is marked
+  watched.
 - **Leave unmatched** in Needs review keeps a file in Movies or Shows under its file name and stops looking it up. An
   episode takes the other waiting episodes of its show folder along, and ones added there later. **Fix match** still works
   on the title, and its **Match automatically** looks the files up again. The title stays out of Recently added.

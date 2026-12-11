@@ -48,6 +48,15 @@ internal sealed class FakePlayback : IPlaybackService
         return PlayGate ?? Task.CompletedTask;
     }
 
+    /// <summary>The files opened to see what they are, in order.</summary>
+    public List<int> Previewed { get; } = [];
+
+    public Task PreviewAsync(int fileId, CancellationToken ct)
+    {
+        lock (Previewed) Previewed.Add(fileId);
+        return PlayGate ?? Task.CompletedTask;
+    }
+
     public void AnswerFinished(int fileId, bool finished)
     {
         lock (Answers) Answers.Add((fileId, finished));

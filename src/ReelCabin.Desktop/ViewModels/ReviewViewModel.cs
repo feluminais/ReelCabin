@@ -425,8 +425,8 @@ public sealed partial class ReviewViewModel : PageViewModel
 
     // ---- Play ----
 
-    // To see what a file is before deciding. The launcher logs a failed start and ignores a start while another is starting.
-    internal Task PlayAsync(ReviewRowViewModel row) => _s.Launcher.PlayAsync(row.FileId);
+    // To see what a file is before deciding, so no progress is kept. The launcher logs a failed start and ignores a start while another is starting.
+    internal Task PlayAsync(ReviewRowViewModel row) => _s.Launcher.PreviewAsync(row.FileId);
 
     // ---- Leave unmatched ----
 
