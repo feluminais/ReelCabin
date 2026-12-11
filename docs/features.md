@@ -8,7 +8,8 @@
   rating of a show outside your library. Type `>` for commands such as *Rescan library*. With nothing typed it lists your
   last 20 searches. A search stays in the box for 5 minutes after you close it.
 - `Ctrl+F` also finds genres, actors, directors and decades ("90s") among your titles and your watchlist, and picking
-  one lists what has it. A person found online lists their movies and shows.
+  one lists what has it. A person found online lists their movies and shows. Filters set on one of these pages stay on
+  for the next one opened within 30 minutes of leaving it.
 - **Movies**, **Shows** and the **Watchlist** filter by name, and under **Filters** by genre, actor, director or
   creator, decade, rating, length and language. Movies and shows can be narrowed to unwatched ones.
 - A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got.
