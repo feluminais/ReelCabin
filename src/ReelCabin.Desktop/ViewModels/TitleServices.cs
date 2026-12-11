@@ -54,6 +54,9 @@ public sealed record TitleServices(
     /// <summary>Tiles or rows on the Continue watching and Recently added pages.</summary>
     public ListLooks Looks { get; init; } = new();
 
+    /// <summary>The colour and blur of the collections' tiles.</summary>
+    public CollectionLooks CollectionLooks { get; init; } = new();
+
     public RatingVisibility VisibleRatings => Ratings?.Current ?? RatingVisibility.All;
 
     public EpisodeRatingStore? EpisodeRatings { get; init; }

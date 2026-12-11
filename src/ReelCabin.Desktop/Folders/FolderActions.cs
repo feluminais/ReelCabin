@@ -15,6 +15,10 @@ public sealed record FolderOutcome(string? Problem)
     public static FolderOutcome Refused(string problem) => new(problem);
 }
 
+/// <param name="Preview">What a delete would take along. Null when it can't be done.</param>
+/// <param name="Problem">Why not, in words for the user. Null when it can.</param>
+public sealed record IgnoredLook(IgnoredPreview? Preview, string? Problem);
+
 /// <summary>
 /// What the Folders page can do. Each call writes to the database and returns. Scanning and identification carry on
 /// in the background (<see cref="WhenIdleAsync"/> waits for them).
@@ -32,6 +36,15 @@ public interface IFolderActions
     /// <summary>Takes back "not a movie or show" for one file and starts identification, which places it like a new file.</summary>
     Task<FolderOutcome> RestoreFileAsync(int fileId);
 
+    /// <summary>Looks at an ignored folder or file before the question whether to delete it.</summary>
+    Task<IgnoredLook> LookAtIgnoredAsync(IgnoredEntry entry);
+
+    /// <summary>Sends an ignored folder or file to the Recycle Bin. Refused when it would be deleted for good, or changed since the question.</summary>
+    Task<FolderOutcome> DeleteIgnoredAsync(IgnoredPreview preview);
+
+    /// <summary>Moves an ignored folder or file into <paramref name="targetFolder"/>, and scans the library folder it is in then.</summary>
+    Task<FolderOutcome> MoveIgnoredAsync(IgnoredEntry entry, string targetFolder);
+
     /// <summary>Completes when the scans and identification runs these calls started have finished.</summary>
     Task WhenIdleAsync();
 }
@@ -42,7 +55,7 @@ public interface IFolderActions
 /// scan and tells the library again), the watcher is refreshed, and only then identification starts as a step of its
 /// own that nothing waits on except <see cref="WhenIdleAsync"/>. Removing or switching a
 /// folder off first stops its scan and its watcher, so nothing writes rows for a folder that is going away.
-/// It never touches a folder on disk except to read it.
+/// On disk it changes only what is ignored, when the person deletes or moves it.
 /// </summary>
 public sealed class FolderActions(
     FolderStore folders,
@@ -125,10 +138,34 @@ public sealed class FolderActions(
         return FolderOutcome.Done;
     });
 
-    public Task<FolderOutcome> RestoreFileAsync(int fileId) => RunAsync("restore the file", () =>
+    public Task<FolderOutcome> RestoreFileAsync(int fileId) => RunAsync("add the file back", () =>
     {
         library.RestoreNotMedia(fileId);
         Track(host.IdentifyPendingAsync());
+        return Task.FromResult(FolderOutcome.Done);
+    });
+
+    public async Task<IgnoredLook> LookAtIgnoredAsync(IgnoredEntry entry)
+    {
+        IgnoredPreview? preview = null;
+        var outcome = await RunAsync("read the folder", () =>
+        {
+            preview = library.PreviewIgnored(entry);
+            return Task.FromResult(FolderOutcome.Done);
+        }).ConfigureAwait(false);
+        return new IgnoredLook(preview, outcome.Problem);
+    }
+
+    public Task<FolderOutcome> DeleteIgnoredAsync(IgnoredPreview preview) => RunAsync("delete it", () =>
+    {
+        library.DeleteIgnored(preview);
+        return Task.FromResult(FolderOutcome.Done);
+    });
+
+    public Task<FolderOutcome> MoveIgnoredAsync(IgnoredEntry entry, string targetFolder) => RunAsync("move it", () =>
+    {
+        if (library.MoveIgnored(entry, targetFolder) is { } folderId && folders.All().FirstOrDefault(f => f.Id == folderId) is { Enabled: true } folder)
+            StartScan(folder);
         return Task.FromResult(FolderOutcome.Done);
     });
 
@@ -173,6 +210,10 @@ public sealed class FolderActions(
         try
         {
             return await work().ConfigureAwait(false);
+        }
+        catch (DiskProblemException e)
+        {
+            return FolderOutcome.Refused(e.Message);
         }
         catch (Exception e)
         {

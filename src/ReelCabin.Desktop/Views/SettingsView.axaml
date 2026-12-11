@@ -609,6 +609,31 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Grid>
+
+                            <!-- Collection tiles: the look of every collection that has none of its own, on a sample folder. -->
+                            <Grid x:Name="CollectionTilesPart" ColumnDefinitions="*,Auto" ColumnSpacing="28" Margin="0,10,0,0"
+                                  IsVisible="{Binding ShowsCollectionTiles}">
+                                <StackPanel Spacing="12" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Collection tiles" />
+                                    <views:CollectionLookEditorView DataContext="{Binding CollectionTiles}" />
+                                    <Button x:Name="CollectionTilesResetButton" Classes="plain" Content="Reset" Margin="-10,0,0,0"
+                                            Command="{Binding ResetCollectionTilesCommand}" IsEnabled="{Binding CollectionTiles.CanReset}" />
+                                </StackPanel>
+                                <Panel x:Name="CollectionTileSample" Grid.Column="1" Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}"
+                                       VerticalAlignment="Top" IsHitTestVisible="False">
+                                    <controls:FolderShape Classes="folder" Tint="{Binding CollectionTiles.Tint}" />
+                                    <Border Margin="9,21,9,9" CornerRadius="4" ClipToBounds="True">
+                                        <!-- Larger than its frame, so a blur has no pale edge. -->
+                                        <Canvas Margin="-40" Background="#7FB2D9"
+                                                Effect="{Binding CollectionTiles.BlurPercent, Converter={x:Static vm:FolderColors.SampleBlur}}">
+                                            <Ellipse Canvas.Left="130" Canvas.Top="85" Width="44" Height="44" Fill="#FBE3A1" />
+                                            <Path Fill="#4E7A93" Data="M0,230 L90,130 L150,200 L190,160 L320,290 V600 H0 Z" />
+                                            <Path Fill="#2F5B4F" Data="M0,270 Q90,215 180,262 T360,250 V600 H0 Z" />
+                                            <Path Fill="#1E3B34" Data="M0,320 Q120,280 320,330 V600 H0 Z" />
+                                        </Canvas>
+                                    </Border>
+                                </Panel>
+                            </Grid>
                         </StackPanel>
 
                         <Border x:Name="RuleBeforeAntiSpoiler" Classes="rule" />

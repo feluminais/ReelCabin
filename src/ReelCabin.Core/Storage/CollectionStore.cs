@@ -1,4 +1,5 @@
 using System.Globalization;
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using Dapper;
 using Microsoft.Data.Sqlite;
@@ -7,7 +8,10 @@ namespace ReelCabin.Core.Storage;
 
 /// <param name="Position">Its place among the collections. Equal places go by name.</param>
 /// <param name="PosterPath">The picture its tile shows, kept in <see cref="CustomPosters"/>. Null shows its titles' posters.</param>
-public sealed record CollectionRow(int Id, string Name, int Position = 0, string? PosterPath = null);
+public sealed record CollectionRow(int Id, string Name, int Position = 0, string? PosterPath = null)
+{
+    public CollectionLook Look { get; init; } = new();
+}
 
 /// <summary>A library title in a collection.</summary>
 /// <param name="Position">Its place in the collection, counted together with the watchlist titles. Equal places go by name.</param>
@@ -33,8 +37,11 @@ public sealed class CollectionStore(LibraryDatabase db)
     public IReadOnlyList<CollectionRow> All()
     {
         using var connection = db.Open();
-        return connection.Query<Row>("SELECT id, name, position, poster_path AS PosterPath FROM collections ORDER BY id")
-            .Select(r => new CollectionRow((int)r.Id, r.Name, (int)r.Position, r.PosterPath))
+        return connection.Query<Row>("SELECT id, name, position, poster_path AS PosterPath, color, blur FROM collections ORDER BY id")
+            .Select(r => new CollectionRow((int)r.Id, r.Name, (int)r.Position, r.PosterPath)
+            {
+                Look = new CollectionLook { Color = r.Color, Blur = (int?)r.Blur },
+            })
             .ToList();
     }
 
@@ -100,6 +107,17 @@ public sealed class CollectionStore(LibraryDatabase db)
         connection.Execute("UPDATE collections SET poster_path = @posterPath WHERE id = @id", new { id, posterPath }, transaction);
         transaction.Commit();
         return previous;
+    }
+
+    /// <summary>Sets how the collection's tile is drawn.</summary>
+    /// <exception cref="ArgumentException">There is no such collection, or the look is not one a tile can have.</exception>
+    public void SetLook(int id, CollectionLook look)
+    {
+        if (!look.IsValid) throw new ArgumentException("A folder's color is #RRGGBB and its blur 0 to 100.", nameof(look));
+
+        using var connection = db.Open();
+        if (connection.Execute("UPDATE collections SET color = @Color, blur = @Blur WHERE id = @id", new { id, look.Color, look.Blur }) == 0)
+            throw Unknown(id);
     }
 
     /// <summary>Adds the titles to the collection. They stay in the other collections they are in.</summary>
@@ -260,6 +278,8 @@ public sealed class CollectionStore(LibraryDatabase db)
         public string Name { get; set; } = "";
         public long Position { get; set; }
         public string? PosterPath { get; set; }
+        public string? Color { get; set; }
+        public long? Blur { get; set; }
     }
 
     private sealed class MemberRow

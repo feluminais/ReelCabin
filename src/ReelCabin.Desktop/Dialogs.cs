@@ -30,11 +30,11 @@ public sealed class Dialogs
     public Window? Owner { get; set; }
 
     /// <summary>The folder the user picked, or null when they cancelled.</summary>
-    public async Task<string?> PickFolderAsync()
+    public async Task<string?> PickFolderAsync(string title)
     {
         if (Owner?.StorageProvider is not { } storage) return null;
 
-        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Add folder", AllowMultiple = false });
+        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
 
@@ -223,6 +223,16 @@ public sealed class Dialogs
             _front = null;
         }
     }
+
+    /// <summary>Shows "Choose poster from collection". Finishes when it has closed.</summary>
+    public async Task ChooseCollectionPosterAsync(CollectionPosterPickerViewModel picker)
+    {
+        if (ShownOwner() is { } owner) await new CollectionPosterDialog(picker).ShowDialog(owner);
+    }
+
+    /// <summary>Shows "Folder look". True when the user pressed Save.</summary>
+    public async Task<bool> EditCollectionLookAsync(CollectionLookViewModel look) =>
+        ShownOwner() is { } owner && await new CollectionLookDialog(look).ShowDialog<bool>(owner);
 
     /// <summary>The "Fix match" window. What it was answered with, or null.</summary>
     public async Task<MatchAnswer?> ChooseMatchAsync(Func<Action<MatchAnswer?>, FixMatchPickerViewModel> search)

@@ -19,6 +19,7 @@
                 </Border>
             </Panel>
         </Button>
-        <TextBlock Classes="muted" Text="{Binding Name}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" />
+        <TextBlock Classes="muted" Text="{Binding Name}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
     </StackPanel>
 </views:PosterHost>

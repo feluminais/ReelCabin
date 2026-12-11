@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -253,7 +254,7 @@ public sealed class FoldersViewModelTests : IDisposable
 
         var item = Assert.Single(vm.Folders);
         Assert.Equal(["GTA IV", "Photoscape"], item.Ignored.Select(i => i.Name).Order());
-        Assert.All(item.Ignored, i => Assert.Equal("Ignored: no video", i.Label));
+        Assert.Equal("no video", item.IgnoredReason);
         Assert.True(item.HasIgnored);
     }
 
@@ -279,7 +280,7 @@ public sealed class FoldersViewModelTests : IDisposable
         var window = new Window { Width = 1000, Height = 700, Content = new FoldersView { DataContext = vm } };
         window.Show();
         Ui.Flush();
-        var locate = window.GetVisualDescendants().OfType<Button>().Where(b => b.Content as string == "Locate…").ToList();
+        var locate = window.GetVisualDescendants().OfType<Button>().Where(b => AutomationProperties.GetName(b) == "Locate…").ToList();
         var shown = locate.Count(b => b.IsEffectivelyVisible);
         var accented = locate.Count(b => b.Classes.Contains("accent"));
         window.Close();
@@ -314,7 +315,7 @@ public sealed class FoldersViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task NotMediaFiles_AreListedUnderTheirFolder_AndRestoreIdentifiesThemAgain()
+    public async Task NotMediaFiles_AreListedUnderTheirFolder_AndAddBackIdentifiesThemAgain()
     {
         var root = _stack.MakeLibrary("Movies", "Heat (1995).mkv", @"Extras\bonus.mkv");
         var vm = await LoadedAsync();
@@ -325,15 +326,15 @@ public sealed class FoldersViewModelTests : IDisposable
         await Settle(vm);
 
         var item = Assert.Single(vm.Folders);
-        Assert.True(item.HasNotMedia);
-        var listed = Assert.Single(item.NotMedia);
-        Assert.Equal(@"Extras\bonus.mkv", listed.RelPath);
-        Assert.Equal("Not a movie or show", listed.Label);
+        Assert.True(item.HasIgnored);
+        var listed = Assert.Single(item.Ignored);
+        Assert.Equal(@"Extras\bonus.mkv", listed.Entry.RelPath);
+        Assert.Equal("not a movie or show", item.IgnoredReason);
 
-        await vm.RestoreCommand.ExecuteAsync(listed);
+        await vm.AddBackCommand.ExecuteAsync(listed);
         await Settle(vm);
 
-        Assert.False(Assert.Single(vm.Folders).HasNotMedia);
+        Assert.False(Assert.Single(vm.Folders).HasIgnored);
         Assert.NotEqual("not_media", files.Get(bonus.Id)!.Status); // identification has it again
         Assert.Null(vm.Message);
     }

@@ -91,7 +91,18 @@ internal sealed class CardWorld
             Messages.Add(message);
             return Task.CompletedTask;
         },
-        () => PickImage());
+        () => PickImage())
+    {
+        ChooseCollectionPoster = picker => OnChooseCollectionPoster?.Invoke(picker) ?? Task.CompletedTask,
+        EditCollectionLook = look => Task.FromResult(OnEditCollectionLook?.Invoke(look) ?? false),
+    };
+
+    public Func<CollectionPosterPickerViewModel, Task>? OnChooseCollectionPoster { get; set; }
+
+    /// <summary>Changes the look as a person would, and answers whether it was saved.</summary>
+    public Func<CollectionLookViewModel, bool>? OnEditCollectionLook { get; set; }
+
+    public CollectionLooks CollectionLooks { get; set; } = new();
 
     public TitleServices Services() => Titles.Services() with
     {
@@ -99,6 +110,7 @@ internal sealed class CardWorld
         Owner = Capabilities.CanEditLibrary ? Library : null, // as the app wires a viewer
         Dialogs = Dialogs,
         PosterSource = PosterSource,
+        CollectionLooks = CollectionLooks,
     };
 
     private CardMenu? _menu;
@@ -124,7 +136,8 @@ internal sealed class CardWorld
     {
         await Menu.RefreshCollectionsAsync();
         var page = new CollectionsViewModel(
-            Library, Watchlist, Hub, Posters.None(), Opened.Add, (id, kind) => OpenedOnline.Add((id, kind)), Menu);
+            Library, Watchlist, Hub, Posters.None(), Opened.Add, (id, kind) => OpenedOnline.Add((id, kind)), Menu,
+            looks: CollectionLooks);
         await page.RefreshAsync();
         return page;
     }

@@ -405,6 +405,12 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         RaiseChanged();
     }
 
+    public void SetCollectionLook(int collectionId, CollectionLook look)
+    {
+        _collections.SetLook(collectionId, look);
+        RaiseChanged();
+    }
+
     public void AddToCollection(int collectionId, IReadOnlyCollection<int> titleIds)
     {
         _collections.Add(collectionId, titleIds);

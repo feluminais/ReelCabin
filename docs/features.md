@@ -66,6 +66,11 @@ when you switch back. Titles you never moved go newest first, and a title you ad
 **Movies** and **Shows** have a **Custom** sort too. It starts in the order the titles were added, newest first, and
 dragging a title there moves it. A title added later goes to the top.
 
+**Settings > Title cards > Collection tiles** sets the colour of the folders and how much their photos are blurred. A
+collection can have its own: right-click it and choose **Folder look**. Its photo comes from a file with **Choose photo**,
+or from a title inside it with **Choose poster from collection**, which keeps a copy, so the photo stays when the title
+leaves.
+
 Collections live in ReelCabin's database, so no file is moved or renamed, and deleting a collection keeps its titles.
 People watching your shared library don't see collections.
 
@@ -118,6 +123,10 @@ rejected, and TMDB takes over again by itself.
   finishes. **Rescan library** on the status bar scans at once.
 - If a drive is unplugged or a file moves, the title keeps its progress and edits and recovers when the file returns. A file
   with the same name and size that turns up elsewhere in a library folder is relinked automatically.
+- Each folder on the **Folders** page lists under **Ignored** what it has that is not in the library: folders with no
+  video, and files marked **Not a movie or show**. Each can be moved to another folder or deleted there. A delete goes to
+  the Recycle Bin or is refused. A move never overwrites, and a move to another drive removes the original once the copy
+  is complete.
 - **Delete from disk** is a separate, explicit action, for one title or a selection. It names the files, asks first and
   sends them to the Recycle Bin when Windows allows it (network, removable or oversized files may be deleted permanently).
 - The status bar shows what the app is doing, such as scanning, identifying, offline or key missing.

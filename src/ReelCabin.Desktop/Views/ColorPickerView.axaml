@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:controls="using:ReelCabin.Desktop.Controls"
+             x:Class="ReelCabin.Desktop.Views.ColorPickerView"
+             x:DataType="vm:CollectionLookEditor">
+    <UserControl.Styles>
+        <Style Selector=":is(controls|ColorSurface):focus-visible">
+            <Setter Property="RingBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Width="232" Spacing="14" Margin="4">
+        <controls:ColorField x:Name="Field" Height="150" Hue="{Binding Hue}" Saturation="{Binding Saturation}"
+                             Brightness="{Binding Brightness}" AutomationProperties.Name="Colour" />
+        <controls:HueStrip x:Name="Strip" Height="14" Hue="{Binding Hue}" Saturation="{Binding Saturation}"
+                           Brightness="{Binding Brightness}" AutomationProperties.Name="Hue" />
+        <TextBox x:Name="HexBox" Text="{Binding Hex}" MaxLength="7" AutomationProperties.Name="Colour code" />
+    </StackPanel>
+</UserControl>

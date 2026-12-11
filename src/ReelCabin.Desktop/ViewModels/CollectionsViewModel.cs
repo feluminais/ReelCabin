@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ReelCabin.Core.Activity;
@@ -41,6 +42,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
     private readonly Action<int, TitleKind> _openOnline;
     private readonly CardMenu _menu;
     private readonly RatingSwitches? _ratings;
+    private readonly CollectionLooks _looks;
     private readonly BackgroundQuery _query;
     private IReadOnlyList<Loaded> _collections = [];
     private IReadOnlyList<PosterCardViewModel> _titles = [];
@@ -52,7 +54,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
 
     public CollectionsViewModel(
         IOwnerLibrary library, IWatchlist? watchlist, ActivityHub hub, PosterLoader posters, Action<int> openTitle,
-        Action<int, TitleKind> openOnline, CardMenu menu, RatingSwitches? ratings = null)
+        Action<int, TitleKind> openOnline, CardMenu menu, RatingSwitches? ratings = null, CollectionLooks? looks = null)
         : base("Collections")
     {
         _library = library;
@@ -63,6 +65,11 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         _openOnline = openOnline;
         _menu = menu;
         _ratings = ratings;
+        _looks = looks ?? new CollectionLooks();
+        _looks.Changed += () => Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var collection in _collections) collection.Tile.Wear(collection.Tile.Look, _looks.App);
+        });
         _query = new BackgroundQuery(hub, "the collections", NoteLoadFailed);
         Selection = new CardSelection(
             () => Items.Concat(Saved).OfType<PosterCardViewModel>(), enabled: true, SelectionEntries);
@@ -155,6 +162,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
             _known = PosterCards.Index(data.Titles.Concat(data.Wanted));
             _tiles = data.Collections.ToDictionary(c => c.Tile.Id, c => c.Tile);
             _collections = data.Collections;
+            foreach (var collection in data.Collections) collection.Tile.Wear(collection.Look, _looks.App);
             _titles = data.Titles;
             _wanted = data.Wanted;
             FollowOpenCollection();
@@ -386,12 +394,15 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
                 var saved = collection.Saved.Where(wantedBy.ContainsKey).Select(s => wantedBy[s]).ToList();
                 var tile = CollectionTileViewModel.For(
                     collection, _posters, t => OpenCollection(t.Id), saved.Select(p => p.First).ToList(), tiles.GetValueOrDefault(collection.Id));
-                tile.Menu ??= () => _menu.ForCollection(tile, this);
-                return new Loaded(tile, inside, saved.Select(p => p.Second).ToList());
+                tile.Menu ??= () => _menu.ForCollection(tile, this, TitlesOf(tile.Id));
+                return new Loaded(tile, inside, saved.Select(p => p.Second).ToList(), collection.Look);
             })
             .ToList();
         return new Data(collections, titles, wanted);
     }
+
+    private IReadOnlyList<PosterCardViewModel> TitlesOf(int id) =>
+        _collections.FirstOrDefault(c => c.Tile.Id == id) is { } collection ? [.. collection.Titles, .. collection.Saved] : [];
 
     private PosterCardViewModel TitleCardOf(TitleCard title)
     {
@@ -512,7 +523,8 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
     /// <param name="Titles">Its library titles, in the custom order.</param>
     /// <param name="Saved">Its watchlist titles, in the custom order.</param>
     private sealed record Loaded(
-        CollectionTileViewModel Tile, IReadOnlyList<PosterCardViewModel> Titles, IReadOnlyList<PosterCardViewModel> Saved);
+        CollectionTileViewModel Tile, IReadOnlyList<PosterCardViewModel> Titles, IReadOnlyList<PosterCardViewModel> Saved,
+        CollectionLook Look);
 
     /// <param name="Titles">Every library title, by name.</param>
     /// <param name="Wanted">Every watchlist title whose files are not in the library, by name.</param>

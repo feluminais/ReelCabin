@@ -25,13 +25,17 @@ public sealed class SchemaV24Tests : IDisposable
     }
 
     /// <summary>Turns an open current-schema database into what a v23 file looked like: one time per row.</summary>
-    internal static void DowngradeToV23(SqliteConnection connection) => connection.Execute(
-        """
-        ALTER TABLE progress DROP COLUMN watched_at;
-        ALTER TABLE progress DROP COLUMN duration_at;
-        ALTER TABLE progress DROP COLUMN unwatched_at;
-        PRAGMA user_version = 23;
-        """);
+    internal static void DowngradeToV23(SqliteConnection connection)
+    {
+        SchemaV26Tests.DowngradeToV25(connection);
+        connection.Execute(
+            """
+            ALTER TABLE progress DROP COLUMN watched_at;
+            ALTER TABLE progress DROP COLUMN duration_at;
+            ALTER TABLE progress DROP COLUMN unwatched_at;
+            PRAGMA user_version = 23;
+            """);
+    }
 
     /// <summary>
     /// A library of an older version with three files of one show: one left half-way, one watched with its episode
@@ -93,7 +97,7 @@ public sealed class SchemaV24Tests : IDisposable
         Assert.Single(store.WatchedEpisodeIds(Owner));
 
         using var connection = db.Open();
-        Assert.Equal(25, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(26, connection.ExecuteScalar<int>("PRAGMA user_version"));
         var times = connection.Query<(long File, string? Position, string? Watched, string? Duration, string? Unwatched)>(
             "SELECT file_id, updated_at, watched_at, duration_at, unwatched_at FROM progress ORDER BY file_id").ToList();
         Assert.Equal(
