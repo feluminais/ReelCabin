@@ -1,10 +1,13 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
     Builds the signed release APKs of the Android app under a new version, commits that version and tags it.
 
 .DESCRIPTION
     Refuses to run when the working tree has uncommitted changes, so the APKs always match a commit, and when the tag
-    for the next version already exists. Then:
+    for the next version already exists, or when the smoke test in step 3 lacks a tool it needs. Then, with the
+    priority, caps and one-run-at-a-time lock of scripts/Test.ps1 (HeavyJob.psm1) for steps 1 to 3:
 
     1. Runs qualityCheck (detekt, Android lint, the unit tests).
     2. Raises versionCode by one and the patch of versionName by one in android/app/version.properties.
@@ -37,8 +40,9 @@ $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $android = Join-Path $root 'android'
 $versionFile = Join-Path $android 'app/version.properties'
 $apks = Join-Path $android 'app/build/outputs/apk/release'
-$gradlew = if ($IsLinux -or $IsMacOS) { './gradlew' } else { '.\gradlew.bat' }
+$smokeTest = Join-Path $PSScriptRoot 'Test-SmokeAndroid.ps1'
 $utf8 = New-Object System.Text.UTF8Encoding $false
+Import-Module (Join-Path $PSScriptRoot 'HeavyJob.psm1')
 
 $credentialTarget = 'ReelCabin Android release keystore'
 
@@ -138,15 +142,22 @@ function Get-KeystorePath {
     $path
 }
 
-function Invoke-Gradle([string[]]$Tasks) {
+# Gradle in android/ with the caps of scripts/Test.ps1. The caller holds the run lock.
+function Invoke-GradleTask([string]$Task) {
     Push-Location -LiteralPath $android
     try {
-        & $gradlew @Tasks
-        if ($LASTEXITCODE -ne 0) { throw "Gradle failed: $($Tasks -join ' ')" }
+        $result = Invoke-Gradle (@('--console=plain') + (Get-GradleCaps) + $Task)
     }
     finally {
         Pop-Location
     }
+    if ($result.Code -ne 0) { throw "Gradle failed: $Task" }
+}
+
+# Only assembleRelease reads the passwords, so they leave the environment before the smoke test starts.
+function Clear-FilledPassword {
+    foreach ($name in $script:filled) { Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue }
+    $script:filled = @()
 }
 
 # The text of version.properties with both numbers raised, and the new numbers.
@@ -205,29 +216,45 @@ $new = Step-Version $old
 $tag = "android-v$($new.Name)"
 git rev-parse --quiet --verify "refs/tags/$tag" | Out-Null
 if ($LASTEXITCODE -eq 0) { throw "The tag $tag already exists. Raise the version in android/app/version.properties past it first." }
+# A missing emulator or system image would otherwise show only after the whole build.
+& $smokeTest -CheckOnly
 
-Invoke-Gradle 'qualityCheck'
-
-[System.IO.File]::WriteAllText($versionFile, $new.Text, $utf8)
-Write-Host "Building $($new.Name) (versionCode $($new.Code))"
-
-$built = $false
+# The lock covers the CPU-heavy steps only. Copying, committing and tagging below take moments and wait for nothing.
 try {
-    # An APK left from an earlier build must not be copied under the new name.
-    if (Test-Path -LiteralPath $apks) { Remove-Item -LiteralPath $apks -Recurse -Force }
-    Invoke-Gradle ':app:assembleRelease'
-    # The arm64 APK that ships, on a throwaway emulator against a test sharing server. A failure here takes the
-    # same way out as a failed build: the old numbers go back and nothing is copied, committed or tagged.
-    & (Join-Path $PSScriptRoot 'Test-SmokeAndroid.ps1') -Apk (Join-Path $apks 'app-arm64-v8a-release.apk')
-    $built = $true
+    # Inside the try, so a wait stopped with Ctrl+C still reaches Exit-HeavyJob.
+    Enter-HeavyJob "scripts/release-android.ps1 in $root"
+    Invoke-GradleTask 'qualityCheck'
+
+    [System.IO.File]::WriteAllText($versionFile, $new.Text, $utf8)
+    Write-Host "Building $($new.Name) (versionCode $($new.Code))"
+
+    $built = $false
+    try {
+        # An APK left from an earlier build must not be copied under the new name.
+        if (Test-Path -LiteralPath $apks) { Remove-Item -LiteralPath $apks -Recurse -Force }
+        try {
+            Invoke-GradleTask ':app:assembleRelease'
+        }
+        finally {
+            Clear-FilledPassword
+        }
+        # The arm64 APK that ships, on a throwaway emulator against a test sharing server. A failure here takes the
+        # same way out as a failed build: the old numbers go back and nothing is copied, committed or tagged. The
+        # smoke test runs in this process, so it holds this run's lock instead of waiting for it.
+        & $smokeTest -Apk (Join-Path $apks 'app-arm64-v8a-release.apk')
+        $built = $true
+    }
+    finally {
+        # Also when the build is stopped with Ctrl+C: no APK with the new numbers left the build folder, which the next
+        # run empties, so they are free to use again.
+        if (-not $built) {
+            [System.IO.File]::WriteAllText($versionFile, $old, $utf8)
+            Write-Host "Put back the old version in android/app/version.properties."
+        }
+    }
 }
 finally {
-    # Also when the build is stopped with Ctrl+C: no APK with the new numbers left the build folder, which the next run
-    # empties, so they are free to use again.
-    if (-not $built) {
-        [System.IO.File]::WriteAllText($versionFile, $old, $utf8)
-        Write-Host "Put back the old version in android/app/version.properties."
-    }
+    Exit-HeavyJob
 }
 
 $kept = "android/app/version.properties is left at $($new.Name) (versionCode $($new.Code)), which the built APKs carry. Commit it, or revert it and delete those APKs."
@@ -262,6 +289,6 @@ foreach ($file in $written) {
 
 }
 finally {
-    foreach ($name in $filled) { Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue }
+    Clear-FilledPassword
     Pop-Location
 }

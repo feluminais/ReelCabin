@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Builds and tests ReelCabin on this PC without taking it over. Every local build and test run goes through here.
@@ -73,8 +75,16 @@ function Get-FilterQueries([string]$Text) {
     return @("/*/*/$($parts[-2])/$($parts[-1])", "/*/$($parts[0..($parts.Count - 2)] -join '.')/$($parts[-1])/*")
 }
 
+# A .NET test run still going after this long is stopped, so a hung test does not hold the run lock with every other
+# run waiting behind it. A healthy run takes 3 minutes at most, about 9 on a loaded PC and more with coverage. The
+# LanHost test serves for up to 15 minutes when REELCABIN_E2E_DIR is left set in the shell.
+$timeLimit = [timespan]::FromMinutes(20)
+$timedOut = 124
+
 # Prints the command, runs it and returns its exit code. Gradle's output is also kept in $script:output.
-function Invoke-Step([string]$Command, [string[]]$Arguments) {
+# With -Limit, a run past it is ended with everything it started and returns $timedOut. Microsoft.Testing.Platform's
+# own --timeout only cancels the session: a test blocked on a thread or a lock keeps the test application running.
+function Invoke-Step([string]$Command, [string[]]$Arguments, [timespan]$Limit = [timespan]::Zero) {
     Write-Host "$(Get-Date -Format 'HH:mm:ss') > $Command $($Arguments -join ' ')"
     if ($WhatIfPreference) { return 0 }
     if ($Command -eq '.\gradlew.bat') {
@@ -82,8 +92,46 @@ function Invoke-Step([string]$Command, [string[]]$Arguments) {
         $script:output = $result.Output
         return $result.Code
     }
-    & $Command @Arguments | Out-Host
-    return $LASTEXITCODE
+    if ($Limit -eq [timespan]::Zero) {
+        & $Command @Arguments | Out-Host
+        return $LASTEXITCODE
+    }
+    $start = [Diagnostics.ProcessStartInfo]::new($Command)
+    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+    # The process starts in .NET's current directory, which Push-Location does not move.
+    $start.WorkingDirectory = (Get-Location).Path
+    $process = [Diagnostics.Process]::Start($start)
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        # Short waits, so a stopped script (Ctrl+C, a stopped pipeline) gets out of the loop.
+        while (-not $process.WaitForExit(500)) {
+            if ($clock.Elapsed -lt $Limit) { continue }
+            $running = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($process.Id)" |
+                    Where-Object Name -like 'ReelCabin.*.Tests.exe' | ForEach-Object { $_.Name -replace '\.exe$', '' })
+            $process.Kill($true)
+            $process.WaitForExit()
+            $still = if ($running) { $running -join ', ' } else { 'no test application' }
+            Write-Host ("$(Get-Date -Format 'HH:mm:ss') Stopped at the time limit of $($Limit.TotalMinutes) minutes. " +
+                "Still running: $still.")
+            return $timedOut
+        }
+        # The wait without a time lets the output the process wrote last reach the console.
+        $process.WaitForExit()
+        return $process.ExitCode
+    }
+    finally {
+        # Any other way out, a stopped script among them, must not leave tests running beside the next holder of the
+        # run lock.
+        if (-not $process.HasExited) {
+            $process.Kill($true)
+            $process.WaitForExit()
+        }
+        $process.Dispose()
+    }
+}
+
+function Add-TestFailure([string]$Name, [int]$Code) {
+    $failed.Add($(if ($Code -eq $timedOut) { "$Name (time limit)" } else { $Name }))
 }
 
 $failed = [Collections.Generic.List[string]]::new()
@@ -121,9 +169,9 @@ try {
             $matched = $false
             foreach ($s in $dotnetSuites) {
                 $code = Invoke-Step 'dotnet' (@('test', '--project', $projects[$s], '--configuration', $Configuration, '--no-build', '--') +
-                    $platform + '--filter-query' + (Get-FilterQueries $Filter))
+                    $platform + '--filter-query' + (Get-FilterQueries $Filter)) $timeLimit
                 if ($code -eq 0) { $matched = $true }
-                elseif ($code -ne 8) { $failed.Add($s) }
+                elseif ($code -ne 8) { Add-TestFailure $s $code }
             }
             if (-not $matched -and -not $android -and $failed.Count -eq 0 -and -not $WhatIfPreference) {
                 Write-Host "No .NET test matches '$Filter'."
@@ -133,13 +181,14 @@ try {
         elseif ($dotnetSuites.Count -eq $projects.Count) {
             $modules = if ($Full) { @() } else { @('--max-parallel-test-modules', '2') }
             $code = Invoke-Step 'dotnet' (@('test', '--solution', 'ReelCabin.sln', '--configuration', $Configuration, '--no-build') +
-                $modules + '--' + $platform)
-            if ($code -ne 0) { $failed.Add('.NET') }
+                $modules + '--' + $platform) $timeLimit
+            if ($code -ne 0) { Add-TestFailure '.NET' $code }
         }
         else {
             foreach ($s in $dotnetSuites) {
-                $code = Invoke-Step 'dotnet' (@('test', '--project', $projects[$s], '--configuration', $Configuration, '--no-build', '--') + $platform)
-                if ($code -ne 0) { $failed.Add($s) }
+                $code = Invoke-Step 'dotnet' (@('test', '--project', $projects[$s], '--configuration', $Configuration, '--no-build', '--') +
+                    $platform) $timeLimit
+                if ($code -ne 0) { Add-TestFailure $s $code }
             }
         }
     }

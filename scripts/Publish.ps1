@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
     Builds the self-contained win-x64 folder of ReelCabin and zips it, so a PC with no .NET can run it.
