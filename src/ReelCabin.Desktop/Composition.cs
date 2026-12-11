@@ -133,6 +133,18 @@ public static class Composition
             sp.GetRequiredService<TitleIdStore>(),
             sp.GetRequiredService<SourceAnswerStore>()));
 
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new MetadataSources(
+                sp.GetRequiredService<TmdbClient>(),
+                sp.GetRequiredService<OmdbClient>(),
+                () => settings.Load().HasTmdbKey,
+                () => settings.Load().HasOmdbKey,
+                sp.GetRequiredService<TitleAssembler>(),
+                sp.GetRequiredService<TitleIdStore>());
+        });
+
         // What the app reads titles through: stored answers first, then the sources that are on. IMDb ratings are added
         // to TMDB's titles from IMDb's file when it is loaded, and from OMDb with an OMDb key.
         services.AddSingleton(sp =>
@@ -140,15 +152,8 @@ public static class Composition
             var settings = sp.GetRequiredService<SettingsStore>();
             var titles = sp.GetRequiredService<TitleStore>();
             var saved = sp.GetRequiredService<WatchlistStore>();
-            var sources = new MetadataSources(
-                sp.GetRequiredService<TmdbClient>(),
-                sp.GetRequiredService<OmdbClient>(),
-                () => settings.Load().HasTmdbKey,
-                () => settings.Load().HasOmdbKey,
-                sp.GetRequiredService<TitleAssembler>(),
-                sp.GetRequiredService<TitleIdStore>());
             return new MetadataCache(
-                sources,
+                sp.GetRequiredService<MetadataSources>(),
                 sp.GetRequiredService<MetadataCacheStore>(),
                 (tmdbId, kind) => titles.ByTmdb(tmdbId, kind) is not null || saved.Contains(tmdbId, kind),
                 () => settings.Load().LeadRating,
@@ -170,6 +175,7 @@ public static class Composition
             var images = sp.GetRequiredService<ImageCache>();
             return new PosterLoader(images.GetAsync);
         });
+        services.AddSingleton(_ => new EpisodeFrames(Path.Combine(paths.Images, "frames")));
 
         services.AddSingleton(sp => new FolderStore(sp.GetRequiredService<LibraryDatabase>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new FileStore(sp.GetRequiredService<LibraryDatabase>()));
@@ -203,7 +209,8 @@ public static class Composition
             sp.GetRequiredService<Connectivity>(),
             sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            () => sp.GetRequiredService<MetadataSources>().StandingInFor));
         services.AddSingleton(sp => new MetadataRefresher(
             sp.GetRequiredService<MetadataCache>(),
             sp.GetRequiredService<TitleStore>(),
@@ -369,8 +376,10 @@ public static class Composition
                 sp.GetRequiredService<ILibrary>(),
                 sp.GetRequiredService<IFolderActions>(),
                 sp.GetRequiredService<ActivityHub>(),
-                dialogs.PickFolderAsync,
-                prompt => dialogs.ConfirmAsync(prompt.Question, prompt.Yes, danger: true, detail: prompt.Detail));
+                () => dialogs.PickFolderAsync("Choose folder"),
+                prompt => dialogs.ConfirmAsync(prompt.Question, prompt.Yes, danger: true, detail: prompt.Detail),
+                pickTarget: () => dialogs.PickFolderAsync("Move to"),
+                copy: dialogs.CopyAsync);
         });
         services.AddSingleton(sp =>
         {
@@ -412,6 +421,8 @@ public static class Composition
             store.CorruptKept += kept => SettingsNotice.LogReset(sp.GetRequiredService<ActivityHub>(), kept);
             return store;
         });
+        services.AddSingleton<ISleepBlocker>(_ => new SleepBlocker());
+        services.AddSingleton<KeepAwake>();
         services.AddSingleton(sp =>
         {
             var settings = sp.GetRequiredService<SettingsStore>();
@@ -526,7 +537,7 @@ public static class Composition
                 dialogs.ConfirmDeleteAsync,
                 name => dialogs.ConfirmAsync(
                     $"Mark \"{name}\" as not a movie or show?", "Mark",
-                    detail: "It leaves the library until you restore it on the Folders page."),
+                    detail: "It leaves the library until you add it back on the Folders page."),
                 sp.GetRequiredService<ShellParts>().IdentifyPending)
             {
                 ConfirmFolderMatch = dialogs.ConfirmFolderMatchAsync,
@@ -539,10 +550,15 @@ public static class Composition
                 },
                 Ratings = ratings,
                 Looks = new ListLooks(settings),
+                CollectionLooks = new CollectionLooks(settings),
                 EpisodeRatings = sp.GetService<EpisodeRatingStore>(),
                 LeadRating = () => ratings.Lead,
                 ShowCastEpisodeCount = () => settings.Load().ShowCastEpisodeCount,
+                ShowEpisodeFrames = () => settings.Load().ShowEpisodeFrames,
+                OpenSite = new SiteOpener(settings, dialogs.AskAsync, dialogs.OpenUrl, sp.GetRequiredService<ActivityHub>()).OpenAsync,
+                TakeFrame = sp.GetService<EpisodeFrames>() is { } frames ? frames.GetAsync : null, // only this PC's own library has one
                 Owner = sp.GetService<IOwnerLibrary>(), // only this PC's own library takes edits
+                Collections = sp.GetService<ICollectionLibrary>(),
                 FillSeasons = sp.GetService<SeasonsBackfill>() is { } seasons // only this PC's own library has one
                     ? (titleId, tmdbId) => Task.Run(() => seasons.FillAsync(titleId, tmdbId, CancellationToken.None))
                     : null,
@@ -560,30 +576,19 @@ public static class Composition
                     dialogs.AskNameAsync,
                     (question, yes) => dialogs.ConfirmAsync(question, yes, danger: true),
                     dialogs.ChoosePosterAsync,
-                    (name, kind, offerAutomatic) => dialogs.ChooseMatchAsync(
-                        answer => new FixMatchPickerViewModel(
-                            sp.GetRequiredService<ISearchService>(), sp.GetRequiredService<ActivityHub>(), name, kind,
-                            choice =>
-                            {
-                                answer(new MatchAnswer(choice));
-                                return Task.CompletedTask;
-                            },
-                            () => answer(null),
-                            offerAutomatic
-                                ? () =>
-                                {
-                                    answer(MatchAnswer.Automatic);
-                                    return Task.CompletedTask;
-                                }
-                                : null,
-                            ratings.Current),
-                        name),
+                    question => dialogs.ChooseMatchAsync(answer => new FixMatchPickerViewModel(
+                        sp.GetRequiredService<ISearchService>(), sp.GetRequiredService<PosterLoader>(), sp.GetRequiredService<ActivityHub>(),
+                        question, answer, ratings.Current)),
                     dialogs.ShowMessageAsync,
                     () => dialogs.PickImageAsync())
                 {
                     ChooseEpisode = dialogs.ChooseEpisodeAsync,
                     EditTitleTracks = dialogs.EditTitleTracksAsync,
                     ShowMediaInfo = dialogs.ShowMediaInfoAsync,
+                    ChooseCollectionPoster = dialogs.ChooseCollectionPosterAsync,
+                    EditCollectionLook = dialogs.EditCollectionLookAsync,
+                    ViewPoster = dialogs.ViewPosterAsync,
+                    PickSavePicture = dialogs.PickSavePictureAsync,
                 },
             };
         });
@@ -644,7 +649,7 @@ public static class Composition
             return codes;
         });
         services.AddSingleton(_ => new CertificateStore(paths.Certificate));
-        services.AddSingleton(sp => new StreamRegistry(sp.GetRequiredService<TimeProvider>(), new SleepBlocker()));
+        services.AddSingleton(sp => new StreamRegistry(sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<KeepAwake>()));
         services.AddSingleton(sp => new ViewerAccess(sp.GetRequiredService<LibraryDatabase>(), sp.GetRequiredService<LocalLibrary>()));
         services.AddSingleton(sp =>
         {

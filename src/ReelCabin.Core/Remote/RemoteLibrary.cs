@@ -1,6 +1,7 @@
 using System.Globalization;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Remote;
 
@@ -10,7 +11,7 @@ namespace ReelCabin.Core.Remote;
 /// (<see cref="ServerUnreachableException"/>, <see cref="ApiException"/>) for the page's query to show.
 /// The edits of <see cref="IOwnerLibrary"/> stay on the owner's PC.
 /// </summary>
-public sealed class RemoteLibrary : ILibrary, IDisposable
+public sealed class RemoteLibrary : ICollectionLibrary, IDisposable
 {
     private const string LibraryChangedEvent = "library-changed";
 
@@ -87,8 +88,63 @@ public sealed class RemoteLibrary : ILibrary, IDisposable
         }
     }
 
-    // Collections belong to the owner's PC and are not shared.
-    public IReadOnlyList<CollectionView> Collections(bool includeHidden) => [];
+    // Hidden titles never leave the owner's PC, so includeHidden changes nothing.
+    public IReadOnlyList<CollectionView> Collections(bool includeHidden)
+    {
+        try
+        {
+            return _client.Get<List<CollectionView>>("collections");
+        }
+        catch (ApiException e) when (e.Code == ApiErrorCode.NotFound)
+        {
+            // A server from before collections were shared.
+            return [];
+        }
+    }
+
+    public int CreateCollection(string name, IReadOnlyCollection<int> titleIds)
+    {
+        var made = _client.Send<CollectionView>(HttpMethod.Post, "collections", new CreateCollectionRequest(name, [.. titleIds]));
+        Changed?.Invoke();
+        return made.Id;
+    }
+
+    public void RenameCollection(int collectionId, string name, int? revision = null) =>
+        EditCollection(HttpMethod.Put, Route("collections/{0}", collectionId), new RenameCollectionRequest(name, revision));
+
+    public void DeleteCollection(int collectionId, int? revision = null) =>
+        EditCollection(HttpMethod.Delete, string.Create(CultureInfo.InvariantCulture, $"collections/{collectionId}?revision={revision}"));
+
+    public void AddToCollection(int collectionId, IReadOnlyCollection<int> titleIds, int? revision = null) =>
+        EditCollection(HttpMethod.Post, Route("collections/{0}/titles", collectionId), new CollectionTitlesRequest([.. titleIds], revision));
+
+    public void RemoveFromCollection(int collectionId, IReadOnlyCollection<int> titleIds, int? revision = null) =>
+        EditCollection(HttpMethod.Post, Route("collections/{0}/titles/remove", collectionId), new CollectionTitlesRequest([.. titleIds], revision));
+
+    public void ReorderCollections(IReadOnlyList<int> collectionIds) =>
+        EditCollection(HttpMethod.Put, "collections/order", new CollectionOrderRequest(collectionIds));
+
+    public void ReorderCollection(int collectionId, IReadOnlyList<int> titleIds) =>
+        EditCollection(HttpMethod.Put, Route("collections/{0}/order", collectionId), new CollectionOrderRequest(titleIds));
+
+    // The refusals are thrown the way this PC's own library throws them.
+    private void EditCollection(HttpMethod method, string route, object? body = null)
+    {
+        try
+        {
+            _client.Send(method, route, body);
+        }
+        catch (ApiException e) when (e.Code == ApiErrorCode.CollectionChanged)
+        {
+            throw new CollectionChangedException();
+        }
+        catch (ApiException e) when (e.Code == ApiErrorCode.NotFound)
+        {
+            throw new ArgumentException("There is no such collection.", nameof(route), e);
+        }
+
+        Changed?.Invoke();
+    }
 
     public IReadOnlyList<ReviewItem> NeedsReview() => [];
 

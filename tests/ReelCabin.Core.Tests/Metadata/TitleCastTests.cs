@@ -156,6 +156,77 @@ public sealed class TitleCastTests : IDisposable
     }
 
     [Fact]
+    public async Task APersonsCredits_CarryTheSizeOfTheirPart_TheBiggestOfSeveral()
+    {
+        const string json = """
+            {"cast":[
+              {"id":7,"media_type":"movie","title":"Nobody","vote_count":9,"character":"Cook","order":12},
+              {"id":7,"media_type":"movie","title":"Nobody","vote_count":9,"character":"Hutch","order":0},
+              {"id":8,"media_type":"tv","name":"Better Call Saul","vote_count":5,"character":"Saul","episode_count":63}],
+             "crew":[{"id":9,"media_type":"tv","name":"Made","vote_count":1,"job":"Creator","episode_count":4}]}
+            """;
+
+        var credits = await Client(json).GetPersonCreditsAsync(59410, Ct);
+
+        Assert.Equal([0, null], credits.Acting.Select(c => c.Billing));
+        Assert.Equal([null, 63], credits.Acting.Select(c => c.Episodes));
+        Assert.Null(credits.Directing.Single().Episodes);
+    }
+
+    [Theory]
+    [InlineData(TitleKind.Movie, "Hutch", 2, null, null, PartSize.Main)]
+    [InlineData(TitleKind.Movie, "Hutch", 3, null, null, PartSize.Secondary)]
+    [InlineData(TitleKind.Movie, "Hutch", null, null, null, PartSize.Unknown)]
+    [InlineData(TitleKind.Movie, null, 0, null, null, PartSize.Unknown)]
+    [InlineData(TitleKind.Show, "Saul", null, 20, 60, PartSize.Main)]
+    [InlineData(TitleKind.Show, "Saul", null, 19, 60, PartSize.Secondary)]
+    [InlineData(TitleKind.Show, "Saul", null, 6, 6, PartSize.Main)]
+    [InlineData(TitleKind.Show, "Saul", null, 10, null, PartSize.Main)]
+    [InlineData(TitleKind.Show, "Saul", null, 6, null, PartSize.Unknown)]
+    [InlineData(TitleKind.Show, "Saul", null, 2, null, PartSize.Secondary)]
+    [InlineData(TitleKind.Show, "Saul", null, null, 60, PartSize.Unknown)]
+    [InlineData(TitleKind.Show, "Self - Guest", null, 30, 60, PartSize.Unknown)]
+    [InlineData(TitleKind.Show, "Himself (voice)", null, 1, 60, PartSize.Unknown)]
+    [InlineData(TitleKind.Movie, "Selfish Gene", 0, null, null, PartSize.Main)]
+    public void ThePartSize_FollowsBillingInAMovie_AndEpisodesInAShow(
+        TitleKind kind, string? role, int? billing, int? episodes, int? all, PartSize size) =>
+        Assert.Equal(size, new SearchCandidate(1, kind, "T", null, null, 0, null, null, null, Role: role)
+        {
+            Billing = billing, Episodes = episodes, ShowEpisodes = all,
+        }.PartSize);
+
+    [Fact]
+    public async Task APersonsCredits_TakeTheShowsLength_FromWhatIsStored()
+    {
+        _source.OnTitle(Show(new TitleFacts([], [], [], EpisodeCount: 60)));
+        await _cache.GetTitleAsync(1396, TitleKind.Show, Ct);
+        _source.Credits[59410] = new PersonCredits(
+            [new(1396, TitleKind.Show, "Breaking Bad", null, 2008, 0, null, null, null, Role: "Saul") { Episodes = 15 },
+             new(60059, TitleKind.Show, "Never opened", null, 2015, 0, null, null, null, Role: "Saul") { Episodes = 15 }], []);
+
+        var credits = await _cache.GetPersonCreditsAsync(59410, Ct);
+
+        Assert.Equal([60, null], credits.Acting.Select(c => c.ShowEpisodes));
+        Assert.Equal([PartSize.Secondary, PartSize.Main], credits.Acting.Select(c => c.PartSize));
+    }
+
+    private static TitleDetails Show(TitleFacts facts) =>
+        new(1396, TitleKind.Show, "Breaking Bad", 2008, 2013, null, null, null, null, [1], Ongoing: false, Facts: facts);
+
+    [Fact]
+    public async Task APersonsDetails_CarryWhatTmdbHas_AndNullForWhatItLeavesEmpty()
+    {
+        const string json = """
+            {"id":7,"name":"Ann","known_for_department":"Acting","profile_path":"/ann.jpg","birthday":"1970-01-02",
+             "deathday":null,"place_of_birth":"Rome","biography":""}
+            """;
+
+        var ann = await Client(json).GetPersonAsync(7, Ct);
+
+        Assert.Equal(new PersonDetails(7, "Ann", "Acting") { ProfilePath = "/ann.jpg", Birthday = new DateOnly(1970, 1, 2), Birthplace = "Rome" }, ann);
+    }
+
+    [Fact]
     public async Task APersonsCredits_AreKeptForADay()
     {
         _source.Credits[59410] = new PersonCredits([], []);

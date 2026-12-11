@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Storage;
 using ReelCabin.Desktop.Tests.Support;
 using ReelCabin.Desktop.ViewModels;
 using ReelCabin.Desktop.Views;
@@ -80,6 +81,36 @@ public class CollectionsPageTests
         {
             window.Close();
         }
+    }
+
+    // Another device of the same account got there first.
+    [AvaloniaFact]
+    public async Task AnEditTheLibraryRefusesAsOutOfDate_IsExplained_AndThePageShowsWhatIsThereNow()
+    {
+        var page = await Opened();
+        _world.NameAnswer = "Alien films";
+        _world.Library.EditFailure = new CollectionChangedException();
+        _world.Library.CollectionRows[0] = (1, "Xenomorphs", [1]);
+
+        await page.RenameCollectionCommand.ExecuteAsync(null);
+
+        Assert.Equal(["The change was not saved because the collection was changed elsewhere. Try again."], _world.Messages);
+        Assert.Equal("Xenomorphs", page.CollectionName);
+        Assert.Equal(["Alien"], page.Names());
+    }
+
+    [AvaloniaFact]
+    public async Task ATickTheLibraryRefusesAsOutOfDate_IsTakenBack()
+    {
+        var page = await Opened();
+        page.StartAdding();
+        var heat = page.Items.OfType<PosterCardViewModel>().Single(c => c.Name == "Heat");
+        _world.Library.EditFailure = new CollectionChangedException();
+
+        heat.OpenTitleCommand.Execute(null);
+        await Ui.WaitUntil(() => _world.Messages.Count > 0);
+
+        Assert.False(page.Items.OfType<PosterCardViewModel>().Single(c => c.Name == "Heat").IsSelected);
     }
 
     [AvaloniaFact]
@@ -277,7 +308,7 @@ public class CollectionsPageTests
         var page = await _world.Collections();
         var menu = page.Items[0].MenuEntries();
 
-        Assert.Equal(["Open", "-", "Rename", "Choose photo", "Delete collection"], menu.Headers());
+        Assert.Equal(["Open", "-", "Rename", "Choose photo", "Choose poster from collection", "Folder look", "Delete collection"], menu.Headers());
         await menu.Choose("Open");
         Assert.True(page.IsOpen);
     }
@@ -296,7 +327,7 @@ public class CollectionsPageTests
         var tile = (CollectionTileViewModel)page.Items[0];
         Assert.True(tile.HasPhoto);
         Assert.Empty(tile.Previews);
-        Assert.Equal(["Open", "-", "Rename", "Choose photo", "Remove photo", "Delete collection"], tile.MenuEntries().Headers());
+        Assert.Equal(["Open", "-", "Rename", "Choose photo", "Choose poster from collection", "Remove photo", "Folder look", "Delete collection"], tile.MenuEntries().Headers());
 
         await tile.MenuEntries().Choose("Remove photo");
 

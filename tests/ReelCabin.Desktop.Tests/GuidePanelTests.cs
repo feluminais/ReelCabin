@@ -115,7 +115,7 @@ public sealed class GuidePanelTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void TheFolderButtons_ShowTheBinBesideRemove()
+    public void TheFolderButtons_ShowTheRowsIconBesideRemove()
     {
         var (window, guide) = Shown();
         guide.ShowCommand.Execute(GuidePage.Folders);
@@ -123,7 +123,7 @@ public sealed class GuidePanelTests : IDisposable
 
         var table = Body(window).GetVisualDescendants().OfType<GuideTableView>().Single(t => t.Table is not null);
         var icon = Assert.Single(table.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>());
-        Assert.Same(Application.Current!.FindResource("IconDelete"), icon.Data);
+        Assert.Same(Application.Current!.FindResource("IconRemoveFromLibrary"), icon.Data);
         window.Close();
     }
 

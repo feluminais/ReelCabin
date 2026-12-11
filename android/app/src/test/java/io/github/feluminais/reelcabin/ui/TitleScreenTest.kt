@@ -95,10 +95,12 @@ class TitleScreenTest {
 
         val play = text(R.string.title_play_episode, "S02E01")
         compose.waitForText(play)
+        page().performScrollToNode(hasText("Season 2"))
         compose.onNode(hasText("Season 2") and isSelected()).assertExists()
         page().performScrollToNode(hasText("Time After Time"))
         compose.onNodeWithText("The Detail").assertDoesNotExist()
 
+        page().performScrollToNode(hasText(play))
         compose.onNodeWithText(play).performClick()
         assertEquals(listOf(21), played)
     }
@@ -107,7 +109,8 @@ class TitleScreenTest {
     fun PickingASeason_ListsItsEpisodes_WhichPlayWhenTapped() {
         test.routes.on(TITLE) { json(twoSeasons()) }.on(NEXT) { json(NextReply(21)) }
         show()
-        compose.waitForText("Season 1")
+        compose.waitForText(text(R.string.title_play_episode, "S02E01"))
+        page().performScrollToNode(hasText("Season 1"))
 
         compose.onNodeWithText("Season 1").performClick()
 
@@ -123,7 +126,7 @@ class TitleScreenTest {
             .on(NEXT) { json(NextReply(21)) }
             .on("files/21/watched") { MockResponse().setResponseCode(NO_CONTENT) }
         show()
-        compose.waitForText("Season 2")
+        compose.waitForText(text(R.string.title_play_episode, "S02E01"))
         page().performScrollToNode(hasText("Time After Time"))
 
         compose.onAllNodes(hasContentDescription(text(R.string.title_more)))[0].performClick()

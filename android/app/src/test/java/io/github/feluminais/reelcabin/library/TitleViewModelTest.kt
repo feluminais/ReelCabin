@@ -7,6 +7,7 @@ import io.github.feluminais.reelcabin.net.NextReply
 import io.github.feluminais.reelcabin.net.SeasonView
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
+import io.github.feluminais.reelcabin.net.fixture
 import io.github.feluminais.reelcabin.net.notFound
 import io.github.feluminais.reelcabin.player.ProgressOutbox
 import kotlinx.coroutines.Dispatchers
@@ -129,6 +130,25 @@ class TitleViewModelTest {
         }
         assertEquals(null, outbox.waiting(11))
         assertEquals(26.0, vm.state.value.episodes.single().positionS)
+    }
+
+    // The title carries names only. The parts and photos come with the cast, which is asked for once.
+    @Test
+    fun People_AreTheTitlesOwn_UntilTheCastArrives() = runTest(main) {
+        val test = TestLibrary(this).also(libraries::add)
+        test.routes.on("titles/7") { json(fixture("TitleDetailsView")) }
+            .on("titles/7/next") { json(NextReply(null)) }
+            .on("online/tv/1438") { json(fixture("TitleDetails")) }
+
+        val vm = viewModels.add(TitleViewModel(test.library, 7))
+        val people = vm.state.first { state -> state.people.any { it.role != null } }.people
+
+        val known = listOf(TitlePerson(10, "Michael Mann", director = true), TitlePerson(1158, "Al Pacino", "Vincent Hanna", "/al.jpg"))
+        assertEquals(known, people)
+        vm.onRetry()
+        eventually { test.routes.count("titles/7") == 2 }
+        assertEquals(1, test.routes.count("online/tv/1438"))
+        assertEquals("true", test.routes.last("online/tv/1438").requestUrl?.queryParameter("cast"))
     }
 
     @Test

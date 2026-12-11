@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
@@ -5,6 +6,7 @@ using ReelCabin.Core.Players;
 using ReelCabin.Core.Probing;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
+using ReelCabin.Desktop.Controls;
 
 namespace ReelCabin.Desktop.ViewModels;
 
@@ -39,6 +41,13 @@ public sealed record TitleServices(
     /// <summary>This PC's own library, the same one as <see cref="Library"/>, which takes the edits. Null for a viewer, whose pages offer none.</summary>
     public IOwnerLibrary? Owner { get; init; }
 
+    /// <summary>Where this account's collections are: the owner's library, or a viewer's on the server. Null offers none.</summary>
+    public ICollectionLibrary? Collections
+    {
+        get => field ?? Owner;
+        init;
+    }
+
     /// <summary>
     /// Stores the regular seasons a library show (title id, TMDB id) has no episodes of yet. True when any was stored.
     /// Null for a viewer.
@@ -54,6 +63,9 @@ public sealed record TitleServices(
     /// <summary>Tiles or rows on the Continue watching and Recently added pages.</summary>
     public ListLooks Looks { get; init; } = new();
 
+    /// <summary>The colour and blur of the collections' tiles.</summary>
+    public CollectionLooks CollectionLooks { get; init; } = new();
+
     public RatingVisibility VisibleRatings => Ratings?.Current ?? RatingVisibility.All;
 
     public EpisodeRatingStore? EpisodeRatings { get; init; }
@@ -62,6 +74,31 @@ public sealed record TitleServices(
 
     /// <summary>Whether the cast table shows how many episodes of a show each actor is in.</summary>
     public Func<bool> ShowCastEpisodeCount { get; init; } = () => false;
+
+    /// <summary>Opens a title's page on another site, asking first: the title's name, the site's name and the address.</summary>
+    public Func<string, string, string, Task> OpenSite { get; init; } = (_, _, _) => Task.CompletedTask;
+
+    /// <summary>Whether a show's episode list shows a picture of each episode.</summary>
+    public Func<bool> ShowEpisodeFrames { get; init; } = () => true;
+
+    /// <summary>Takes an episode's picture from its video file (the path), see <see cref="EpisodeFrames.GetAsync"/>. Null takes none.</summary>
+    public Func<string, CancellationToken, Task<string?>>? TakeFrame { get; init; }
+
+    /// <summary>The picture of an episode whose file is on this PC, taken from the file. Null when there is none to have.</summary>
+    public async Task<string?> FrameOfFileAsync(int fileId, CancellationToken ct)
+    {
+        if (TakeFrame is not { } take || !FilesHere || Owner is not { } owner) return null;
+
+        try
+        {
+            return await Task.Run(() => owner.FilePaths([fileId]).FirstOrDefault(), ct) is { } path ? await take(path, ct) : null;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Hub.Log(ActivityLevel.Warning, "Couldn't take an episode's picture from its file.", e.Message);
+            return null;
+        }
+    }
 
     /// <summary>The page's clock, for the "Updated 5 min ago" text.</summary>
     public TimeProvider Time { get; init; } = TimeProvider.System;
@@ -244,6 +281,18 @@ public sealed record PlayerChoice(string Id, string Name, bool IsDefault, string
             };
         }
     }
+}
+
+/// <summary>One rating under a title's name.</summary>
+/// <param name="Open">Opens the title's page on the site the rating is from. Null when that page isn't known.</param>
+public sealed record RatingLink(RatingPick Pick, IAsyncRelayCommand? Open)
+{
+    public bool CanOpen => Open is not null;
+
+    public string? OpenText => CanOpen ? $"Open on {ProviderLinks.Name(Pick.Source)}" : null;
+
+    /// <summary>What a screen reader says: "8.4, open on IMDb".</summary>
+    public string Description => RatingLabel.Format(Pick.Value) + (CanOpen ? $", open on {ProviderLinks.Name(Pick.Source)}" : "");
 }
 
 /// <summary>A question asked before a change that can't be taken back.</summary>

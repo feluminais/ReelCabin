@@ -3,10 +3,10 @@ using ReelCabin.Core.Metadata;
 namespace ReelCabin.Core.Library;
 
 /// <summary>
-/// This PC's own library: <see cref="ILibrary"/> plus the edits a viewer of a shared library cannot make. Edits only
+/// This PC's own library: <see cref="ICollectionLibrary"/> plus the edits a viewer of a shared library cannot make. Edits only
 /// change the app's own data. <see cref="DeleteFromDiskAsync"/> is the one call that touches media files.
 /// </summary>
-public interface IOwnerLibrary : ILibrary
+public interface IOwnerLibrary : ICollectionLibrary
 {
     /// <summary>Files in the owner's folders that a link brings in from elsewhere, which sharing leaves out.</summary>
     int FilesBehindLinks();
@@ -89,6 +89,13 @@ public interface IOwnerLibrary : ILibrary
     /// </summary>
     void MarkNotMedia(int fileId);
 
+    /// <summary>
+    /// Leaves a file that needs review without a match: it leaves the review list and stays in the library under its
+    /// file name, until a match is picked for it or <see cref="ForgetMatch"/> sends it back to identification. An
+    /// episode takes the other waiting episodes of its show folder along. Returns the files left so.
+    /// </summary>
+    IReadOnlyList<int> LeaveUnmatched(int fileId);
+
     /// <summary>Takes back <see cref="MarkNotMedia"/>: the file waits for identification like a new one.</summary>
     void RestoreNotMedia(int fileId);
 
@@ -110,15 +117,7 @@ public interface IOwnerLibrary : ILibrary
 
     void SetTitlesHidden(IReadOnlyCollection<int> titleIds, bool hidden);
 
-    // ---- Collections ----
-
-    /// <summary>Makes a collection holding these titles. None makes an empty one. Returns its id.</summary>
-    int CreateCollection(string name, IReadOnlyCollection<int> titleIds);
-
-    void RenameCollection(int collectionId, string name);
-
-    /// <summary>Removes the collection. Its titles stay in the library and no file is touched.</summary>
-    void DeleteCollection(int collectionId);
+    // ---- Collections: what needs the owner's pictures or watchlist. The rest is in ICollectionLibrary. ----
 
     /// <summary>
     /// Keeps a copy of the picture (PNG) in the app's data and shows it as the collection's tile. Null goes back to
@@ -126,22 +125,13 @@ public interface IOwnerLibrary : ILibrary
     /// </summary>
     void SetCollectionImage(int collectionId, byte[]? png);
 
-    /// <summary>Adds the titles to the collection. They stay in the other collections they are in.</summary>
-    void AddToCollection(int collectionId, IReadOnlyCollection<int> titleIds);
-
-    /// <summary>Takes the titles out of the collection. The collection stays, even when empty.</summary>
-    void RemoveFromCollection(int collectionId, IReadOnlyCollection<int> titleIds);
+    /// <summary>Sets the color and blur of the collection's tile. What the look leaves open follows the app's setting.</summary>
+    void SetCollectionLook(int collectionId, CollectionLook look);
 
     /// <summary>Adds a watchlist title, which has no library title yet, to the collection.</summary>
     void AddSavedToCollection(int collectionId, int tmdbId, TitleKind kind);
 
     void RemoveSavedFromCollection(int collectionId, int tmdbId, TitleKind kind);
-
-    /// <summary>Puts the collections in this order.</summary>
-    void ReorderCollections(IReadOnlyList<int> collectionIds);
-
-    /// <summary>Puts the collection's library titles in this order.</summary>
-    void ReorderCollection(int collectionId, IReadOnlyList<int> titleIds);
 
     /// <summary>Puts the collection's watchlist titles in this order.</summary>
     void ReorderSavedInCollection(int collectionId, IReadOnlyList<SavedRef> saved);

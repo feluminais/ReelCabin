@@ -528,6 +528,16 @@ public class TmdbClientTests
         Assert.NotNull(ex.RetryAt);
         Assert.Equal(4, handler.Calls); // first try plus three retries
         Assert.Equal(3, rig.Clock.Delays.Count);
+
+        // Until the time TMDB named, the next request is turned down without waiting.
+        var next = await Unavailable(() => rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct));
+
+        Assert.Equal(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb, ex.RetryAt), next.Problem);
+        Assert.Equal(4, handler.Calls);
+
+        rig.Clock.Advance(RequestQueue.DefaultRetryAfter);
+        await Unavailable(() => rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct));
+        Assert.Equal(8, handler.Calls);
     }
 
     [Fact]

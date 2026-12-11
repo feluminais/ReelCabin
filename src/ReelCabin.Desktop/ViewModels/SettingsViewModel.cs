@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Metadata.Omdb;
 using ReelCabin.Core.Metadata.Tmdb;
@@ -45,6 +46,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     private const string NotSavedMessage = "Couldn't save that change. See the status panel.";
 
     private bool _applying;
+    private CollectionLook _savedCollectionTiles;
     private bool _readFailed;
     private int _tmdbEdits;
     private int _omdbEdits;
@@ -88,6 +90,9 @@ public sealed partial class SettingsViewModel : PageViewModel
         FollowWindowsMode();
         var saved = settings.Load();
         TrackPreferences = new TrackPreferencesViewModel(saved.PlaybackTracks ?? new(), SaveTrackPreference);
+        _savedCollectionTiles = saved.CollectionTiles ?? new();
+        CollectionTiles = new CollectionLookEditor(_savedCollectionTiles);
+        CollectionTiles.Settled += SaveCollectionTiles;
         TmdbKey = saved.TmdbKey ?? "";
         OmdbKey = saved.OmdbKey ?? "";
         _savedKeys = (saved.HasTmdbKey, saved.HasOmdbKey);
@@ -120,10 +125,15 @@ public sealed partial class SettingsViewModel : PageViewModel
             ScrollLongText = saved.ScrollLongText;
             ShowSeriesEpisodeCounts = saved.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = saved.ShowCastEpisodeCount;
+            ShowEpisodeFrames = saved.ShowEpisodeFrames;
             LowSpecOn = saved.LowSpec.On;
             StillMotion = saved.LowSpec.StillMotion;
             DisableSmoothScrolling = saved.LowSpec.DisableSmoothScrolling;
             LightPosters = saved.LowSpec.LightPosters;
+            AwakeWhileStreaming = saved.KeepAwake.Streaming;
+            AwakeWhileSharing = saved.KeepAwake.Sharing;
+            AwakeWhilePlaying = saved.KeepAwake.Playback;
+            AwakeWhileOpen = saved.KeepAwake.AppOpen;
             CheckForUpdates = saved.CheckForUpdates;
         }
         finally
@@ -132,6 +142,12 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
 
         InitNavigation();
+        SkipsQuestions = saved.SkipsQuestions;
+        settings.Changed += changed =>
+        {
+            if (Dispatcher.UIThread.CheckAccess()) SkipsQuestions = changed.SkipsQuestions;
+            else Dispatcher.UIThread.Post(() => SkipsQuestions = settings.Load().SkipsQuestions);
+        };
     }
 
     private bool ShowsOwnerParts { get; }
@@ -884,6 +900,27 @@ public sealed partial class SettingsViewModel : PageViewModel
         SaveChoice(s => s with { PosterSizePercent = percent }, v => TileSizePercent = v, newValue, oldValue);
     }
 
+    // ---- Collection tiles ----
+
+    /// <summary>The colour and blur of the collections' folders. A collection can have its own, from its right-click menu.</summary>
+    public CollectionLookEditor CollectionTiles { get; }
+
+    /// <summary>A viewer's PC has no collections.</summary>
+    public bool ShowsCollectionTiles => ShowsOwnerParts;
+
+    [RelayCommand]
+    private void ResetCollectionTiles() => CollectionTiles.Reset();
+
+    private void SaveCollectionTiles()
+    {
+        var before = _savedCollectionTiles;
+        var tried = CollectionTiles.Look;
+        if (tried == before) return;
+
+        SaveChoice(s => s with { CollectionTiles = tried }, CollectionTiles.Show, tried, before, () => _savedCollectionTiles = tried);
+        RefreshNavigation();
+    }
+
     public string ScrollLabel => "Scroll long text";
 
     [ObservableProperty]
@@ -914,6 +951,22 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnShowCastEpisodeCountChanged(bool value) =>
         SaveChoice(s => s with { ShowCastEpisodeCount = value }, v => ShowCastEpisodeCount = v, value, !value);
+
+    /// <summary>Some question or reminder was answered with "Don't ask again".</summary>
+    [ObservableProperty]
+    public partial bool SkipsQuestions { get; private set; }
+
+    /// <summary>Brings every such question back.</summary>
+    [RelayCommand]
+    private void AskAgain() => Update(s => s.AskAgain());
+
+    public string ShowEpisodeFramesLabel => "Show episode frames on a show's page";
+
+    [ObservableProperty]
+    public partial bool ShowEpisodeFrames { get; set; }
+
+    partial void OnShowEpisodeFramesChanged(bool value) =>
+        SaveChoice(s => s with { ShowEpisodeFrames = value }, v => ShowEpisodeFrames = v, value, !value);
 
     // ---- Performance ----
 
@@ -957,6 +1010,54 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnLightPostersChanged(bool value) =>
         SaveChoice(s => s with { LowSpec = s.LowSpec with { LightPosters = value } }, v => LightPosters = v, value, !value);
 
+    public string AwakeTitle => "Don't sleep while";
+
+    public string AwakeStreamingLabel => "Someone streams or downloads";
+
+    public string AwakeSharingLabel => "Sharing is on";
+
+    public string AwakePlayingLabel => "Something is playing";
+
+    public string AwakeOpenLabel => "ReelCabin is open or in the tray";
+
+    public string AwakeHint => "The screen can still turn off.";
+
+    /// <summary>Nobody streams from a PC that shows someone else's library.</summary>
+    public bool CanShare => ShowsOwnerParts;
+
+    [ObservableProperty]
+    public partial bool AwakeWhileStreaming { get; set; }
+
+    [ObservableProperty]
+    public partial bool AwakeWhileSharing { get; set; }
+
+    [ObservableProperty]
+    public partial bool AwakeWhilePlaying { get; set; }
+
+    [ObservableProperty]
+    public partial bool AwakeWhileOpen { get; set; }
+
+    partial void OnAwakeWhileStreamingChanged(bool value) =>
+        SaveChoice(s => s with { KeepAwake = s.KeepAwake with { Streaming = value } }, v => AwakeWhileStreaming = v, value, !value);
+
+    partial void OnAwakeWhileSharingChanged(bool value) =>
+        SaveChoice(s => s with { KeepAwake = s.KeepAwake with { Sharing = value } }, v => AwakeWhileSharing = v, value, !value);
+
+    partial void OnAwakeWhilePlayingChanged(bool value) =>
+        SaveChoice(s => s with { KeepAwake = s.KeepAwake with { Playback = value } }, v => AwakeWhilePlaying = v, value, !value);
+
+    partial void OnAwakeWhileOpenChanged(bool value) =>
+        SaveChoice(s => s with { KeepAwake = s.KeepAwake with { AppOpen = value } }, v => AwakeWhileOpen = v, value, !value);
+
+    private KeepAwakeSettings ChosenAwake => new()
+    {
+        Streaming = AwakeWhileStreaming, Sharing = AwakeWhileSharing, Playback = AwakeWhilePlaying, AppOpen = AwakeWhileOpen,
+    };
+
+    // ---- Shortcuts ----
+
+    public IReadOnlyList<ShortcutGroup> ShortcutGroups => ShowsOwnerParts ? Shortcuts.Groups : [.. Shortcuts.Groups.Where(g => !g.OwnerOnly)];
+
     // ---- About ----
 
     public string AppName => "ReelCabin";
@@ -998,11 +1099,14 @@ public sealed partial class SettingsViewModel : PageViewModel
                 PosterSizePercent = defaults.PosterSizePercent,
                 ScrollLongText = defaults.ScrollLongText,
                 ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts,
+                CollectionTiles = defaults.CollectionTiles,
                 ShowCastEpisodeCount = defaults.ShowCastEpisodeCount,
+                ShowEpisodeFrames = defaults.ShowEpisodeFrames,
                 RatingSource = defaults.RatingSource,
                 GridRatings = defaults.GridRatings,
                 Ratings = resetRatings,
                 LowSpec = defaults.LowSpec,
+                KeepAwake = defaults.KeepAwake,
                 CheckForUpdates = defaults.CheckForUpdates,
                 PlaybackTracks = defaults.PlaybackTracks,
                 FollowOtherPlayers = defaults.FollowOtherPlayers,
@@ -1025,8 +1129,11 @@ public sealed partial class SettingsViewModel : PageViewModel
             SelectedPosterSize = PosterSizeOptions.First(o => o.Size == defaults.PosterSize);
             TileSizePercent = Sizing.UiSizes.EffectivePosterSizePercent(defaults);
             ScrollLongText = defaults.ScrollLongText;
+            _savedCollectionTiles = defaults.CollectionTiles;
+            CollectionTiles.Show(defaults.CollectionTiles);
             ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = defaults.ShowCastEpisodeCount;
+            ShowEpisodeFrames = defaults.ShowEpisodeFrames;
             TmdbRatingsFirst = defaults.RatingSource == RatingSource.Tmdb;
             TmdbRatingsOn = ratings.Tmdb;
             ImdbRatingsOn = ratings.Imdb;
@@ -1051,6 +1158,10 @@ public sealed partial class SettingsViewModel : PageViewModel
             StillMotion = defaults.LowSpec.StillMotion;
             DisableSmoothScrolling = defaults.LowSpec.DisableSmoothScrolling;
             LightPosters = defaults.LowSpec.LightPosters;
+            AwakeWhileStreaming = defaults.KeepAwake.Streaming;
+            AwakeWhileSharing = defaults.KeepAwake.Sharing;
+            AwakeWhilePlaying = defaults.KeepAwake.Playback;
+            AwakeWhileOpen = defaults.KeepAwake.AppOpen;
             CheckForUpdates = defaults.CheckForUpdates;
         }
         finally

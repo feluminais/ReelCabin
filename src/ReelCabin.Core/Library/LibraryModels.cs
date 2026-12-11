@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Parsing;
 using ReelCabin.Core.Settings;
@@ -35,7 +36,8 @@ public sealed record TitleCard(
     double? TmdbRating = null,
     double? ImdbRating = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int TmdbVotes = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LeftUnmatched = false);
 
 /// <summary>What a card's menu needs to know about its title, so it offers only what applies.</summary>
 /// <param name="CanPlay">A file of the title can be started.</param>
@@ -66,6 +68,37 @@ public sealed record CollectionView(int Id, string Name, IReadOnlyList<TitleCard
 
     /// <summary>The picture its tile shows. Null shows its titles' posters.</summary>
     public string? PosterPath { get; init; }
+
+    /// <summary>How its tile is drawn where that differs from the app's setting.</summary>
+    public CollectionLook Look { get; init; } = new();
+
+    /// <summary>Counts the changes of its name and titles. An edit names the one it was made on.</summary>
+    public int Revision { get; init; } = 1;
+}
+
+/// <summary>
+/// How a collection's tile is drawn. The app has one for every collection, and a collection can have its own color,
+/// blur or both. Null is what comes before it: the app's for a collection, the theme's color and no blur for the app.
+/// </summary>
+public sealed partial record CollectionLook
+{
+    /// <summary>The <see cref="Color"/> that follows the theme.</summary>
+    public const string ThemeColor = "theme";
+
+    /// <summary>The folder's color, "#RRGGBB" or <see cref="ThemeColor"/>.</summary>
+    public string? Color { get; init; }
+
+    /// <summary>How much the photo on the folder is blurred, 0 to 100.</summary>
+    public int? Blur { get; init; }
+
+    [JsonIgnore]
+    public bool IsValid => (Color is null or ThemeColor || HexColor().IsMatch(Color)) && Blur is null or (>= 0 and <= 100);
+
+    /// <summary>This look with what it leaves open taken from <paramref name="app"/>.</summary>
+    public CollectionLook Over(CollectionLook app) => new() { Color = Color ?? app.Color, Blur = Blur ?? app.Blur };
+
+    [GeneratedRegex("^#[0-9A-Fa-f]{6}$", RegexOptions.None, matchTimeoutMilliseconds: 100)]
+    private static partial Regex HexColor();
 }
 
 /// <summary>A watchlist title, by its TMDB id.</summary>

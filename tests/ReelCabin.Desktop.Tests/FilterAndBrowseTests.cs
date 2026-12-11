@@ -94,7 +94,7 @@ public class FilterAndBrowseTests
         };
         var clock = new ManualClock();
         var palette = new SearchPaletteViewModel(
-            search, _library,
+            search, _library, Posters.None(),
             new PaletteActions(_ => { }, (_, _) => { }, () => { }, () => Task.CompletedTask, () => { }, opened.Add),
             _hub, clock, () => { }, facets: new Fixed(new Facet(FacetKind.Genre, "Drama", 3)));
 
@@ -123,7 +123,7 @@ public class FilterAndBrowseTests
         };
         var clock = new ManualClock();
         var palette = new SearchPaletteViewModel(
-            search, _library,
+            search, _library, Posters.None(),
             new PaletteActions(_ => { }, (_, _) => { }, () => { }, () => Task.CompletedTask, () => { }, opened.Add),
             _hub, clock, () => { }, facets: new Fixed(new Facet(FacetKind.Actor, "Bob Odenkirk", 2, 59410)));
 

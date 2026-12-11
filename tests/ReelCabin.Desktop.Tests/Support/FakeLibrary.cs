@@ -12,7 +12,10 @@ internal sealed class FakeLibrary : IOwnerLibrary
 
     public int FilesBehindLinks() => LinkedFiles;
 
-    public IReadOnlyList<string> FilePaths(IReadOnlyCollection<int> fileIds) => [];
+    public Dictionary<int, string> FilePathsById { get; } = [];
+
+    public IReadOnlyList<string> FilePaths(IReadOnlyCollection<int> fileIds) =>
+        fileIds.Where(FilePathsById.ContainsKey).Select(id => FilePathsById[id]).ToList();
 
     public List<FolderRow> FolderRows { get; } = [];
 
@@ -368,6 +371,17 @@ internal sealed class FakeLibrary : IOwnerLibrary
         lock (Review) Review.RemoveAll(r => r.FileId == fileId);
     }
 
+    /// <summary>The files <see cref="LeaveUnmatched"/> takes along with the one asked for.</summary>
+    public int[] LeftAlong { get; set; } = [];
+
+    public IReadOnlyList<int> LeaveUnmatched(int fileId)
+    {
+        int[] left = [fileId, .. LeftAlong];
+        lock (Edits) Edits.Add($"unmatched:{fileId}");
+        lock (Review) Review.RemoveAll(r => left.Contains(r.FileId));
+        return left;
+    }
+
     /// <summary>Files of a title that its page does not list: a second version of an episode, a missing duplicate.</summary>
     public Dictionary<int, int[]> UnlistedFiles { get; } = [];
 
@@ -438,6 +452,7 @@ internal sealed class FakeLibrary : IOwnerLibrary
                     .OrderBy(t => Array.IndexOf(c.TitleIds, t.TitleId)).ToList(), SavedRows.GetValueOrDefault(c.Id)?.ToList())
                 {
                     PosterPath = CollectionPosters.GetValueOrDefault(c.Id),
+                    Look = CollectionLooks.GetValueOrDefault(c.Id, new()),
                 })
                 .ToList(); // the rows and each row's ids are in the custom order
         }
@@ -495,7 +510,7 @@ internal sealed class FakeLibrary : IOwnerLibrary
         return id;
     }
 
-    public void RenameCollection(int collectionId, string name)
+    public void RenameCollection(int collectionId, string name, int? revision = null)
     {
         Log($"renamecollection:{collectionId}:{name}");
         lock (CollectionRows)
@@ -507,21 +522,21 @@ internal sealed class FakeLibrary : IOwnerLibrary
         RaiseChanged();
     }
 
-    public void DeleteCollection(int collectionId)
+    public void DeleteCollection(int collectionId, int? revision = null)
     {
         Log($"deletecollection:{collectionId}");
         lock (CollectionRows) CollectionRows.RemoveAll(c => c.Id == collectionId);
         RaiseChanged();
     }
 
-    public void AddToCollection(int collectionId, IReadOnlyCollection<int> titleIds)
+    public void AddToCollection(int collectionId, IReadOnlyCollection<int> titleIds, int? revision = null)
     {
         Log($"add:{collectionId}:{Ids(titleIds)}");
         Put(collectionId, titleIds, member: true);
         RaiseChanged();
     }
 
-    public void RemoveFromCollection(int collectionId, IReadOnlyCollection<int> titleIds)
+    public void RemoveFromCollection(int collectionId, IReadOnlyCollection<int> titleIds, int? revision = null)
     {
         Log($"remove:{collectionId}:{Ids(titleIds)}");
         Put(collectionId, titleIds, member: false);
@@ -606,6 +621,16 @@ internal sealed class FakeLibrary : IOwnerLibrary
             else CollectionPosters[collectionId] = $"/customposter{collectionId:D32}.png";
         }
 
+        RaiseChanged();
+    }
+
+    /// <summary>The look each collection has of its own, by collection id.</summary>
+    public Dictionary<int, CollectionLook> CollectionLooks { get; } = [];
+
+    public void SetCollectionLook(int collectionId, CollectionLook look)
+    {
+        Log($"collectionlook:{collectionId}:{look.Color ?? "-"}:{look.Blur?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}");
+        lock (CollectionRows) CollectionLooks[collectionId] = look;
         RaiseChanged();
     }
 

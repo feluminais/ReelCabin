@@ -1011,6 +1011,92 @@ public sealed class PlaybackServiceTests : IDisposable
         Assert.Null(Assert.Single(Session.Starts).StartAt);
     }
 
+    // ---- Preview: a file that needs review, opened to see what it is ----
+
+    [Fact]
+    public async Task Preview_KeepsNothing_FromStartToEnd()
+    {
+        var id = AddFile("Unknown.mkv", status: "review");
+        _progress.Save(Owner, id, 500, Hour); // from before, kept as it is
+        var asked = 0;
+        _service.AskFinished += (_, _) => asked++;
+        var heard = new List<int?>();
+        _service.NowPlayingChanged += heard.Add;
+
+        await _service.PreviewAsync(id, CancellationToken.None);
+        Assert.Null(Session.Starts.Single().StartAt);
+        Session.Raise(new PlaybackEvent.FileChanged(_library.PathOf("Unknown.mkv")));
+        Session.Raise(new PlaybackEvent.Loaded(TimeSpan.FromSeconds(Hour)));
+        Session.Raise(new PlaybackEvent.Position(TimeSpan.FromSeconds(Hour * 0.95)));
+        Session.Raise(new PlaybackEvent.Paused());
+        await _service.SavePositionAsync(CancellationToken.None);
+        Session.Raise(new PlaybackEvent.Ended());
+        _clock.Advance(TimeSpan.FromHours(1));
+        Session.Raise(new PlaybackEvent.Closed());
+
+        AssertProgress(id, 500, Hour);
+        Assert.False(_progress.Get(Owner, id)!.Watched);
+        Assert.Equal(0, asked);
+        Assert.Empty(heard);
+        Assert.Empty(_hub.Recent);
+    }
+
+    [Theory]
+    [InlineData("mpv")]
+    [InlineData("custom")]
+    public async Task Preview_InAPlayerThatReportsNothing_AsksAndLogsNothing(string player)
+    {
+        _settings.Save(new AppSettings { DefaultPlayerId = player, CustomPlayerPath = @"C:\Tools\viewer.exe" });
+        var asked = 0;
+        _service.AskFinished += (_, _) => asked++;
+
+        await _service.PreviewAsync(AddFile("Unknown.mkv", status: "review"), CancellationToken.None);
+        _clock.Advance(TimeSpan.FromHours(1));
+        Session.Raise(new PlaybackEvent.Closed());
+
+        Assert.Equal(0, asked);
+        Assert.Empty(_hub.Recent);
+    }
+
+    // The player stays open and is found by the watcher, as one opened without ReelCabin is.
+    [Fact]
+    public async Task Preview_ThenFollowedByTheWatcher_StillKeepsNothing_UntilPlayed()
+    {
+        var id = AddFile("Unknown.mkv", status: "review");
+        await _service.PreviewAsync(id, CancellationToken.None);
+        await _service.StopAsync(closePlayer: false, CancellationToken.None);
+
+        var session = new FakeAttachableSession { RaiseOnAttach = new PlaybackEvent.FileChanged(_library.PathOf("Unknown.mkv")) };
+        await _service.AttachAsync(session, CancellationToken.None);
+        session.Raise(new PlaybackEvent.Loaded(TimeSpan.FromSeconds(Hour)));
+        session.Raise(new PlaybackEvent.Position(TimeSpan.FromMinutes(10)));
+        Assert.Null(_progress.Get(Owner, id));
+
+        await _service.PlayAsync(id, fromStart: false, CancellationToken.None);
+        Session.Raise(new PlaybackEvent.Loaded(TimeSpan.FromSeconds(Hour)));
+        Session.Raise(new PlaybackEvent.Position(TimeSpan.FromMinutes(12)));
+        AssertProgress(id, 720, Hour);
+    }
+
+    // The player goes on to the next file in the folder by itself.
+    [Fact]
+    public async Task Preview_WhenThePlayerMovesOn_SkipsFilesInReview_AndFollowsAKnownOne()
+    {
+        var other = AddFile("Other unknown.mkv", status: "review");
+        var known = AddFile("Known.mkv");
+        await _service.PreviewAsync(AddFile("Unknown.mkv", status: "review"), CancellationToken.None);
+
+        foreach (var name in (string[])["Other unknown.mkv", "Known.mkv"])
+        {
+            Session.Raise(new PlaybackEvent.FileChanged(_library.PathOf(name)));
+            Session.Raise(new PlaybackEvent.Loaded(TimeSpan.FromSeconds(Hour)));
+            Session.Raise(new PlaybackEvent.Position(TimeSpan.FromMinutes(10)));
+        }
+
+        Assert.Null(_progress.Get(Owner, other));
+        AssertProgress(known, 600, Hour);
+    }
+
     private async Task<int> Play(string relPath)
     {
         var id = AddFile(relPath);
@@ -1018,7 +1104,7 @@ public sealed class PlaybackServiceTests : IDisposable
         return id;
     }
 
-    private int AddFile(string relPath, bool missing = false)
+    private int AddFile(string relPath, bool missing = false, string status = "matched")
     {
         _library.File(relPath);
         const string json =
@@ -1027,10 +1113,10 @@ public sealed class PlaybackServiceTests : IDisposable
         return connection.ExecuteScalar<int>(
             """
             INSERT INTO files(folder_id, rel_path, size, mtime, first_seen, missing, parsed_json, status)
-            VALUES (@folderId, @relPath, 1, 1, '2026-01-01', @missing, @json, 'matched');
+            VALUES (@folderId, @relPath, 1, 1, '2026-01-01', @missing, @json, @status);
             SELECT last_insert_rowid()
             """,
-            new { folderId = _folderId, relPath, missing = missing ? 1 : 0, json });
+            new { folderId = _folderId, relPath, missing = missing ? 1 : 0, json, status });
     }
 
     private List<int> LinkEpisodes(int fileId, int count)
@@ -1183,6 +1269,77 @@ public sealed class PlaybackServiceTests : IDisposable
         await _service.StopAsync(closePlayer: false, CancellationToken.None);
 
         Assert.Equal([first, null, second, null], heard);
+    }
+
+    [Fact]
+    public async Task IsPlaying_FollowsPause_TheEnd_AndTheNextFile()
+    {
+        var heard = new List<bool>();
+        _service.PlayingChanged += () =>
+        {
+            if (heard.LastOrDefault() != _service.IsPlaying) heard.Add(_service.IsPlaying);
+        };
+        await Play("First.mkv");
+        Assert.False(_service.IsPlaying); // the player is still opening the file
+
+        Session.Raise(new PlaybackEvent.Loaded(TimeSpan.FromSeconds(Hour)));
+        Session.Raise(new PlaybackEvent.Playing());
+        Assert.True(_service.IsPlaying);
+        Session.Raise(new PlaybackEvent.Paused());
+        Assert.False(_service.IsPlaying);
+        Session.Raise(new PlaybackEvent.Playing());
+        Session.Raise(new PlaybackEvent.Ended());
+        Assert.False(_service.IsPlaying);
+
+        Session.Raise(new PlaybackEvent.FileChanged(@"D:\Elsewhere\Not In Library.mkv")); // mpv's next file, still unpaused
+        Assert.True(_service.IsPlaying);
+        Session.Raise(new PlaybackEvent.FileChanged(null));
+        Assert.False(_service.IsPlaying);
+
+        Session.Raise(new PlaybackEvent.Playing());
+        Session.Raise(new PlaybackEvent.Closed());
+        Assert.False(_service.IsPlaying);
+        Assert.Equal([true, false, true, false, true, false, true, false], heard);
+    }
+
+    [Fact]
+    public async Task IsPlaying_StaysOff_WhenAPausedPlayerOpensAnotherFile()
+    {
+        await Play("First.mkv");
+        Session.Raise(new PlaybackEvent.Playing());
+        Session.Raise(new PlaybackEvent.Paused());
+
+        Session.Raise(new PlaybackEvent.FileChanged(@"D:\Elsewhere\Not In Library.mkv"));
+
+        Assert.False(_service.IsPlaying);
+    }
+
+    [Fact]
+    public async Task IsPlaying_InAProgramThatReportsNothing_LastsUntilItCloses()
+    {
+        var session = new FakePlayerSession(tracksProgress: false);
+        var service = new PlaybackService(_source, _source, new PlayerDetector(_ => true, () => [], _hub), _settings, _hub,
+            (_, _) => session);
+
+        await service.PlayAsync(AddFile("Movie (2020).mkv"), fromStart: false, CancellationToken.None);
+        Assert.True(service.IsPlaying);
+
+        session.Raise(new PlaybackEvent.Closed());
+        Assert.False(service.IsPlaying);
+    }
+
+    [Fact]
+    public async Task IsPlaying_EndsWithTheSession()
+    {
+        await Play("First.mkv");
+        Session.Raise(new PlaybackEvent.Playing());
+        var after = true;
+        _service.PlayingChanged += () => after = _service.IsPlaying;
+
+        await _service.StopAsync(closePlayer: false, CancellationToken.None);
+
+        Assert.False(_service.IsPlaying);
+        Assert.False(after);
     }
 
     /// <summary>A source with no files: it throws <paramref name="refusal"/>, or knows no file when that is null.</summary>

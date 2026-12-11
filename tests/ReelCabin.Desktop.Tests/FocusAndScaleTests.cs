@@ -120,8 +120,9 @@ public class FocusAndScaleTests
         double Middle(Control c) => c.TranslatePoint(new Point(0, c.Bounds.Height / 2), view)!.Value.Y;
 
         var episodes = page.Seasons[0].Episodes;
-        Assert.Null(In(rows[0], episodes[0].PlayCommand));
-        var play = In(rows[1], episodes[1].PlayCommand)!;
+        Assert.DoesNotContain(rows[0].GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("play") && b.IsEffectivelyVisible);
+        Button Play(int row) => rows[row].GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("play") && b.IsEffectivelyVisible);
+        var play = Play(1);
         var text = play.GetVisualDescendants().OfType<TextBlock>().Single();
         var icon = play.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
         Assert.Equal("Play", text.Text);
@@ -131,64 +132,43 @@ public class FocusAndScaleTests
         var marks = rows.Select((row, i) => Left(In(row, episodes[i].ToggleWatchedCommand)!)).ToList();
         Assert.Equal(marks[1], marks[0]);
         Assert.Equal(marks[1], marks[2]);
-        Assert.Equal(Left(play), Left(In(rows[2], episodes[2].PlayCommand)!));
+        Assert.Equal(Left(play), Left(Play(2)));
         window.Close();
     }
 
     [AvaloniaFact]
     public async Task TitlePage_Refresh_KeepsTheFocusedRowButton()
     {
-        LongShow(2, 10);
+        LongShow(2, 5);
         var (page, view, window) = await ShownTitle(2);
         ScrollToList(window, view);
-        var button = view.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Mark watched" && b.Classes.Contains("rowAction"));
+        var button = view.GetVisualDescendants().OfType<Button>().First(b => ReferenceEquals(b.Command, page.Seasons[0].Episodes[0].ToggleWatchedCommand));
         button.Focus();
         Assert.Same(button, Focused(window));
 
-        LongShow(2, 10, firstWatched: true); // what pressing the button does to the library
+        LongShow(2, 5, firstWatched: true); // what pressing the button does to the library
         await page.RefreshAsync();
         Settle(window);
 
         Assert.Same(button, Focused(window));
-        Assert.Equal("Mark unwatched", button.Content);
+        Assert.Equal("Mark unwatched", ToolTip.GetTip(button));
         window.Close();
     }
 
     [AvaloniaFact]
-    public async Task TitlePage_RenameClosed_GivesTheFocusBackToTheRenameButton()
+    public async Task TitlePage_RenameClosed_GivesTheFocusBackToTheRowsMenuButton()
     {
         LongShow(1, 5);
         var (page, view, window) = await ShownTitle(2);
         var episode = page.Seasons[0].Episodes[1];
         ScrollToList(window, view);
-        var rename = view.GetVisualDescendants().OfType<Button>().First(b => ReferenceEquals(b.Command, episode.BeginRenameCommand));
-        rename.Focus();
+        var more = view.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("more") && ReferenceEquals(b.DataContext, episode));
 
-        episode.BeginRenameCommand.Execute(null);
+        MoreMenu.Choose(window, more, "Rename");
         Settle(window);
         Assert.IsType<RenameBox>(Focused(window));
 
         episode.CancelRenameCommand.Execute(null);
-        Settle(window);
-
-        Assert.Same(rename, Focused(window));
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task TitlePage_FixMatch_FocusesTheSearchBoxAndComesBack()
-    {
-        _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
-        _library.Next[1] = 10;
-        var (page, view, window) = await ShownTitle(1);
-        var more = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MoreButton");
-
-        MoreMenu.Choose(window, more, "Fix match");
-        Settle(window);
-        var box = Assert.IsType<TextBox>(Focused(window));
-        Assert.Equal("Input", box.Name);
-
-        page.Picker!.CancelCommand.Execute(null);
         Settle(window);
 
         Assert.Same(more, Focused(window));
@@ -260,37 +240,6 @@ public class FocusAndScaleTests
         window.Close();
     }
 
-    [AvaloniaFact]
-    public async Task Review_SubtleSearchBar_HidesWhilePickerIsOpen_AndRegainsFocusOnClose()
-    {
-        _library.Review.Add(new ReviewItem(1, "Mystery.mkv", "Mystery.mkv", "Mystery", null, Core.Parsing.MediaKind.Movie, null, [], false, []));
-        var page = new ReviewViewModel(_t.Services());
-        await page.RefreshAsync();
-        var view = new ReviewView { DataContext = page };
-        var window = new Window { Width = 1000, Height = 700, Content = view };
-        window.Show();
-        Settle(window);
-
-        var row = page.Items.OfType<ReviewRowViewModel>().Single();
-        var searchBar = view.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.Command, row.SearchCommand));
-        Assert.True(searchBar.IsVisible);
-        searchBar.Focus();
-
-        row.SearchCommand.Execute(null);
-        Settle(window);
-
-        Assert.False(searchBar.IsVisible);
-        var picker = view.GetVisualDescendants().OfType<FixMatchPickerView>().Single(p => p.DataContext is FixMatchPickerViewModel);
-        Assert.Same(picker.FindControl<TextBox>("Input"), Focused(window));
-
-        row.Picker!.CancelCommand.Execute(null);
-        Settle(window);
-
-        Assert.True(searchBar.IsVisible);
-        Assert.Same(searchBar, Focused(window));
-        window.Close();
-    }
-
     private static void PressEscape(Window window)
     {
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
@@ -316,26 +265,6 @@ public class FocusAndScaleTests
         PressEscape(window);
 
         Assert.Equal("", grid.FilterText);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task FixMatch_Escape_ClearsTheTextThenClosesTheSearch()
-    {
-        _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
-        _library.Next[1] = 10;
-        var (page, _, window) = await ShownTitle(1);
-        page.FixMatchCommand.Execute(null);
-        Settle(window);
-        var picker = page.Picker!;
-        Assert.NotEqual("", picker.Query);
-
-        PressEscape(window);
-        Assert.Equal("", picker.Query);
-        Assert.NotNull(page.Picker);
-
-        PressEscape(window);
-        Assert.Null(page.Picker);
         window.Close();
     }
 

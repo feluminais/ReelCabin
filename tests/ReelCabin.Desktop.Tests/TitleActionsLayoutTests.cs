@@ -13,8 +13,8 @@ using ReelCabin.Desktop.Views;
 namespace ReelCabin.Desktop.Tests;
 
 /// <summary>
-/// The icon buttons under a title's poster share one line: Play, Watch together, the watched mark and the menu are the
-/// same height with their icons centered on one horizontal line, and Resume's progress bar takes no height of its own.
+/// The buttons under a title's poster: Play takes the poster's width, and Watch together, the watched mark and the menu
+/// share the line under it in equal parts. Resume's progress bar takes no height of its own.
 /// </summary>
 public class TitleActionsLayoutTests
 {
@@ -41,7 +41,7 @@ public class TitleActionsLayoutTests
         }
     }
 
-    private async Task<(Grid Row, Window Window)> Shown(int? position)
+    private async Task<Window> Shown(int? position)
     {
         var cast = Enumerable.Range(1, 14).Select(i => new ReelCabin.Core.Metadata.CastMember(i, $"Actor {i}", $"Role {i}")).ToList();
         _library.Details[1] = FakeLibrary.Movie(1, "Bridge of Spies", position: position ?? 0) with
@@ -57,33 +57,42 @@ public class TitleActionsLayoutTests
         var window = new Window { Width = 1100, Height = 700, Content = new TitleView { DataContext = page } };
         window.Show();
         Settle(window);
-        var row = window.GetVisualDescendants().OfType<Grid>()
-            .First(g => g.Children.OfType<Button>().Any(b => b.Name == "PlayButton"));
-        return (row, window);
+        return window;
     }
 
-    private static double IconMiddle(Button button, Visual row)
-    {
-        var icon = button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().First(p => p.IsEffectivelyVisible);
-        var top = icon.TranslatePoint(new Point(0, 0), row)!.Value.Y;
-        return top + icon.Bounds.Height / 2;
-    }
+    private static Button Named(Window window, string name) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+
+    private static Rect In(Visual visual, Visual window) => new(visual.TranslatePoint(default, window)!.Value, visual.Bounds.Size);
+
+    private static Point IconMiddle(Button button, Visual window) =>
+        In(button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().First(p => p.IsEffectivelyVisible), window).Center;
 
     [AvaloniaTheory]
     [InlineData(null)]
     [InlineData(3730)]
-    public async Task ActionButtons_ShareOneHeight_AndOneIconLine(int? position)
+    public async Task Play_TakesThePostersWidth_AndTheRestShareTheLineUnderItEqually(int? position)
     {
-        var (row, window) = await Shown(position);
+        var window = await Shown(position);
         try
         {
-            var buttons = row.Children.OfType<Button>().Where(b => b.IsVisible).ToList();
-            Assert.Equal(4, buttons.Count);
-            var play = buttons[0];
-            foreach (var button in buttons.Skip(1))
+            var poster = In(window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Poster"), window);
+            var play = In(Named(window, "PlayButton"), window);
+            Assert.Equal(poster.Left, play.Left, 0.5);
+            Assert.Equal(poster.Width, play.Width, 0.5);
+
+            var buttons = new[] { "WatchTogetherButton", "WatchedButton", "MoreButton" }.Select(name => Named(window, name)).ToList();
+            var first = In(buttons[0], window);
+            Assert.Equal(poster.Left, first.Left, 0.5);
+            Assert.Equal(poster.Right, In(buttons[^1], window).Right, 0.5);
+            Assert.True(first.Top > play.Bottom);
+            foreach (var button in buttons)
             {
-                Assert.Equal(play.Bounds.Height, button.Bounds.Height, 0.5);
-                Assert.Equal(IconMiddle(play, row), IconMiddle(button, row), 0.5);
+                var at = In(button, window);
+                Assert.Equal(first.Top, at.Top, 0.5);
+                Assert.Equal(first.Size.Width, at.Size.Width, 0.5);
+                Assert.Equal(first.Size.Height, at.Size.Height, 0.5);
+                Assert.Equal(at.Center.X, IconMiddle(button, window).X, 0.5);
+                Assert.Equal(IconMiddle(buttons[0], window).Y, IconMiddle(button, window).Y, 0.5);
             }
         }
         finally
@@ -95,20 +104,21 @@ public class TitleActionsLayoutTests
     [AvaloniaFact]
     public async Task Resume_IsNoTallerThanPlay()
     {
-        var (playRow, playWindow) = await Shown(null);
-        var playHeight = playRow.Children.OfType<Button>().First().Bounds.Height;
+        var playWindow = await Shown(null);
+        var playHeight = Named(playWindow, "PlayButton").Bounds.Height;
         playWindow.Close();
 
-        var (resumeRow, resumeWindow) = await Shown(3730);
+        var resumeWindow = await Shown(3730);
         try
         {
-            var resume = resumeRow.Children.OfType<Button>().First();
+            var resume = Named(resumeWindow, "PlayButton");
             Assert.Equal(playHeight, resume.Bounds.Height, 0.5);
             var bar = resume.GetVisualDescendants().OfType<ProgressBar>().Single(p => p.Name == "PlayProgressBar");
             Assert.True(bar.IsEffectivelyVisible);
-            // Flush with the button's bottom edge, inside its border.
-            var barBottom = bar.TranslatePoint(new Point(0, bar.Bounds.Height), resume)!.Value.Y;
-            Assert.Equal(resume.Bounds.Height - resume.BorderThickness.Bottom, barBottom, 0.5);
+            // Inside the button, under its label.
+            var label = In(resume.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Resume"), resumeWindow);
+            Assert.True(In(bar, resumeWindow).Top >= label.Bottom - 1);
+            Assert.True(In(bar, resumeWindow).Bottom < In(resume, resumeWindow).Bottom);
 
             var shot = Environment.GetEnvironmentVariable("REELCABIN_SHOT");
             if (shot is not null)

@@ -1,0 +1,38 @@
+{
+  "acting": [
+    {
+      "tmdbId": 949,
+      "kind": 0,
+      "name": "Heat",
+      "originalName": "Heat",
+      "year": 1995,
+      "popularity": 52.5,
+      "rating": 8.3,
+      "posterPath": "/heat.jpg",
+      "overview": "A thief and a detective.",
+      "voteCount": 7000,
+      "imdbRating": 8.3,
+      "tmdbRating": 7.9,
+      "ratingFrom": "Imdb",
+      "role": "Neil McCauley"
+    }
+  ],
+  "directing": [
+    {
+      "tmdbId": 949,
+      "kind": 0,
+      "name": "Heat",
+      "originalName": "Heat",
+      "year": 1995,
+      "popularity": 52.5,
+      "rating": 8.3,
+      "posterPath": "/heat.jpg",
+      "overview": "A thief and a detective.",
+      "voteCount": 7000,
+      "imdbRating": 8.3,
+      "tmdbRating": 7.9,
+      "ratingFrom": "Imdb",
+      "role": "Neil McCauley"
+    }
+  ]
+}

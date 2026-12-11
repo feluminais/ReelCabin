@@ -1,0 +1,85 @@
+package io.github.feluminais.reelcabin.ui.library
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.feluminais.reelcabin.R
+import io.github.feluminais.reelcabin.net.CardState
+import io.github.feluminais.reelcabin.ui.theme.ReelCabinDropdownMenu
+import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
+
+/** An entry of the menu a long press on a card opens. Off, it says [note], why, under its label. */
+internal class CardAction(val label: String, val enabled: Boolean, val note: String?, val onClick: () -> Unit)
+
+/** The title a card stands for, as its menu's entries name it. */
+public class CardTitle(public val id: Int, public val name: String, public val state: CardState?)
+
+/**
+ * What the cards' menus do. [connected]: the server is there to take a change. Without it every entry is off.
+ * [onAddToCollection] is null when the server has no collections to add to.
+ */
+public class CardMenu(
+    public val connected: Boolean,
+    public val onResetProgress: (CardTitle) -> Unit,
+    public val onRemoveFromRecent: (CardTitle) -> Unit,
+    public val onAddToCollection: ((CardTitle) -> Unit)? = null,
+)
+
+/** The entries for [title]'s card. [recent]: it is on the Recently added row. Empty leaves the card without a menu. */
+@Composable
+internal fun CardMenu.actionsFor(title: CardTitle, recent: Boolean = false): List<CardAction> {
+    val note = if (connected) null else stringResource(R.string.card_not_connected)
+    val reset = stringResource(R.string.card_reset_progress)
+    val remove = stringResource(R.string.card_remove_recent)
+    val collect = stringResource(R.string.collection_add)
+    return buildList {
+        onAddToCollection?.let { add(CardAction(collect, connected, note) { it(title) }) }
+        // Keep in step with HasProgress in CardMenu.cs.
+        if (title.state?.run { anyWatched || resumes || showMarkedWatched } == true) {
+            add(CardAction(reset, connected, note) { onResetProgress(title) })
+        }
+        if (recent) add(CardAction(remove, connected, note) { onRemoveFromRecent(title) })
+    }
+}
+
+@Composable
+internal fun CardMenuPopup(actions: List<CardAction>, open: Boolean, onDismiss: () -> Unit) {
+    ReelCabinDropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+        actions.forEach { action ->
+            DropdownMenuItem(
+                enabled = action.enabled,
+                text = {
+                    Column {
+                        Text(action.label)
+                        if (action.note != null) Text(action.note, style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                onClick = {
+                    onDismiss()
+                    action.onClick()
+                },
+            )
+        }
+    }
+}
+
+/** Asks before something is lost: [question], at most one sentence on what goes, and [confirm] to do it. */
+@Composable
+internal fun ConfirmDialog(question: String, detail: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = { Text(question, style = MaterialTheme.typography.titleMedium) },
+        text = detail?.let { { Text(it, Modifier.padding(top = 4.dp)) } },
+        confirmButton = { ReelCabinTextLink(onClick = onConfirm, danger = true) { Text(confirm) } },
+        dismissButton = { ReelCabinTextLink(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+}

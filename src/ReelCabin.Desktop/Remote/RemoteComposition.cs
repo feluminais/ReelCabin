@@ -53,6 +53,7 @@ public static class RemoteComposition
 
         services.AddSingleton(sp => new RemoteLibrary(sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<ConnectionMonitor>()));
         services.AddSingleton<ILibrary>(sp => sp.GetRequiredService<RemoteLibrary>());
+        services.AddSingleton<ICollectionLibrary>(sp => sp.GetRequiredService<RemoteLibrary>());
         services.AddSingleton<IFacetSearch>(sp => new LocalFacetSearch(sp.GetRequiredService<ILibrary>(), watchlist: null));
         services.AddSingleton<ISearchService>(sp => new RemoteSearchService(sp.GetRequiredService<ApiClient>()));
         services.AddSingleton(sp => new RemoteImages(
@@ -91,7 +92,8 @@ public static class RemoteComposition
             sp.GetRequiredService<ProgressOutbox>(),
             sp.GetRequiredService<TimeProvider>(),
             sp.GetService<UpdateChecker>(),
-            sp.GetRequiredService<ViewerAccount>()));
+            sp.GetRequiredService<ViewerAccount>(),
+            sp.GetRequiredService<KeepAwake>()));
         services.AddSingleton<ITrayReason>(sp => new PlaybackTrayReason(sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<PlaybackService>()));
 
         services.AddSingleton(sp => new ViewerAccount(

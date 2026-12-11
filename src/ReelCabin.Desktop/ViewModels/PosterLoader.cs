@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using ReelCabin.Core.Metadata;
 
 namespace ReelCabin.Desktop.ViewModels;
 
@@ -37,6 +38,13 @@ public sealed class PosterLoader
 
     /// <summary>The local file of a person's photo, with the same rules as <see cref="LoadAsync(string, CancellationToken)"/>.</summary>
     public Task<string?> LoadProfileAsync(string profilePath, CancellationToken ct) => LoadAsync(profilePath, ProfileWidth, ct);
+
+    /// <summary>The largest size the app keeps of a poster, with the same rules as <see cref="LoadAsync(string, CancellationToken)"/>.</summary>
+    public Task<string?> LoadLargeAsync(string posterPath, CancellationToken ct) => LoadAsync(posterPath, PosterPhoto.Width, ct);
+
+    /// <summary>The local file of a poster at the size it was uploaded in, else the largest there is at hand, with the same rules as <see cref="LoadAsync(string, CancellationToken)"/>.</summary>
+    public async Task<string?> LoadOriginalAsync(string posterPath, CancellationToken ct) =>
+        await LoadAsync(posterPath, ImageCache.OriginalWidth, ct) ?? await LoadAsync(posterPath, ct);
 
     private async Task<string?> LoadAsync(string path, int width, CancellationToken ct)
     {

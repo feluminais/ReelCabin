@@ -177,6 +177,7 @@ public sealed class SharingServer(
         var api = authenticated.MapGroup(Api);
         Session.Map(api, service, accounts, _time);
         Library.Map(api, library);
+        Collections.Map(api, library);
         Search.Map(api, library, _time);
 
         var watch = new StreamWatch(streams, service, accounts, devices, library);

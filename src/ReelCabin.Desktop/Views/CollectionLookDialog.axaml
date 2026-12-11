@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+        xmlns:views="using:ReelCabin.Desktop.Views"
+        x:Class="ReelCabin.Desktop.Views.CollectionLookDialog"
+        x:DataType="vm:CollectionLookViewModel"
+        Title="Folder look"
+        Width="560" SizeToContent="Height" CanResize="False"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="24,4,24,24" Spacing="20">
+        <TextBlock Text="{Binding Tile.Name}" FontSize="{DynamicResource DialogTitleFontSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        <Grid ColumnDefinitions="Auto,24,*">
+            <views:CollectionFolder x:Name="Sample" DataContext="{Binding Tile}" IsHitTestVisible="False" VerticalAlignment="Top" />
+            <views:CollectionLookEditorView Grid.Column="2" DataContext="{Binding Editor}" VerticalAlignment="Top" />
+        </Grid>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="CancelButton" Content="Cancel" MinWidth="88" HorizontalContentAlignment="Center" IsCancel="True" />
+                <Button x:Name="SaveButton" Content="Save" MinWidth="88" HorizontalContentAlignment="Center" Classes="accent" IsDefault="True" />
+            </StackPanel>
+            <Button x:Name="ResetButton" Content="Use default" IsEnabled="{Binding Editor.CanReset}" HorizontalAlignment="Left" />
+        </DockPanel>
+    </StackPanel>
+</Window>

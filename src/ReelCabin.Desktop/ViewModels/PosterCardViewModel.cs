@@ -102,8 +102,6 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 
     public bool HasRatings => Ratings.Count > 0;
 
-    public bool HasVoteCounts => Ratings.Any(r => r.Votes > 0);
-
     public bool HasDetail => !string.IsNullOrEmpty(Detail);
 
     /// <summary>The cached image file, once found. Null shows the placeholder.</summary>
@@ -145,7 +143,7 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
     /// <param name="waiting">What identification waits for, which a title with no match yet names in its subtitle.</param>
     /// <param name="remove">Takes the card off its list, Recently added. Null where a card can't be taken off.</param>
     /// <param name="openTitle">The text's click when the poster plays. Null when both open the title page.</param>
-    /// <param name="note">Goes last in the subtitle: the part a person had in it ("Voice").</param>
+    /// <param name="note">Goes last in the subtitle: the part a person had in it ("Voice-over").</param>
     public static PosterCardViewModel For(
         TitleCard card, PosterLoader loader, Action<PosterCardViewModel> open, bool withDate = false, MetadataProblem? waiting = null,
         Action<PosterCardViewModel>? remove = null, Action<PosterCardViewModel>? openTitle = null, string? note = null) =>
@@ -160,9 +158,9 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
             State = card.State ?? new CardState(!card.Missing, false, false, false, !card.Missing, false),
         };
 
-    /// <summary>A picture alone, such as a collection's photo: it opens nothing.</summary>
-    public static PosterCardViewModel Picture(string posterPath, string name, PosterLoader loader) =>
-        new(posterPath, $"p{posterPath}", 0, null, name, null, null, posterPath, 0, false, loader, _ => { });
+    /// <summary>A picture alone, such as a collection's photo: it opens nothing. Without a path it shows the placeholder.</summary>
+    public static PosterCardViewModel Picture(string? posterPath, string name, PosterLoader loader) =>
+        new(posterPath ?? "", $"p{posterPath}", 0, null, name, null, null, posterPath, 0, false, loader, _ => { });
 
     public static PosterCardViewModel For(
         ContinueItem item, PosterLoader loader, Action<PosterCardViewModel> open, Action<PosterCardViewModel>? openTitle = null) =>
@@ -236,7 +234,7 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 
     private static string? TitleSubtitle(TitleCard card, MetadataProblem? waiting)
     {
-        if (card.Offline) return NotIdentified.Label(waiting);
+        if (card.Offline) return NotIdentified.Label(card.LeftUnmatched ? null : waiting);
         if (card.Year is not { } year) return null;
         return card.EndYear is { } end && end != year ? $"{year}–{end}" : year.ToString(CultureInfo.InvariantCulture);
     }

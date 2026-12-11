@@ -72,7 +72,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         _player = new Lazy<string?>(services.PlayerName);
         _players = new Lazy<IReadOnlyList<PlayerChoice>>(services.Players);
         Header = new EditableItem(null, TargetKind.Title, titleId, "", false);
-        PlayText = "Play";
+        PlayText = PlayLabel = "Play";
+        ShowsEpisodeFrames = services.ShowEpisodeFrames();
         Facts = new TitleFactsBlock(navigation.OpenBrowse, services.People)
         {
             ShowEpisodes = services.ShowCastEpisodeCount(),
@@ -88,14 +89,17 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     /// </summary>
     public ObservableCollection<object> Rows { get; } = [];
 
-    /// <summary>The height of an episode or file row in the list. TitleView's row style says the same number.</summary>
-    public const double RowHeight = 56;
+    /// <summary>The height of a row in a show's list at 100% size. <see cref="Sizing.UiSizes"/> holds what it is drawn at.</summary>
+    public const double RowHeight = 96;
 
-    /// <summary>The height of the "Other files" heading row. TitleView's template says the same number.</summary>
+    /// <summary>The same for the files of a movie that has several.</summary>
+    public const double FileRowHeight = 56;
+
+    /// <summary>The height of the "Other files" heading row at 100% size.</summary>
     public const double FilesHeaderHeight = 48;
 
     /// <summary>
-    /// What the list adds up to. Every row has a known height, so the list is given its full height at once: the scroll
+    /// What the list adds up to at 100% size. Every row has a known height, so the list is given its full height at once: the scroll
     /// bar is right from the first frame, and it does not jump when the list first scrolls into view.
     /// </summary>
     [ObservableProperty]
@@ -243,6 +247,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         if (tmdbId is not { } id || _castAsked == (id, kind)) return;
 
         _castAsked = (id, kind);
+        ShowImdbId(null);
         _cast = LoadCastAsync(id, kind);
     }
 
@@ -251,7 +256,10 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         try
         {
             var answer = await _s.Search.GetDetailsWithCastAsync(tmdbId, kind, CancellationToken.None);
-            if (!_closed) Facts.ShowCast(tmdbId, kind, answer.Value?.Cast);
+            if (_closed || _castAsked != (tmdbId, kind)) return;
+
+            Facts.ShowCast(tmdbId, kind, answer.Value?.Cast);
+            ShowImdbId(answer.Value?.ImdbId);
         }
         catch (Exception e)
         {
@@ -347,7 +355,26 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     /// <summary>Every rating the title has, the one shown first leading, each with its source.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RatingLinks))]
     public partial IReadOnlyList<RatingPick> Ratings { get; private set; } = [];
+
+    /// <summary><see cref="Ratings"/>, each opening the title's page on its site.</summary>
+    public IReadOnlyList<RatingLink> RatingLinks => Ratings.Select(LinkOf).ToList();
+
+    // The title's IMDb id, which arrives with the cast.
+    private string? _imdbId;
+
+    private RatingLink LinkOf(RatingPick rating)
+    {
+        var url = _castAsked is { } title ? ProviderLinks.Title(rating.Source, title.Kind, title.TmdbId, _imdbId) : null;
+        return new(rating, url is null ? null : new AsyncRelayCommand(() => _s.OpenSite(Header.Name, ProviderLinks.Name(rating.Source), url)));
+    }
+
+    private void ShowImdbId(string? imdbId)
+    {
+        _imdbId = imdbId;
+        OnPropertyChanged(nameof(RatingLinks));
+    }
 
     [ObservableProperty]
     public partial string? Overview { get; private set; }
@@ -375,8 +402,13 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     public bool ShowDetails => IsLoaded && !NotFound && !HasOfflineMessage;
 
+    /// <summary>What Play does in full, "Resume S01E04 from 00:23:10": the button's tooltip.</summary>
     [ObservableProperty]
     public partial string PlayText { get; private set; }
+
+    /// <summary>The text on the button: <see cref="PlayText"/> without the time, which the bar under it shows.</summary>
+    [ObservableProperty]
+    public partial string PlayLabel { get; private set; }
 
     /// <summary>The progress of what Resume starts, 0 to 1, drawn as a bar under <see cref="PlayText"/>; 0 for Play.</summary>
     [ObservableProperty]
@@ -450,13 +482,6 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     public partial string? Notice { get; private set; }
 
     public bool HasNotice => Notice is not null;
-
-    /// <summary>The Fix match search. Null while it is closed.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPicker))]
-    public partial FixMatchPickerViewModel? Picker { get; private set; }
-
-    public bool HasPicker => Picker is not null;
 
     /// <summary>What the last "Delete from disk" did, one line each.</summary>
     [ObservableProperty]
@@ -539,7 +564,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         _pickedByHand = d.PickedByHand;
         ShowRemoveMissing = CanEdit && d.CanRemoveMissing;
 
-        Tag = d.Offline ? NotIdentified.Label(_s.Hub.Current.IdentificationPause) : null;
+        Tag = d.Offline ? NotIdentified.Label(_pickedByHand ? null : _s.Hub.Current.IdentificationPause) : null;
         YearText = YearOf(d.Year, d.EndYear);
         LengthText = LengthOf(d.Kind, d.RuntimeMin);
         ShowRatings(d.Rating, d.RatingFrom, d.TmdbRating, d.ImdbRating, d.TmdbVotes, d.ImdbVotes);
@@ -548,11 +573,6 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         if (!d.Offline) LoadCast(d.TmdbId, d.Kind);
         ShowPoster(d.PosterPath);
         ShowFreshness(d.Offline ? null : d.TmdbId, d.Kind, d.UpdatedAt);
-        if (!_checkedOnOpen && _refreshTmdbId is { } checkId && _s.Search.CanRefresh)
-        {
-            _checkedOnOpen = true;
-            _ = CheckOnOpenAsync(checkId, d.Kind);
-        }
 
         // Items the page already has are updated in place: the list keeps their elements, so a name being typed or
         // the button the viewer has focused is still there after the refresh.
@@ -604,6 +624,13 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         Select(seasons, data.NextFileId);
         UpdateGraph(d);
         SyncRows(files);
+
+        // Last, because a reload it starts can finish at once, and what is shown after that would be the older data.
+        if (!_checkedOnOpen && _refreshTmdbId is { } checkId && _s.Search.CanRefresh)
+        {
+            _checkedOnOpen = true;
+            _ = CheckOnOpenAsync(checkId, d.Kind);
+        }
     }
 
     private void RaiseWatchedChanged()
@@ -700,9 +727,45 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     private IReadOnlyList<MenuEntry> EpisodeMenu(int season, int episode) =>
         Seasons.FirstOrDefault(s => s.Number == season)?.Episodes.FirstOrDefault(e => e.Number == episode)?.PlaybackMenu() ?? [];
 
-    /// <summary>The poster's right-click menu: Change poster, for a library title this app can edit.</summary>
-    public IReadOnlyList<MenuEntry> PosterMenu() =>
-        IsLibrary && CanEdit && IsLoaded && !NotFound ? [new MenuEntry("Change poster", ChangePosterAsync)] : [];
+    /// <summary>The poster's right-click menu: look at it and save it, and Change poster for a library title this app can edit.</summary>
+    public IReadOnlyList<MenuEntry> PosterMenu()
+    {
+        if (!ShowDetails) return [];
+
+        var entries = new List<MenuEntry>();
+        if (_posterPath is { } path)
+        {
+            entries.Add(new MenuEntry("View full size", () => _s.Dialogs.ViewPoster(new PosterPicture(
+                PosterLocalPath, ct => _s.Posters.LoadOriginalAsync(path, ct), () => SavePosterAsync(path)))));
+            entries.Add(new MenuEntry("Save poster…", async () =>
+            {
+                if (await SavePosterAsync(path) is { } problem) await _s.Dialogs.Message(problem);
+            }));
+        }
+
+        if (IsLibrary && CanEdit) entries.Add(new MenuEntry("Change poster", ChangePosterAsync));
+        return entries;
+    }
+
+    // What went wrong, or null when the poster was saved or the viewer cancelled.
+    private async Task<string?> SavePosterAsync(string path)
+    {
+        var name = YearText is { } year ? $"{Header.Name} ({year})" : Header.Name;
+        if (await _s.Posters.LoadOriginalAsync(path, CancellationToken.None) is not { } file) return PosterPicture.NotLoaded;
+
+        var plain = string.Concat(name.Split(Path.GetInvalidFileNameChars()));
+        if (await _s.Dialogs.PickSavePicture(plain + Path.GetExtension(file)) is not { } target) return null;
+
+        try
+        {
+            await Task.Run(() => File.Copy(file, target, overwrite: true));
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"Couldn't save the poster: {e.Message}";
+        }
+    }
 
     private async Task ChangePosterAsync()
     {
@@ -741,6 +804,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         PlayText = _playerName is null ? "Choose a player"
             : started is not null ? $"Resume {code}from {TimeText.Clock(started.PositionS)}"
             : $"Play {code}".TrimEnd();
+        PlayLabel = started is not null ? $"Resume {code}".TrimEnd() : PlayText;
         PlayProgress = started?.Progress ?? 0;
         PlayReason = _playFileId is not null ? null
             : next is null && !d.Missing ? "Nothing to play"
@@ -774,8 +838,17 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         ShowRatings(details.Rating, details.RatingFrom, details.TmdbValue, details.ImdbRating, details.TmdbVotes, details.ImdbVotes);
         Overview = details.Overview;
         Facts.ShowFacts(_tmdbId, details.Kind, details.Facts);
-        if (details.Cast is { } cast) Facts.ShowCast(_tmdbId, details.Kind, cast);
-        else LoadCast(_tmdbId, details.Kind);
+        if (details.Cast is { } cast)
+        {
+            _castAsked = (_tmdbId, details.Kind);
+            Facts.ShowCast(_tmdbId, details.Kind, cast);
+        }
+        else
+        {
+            LoadCast(_tmdbId, details.Kind);
+        }
+
+        if (details.ImdbId is { } imdbId) ShowImdbId(imdbId);
         ShowPoster(details.PosterPath);
         ShowFreshness(_tmdbId, details.Kind, details.FetchedAt);
         ShowGraph(details);
@@ -839,8 +912,65 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     private void OnGraphPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(EpisodeGraphViewModel.Seasons) && _selected is { } season) SetRowRatings(season);
+        if (e.PropertyName is nameof(EpisodeGraphViewModel.Seasons) or nameof(EpisodeGraphViewModel.IsLoading) && _selected is { } season)
+            SetRowDetails(season);
     }
+
+    // What the sources say about the season's episodes: ratings, descriptions and stills. The graph has them, except
+    // for the specials, which it leaves out.
+    private void SetRowDetails(SeasonItem season)
+    {
+        SetRowRatings(season);
+
+        var specials = season.Number == 0;
+        if (specials && _graphCanLoad && !_specialsAsked) _ = LoadSpecialsAsync();
+        var known = specials
+            ? _specials?.Select(e => (e.Number, e.Overview, e.StillPath))
+            : Graph?.Seasons.FirstOrDefault(s => s.Number == season.Number)?.Episodes.Select(e => (e.Number, e.Overview, e.StillPath));
+        var details = (known ?? []).GroupBy(e => e.Number).ToDictionary(g => g.Key, g => g.First());
+        var settled = !_graphCanLoad || (specials ? _specials is not null : Graph?.IsLoading != true);
+        foreach (var item in season.Episodes)
+        {
+            var (_, overview, still) = details.GetValueOrDefault(item.Number);
+            item.SetDetails(overview, still, settled);
+            foreach (var part in item.Parts) part.SetDetails(null, null, settled: true);
+        }
+    }
+
+    private bool _specialsAsked;
+    private IReadOnlyList<EpisodeDetails>? _specials; // null until the source answered
+
+    // Once, the first time the specials are listed.
+    private async Task LoadSpecialsAsync()
+    {
+        if (_refreshTmdbId is not { } tmdbId) return;
+
+        _specialsAsked = true;
+        IReadOnlyList<EpisodeDetails> found = [];
+        try
+        {
+            found = (await _s.Search.GetOnlineSeasonAsync(tmdbId, 0, CancellationToken.None)).Value?.Episodes ?? [];
+        }
+        catch (Exception e)
+        {
+            _s.Hub.Log(ActivityLevel.Warning, $"Couldn't load the specials: {e.Message}");
+        }
+
+        _specials = found;
+        if (_selected is { Number: 0 } season) SetRowDetails(season);
+    }
+
+    /// <summary>The list holds a movie's several files, and no episodes.</summary>
+    internal bool ListsMovieFiles => _kind == TitleKind.Movie;
+
+    /// <summary>The rows of a show keep a place for each episode's picture.</summary>
+    internal bool ShowsEpisodeFrames { get; private set; }
+
+    internal DateTimeOffset Now => _s.Time.GetUtcNow();
+
+    internal Task<string?> LoadStillAsync(string path, CancellationToken ct) => _s.Posters.LoadStillAsync(path, ct);
+
+    internal Task<string?> FrameOfFileAsync(int fileId, CancellationToken ct) => _s.FrameOfFileAsync(fileId, ct);
 
     // The season's rows get their ratings from the graph, which has them with the edits applied.
     private void SetRowRatings(SeasonItem season)
@@ -867,6 +997,12 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     {
         _closed = false;
         Facts.ShowEpisodes = _s.ShowCastEpisodeCount();
+        if (ShowsEpisodeFrames != _s.ShowEpisodeFrames())
+        {
+            ShowsEpisodeFrames = !ShowsEpisodeFrames;
+            foreach (var item in _items.Values.OfType<EpisodeItem>()) item.RaiseFrameShown();
+        }
+
         if (Graph is { } graph && (IsOnline || _graphCanLoad)) _ = graph.LoadAsync(); // the rest, and edits made meanwhile
 
         // Coming back to a page it left: "Updated 5 min ago" has to catch up and start counting again.
@@ -877,13 +1013,13 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         }
     }
 
-    private static string? YearOf(int? year, int? endYear) =>
+    internal static string? YearOf(int? year, int? endYear) =>
         year is not { } y ? null
         : endYear is { } end && end != y ? string.Create(CultureInfo.InvariantCulture, $"{y}–{end}")
         : y.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>"1 h 35 min", or "45 min" under an hour. Null for a show.</summary>
-    private static string? LengthOf(TitleKind kind, int? runtimeMin) =>
+    internal static string? LengthOf(TitleKind kind, int? runtimeMin) =>
         kind != TitleKind.Movie || runtimeMin is not ({ } m and > 0) ? null
         : m < 60 ? string.Create(CultureInfo.InvariantCulture, $"{m} min")
         : m % 60 == 0 ? string.Create(CultureInfo.InvariantCulture, $"{m / 60} h")
@@ -936,7 +1072,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         {
             var at = Seasons.ToList().IndexOf(season);
             season.SetNeighbours(at > 0, at >= 0 && at < Seasons.Count - 1);
-            SetRowRatings(season);
+            SetRowDetails(season);
             rows.AddRange(season.Episodes.SelectMany(e => e.Parts.Prepend(e)));
         }
 
@@ -948,7 +1084,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         }
 
         CollectionSync.Sync(Rows, rows);
-        ListHeight = rows.Sum(r => r is FilesHeader ? FilesHeaderHeight : RowHeight);
+        ListHeight = rows.Sum(r => r is FilesHeader ? FilesHeaderHeight : ListsMovieFiles ? FileRowHeight : RowHeight);
+        foreach (var item in files) item.SetDetails(null, null, settled: true);
     }
 
     // ---- Edits ----
@@ -1139,7 +1276,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     // ---- Fix match ----
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
-    private void FixMatch()
+    private async Task FixMatchAsync()
     {
         Notice = null;
         if (ConnectionProblem() is { } problem)
@@ -1150,20 +1287,18 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
         if (_files.Count == 0) return;
 
-        Picker = new FixMatchPickerViewModel(
-            _s.Search, _s.Hub, Header.Name, _kind, PickMatchAsync, () => Picker = null,
-            _pickedByHand ? MatchAutomaticallyAsync : null, _s.VisibleRatings);
+        var fileIds = await AllFilesAsync();
+        if (fileIds.Count == 0 || await MatchMover.AskAsync(_s, fileIds, Header.Name, _kind, _pickedByHand) is not { } answer) return;
+
+        if (answer.Pick is { } choice) await PickMatchAsync(fileIds, choice);
+        else await MatchAutomaticallyAsync();
     }
 
     private string? ConnectionProblem() => MatchProblems.Of(_s.Hub.Current);
 
     // Every file of the title is moved to the pick.
-    private async Task PickMatchAsync(SearchCandidate choice)
+    private async Task PickMatchAsync(IReadOnlyList<int> fileIds, SearchCandidate choice)
     {
-        Picker = null;
-        var fileIds = await AllFilesAsync();
-        if (fileIds.Count == 0) return;
-
         var (moved, problem) = await MatchMover.MoveAsync(_s.Edits, _s.Hub, fileIds, choice);
         if (problem is not null)
         {
@@ -1178,7 +1313,6 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     // The pick is taken back and the files are identified again. The page goes where they end up.
     private async Task MatchAutomaticallyAsync()
     {
-        Picker = null;
         var (files, problem) = await MatchMover.ForgetAsync(_s.Edits, _s.Hub, _titleId);
         Notice = problem;
         if (files.Count == 0) return;
@@ -1280,7 +1414,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             return;
         }
 
-        if (await _s.Dialogs.ChooseMatch(name, _kind, false) is not { Pick: { } choice }) return;
+        if (await MatchMover.AskAsync(_s, [fileId], name, _kind, automatic: false) is not { Pick: { } choice }) return;
 
         var (moved, failure) = await MatchMover.MoveAsync(_s.Edits, _s.Hub, [fileId], choice, alone: true);
         Notice = failure;
@@ -1306,7 +1440,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     /// <summary>
     /// Takes the title out of the library: every file is marked "not media" and is not identified again. The Folders
-    /// page lists such files and can restore them.
+    /// page lists such files and can add them back.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private async Task NotMediaAsync()

@@ -1,3 +1,6 @@
+using Avalonia;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using SkiaSharp;
 
 namespace ReelCabin.Desktop;
@@ -111,6 +114,28 @@ public static class PosterPhoto
         {
             return null;
         }
+    }
+
+    /// <summary>A poster file at this width, blurred by a share of it: 100 leaves only its colours.</summary>
+    public static Bitmap Blurred(string path, int width, int percent)
+    {
+        using var photo = PosterImport.Load(path);
+        var info = new SKImageInfo(width, Math.Max(1, (int)Math.Round((double)photo.Height * width / photo.Width)), SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var picture = new SKBitmap(info);
+        using (var canvas = new SKCanvas(picture))
+        using (var image = SKImage.FromBitmap(photo))
+        using (var small = new SKBitmap(info))
+        {
+            // Made small first, so the blur covers the few pixels that are shown and its edges repeat the picture's own.
+            image.ScalePixels(small.PeekPixels(), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+            var sigma = width / 12f * Math.Clamp(percent, 0, 100) / 100f;
+            using var blur = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Clamp) };
+            using var drawn = SKImage.FromBitmap(small);
+            canvas.ClipRect(SKRect.Create(info.Width, info.Height));
+            canvas.DrawImage(drawn, 0, 0, blur);
+        }
+
+        return new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Premul, picture.GetPixels(), new PixelSize(info.Width, info.Height), new Vector(96, 96), picture.RowBytes);
     }
 
     /// <summary>The photo's average colour, offered as a fill that goes with it.</summary>

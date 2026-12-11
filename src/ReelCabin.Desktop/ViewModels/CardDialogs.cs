@@ -1,20 +1,28 @@
-using ReelCabin.Core.Metadata;
 using ReelCabin.Desktop.Views;
 
 namespace ReelCabin.Desktop.ViewModels;
+
+/// <summary>A title's poster, to look at and save.</summary>
+/// <param name="Preview">The file the page shows, if it has one.</param>
+/// <param name="Load">Finds the file of the largest one. Null when there is none to have now.</param>
+/// <param name="Save">Asks where and saves it there. Answers what went wrong, or null.</param>
+public sealed record PosterPicture(string? Preview, Func<CancellationToken, Task<string?>> Load, Func<Task<string?>> Save)
+{
+    public const string NotLoaded = "Couldn't load the poster";
+}
 
 /// <summary>The dialogs a card's menu opens. Each is a seam, so a test needs no window.</summary>
 /// <param name="AskName">The name typed (trimmed), or null when cancelled.</param>
 /// <param name="Confirm">Asks a question about something that removes. The second text is the button that goes ahead.</param>
 /// <param name="ChoosePoster">Shows the poster picker. The task ends when it has closed.</param>
-/// <param name="ChooseMatch">The "Fix match" search for a title (its name, kind, and whether to offer matching automatically): the answer, or null.</param>
+/// <param name="ChooseMatch">The "Fix match" window for a title or a file: the answer, or null.</param>
 /// <param name="Message">Tells the viewer something. The task ends when it has been read.</param>
 /// <param name="PickImage">A picture from this PC as PNG, or null when none was picked. Throws <see cref="InvalidDataException"/> for a file that is no picture.</param>
 public sealed record CardDialogs(
     Func<NamePrompt, Task<string?>> AskName,
     Func<string, string, Task<bool>> Confirm,
     Func<PosterPickerViewModel, Task> ChoosePoster,
-    Func<string, TitleKind, bool, Task<MatchAnswer?>> ChooseMatch,
+    Func<MatchQuestion, Task<MatchAnswer?>> ChooseMatch,
     Func<string, Task> Message,
     Func<Task<byte[]?>> PickImage)
 {
@@ -27,12 +35,24 @@ public sealed record CardDialogs(
     /// <summary>"Media info" for a file on disk.</summary>
     public Func<MediaInfoViewModel, Task> ShowMediaInfo { get; init; } = _ => Task.CompletedTask;
 
+    /// <summary>"Choose poster from collection". The task ends when it has closed.</summary>
+    public Func<CollectionPosterPickerViewModel, Task> ChooseCollectionPoster { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>"Folder look" for a collection. True when the viewer saved it.</summary>
+    public Func<CollectionLookViewModel, Task<bool>> EditCollectionLook { get; init; } = _ => Task.FromResult(false);
+
+    /// <summary>Shows a poster large.</summary>
+    public Func<PosterPicture, Task> ViewPoster { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Where to save a picture, given the file name to suggest. Null when cancelled.</summary>
+    public Func<string, Task<string?>> PickSavePicture { get; init; } = _ => Task.FromResult<string?>(null);
+
     /// <summary>No window to ask in: every question goes unanswered.</summary>
     public static CardDialogs None { get; } = new(
         _ => Task.FromResult<string?>(null),
         (_, _) => Task.FromResult(false),
         _ => Task.CompletedTask,
-        (_, _, _) => Task.FromResult<MatchAnswer?>(null),
+        _ => Task.FromResult<MatchAnswer?>(null),
         _ => Task.CompletedTask,
         () => Task.FromResult<byte[]?>(null));
 }

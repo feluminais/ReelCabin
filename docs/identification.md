@@ -6,10 +6,11 @@ ReelCabin reads the whole path, folder names included, and handles release noise
    stored inside the video file is a certain match.
 2. Otherwise the path is parsed: release noise (resolution, codec, source, group, language tags) is stripped, then the year,
    `S01E01`, `S01E01-E02`, `1x02` and season folders are read. A bare episode number counts when the folder is one season.
-3. TMDB is searched, retrying with shorter titles and without the year when nothing fits.
+3. TMDB is searched, retrying with shorter titles and without the year when nothing fits. While TMDB's request limit is
+   used up, OMDb is searched when it has a key. A file OMDb can't place waits for TMDB and doesn't go to Needs review.
 4. Candidates are scored on title similarity, year, type and popularity, and checked against the episode list, episode titles
    and the file's duration (read with the `ffprobe` that comes with ReelCabin).
-5. A confident match is accepted. Anything else goes to **Needs review** with candidates and a search box, and your choice is
+5. A confident match is accepted. Anything else goes to **Needs review** with candidates and a title search, and your choice is
    remembered for the other episodes of the same show folder.
 
 When the name gives no match, the title stored inside the file is tried, or its show, season and episode for a file
@@ -47,9 +48,16 @@ of new copies that replaced missing files.
 
 ## Fixing things by hand
 
+- **Fix match** opens a window that searches titles and shows each one's poster, year, length or number of episodes,
+  genres, actors, director and description. `↑` and `↓` select, `Enter` uses the selected title.
 - **Fix match** and **Not a movie or show** on a title apply to every file of it, including second versions and
   missing files.
-- **Not a movie or show** is listed per folder on the Folders page, where **Restore** sends the file back to
+- **Play** in Needs review opens the file from the start in the chosen player. No progress is saved and nothing is marked
+  watched.
+- **Leave unmatched** in Needs review keeps a file in Movies or Shows under its file name and stops looking it up. An
+  episode takes the other waiting episodes of its show folder along, and ones added there later. **Fix match** still works
+  on the title, and its **Match automatically** looks the files up again. The title stays out of Recently added.
+- **Not a movie or show** is listed per folder on the Folders page, where **Add back** sends the file back to
   identification.
 - **Remove from library**, on a card or a title page, forgets files that are missing, with their watch progress. It is
   offered only while the folder itself can be read; for an unplugged or moved folder use **Locate…** on the Folders
