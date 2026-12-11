@@ -140,6 +140,8 @@ CREATE TABLE sharing_log (
     detail  TEXT    NOT NULL
 );
 
+-- Reports from several devices settle field by field. updated_at is when the position was last stated, watched_at when
+-- the watched flag was, duration_at when a duration was known, unwatched_at the newest unwatch. NULL: never stated.
 CREATE TABLE progress (
     user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     file_id     INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
@@ -148,6 +150,9 @@ CREATE TABLE progress (
     watched     INTEGER NOT NULL DEFAULT 0,
     last_played TEXT,
     updated_at  TEXT,
+    watched_at  TEXT,
+    duration_at TEXT,
+    unwatched_at TEXT,
     PRIMARY KEY (user_id, file_id)
 );
 CREATE INDEX ix_progress_last_played ON progress(last_played);

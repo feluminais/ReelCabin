@@ -56,13 +56,15 @@ internal static class Playback
             streams.Heartbeat(who.Device.Id, id, entry.PositionS, entry.DurationS);
             try
             {
-                // Only an entry that says watched needs the read: most entries are a player's position.
-                var finishing = entry.Watched == true && !IsWatched(shared, who.Account.Id, id);
+                // Only an entry that says watched needs the reads: most entries are a player's position. The flag is
+                // read again after the save: a newer statement of it can refuse the flag while the position is stored.
+                var wasWatched = entry.Watched == true && IsWatched(shared, who.Account.Id, id);
                 var stored = shared.Progress.SaveIfNewer(who.Account.Id, id, entry);
                 if (stored)
                 {
                     shared.Owner.ForViewer(who.Viewer).NotifyProgressChanged();
-                    if (finishing) LogFinished(log, who.Account.Id, file.Title);
+                    if (entry.Watched == true && !wasWatched && IsWatched(shared, who.Account.Id, id))
+                        LogFinished(log, who.Account.Id, file.Title);
                 }
 
                 return Results.NoContent();

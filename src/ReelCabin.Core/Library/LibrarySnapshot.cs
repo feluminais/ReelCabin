@@ -202,7 +202,7 @@ internal sealed class LibrarySnapshot
         using var connection = db.Open();
         foreach (var row in connection.Query<ProgressDto>(
                      "SELECT file_id AS FileId, position_s AS PositionS, duration_s AS DurationS, watched, last_played AS LastPlayed " +
-                     "FROM progress WHERE user_id = @UserId", new { viewer.UserId }))
+                     "FROM progress WHERE user_id = @UserId AND " + ProgressStore.ShowsProgress, new { viewer.UserId }))
         {
             if (!byId.TryGetValue((int)row.FileId, out var file)) continue;
             file.Progress = new Progress(
