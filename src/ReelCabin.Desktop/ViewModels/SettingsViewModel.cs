@@ -124,6 +124,10 @@ public sealed partial class SettingsViewModel : PageViewModel
             StillMotion = saved.LowSpec.StillMotion;
             DisableSmoothScrolling = saved.LowSpec.DisableSmoothScrolling;
             LightPosters = saved.LowSpec.LightPosters;
+            AwakeWhileStreaming = saved.KeepAwake.Streaming;
+            AwakeWhileSharing = saved.KeepAwake.Sharing;
+            AwakeWhilePlaying = saved.KeepAwake.Playback;
+            AwakeWhileOpen = saved.KeepAwake.AppOpen;
             CheckForUpdates = saved.CheckForUpdates;
         }
         finally
@@ -957,6 +961,50 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnLightPostersChanged(bool value) =>
         SaveChoice(s => s with { LowSpec = s.LowSpec with { LightPosters = value } }, v => LightPosters = v, value, !value);
 
+    public string AwakeTitle => "Don't sleep while";
+
+    public string AwakeStreamingLabel => "Someone streams or downloads";
+
+    public string AwakeSharingLabel => "Sharing is on";
+
+    public string AwakePlayingLabel => "Something is playing";
+
+    public string AwakeOpenLabel => "ReelCabin is open or in the tray";
+
+    public string AwakeHint => "The screen can still turn off.";
+
+    /// <summary>Nobody streams from a PC that shows someone else's library.</summary>
+    public bool CanShare => ShowsOwnerParts;
+
+    [ObservableProperty]
+    public partial bool AwakeWhileStreaming { get; set; }
+
+    [ObservableProperty]
+    public partial bool AwakeWhileSharing { get; set; }
+
+    [ObservableProperty]
+    public partial bool AwakeWhilePlaying { get; set; }
+
+    [ObservableProperty]
+    public partial bool AwakeWhileOpen { get; set; }
+
+    partial void OnAwakeWhileStreamingChanged(bool value) =>
+        SaveChoice(s => s with { KeepAwake = s.KeepAwake with { Streaming = value } }, v => AwakeWhileStreaming = v, value, !value);
+
+    partial void OnAwakeWhileSharingChanged(bool value) =>
+        SaveChoice(s => s with { KeepAwake = s.KeepAwake with { Sharing = value } }, v => AwakeWhileSharing = v, value, !value);
+
+    partial void OnAwakeWhilePlayingChanged(bool value) =>
+        SaveChoice(s => s with { KeepAwake = s.KeepAwake with { Playback = value } }, v => AwakeWhilePlaying = v, value, !value);
+
+    partial void OnAwakeWhileOpenChanged(bool value) =>
+        SaveChoice(s => s with { KeepAwake = s.KeepAwake with { AppOpen = value } }, v => AwakeWhileOpen = v, value, !value);
+
+    private KeepAwakeSettings ChosenAwake => new()
+    {
+        Streaming = AwakeWhileStreaming, Sharing = AwakeWhileSharing, Playback = AwakeWhilePlaying, AppOpen = AwakeWhileOpen,
+    };
+
     // ---- About ----
 
     public string AppName => "ReelCabin";
@@ -1003,6 +1051,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 GridRatings = defaults.GridRatings,
                 Ratings = resetRatings,
                 LowSpec = defaults.LowSpec,
+                KeepAwake = defaults.KeepAwake,
                 CheckForUpdates = defaults.CheckForUpdates,
                 PlaybackTracks = defaults.PlaybackTracks,
                 FollowOtherPlayers = defaults.FollowOtherPlayers,
@@ -1051,6 +1100,10 @@ public sealed partial class SettingsViewModel : PageViewModel
             StillMotion = defaults.LowSpec.StillMotion;
             DisableSmoothScrolling = defaults.LowSpec.DisableSmoothScrolling;
             LightPosters = defaults.LowSpec.LightPosters;
+            AwakeWhileStreaming = defaults.KeepAwake.Streaming;
+            AwakeWhileSharing = defaults.KeepAwake.Sharing;
+            AwakeWhilePlaying = defaults.KeepAwake.Playback;
+            AwakeWhileOpen = defaults.KeepAwake.AppOpen;
             CheckForUpdates = defaults.CheckForUpdates;
         }
         finally

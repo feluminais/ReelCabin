@@ -559,6 +559,7 @@ public static class GuideTopics
                 [
                     "Theme, UI size (Display), Tile size (Title cards): set the look.",
                     "In Low-spec mode, choose No animations or shadows, Disable smooth scrolling, or Use less memory for posters. You can turn on more than one.",
+                    "Don't sleep while (Performance): keeps the PC awake in the cases you turn on.",
                     "Close to tray (title bar): keeps the app running without a window, so sharing continues.",
                     "Check for new versions: asks GitHub once a day. The status bar announces a newer version, and you install it yourself.",
                     "Library, settings and keys are kept in %LOCALAPPDATA%\\ReelCabin.",

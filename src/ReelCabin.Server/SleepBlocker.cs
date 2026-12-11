@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace ReelCabin.Server;
 
-/// <summary>Keeps the PC awake while something streams. <see cref="StreamRegistry"/> holds it from the first session to the last.</summary>
+/// <summary>Keeps the PC awake while held. <see cref="StreamRegistry"/> holds it from the first session to the last.</summary>
 public interface ISleepBlocker
 {
     void Hold();
@@ -13,7 +13,7 @@ public interface ISleepBlocker
 /// <summary>
 /// Windows ties this state to the thread that set it, and it lasts only as long as that thread does. A thread-pool
 /// thread could never clear it from elsewhere and might take it away early, so a hold gets a thread of its own.
-/// The screen may still turn off.
+/// The screen may still turn off. Windows drops the state of a process that ends, also in a crash.
 /// </summary>
 public sealed partial class SleepBlocker : ISleepBlocker
 {

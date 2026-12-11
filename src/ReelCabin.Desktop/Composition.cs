@@ -412,6 +412,8 @@ public static class Composition
             store.CorruptKept += kept => SettingsNotice.LogReset(sp.GetRequiredService<ActivityHub>(), kept);
             return store;
         });
+        services.AddSingleton<ISleepBlocker>(_ => new SleepBlocker());
+        services.AddSingleton<KeepAwake>();
         services.AddSingleton(sp =>
         {
             var settings = sp.GetRequiredService<SettingsStore>();
@@ -644,7 +646,7 @@ public static class Composition
             return codes;
         });
         services.AddSingleton(_ => new CertificateStore(paths.Certificate));
-        services.AddSingleton(sp => new StreamRegistry(sp.GetRequiredService<TimeProvider>(), new SleepBlocker()));
+        services.AddSingleton(sp => new StreamRegistry(sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<KeepAwake>()));
         services.AddSingleton(sp => new ViewerAccess(sp.GetRequiredService<LibraryDatabase>(), sp.GetRequiredService<LocalLibrary>()));
         services.AddSingleton(sp =>
         {
