@@ -124,6 +124,9 @@ public sealed record AppSettings
     /// <summary>Text and posters step up in a wide window (UiSizes in the desktop app). Off keeps the chosen sizes at every width.</summary>
     public bool GrowWithWindow { get; init; } = true;
 
+    /// <summary>The main window as it was last left. Null until it is resized or maximised: it then opens fitted to Home.</summary>
+    public WindowSettings? Window { get; init; }
+
     /// <summary>Text too long for its card scrolls. Off, or with Windows animation effects off, it is cut short.</summary>
     public bool ScrollLongText { get; init; } = true;
 
@@ -143,6 +146,16 @@ public sealed record AppSettings
 
     /// <summary>The server this PC connects to as a viewer, or null if it has never joined one.</summary>
     public StoredConnection? Connection { get; init; }
+}
+
+/// <summary>The main window's size, in device-independent pixels. Null when it was only maximised.</summary>
+public sealed record WindowSettings
+{
+    public double? Width { get; init; }
+
+    public double? Height { get; init; }
+
+    public bool Maximized { get; init; }
 }
 
 /// <summary>
