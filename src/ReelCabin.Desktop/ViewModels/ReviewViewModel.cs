@@ -241,7 +241,7 @@ public sealed partial class ReviewViewModel : PageViewModel
     {
         if (_lifetime.IsCancellationRequested) _lifetime = new CancellationTokenSource();
         _unanswered.Clear(); // reopening is the retry for titles TMDB could not answer
-        _ = LoadAsync(checkDisk: true);
+        ArriveAfter(IsLoaded, LoadAsync(checkDisk: true));
     }
 
     public override void Closed() => _lifetime.Cancel();

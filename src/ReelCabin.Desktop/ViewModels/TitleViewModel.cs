@@ -224,6 +224,18 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     }
 
     private (int TmdbId, TitleKind Kind)? _castAsked;
+    private Task _cast = Task.CompletedTask;
+    private Task _poster = Task.CompletedTask;
+
+    /// <summary>
+    /// The page's load with the cast and the poster's file it asks for. A title seen before has both at hand, so its
+    /// page is drawn with them.
+    /// </summary>
+    internal async Task OpenAsync()
+    {
+        await RefreshAsync();
+        await Task.WhenAll(_cast, _poster);
+    }
 
     // The whole cast, once per title shown: a title stored before it was kept costs one request the first time.
     private void LoadCast(int? tmdbId, TitleKind kind)
@@ -231,7 +243,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         if (tmdbId is not { } id || _castAsked == (id, kind)) return;
 
         _castAsked = (id, kind);
-        _ = LoadCastAsync(id, kind);
+        _cast = LoadCastAsync(id, kind);
     }
 
     private async Task LoadCastAsync(int tmdbId, TitleKind kind)
@@ -893,7 +905,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
         _posterPath = path;
         if (path is null) PosterLocalPath = null;
-        else _ = LoadPosterAsync(path);
+        else _poster = LoadPosterAsync(path);
     }
 
     private async Task LoadPosterAsync(string path)

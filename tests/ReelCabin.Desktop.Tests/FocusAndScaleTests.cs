@@ -384,12 +384,14 @@ public class FocusAndScaleTests
         window.Show();
         Settle(window);
         vm.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+        Ui.Arrive(vm);
         Settle(window);
         var save = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Save");
         save.Focus(); // a control of the page about to be replaced
         Assert.Same(save, Focused(window));
 
         vm.OpenOnlineTitle(603, TitleKind.Movie);
+        Ui.Arrive(vm);
         Settle(window);
 
         var now = Assert.IsAssignableFrom<InputElement>(Focused(window));

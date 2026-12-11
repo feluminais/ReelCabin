@@ -37,6 +37,7 @@ public sealed class PageScrollerTests
         using var stack = new ShellStack();
         var shell = stack.Services.GetRequiredService<MainWindowViewModel>();
         shell.NavigateCommand.Execute(page);
+        Ui.Arrive(shell);
         var window = new MainWindow { DataContext = shell, Width = 1000, Height = 640 };
         window.Show();
         await Settle(window);
@@ -58,6 +59,7 @@ public sealed class PageScrollerTests
         using var stack = new ShellStack();
         var shell = stack.Services.GetRequiredService<MainWindowViewModel>();
         shell.NavigateCommand.Execute(page);
+        Ui.Arrive(shell);
         var window = new MainWindow { DataContext = shell, Width = 1000, Height = 640 };
         window.Show();
         await Settle(window);
@@ -79,6 +81,7 @@ public sealed class PageScrollerTests
         using var stack = new ShellStack();
         var shell = stack.Services.GetRequiredService<MainWindowViewModel>();
         shell.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+        Ui.Arrive(shell);
         var window = new MainWindow { DataContext = shell, Width = 1000, Height = 640 };
         window.Show();
         await Settle(window);

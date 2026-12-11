@@ -57,6 +57,7 @@ public sealed class GoldenTests
         await Show(shell, theme, scale, "title-show", () =>
         {
             shell.OpenTitle(GoldenWorld.ShowId);
+            Ui.Arrive(shell);
             return Ui.WaitUntil(() => shell.CurrentPage is TitleViewModel
             {
                 IsLoaded: true, Graph.IsComplete: true, PosterLocalPath: not null,
@@ -74,6 +75,7 @@ public sealed class GoldenTests
         await Show(shell, theme, 100, "title-film", () =>
         {
             shell.OpenTitle(GoldenWorld.FilmId);
+            Ui.Arrive(shell);
             return Ui.WaitUntil(() =>
                 shell.CurrentPage is TitleViewModel { IsLoaded: true, PosterLocalPath: not null });
         });
@@ -203,6 +205,7 @@ public sealed class GoldenTests
         await Show(shell, theme, 100, name, () =>
         {
             shell.NavigateCommand.Execute(key);
+            Ui.Arrive(shell);
             return Ui.WaitUntil(() => loaded(shell.CurrentPage));
         });
     }

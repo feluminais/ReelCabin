@@ -251,10 +251,14 @@ public partial class MainWindow : Window
     // same pass, so focus after it). Closing gives the focus back.
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainWindowViewModel.CurrentPage) or nameof(MainWindowViewModel.IsPageCovered))
+        if (e.PropertyName is nameof(MainWindowViewModel.ShownPage) or nameof(MainWindowViewModel.IsPageCovered))
         {
-            if (e.PropertyName == nameof(MainWindowViewModel.CurrentPage) && PageHost.IsEffectivelyVisible)
+            if (e.PropertyName == nameof(MainWindowViewModel.ShownPage) && PageHost.IsEffectivelyVisible)
+            {
                 QuickSwap.Pulse(PageHost, fromOpacity: 0.80, ms: 100);
+                _ = PulseWhenArrivedAsync(_vm?.ShownPage);
+            }
+
             FocusNewPage();
             return;
         }
@@ -276,6 +280,15 @@ public partial class MainWindow : Window
                 else FocusManager?.FindFirstFocusableElement()?.Focus();
             });
         }
+    }
+
+    // A page whose load outlasted the wait is on screen without its data. The data settles in the way a page does.
+    private async Task PulseWhenArrivedAsync(object? page)
+    {
+        if (page is not PageViewModel { Arriving: { IsCompleted: false } arriving }) return;
+
+        await Task.WhenAny(arriving); // never throws
+        if (ReferenceEquals(_vm?.ShownPage, page) && PageHost.IsEffectivelyVisible) QuickSwap.Pulse(PageHost, fromOpacity: 0.80, ms: 100);
     }
 
     // The page that was open takes its focused control with it (the card that was pressed, a Back button, a row's

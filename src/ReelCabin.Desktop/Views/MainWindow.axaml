@@ -503,7 +503,7 @@
                 <views:PartyBar x:Name="PartyBar" DockPanel.Dock="Top" DataContext="{Binding Party}" />
 
                 <Panel>
-                    <ContentControl x:Name="PageHost" Content="{Binding CurrentPage}" Margin="{DynamicResource PageMargin}"
+                    <ContentControl x:Name="PageHost" Content="{Binding ShownPage}" Margin="{DynamicResource PageMargin}"
                                     IsVisible="{Binding !IsPageCovered}" ClipToBounds="False" />
                     <Panel x:Name="ConnectionHost" IsVisible="{Binding IsPageCovered}">
                         <views:ConnectionPanel DataContext="{Binding Connection}" Margin="{DynamicResource PageMargin}" />

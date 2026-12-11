@@ -75,12 +75,14 @@ public partial class MainWindowViewModelTests : IDisposable
         var vm = Create();
 
         vm.NavigateCommand.Execute(MainWindowViewModel.ReviewPage);
+        Ui.Arrive(vm);
 
         Assert.IsType<ReviewViewModel>(vm.CurrentPage);
         Assert.True(vm.ReviewItem.IsSelected);
         Assert.DoesNotContain(vm.NavItems, i => i.IsSelected);
 
         vm.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+        Ui.Arrive(vm);
 
         Assert.False(vm.ReviewItem.IsSelected);
     }
@@ -94,6 +96,7 @@ public partial class MainWindowViewModelTests : IDisposable
         Flush();
         await Ui.WaitUntil(() => vm.HasReview, Within);
         vm.NavigateCommand.Execute(MainWindowViewModel.ReviewPage);
+        Ui.Arrive(vm);
         var page = Assert.IsType<ReviewViewModel>(vm.CurrentPage);
         await Ui.WaitUntil(() => page.IsLoaded && page.Groups.Count > 0, Within);
 
@@ -191,6 +194,7 @@ public partial class MainWindowViewModelTests : IDisposable
         var vm = Create();
 
         vm.NavigateCommand.Execute(MainWindowViewModel.ReviewPage);
+        Ui.Arrive(vm);
         var page = Assert.IsType<ReviewViewModel>(vm.CurrentPage);
         await Ui.WaitUntil(() => page.IsLoaded, Within);
         Assert.Equal([1], page.Groups.SelectMany(g => g.Rows).Select(r => r.FileId));
@@ -221,9 +225,11 @@ public partial class MainWindowViewModelTests : IDisposable
         var vm = Create(titles);
 
         vm.NavigateCommand.Execute(MainWindowViewModel.ReviewPage);
+        Ui.Arrive(vm);
         await Ui.WaitUntil(() => titles.Search.DetailRequests.Count == 1, Within); // the first lookup is in flight
         var review = (ReviewViewModel)vm.CurrentPage!;
         vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
+        Ui.Arrive(vm);
         gate.Set();
         await Ui.WaitUntil(() => review.Enrichment.IsCompleted, Within); // no lookup can follow once the loop has ended
         Flush();
@@ -296,8 +302,9 @@ public partial class MainWindowViewModelTests : IDisposable
 
         _library.RaiseChanged();
         Flush();
-        // Four queries read the library and fail: the review count, the collections, Home and Folders.
-        await Ui.WaitUntil(() => _hub.Recent.Count(e => e.Level == ActivityLevel.Error) == 4, Within);
+        // Seven queries read the library and fail: the review count, the collections, Home, Folders, and the first
+        // loads of Movies, Shows and Collections.
+        await Ui.WaitUntil(() => _hub.Recent.Count(e => e.Level == ActivityLevel.Error) == 7, Within);
 
         var error = _hub.Recent.First(e => e.Level == ActivityLevel.Error);
         Assert.Contains("database is locked", error.Message);
@@ -308,7 +315,7 @@ public partial class MainWindowViewModelTests : IDisposable
         var logged = _hub.Recent.Count;
         _library.RaiseChanged();
         Flush();
-        // For the four queries to fail again. A failure that is not logged leaves nothing else to wait for.
+        // For the queries to fail again. A failure that is not logged leaves nothing else to wait for.
         await Task.Delay(100);
         Flush();
         Assert.Equal(logged, _hub.Recent.Count);
@@ -592,6 +599,7 @@ public partial class MainWindowViewModelTests : IDisposable
         _library.FolderRows.Add(FakeLibrary.Folder(1, @"G:\Torrent Downloads"));
         var vm = Create();
         vm.NavigateCommand.Execute(MainWindowViewModel.FoldersPage);
+        Ui.Arrive(vm);
         var folders = Assert.IsType<FoldersViewModel>(vm.CurrentPage);
         await Ui.WaitUntil(() => folders.Folders.Count == 1);
         _hub.BeginScan(1, "Torrent Downloads");
@@ -625,6 +633,7 @@ public partial class MainWindowViewModelTests : IDisposable
         for (var visit = 0; visit < 3; visit++)
         {
             vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
+            Ui.Arrive(vm);
             var home = Assert.IsType<HomeViewModel>(vm.CurrentPage);
             home.OpenRecentAllCommand.Execute(null);
             var list = Assert.IsType<ListViewModel>(vm.CurrentPage);
@@ -632,6 +641,7 @@ public partial class MainWindowViewModelTests : IDisposable
             Assert.Equal(before + 1, StatusSubscribers()); // it follows the scans while open
 
             vm.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+            Ui.Arrive(vm); // the list is closed as it leaves the screen
             Assert.Equal(before, StatusSubscribers());
         }
     }
@@ -645,6 +655,7 @@ public partial class MainWindowViewModelTests : IDisposable
         var list = Assert.IsType<ListViewModel>(vm.CurrentPage);
         await Ui.WaitUntil(() => list.IsLoaded);
         vm.OpenOnlineTitle(603, ReelCabin.Core.Metadata.TitleKind.Movie); // the list goes on the back stack
+        Ui.Arrive(vm);
         Assert.IsType<TitleViewModel>(vm.CurrentPage).BackCommand.Execute(null);
         Assert.Same(list, vm.CurrentPage);
 
@@ -673,6 +684,7 @@ public partial class MainWindowViewModelTests : IDisposable
 
         titles.Search.RefreshCalls.Clear();
         vm.OpenTitle(1); // what a poster card does
+        Ui.Arrive(vm);
         await Ui.WaitUntil(() => titles.Search.RefreshCalls.Count > 0, Within);
 
         Assert.Equal(["due:101"], titles.Search.RefreshCalls);
@@ -695,6 +707,7 @@ public partial class MainWindowViewModelTests : IDisposable
         Assert.IsType<HomeViewModel>(vm.CurrentPage);
 
         vm.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+        Ui.Arrive(vm);
 
         Assert.Equal("Movies", Assert.IsAssignableFrom<PageViewModel>(vm.CurrentPage).Title);
         Assert.Equal([MainWindowViewModel.MoviesPage], vm.NavItems.Where(i => i.IsSelected).Select(i => i.Key));

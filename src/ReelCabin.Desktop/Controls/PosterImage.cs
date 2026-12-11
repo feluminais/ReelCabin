@@ -3,14 +3,16 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using ReelCabin.Desktop.Sizing;
 
 namespace ReelCabin.Desktop.Controls;
 
 /// <summary>
 /// A poster picture. It decodes the file on a background thread at <see cref="DecodeWidth"/> (never at the file's full
 /// size), shares decoded bitmaps app-wide through a cache of <see cref="CacheCapacity"/>, and shows the title on a plain
-/// block while there is no picture: no path, a file that can't be read, or a decode still running. Setting the path
-/// the control already shows changes nothing, so a refresh doesn't flicker.
+/// block while there is no picture: no path, a file that can't be read, or a decode still running. A picture whose
+/// decode ends while the control is on screen fades in over the block. One the cache holds is drawn at once. Setting
+/// the path the control already shows changes nothing, so a refresh doesn't flicker.
 /// </summary>
 public sealed class PosterImage : Control
 {
@@ -36,6 +38,9 @@ public sealed class PosterImage : Control
     public static readonly StyledProperty<string?> TitleProperty =
         AvaloniaProperty.Register<PosterImage, string?>(nameof(Title));
 
+    /// <summary>How long a picture takes to fade in.</summary>
+    public static readonly TimeSpan FadeIn = TimeSpan.FromMilliseconds(140);
+
     private static readonly LeaseCache<Bitmap> Shared = new(CacheCapacity);
     private static readonly Dictionary<string, Task<Bitmap?>> Decoding = []; // UI thread only
 
@@ -48,6 +53,8 @@ public sealed class PosterImage : Control
     private IBrush? _textBrush;
     private FormattedText? _text;
     private Size _textSize;
+    private double _opacity = 1; // of the picture over the block, while it fades in
+    private int _fade;
 
     static PosterImage()
     {
@@ -116,6 +123,9 @@ public sealed class PosterImage : Control
     /// <summary>A decode is running for the current path.</summary>
     public bool IsLoading { get; private set; }
 
+    /// <summary>The picture is fading in.</summary>
+    public bool IsFadingIn => _opacity < 1;
+
     public override void Render(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
@@ -123,14 +133,23 @@ public sealed class PosterImage : Control
 
         if (Image is { } bitmap && bitmap.Size.Width > 0 && bitmap.Size.Height > 0)
         {
+            if (IsFadingIn) RenderPlaceholder(context, bounds);
+
             // Fill the box, crop what overflows.
             var scale = Math.Max(bounds.Width / bitmap.Size.Width, bounds.Height / bitmap.Size.Height);
             var size = new Size(bitmap.Size.Width * scale, bitmap.Size.Height * scale);
             var target = new Rect((bounds.Width - size.Width) / 2, (bounds.Height - size.Height) / 2, size.Width, size.Height);
-            using (context.PushClip(bounds)) context.DrawImage(bitmap, new Rect(bitmap.Size), target);
+            using (context.PushOpacity(_opacity))
+            using (context.PushClip(bounds))
+                context.DrawImage(bitmap, new Rect(bitmap.Size), target);
             return;
         }
 
+        RenderPlaceholder(context, bounds);
+    }
+
+    private void RenderPlaceholder(DrawingContext context, Rect bounds)
+    {
         context.DrawRectangle(_blockBrush ?? Brushes.Gray, null, bounds);
         if (string.IsNullOrWhiteSpace(Title)) return;
 
@@ -233,6 +252,7 @@ public sealed class PosterImage : Control
 
         IsLoading = false;
         Show(entry, key);
+        if (entry.Value is not null) StartFadeIn();
     }
 
     private void Show(LeaseCache<Bitmap>.Entry? entry, string? key)
@@ -240,8 +260,31 @@ public sealed class PosterImage : Control
         var old = _lease;
         _lease = entry;
         _key = key;
+        _opacity = 1;
+        _fade++; // ends a fade of the picture before
         if (old is not null) Shared.Release(old);
         InvalidateVisual();
+    }
+
+    // The block has been on screen, so the picture must not replace it in one frame.
+    private void StartFadeIn()
+    {
+        if (StillMotion.On || TopLevel.GetTopLevel(this) is not { } top) return;
+
+        _opacity = 0;
+        var fade = _fade;
+        TimeSpan? from = null;
+        top.RequestAnimationFrame(Step);
+
+        void Step(TimeSpan now)
+        {
+            if (fade != _fade) return;
+
+            from ??= now;
+            _opacity = Active ? Math.Min(1, (now - from.Value) / FadeIn) : 1;
+            InvalidateVisual();
+            if (IsFadingIn) top.RequestAnimationFrame(Step);
+        }
     }
 
     private static Bitmap? Decode(string path, int width)

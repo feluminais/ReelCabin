@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Tests.Support;
 
@@ -21,6 +23,25 @@ internal static class Ui
     {
         Dispatcher.UIThread.RunJobs(DispatcherPriority.Render);
         window.UpdateLayout();
+    }
+
+    /// <summary>
+    /// Pumps the UI thread until the page the shell opened last is the one on screen. The shell keeps the page before it
+    /// there until the new page's load has landed, so a test that looks at the window right after it opened a page
+    /// finds the old one.
+    /// </summary>
+    public static void Arrive(MainWindowViewModel shell)
+    {
+        var waited = Stopwatch.StartNew();
+        while (!ReferenceEquals(shell.ShownPage, shell.CurrentPage))
+        {
+            if (waited.Elapsed > Limit) throw new TimeoutException("The page opened last did not take the screen.");
+
+            Flush();
+            Thread.Sleep(1);
+        }
+
+        Flush();
     }
 
     public static Task WaitForFramesUntil(

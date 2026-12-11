@@ -65,6 +65,7 @@ public class WindowSizeTests : IDisposable
             Assert.InRange(page.Viewport.Height - ((Control)page.Content!).DesiredSize.Height, 0, 6);
 
             shell.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+            Ui.Arrive(shell);
             var movies = Assert.IsType<TitleGridViewModel>(shell.CurrentPage);
             await Ui.WaitUntil(() => movies.IsLoaded);
             Ui.Flush();
