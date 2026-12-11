@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -16,10 +17,19 @@ public partial class TitleView : UserControl
     {
         InitializeComponent();
         List.AddHandler(ContextRequestedEvent, OnEpisodeContextRequested, RoutingStrategies.Tunnel);
+        PageContent.AddHandler(RequestBringIntoViewEvent, OnBringIntoView);
         DataContextChanged += (_, _) => Listen(DataContext as TitleViewModel);
         DetachedFromVisualTree += (_, _) => Listen(null);
         AttachedToVisualTree += (_, _) => Listen(DataContext as TitleViewModel);
     }
+
+    private void OnPageScrolled(object? sender, ScrollChangedEventArgs e) =>
+        PinnedBar.IsVisible = HeaderName.IsEffectivelyVisible
+            && HeaderName.TranslatePoint(new Point(0, HeaderName.Bounds.Height), PageScroller) is { Y: <= 0 };
+
+    // What is brought into view from above stops under the pinned bar, not behind it.
+    private void OnBringIntoView(object? sender, RequestBringIntoViewEventArgs e) =>
+        e.TargetRect = e.TargetRect.WithY(e.TargetRect.Y - PinnedBar.MinHeight).WithHeight(e.TargetRect.Height + PinnedBar.MinHeight);
 
     // Fills the menu of the episode row under the pointer. A row with nothing to offer opens none. A text box in the
     // row keeps its own menu.
