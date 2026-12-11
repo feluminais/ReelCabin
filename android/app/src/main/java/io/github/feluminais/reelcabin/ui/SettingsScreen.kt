@@ -85,6 +85,7 @@ public fun SettingsScreen(
     modifier: Modifier = Modifier,
     onThemeChange: (AppTheme) -> Unit = {},
     onRenameStart: () -> Unit = {},
+    renameInput: String = "",
     onRenameChange: (String) -> Unit = {},
     onRenameSave: () -> Unit = {},
     onRenameDismiss: () -> Unit = {},
@@ -145,6 +146,7 @@ public fun SettingsScreen(
         if (state.renaming) {
             RenameDialog(
                 state = state,
+                input = renameInput,
                 onChange = onRenameChange,
                 onSave = onRenameSave,
                 onDismiss = onRenameDismiss,
@@ -324,6 +326,7 @@ private fun AccountSection(
 @Composable
 private fun RenameDialog(
     state: SettingsState,
+    input: String,
     onChange: (String) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
@@ -347,7 +350,7 @@ private fun RenameDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = state.renameInput,
+                    value = input,
                     onValueChange = onChange,
                     label = { Text(stringResource(R.string.settings_rename_label)) },
                     singleLine = true,

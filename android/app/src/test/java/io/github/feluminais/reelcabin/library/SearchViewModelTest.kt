@@ -50,7 +50,7 @@ class SearchViewModelTest {
         advanceTimeBy(100.milliseconds)
         vm.onQueryChanged("heat")
 
-        assertEquals("heat", vm.query.value)
+        assertEquals("heat", vm.query)
         assertEquals(SearchResults.Searching, vm.results.value)
         val hits = vm.results.first { it is SearchResults.Hits } as SearchResults.Hits
         // Asked only once typing had paused: 200 ms of typing, then the pause.

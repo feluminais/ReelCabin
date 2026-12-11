@@ -1,5 +1,8 @@
 package io.github.feluminais.reelcabin.connect
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -20,7 +23,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -128,8 +130,13 @@ public class ConnectViewModel(
     private val _nearby = MutableStateFlow<Nearby>(Nearby.Searching)
     public val nearby: StateFlow<Nearby> = _nearby.asStateFlow()
 
-    private val _form = MutableStateFlow(Form())
-    public val form: StateFlow<Form> = _form.asStateFlow()
+    /**
+     * Snapshot state, which a recomposition reads as soon as it is written. A text field takes its text back from the
+     * screen, and a flow would reach the screen only after a dispatch: a recomposition in between hands the field the
+     * text from before the last key.
+     */
+    public var form: Form by mutableStateOf(Form())
+        private set
 
     private val _busy = MutableStateFlow(false)
     public val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -239,12 +246,12 @@ public class ConnectViewModel(
         picked = server
         paired = null
         _serverName.value = server.name
-        _form.update { it.copy(code = "") }
+        form = form.copy(code = "")
         moveTo(ConnectStep.Code)
     }
 
     public fun onInviteChanged(text: String) {
-        _form.update { it.copy(invite = text) }
+        form = form.copy(invite = text)
         typed()
     }
 
@@ -262,17 +269,17 @@ public class ConnectViewModel(
     }
 
     public fun onCodeChanged(text: String) {
-        _form.update { it.copy(code = text) }
+        form = form.copy(code = text)
         typed()
     }
 
     public fun onPasswordChanged(text: String) {
-        _form.update { it.copy(password = text) }
+        form = form.copy(password = text)
         typed()
     }
 
     public fun onRepeatChanged(text: String) {
-        _form.update { it.copy(repeat = text) }
+        form = form.copy(repeat = text)
         typed()
     }
 
@@ -322,7 +329,7 @@ public class ConnectViewModel(
 
     private suspend fun readInvite() {
         val fromQr = pendingFromQr
-        val decoded = Invite.decode(_form.value.invite)
+        val decoded = Invite.decode(form.invite)
         if (decoded == null) {
             pendingFromQr = false
             say(ConnectMessage.NotAnInvite)
@@ -340,7 +347,7 @@ public class ConnectViewModel(
 
     private suspend fun pair() {
         // The code is shown in two halves, and may be typed that way.
-        val code = _form.value.code.filterNot { it.isWhitespace() }
+        val code = form.code.filterNot { it.isWhitespace() }
         if (code.length != CODE_DIGITS || !code.all { it in '0'..'9' }) {
             say(ConnectMessage.EnterCode)
             return
@@ -402,19 +409,19 @@ public class ConnectViewModel(
     }
 
     private suspend fun setPassword() {
-        val form = _form.value
+        val typed = form
         when {
-            form.password.length < MIN_PASSWORD_LENGTH -> say(ConnectMessage.PasswordTooShort)
-            form.password != form.repeat -> {
-                _form.update { it.copy(repeat = "") }
+            typed.password.length < MIN_PASSWORD_LENGTH -> say(ConnectMessage.PasswordTooShort)
+            typed.password != typed.repeat -> {
+                form = typed.copy(repeat = "")
                 say(ConnectMessage.PasswordsDiffer)
             }
-            else -> redeem(form.password)
+            else -> redeem(typed.password)
         }
     }
 
     private suspend fun enterPassword() {
-        val password = _form.value.password
+        val password = form.password
         if (password.isEmpty()) say(ConnectMessage.EnterPassword) else redeem(password)
     }
 
@@ -464,7 +471,7 @@ public class ConnectViewModel(
 
     private fun refusal(code: ApiErrorCode, step: ConnectStep): Notice {
         val message = when (code) {
-            ApiErrorCode.WrongCode -> ConnectMessage.WrongCode.also { _form.update { it.copy(code = "") } }
+            ApiErrorCode.WrongCode -> ConnectMessage.WrongCode.also { form = form.copy(code = "") }
             // The code ran out, was used or was cancelled.
             ApiErrorCode.NotFound -> if (step == ConnectStep.Code) ConnectMessage.DeadCode else ConnectMessage.Refused
             ApiErrorCode.InviteDead -> ConnectMessage.InviteDead.also { moveTo(ConnectStep.Start) }
@@ -505,11 +512,11 @@ public class ConnectViewModel(
     }
 
     private fun clearPasswords() {
-        _form.update { it.copy(password = "", repeat = "") }
+        form = form.copy(password = "", repeat = "")
     }
 
     private fun forget() {
-        _form.value = Form()
+        form = Form()
         paired = null
         invite = null
         picked = null
