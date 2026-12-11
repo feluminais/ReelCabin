@@ -330,7 +330,10 @@
                                         <Button x:Name="WatchedButton" Classes="icon titleAction" Classes.current="{Binding IsWatched}"
                                                 Command="{Binding ToggleWatchedCommand}" IsEnabled="{Binding CanMarkWatched}"
                                                 ToolTip.Tip="{Binding WatchedText}" AutomationProperties.Name="{Binding WatchedText}">
-                                            <Path Classes="icon" Data="{StaticResource IconMarkWatched}" />
+                                            <Panel>
+                                                <Path Classes="icon" Data="{StaticResource IconEyeClosed}" IsVisible="{Binding !IsWatched}" />
+                                                <Path Classes="icon" Data="{StaticResource IconEyeOpen}" IsVisible="{Binding IsWatched}" />
+                                            </Panel>
                                         </Button>
                                         <Button x:Name="MoreButton" Classes="icon titleAction"
                                                 IsVisible="{Binding ShowMore}" ToolTip.Tip="More actions" AutomationProperties.Name="More actions">
@@ -711,7 +714,10 @@
                                 <Panel Width="32">
                                     <Button Classes="icon" Classes.current="{Binding IsWatched}" Command="{Binding ToggleWatchedCommand}" IsVisible="{Binding CanMarkWatched}"
                                             ToolTip.Tip="{Binding WatchedText}" AutomationProperties.Name="{Binding WatchedText}">
-                                        <Path Classes="icon" Data="{StaticResource IconMarkWatched}" />
+                                        <Panel>
+                                            <Path Classes="icon" Data="{StaticResource IconEyeClosed}" IsVisible="{Binding !IsWatched}" />
+                                            <Path Classes="icon" Data="{StaticResource IconEyeOpen}" IsVisible="{Binding IsWatched}" />
+                                        </Panel>
                                     </Button>
                                 </Panel>
                                 <Panel Width="32">
