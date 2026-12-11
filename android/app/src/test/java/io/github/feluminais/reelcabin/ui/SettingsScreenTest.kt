@@ -1,5 +1,6 @@
 package io.github.feluminais.reelcabin.ui
 
+import android.content.pm.PackageManager
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -46,6 +47,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -135,6 +138,29 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun FloatOnHome_IsOffered_OnlyWhereThePhoneHasPictureInPicture() {
+        val packages = shadowOf(RuntimeEnvironment.getApplication().packageManager)
+        packages.setSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE, false)
+        show()
+        compose.waitForText("Anna's PC")
+        compose.onNodeWithText(text(R.string.settings_float_on_home)).assertDoesNotExist()
+    }
+
+    @Test
+    fun FloatOnHome_IsOn_AndTurnsOff() {
+        val packages = shadowOf(RuntimeEnvironment.getApplication().packageManager)
+        packages.setSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE, true)
+        show()
+        compose.waitForText("Anna's PC")
+        val float = compose.onNode(hasText(text(R.string.settings_float_on_home)) and hasClickAction())
+        float.performScrollTo().assertIsOn()
+
+        float.performClick()
+
+        float.assertIsOff()
+    }
+
+    @Test
     fun SignOut_AsksFirst_ThenSignsOut() {
         test.routes.on("sign-out") { MockResponse().setResponseCode(NO_CONTENT) }
         show()
@@ -193,6 +219,7 @@ class SettingsScreenTest {
                     playback = PlaybackSettingsActions(
                         onSkipChange = settings::onSkipChosen,
                         onSwipesChange = settings::onSwipesChanged,
+                        onFloatOnHomeChange = settings::onFloatOnHomeChanged,
                     ),
                 )
             }

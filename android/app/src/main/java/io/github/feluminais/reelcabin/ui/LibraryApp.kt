@@ -614,6 +614,7 @@ private fun SettingsPage(
             onHoldSpeedChange = settings::onHoldSpeedChosen,
             onChaptersChange = settings::onChaptersChanged,
             onVolumeBoostChange = settings::onVolumeBoostChanged,
+            onFloatOnHomeChange = settings::onFloatOnHomeChanged,
         ),
         onShareLog = {
             scope.launch {

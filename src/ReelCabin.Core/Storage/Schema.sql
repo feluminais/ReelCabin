@@ -101,7 +101,7 @@ CREATE TABLE users (
     last_seen     TEXT,
     can_download  INTEGER NOT NULL DEFAULT 1
 );
-INSERT INTO users(id, name, role, created_at) VALUES (1, 'Owner', 'owner', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+INSERT INTO users(id, name, role, created_at) VALUES (1, 'Admin', 'owner', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
 
 CREATE TABLE user_folders (
     user_id   INTEGER NOT NULL REFERENCES users(id)   ON DELETE CASCADE,

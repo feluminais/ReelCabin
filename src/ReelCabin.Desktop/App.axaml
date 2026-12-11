@@ -1002,6 +1002,12 @@
             <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
         </Style>
+        <!-- The X that clears a search box, small enough to leave the box its height. -->
+        <Style Selector="Button.clearFind">
+            <Setter Property="MinWidth" Value="24" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="2" />
+        </Style>
         <!-- A row of actions has one boxed button at most. The others are plain, so the row reads as one set of choices. -->
         <Style Selector="Button.plain /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />

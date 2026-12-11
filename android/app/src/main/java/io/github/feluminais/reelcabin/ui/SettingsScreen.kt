@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -61,6 +62,7 @@ import io.github.feluminais.reelcabin.library.SettingsState
 import io.github.feluminais.reelcabin.ui.library.ConnectionStatus
 import io.github.feluminais.reelcabin.ui.library.TabBar
 import io.github.feluminais.reelcabin.ui.library.WatchingStatus
+import io.github.feluminais.reelcabin.ui.player.canFloatOnHome
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinModeChip
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
@@ -501,6 +503,13 @@ private fun PlaybackSection(gestures: Gestures, actions: PlaybackSettingsActions
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (canFloatOnHome(LocalContext.current)) {
+            SwitchRow(
+                stringResource(R.string.settings_float_on_home),
+                checked = gestures.floatOnHome,
+                onChange = actions.onFloatOnHomeChange,
+            )
+        }
     }
 }
 
@@ -550,7 +559,7 @@ private fun SwitchRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit = {},
+    content: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier
@@ -559,9 +568,10 @@ private fun SwitchRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
+        val name = @Composable { Text(title, style = MaterialTheme.typography.bodyLarge) }
+        if (content != null) name()
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { content() }
+            Box(Modifier.weight(1f)) { (content ?: name)() }
             ReelCabinSwitch(checked = checked, onCheckedChange = null)
         }
     }

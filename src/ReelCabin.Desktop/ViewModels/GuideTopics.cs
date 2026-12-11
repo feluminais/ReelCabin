@@ -201,6 +201,7 @@ public static class GuideTopics
                 [
                     "Continue watching: titles you started, with the next episode of each show.",
                     "Recently added: titles most recently added to the library.",
+                    "Q and E page through Continue watching, A and D through Recently added.",
                     "List, Tiles (icons beside the heading of a full Continue watching or Recently added list): show the list as rows or as posters. Each list keeps its choice.",
                     "Reset episode progress, Reset show progress (right-click a show's Continue watching card): the episode or the whole show becomes unwatched.",
                     "Remove from Recently added (right-click a Recently added card): takes the title off the list until a new file of it is added.",
@@ -309,6 +310,7 @@ public static class GuideTopics
                     "Type > (the greater-than sign) at the start to list commands, such as Rescan library. Words after it narrow the list.",
                     "Search movies, Search shows, Search people (commands): keep the results to one section until you press Escape, or Backspace in an empty box.",
                     "An empty box lists your last 20 searches.",
+                    "A search stays in the box for 5 minutes after you close it.",
                 ]),
                 new("Notes",
                 [

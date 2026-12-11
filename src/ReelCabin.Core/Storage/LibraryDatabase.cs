@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 24;
+    private const int CurrentVersion = 25;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -217,6 +217,7 @@ public sealed class LibraryDatabase
             if (version < 22) MigrateToV22(connection);
             if (version < 23) MigrateToV23(connection);
             if (version < 24) MigrateToV24(connection);
+            if (version < 25) MigrateToV25(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -414,6 +415,13 @@ public sealed class LibraryDatabase
         ALTER TABLE progress ADD COLUMN unwatched_at TEXT;
         UPDATE progress SET updated_at = COALESCE(updated_at, last_played);
         UPDATE progress SET watched_at = updated_at, duration_at = updated_at;
+        """);
+
+    // To v25: the PC's account was named "Owner" until renamed, and is named "Admin" in a new library. The old name stays
+    // when another account already took the new one. The tables stay as they are.
+    private static void MigrateToV25(SqliteConnection connection) => Execute(connection,
+        """
+        UPDATE OR IGNORE users SET name = 'Admin' WHERE id = 1 AND name = 'Owner';
         """);
 
     private static long ReadVersion(SqliteConnection connection)

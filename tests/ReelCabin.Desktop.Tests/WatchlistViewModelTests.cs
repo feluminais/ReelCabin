@@ -203,7 +203,8 @@ public class WatchlistViewModelTests
         await page.RefreshAsync();
         await page.CreditsTask;
         page.SortIndex = 2;
-        Assert.Contains(page.MoreItems, c => c.Name == "Ten from two votes");
+        Assert.Equal("20", page.MinimumVotesText); // a few votes say nothing, so those titles start hidden
+        Assert.DoesNotContain(page.MoreItems, c => c.Name == "Ten from two votes");
         Assert.True(page.ShowVoteSourcePicker);
         Assert.Equal("Min. votes", page.VoteFilterLabel);
         Assert.Equal(1, page.VoteSourceIndex); // LeadRating defaults to TMDB
@@ -217,7 +218,7 @@ public class WatchlistViewModelTests
             var picker = view.FindControl<ComboBox>("VoteSourcePicker") ?? view.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "VoteSourcePicker");
             Assert.True(picker.IsEffectivelyVisible);
 
-            slider.SetCurrentValue(Slider.ValueProperty, 3d); // 100 votes
+            slider.SetCurrentValue(Slider.ValueProperty, 4d); // 100 votes
             Assert.Equal(["Owned"], page.Items.Select(c => c.Name));
             Assert.Equal(["High TMDB low IMDb", "Broadly rated"], page.MoreItems.Select(c => c.Name));
 

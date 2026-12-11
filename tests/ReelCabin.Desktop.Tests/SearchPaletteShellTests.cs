@@ -19,20 +19,77 @@ public partial class MainWindowViewModelTests
     private static readonly SearchCandidate MatrixHit = new(603, TitleKind.Movie, "The Matrix", null, 1999, 50, 8.2, null, null);
 
     [AvaloniaFact]
-    public async Task Palette_OpensEmpty_EveryTime()
+    public async Task Palette_KeepsTheLastSearch_ForAFewMinutes()
     {
         _library.LocalSearch = _ => [FakeLibrary.Card(1, "Heat")];
-        var vm = Create();
+        var clock = new ManualClock();
+        var vm = Create(clock: clock);
         vm.OpenSearchCommand.Execute(null);
         vm.Search.Query = "heat";
         await Ui.WaitUntil(() => vm.Search.Rows.Count > 0, Within);
 
         vm.CloseSearchCommand.Execute(null);
+        clock.Advance(SearchPaletteViewModel.KeepFor - TimeSpan.FromSeconds(1));
+        _library.LocalSearch = _ => [FakeLibrary.Card(1, "Heat"), FakeLibrary.Card(2, "Heat 2")];
         vm.OpenSearchCommand.Execute(null);
 
-        Assert.True(vm.IsSearchOpen);
+        Assert.Equal("heat", vm.Search.Query);
+        await Ui.WaitUntil(() => vm.Search.Rows.Any(r => r.Text == "Heat 2"), Within); // searched again
+
+        vm.CloseSearchCommand.Execute(null);
+        clock.Advance(SearchPaletteViewModel.KeepFor);
+        vm.OpenSearchCommand.Execute(null);
+
         Assert.Equal("", vm.Search.Query);
         Assert.Empty(vm.Search.Rows);
+    }
+
+    [AvaloniaFact]
+    public void Palette_OpensEmpty_AfterACommand()
+    {
+        var titles = new Titles(_library, _hub);
+        titles.Search.CommandList.Add(new("settings", "Open settings"));
+        var vm = Create(titles);
+        vm.OpenSearchCommand.Execute(null);
+        vm.Search.Query = ">";
+        vm.Search.Rows.Single(r => r.Text == "Open settings").OpenCommand.Execute(null);
+        Assert.False(vm.IsSearchOpen);
+
+        vm.OpenSearchCommand.Execute(null);
+
+        Assert.Equal("", vm.Search.Query);
+    }
+
+    [AvaloniaFact]
+    public async Task Palette_ClearButton_EmptiesTheSearch_AndKeepsTheCaretInTheBox()
+    {
+        var vm = Create();
+        var window = new MainWindow { DataContext = vm };
+        window.Show();
+        window.KeyPress(Key.F, RawInputModifiers.Control, PhysicalKey.F, "f");
+        Flush();
+        var palette = window.FindControl<SearchPalette>("Palette")!;
+        var clear = palette.FindControl<Button>("ClearButton")!;
+        Assert.False(clear.IsVisible);
+
+        window.KeyTextInput("heat @year 1995");
+        await vm.Search.CommitFilterCommand.ExecuteAsync(null);
+        Flush();
+        Assert.Equal("heat", vm.Search.Query);
+        Assert.True(vm.Search.HasFilters);
+        Assert.True(clear.IsVisible);
+
+        var at = clear.TranslatePoint(new Point(clear.Bounds.Width / 2, clear.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Flush();
+
+        Assert.Equal("", vm.Search.Query);
+        Assert.False(vm.Search.HasFilters);
+        Assert.False(clear.IsVisible);
+        Assert.True(vm.IsSearchOpen);
+        Assert.Same(palette.FindControl<TextBox>("Input"), window.FocusManager!.GetFocusedElement());
+        window.Close();
     }
 
     [AvaloniaFact]
