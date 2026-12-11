@@ -19,6 +19,20 @@ public class MpvSessionTests
     private readonly List<string> _connectNames = [];
     private int _connectFailures;
     private ProcessStartInfo? _startInfo;
+    private volatile bool _pipeOutlivesExit;
+
+    public MpvSessionTests()
+    {
+        // mpv's end of the pipe closes with its process, so the reader reaches the end of the pipe after an exit.
+        _ = _process.Exited.ContinueWith(
+            _ =>
+            {
+                if (!_pipeOutlivesExit) _pipe.EndOfStream();
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            TaskScheduler.Default);
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -599,6 +613,20 @@ public class MpvSessionTests
 
         await _events.WaitFor<PlaybackEvent.Closed>();
         Assert.Equal([new PlaybackEvent.Ended(), new PlaybackEvent.Closed()], _events.All);
+    }
+
+    [Fact]
+    public async Task Session_PipeOutlivingTheExit_ClosesOnceTheDrainRunsOut()
+    {
+        _pipeOutlivesExit = true;
+        await using var session = await StartConnectedAsync();
+
+        _process.Exit();
+        await Wait.UntilAsync(() => _clock.PendingTimers == 1, Waiting.Timeout);
+        Assert.Empty(_events.All);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(30));
+        await _events.WaitFor<PlaybackEvent.Closed>();
     }
 
     [Fact]
