@@ -53,22 +53,20 @@
             <Setter Property="Opacity" Value="0.5" />
         </Style>
         <Style Selector="Button.titlePlay">
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
         </Style>
         <Style Selector="Button.titlePlay /template/ ContentPresenter#PART_ContentPresenter, Button.titlePlay:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.titlePlay:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.titlePlay:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <!-- Soft tinted ghost wash + sliding fill on hover (ported from 08-sliding-fill, filling up to Resume progress, no outline). -->
-        <Style Selector="Button.titlePlay Border.playWash">
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="Opacity" Value="0.11" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
         </Style>
+        <!-- A lighter wash slides over the fill on hover (ported from 08-sliding-fill), up to the Resume progress when there is one. -->
         <Style Selector="Button.titlePlay ProgressBar.playSlideFill, Button.titlePlay Border.playSlideFull">
-            <Setter Property="Opacity" Value="0.34" />
+            <Setter Property="Opacity" Value="0.16" />
             <Setter Property="RenderTransformOrigin" Value="0%,50%" />
             <Setter Property="RenderTransform" Value="scaleX(0)" />
             <Setter Property="Transitions">
@@ -83,27 +81,21 @@
         </Style>
         <Style Selector="Button.titlePlay:pressed ProgressBar.playSlideFill, Button.titlePlay:pressed Border.playSlideFull">
             <Setter Property="RenderTransform" Value="scaleX(1)" />
-            <Setter Property="Opacity" Value="0.46" />
+            <Setter Property="Opacity" Value="0.28" />
         </Style>
         <Style Selector="Button.titlePlay Path.icon">
-            <Setter Property="Stroke" Value="{DynamicResource LinkTextBrush}" />
+            <Setter Property="Stroke" Value="{DynamicResource OnAccentBrush}" />
         </Style>
         <Style Selector="Button.titlePlay Path.iconFill">
-            <Setter Property="Fill" Value="{DynamicResource LinkTextBrush}" />
-        </Style>
-        <Style Selector="Button.titlePlay:pointerover Path.icon, Button.titlePlay:focus-visible Path.icon">
-            <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
-        </Style>
-        <Style Selector="Button.titlePlay:pointerover Path.iconFill, Button.titlePlay:focus-visible Path.iconFill">
-            <Setter Property="Fill" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource OnAccentBrush}" />
         </Style>
         <Style Selector="Button.titlePlay:disabled">
             <Setter Property="Opacity" Value="0.45" />
         </Style>
         <Style Selector="Button.titleAction">
-            <Setter Property="Width" Value="48" />
             <Setter Property="Height" Value="38" />
             <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
         </Style>
         <Style Selector="Button.watchlist.current Path.bookmark">
@@ -240,45 +232,51 @@
 
                                 <!-- Play, watch together, watched mark and a menu with the rest: library titles only. -->
                                 <StackPanel Spacing="8" IsVisible="{Binding ShowActions}">
-                                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" Height="38">
-                                        <!-- Play/Resume: soft tinted ghost button with sliding fill on hover up to the Resume timecode. No outline. -->
-                                        <Button x:Name="PlayButton" Grid.Column="0" Classes="titlePlay" Command="{Binding PlayCommand}"
-                                                Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                                                ToolTip.Tip="{Binding PlayText}" AutomationProperties.Name="{Binding PlayText}">
-                                            <Border CornerRadius="6" ClipToBounds="True">
-                                                <Panel>
-                                                    <Border Classes="playWash" IsHitTestVisible="False" />
-                                                    <Border Classes="playSlideFull" Background="{DynamicResource AccentBrush}"
-                                                            IsVisible="{Binding !HasPlayProgress}" IsHitTestVisible="False" />
-                                                    <ProgressBar Classes="playSlideFill" VerticalAlignment="Stretch" MinWidth="0" MinHeight="0"
-                                                                 Minimum="0" Maximum="1" Value="{Binding PlayProgress}"
-                                                                 IsVisible="{Binding HasPlayProgress}" IsHitTestVisible="False"
-                                                                 Background="Transparent" Foreground="{DynamicResource AccentBrush}" />
-                                                    <Path Classes="iconFill" Data="{StaticResource IconTitlePlay}"
-                                                          IsVisible="{Binding !HasPlayProgress}" />
-                                                    <Panel Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                           IsVisible="{Binding HasPlayProgress}">
-                                                        <Path Classes="icon" Data="{StaticResource IconTitleResumeArc}" StrokeThickness="1.6" />
-                                                        <Path Classes="iconFill" Data="{StaticResource IconTitleResumePlay}" />
+                                    <Button x:Name="PlayButton" Classes="titlePlay" Command="{Binding PlayCommand}" Height="40"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            ToolTip.Tip="{Binding PlayText}" AutomationProperties.Name="{Binding PlayText}">
+                                        <Border CornerRadius="6" ClipToBounds="True">
+                                            <Panel>
+                                                <Border Classes="playSlideFull" Background="{DynamicResource OnAccentBrush}"
+                                                        IsVisible="{Binding !HasPlayProgress}" IsHitTestVisible="False" />
+                                                <ProgressBar Classes="playSlideFill" VerticalAlignment="Stretch" MinWidth="0" MinHeight="0"
+                                                             Minimum="0" Maximum="1" Value="{Binding PlayProgress}"
+                                                             IsVisible="{Binding HasPlayProgress}" IsHitTestVisible="False"
+                                                             Background="Transparent" Foreground="{DynamicResource OnAccentBrush}" />
+                                                <Grid ColumnDefinitions="Auto,Auto" HorizontalAlignment="Center" Margin="10,0">
+                                                    <Panel Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                        <Path Classes="iconFill" Data="{StaticResource IconTitlePlay}"
+                                                              IsVisible="{Binding !HasPlayProgress}" />
+                                                        <Path Classes="icon" Data="{StaticResource IconTitleResumeArc}" StrokeThickness="1.6"
+                                                              IsVisible="{Binding HasPlayProgress}" />
+                                                        <Path Classes="iconFill" Data="{StaticResource IconTitleResumePlay}"
+                                                              IsVisible="{Binding HasPlayProgress}" />
                                                     </Panel>
-                                                    <ProgressBar x:Name="PlayProgressBar" VerticalAlignment="Bottom" Height="3" MinWidth="0" MinHeight="0" Minimum="0" Maximum="1"
-                                                                 Value="{Binding PlayProgress}" IsVisible="{Binding HasPlayProgress}"
-                                                                 Background="Transparent" Foreground="{DynamicResource AccentBrush}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding PlayLabel}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </Grid>
+                                                <Panel VerticalAlignment="Bottom" Margin="12,0,12,5" IsVisible="{Binding HasPlayProgress}" IsHitTestVisible="False">
+                                                    <Border Background="{DynamicResource OnAccentBrush}" CornerRadius="1.5" Opacity="0.3" />
+                                                    <ProgressBar x:Name="PlayProgressBar" Height="3" MinWidth="0" MinHeight="0" Minimum="0" Maximum="1"
+                                                                 Value="{Binding PlayProgress}" CornerRadius="1.5"
+                                                                 Background="Transparent" Foreground="{DynamicResource OnAccentBrush}" />
                                                 </Panel>
-                                            </Border>
-                                        </Button>
-                                        <Button x:Name="WatchTogetherButton" Grid.Column="1" Classes="icon titleAction" Margin="6,0,0,0"
+                                            </Panel>
+                                        </Border>
+                                    </Button>
+                                    <!-- The rest in equal parts of the same width. -->
+                                    <UniformGrid Rows="1" ColumnSpacing="8">
+                                        <Button x:Name="WatchTogetherButton" Classes="icon titleAction"
                                                 Command="{Binding WatchTogetherCommand}" IsVisible="{Binding CanWatchTogether}"
                                                 ToolTip.Tip="Watch together" AutomationProperties.Name="Watch together">
                                             <Path Classes="icon" Data="{StaticResource IconWatchTogether}" />
                                         </Button>
-                                        <Button x:Name="WatchedButton" Grid.Column="2" Classes="icon titleAction" Classes.current="{Binding IsWatched}"
-                                                Margin="6,0,0,0" Command="{Binding ToggleWatchedCommand}" IsEnabled="{Binding CanMarkWatched}"
+                                        <Button x:Name="WatchedButton" Classes="icon titleAction" Classes.current="{Binding IsWatched}"
+                                                Command="{Binding ToggleWatchedCommand}" IsEnabled="{Binding CanMarkWatched}"
                                                 ToolTip.Tip="{Binding WatchedText}" AutomationProperties.Name="{Binding WatchedText}">
                                             <Path Classes="icon" Data="{StaticResource IconMarkWatched}" />
                                         </Button>
-                                        <Button x:Name="MoreButton" Grid.Column="3" Classes="icon titleAction" Margin="6,0,0,0"
+                                        <Button x:Name="MoreButton" Classes="icon titleAction"
                                                 IsVisible="{Binding ShowMore}" ToolTip.Tip="More actions" AutomationProperties.Name="More actions">
                                             <Path Classes="iconFill" Data="{StaticResource IconMoreDots}" />
                                             <Button.Flyout>
@@ -310,7 +308,7 @@
                                                 </MenuFlyout>
                                             </Button.Flyout>
                                         </Button>
-                                    </Grid>
+                                    </UniformGrid>
                                     <TextBlock Text="{Binding PlayReason}" Classes="muted" TextWrapping="Wrap"
                                                IsVisible="{Binding HasPlayReason}" />
                                     <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}"

@@ -72,7 +72,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         _player = new Lazy<string?>(services.PlayerName);
         _players = new Lazy<IReadOnlyList<PlayerChoice>>(services.Players);
         Header = new EditableItem(null, TargetKind.Title, titleId, "", false);
-        PlayText = "Play";
+        PlayText = PlayLabel = "Play";
         Facts = new TitleFactsBlock(navigation.OpenBrowse, services.People)
         {
             ShowEpisodes = services.ShowCastEpisodeCount(),
@@ -375,8 +375,13 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     public bool ShowDetails => IsLoaded && !NotFound && !HasOfflineMessage;
 
+    /// <summary>What Play does in full, "Resume S01E04 from 00:23:10": the button's tooltip.</summary>
     [ObservableProperty]
     public partial string PlayText { get; private set; }
+
+    /// <summary>The text on the button: <see cref="PlayText"/> without the time, which the bar under it shows.</summary>
+    [ObservableProperty]
+    public partial string PlayLabel { get; private set; }
 
     /// <summary>The progress of what Resume starts, 0 to 1, drawn as a bar under <see cref="PlayText"/>; 0 for Play.</summary>
     [ObservableProperty]
@@ -741,6 +746,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         PlayText = _playerName is null ? "Choose a player"
             : started is not null ? $"Resume {code}from {TimeText.Clock(started.PositionS)}"
             : $"Play {code}".TrimEnd();
+        PlayLabel = started is not null ? $"Resume {code}".TrimEnd() : PlayText;
         PlayProgress = started?.Progress ?? 0;
         PlayReason = _playFileId is not null ? null
             : next is null && !d.Missing ? "Nothing to play"
