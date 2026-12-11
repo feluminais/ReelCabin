@@ -465,6 +465,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         foreach (var page in _pages.Values)
         {
             if (page.RefreshesWhileHidden || ReferenceEquals(page, CurrentPage)) _ = page.RefreshAsync();
+            else _ = page.LoadAheadAsync();
         }
 
         if (CurrentPage is PageViewModel open && !_pages.Values.Contains(open)) _ = open.RefreshAsync(); // a list or title page

@@ -2,8 +2,8 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ReelCabin.Desktop.Controls;
 using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Views;
@@ -45,15 +45,17 @@ public partial class GuidePanel : UserControl
         ScrollSelectedTopicIntoView();
     }
 
+    // Before the next frame, or the list of topics is drawn at its top and then jumps to the selected one.
     private void ScrollSelectedTopicIntoView()
     {
-        Dispatcher.UIThread.Post(() =>
+        BeforeFrame.Post(() =>
         {
+            UpdateLayout();
             var selected = GuideContents.GetVisualDescendants()
                 .OfType<Button>()
                 .FirstOrDefault(b => b.Classes.Contains("selected"));
             selected?.BringIntoView();
-        }, DispatcherPriority.Loaded);
+        });
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

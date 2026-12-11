@@ -130,10 +130,12 @@ public partial class EpisodeGraphView : UserControl
         UpdatePlotWidths();
     }
 
-    private void Reveal(int season, int episode) => Dispatcher.UIThread.Post(() =>
+    // Before the next frame, or the graph is drawn at its start and then jumps to the episode.
+    private void Reveal(int season, int episode) => BeforeFrame.Post(() =>
     {
+        UpdateLayout();
         if (Graph.CellFor(season, episode) is { } cell) Graph.BringIntoView(cell);
-    }, DispatcherPriority.Loaded);
+    });
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {

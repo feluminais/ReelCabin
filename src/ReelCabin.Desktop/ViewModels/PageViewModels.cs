@@ -25,6 +25,13 @@ public abstract class PageViewModel(string title) : ObservableObject
     /// </summary>
     public virtual Task RefreshAsync() => Task.CompletedTask;
 
+    /// <summary>
+    /// Called whenever the library changed while the page is closed and <see cref="RefreshesWhileHidden"/> is false. A
+    /// page that is cheap to read does its first load here, so it has its data when it is first opened. One that
+    /// loads only in <see cref="Opened"/> is drawn empty first, and its data lands a moment later.
+    /// </summary>
+    public virtual Task LoadAheadAsync() => Task.CompletedTask;
+
     /// <summary>The sidebar just opened this page. Pages whose data can change without the library saying so (a drive plugged in, a player installed) reload here.</summary>
     public virtual void Opened()
     {
