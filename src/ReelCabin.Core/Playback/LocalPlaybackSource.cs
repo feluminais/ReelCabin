@@ -37,7 +37,7 @@ public sealed class LocalPlaybackSource(FileStore files, ProgressStore progress,
 
     private PlayTarget ToTarget(MediaFileRow file, string locator, bool missing) =>
         new(file.Id, locator, TitleOf(file), file.DurationS, progress.Get(OwnerId, file.Id), missing,
-            titleTracks?.GetForFile(file.Id));
+            titleTracks?.GetForFile(file.Id), NeedsReview: file.Status == "review");
 
     private static string TitleOf(MediaFileRow file) =>
         string.IsNullOrWhiteSpace(file.Parsed.Title) ? Path.GetFileNameWithoutExtension(file.RelPath) : file.Parsed.Title;

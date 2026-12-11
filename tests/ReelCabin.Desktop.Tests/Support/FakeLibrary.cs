@@ -12,7 +12,10 @@ internal sealed class FakeLibrary : IOwnerLibrary
 
     public int FilesBehindLinks() => LinkedFiles;
 
-    public IReadOnlyList<string> FilePaths(IReadOnlyCollection<int> fileIds) => [];
+    /// <summary>What <see cref="FilePaths"/> answers for any files.</summary>
+    public IReadOnlyList<string> Paths { get; set; } = [];
+
+    public IReadOnlyList<string> FilePaths(IReadOnlyCollection<int> fileIds) => Paths;
 
     public List<FolderRow> FolderRows { get; } = [];
 
@@ -366,6 +369,17 @@ internal sealed class FakeLibrary : IOwnerLibrary
     {
         lock (Edits) Edits.Add($"notmedia:{fileId}");
         lock (Review) Review.RemoveAll(r => r.FileId == fileId);
+    }
+
+    /// <summary>The files <see cref="LeaveUnmatched"/> takes along with the one asked for.</summary>
+    public int[] LeftAlong { get; set; } = [];
+
+    public IReadOnlyList<int> LeaveUnmatched(int fileId)
+    {
+        int[] left = [fileId, .. LeftAlong];
+        lock (Edits) Edits.Add($"unmatched:{fileId}");
+        lock (Review) Review.RemoveAll(r => left.Contains(r.FileId));
+        return left;
     }
 
     /// <summary>Files of a title that its page does not list: a second version of an episode, a missing duplicate.</summary>

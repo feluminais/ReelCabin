@@ -267,6 +267,13 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         RaiseChanged();
     }
 
+    public IReadOnlyList<int> LeaveUnmatched(int fileId)
+    {
+        var left = _matches.KeepPlaceholder(fileId, RuleOf(RequireFile(fileId)));
+        if (left.Count > 0) RaiseChanged();
+        return left;
+    }
+
     public void RestoreNotMedia(int fileId)
     {
         RequireFile(fileId);

@@ -38,22 +38,30 @@ public sealed class PlaybackLauncher
 
     public Task PlayWithTracksAsync(int fileId) => PlayAsync(fileId, playerId: null, prompt: true, fromStart: false);
 
-    private async Task PlayAsync(int fileId, string? playerId, bool prompt, bool fromStart)
+    /// <summary>Call on the UI thread. Opens the file to see what it is, keeping no progress (see <see cref="IPlaybackService.PreviewAsync"/>).</summary>
+    public Task PreviewAsync(int fileId) => StartAsync(() => Task.Run(() => _playback.PreviewAsync(fileId, CancellationToken.None)));
+
+    private Task PlayAsync(int fileId, string? playerId, bool prompt, bool fromStart) => StartAsync(async () =>
+    {
+        TrackStart? choice = null;
+        if (prompt)
+        {
+            if (_chooseTracks is null) return;
+            choice = await _chooseTracks();
+            if (choice is null) return;
+        }
+
+        await Task.Run(() => _playback.PlayAsync(fileId, fromStart, CancellationToken.None,
+            choice?.PlayerId ?? playerId, choice?.Tracks));
+    });
+
+    private async Task StartAsync(Func<Task> start)
     {
         if (Interlocked.CompareExchange(ref _starting, 1, 0) != 0) return;
 
         try
         {
-            TrackStart? choice = null;
-            if (prompt)
-            {
-                if (_chooseTracks is null) return;
-                choice = await _chooseTracks();
-                if (choice is null) return;
-            }
-
-            await Task.Run(() => _playback.PlayAsync(fileId, fromStart, CancellationToken.None,
-                choice?.PlayerId ?? playerId, choice?.Tracks));
+            await start();
         }
         catch (Exception e)
         {

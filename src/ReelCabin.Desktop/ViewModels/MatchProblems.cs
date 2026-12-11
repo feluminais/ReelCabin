@@ -14,7 +14,7 @@ internal static class MatchProblems
     public static string? Of(StatusSnapshot status) => status switch
     {
         { KeyState: KeyState.Missing } => NoKey,
-        { KeyState: KeyState.Rejected } => KeyRejected,
+        { KeyState: KeyState.Rejected } and not { HasOmdbKey: true, RatingsKeyState: KeyState.Ok } => KeyRejected,
         { Online: false } => Offline,
         _ => null,
     };
