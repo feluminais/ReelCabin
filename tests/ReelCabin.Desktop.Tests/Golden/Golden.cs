@@ -46,7 +46,7 @@ internal static class Golden
         // Fonts come from Windows and differ between Windows builds, so CI renders other pixels than this PC. Lift
         // this once CI has rendered the baselines unchanged for a week (see docs/development.md).
         Assert.SkipWhen(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true",
-            "Frame baselines run locally and in the merge gate, not on GitHub's runners yet.");
+            "Frame baselines run only locally, not on GitHub's runners yet.");
         return new Scene();
     }
 
@@ -92,15 +92,18 @@ internal static class Golden
         if (difference.Pixels == 0) return;
 
         var folder = Save(name, actual, baseline);
-        Assert.Fail($"Frame '{name}' differs from its baseline: {difference.Describe()}. Pictures in {folder}: " +
-                    $"{name}.actual.png, {name}.expected.png, {name}.diff.png (changed pixels in magenta). If the change " +
-                    $"is intended, set {RecordVariable}=1, run scripts/Test.ps1 -Suite desktop -Filter GoldenTests and " +
-                    "review the new PNG before committing it.");
+        // Save draws no diff for frames of different sizes, as their pixels don't line up.
+        var pictures = difference.SizeChange is null
+            ? $"{name}.actual.png, {name}.expected.png, {name}.diff.png (changed pixels in magenta)"
+            : $"{name}.actual.png, {name}.expected.png";
+        Assert.Fail($"Frame '{name}' differs from its baseline: {difference.Describe()}. Pictures in {folder}: {pictures}. " +
+                    $"If the change is intended, set {RecordVariable}=1, run scripts/Test.ps1 -Suite desktop -Filter " +
+                    "GoldenTests and review the new PNG before committing it.");
     }
 
     // Layout twice (a second pass can follow what the first one bound), then until every poster on screen has its
     // picture or has given up on one. A decode left running would land in some frames and not in others.
-    private static async Task Settle(TopLevel window)
+    internal static async Task Settle(TopLevel window)
     {
         Ui.Flush();
         window.UpdateLayout();

@@ -15,7 +15,7 @@
   On a pass the run folder is deleted. On a failure it is kept and printed: the screenshot, the app's output
   (output.log) and its data folder. Exit code 0 on a pass, 1 on a failure.
 
-  Not part of scripts/Test.ps1 or the merge gate: it publishes and starts a real process. Publish.ps1 runs it on
+  Not part of scripts/Test.ps1 or CI: it publishes and starts a real process. Publish.ps1 runs it on
   every folder it publishes, before the zip.
 .PARAMETER Exe
   The published folder to test, the one holding ReelCabin.Desktop.exe. Without it the script runs Publish.ps1 into a

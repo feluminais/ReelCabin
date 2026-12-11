@@ -112,7 +112,7 @@ class SearchScreenTest {
                 SearchScreen(
                     query = query,
                     results = results,
-                    images = noPosters(),
+                    images = previewImages(),
                     onQueryChange = search::onQueryChanged,
                     onOpen = { opened += it },
                     onBack = { backs++ },

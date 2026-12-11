@@ -2,9 +2,6 @@ package io.github.feluminais.reelcabin.ui
 
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,7 +13,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import coil3.ImageLoader
 import io.github.feluminais.reelcabin.net.fixture
 import org.robolectric.RuntimeEnvironment
 
@@ -33,13 +29,6 @@ internal fun text(@StringRes id: Int, vararg args: Any): String =
 
 internal fun plural(@PluralsRes id: Int, count: Int): String =
     RuntimeEnvironment.getApplication().resources.getQuantityString(id, count, count)
-
-/** A loader without the app's poster fetcher: every poster stays the plain tile, and nothing is read from disk. */
-@Composable
-internal fun noPosters(): ImageLoader {
-    val context = LocalContext.current
-    return remember(context) { ImageLoader(context) }
-}
 
 /** The spinner a page shows while it has nothing yet. */
 internal val spinner: SemanticsMatcher = hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)

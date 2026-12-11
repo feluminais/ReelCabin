@@ -154,7 +154,7 @@ class TitleScreenTest {
             ReelCabinTheme {
                 TitleScreen(
                     state = state,
-                    images = noPosters(),
+                    images = previewImages(),
                     snackbars = remember { SnackbarHostState() },
                     onSeasonPick = title::onSeasonPicked,
                     onWatchedChange = title::onWatchedChanged,

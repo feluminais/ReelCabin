@@ -45,7 +45,7 @@ public sealed class ClickHandlerTests
         return code[start..end];
     }
 
-    private static string RepoRoot()
+    internal static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(dir.FullName, "ReelCabin.sln"))) dir = dir.Parent ?? throw new DirectoryNotFoundException("ReelCabin.sln is above no test folder.");

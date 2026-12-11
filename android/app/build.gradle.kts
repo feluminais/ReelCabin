@@ -186,7 +186,7 @@ kover {
             excludes {
                 // Generated: Room's database and DAO, kotlinx.serialization's serializers, BuildConfig.
                 classes("*_Impl", "*_Impl$*", "*$\$serializer", "*.BuildConfig")
-                // Preview-only code: the screenshot tests run it, the app never does. The screens the previews draw
+                // Preview-only code: the tests run it, the app never does. The screens the previews draw
                 // still count.
                 annotatedBy("androidx.compose.ui.tooling.preview.Preview")
                 classes(
