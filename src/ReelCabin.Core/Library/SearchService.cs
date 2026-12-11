@@ -214,6 +214,20 @@ public sealed partial class SearchService(
         }
     }
 
+    public async Task<OnlineAnswer<PersonDetails>> GetPersonAsync(int personId, CancellationToken ct)
+    {
+        if (!connectivity.IsOnline) return new(null, Offline);
+
+        try
+        {
+            return new(await provider.GetPersonAsync(personId, ct).ConfigureAwait(false));
+        }
+        catch (MetadataUnavailableException e)
+        {
+            return new(null, Failure(e));
+        }
+    }
+
     public Task<OnlineAnswer<SeasonDetails>> GetOnlineSeasonAsync(int tmdbId, int season, CancellationToken ct) =>
         GetOnlineSeasonAsync(tmdbId, season, omdbScores: false, ct);
 

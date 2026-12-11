@@ -81,6 +81,7 @@ public enum class ApiErrorCode {
     PasswordTooEasy,
     DownloadsOff,
     NameTaken,
+    CollectionChanged,
     Unknown,
     ;
 
@@ -441,6 +442,35 @@ public data class TitleCard(
     public val imdbRating: Double? = null,
 )
 
+/** [saved] are its watchlist titles whose files aren't in the library. An edit names the [revision] it was made on. */
+@Serializable
+public data class CollectionView(
+    public val id: Int,
+    public val name: String,
+    public val titles: List<TitleCard>,
+    public val saved: List<SavedRef> = emptyList(),
+    public val posterPath: String? = null,
+    public val revision: Int = 1,
+    public val look: CollectionLook = CollectionLook(),
+)
+
+/** How the desktop app draws a collection's tile: [color] is "#RRGGBB" or "theme", [blur] 0 to 100. Null is the app's own. */
+@Serializable
+public data class CollectionLook(public val color: String? = null, public val blur: Int? = null)
+
+/** A watchlist title, by its TMDB id. */
+@Serializable
+public data class SavedRef(public val tmdbId: Int, public val kind: TitleKind)
+
+@Serializable
+public data class CreateCollectionRequest(public val name: String? = null, public val titleIds: List<Int>? = null)
+
+@Serializable
+public data class RenameCollectionRequest(public val name: String? = null, public val revision: Int? = null)
+
+@Serializable
+public data class CollectionTitlesRequest(public val titleIds: List<Int>? = null, public val revision: Int? = null)
+
 @Serializable
 public data class ContinueItem(
     public val titleId: Int,
@@ -559,7 +589,29 @@ public data class SearchCandidate(
 public data class OnlineResult(public val candidate: SearchCandidate, public val libraryTitleId: Int? = null)
 
 @Serializable
-public data class PersonCandidate(public val id: Int, public val name: String, public val department: String? = null)
+public data class PersonCandidate(
+    public val id: Int,
+    public val name: String,
+    public val department: String? = null,
+    public val profilePath: String? = null,
+)
+
+/** A person's movies and shows, most voted first. */
+@Serializable
+public data class PersonCredits(public val acting: List<SearchCandidate>, public val directing: List<SearchCandidate>)
+
+/** Who a person is. Null for whatever TMDB leaves empty. */
+@Serializable
+public data class PersonDetails(
+    public val id: Int,
+    public val name: String,
+    public val department: String? = null,
+    public val profilePath: String? = null,
+    public val birthday: String? = null,
+    public val deathday: String? = null,
+    public val birthplace: String? = null,
+    public val biography: String? = null,
+)
 
 @Serializable
 public data class SearchResults(
@@ -568,7 +620,7 @@ public data class SearchResults(
     public val state: OnlineState,
     public val people: List<PersonCandidate>? = null,
     public val problem: MetadataProblem? = null,
-    /** Genres whose names match the query, which the PC's search offers to browse. The phone doesn't yet. */
+    /** Every genre TMDB knows. The search offers those whose names match. */
     public val genres: List<String>? = null,
 )
 

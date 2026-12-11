@@ -76,7 +76,9 @@ or from a title inside it with **Choose poster from collection**, which keeps a 
 leaves.
 
 Collections live in ReelCabin's database, so no file is moved or renamed, and deleting a collection keeps its titles.
-People watching your shared library don't see collections.
+Each person watching your shared library has collections of their own, on their PCs and phones, and sees nobody else's.
+If a collection was renamed or deleted on another device first, a change to it isn't saved: the app says so and shows the
+collection as it is now.
 
 ## Ratings and fresh data
 

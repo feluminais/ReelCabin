@@ -114,11 +114,14 @@ public sealed partial class LocalLibrary
 
     public IReadOnlyList<CollectionView> Collections(bool includeHidden)
     {
-        // One small query first: a library without collections isn't read whole to say so.
-        if (!_viewer.SeesHidden || _collections.All().Count == 0) return [];
+        // A small query first: a library without collections isn't read whole to say so.
+        var rows = _collections.All();
+        if (rows.Count == 0) return [];
 
+        var members = _collections.Members().ToLookup(m => m.CollectionId);
+        var savedMembers = _collections.Saved().ToLookup(s => s.CollectionId);
         var snapshot = Snapshot();
-        var cards = Sorted(Cards(snapshot, includeHidden), TitleSort.DateAdded).ToList();
+        var cards = Sorted(Cards(snapshot, includeHidden && _viewer.SeesHidden), TitleSort.DateAdded).ToList();
 
         // A watchlist title whose files have arrived is a library title from then on, the way the watchlist marks it.
         var held = new Dictionary<(int, TitleKind), int>();
@@ -127,13 +130,13 @@ public sealed partial class LocalLibrary
             if (title.TmdbId is { } tmdbId && !snapshot.FilesByTitle[titleId].All(f => f.Missing)) held[(tmdbId, title.Kind)] = titleId;
         }
 
-        return snapshot.Library.Collections
+        return rows
             .OrderBy(c => c.Position).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal).ThenBy(c => c.Id)
             .Select(c =>
             {
-                var places = snapshot.Library.CollectionTitles[c.Id].ToDictionary(m => m.TitleId, m => m.Position);
+                var places = members[c.Id].ToDictionary(m => m.TitleId, m => m.Position);
                 var saved = new List<SavedRef>();
-                foreach (var member in snapshot.Library.CollectionSaved[c.Id].OrderBy(m => m.Position))
+                foreach (var member in savedMembers[c.Id].OrderBy(m => m.Position))
                 {
                     if (held.TryGetValue((member.TmdbId, member.Kind), out var titleId)) places.TryAdd(titleId, member.Position);
                     else saved.Add(new SavedRef(member.TmdbId, member.Kind));
@@ -141,7 +144,7 @@ public sealed partial class LocalLibrary
 
                 // The cards are newest first, and the sort keeps that order among equal places.
                 var titles = cards.Where(card => places.ContainsKey(card.TitleId)).OrderBy(card => places[card.TitleId]).ToList();
-                return new CollectionView(c.Id, c.Name, titles, saved) { PosterPath = c.PosterPath, Look = c.Look };
+                return new CollectionView(c.Id, c.Name, titles, saved) { PosterPath = c.PosterPath, Look = c.Look, Revision = c.Revision };
             })
             .ToList();
     }

@@ -2,12 +2,14 @@ package io.github.feluminais.reelcabin.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.feluminais.reelcabin.R
@@ -37,6 +39,7 @@ class SearchScreenTest {
     private val test = TestLibrary(TestScope(UnconfinedTestDispatcher()))
     private val store = ViewModelStore()
     private val opened = mutableListOf<Int>()
+    private val browsed = mutableListOf<String>()
     private var backs = 0
 
     @After
@@ -57,6 +60,22 @@ class SearchScreenTest {
         assertEquals("dune", test.routes.last(SEARCH).requestUrl?.queryParameter("q"))
         compose.onNodeWithText("Dune Part Two").performClick()
         assertEquals(listOf(42), opened)
+    }
+
+    @Test
+    fun PeopleAndGenres_OpenTheirPages() {
+        test.routes.on("titles") { json("[${cardJson(41, "Dune")}]") }.on("titles") { json("[]") }
+            .on(SEARCH) { json("[]") }
+        show()
+
+        compose.onNode(hasSetTextAction()).performTextInput("pacino")
+        compose.waitForText("Al Pacino")
+        compose.onNodeWithText("Al Pacino").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("crime")
+        compose.waitForText("Crime")
+        compose.onNodeWithText("Crime").performClick()
+
+        assertEquals(listOf("1158 Al Pacino", "Crime"), browsed)
     }
 
     @Test
@@ -89,7 +108,8 @@ class SearchScreenTest {
 
         compose.onNode(hasSetTextAction()).performTextClearance()
 
-        compose.onNodeWithText("Dune").assertDoesNotExist()
+        // The online titles are still on their way, so the screen can settle a moment later.
+        compose.waitFor { compose.onAllNodes(hasText("Dune")).fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText(text(R.string.library_no_matches)).assertDoesNotExist()
         compose.onNode(spinner).assertDoesNotExist()
     }
@@ -115,6 +135,8 @@ class SearchScreenTest {
                     onQueryChange = search::onQueryChanged,
                     onOpen = { opened += it },
                     onBack = { backs++ },
+                    onOpenPerson = { id, name -> browsed += "$id $name" },
+                    onOpenGenre = { browsed += it },
                 )
             }
         }

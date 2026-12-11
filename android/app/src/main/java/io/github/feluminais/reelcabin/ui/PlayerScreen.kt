@@ -39,11 +39,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.feluminais.reelcabin.library.Gestures
 import io.github.feluminais.reelcabin.player.PlaybackActions
 import io.github.feluminais.reelcabin.player.PlaybackTuningActions
 import io.github.feluminais.reelcabin.player.PlayerScreenState
 import io.github.feluminais.reelcabin.player.PlayerState
+import io.github.feluminais.reelcabin.player.PlayerViewModel
 import io.github.feluminais.reelcabin.player.VideoOutput
 import io.github.feluminais.reelcabin.ui.player.ChaptersSheet
 import io.github.feluminais.reelcabin.ui.player.ControlsCallbacks
@@ -104,6 +107,19 @@ public fun PlayerScreen(
         gestures = gestures,
         modifier = modifier,
     )
+}
+
+/**
+ * Locked, or another app in front: the film waits where it was. The small picture-in-picture window keeps the activity
+ * started, so the film plays on in it, and closing that window stops the activity like any other way out.
+ */
+@Composable
+internal fun PlayerInSight(player: PlayerViewModel) {
+    val activity = LocalActivity.current
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (activity?.isChangingConfigurations != true) player.onLeft()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { player.onShown() }
 }
 
 private class PlayerWiring(

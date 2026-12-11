@@ -21,6 +21,9 @@ public interface ICardPage
 /// <summary>A collection and what is in it, for "Add to collection".</summary>
 public sealed record CollectionName(int Id, string Name)
 {
+    /// <summary>The state this was read in, which an edit names so a change made elsewhere since is noticed.</summary>
+    public int Revision { get; init; }
+
     /// <summary>Its library titles, hidden ones too.</summary>
     public IReadOnlySet<int> TitleIds { get; init; } = new HashSet<int>();
 
@@ -34,13 +37,15 @@ public sealed record CollectionName(int Id, string Name)
 
 /// <summary>
 /// What the right-click menu of a card and the selection bar offer, and what each entry does. Only entries that apply
-/// are offered. A viewer of a shared library gets no entry that edits it. One serves every page of cards.
+/// are offered. A viewer of a shared library gets no entry that edits it, only their own progress and collections. One
+/// serves every page of cards.
 /// </summary>
 public sealed class CardMenu
 {
     public const string RemoveFromRecent = "Remove from Recently added";
 
     private const string NameUsed = "Name already used";
+    private const string CollectionGone = "The change was not saved because the collection was deleted elsewhere.";
     private const int MaxCollectionName = CollectionStore.MaxNameLength;
     private const int MaxMenuName = 48;
 
@@ -59,18 +64,21 @@ public sealed class CardMenu
 
     private bool CanEdit => _s.Owner is not null;
 
+    private bool CanCollect => _s.Collections is not null;
+
     private CardDialogs Dialogs => _s.Dialogs;
 
     /// <summary>Every collection, by name, for "Add to collection".</summary>
     public IReadOnlyList<CollectionName> Collections { get; private set; } = [];
 
     /// <summary>Reads the collections again. Call on the UI thread when the library changes.</summary>
-    public Task RefreshCollectionsAsync() => !CanEdit
+    public Task RefreshCollectionsAsync() => !CanCollect
         ? Task.CompletedTask
         : _query.RunAsync(
             () => _s.Library.Collections(includeHidden: true)
                 .Select(c => new CollectionName(c.Id, c.Name)
                 {
+                    Revision = c.Revision,
                     TitleIds = c.Titles.Select(t => t.TitleId).ToHashSet(),
                     Saved = c.Saved.ToHashSet(),
                 })
@@ -135,6 +143,11 @@ public sealed class CardMenu
             entries.AddRange(CollectionEntries(cards, page));
             entries.AddRange(HideEntries(cards, page));
         }
+        else if (CanCollect)
+        {
+            entries.Add(MenuEntry.Separator);
+            entries.AddRange(CollectionEntries(cards, page));
+        }
 
         var remove = new List<MenuEntry>();
         // A viewer may take a card off their own list too.
@@ -153,7 +166,8 @@ public sealed class CardMenu
     /// <summary>What can be done with several title cards at once: the selection bar, and the menu inside a selection.</summary>
     public IReadOnlyList<MenuEntry> ForSelection(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
     {
-        if (!CanEdit || cards.Count == 0) return [];
+        if (cards.Count == 0) return [];
+        if (!CanEdit) return [.. CollectionEntries(cards, page)];
 
         return
         [
@@ -169,7 +183,7 @@ public sealed class CardMenu
     /// <param name="titles">What the collection holds, whose posters can be its photo.</param>
     public IReadOnlyList<MenuEntry> ForCollection(CollectionTileViewModel tile, ICardPage page, IReadOnlyList<PosterCardViewModel>? titles = null)
     {
-        if (!CanEdit) return [];
+        if (!CanCollect) return [];
 
         var entries = new List<MenuEntry>
         {
@@ -180,17 +194,21 @@ public sealed class CardMenu
             }),
             MenuEntry.Separator,
             new("Rename", () => RenameCollectionAsync(tile.Id, tile.Name, [tile], page)),
-            new("Choose photo", () => ChooseCollectionPhotoAsync(tile.Id, [tile], page)),
         };
-        if (titles?.Any(t => t.PosterPath is not null) == true)
-            entries.Add(new("Choose poster from collection", () => ChooseCollectionPosterAsync(tile, titles, page)));
-        if (tile.HasPhoto)
+        if (CanEdit)
+        {
+            entries.Add(new("Choose photo", () => ChooseCollectionPhotoAsync(tile.Id, [tile], page)));
+            if (titles?.Any(t => t.PosterPath is not null) == true)
+                entries.Add(new("Choose poster from collection", () => ChooseCollectionPosterAsync(tile, titles, page)));
+        }
+
+        if (CanEdit && tile.HasPhoto)
         {
             entries.Add(new("Remove photo", () => EditAsync(
                 "remove the collection's photo", library => library.SetCollectionImage(tile.Id, null), [tile], page)));
         }
 
-        entries.Add(new("Folder look", () => EditCollectionLookAsync(tile, page)));
+        if (CanEdit) entries.Add(new("Folder look", () => EditCollectionLookAsync(tile, page)));
         entries.Add(new("Delete collection", () => DeleteCollectionAsync(tile.Id, tile.Name, [tile], page)) { IsDanger = true });
         return entries;
     }
@@ -233,6 +251,7 @@ public sealed class CardMenu
 
     public async Task RenameCollectionAsync(int id, string name, IReadOnlyList<PosterItemViewModel> items, ICardPage page)
     {
+        var revision = RevisionOf(id);
         var typed = await Dialogs.AskName(new NamePrompt("Rename collection", name, "Save")
         {
             MaxLength = MaxCollectionName,
@@ -240,15 +259,16 @@ public sealed class CardMenu
         });
         if (string.IsNullOrWhiteSpace(typed) || typed == name) return;
 
-        await EditAsync("rename the collection", library => library.RenameCollection(id, typed), items, page);
+        await EditCollectionAsync("rename the collection", library => library.RenameCollection(id, typed, revision), items, page);
     }
 
     public async Task DeleteCollectionAsync(int id, string name, IReadOnlyList<PosterItemViewModel> items, ICardPage page)
     {
+        var revision = RevisionOf(id);
         var question = $"Delete collection \"{name}\"? Titles stay in the library.";
         if (!await Dialogs.Confirm(question, "Delete")) return;
 
-        await EditAsync("delete the collection", library => library.DeleteCollection(id), items, page);
+        await EditCollectionAsync("delete the collection", library => library.DeleteCollection(id, revision), items, page);
     }
 
     private IEnumerable<MenuEntry> WatchedEntries(IReadOnlyList<PosterCardViewModel> cards, ICardPage page, bool one)
@@ -275,7 +295,7 @@ public sealed class CardMenu
     {
         var titles = cards.Where(c => c.FileId is null).Select(c => c.TitleId).Distinct().ToList();
         var files = cards.Where(c => c.FileId is not null).Select(c => c.FileId!.Value).Distinct().ToList();
-        return EditAsync("change the watched state", library => library.MarkWatched(titles, files, watched), cards, page);
+        return EditProgressAsync("change the watched state", library => library.MarkWatched(titles, files, watched), cards, page);
     }
 
     private IEnumerable<MenuEntry> ResetEntries(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
@@ -286,7 +306,7 @@ public sealed class CardMenu
         {
             var label = cards.Count == 1 && started[0].Kind == TitleKind.Show ? ProgressReset.ResetEpisode : ProgressReset.Reset;
             var files = started.Select(c => c.FileId!.Value).Distinct().ToList();
-            yield return new MenuEntry(label, () => EditAsync("reset the progress", library =>
+            yield return new MenuEntry(label, () => EditProgressAsync("reset the progress", library =>
             {
                 foreach (var file in files) library.ResetProgress(file);
             }, cards, page));
@@ -313,13 +333,13 @@ public sealed class CardMenu
         if (prompt is not null && !await _s.Confirm(prompt)) return;
 
         var ids = IdsOf(titles);
-        await EditAsync("reset the progress", library => library.ResetTitles(ids), cards, page);
+        await EditProgressAsync("reset the progress", library => library.ResetTitles(ids), cards, page);
     }
 
-    /// <summary>"Add to collection" for library titles and watchlist titles. Nothing for a viewer.</summary>
+    /// <summary>"Add to collection" for library titles and watchlist titles.</summary>
     public IEnumerable<MenuEntry> CollectionEntries(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
     {
-        if (CanEdit && cards.Count > 0) yield return new MenuEntry("Add to collection") { Submenu = () => AddEntries(cards, page) };
+        if (CanCollect && cards.Count > 0) yield return new MenuEntry("Add to collection") { Submenu = () => AddEntries(cards, page) };
     }
 
     // Every collection, then a new one. A collection that holds all the cards is ticked, and choosing it takes them out.
@@ -351,27 +371,34 @@ public sealed class CardMenu
         Notice.Show($"{Named(moved)} {change} {Shorten(collection.Name)}", () => ChangeMembershipAsync(collectionId, moved, !member, page));
     }
 
-    private Task<bool> ChangeMembershipAsync(int collectionId, IReadOnlyList<PosterCardViewModel> cards, bool member, ICardPage page) => EditAsync(
-        member ? "add to the collection" : "remove from the collection",
-        library => SetMembership(library, collectionId, cards, member), cards, page);
+    private Task<bool> ChangeMembershipAsync(int collectionId, IReadOnlyList<PosterCardViewModel> cards, bool member, ICardPage page)
+    {
+        var revision = RevisionOf(collectionId);
+        return EditCollectionAsync(
+            member ? "add to the collection" : "remove from the collection",
+            library => SetMembership(library, collectionId, cards, member, revision), cards, page);
+    }
 
     /// <summary>The message after a title is put into a collection or taken out.</summary>
     public UndoNoticeViewModel Notice { get; } = new();
 
-    /// <summary>The edit itself: library titles by their id, watchlist titles by their TMDB id.</summary>
-    public static void SetMembership(IOwnerLibrary library, int collectionId, IReadOnlyList<PosterCardViewModel> cards, bool member)
+    /// <summary>The edit itself: library titles by their id, watchlist titles, which only the owner has, by their TMDB id.</summary>
+    private static void SetMembership(
+        ICollectionLibrary library, int collectionId, IReadOnlyList<PosterCardViewModel> cards, bool member, int? revision)
     {
         var titles = cards.Where(c => SavedOf(c) is null).Select(c => c.TitleId).Distinct().ToList();
         if (titles.Count > 0)
         {
-            if (member) library.AddToCollection(collectionId, titles);
-            else library.RemoveFromCollection(collectionId, titles);
+            if (member) library.AddToCollection(collectionId, titles, revision);
+            else library.RemoveFromCollection(collectionId, titles, revision);
         }
+
+        if (library is not IOwnerLibrary owner) return;
 
         foreach (var saved in cards.Select(SavedOf).OfType<SavedRef>().Distinct())
         {
-            if (member) library.AddSavedToCollection(collectionId, saved.TmdbId, saved.Kind);
-            else library.RemoveSavedFromCollection(collectionId, saved.TmdbId, saved.Kind);
+            if (member) owner.AddSavedToCollection(collectionId, saved.TmdbId, saved.Kind);
+            else owner.RemoveSavedFromCollection(collectionId, saved.TmdbId, saved.Kind);
         }
     }
 
@@ -390,15 +417,18 @@ public sealed class CardMenu
         if (string.IsNullOrWhiteSpace(name)) return;
 
         var created = 0;
-        var made = await EditAsync("create the collection", library =>
+        var made = await EditCollectionAsync("create the collection", library =>
         {
             created = library.CreateCollection(name, []);
-            SetMembership(library, created, cards, member: true);
+            SetMembership(library, created, cards, member: true, revision: 1);
         }, cards, page);
         if (!made || cards.Count == 0) return;
 
-        Notice.Show($"{Named(cards)} added to {Shorten(name)}", () => EditAsync(
-            "delete the collection", library => library.DeleteCollection(created), cards, page));
+        Notice.Show($"{Named(cards)} added to {Shorten(name)}", () =>
+        {
+            var revision = RevisionOf(created);
+            return EditCollectionAsync("delete the collection", library => library.DeleteCollection(created, revision), cards, page);
+        });
     }
 
     private bool IsNameUsed(string name, int? except) =>
@@ -595,9 +625,78 @@ public sealed class CardMenu
     {
         if (!await BackgroundWrite.RunAsync(_s.Hub, what, () => edit(_s.Edits))) return false;
 
+        await CatchUpAsync(items, page);
+        return true;
+    }
+
+    // Through the library the page reads: a viewer's progress is their own, on the server.
+    private async Task<bool> EditProgressAsync(string what, Action<ILibrary> edit, IReadOnlyList<PosterItemViewModel> items, ICardPage page)
+    {
+        if (!await BackgroundWrite.RunAsync(_s.Hub, what, () => edit(_s.Library))) return false;
+
+        await CatchUpAsync(items, page);
+        return true;
+    }
+
+    private async Task<bool> EditCollectionAsync(
+        string what, Action<ICollectionLibrary> edit, IReadOnlyList<PosterItemViewModel> items, ICardPage page)
+    {
+        if (!await TryEditCollectionAsync(what, edit, () => page.AfterEditAsync(items))) return false;
+
+        await CatchUpAsync(items, page);
+        return true;
+    }
+
+    /// <summary>
+    /// Runs an edit of a collection on the thread pool. When another device of this account changed or deleted the
+    /// collection meanwhile, nothing is saved: the page loads what is there now, through <paramref name="reload"/>, and
+    /// a message says so. The answer is then false, as after any other failure, which is logged.
+    /// </summary>
+    private async Task<bool> TryEditCollectionAsync(string what, Action<ICollectionLibrary> edit, Func<Task> reload)
+    {
+        if (_s.Collections is not { } library) return false;
+
+        string? conflict = null;
+        var ran = await BackgroundWrite.RunAsync(_s.Hub, what, () =>
+        {
+            try
+            {
+                edit(library);
+            }
+            catch (CollectionChangedException e)
+            {
+                conflict = e.Message;
+            }
+            catch (ArgumentException)
+            {
+                conflict = CollectionGone;
+            }
+        });
+        if (conflict is null) return ran;
+
+        await RefreshCollectionsAsync();
+        await reload();
+        await Dialogs.Message(conflict);
+        return false;
+    }
+
+    /// <summary>
+    /// Puts one title into a collection or takes it out while its page adds titles: the page has ticked the card already
+    /// and reloads only when that turns out wrong.
+    /// </summary>
+    public Task ToggleMembershipAsync(int collectionId, PosterCardViewModel card, bool member, Func<Task> reload)
+    {
+        var revision = RevisionOf(collectionId);
+        return TryEditCollectionAsync(
+            "change the collection", library => SetMembership(library, collectionId, [card], member, revision), reload);
+    }
+
+    private int? RevisionOf(int collectionId) => Collections.FirstOrDefault(c => c.Id == collectionId)?.Revision;
+
+    private async Task CatchUpAsync(IReadOnlyList<PosterItemViewModel> items, ICardPage page)
+    {
         await RefreshCollectionsAsync();
         await page.AfterEditAsync(items);
-        return true;
     }
 
     private static List<int> IdsOf(IReadOnlyList<PosterCardViewModel> cards) => cards.Select(c => c.TitleId).Distinct().ToList();

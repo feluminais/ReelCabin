@@ -43,8 +43,8 @@ public interface ILibrary
 
     /// <summary>
     /// Every collection, each with its titles, in their custom order: what was never reordered goes newest first, and
-    /// what is added goes last. An empty collection is listed too. Collections belong to this PC's owner: a viewer
-    /// gets none.
+    /// what is added goes last. An empty collection is listed too. Each account has its own and sees
+    /// no other's.
     /// </summary>
     IReadOnlyList<CollectionView> Collections(bool includeHidden);
 

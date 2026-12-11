@@ -293,6 +293,7 @@ public static class GuideTopics
                     "A title you add goes to the end of the collection.",
                     "Titles on your watchlist can be added too. A collection lists them under On the watchlist until their files are in your library.",
                     "Deleting a collection keeps its titles.",
+                    "Each person watching a shared library has their own collections, the same on all their devices.",
                 ]),
             ],
             new("Open Collections", MainWindowViewModel.CollectionsPage)),
@@ -573,6 +574,12 @@ public static class GuideTopics
                         new("Another player", ["The app asks whether you finished."]),
                     ],
                     [16, 14])),
+                new("Collections and progress",
+                [
+                    "Press and hold a poster: Add to collection, Reset progress (once the title is watched or started), Remove from Recently added (on Home's Recently added row) or Remove from collection (in a collection).",
+                    "Collections (bottom of Home): press and hold a collection for Rename collection and Delete collection. Tap the Collections heading for New collection.",
+                    "Without a connection, collections open as they were last loaded and can't be changed.",
+                ]),
                 new("Notes",
                 [
                     "Away from your network, send an invite instead. The phone takes it under Paste the invite.",

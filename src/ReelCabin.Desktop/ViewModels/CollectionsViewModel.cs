@@ -34,7 +34,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         new CollectionSortOption(CollectionSort.Name, "Name"),
     ];
 
-    private readonly IOwnerLibrary _library;
+    private readonly ICollectionLibrary _library;
     private readonly IWatchlist? _watchlist;
     private readonly ActivityHub _hub;
     private readonly PosterLoader _posters;
@@ -53,8 +53,9 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
     private double _scrollOutside; // where the tiles were when a collection was opened, put back on leaving it
 
     public CollectionsViewModel(
-        IOwnerLibrary library, IWatchlist? watchlist, ActivityHub hub, PosterLoader posters, Action<int> openTitle,
-        Action<int, TitleKind> openOnline, CardMenu menu, RatingSwitches? ratings = null, CollectionLooks? looks = null)
+        ICollectionLibrary library, IWatchlist? watchlist, ActivityHub hub, PosterLoader posters, Action<int> openTitle,
+        Action<int, TitleKind> openOnline, CardMenu menu, RatingSwitches? ratings = null,
+        CollectionLooks? looks = null, AppCapabilities? capabilities = null)
         : base("Collections")
     {
         _library = library;
@@ -70,7 +71,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         {
             foreach (var collection in _collections) collection.Tile.Wear(collection.Tile.Look, _looks.App);
         });
-        _query = new BackgroundQuery(hub, "the collections", NoteLoadFailed);
+        _query = new BackgroundQuery(hub, "the collections", NoteLoadFailed, capabilities);
         Selection = new CardSelection(
             () => Items.Concat(Saved).OfType<PosterCardViewModel>(), enabled: true, SelectionEntries);
         Selection.PropertyChanged += (_, e) =>
@@ -289,7 +290,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         order.InsertRange(group.Take(Math.Clamp(index, 0, group.Count)).Count(i => !moving.Contains(i)), group.Where(moving.Contains));
         if (order.SequenceEqual(group)) return;
 
-        Action<IOwnerLibrary> store;
+        Action<ICollectionLibrary> store;
         if (_openId is not { } id)
         {
             var byTile = _collections.ToDictionary(c => (PosterItemViewModel)c.Tile);
@@ -304,10 +305,10 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
             _collections = _collections
                 .Select(c => c.Tile.Id != id ? c : saved ? c with { Saved = cards } : c with { Titles = cards })
                 .ToList();
-            if (saved)
+            if (saved && _library is IOwnerLibrary owner) // only the owner has a watchlist
             {
                 var refs = cards.Select(CardMenu.SavedOf).OfType<SavedRef>().ToList();
-                store = library => library.ReorderSavedInCollection(id, refs);
+                store = _ => owner.ReorderSavedInCollection(id, refs);
             }
             else
             {
@@ -434,7 +435,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
 
         var member = !card.IsSelected;
         card.IsSelected = member;
-        _ = BackgroundWrite.RunAsync(_hub, "change the collection", () => CardMenu.SetMembership(_library, id, [card], member));
+        _ = _menu.ToggleMembershipAsync(id, card, member, RefreshAsync);
     }
 
     private IReadOnlyList<MenuEntry> MenuOf(PosterCardViewModel card)

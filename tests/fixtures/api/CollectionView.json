@@ -1,0 +1,67 @@
+{
+  "id": 3,
+  "name": "Heists",
+  "titles": [
+    {
+      "titleId": 7,
+      "kind": 0,
+      "name": "Heat",
+      "year": 1995,
+      "endYear": null,
+      "posterPath": "/heat.jpg",
+      "rating": 8.3,
+      "offline": false,
+      "hidden": false,
+      "missing": false,
+      "dateAdded": "2026-12-02T18:30:00Z",
+      "facts": {
+        "genres": [
+          "Crime",
+          "Drama"
+        ],
+        "cast": [
+          {
+            "id": 1158,
+            "name": "Al Pacino"
+          }
+        ],
+        "directors": [
+          {
+            "id": 10,
+            "name": "Michael Mann"
+          }
+        ],
+        "language": "en",
+        "runtimeMin": 170
+      },
+      "watched": true,
+      "tmdbId": 949,
+      "state": {
+        "canPlay": true,
+        "resumes": true,
+        "anyWatched": true,
+        "allWatched": false,
+        "onDisk": true,
+        "hiddenByEdit": false,
+        "showMarkedWatched": true,
+        "hiddenFiles": true,
+        "canRemoveMissing": true
+      },
+      "ratingFrom": "Imdb",
+      "tmdbRating": 7.9,
+      "imdbRating": 8.3
+    }
+  ],
+  "saved": [
+    {
+      "tmdbId": 949,
+      "kind": 0
+    }
+  ],
+  "posterPath": "/customposter0.png",
+  "look": {
+    "color": "#1E8C8C",
+    "blur": 30
+  },
+  "revision": 4
+}

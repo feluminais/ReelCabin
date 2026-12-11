@@ -91,6 +91,10 @@ public interface ISearchService
     Task<OnlineAnswer<PersonCredits>> GetPersonCreditsAsync(int personId, CancellationToken ct) =>
         Task.FromResult(new OnlineAnswer<PersonCredits>(null));
 
+    /// <summary>Who a person is, or why TMDB cannot say. Nothing at all for a person only OMDb named.</summary>
+    Task<OnlineAnswer<PersonDetails>> GetPersonAsync(int personId, CancellationToken ct) =>
+        Task.FromResult(new OnlineAnswer<PersonDetails>(null));
+
     /// <summary>The person may refresh titles here. False for a viewer, whose refreshes would use the owner's request limits.</summary>
     bool CanRefresh { get; }
 

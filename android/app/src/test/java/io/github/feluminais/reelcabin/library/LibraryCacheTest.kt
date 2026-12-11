@@ -40,6 +40,7 @@ class LibraryCacheTest {
             .on("recent") { ok(fixtureList("TitleCard")) }
             .on("titles") { ok(fixtureList("TitleCard")) }
             .on("titles/7") { ok(fixture("TitleDetailsView")) }
+            .on("collections") { ok(fixtureList("CollectionView")) }
         val server = server(routes)
         val cacheDir = folder.newFolder("cache")
 
@@ -49,6 +50,7 @@ class LibraryCacheTest {
         val expectedMovies = (online.titles(MediaKind.Movie) as Outcome.Ok).value
         val expectedShows = (online.titles(MediaKind.Show) as Outcome.Ok).value
         val expectedTitle = (online.title(7) as Outcome.Ok).value
+        val expectedCollections = (online.collections() as Outcome.Ok).value
 
         // Simulate process restart while the server is unreachable.
         server.shutdown()
@@ -59,6 +61,7 @@ class LibraryCacheTest {
         assertEquals(Outcome.Ok(expectedMovies), offline.titles(MediaKind.Movie))
         assertEquals(Outcome.Ok(expectedShows), offline.titles(MediaKind.Show))
         assertEquals(Outcome.Ok(expectedTitle), offline.title(7))
+        assertEquals(Outcome.Ok(expectedCollections), offline.collections())
     }
 
     @Test
