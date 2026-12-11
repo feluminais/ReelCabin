@@ -580,11 +580,6 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         if (!d.Offline) LoadCast(d.TmdbId, d.Kind);
         ShowPoster(d.PosterPath);
         ShowFreshness(d.Offline ? null : d.TmdbId, d.Kind, d.UpdatedAt);
-        if (!_checkedOnOpen && _refreshTmdbId is { } checkId && _s.Search.CanRefresh)
-        {
-            _checkedOnOpen = true;
-            _ = CheckOnOpenAsync(checkId, d.Kind);
-        }
 
         // Items the page already has are updated in place: the list keeps their elements, so a name being typed or
         // the button the viewer has focused is still there after the refresh.
@@ -636,6 +631,13 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         Select(seasons, data.NextFileId);
         UpdateGraph(d);
         SyncRows(files);
+
+        // Last, because a reload it starts can finish at once, and what is shown after that would be the older data.
+        if (!_checkedOnOpen && _refreshTmdbId is { } checkId && _s.Search.CanRefresh)
+        {
+            _checkedOnOpen = true;
+            _ = CheckOnOpenAsync(checkId, d.Kind);
+        }
     }
 
     private void RaiseWatchedChanged()
