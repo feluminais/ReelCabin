@@ -3,6 +3,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using ReelCabin.Core.Library;
+using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Settings;
 using ReelCabin.Desktop.Tests.Support;
 using ReelCabin.Desktop.ViewModels;
@@ -35,6 +37,60 @@ public partial class MainWindowViewModelTests
         Assert.True(vm.Forward());
         Assert.IsType<SettingsViewModel>(vm.CurrentPage);
         Assert.False(vm.Forward());
+    }
+
+    private static BrowseTarget Genre(string name) => BrowseTarget.Of(new Facet(FacetKind.Genre, name, 1));
+
+    [AvaloniaFact]
+    public async Task ResultsPage_OpensWithTheFiltersOfTheLastOne_ForHalfAnHour()
+    {
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Heat") with { Rating = 8.5, Facts = new TitleFacts(["Crime", "Drama"], [], [], "en", null) });
+        _library.TitleCards.Add(FakeLibrary.Card(2, "Low") with { Rating = 4, Facts = new TitleFacts(["Drama"], [], [], "en", null) });
+        var clock = new ManualClock();
+        var vm = Create(clock: clock);
+        var window = new MainWindow { DataContext = vm, Width = 1200, Height = 800 };
+        window.Show();
+
+        async Task<BrowseViewModel> Open(string genre)
+        {
+            vm.OpenBrowse(Genre(genre));
+            var page = (BrowseViewModel)vm.CurrentPage;
+            await Ui.WaitUntil(() => page is { IsLoaded: true, DiscoveryTask.IsCompleted: true }, Within);
+            return page;
+        }
+
+        var first = await Open("Drama");
+        Assert.Equal(2, first.Items.Count);
+        first.Filter.SelectedRating = first.Filter.Ratings.Single(r => r.Value is 8.0);
+        first.Filter.SelectedGenre = first.Filter.Genres.Single(g => g.Value is "Crime");
+        first.Filter.Text = "hea";
+        first.VoteThresholdIndex = 4;
+        first.VoiceOnly = true;
+
+        // Straight from one results page to the next, then with another page in between.
+        var second = await Open("Drama");
+        Assert.Equal("Filters (2)", second.Filter.ButtonText);
+        Assert.Equal("", second.Filter.Text);
+        Assert.Equal(["Heat"], second.Items.Select(c => c.Name));
+        Assert.Equal(4, second.VoteThresholdIndex);
+        Assert.True(second.VoiceOnly);
+
+        vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
+        clock.Advance(MainWindowViewModel.KeepFiltersFor - TimeSpan.FromSeconds(1));
+        var third = await Open("Comedy"); // no title here has the genre picked
+        Assert.Equal("Crime", third.Filter.SelectedGenre?.Value);
+        Assert.Equal(8.0, third.Filter.SelectedRating?.Value);
+
+        third.Filter.ClearCommand.Execute(null);
+        Assert.Equal("Filters", (await Open("Drama")).Filter.ButtonText);
+
+        ((BrowseViewModel)vm.CurrentPage).Filter.DownloadedOnly = true;
+        vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
+        clock.Advance(MainWindowViewModel.KeepFiltersFor);
+        var late = await Open("Drama");
+        Assert.Equal("Filters", late.Filter.ButtonText);
+        Assert.Equal("20", late.MinimumVotesText);
+        window.Close();
     }
 
     [AvaloniaFact]

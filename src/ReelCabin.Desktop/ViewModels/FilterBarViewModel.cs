@@ -20,6 +20,22 @@ public sealed partial class SeenOption(string label, WatchState? value) : Observ
     public partial bool IsSelected { get; set; }
 }
 
+/// <summary>What is picked in the Filters panel, to put on another page. The text stays with the page it was typed on.</summary>
+public sealed record FilterPicks(
+    FilterChoice? Type,
+    FilterChoice? Genre,
+    string? Actor,
+    string? Director,
+    FilterChoice? Decade,
+    FilterChoice? Rating,
+    FilterChoice? Runtime,
+    FilterChoice? Language,
+    bool DownloadedOnly,
+    WatchState? Seen)
+{
+    public static FilterPicks None { get; } = new(null, null, "", "", null, null, null, null, false, null);
+}
+
 /// <summary>What the filter lists offer for a set of titles: only values that some title has.</summary>
 public sealed record FilterOptions(
     IReadOnlyList<FilterChoice> Genres,
@@ -226,6 +242,34 @@ public sealed partial class FilterBarViewModel : ObservableObject
         ? string.Create(CultureInfo.InvariantCulture, $"Filters ({count})")
         : "Filters";
 
+    /// <summary>The picks of the panel. Setting them adds a pick this page's titles don't have to its list.</summary>
+    public FilterPicks Picks
+    {
+        get => new(SelectedType, SelectedGenre, Actor, Director, SelectedDecade, SelectedRating, SelectedRuntime, SelectedLanguage,
+            DownloadedOnly, Seen);
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+
+            _quiet = true;
+            Genres = Keeping(Genres, value.Genre);
+            Decades = Keeping(Decades, value.Decade);
+            Languages = Keeping(Languages, value.Language);
+            SelectedType = value.Type ?? Types[0];
+            SelectedGenre = value.Genre ?? Genres[0];
+            Actor = value.Actor;
+            Director = value.Director;
+            SelectedDecade = value.Decade ?? Decades[0];
+            SelectedRating = value.Rating ?? Ratings[0];
+            SelectedRuntime = value.Runtime ?? Runtimes[0];
+            SelectedLanguage = value.Language ?? Languages[0];
+            DownloadedOnly = value.DownloadedOnly;
+            Seen = value.Seen;
+            _quiet = false;
+            Raise();
+        }
+    }
+
     /// <summary>Takes the options of the titles now listed, keeping what is picked even if no title has it any more.</summary>
     public void Offer(FilterOptions options)
     {
@@ -268,19 +312,8 @@ public sealed partial class FilterBarViewModel : ObservableObject
     private void Clear()
     {
         _quiet = true;
-        SelectedType = Types[0];
-        SelectedGenre = Genres[0];
-        Actor = "";
-        Director = "";
-        SelectedDecade = Decades[0];
-        SelectedRating = Ratings[0];
-        SelectedRuntime = Runtimes[0];
-        SelectedLanguage = Languages[0];
-        DownloadedOnly = false;
-        Seen = null;
         ShowHidden = false;
-        _quiet = false;
-        Raise();
+        Picks = FilterPicks.None;
     }
 
     partial void OnTextChanged(string? value) => Raise();

@@ -28,6 +28,10 @@ public sealed record BrowseTarget(string Name, IReadOnlyList<TitleFilter> Filter
         new(name, [filter], personId ?? 0, acting, directing);
 }
 
+/// <summary>The filters of a results page, for the next one to start with.</summary>
+/// <param name="VoteSource">The source picked for the votes, as an index of the page's list. Null when none was picked.</param>
+public sealed record BrowseFilters(FilterPicks Panel, double VoteThresholdIndex, int? VoteSource, bool VoiceOnly, bool OnScreenOnly);
+
 /// <summary>
 /// The page behind a genre, person or decade picked in the search: library titles first, then the watchlist, then, for a
 /// person, what TMDB lists that is in neither.
@@ -63,7 +67,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     private Cards _cards = new([], [], null, FilterOptions.None);
     private int _sortIndex;
     private int _voteSourceIndex = 1;
-    private bool _voteSourceChosen;
+    private int? _pickedVoteSource;
 
     [ObservableProperty]
     public partial bool ShowRoleFilters { get; private set; }
@@ -85,7 +89,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
             if (value is < 0 or > 1 || value == _voteSourceIndex) return;
 
             _voteSourceIndex = value;
-            _voteSourceChosen = true;
+            _pickedVoteSource = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(VoteFilterLabel));
             ApplyControls();
@@ -150,6 +154,23 @@ public sealed partial class BrowseViewModel : CardPageViewModel
 
     public override FilterBarViewModel Filter => _filter;
 
+    /// <summary>Every filter of the page, those it doesn't show included, so they reach a later page that does.</summary>
+    public BrowseFilters Filters
+    {
+        get => new(_filter.Picks, VoteThresholdIndex, _pickedVoteSource, VoiceOnly, OnScreenOnly);
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+
+            _filter.Picks = value.Panel;
+            VoteThresholdIndex = value.VoteThresholdIndex;
+            VoteSourceIndex = value.VoteSource ?? _voteSourceIndex;
+            _pickedVoteSource = value.VoteSource;
+            VoiceOnly = value.VoiceOnly;
+            OnScreenOnly = value.OnScreenOnly;
+        }
+    }
+
     public override IReadOnlyList<string> SortLabels => _target.Acting || _target.Directing ? Sorts : [];
 
     public override int SortIndex
@@ -202,7 +223,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
             {
                 (true, false) => 0,
                 (false, true) => 1,
-                (true, true) when !_voteSourceChosen => _s.LeadRating() == RatingSource.Imdb ? 0 : 1,
+                (true, true) => _pickedVoteSource ?? (_s.LeadRating() == RatingSource.Imdb ? 0 : 1),
                 _ => _voteSourceIndex,
             };
             if (preferred != _voteSourceIndex)
@@ -342,7 +363,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         IReadOnlyList<PosterCardViewModel> Display(List<PosterCardViewModel> cards)
         {
             var matches = cards.Where(card => card.Subject is { } s && filter.Matches(s));
-            if (VoiceOnly || OnScreenOnly) matches = matches.Where(MatchesRole);
+            if (ShowRoleFilters && (VoiceOnly || OnScreenOnly)) matches = matches.Where(MatchesRole);
             if (ShowVoteFilter && MinimumVotes > 0) matches = matches.Where(c => Rating(c) is > 0 && KnownVotes(c, ActiveVoteSource) >= MinimumVotes);
             return SortIndex switch
             {
