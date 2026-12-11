@@ -87,7 +87,7 @@ class ConnectViewModelTest {
         assertEquals(listOf<ConnectEvent>(ConnectEvent.AskLocalNetwork), events)
         assertEquals(Nearby.Refused, vm.nearby.value)
         assertEquals(0, finder.searches)
-        assertEquals(invite(listOf("media.example.net:47880")), vm.form.value.invite)
+        assertEquals(invite(listOf("media.example.net:47880")), vm.form.invite)
 
         vm.onContinue()
 
@@ -105,7 +105,7 @@ class ConnectViewModelTest {
 
         vm.onInviteScanned(invite(listOf("media.example.net:47880")))
 
-        assertEquals(invite(listOf("media.example.net:47880")), vm.form.value.invite)
+        assertEquals(invite(listOf("media.example.net:47880")), vm.form.invite)
         assertEquals(ConnectStep.NewPassword, vm.step.value)
         assertEquals("Library", vm.serverName.value)
     }
@@ -314,7 +314,7 @@ class ConnectViewModelTest {
         vm.onContinue()
 
         assertEquals(Notice(ConnectMessage.WrongCode), vm.notice.value)
-        assertEquals("", vm.form.value.code)
+        assertEquals("", vm.form.code)
         assertEquals(ConnectStep.Code, vm.step.value)
     }
 
@@ -339,7 +339,7 @@ class ConnectViewModelTest {
         assertEquals("token-1", tokens.read())
         assertFalse("token-1" in folder.root.resolve("connection.json").readText())
         assertEquals(Connected("Library", "Anna"), vm.connected.value)
-        assertEquals("", vm.form.value.password)
+        assertEquals("", vm.form.password)
 
         val ask = server.takeRequest()
         assertEquals("/api/v1/invites/redeem", ask.path)
@@ -374,7 +374,7 @@ class ConnectViewModelTest {
         vm.onRepeatChanged("1234567891")
         vm.onContinue()
         assertEquals(Notice(ConnectMessage.PasswordsDiffer), vm.notice.value)
-        assertEquals("", vm.form.value.repeat)
+        assertEquals("", vm.form.repeat)
 
         assertEquals(listOf<String?>(null), joiner.passwords)
     }

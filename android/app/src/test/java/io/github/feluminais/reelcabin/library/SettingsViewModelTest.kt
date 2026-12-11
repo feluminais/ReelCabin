@@ -240,7 +240,7 @@ class SettingsViewModelTest {
         }
         vm.onRenameStart()
         assertTrue(vm.state.value.renaming)
-        assertEquals("OwnerRenamed", vm.state.value.renameInput)
+        assertEquals("OwnerRenamed", vm.renameInput)
         vm.onRenameChange("TakenName")
         vm.onRenameSave()
         eventually { !vm.state.value.savingName }
