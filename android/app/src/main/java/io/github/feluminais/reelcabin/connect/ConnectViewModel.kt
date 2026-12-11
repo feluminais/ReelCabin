@@ -1,10 +1,13 @@
 package io.github.feluminais.reelcabin.connect
 
+import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -114,6 +117,8 @@ public sealed interface ConnectEvent {
  * on the same server gets back the ones the server's sign-out locked.
  *
  * @param deviceName what the server's owner sees this phone called.
+ * @param savedState keeps the typed text and the step when Android ends the process in the background, which the
+ *   normal way to connect invites: the invite or the code is looked up in another app. The factory always gives one.
  */
 public class ConnectViewModel(
     private val account: Account,
@@ -123,6 +128,7 @@ public class ConnectViewModel(
     private val downloads: StoredDownloads,
     private val deviceName: String,
     private val handoffDelayMs: Long = 0L,
+    private val savedState: SavedStateHandle? = null,
 ) : ViewModel() {
     private val _step = MutableStateFlow(ConnectStep.Loading)
     public val step: StateFlow<ConnectStep> = _step.asStateFlow()
@@ -175,15 +181,23 @@ public class ConnectViewModel(
     // The invite waits for that answer.
     private var waitingForAnswer = false
 
+    // The step a restored draft goes back to once no saved connection turns up.
+    private var resumeAt = ConnectStep.Start
+
+    // Restored into a later step, nothing has searched the nearby list in this process yet.
+    private var searchOnStart = false
+
     init {
+        restoreDraft()
+        savedState?.setSavedStateProvider(DRAFT) { draft() }
         viewModelScope.launch {
             val saved = (account.saved() as? Outcome.Ok)?.value
             if (saved != null) {
                 _connected.value = Connected(saved.endpoint.serverName, saved.accountName)
                 _step.value = ConnectStep.Connected
             } else {
-                _step.value = ConnectStep.Start
-                if (opened) beginNearby()
+                _step.value = resumeAt
+                if (opened && resumeAt == ConnectStep.Start) beginNearby()
             }
         }
     }
@@ -489,10 +503,63 @@ public class ConnectViewModel(
     private fun moveTo(step: ConnectStep) {
         clearPasswords()
         _step.value = step
-        if (step == ConnectStep.Start) _serverName.value = null
+        if (step == ConnectStep.Start) {
+            _serverName.value = null
+            if (searchOnStart && opened) beginNearby()
+        }
+    }
+
+    /**
+     * What is kept for a process Android ends in the background. The system writes it to disk, so passwords, the invite
+     * a code got and a redeemed token stay out, and a step that rests on one of them is kept as the step before it.
+     */
+    private fun draft(): Bundle {
+        val now = if (_step.value == ConnectStep.Loading) resumeAt else _step.value
+        val step = when {
+            // The invite or code is spent and the token is gone.
+            joined != null -> ConnectStep.Start
+            // After a code, the password step rests on the invite the code got.
+            picked != null && (now == ConnectStep.NewPassword || now == ConnectStep.KnownPassword) -> ConnectStep.Code
+            else -> now
+        }
+        return Bundle().apply {
+            putString(STEP, step.name)
+            // The field takes any paste, and an oversized one would fail the whole save.
+            putString(INVITE, form.invite.takeIf { it.length <= MAX_DRAFT_LENGTH })
+            // A code the server took is spent.
+            putString(CODE, form.code.takeIf { paired == null && it.length <= MAX_DRAFT_LENGTH })
+            picked?.takeIf { step == ConnectStep.Code }?.let { server ->
+                putString(ADDRESS, server.address)
+                putString(FINGERPRINT, server.fingerprint)
+                putString(NAME, server.name)
+                putInt(API, server.api)
+            }
+        }
+    }
+
+    // No network call: Continue sends what was typed, as before the process ended.
+    private fun restoreDraft() {
+        val draft = savedState?.get<Bundle>(DRAFT) ?: return
+        form = Form(invite = draft.getString(INVITE).orEmpty(), code = draft.getString(CODE).orEmpty())
+        val address = draft.getString(ADDRESS)
+        val fingerprint = draft.getString(FINGERPRINT)
+        if (address != null && fingerprint != null) {
+            picked = FoundServer(address, fingerprint, draft.getString(NAME), draft.getInt(API))
+        }
+        val step = ConnectStep.entries.firstOrNull { it.name == draft.getString(STEP) }
+        // Which password form to show was the server's answer to this invite.
+        if (step == ConnectStep.NewPassword || step == ConnectStep.KnownPassword) invite = Invite.decode(form.invite)
+        resumeAt = when {
+            step == ConnectStep.Code && picked != null -> step
+            invite != null && step != null -> step
+            else -> ConnectStep.Start
+        }
+        _serverName.value = if (resumeAt == ConnectStep.Code) picked?.name else invite?.serverName
+        searchOnStart = resumeAt != ConnectStep.Start
     }
 
     private fun beginNearby() {
+        searchOnStart = false
         if (localNetwork.needsAsking()) _events.tryEmit(ConnectEvent.AskLocalNetwork) else onSearch()
     }
 
@@ -526,6 +593,18 @@ public class ConnectViewModel(
     public companion object {
         private const val CODE_DIGITS = 6
 
+        private const val DRAFT = "connect"
+        private const val STEP = "step"
+        private const val INVITE = "invite"
+        private const val CODE = "code"
+        private const val ADDRESS = "address"
+        private const val FINGERPRINT = "fingerprint"
+        private const val NAME = "name"
+        private const val API = "api"
+
+        // Far above a real invite, which is a few hundred characters, and far below the limit of saved state.
+        private const val MAX_DRAFT_LENGTH = 4096
+
         // Keep in step with Passwords.MinLength in Passwords.cs: the server refuses anything shorter.
         public const val MIN_PASSWORD_LENGTH: Int = 10
 
@@ -541,7 +620,10 @@ public class ConnectViewModel(
             deviceName: String,
             handoffDelayMs: Long = DEFAULT_HANDOFF_DELAY_MS,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { ConnectViewModel(account, joiner, finder, localNetwork, downloads, deviceName, handoffDelayMs) }
+            initializer {
+                val saved = createSavedStateHandle()
+                ConnectViewModel(account, joiner, finder, localNetwork, downloads, deviceName, handoffDelayMs, saved)
+            }
         }
     }
 }
