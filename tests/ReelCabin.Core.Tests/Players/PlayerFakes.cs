@@ -76,16 +76,89 @@ internal static class Waiting
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 }
 
-/// <summary>A clock that moves only when a test moves it.</summary>
+/// <summary>
+/// A clock that moves only when a test moves it. Its timers fire on the thread that calls <see cref="Advance"/> once
+/// the clock reaches their due time, so a bound measured on it never runs out because the machine is slow.
+/// </summary>
 internal sealed class ManualClock : TimeProvider
 {
+    private readonly List<ManualTimer> _timers = [];
     private long _ticks;
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
     public override long GetTimestamp() => Interlocked.Read(ref _ticks);
 
-    public void Advance(TimeSpan by) => Interlocked.Add(ref _ticks, by.Ticks);
+    /// <summary>Timers that are armed and not yet due.</summary>
+    public int PendingTimers
+    {
+        get
+        {
+            lock (_timers) return _timers.Count(t => t.Due is not null);
+        }
+    }
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        RejectPeriod(period);
+        var timer = new ManualTimer(this, callback, state);
+        lock (_timers)
+        {
+            timer.Change(dueTime, period);
+            _timers.Add(timer);
+        }
+
+        return timer;
+    }
+
+    public void Advance(TimeSpan by)
+    {
+        List<ManualTimer> due;
+        lock (_timers)
+        {
+            var now = Interlocked.Add(ref _ticks, by.Ticks);
+            due = _timers.Where(t => t.Due <= now).ToList();
+            foreach (var timer in due) timer.Due = null;
+        }
+
+        foreach (var timer in due) timer.Fire();
+    }
+
+    // Timers here fire once. A periodic one would go quiet after its first tick with nothing to say why.
+    private static void RejectPeriod(TimeSpan period)
+    {
+        if (period != Timeout.InfiniteTimeSpan) throw new NotSupportedException("ManualClock has no periodic timers.");
+    }
+
+    private sealed class ManualTimer(ManualClock clock, TimerCallback callback, object? state) : ITimer
+    {
+        public long? Due { get; set; }
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            RejectPeriod(period);
+            lock (clock._timers) Due = dueTime == Timeout.InfiniteTimeSpan ? null : clock.GetTimestamp() + dueTime.Ticks;
+            return true;
+        }
+
+        public void Fire() => callback(state);
+
+        // A disposed system timer is let go, and so is what its callback holds.
+        public void Dispose()
+        {
+            lock (clock._timers)
+            {
+                Due = null;
+                clock._timers.Remove(this);
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
 }
 
 /// <summary>An <see cref="IMpcTransport"/> that records what is sent. A test plays MPC-HC by calling <see cref="Receive"/> or setting <see cref="Reply"/>.</summary>
