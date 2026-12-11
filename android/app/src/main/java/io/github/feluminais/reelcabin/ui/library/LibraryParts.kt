@@ -9,9 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
@@ -131,4 +136,25 @@ internal fun RatingsRow(imdb: Double?, tmdb: Double?, modifier: Modifier = Modif
     }
 }
 
-private const val POSTER_RATIO = 2f / 3f
+/** The grid every page of cards has. */
+@Composable
+internal fun CardGrid(padding: PaddingValues, modifier: Modifier = Modifier, content: LazyGridScope.() -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(MIN_CARD_WIDTH),
+        modifier = modifier
+            .fillMaxSize()
+            .consumeWindowInsets(padding),
+        contentPadding = padding.plusSpace(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content,
+    )
+}
+
+/** An item as wide as the grid. */
+internal fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) {
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = key) { content() }
+}
+
+internal const val POSTER_RATIO = 2f / 3f
+private val MIN_CARD_WIDTH = 108.dp

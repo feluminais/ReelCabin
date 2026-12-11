@@ -5,14 +5,18 @@ import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.downloads.KeptPlaces
 import io.github.feluminais.reelcabin.net.Api
 import io.github.feluminais.reelcabin.net.ApiErrorCode
+import io.github.feluminais.reelcabin.net.CollectionTitlesRequest
+import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.net.ConnectionMonitor
 import io.github.feluminais.reelcabin.net.ConnectionState
 import io.github.feluminais.reelcabin.net.ContinueItem
+import io.github.feluminais.reelcabin.net.CreateCollectionRequest
 import io.github.feluminais.reelcabin.net.ExtraReply
 import io.github.feluminais.reelcabin.net.FileReply
 import io.github.feluminais.reelcabin.net.NextReply
 import io.github.feluminais.reelcabin.net.PersonCredits
 import io.github.feluminais.reelcabin.net.PersonDetails
+import io.github.feluminais.reelcabin.net.RenameCollectionRequest
 import io.github.feluminais.reelcabin.net.SearchCandidate
 import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetails
@@ -53,8 +57,8 @@ public data class SearchHit(
  * as an [Outcome.Err] and is told to the [monitor], which shows the states that hold.
  *
  * A read that finds the server out of reach gives the last answer kept in [cache] (persisted on disk across restarts)
- * or [savedTitle] (kept beside downloaded files), so Home, Movies, Shows, Search and title pages stay usable while
- * offline. Each place the server gives or takes is told to [places], so a downloaded file starts there offline too.
+ * or [savedTitle] (kept beside downloaded files), so Home, Movies, Shows, Search, collections and title pages
+ * stay usable while offline. Each place the server gives or takes is told to [places], so a downloaded file starts there offline too.
  *
  * Keep in step with RemoteLibrary.cs: the routes and what a missing title reads as.
  *
@@ -124,6 +128,8 @@ public class LibraryRepository(
     public suspend fun cachedRecent(): List<TitleCard>? = cache.recent()
 
     public suspend fun cachedTitles(kind: MediaKind): List<TitleCard>? = cache.titles(kind)
+
+    public suspend fun cachedCollections(): List<CollectionView>? = cache.collections()
 
     public suspend fun cachedTitle(id: Int): TitleDetailsView? =
         cache.title(id) ?: withContext(io) { savedTitle(id) }
@@ -224,6 +230,34 @@ public class LibraryRepository(
         if (outcome is Outcome.Ok) notifyChanged()
         return outcome
     }
+
+    /** The account's collections with their titles, in their order. Null when the server is too old to give them. */
+    public suspend fun collections(): Outcome<List<CollectionView>?> {
+        val outcome = kept(read = { cache.collections() }, write = { cache.saveCollections(it) }) {
+            api.get<List<CollectionView>>("collections")
+        }
+        return if (outcome.isNotFound()) Outcome.Ok(null) else outcome
+    }
+
+    public suspend fun createCollection(name: String, titleIds: List<Int>): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("POST", "collections", CreateCollectionRequest(name, titleIds)) })
+
+    // Each of the edits below names the revision of the collection the viewer saw, and is refused with CollectionChanged
+    // when another device changed the collection since in a way the edit can't be joined with (CollectionStore.cs).
+
+    public suspend fun renameCollection(collection: CollectionView, name: String): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("PUT", "collections/${collection.id}", RenameCollectionRequest(name, collection.revision)) })
+
+    public suspend fun deleteCollection(collection: CollectionView): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("DELETE", "collections/${collection.id}?revision=${collection.revision}") })
+
+    public suspend fun addToCollection(collection: CollectionView, titleId: Int): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("POST", "collections/${collection.id}/titles", titleOf(collection, titleId)) })
+
+    public suspend fun removeFromCollection(collection: CollectionView, titleId: Int): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("POST", "collections/${collection.id}/titles/remove", titleOf(collection, titleId)) })
+
+    private fun titleOf(collection: CollectionView, titleId: Int) = CollectionTitlesRequest(listOf(titleId), collection.revision)
 
     // A question only the server can answer. Out of reach, it isn't asked: the page has shown what the phone keeps.
     private suspend fun <T> online(route: String, call: suspend (String) -> T): Outcome<T> {

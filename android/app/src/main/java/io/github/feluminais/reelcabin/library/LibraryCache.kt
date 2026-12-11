@@ -3,6 +3,7 @@ package io.github.feluminais.reelcabin.library
 import io.github.feluminais.reelcabin.connect.writeAtomically
 import io.github.feluminais.reelcabin.core.Log
 import io.github.feluminais.reelcabin.net.ApiJson
+import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.net.ContinueItem
 import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetailsView
@@ -20,7 +21,7 @@ import java.util.Locale
 
 /**
  * Keeps the last library lists and title details on disk, one folder per account and server, so Home, Movies, Shows,
- * Search and opened title pages keep working when the server is out of reach or after the app restarts offline.
+ * Search, collections and opened title pages keep working when the server is out of reach or after the app restarts offline.
  *
  * When [dir] is null, answers live only in memory (used in tests that don't need disk storage).
  */
@@ -33,6 +34,8 @@ public class LibraryCache(
     private var continueCache: List<ContinueItem>? = null
     private var recentLoaded = false
     private var recentCache: List<TitleCard>? = null
+    private var collectionsLoaded = false
+    private var collectionsCache: List<CollectionView>? = null
     private val titlesLoaded = mutableSetOf<MediaKind>()
     private val titlesCache = mutableMapOf<MediaKind, List<TitleCard>>()
     private val titleDetails = mutableMapOf<Int, TitleDetailsView?>()
@@ -78,6 +81,26 @@ public class LibraryCache(
                 recentCache = cards
                 recentLoaded = true
                 writeFile(recentFile()) { ApiJson.encodeToString(cards) }
+            }
+        }
+    }
+
+    public suspend fun collections(): List<CollectionView>? = withContext(io) {
+        synchronized(gate) {
+            if (!collectionsLoaded) {
+                collectionsCache = readFile(collectionsFile()) { ApiJson.decodeFromString<List<CollectionView>>(it) }
+                collectionsLoaded = true
+            }
+            collectionsCache
+        }
+    }
+
+    public suspend fun saveCollections(collections: List<CollectionView>) {
+        withContext(io) {
+            synchronized(gate) {
+                collectionsCache = collections
+                collectionsLoaded = true
+                writeFile(collectionsFile()) { ApiJson.encodeToString(collections) }
             }
         }
     }
@@ -161,6 +184,8 @@ public class LibraryCache(
                 continueCache = null
                 recentLoaded = true
                 recentCache = null
+                collectionsLoaded = true
+                collectionsCache = null
                 titlesLoaded.clear()
                 titlesCache.clear()
                 titleDetails.clear()
@@ -173,6 +198,8 @@ public class LibraryCache(
     private fun continueFile(): File? = dir?.let { File(it, "continue.json") }
 
     private fun recentFile(): File? = dir?.let { File(it, "recent.json") }
+
+    private fun collectionsFile(): File? = dir?.let { File(it, "collections.json") }
 
     private fun titlesFile(kind: MediaKind): File? = dir?.let { File(it, "titles-${kind.name.lowercase(Locale.ROOT)}.json") }
 

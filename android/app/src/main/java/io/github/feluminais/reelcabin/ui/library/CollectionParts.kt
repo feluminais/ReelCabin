@@ -1,0 +1,229 @@
+package io.github.feluminais.reelcabin.ui.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.ImageLoader
+import io.github.feluminais.reelcabin.R
+import io.github.feluminais.reelcabin.net.CollectionView
+import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
+import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
+import io.github.feluminais.reelcabin.ui.theme.reelCabinFieldColors
+
+/** A collection as a tile the size of a poster card: its photo, else up to four of its titles' posters. */
+@Composable
+internal fun CollectionTile(
+    collection: CollectionView,
+    images: ImageLoader,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    actions: List<CardAction> = emptyList(),
+) {
+    val count = collection.titles.size + collection.saved.size
+    PictureCard(
+        name = collection.name,
+        detail = pluralStringResource(R.plurals.collection_titles, count, count),
+        onClick = onClick,
+        modifier = modifier,
+        actions = actions,
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(POSTER_RATIO)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(horizontal = TILE_GAP, vertical = TILE_GAP * 1.5f),
+        ) {
+            if (collection.posterPath != null) {
+                PosterImage(collection.posterPath, images, Modifier.fillMaxWidth())
+            } else {
+                Posters(collection.titles.take(POSTERS).map { it.posterPath }, images)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Posters(paths: List<String?>, images: ImageLoader) {
+    Column(verticalArrangement = Arrangement.spacedBy(TILE_GAP * 1.5f)) {
+        paths.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+                repeat(2) { at ->
+                    Box(Modifier.weight(1f)) {
+                        if (at < pair.size) PosterImage(pair[at], images, Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Asks for a collection's name: [name] to start with, and [confirm] on the button that takes it. A name in [taken] isn't. */
+@Composable
+internal fun CollectionNameDialog(
+    title: String,
+    name: String,
+    confirm: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    taken: List<String> = emptyList(),
+) {
+    var text by rememberSaveable { mutableStateOf(name) }
+    val focus = remember { FocusRequester() }
+    val used = taken.any { it.equals(text.trim(), ignoreCase = true) }
+    val good = text.isNotBlank() && !used
+    val take = { if (good) onConfirm(text.trim()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        text = {
+            // In here, where the field is: the dialog's window is drawn after what is around it.
+            LaunchedEffect(focus) { focus.requestFocus() }
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.take(MAX_NAME_LENGTH) },
+                label = { Text(stringResource(R.string.settings_rename_label)) },
+                singleLine = true,
+                isError = used,
+                supportingText = if (used) ({ Text(stringResource(R.string.collection_name_used)) }) else null,
+                keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { take() }),
+                colors = reelCabinFieldColors(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus),
+            )
+        },
+        confirmButton = {
+            ReelCabinTextLink(onClick = take, enabled = good) { Text(confirm) }
+        },
+        dismissButton = { ReelCabinTextLink(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+}
+
+/**
+ * The collections, with a check on each that holds the title [titleId]. One without it takes the title and one with it
+ * lets it go. Without a connection the list is there to read, and says why it can't change.
+ */
+@Composable
+internal fun AddToCollectionDialog(
+    titleId: Int,
+    collections: List<CollectionView>,
+    connected: Boolean,
+    onToggle: (collection: CollectionView, holds: Boolean) -> Unit,
+    onNew: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.collection_add), style = MaterialTheme.typography.titleMedium)
+                if (!connected) {
+                    Text(
+                        stringResource(R.string.card_not_connected),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        text = {
+            LazyColumn(Modifier.alpha(if (connected) 1f else OFF_ALPHA)) {
+                item(key = NEW) {
+                    PickRow(stringResource(R.string.collection_new), connected, onNew) { Icon(Icons.Filled.Add, contentDescription = null) }
+                }
+                items(collections, key = { it.id }) { collection ->
+                    val holds = collection.titles.any { it.titleId == titleId }
+                    ReelCabinRule()
+                    PickRow(collection.name, connected, { onToggle(collection, holds) }, Modifier.semantics { selected = holds }) {
+                        if (holds) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        },
+        confirmButton = { ReelCabinTextLink(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+}
+
+@Composable
+private fun PickRow(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    mark: @Composable () -> Unit,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { mark() }
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+// Keep in step with MaxNameLength in CollectionStore.cs.
+private const val MAX_NAME_LENGTH = 100
+private const val POSTERS = 4
+
+// Across. Down it is half as much again, the way a poster is, so the four fill the tile.
+private val TILE_GAP = 6.dp
+private const val OFF_ALPHA = 0.5f
+private const val NEW = "new"

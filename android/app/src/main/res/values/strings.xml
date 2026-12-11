@@ -141,6 +141,34 @@
     <string name="card_undo">Undo</string>
     <string name="card_not_connected">Not connected</string>
 
+    <!-- Library: collections -->
+    <string name="collections">Collections</string>
+    <string name="collection_new">New collection</string>
+    <string name="collection_create">Create</string>
+    <string name="collection_name_used">Name already used</string>
+    <string name="collection_add">Add to collection</string>
+    <string name="collection_remove">Remove from collection</string>
+    <string name="collection_rename">Rename collection</string>
+    <string name="collection_delete">Delete collection</string>
+    <string name="collection_delete_question">Delete collection \"%1$s\"?</string>
+    <string name="collection_delete_detail">Titles stay in the library.</string>
+    <string name="collection_delete_confirm">Delete</string>
+    <string name="collection_none">No collections yet</string>
+    <string name="collection_empty">No titles yet. Press and hold a poster to add it to a collection.</string>
+    <string name="collection_gone">This collection was deleted</string>
+    <string name="collection_added">Added to %1$s</string>
+    <string name="collection_removed">Removed from %1$s</string>
+    <string name="collection_changed_elsewhere">The change was not saved because the collection was changed elsewhere. Try again.</string>
+    <string name="collection_deleted_elsewhere">The change was not saved because the collection was deleted elsewhere.</string>
+    <plurals name="collection_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <plurals name="collection_saved">
+        <item quantity="one">%1$d more on the watchlist</item>
+        <item quantity="other">%1$d more on the watchlist</item>
+    </plurals>
+
     <!-- Library: a title -->
     <string name="title_gone">This title isn\'t in the library anymore.</string>
     <string name="title_years">%1$d–%2$d</string>
