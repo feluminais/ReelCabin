@@ -36,6 +36,8 @@ public sealed record UiSizes(
     private const double TextPerStep = 0.12;
     private const double PosterPerStep = 0.15;
 
+    private const double PageTitleSize = 22;
+
     // Two ratings side by side, with their icons, at 100%.
     private const double RatingPairWidth = 158;
     private const double RatingPairWithVotesWidth = 240;
@@ -51,8 +53,10 @@ public sealed record UiSizes(
         ("RowTitleFontSize", 17),
         ("DialogTitleFontSize", 18),
         ("EmptyTitleFontSize", 20),
-        ("PageTitleFontSize", 22),
+        ("PageTitleFontSize", PageTitleSize),
     ];
+
+    public double PageTitleFontSize => FontSize(PageTitleSize);
 
     public double PosterHeight => PosterWidth * 1.5;
 
@@ -102,14 +106,12 @@ public sealed record UiSizes(
     {
         if (LightPosters) renderScaling = 1;
 
-        foreach (var (key, size) in Fonts) resources[key] = Math.Round(size * TextScale * 2) / 2;
+        foreach (var (key, size) in Fonts) resources[key] = FontSize(size);
 
         resources["PosterWidth"] = PosterWidth;
         resources["PosterHeight"] = PosterHeight;
         resources["PosterDecodeWidth"] = DecodeWidth(PosterWidth, renderScaling);
         resources["PosterGap"] = PosterGap;
-        resources["PosterCardMargin"] = new Thickness(0, 0, PosterGap, 12);
-        resources["PosterCellWidth"] = PosterWidth + PosterGap;
         resources["PosterCellHeight"] = PosterCellHeight;
         resources["ScrollLongText"] = ScrollText;
         resources["SmoothScrolling"] = SmoothScrolling;
@@ -136,6 +138,8 @@ public sealed record UiSizes(
 
     /// <summary>How far a ring drawn around a control may reach past its edge and still show.</summary>
     public const double RingRoom = 6;
+
+    private double FontSize(double size) => Math.Round(size * TextScale * 2) / 2;
 
     private static double Even(double value) => Math.Round(value / 2) * 2;
 

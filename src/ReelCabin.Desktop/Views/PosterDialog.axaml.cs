@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Avalonia.Threading;
 using ReelCabin.Desktop.Controls;
 using ReelCabin.Desktop.ViewModels;
@@ -27,11 +26,7 @@ public partial class PosterDialog : Window
         : this()
     {
         DataContext = picker;
-        if (Posters.Layout is UniformGridLayout layout)
-        {
-            layout.Bind(UniformGridLayout.MinItemWidthProperty, this.GetResourceObservable("PosterCellWidth"));
-            layout.Bind(UniformGridLayout.MinItemHeightProperty, this.GetResourceObservable("PosterCellHeight"));
-        }
+        PosterRepeater.FollowPosterSize(Posters, this);
 
         // As on the grid: a poster scrolled out of the repeater stops loading.
         Posters.ElementClearing += (_, e) => (e.Element as PosterHost)?.Park();

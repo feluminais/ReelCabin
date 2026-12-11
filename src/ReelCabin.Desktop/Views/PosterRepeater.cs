@@ -21,12 +21,7 @@ internal sealed class PosterRepeater
         _tiles = tiles;
         _scroller = scroller;
 
-        // The cells follow the poster size, which changes with the Display settings and the window's width.
-        if (tiles.Layout is UniformGridLayout layout)
-        {
-            layout.Bind(UniformGridLayout.MinItemWidthProperty, view.GetResourceObservable("PosterCellWidth"));
-            layout.Bind(UniformGridLayout.MinItemHeightProperty, view.GetResourceObservable("PosterCellHeight"));
-        }
+        FollowPosterSize(tiles, view);
 
         // The repeater keeps the cards it scrolled past in a pool, still in the tree, and may keep an early view
         // realized: they are told.
@@ -34,6 +29,19 @@ internal sealed class PosterRepeater
         tiles.ElementPrepared += (_, e) => (e.Element as PosterHost)?.Unpark();
         view.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => SyncViewport());
         tiles.LayoutUpdated += (_, _) => SyncViewport();
+    }
+
+    /// <summary>
+    /// Binds the cells to the poster size, which changes with the Display settings and the window's width. The gap is the
+    /// layout's, so it comes between tiles only and a row holds as many as one on Home.
+    /// </summary>
+    public static void FollowPosterSize(ItemsRepeater tiles, Control view)
+    {
+        if (tiles.Layout is not UniformGridLayout layout) return;
+
+        layout.Bind(UniformGridLayout.MinItemWidthProperty, view.GetResourceObservable("PosterWidth"));
+        layout.Bind(UniformGridLayout.MinColumnSpacingProperty, view.GetResourceObservable("PosterGap"));
+        layout.Bind(UniformGridLayout.MinItemHeightProperty, view.GetResourceObservable("PosterCellHeight"));
     }
 
     private void SyncViewport()
