@@ -346,7 +346,7 @@ public static class GuideTopics
                 new("Notes",
                 [
                     "With no TMDB or OMDb key, files wait until one is added.",
-                    "With both keys, OMDb finds titles while TMDB's request limit is used up.",
+                    "With both keys, OMDb finds titles while TMDB's request limit is reached or its key is rejected.",
                     "Tags also work as tmdb-123 or imdbid=tt0123456, in (), [] or {}.",
                 ]),
             ]),
