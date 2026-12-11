@@ -46,7 +46,7 @@ internal static class Golden
         // Fonts come from Windows and differ between Windows builds, so CI renders other pixels than this PC. Lift
         // this once CI has rendered the baselines unchanged for a week (see docs/development.md).
         Assert.SkipWhen(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true",
-            "Frame baselines run locally and in the merge gate, not on GitHub's runners yet.");
+            "Frame baselines run only locally, not on GitHub's runners yet.");
         return new Scene();
     }
 
