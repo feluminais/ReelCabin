@@ -84,18 +84,21 @@ public sealed partial class SharingViewModel : PageViewModel
     private const string Checking = "Checking…";
 
     private static readonly TimeSpan WatchingRefresh = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan LogRefresh = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan PageReload = TimeSpan.FromSeconds(5);
 
     private readonly SharingServices _s;
     private readonly SharingDialogs _dialogs;
     private readonly BackgroundQuery _query;
     private readonly UiThrottle _watching;
+    private readonly UiThrottle _logged;
     private readonly SemaphoreSlim _turn = new(1, 1);
     private SharingSettings _saved = new();
     private IReadOnlyList<string> _local = [];
     private IReadOnlyList<FolderRow> _folders = [];
     private ITimer? _reloadTimer;
     private volatile bool _open;
+    private Task? _ahead;
     private int _statusQueued;
     private int _accessWrites;
     private int _closeWrites;
@@ -111,8 +114,10 @@ public sealed partial class SharingViewModel : PageViewModel
         _dialogs = dialogs;
         _query = new BackgroundQuery(services.Hub, "the sharing page", () => LoadProblem = IsLoaded ? null : "Couldn't load this page. See the status panel.");
         _watching = new UiThrottle(services.Time, WatchingRefresh, RefreshWatching);
+        _logged = new UiThrottle(services.Time, LogRefresh, () => _ = RefreshAsync());
         services.Controller.Changed += OnControllerChanged;
         services.Streams.Changed += OnStreamsChanged;
+        services.Log.Changed += OnLogChanged;
         ApplyStatus();
     }
 
@@ -385,8 +390,23 @@ public sealed partial class SharingViewModel : PageViewModel
 
     public bool HasFailedSignIns => FailedSignInsText is not null;
 
-    // The page reloads as it opens, so a library change only concerns it while it's open.
+    // The page reloads as it opens, so once it has loaded a library change only concerns it while it's open.
     public override bool RefreshesWhileHidden => false;
+
+    // The reload in Opened lands after the page's first frame, so what that frame shows is what was loaded before.
+    // One load at a time: a scan reports many library changes before the first load is in.
+    public override Task LoadAheadAsync()
+    {
+        if (IsLoaded) return Task.CompletedTask;
+
+        return _ahead is { IsCompleted: false } ? _ahead : _ahead = Task.WhenAll(RefreshAsync(), RefreshFirewallAsync());
+    }
+
+    // Any thread. Followed while the page is closed too, so it opens with the log as it is and no line lands after it.
+    private void OnLogChanged()
+    {
+        if (IsLoaded) _logged.Request();
+    }
 
     public override void Opened()
     {

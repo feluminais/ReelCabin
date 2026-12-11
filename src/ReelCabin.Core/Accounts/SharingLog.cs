@@ -25,6 +25,9 @@ public sealed class SharingLog(LibraryDatabase db, TimeProvider? time = null)
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private int _inserts;
 
+    /// <summary>Raised after an entry is added, on the thread that added it.</summary>
+    public event Action? Changed;
+
     /// <param name="userId">An account that has gone by now is stored as no user, so a removal racing a sign-in can't fail it.</param>
     public void Add(SharingEvent kind, int? userId, string detail)
     {
@@ -33,9 +36,13 @@ public sealed class SharingLog(LibraryDatabase db, TimeProvider? time = null)
             "INSERT INTO sharing_log(at, user_id, kind, detail) VALUES (@at, (SELECT id FROM users WHERE id = @userId), @kind, @detail)",
             new { at = FileStore.FormatTime(_time.GetUtcNow()), userId, kind = kind.ToString(), detail });
 
-        if (Interlocked.Increment(ref _inserts) % TrimEvery != 1) return;
-        connection.Execute(
-            "DELETE FROM sharing_log WHERE id NOT IN (SELECT id FROM sharing_log ORDER BY id DESC LIMIT @Cap)", new { Cap });
+        if (Interlocked.Increment(ref _inserts) % TrimEvery == 1)
+        {
+            connection.Execute(
+                "DELETE FROM sharing_log WHERE id NOT IN (SELECT id FROM sharing_log ORDER BY id DESC LIMIT @Cap)", new { Cap });
+        }
+
+        Changed?.Invoke();
     }
 
     /// <summary>
