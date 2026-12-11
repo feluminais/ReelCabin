@@ -27,7 +27,7 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
-        <Style Selector="Button.fact.link">
+        <Style Selector="Button.fact.opens">
             <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style Selector="Button.fact.genre TextBlock">
@@ -210,18 +210,26 @@
          in view and the scroll bar does not move as it scrolls. -->
     <Panel>
     <!-- Back and the name once the header has scrolled out, so a page left at its ratings still says whose they are. It starts
-         at the window's edge, above the page's margin, and puts Back where the page has it. -->
+         at the window's edge, above the page's margin, and covers the room the page has for focus rings. Its line and
+         Back are where the page's content is. -->
     <Border x:Name="PinnedBar" ZIndex="1" VerticalAlignment="Top" Margin="-6,-12,0,0" MinHeight="44" IsVisible="False"
-            Background="{DynamicResource PageBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <Button Classes="textLink backLink" Command="{Binding BackCommand}" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Spacing="2">
-                    <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" Margin="-5,0,0,0" />
-                    <TextBlock Text="Back" VerticalAlignment="Center" />
-                </StackPanel>
-            </Button>
-            <TextBlock x:Name="PinnedName" Grid.Column="1" Classes="rowTitle" Text="{Binding Header.Name}" TextTrimming="CharacterEllipsis"
-                       VerticalAlignment="Center" />
+            Background="{DynamicResource PageBrush}">
+        <Grid Margin="6,0,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="980" />
+            </Grid.ColumnDefinitions>
+            <Border x:Name="PinnedLine" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <Button Classes="textLink backLink" Command="{Binding BackCommand}" VerticalAlignment="Center" Margin="-6,0,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" Margin="-5,0,0,0" />
+                            <TextBlock Text="Back" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock x:Name="PinnedName" Grid.Column="1" Classes="rowTitle" Text="{Binding Header.Name}" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </Border>
         </Grid>
     </Border>
     <ScrollViewer x:Name="PageScroller" Classes="page" ScrollChanged="OnPageScrolled">
@@ -391,11 +399,17 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:RatingLink">
                                                 <!-- One whose page isn't known is only text -->
-                                                <Button Classes="fact" Classes.link="{Binding CanOpen}" Command="{Binding Open}" Focusable="{Binding CanOpen}"
-                                                        ToolTip.Tip="{Binding OpenText}" AutomationProperties.Name="{Binding Description}">
-                                                    <controls:RatingLabel Value="{Binding Pick.Value}" Source="{Binding Pick.Icon}" ColoredSource="{Binding Pick.ColoredIcon}"
-                                                                          IsEdited="{Binding Pick.IsEdited}" Votes="{Binding Pick.Votes}" />
-                                                </Button>
+                                                <Panel>
+                                                    <Button Classes="fact opens" Command="{Binding Open}" IsVisible="{Binding CanOpen}"
+                                                            ToolTip.Tip="{Binding OpenText}" AutomationProperties.Name="{Binding Description}">
+                                                        <controls:RatingLabel Value="{Binding Pick.Value}" Source="{Binding Pick.Icon}" ColoredSource="{Binding Pick.ColoredIcon}"
+                                                                              IsEdited="{Binding Pick.IsEdited}" Votes="{Binding Pick.Votes}" />
+                                                    </Button>
+                                                    <Panel IsVisible="{Binding !CanOpen}">
+                                                        <controls:RatingLabel Value="{Binding Pick.Value}" Source="{Binding Pick.Icon}" ColoredSource="{Binding Pick.ColoredIcon}"
+                                                                              IsEdited="{Binding Pick.IsEdited}" Votes="{Binding Pick.Votes}" />
+                                                    </Panel>
+                                                </Panel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>

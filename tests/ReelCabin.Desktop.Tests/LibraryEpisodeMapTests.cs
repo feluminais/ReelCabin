@@ -792,6 +792,22 @@ public class LibraryEpisodeMapTests
         bar.GetVisualDescendants().OfType<Button>().Single().Command!.Execute(null);
         Assert.Equal(1, _t.WentBack);
 
+        // Its line starts and ends with the page's content, in a window wider than the content and in a narrower one.
+        foreach (var width in new[] { 1000, 1400 })
+        {
+            window.Width = width;
+            Ui.Flush();
+            window.UpdateLayout();
+            var line = view.FindControl<Border>("PinnedLine")!;
+            var list = view.FindControl<ItemsControl>("List")!;
+            Assert.Equal(list.TranslatePoint(default, view)!.Value.X, line.TranslatePoint(default, view)!.Value.X, 0.5);
+            Assert.Equal(list.Bounds.Width, line.Bounds.Width, 0.5);
+        }
+
+        window.Width = 1000;
+        Ui.Flush();
+        window.UpdateLayout();
+
         // A row above the view, brought into it, stops under the bar.
         var row = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("episodeRow"))
             .MinBy(b => b.TranslatePoint(default, view)!.Value.Y)!;
