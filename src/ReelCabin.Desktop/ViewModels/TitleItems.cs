@@ -283,7 +283,7 @@ public sealed partial class EpisodeItem : EditableItem
     private static readonly string[] Derived =
     [
         nameof(Label), nameof(Code), nameof(PositionS), nameof(DurationS), nameof(FileId), nameof(IsWatched), nameof(Missing), nameof(Progress),
-        nameof(HasProgress), nameof(Meta), nameof(StatusText), nameof(Facts), nameof(CanPlay), nameof(PlayText), nameof(CanMarkWatched),
+        nameof(HasProgress), nameof(Meta), nameof(StatusText), nameof(Facts), nameof(CanPlay), nameof(Resumes), nameof(PlayText), nameof(CanMarkWatched),
         nameof(WatchedText), nameof(IsCompact), nameof(ShowsFrame), nameof(HasMenu),
     ];
 
@@ -351,8 +351,11 @@ public sealed partial class EpisodeItem : EditableItem
 
     public bool CanPlay => FileId is not null && !Missing;
 
+    /// <summary>Whether the row's Play button picks up where the file stopped.</summary>
+    public bool Resumes => !IsWatched && PositionS > 0;
+
     /// <summary>The row's Play button.</summary>
-    public string PlayText => !IsWatched && PositionS > 0 ? "Resume" : "Play";
+    public string PlayText => Resumes ? "Resume" : "Play";
 
     /// <summary>One of a movie's several files: a lower row, with no picture or description.</summary>
     public bool IsCompact => _page.ListsMovieFiles;

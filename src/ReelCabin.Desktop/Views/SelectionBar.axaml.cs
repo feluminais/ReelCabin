@@ -20,16 +20,16 @@ public partial class SelectionBar : UserControl
     {
         ["Add to collection"] = "IconAddToCollection",
         [CollectionsViewModel.RemoveEntry] = "IconRemoveFromCollection",
-        ["Mark watched"] = "IconWatched",
-        ["Mark episode watched"] = "IconWatched",
-        ["Mark episodes watched"] = "IconWatched",
-        ["Mark unwatched"] = "IconUnwatched",
+        ["Mark watched"] = "IconMarkWatched",
+        ["Mark episode watched"] = "IconMarkWatched",
+        ["Mark episodes watched"] = "IconMarkWatched",
+        ["Mark unwatched"] = "IconMarkUnwatched",
         [ProgressReset.Reset] = "IconResetProgress",
         ["Hide"] = "IconHide",
         ["Show"] = "IconShow",
         ["Delete from disk"] = "IconDelete",
         [MissingFiles.Remove] = "IconRemoveFromLibrary",
-        [WatchlistViewModel.RemoveEntry] = "IconRemoveFromList",
+        [WatchlistViewModel.RemoveEntry] = "IconRemoveFromWatchlist",
     };
 
     private readonly List<Button> _buttons = [];

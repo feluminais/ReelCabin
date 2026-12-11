@@ -16,9 +16,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -154,7 +154,7 @@ private fun DownloadRow(
         }
         when (file.state) {
             DownloadState.Done -> IconButton(onClick = onPlay) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.title_play))
+                Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.title_play))
             }
             DownloadState.Failed, DownloadState.Paused -> IconButton(onClick = onRetry) {
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.library_retry))

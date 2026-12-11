@@ -216,6 +216,7 @@ public sealed class EpisodeRowTests : IDisposable
             ],
             Rows(page).Select(r => r.Facts));
         Assert.Equal(["Play", "Resume", "Play", "Play", "Play"], Rows(page).Select(r => r.PlayText));
+        Assert.Equal([false, true, false, false, false], Rows(page).Select(r => r.Resumes)); // the Resume ring beside it
     }
 
     [AvaloniaFact]

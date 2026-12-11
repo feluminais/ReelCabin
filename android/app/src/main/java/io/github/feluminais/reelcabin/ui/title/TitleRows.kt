@@ -24,11 +24,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,6 +77,7 @@ import io.github.feluminais.reelcabin.ui.library.statusText
 import io.github.feluminais.reelcabin.ui.library.yearsText
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinDropdownMenu
+import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 
 /**
  * The top of the page: the poster blurred behind the poster itself, the name, years, seasons and ratings beside it. It
@@ -161,7 +159,7 @@ internal fun TitleActions(
     Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (target != null && onPlay != null) {
             ReelCabinButton(onClick = { onPlay(target.fileId) }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(playIcon(target), contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(playText(target), modifier = Modifier.padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -170,13 +168,13 @@ internal fun TitleActions(
             val share = Modifier.weight(1f, fill = false)
             if (target != null && onWatchTogether != null) {
                 LabelledButton(
-                    Icons.Filled.Groups,
+                    ReelCabinIcons.WatchTogether,
                     stringResource(R.string.party_watch_together),
                     onClick = { onWatchTogether(target.fileId) },
                     modifier = share,
                 )
             }
-            if (onDownload != null) LabelledButton(Icons.Filled.Download, downloadLabel, onClick = onDownload, modifier = share)
+            if (onDownload != null) LabelledButton(ReelCabinIcons.Downloads, downloadLabel, onClick = onDownload, modifier = share)
             if (target != null && onOpenElsewhere != null) {
                 LabelledButton(
                     Icons.AutoMirrored.Filled.OpenInNew,
@@ -187,7 +185,7 @@ internal fun TitleActions(
             }
             if (onAddToCollection != null) {
                 LabelledButton(
-                    Icons.AutoMirrored.Filled.PlaylistAdd,
+                    ReelCabinIcons.AddToCollection,
                     stringResource(R.string.collection_add),
                     onClick = onAddToCollection,
                     modifier = share,
@@ -196,6 +194,12 @@ internal fun TitleActions(
         }
     }
 }
+
+/**
+ * The ring around a play mark when the button resumes, else the play mark. Keep in step with IconResumeArc in App.axaml,
+ * so Resume looks the same on both apps.
+ */
+private fun playIcon(target: PlayTarget): ImageVector = if (target.positionS > 0) ReelCabinIcons.Resume else Icons.Rounded.PlayArrow
 
 /** "Resume S01E07 · 23:10", "Play S01E01", "Resume · 1:02:10" or "Play". */
 @Composable
@@ -215,7 +219,7 @@ private fun playText(target: PlayTarget): String {
 private fun LabelledButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     TextButton(onClick = onClick, shape = MaterialTheme.shapes.small, modifier = modifier, contentPadding = PaddingValues(8.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(ICON))
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium,
@@ -435,7 +439,7 @@ private fun RowMenu(
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.title_more))
+            Icon(Icons.Filled.MoreHoriz, contentDescription = stringResource(R.string.title_more))
         }
         ReelCabinDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val close = { open = false }
@@ -475,4 +479,7 @@ private val BACKDROP_BLUR = 28.dp
 private val HERO_POSTER = 120.dp
 private val BELOW_BACK_BUTTON = 56.dp
 private val TILE = 44.dp
+
+// Material's icon size. A ReelCabinIcons icon in a row of Material ones takes it too, so the labels line up.
+private val ICON = 24.dp
 private val UNDERLINE_WIDTH = 24.dp
