@@ -39,7 +39,7 @@ public sealed class SchemaV23Tests : IDisposable
         SqliteConnection.ClearAllPools();
 
         using var upgraded = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(25, upgraded.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(26, upgraded.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(plain, upgraded.ExecuteScalar<string?>("SELECT tags FROM files WHERE rel_path = 'plain.mkv'"));
         Assert.Null(upgraded.ExecuteScalar<string?>("SELECT tags FROM files WHERE rel_path = 'garbled.mkv'"));
     }

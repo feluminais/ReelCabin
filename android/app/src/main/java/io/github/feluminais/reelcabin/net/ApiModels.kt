@@ -81,6 +81,7 @@ public enum class ApiErrorCode {
     PasswordTooEasy,
     DownloadsOff,
     NameTaken,
+    CollectionChanged,
     Unknown,
     ;
 
@@ -440,6 +441,30 @@ public data class TitleCard(
     public val tmdbRating: Double? = null,
     public val imdbRating: Double? = null,
 )
+
+/** [saved] are its watchlist titles whose files aren't in the library. An edit names the [revision] it was made on. */
+@Serializable
+public data class CollectionView(
+    public val id: Int,
+    public val name: String,
+    public val titles: List<TitleCard>,
+    public val saved: List<SavedRef> = emptyList(),
+    public val posterPath: String? = null,
+    public val revision: Int = 1,
+)
+
+/** A watchlist title, by its TMDB id. */
+@Serializable
+public data class SavedRef(public val tmdbId: Int, public val kind: TitleKind)
+
+@Serializable
+public data class CreateCollectionRequest(public val name: String? = null, public val titleIds: List<Int>? = null)
+
+@Serializable
+public data class RenameCollectionRequest(public val name: String? = null, public val revision: Int? = null)
+
+@Serializable
+public data class CollectionTitlesRequest(public val titleIds: List<Int>? = null, public val revision: Int? = null)
 
 @Serializable
 public data class ContinueItem(

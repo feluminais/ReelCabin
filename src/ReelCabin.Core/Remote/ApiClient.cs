@@ -37,6 +37,7 @@ public sealed class ApiException(ApiErrorCode code, MetadataProblem? problem = n
         ApiErrorCode.VersionMismatch => "Update ReelCabin.",
         ApiErrorCode.Unreachable => "The server can't be reached.",
         ApiErrorCode.NameTaken => "That name is already taken.",
+        ApiErrorCode.CollectionChanged => "The collection was changed elsewhere.",
         _ => "The server turned this down.",
     };
 }
@@ -113,6 +114,13 @@ public sealed class ApiClient(
     /// <inheritdoc cref="Get{T}"/>
     public void Send(HttpMethod method, string route, object? body = null) =>
         Exchange(root => Request(method, root + route, body)).Dispose();
+
+    /// <inheritdoc cref="Get{T}"/>
+    public T Send<T>(HttpMethod method, string route, object? body)
+    {
+        using var response = Exchange(root => Request(method, root + route, body));
+        return Read<T>(response);
+    }
 
     /// <inheritdoc cref="Get{T}"/>
     public Task<T> GetAsync<T>(string route, CancellationToken ct) => SendAsync<T>(HttpMethod.Get, route, null, ct);

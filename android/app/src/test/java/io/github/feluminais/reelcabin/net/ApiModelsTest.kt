@@ -26,7 +26,10 @@ class ApiModelsTest {
         Record("CardState", CardState.serializer()),
         Record("CastMember", CastMember.serializer()),
         Record("ChangePasswordRequest", ChangePasswordRequest.serializer()),
+        Record("CollectionTitlesRequest", CollectionTitlesRequest.serializer()),
+        Record("CollectionView", CollectionView.serializer()),
         Record("ContinueItem", ContinueItem.serializer()),
+        Record("CreateCollectionRequest", CreateCollectionRequest.serializer()),
         Record("CreatePartyRequest", CreatePartyRequest.serializer()),
         Record("EpisodeDetails", EpisodeDetails.serializer()),
         Record("EpisodeRow", EpisodeRow.serializer()),
@@ -60,6 +63,8 @@ class ApiModelsTest {
         Record("ProgressEntry", ProgressEntry.serializer()),
         Record("RedeemRequest", RedeemRequest.serializer()),
         Record("RenameAccountRequest", RenameAccountRequest.serializer()),
+        Record("RenameCollectionRequest", RenameCollectionRequest.serializer()),
+        Record("SavedRef", SavedRef.serializer()),
         Record("SearchCandidate", SearchCandidate.serializer()),
         Record("SearchResults", SearchResults.serializer()),
         Record("SeasonDetails", SeasonDetails.serializer()),
@@ -93,6 +98,7 @@ class ApiModelsTest {
     @Test
     fun EveryFixtureDecodes() {
         val desktopOnly = setOf(
+            "CollectionOrderRequest",
             "PartyActivity",
             "PartyBlockedMember",
             "PartyDetails",

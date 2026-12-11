@@ -39,6 +39,9 @@ public enum ApiErrorCode
 
     /// <summary>Another account already has that name.</summary>
     NameTaken,
+
+    /// <summary>The collection was changed on another device since the revision the edit names. Nothing was saved.</summary>
+    CollectionChanged,
 }
 
 /// <param name="Code">Required, because an enum left out would read as its first member.</param>
