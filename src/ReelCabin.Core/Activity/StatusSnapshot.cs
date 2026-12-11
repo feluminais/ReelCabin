@@ -43,6 +43,9 @@ public sealed record StatusSnapshot
     /// </summary>
     public KeyState RatingsKeyState { get; init; } = KeyState.Ok;
 
+    /// <summary>An OMDb key is set, so OMDb can find titles while TMDB turns searches down.</summary>
+    public bool HasOmdbKey { get; init; }
+
     /// <summary>Player currently running a file, or null when nothing is playing.</summary>
     public string? PlayerName { get; init; }
 

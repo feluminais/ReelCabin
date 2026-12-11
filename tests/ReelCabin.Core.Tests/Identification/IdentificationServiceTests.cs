@@ -369,6 +369,51 @@ public sealed class IdentificationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AFileOmdbCannotPlaceInTmdbsPlace_WaitsForTmdb_WhileTheOthersAreMatched()
+    {
+        var held = new HeldClock();
+        MetadataProblem? standIn = new(UnavailableReason.RateLimited, ApiService.Tmdb, held.Now + TimeSpan.FromMinutes(40));
+        using var service = new IdentificationService(_db, _tmdb, _probe, _connectivity, _settings, _hub, held, () => standIn);
+        KnowHeat();
+        _lib.File(@"Heat (1995).mkv");
+        _lib.File(@"Ronin (1998).mkv");
+        await Scan();
+
+        await service.RunPendingAsync(Ct);
+
+        Assert.Equal("matched", Row("Heat (1995).mkv").Status);
+        Assert.Equal("offline", Row("Ronin (1998).mkv").Status); // waits, and is not in Needs review
+        Assert.Equal(1, _hub.Current.PendingIdentification);
+        var due = TimeSpan.FromMinutes(40) + TimeSpan.FromSeconds(1);
+        Assert.Equal(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb, held.Now + due), _hub.Current.IdentificationPause);
+
+        standIn = null;
+        Assert.Single(held.Timers).Callback(null);
+        await service.WhenIdleAsync();
+
+        Assert.Equal("review", Row("Ronin (1998).mkv").Status);
+        Assert.Null(_hub.Current.IdentificationPause);
+    }
+
+    [Fact]
+    public async Task AKeyBlock_IsLiftedByASecondKey()
+    {
+        _tmdb.Unavailable = UnavailableReason.KeyRejected;
+        KnowHeat();
+        _lib.File(@"Heat (1995).mkv");
+        await Scan();
+        _service.Start();
+        await _service.WhenIdleAsync();
+        Assert.Equal("offline", Row("Heat (1995).mkv").Status);
+
+        _tmdb.Unavailable = null;
+        _settings.Save(_settings.Load() with { OmdbKey = "second" });
+        await _service.WhenIdleAsync();
+
+        Assert.Equal("matched", Row("Heat (1995).mkv").Status);
+    }
+
+    [Fact]
     public async Task AServerErrorForOneFile_SendsItToReview_AndTheRunGoesOn()
     {
         _tmdb.FailingSearches.Add("broken");

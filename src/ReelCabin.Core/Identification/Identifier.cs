@@ -189,6 +189,9 @@ public sealed class Identifier(IMetadataProvider provider)
         var state = new SearchState();
         foreach (var (title, year, dropped) in Attempts(parsed))
         {
+            // So many words are missing that nothing found now could be accepted: only worth asking for something to show.
+            if (state.Pool.Count > 0 && 1.0 - ScoringWeights.ShortenedWordPenalty * dropped < ScoringWeights.AcceptThreshold) continue;
+
             foreach (var kind in kinds)
             {
                 var found = await provider.SearchAsync(title, year, kind, ct).ConfigureAwait(false);

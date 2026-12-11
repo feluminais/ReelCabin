@@ -14,7 +14,7 @@ itself. **Guide**, at the bottom of the sidebar, opens it again, and **Key guide
 | --- | --- | --- |
 | TMDB only | TMDB, with episode stills and descriptions | TMDB's |
 | OMDb only | OMDb: no episode stills, and a show's episode descriptions are fetched when you open it | IMDb's |
-| Both | TMDB | Both on title pages and cards. **Show IMDb ratings first** sets their order. |
+| Both | TMDB. OMDb finds titles while TMDB's request limit is used up or its key is rejected | Both on title pages and cards. **Show IMDb ratings first** sets their order. |
 
 **TMDB key** (for identification, posters, descriptions and online search):
 
