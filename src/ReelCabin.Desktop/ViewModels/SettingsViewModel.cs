@@ -120,6 +120,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             ScrollLongText = saved.ScrollLongText;
             ShowSeriesEpisodeCounts = saved.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = saved.ShowCastEpisodeCount;
+            ShowEpisodeFrames = saved.ShowEpisodeFrames;
             LowSpecOn = saved.LowSpec.On;
             StillMotion = saved.LowSpec.StillMotion;
             DisableSmoothScrolling = saved.LowSpec.DisableSmoothScrolling;
@@ -915,6 +916,14 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnShowCastEpisodeCountChanged(bool value) =>
         SaveChoice(s => s with { ShowCastEpisodeCount = value }, v => ShowCastEpisodeCount = v, value, !value);
 
+    public string ShowEpisodeFramesLabel => "Show episode frames on a show's page";
+
+    [ObservableProperty]
+    public partial bool ShowEpisodeFrames { get; set; }
+
+    partial void OnShowEpisodeFramesChanged(bool value) =>
+        SaveChoice(s => s with { ShowEpisodeFrames = value }, v => ShowEpisodeFrames = v, value, !value);
+
     // ---- Performance ----
 
     public string PerformanceTitle => "Performance";
@@ -999,6 +1008,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 ScrollLongText = defaults.ScrollLongText,
                 ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts,
                 ShowCastEpisodeCount = defaults.ShowCastEpisodeCount,
+                ShowEpisodeFrames = defaults.ShowEpisodeFrames,
                 RatingSource = defaults.RatingSource,
                 GridRatings = defaults.GridRatings,
                 Ratings = resetRatings,
@@ -1027,6 +1037,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             ScrollLongText = defaults.ScrollLongText;
             ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = defaults.ShowCastEpisodeCount;
+            ShowEpisodeFrames = defaults.ShowEpisodeFrames;
             TmdbRatingsFirst = defaults.RatingSource == RatingSource.Tmdb;
             TmdbRatingsOn = ratings.Tmdb;
             ImdbRatingsOn = ratings.Imdb;

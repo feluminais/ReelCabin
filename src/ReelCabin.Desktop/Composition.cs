@@ -170,6 +170,7 @@ public static class Composition
             var images = sp.GetRequiredService<ImageCache>();
             return new PosterLoader(images.GetAsync);
         });
+        services.AddSingleton(_ => new EpisodeFrames(Path.Combine(paths.Images, "frames")));
 
         services.AddSingleton(sp => new FolderStore(sp.GetRequiredService<LibraryDatabase>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new FileStore(sp.GetRequiredService<LibraryDatabase>()));
@@ -542,6 +543,8 @@ public static class Composition
                 EpisodeRatings = sp.GetService<EpisodeRatingStore>(),
                 LeadRating = () => ratings.Lead,
                 ShowCastEpisodeCount = () => settings.Load().ShowCastEpisodeCount,
+                ShowEpisodeFrames = () => settings.Load().ShowEpisodeFrames,
+                TakeFrame = sp.GetService<EpisodeFrames>() is { } frames ? frames.GetAsync : null, // only this PC's own library has one
                 Owner = sp.GetService<IOwnerLibrary>(), // only this PC's own library takes edits
                 FillSeasons = sp.GetService<SeasonsBackfill>() is { } seasons // only this PC's own library has one
                     ? (titleId, tmdbId) => Task.Run(() => seasons.FillAsync(titleId, tmdbId, CancellationToken.None))

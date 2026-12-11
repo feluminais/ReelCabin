@@ -14,7 +14,10 @@
   for the next one opened within 30 minutes of leaving it.
 - **Movies**, **Shows** and the **Watchlist** filter by name, and under **Filters** by genre, actor, director or
   creator, decade, rating, length and language. Movies and shows can be narrowed to unwatched ones.
-- A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got.
+- A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got. Under it,
+  each episode of a season has a picture, its description and where you stopped. In your own library, an
+  episode TMDB has no picture for shows a frame of its file, when Windows can play the format. **Settings > Anti-spoiler** turns the pictures off.
+- The title's name and **Back** stay at the top of its page as you scroll down.
 - Right-click a poster (or press the Menu key or `Shift+F10`) to play, mark watched or unwatched, reset progress,
   rename, change the poster, fix a wrong match, hide or delete a title without opening its page. A Recently added
   poster can also be removed from that list.

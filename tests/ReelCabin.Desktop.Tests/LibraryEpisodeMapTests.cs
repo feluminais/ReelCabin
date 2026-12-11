@@ -570,7 +570,7 @@ public class LibraryEpisodeMapTests
         await page.RefreshAsync();
         await Ui.WaitUntil(() => page.ListedSeason?.Episodes.Take(2).All(e => e.Ratings.Count > 0) == true);
         var view = new TitleView { DataContext = page };
-        var window = new Window { Width = 1200, Height = 1100, Content = view };
+        var window = new Window { Width = 1200, Height = 1600, Content = view }; // room for every row
         UiSizes.For(new AppSettings { UiSizePercent = scale, GrowWithWindow = false }, 1200).Apply(window.Resources, 1);
         window.Show();
         try
@@ -611,7 +611,7 @@ public class LibraryEpisodeMapTests
         Assert.Equal([false, false, true, false, false, true, true, true], episodes.SelectMany(e => e.RatingSlots.Select(s => s.IsBlank)));
 
         var view = new TitleView { DataContext = page };
-        var window = new Window { Width = width, Height = 1200, Content = view };
+        var window = new Window { Width = width, Height = 1600, Content = view };
         window.Show();
         try
         {

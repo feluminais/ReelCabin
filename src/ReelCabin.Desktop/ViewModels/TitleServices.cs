@@ -63,6 +63,28 @@ public sealed record TitleServices(
     /// <summary>Whether the cast table shows how many episodes of a show each actor is in.</summary>
     public Func<bool> ShowCastEpisodeCount { get; init; } = () => false;
 
+    /// <summary>Whether a show's episode list shows a picture of each episode.</summary>
+    public Func<bool> ShowEpisodeFrames { get; init; } = () => true;
+
+    /// <summary>Takes an episode's picture from its video file (the path), see <see cref="EpisodeFrames.GetAsync"/>. Null takes none.</summary>
+    public Func<string, CancellationToken, Task<string?>>? TakeFrame { get; init; }
+
+    /// <summary>The picture of an episode whose file is on this PC, taken from the file. Null when there is none to have.</summary>
+    public async Task<string?> FrameOfFileAsync(int fileId, CancellationToken ct)
+    {
+        if (TakeFrame is not { } take || !FilesHere || Owner is not { } owner) return null;
+
+        try
+        {
+            return await Task.Run(() => owner.FilePaths([fileId]).FirstOrDefault(), ct) is { } path ? await take(path, ct) : null;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Hub.Log(ActivityLevel.Warning, "Couldn't take an episode's picture from its file.", e.Message);
+            return null;
+        }
+    }
+
     /// <summary>The page's clock, for the "Updated 5 min ago" text.</summary>
     public TimeProvider Time { get; init; } = TimeProvider.System;
 
