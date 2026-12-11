@@ -544,6 +544,7 @@ public static class Composition
                 LeadRating = () => ratings.Lead,
                 ShowCastEpisodeCount = () => settings.Load().ShowCastEpisodeCount,
                 ShowEpisodeFrames = () => settings.Load().ShowEpisodeFrames,
+                OpenSite = new SiteOpener(settings, dialogs.AskAsync, dialogs.OpenUrl, sp.GetRequiredService<ActivityHub>()).OpenAsync,
                 TakeFrame = sp.GetService<EpisodeFrames>() is { } frames ? frames.GetAsync : null, // only this PC's own library has one
                 Owner = sp.GetService<IOwnerLibrary>(), // only this PC's own library takes edits
                 FillSeasons = sp.GetService<SeasonsBackfill>() is { } seasons // only this PC's own library has one

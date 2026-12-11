@@ -27,6 +27,9 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
+        <Style Selector="Button.fact.link">
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
         <Style Selector="Button.fact.genre TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource LinkTextBrush}" />
             <Setter Property="FontWeight" Value="Medium" />
@@ -379,16 +382,20 @@
                                 <StackPanel Orientation="Horizontal" Spacing="12">
                                     <TextBlock Text="{Binding YearText}" Classes="muted" VerticalAlignment="Center"
                                                IsVisible="{Binding YearText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                    <ItemsControl ItemsSource="{Binding Ratings}" VerticalAlignment="Center">
+                                    <ItemsControl ItemsSource="{Binding RatingLinks}" VerticalAlignment="Center">
                                             <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                     <WrapPanel ItemSpacing="12" LineSpacing="4" />
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="metadata:RatingPick">
-                                                <controls:RatingLabel Value="{Binding Value}" Source="{Binding Icon}" ColoredSource="{Binding ColoredIcon}" IsEdited="{Binding IsEdited}"
-                                                                      Votes="{Binding Votes}" />
+                                            <DataTemplate x:DataType="vm:RatingLink">
+                                                <!-- One whose page isn't known is only text -->
+                                                <Button Classes="fact" Classes.link="{Binding CanOpen}" Command="{Binding Open}" Focusable="{Binding CanOpen}"
+                                                        ToolTip.Tip="{Binding OpenText}" AutomationProperties.Name="{Binding Description}">
+                                                    <controls:RatingLabel Value="{Binding Pick.Value}" Source="{Binding Pick.Icon}" ColoredSource="{Binding Pick.ColoredIcon}"
+                                                                          IsEdited="{Binding Pick.IsEdited}" Votes="{Binding Pick.Votes}" />
+                                                </Button>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>

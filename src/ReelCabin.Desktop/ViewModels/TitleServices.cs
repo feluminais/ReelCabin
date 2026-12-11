@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
@@ -5,6 +6,7 @@ using ReelCabin.Core.Players;
 using ReelCabin.Core.Probing;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
+using ReelCabin.Desktop.Controls;
 
 namespace ReelCabin.Desktop.ViewModels;
 
@@ -62,6 +64,9 @@ public sealed record TitleServices(
 
     /// <summary>Whether the cast table shows how many episodes of a show each actor is in.</summary>
     public Func<bool> ShowCastEpisodeCount { get; init; } = () => false;
+
+    /// <summary>Opens a title's page on another site, asking first: the title's name, the site's name and the address.</summary>
+    public Func<string, string, string, Task> OpenSite { get; init; } = (_, _, _) => Task.CompletedTask;
 
     /// <summary>Whether a show's episode list shows a picture of each episode.</summary>
     public Func<bool> ShowEpisodeFrames { get; init; } = () => true;
@@ -266,6 +271,18 @@ public sealed record PlayerChoice(string Id, string Name, bool IsDefault, string
             };
         }
     }
+}
+
+/// <summary>One rating under a title's name.</summary>
+/// <param name="Open">Opens the title's page on the site the rating is from. Null when that page isn't known.</param>
+public sealed record RatingLink(RatingPick Pick, IAsyncRelayCommand? Open)
+{
+    public bool CanOpen => Open is not null;
+
+    public string? OpenText => CanOpen ? $"Open on {ProviderLinks.Name(Pick.Source)}" : null;
+
+    /// <summary>What a screen reader says: "8.4, open on IMDb".</summary>
+    public string Description => RatingLabel.Format(Pick.Value) + (CanOpen ? $", open on {ProviderLinks.Name(Pick.Source)}" : "");
 }
 
 /// <summary>A question asked before a change that can't be taken back.</summary>

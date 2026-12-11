@@ -16,6 +16,17 @@ public sealed class ProviderLinksTests
         Assert.Equal(expected, ProviderLinks.EpisodeList(source, show, imdbId, season: 2));
 
     [Theory]
+    [InlineData(949, TitleKind.Movie, RatingSource.Tmdb, null, "https://www.themoviedb.org/movie/949")]
+    [InlineData(60059, TitleKind.Show, RatingSource.Tmdb, null, "https://www.themoviedb.org/tv/60059")]
+    [InlineData(949, TitleKind.Movie, RatingSource.Imdb, "tt0113277", "https://www.imdb.com/title/tt0113277/")]
+    [InlineData(-113277, TitleKind.Movie, RatingSource.Imdb, null, "https://www.imdb.com/title/tt0113277/")]
+    [InlineData(949, TitleKind.Movie, RatingSource.Imdb, null, null)]
+    [InlineData(949, TitleKind.Movie, RatingSource.Imdb, "tt01/../x", null)]
+    [InlineData(-113277, TitleKind.Movie, RatingSource.Tmdb, null, null)]
+    public void Title_IsTheProvidersPageOfIt(int id, TitleKind kind, RatingSource source, string? imdbId, string? expected) =>
+        Assert.Equal(expected, ProviderLinks.Title(source, kind, id, imdbId));
+
+    [Theory]
     [InlineData(RatingSource.Imdb)]
     [InlineData(RatingSource.Tmdb)]
     public async Task LiveEpisodeList_StillContainsTheKnownShowAndEpisode(RatingSource source)

@@ -348,6 +348,10 @@
                                     </StackPanel>
                                     <CheckBox HorizontalAlignment="Left" Content="{Binding GrowLabel}" IsChecked="{Binding GrowWithWindow}" />
                                 </StackPanel>
+                                <StackPanel x:Name="SkippedQuestions" Orientation="Horizontal" Spacing="16" IsVisible="{Binding SkipsQuestions}">
+                                    <SelectableTextBlock IsTabStop="False" Text="Questions set to “Don't ask again”" VerticalAlignment="Center" />
+                                    <Button Content="Ask again" Command="{Binding AskAgainCommand}" />
+                                </StackPanel>
                             </StackPanel>
                         </StackPanel>
 
