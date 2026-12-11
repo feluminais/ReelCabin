@@ -167,11 +167,18 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
             .Select(item => ToCandidate(item, KindOf(item.MediaType)!.Value) with
             {
                 Role = NullIfEmpty(acting ? item.Character : item.Job),
+                Billing = acting ? item.Order : null,
+                Episodes = acting ? item.EpisodeCount : null,
             })
             .GroupBy(c => (c.Kind, c.TmdbId))
-            .Select(roles => roles.FirstOrDefault(c => c.IsVoice) is { } voice
+            .Select(roles => (roles.FirstOrDefault(c => c.IsVoice) is { } voice
                 ? voice with { AlsoOnScreen = roles.Any(c => c.IsOnScreen) }
-                : roles.FirstOrDefault(c => c.Role is not null) ?? roles.First())
+                : roles.FirstOrDefault(c => c.Role is not null) ?? roles.First()) with
+            {
+                // The biggest of their parts in the title.
+                Billing = roles.Min(c => c.Billing),
+                Episodes = roles.Max(c => c.Episodes),
+            })
             .OrderByDescending(c => c.VoteCount)
             .ToList();
 

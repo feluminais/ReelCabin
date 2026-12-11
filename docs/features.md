@@ -8,10 +8,14 @@
   you resize or maximise it, it opens the way you left it.
 - `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the description and
   rating of a show outside your library. Type `>` for commands such as *Rescan library*. With nothing typed it lists your
-  last 20 searches. A search stays in the box for 5 minutes after you close it.
+  last 20 searches. A search stays in the box for 5 minutes after you close it. Movies and shows are listed with their
+  posters.
 - `Ctrl+F` also finds genres, actors, directors and decades ("90s") among your titles and your watchlist, and picking
   one lists what has it. A person found online lists their movies and shows. Filters set on one of these pages stay on
   for the next one opened within 30 minutes of leaving it.
+- An actor's page filters by **Voice-over** and **On camera**, and by **Main character** (one of the first three names in
+  a movie's cast, or in at least a third of a show's episodes) and **Secondary character**. When a show's length isn't
+  known, 10 episodes or more count as main and 1 or 2 as secondary. A part whose size can't be told shows under neither.
 - **Movies**, **Shows** and the **Watchlist** filter by name, and under **Filters** by genre, actor, director or
   creator, decade, rating, length and language. Movies and shows can be narrowed to unwatched ones.
 - A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got.
@@ -23,7 +27,9 @@
 - A title TMDB has no poster for gets one from its files: a `poster.jpg`, `folder.jpg` or `<file name>-poster.jpg`
   beside the video, as Kodi, Jellyfin, Plex, Radarr and Sonarr save them, or the cover inside the file. A picture of
   a movie's folder is used only when no other title is in it, and of a show's folder only when no other show is.
-- A name, episode or rating line too long for its card scrolls slowly, resting at each end. **Settings > Title cards >
+- Two ratings always show whole on a card. On small tiles they drop the star and shrink the source tags, or go one under
+  the other.
+- A name or episode line too long for its card scrolls slowly, resting at each end. **Settings > Title cards >
   Scroll long text** turns that off, as does switching off Windows' animation effects; then the line is cut short and
   pointing at a name shows all of it.
 - To act on several titles at once, `Ctrl+click` one or hold the mouse button on it. Further clicks add and remove

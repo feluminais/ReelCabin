@@ -138,7 +138,7 @@ public class WatchlistViewModelTests
         await page.RefreshAsync();
         await page.CreditsTask;
 
-        Assert.EndsWith("Voice", ((PosterCardViewModel)page.Items.Single()).Subtitle);
+        Assert.EndsWith("Voice-over", ((PosterCardViewModel)page.Items.Single()).Subtitle);
         Assert.Equal(["2000 · Movie", "2000 · Movie · Director"],
             page.MoreItems.Cast<PosterCardViewModel>().Select(c => c.Subtitle));
     }
@@ -258,12 +258,13 @@ public class WatchlistViewModelTests
         _library.TitleCards.Add(FakeLibrary.Card(1, "Made") with { TmdbId = 101 });
         _search.Credits = new PersonCredits([], [Candidate(101, "Made")]);
         var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Director, "Ann", 1, 5)));
-        page.Filters = page.Filters with { VoiceOnly = true };
+        page.Filters = page.Filters with { VoiceOnly = true, MainOnly = true };
 
         await page.RefreshAsync();
         await page.CreditsTask;
 
         Assert.False(page.ShowRoleFilters);
+        Assert.False(page.ShowPartFilters);
         Assert.Equal(["Made"], page.Items.Select(c => c.Name));
     }
 
@@ -307,11 +308,11 @@ public class WatchlistViewModelTests
         try
         {
             Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Actor" && t.IsEffectivelyVisible);
-            var voice = view.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "Voice"));
-            var onScreen = view.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "On-screen"));
+            var voice = view.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "Voice-over"));
+            var onScreen = view.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "On camera"));
             Assert.True(voice.IsEffectivelyVisible);
             Assert.True(onScreen.IsEffectivelyVisible);
-            Assert.EndsWith("Voice", ((PosterCardViewModel)page.MoreItems.Single(c => c.Name == "Saved")).Subtitle);
+            Assert.EndsWith("Voice-over", ((PosterCardViewModel)page.MoreItems.Single(c => c.Name == "Saved")).Subtitle);
             voice.SetCurrentValue(CheckBox.IsCheckedProperty, true);
             Assert.Equal("Voiced", page.Items.Single().Name);
             Assert.Equal(["Mixed", "Saved"], page.MoreItems.Select(c => c.Name).Order());
@@ -325,6 +326,52 @@ public class WatchlistViewModelTests
 
             onScreen.SetCurrentValue(CheckBox.IsCheckedProperty, false);
             Assert.Equal(5, page.MoreItems.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Browse_ActorFiltersByTheSizeOfThePart_AndLeavesAnUnknownSizeOutOfBoth()
+    {
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Lead") with { TmdbId = 101 });
+        _library.Recent.AddRange(_library.TitleCards);
+        _search.Credits = new PersonCredits(
+            [Candidate(101, "Lead") with { Role = "Alice", Billing = 0 },
+             Candidate(202, "Voiced lead") with { Role = "Wren (voice)", Billing = 1 },
+             Candidate(203, "Guest", TitleKind.Show) with { Role = "Bird", Episodes = 1, ShowEpisodes = 60 },
+             Candidate(204, "Unknown", TitleKind.Show) with { Role = "Fox", Episodes = 5 }], []);
+        var page = Browse(BrowseTarget.Of(new PersonCandidate(5, "Ann", "Acting")));
+        await page.RefreshAsync();
+        await page.CreditsTask;
+        Assert.True(page.ShowPartFilters);
+        Assert.Equal(["Guest", "Unknown", "Voiced lead"], page.MoreItems.Select(c => c.Name).Order());
+
+        var view = new CardPageView { DataContext = page };
+        var window = new Window { Content = view, Width = 900, Height = 720 };
+        window.Show();
+        try
+        {
+            CheckBox Box(string label) => view.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, label) && c.IsEffectivelyVisible);
+            var main = Box("Main character");
+            var secondary = Box("Secondary character");
+
+            main.SetCurrentValue(CheckBox.IsCheckedProperty, true);
+            Assert.Equal(["Lead"], page.Items.Select(c => c.Name));
+            Assert.Equal(["Voiced lead"], page.MoreItems.Select(c => c.Name));
+
+            Box("Voice-over").SetCurrentValue(CheckBox.IsCheckedProperty, true); // both must hold
+            Assert.Empty(page.Items);
+            Assert.Equal(["Voiced lead"], page.MoreItems.Select(c => c.Name));
+            Box("Voice-over").SetCurrentValue(CheckBox.IsCheckedProperty, false);
+
+            secondary.SetCurrentValue(CheckBox.IsCheckedProperty, true); // either
+            Assert.Equal(["Guest", "Voiced lead"], page.MoreItems.Select(c => c.Name).Order());
+
+            main.SetCurrentValue(CheckBox.IsCheckedProperty, false);
+            Assert.Equal(["Guest"], page.MoreItems.Select(c => c.Name));
         }
         finally
         {

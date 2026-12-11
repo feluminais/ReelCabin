@@ -11,17 +11,14 @@
         <Style Selector="Panel.cardSubtitle">
             <Setter Property="Grid.Row" Value="1" />
         </Style>
-        <Style Selector="controls|Marquee.cardRating">
+        <Style Selector="controls|RatingLine.cardRating">
             <Setter Property="Grid.Row" Value="2" />
         </Style>
         <Style Selector="views|PosterCard.homeCard Panel.cardSubtitle">
             <Setter Property="Grid.Row" Value="2" />
         </Style>
-        <Style Selector="views|PosterCard.homeCard controls|Marquee.cardRating">
+        <Style Selector="views|PosterCard.homeCard controls|RatingLine.cardRating">
             <Setter Property="Grid.Row" Value="1" />
-        </Style>
-        <Style Selector="controls|Marquee.cardRating.withVoteCounts">
-            <Setter Property="IsScrolling" Value="False" />
         </Style>
     </views:PosterHost.Styles>
     <!-- Top-aligned: cards in a row stretch to the tallest one, and a card without a subtitle would otherwise sit centred in that height.
@@ -74,13 +71,10 @@
                         </controls:Marquee>
                     </Panel>
                 </Panel>
-                <controls:Marquee Classes="cardRating"
-                                  Classes.withVoteCounts="{Binding HasVoteCounts}"
-                                  Margin="0,6,0,0" IsVisible="{Binding HasRatings}">
-                    <controls:RatingLine Ratings="{Binding Ratings}"
-                                         TextElement.Foreground="{DynamicResource MutedTextBrush}"
-                                         TextElement.FontSize="{DynamicResource SmallFontSize}" />
-                </controls:Marquee>
+                <controls:RatingLine Classes="cardRating" Margin="0,6,0,0" Ratings="{Binding Ratings}" IsVisible="{Binding HasRatings}"
+                                     Arrangement="{DynamicResource CardRatingLayout}" ShowVotes="{DynamicResource CardVotesFit}"
+                                     TextElement.Foreground="{DynamicResource MutedTextBrush}"
+                                     TextElement.FontSize="{DynamicResource SmallFontSize}" />
             </Grid>
         </Button>
     </StackPanel>
