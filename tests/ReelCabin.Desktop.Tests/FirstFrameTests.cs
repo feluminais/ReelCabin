@@ -71,6 +71,71 @@ public sealed class FirstFrameTests : IDisposable
         window.Close();
     }
 
+    // One title's page opened from another's is drawn in the same view.
+    [AvaloniaFact]
+    public async Task ATitleOpenedFromAnother_IsDrawnFromItsTop_AndBackWhereTheViewerLeft()
+    {
+        using var world = new GoldenWorld("dark");
+        var shell = world.Shell();
+        var window = new MainWindow { DataContext = shell, Width = 1280, Height = 400 };
+        window.Show();
+        await OpenTitle(shell, GoldenWorld.ShowId);
+        Settle(window);
+        PageScroller().Offset = new Vector(0, 150);
+        Settle(window);
+
+        await OpenTitle(shell, GoldenWorld.FilmId);
+        Ui.FirstFrame(window);
+        Assert.Equal(0, PageScroller().Offset.Y, 1.0);
+
+        Assert.True(shell.Back());
+        Ui.Arrive(shell);
+        Ui.FirstFrame(window);
+        Assert.Equal(150, PageScroller().Offset.Y, 1.0);
+        window.Close();
+
+        ScrollViewer PageScroller() => Scroller(window.GetVisualDescendants().OfType<TitleView>().Single(), "PageScroller");
+    }
+
+    private static async Task OpenTitle(MainWindowViewModel shell, int id)
+    {
+        shell.OpenTitle(id);
+        Ui.Arrive(shell);
+        await Ui.WaitUntil(() => shell.CurrentPage is TitleViewModel { IsLoaded: true });
+    }
+
+    // So are Movies and Shows.
+    [AvaloniaFact]
+    public async Task TwoGridsInOneView_AreEachDrawnWhereTheViewerLeft()
+    {
+        for (var i = 0; i < 600; i++)
+        {
+            _library.TitleCards.Add(FakeLibrary.Card(i, $"Film {i:0000}"));
+            _library.TitleCards.Add(FakeLibrary.Card(1000 + i, $"Show {i:0000}", TitleKind.Show));
+        }
+
+        var actions = new PageActions(_ => { }, _ => { }, _ => { });
+        var movies = new TitleGridViewModel(TitleKind.Movie, _library, _hub, Posters.None(), actions);
+        var shows = new TitleGridViewModel(TitleKind.Show, _library, _hub, Posters.None(), actions);
+        await movies.RefreshAsync();
+        await shows.RefreshAsync();
+        var window = ShownEmpty();
+        var view = new GridView { DataContext = movies };
+        window.Content = view;
+        Settle(window);
+        Scroller(view).Offset = new Vector(0, 3000);
+        Settle(window);
+
+        view.DataContext = shows;
+        Ui.FirstFrame(window);
+        Assert.Equal(0, Scroller(view).Offset.Y, 1.0);
+
+        view.DataContext = movies;
+        Ui.FirstFrame(window);
+        Assert.Equal(3000, Scroller(view).Offset.Y, 1.0);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task Settings_ComingBack_IsDrawnWhereTheViewerLeft()
     {
