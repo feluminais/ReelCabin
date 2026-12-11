@@ -106,11 +106,10 @@ class SearchScreenTest {
     private fun show() {
         val search = store.make { SearchViewModel(test.library, pause = Duration.ZERO) }
         compose.setContent {
-            val query by search.query.collectAsStateWithLifecycle()
             val results by search.results.collectAsStateWithLifecycle()
             ReelCabinTheme {
                 SearchScreen(
-                    query = query,
+                    query = search.query,
                     results = results,
                     images = previewImages(),
                     onQueryChange = search::onQueryChanged,

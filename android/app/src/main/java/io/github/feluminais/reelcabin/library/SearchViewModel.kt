@@ -1,5 +1,8 @@
 package io.github.feluminais.reelcabin.library
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -33,8 +36,9 @@ public sealed interface SearchResults {
  * cancels the one on its way.
  */
 public class SearchViewModel(private val library: LibraryRepository, private val pause: Duration = PAUSE) : ViewModel() {
-    private val _query = MutableStateFlow("")
-    public val query: StateFlow<String> = _query.asStateFlow()
+    /** The search field's text, as snapshot state for the reason given at ConnectViewModel.form. */
+    public var query: String by mutableStateOf("")
+        private set
 
     private val _results = MutableStateFlow<SearchResults>(SearchResults.Idle)
     public val results: StateFlow<SearchResults> = _results.asStateFlow()
@@ -42,7 +46,7 @@ public class SearchViewModel(private val library: LibraryRepository, private val
     private var searching: Job? = null
 
     public fun onQueryChanged(text: String) {
-        _query.value = text
+        query = text
         searching?.cancel()
         if (text.isBlank()) {
             _results.value = SearchResults.Idle

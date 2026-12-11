@@ -320,11 +320,10 @@ private fun Pages(
 private fun NavGraphBuilder.searchPage(navController: NavHostController, session: LibrarySession, downloads: DownloadsViewModel) {
     composable<SearchRoute> {
         val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(session.library))
-        val query by search.query.collectAsStateWithLifecycle()
         val results by search.results.collectAsStateWithLifecycle()
         val badges by downloads.badges.collectAsStateWithLifecycle()
         SearchScreen(
-            query = query,
+            query = search.query,
             results = results,
             images = session.images,
             onQueryChange = search::onQueryChanged,
@@ -602,6 +601,7 @@ private fun SettingsPage(
         onSignOut = settings::onSignOut,
         onThemeChange = settings::onThemeChosen,
         onRenameStart = settings::onRenameStart,
+        renameInput = settings.renameInput,
         onRenameChange = settings::onRenameChange,
         onRenameSave = settings::onRenameSave,
         onRenameDismiss = settings::onRenameDismiss,
