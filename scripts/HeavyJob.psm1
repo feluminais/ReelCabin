@@ -24,42 +24,58 @@ function Test-HostedRunner { return $env:GITHUB_ACTIONS -eq 'true' }
 
 function Enter-HeavyJob {
     param([Parameter(Mandatory)][string]$Name)
-    if ($script:depth++ -gt 0) { return }
-    if (Test-HostedRunner) { return }
+    if ($script:depth -gt 0 -or (Test-HostedRunner)) { $script:depth++; return }
 
-    $self = Get-Process -Id $PID
-    $script:savedPriority = $self.PriorityClass
-    $self.PriorityClass = 'BelowNormal'
+    # The count goes up last: a call stopped before that, by Ctrl+C in the wait, undoes its own steps.
+    try {
+        $self = Get-Process -Id $PID
+        $script:savedPriority = $self.PriorityClass
+        $self.PriorityClass = 'BelowNormal'
 
-    # A parent process holds the mutex for this run.
-    if ($env:REELCABIN_HEAVY_JOB) { return }
+        # A parent process holds the mutex for this run.
+        if ($env:REELCABIN_HEAVY_JOB) { $script:depth = 1; return }
 
-    $mutex = [Threading.Mutex]::new($false, 'Global\ReelCabinHeavyJob')
-    if (-not (Wait-Mutex $mutex 0)) {
-        $holder = Get-Content $script:holderFile -ErrorAction SilentlyContinue
-        Write-Host "$(Get-Date -Format 'HH:mm:ss') Waiting for another build or test run to finish: $holder"
-        # Short waits, so Ctrl+C still stops the script.
-        while (-not (Wait-Mutex $mutex 1000)) { }
-        Write-Host "$(Get-Date -Format 'HH:mm:ss') The other run has finished. Starting."
+        $script:mutex = [Threading.Mutex]::new($false, 'Global\ReelCabinHeavyJob')
+        if (-not (Wait-Mutex $script:mutex 0)) {
+            $holder = Get-Content $script:holderFile -ErrorAction SilentlyContinue
+            Write-Host "$(Get-Date -Format 'HH:mm:ss') Waiting for another build or test run to finish: $holder"
+            # Short waits, so Ctrl+C still stops the script.
+            while (-not (Wait-Mutex $script:mutex 1000)) { }
+            Write-Host "$(Get-Date -Format 'HH:mm:ss') The other run has finished. Starting."
+        }
+        $env:REELCABIN_HEAVY_JOB = "$PID"
+        Set-Content $script:holderFile "$Name (process $PID, since $(Get-Date -Format 'HH:mm:ss'))" `
+            -ErrorAction SilentlyContinue
+        $script:depth = 1
     }
-    $script:mutex = $mutex
-    $env:REELCABIN_HEAVY_JOB = "$PID"
-    Set-Content $script:holderFile "$Name (process $PID, since $(Get-Date -Format 'HH:mm:ss'))" -ErrorAction SilentlyContinue
+    finally {
+        if ($script:depth -eq 0) { Undo-HeavyJob }
+    }
 }
 
 function Exit-HeavyJob {
     if ($script:depth -eq 0) { return }
     if (--$script:depth -gt 0) { return }
     if (Test-HostedRunner) { return }
+    Undo-HeavyJob
+}
 
+function Undo-HeavyJob {
     if ($script:mutex) {
-        Remove-Item $script:holderFile -ErrorAction SilentlyContinue
-        Remove-Item Env:REELCABIN_HEAVY_JOB -ErrorAction SilentlyContinue
-        $script:mutex.ReleaseMutex()
+        # The holder file names this run only once it got the mutex. Before that it names the run still holding it.
+        if ($env:REELCABIN_HEAVY_JOB -eq "$PID") {
+            Remove-Item $script:holderFile -ErrorAction SilentlyContinue
+            Remove-Item Env:REELCABIN_HEAVY_JOB -ErrorAction SilentlyContinue
+        }
+        # Throws when the wait was stopped before this thread got the mutex.
+        try { $script:mutex.ReleaseMutex() } catch [ApplicationException] { }
         $script:mutex.Dispose()
         $script:mutex = $null
     }
-    (Get-Process -Id $PID).PriorityClass = $script:savedPriority
+    if ($null -ne $script:savedPriority) {
+        (Get-Process -Id $PID).PriorityClass = $script:savedPriority
+        $script:savedPriority = $null
+    }
 }
 
 # A mutex whose holder was killed comes back abandoned. It is still acquired.

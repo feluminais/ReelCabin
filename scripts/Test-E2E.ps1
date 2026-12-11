@@ -20,10 +20,11 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dir = Join-Path ([IO.Path]::GetTempPath()) "reelcabin-e2e-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory $dir | Out-Null
-$env:REELCABIN_E2E_DIR = $dir
 Import-Module (Join-Path $PSScriptRoot 'HeavyJob.psm1')
-Enter-HeavyJob "scripts/Test-E2E.ps1 in $root"
+# Inside the try: a variable left set makes a later scripts/Test.ps1 in this shell run the LanHost test.
 try {
+    $env:REELCABIN_E2E_DIR = $dir
+    Enter-HeavyJob "scripts/Test-E2E.ps1 in $root"
     $project = Join-Path $root 'tests\ReelCabin.Server.Tests'
     dotnet build $project --configuration $Configuration --nologo -v quiet @(Get-DotnetBuildCaps)
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed ($LASTEXITCODE)" }
@@ -56,10 +57,10 @@ try {
     finally {
         New-Item -ItemType File (Join-Path $dir 'stop') -Force | Out-Null
         if (-not $server.WaitForExit(15000)) { $server.Kill() }
-        Remove-Item Env:REELCABIN_E2E_DIR
     }
 }
 finally {
+    Remove-Item Env:REELCABIN_E2E_DIR -ErrorAction SilentlyContinue
     Exit-HeavyJob
 }
 
