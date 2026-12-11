@@ -49,6 +49,22 @@ public sealed record SearchCandidate(
 
     [JsonIgnore]
     public bool IsOnScreen => AlsoOnScreen || (!IsVoice && !string.IsNullOrWhiteSpace(Role));
+
+    /// <summary>In a person's credits, their place in a movie's cast list, 0 for the first name. TMDB gives none for a show.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Billing { get; init; }
+
+    /// <summary>In a person's credits, how many episodes of a show they are in.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Episodes { get; init; }
+
+    /// <summary>In a person's credits, how many episodes the show has, when the cache knows.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ShowEpisodes { get; init; }
+
+    /// <summary>How big the person's part was. See <see cref="PartSizes"/> for the rule.</summary>
+    [JsonIgnore]
+    public PartSize PartSize => PartSizes.Of(this);
 }
 
 /// <summary>A person TMDB credits on a title.</summary>

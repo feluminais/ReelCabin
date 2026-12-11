@@ -143,7 +143,7 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
     /// <param name="waiting">What identification waits for, which a title with no match yet names in its subtitle.</param>
     /// <param name="remove">Takes the card off its list, Recently added. Null where a card can't be taken off.</param>
     /// <param name="openTitle">The text's click when the poster plays. Null when both open the title page.</param>
-    /// <param name="note">Goes last in the subtitle: the part a person had in it ("Voice").</param>
+    /// <param name="note">Goes last in the subtitle: the part a person had in it ("Voice-over").</param>
     public static PosterCardViewModel For(
         TitleCard card, PosterLoader loader, Action<PosterCardViewModel> open, bool withDate = false, MetadataProblem? waiting = null,
         Action<PosterCardViewModel>? remove = null, Action<PosterCardViewModel>? openTitle = null, string? note = null) =>

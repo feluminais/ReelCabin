@@ -42,6 +42,12 @@ internal sealed class TmdbSearchItem
 
     /// <summary>For a cast entry in a person's credits: "Homer Simpson (voice)".</summary>
     [JsonPropertyName("character")] public string? Character { get; set; }
+
+    /// <summary>For a movie in a person's cast credits: their place in its cast list, from 0. Shows have none.</summary>
+    [JsonPropertyName("order")] public int? Order { get; set; }
+
+    /// <summary>For a show in a person's credits: how many episodes the credit covers.</summary>
+    [JsonPropertyName("episode_count")] public int? EpisodeCount { get; set; }
 }
 
 /// <summary>/person/{id}/combined_credits: search-shaped items, with media_type.</summary>

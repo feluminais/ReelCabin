@@ -112,7 +112,8 @@ public sealed class MetadataCache(
         {
             var scope = inLibrary(c.TmdbId, c.Kind) ? CacheScope.Library : CacheScope.Search;
             var details = store.GetTitle(scope, c.TmdbId, c.Kind)?.Details;
-            return RatingProjection.Apply(c, details?.ImdbRating, chosen, details?.ImdbVotes ?? 0);
+            var rated = RatingProjection.Apply(c, details?.ImdbRating, chosen, details?.ImdbVotes ?? 0);
+            return c.Episodes is null ? rated : rated with { ShowEpisodes = details?.Facts?.EpisodeCount };
         }).ToList();
     }
 
