@@ -200,10 +200,10 @@ public sealed class HueStrip : ColorSurface
 
     public static readonly StyledProperty<double> BrightnessProperty = ColorField.BrightnessProperty.AddOwner<HueStrip>();
 
-    private const double KeyStep = 3;
     /// <summary>Every hue from red round to red.</summary>
     public static readonly IBrush Hues = Rainbow();
 
+    private const double KeyStep = 3;
     private const double Last = 359; // 360 is red again, where the grip would jump back to the start
 
     public double Saturation
