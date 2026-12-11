@@ -89,7 +89,7 @@ public fun PlayerScreen(
     party: PartyOverlay? = null,
     gestures: Gestures = Gestures(),
 ) {
-    val pip = rememberPictureInPicture(playback.playing, actions::onPlayPause)
+    val pip = rememberPictureInPicture(playback.playing, gestures.floatOnHome, actions::onPlayPause)
     val problem = state.problem
     if (problem != null) {
         PlayerProblemPage(problem, onBack, modifier)

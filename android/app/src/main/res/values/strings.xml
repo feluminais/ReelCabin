@@ -361,6 +361,7 @@
     <string name="settings_chapters_detail">Show chapter marks and jump controls.</string>
     <string name="settings_volume_boost">Volume boost</string>
     <string name="settings_volume_boost_detail">Allow volume above 100%.</string>
+    <string name="settings_float_on_home">Enter picture-in-picture on Home press</string>
     <string name="settings_playback_not_saved">Couldn\'t save the setting</string>
     <string name="settings_log">Log</string>
     <string name="settings_share_log">Share log</string>
