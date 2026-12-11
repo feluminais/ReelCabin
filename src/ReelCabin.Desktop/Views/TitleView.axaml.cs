@@ -17,6 +17,7 @@ public partial class TitleView : UserControl
     public TitleView()
     {
         InitializeComponent();
+        _ = new ScrollMemory(this, PageScroller);
         List.AddHandler(ContextRequestedEvent, OnEpisodeContextRequested, RoutingStrategies.Tunnel);
         PageContent.AddHandler(RequestBringIntoViewEvent, OnBringIntoView);
         DataContextChanged += (_, _) => Listen(DataContext as TitleViewModel);
