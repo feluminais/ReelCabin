@@ -45,6 +45,8 @@ public sealed class GoldenTests
         });
     }
 
+    // A title page finds its poster's file on the thread pool after it has loaded, out of sight of Golden.Settle, which
+    // waits only for posters that have a file to decode. So the page counts as open once the file is there.
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
     public async Task TitleShow(string theme, int scale)
@@ -55,7 +57,10 @@ public sealed class GoldenTests
         await Show(shell, theme, scale, "title-show", () =>
         {
             shell.OpenTitle(GoldenWorld.ShowId);
-            return Ui.WaitUntil(() => shell.CurrentPage is TitleViewModel { IsLoaded: true, Graph.IsComplete: true });
+            return Ui.WaitUntil(() => shell.CurrentPage is TitleViewModel
+            {
+                IsLoaded: true, Graph.IsComplete: true, PosterLocalPath: not null,
+            });
         });
     }
 
@@ -69,7 +74,8 @@ public sealed class GoldenTests
         await Show(shell, theme, 100, "title-film", () =>
         {
             shell.OpenTitle(GoldenWorld.FilmId);
-            return Ui.WaitUntil(() => shell.CurrentPage is TitleViewModel { IsLoaded: true });
+            return Ui.WaitUntil(() =>
+                shell.CurrentPage is TitleViewModel { IsLoaded: true, PosterLocalPath: not null });
         });
     }
 

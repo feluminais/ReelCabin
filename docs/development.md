@@ -65,9 +65,9 @@ Remove-Item Env:REELCABIN_GOLDEN_RECORD
 A recording run writes only the frames that changed, into the source tree, and reports each as a skipped test that
 names the file. Text is drawn with the fonts Windows has installed, so the baselines belong to the Windows build they
 were recorded on: after a Windows update that changes them, record again and review the PNGs. For the same reason the
-frame tests skip on GitHub's runners (`GITHUB_ACTIONS=true`) and run only locally. To run them on
-GitHub too, delete the `Assert.SkipWhen` in `Golden.Begin` once the runners have rendered the baselines unchanged for a
-week.
+frame tests skip on GitHub's runners (`GITHUB_ACTIONS=true`): the runner image has its own Windows build and fonts, so
+every frame would differ there. Running them on GitHub would take a second set of baselines recorded on that image, and
+recording that set again whenever an image update changes its fonts.
 
 ## Real-player tests
 
