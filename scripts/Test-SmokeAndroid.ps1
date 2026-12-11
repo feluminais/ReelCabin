@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Installs the minified Android app on a throwaway emulator and uses it against a test sharing server: the smoke test

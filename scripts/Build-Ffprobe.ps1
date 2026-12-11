@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
     Builds the small ffprobe.exe that ships with ReelCabin, in a Docker container.

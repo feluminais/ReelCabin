@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
     Builds the signed release APKs of the Android app under a new version, commits that version and tags it.
