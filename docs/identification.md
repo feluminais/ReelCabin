@@ -49,7 +49,7 @@ of new copies that replaced missing files.
 
 - **Fix match** and **Not a movie or show** on a title apply to every file of it, including second versions and
   missing files.
-- **Not a movie or show** is listed per folder on the Folders page, where **Restore** sends the file back to
+- **Not a movie or show** is listed per folder on the Folders page, where **Add back** sends the file back to
   identification.
 - **Remove from library**, on a card or a title page, forgets files that are missing, with their watch progress. It is
   offered only while the folder itself can be read; for an unplugged or moved folder use **Locate…** on the Folders

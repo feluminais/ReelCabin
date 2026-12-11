@@ -115,6 +115,10 @@ says when requests are possible again.
   finishes. **Rescan library** on the status bar scans at once.
 - If a drive is unplugged or a file moves, the title keeps its progress and edits and recovers when the file returns. A file
   with the same name and size that turns up elsewhere in a library folder is relinked automatically.
+- Each folder on the **Folders** page lists under **Ignored** what it has that is not in the library: folders with no
+  video, and files marked **Not a movie or show**. Each can be moved to another folder or deleted there. A delete goes to
+  the Recycle Bin or is refused. A move never overwrites, and a move to another drive removes the original once the copy
+  is complete.
 - **Delete from disk** is a separate, explicit action, for one title or a selection. It names the files, asks first and
   sends them to the Recycle Bin when Windows allows it (network, removable or oversized files may be deleted permanently).
 - The status bar shows what the app is doing, such as scanning, identifying, offline or key missing.

@@ -115,6 +115,12 @@ internal sealed class IdleFolderActions : IFolderActions
 
     public Task<FolderOutcome> RestoreFileAsync(int fileId) => Task.FromResult(FolderOutcome.Done);
 
+    public Task<IgnoredLook> LookAtIgnoredAsync(IgnoredEntry entry) => Task.FromResult(new IgnoredLook(null, "Nothing is there."));
+
+    public Task<FolderOutcome> DeleteIgnoredAsync(IgnoredPreview preview) => Task.FromResult(FolderOutcome.Done);
+
+    public Task<FolderOutcome> MoveIgnoredAsync(IgnoredEntry entry, string targetFolder) => Task.FromResult(FolderOutcome.Done);
+
     public Task WhenIdleAsync() => Task.CompletedTask;
 }
 
