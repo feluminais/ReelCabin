@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using ReelCabin.Desktop.Controls;
 using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Views;
@@ -74,7 +75,8 @@ public partial class SearchPalette : UserControl
         e.Handled = true;
     }
 
-    // A long list scrolls: keep the selected row in view. The rows are laid out after the change, so wait for that.
+    // A long list scrolls: keep the selected row in view. The rows are laid out first, and before the next frame, so the
+    // list never shows the selection out of view.
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SearchPaletteViewModel.ActiveFilter) && _vm is not null)
@@ -92,9 +94,13 @@ public partial class SearchPalette : UserControl
         if (e.PropertyName != nameof(SearchPaletteViewModel.SelectedIndex) || _vm is null) return;
 
         var index = _vm.SelectedIndex;
-        Dispatcher.UIThread.Post(() =>
+        BeforeFrame.Post(() =>
         {
-            if (index >= 0) this.FindControl<ItemsControl>("RowList")!.ContainerFromIndex(index)?.BringIntoView();
-        }, DispatcherPriority.Loaded);
+            if (index < 0) return;
+
+            var rows = this.FindControl<ItemsControl>("RowList")!;
+            rows.UpdateLayout();
+            rows.ContainerFromIndex(index)?.BringIntoView();
+        });
     }
 }

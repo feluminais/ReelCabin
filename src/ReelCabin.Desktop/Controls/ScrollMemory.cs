@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Threading;
 using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Controls;
@@ -28,11 +27,11 @@ internal sealed class ScrollMemory
         };
     }
 
-    // The rows are laid out first, then the offset can be set.
+    // The rows are laid out first, then the offset can be set. Before the page's first frame, or it is seen at the top first.
     private void Restore()
     {
         _ready = false;
-        Dispatcher.UIThread.Post(() =>
+        BeforeFrame.Post(() =>
         {
             if (_view.DataContext is PageViewModel { ScrollOffset: > 0 } page)
             {
@@ -41,6 +40,6 @@ internal sealed class ScrollMemory
             }
 
             _ready = true;
-        }, DispatcherPriority.Loaded);
+        });
     }
 }
