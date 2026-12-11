@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 25;
+    private const int CurrentVersion = 26;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -218,6 +218,7 @@ public sealed class LibraryDatabase
             if (version < 23) MigrateToV23(connection);
             if (version < 24) MigrateToV24(connection);
             if (version < 25) MigrateToV25(connection);
+            if (version < 26) MigrateToV26(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -422,6 +423,16 @@ public sealed class LibraryDatabase
     private static void MigrateToV25(SqliteConnection connection) => Execute(connection,
         """
         UPDATE OR IGNORE users SET name = 'Admin' WHERE id = 1 AND name = 'Owner';
+        """);
+
+    // To v26: collections belong to an account, and count their changes. The ones made before are the owner's.
+    private static void MigrateToV26(SqliteConnection connection) => Execute(connection,
+        """
+        ALTER TABLE collections ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
+        ALTER TABLE collections ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+        ALTER TABLE collections ADD COLUMN name_revision INTEGER NOT NULL DEFAULT 1;
+        UPDATE collections SET user_id = 1;
+        CREATE INDEX ix_collections_user ON collections(user_id);
         """);
 
     private static long ReadVersion(SqliteConnection connection)

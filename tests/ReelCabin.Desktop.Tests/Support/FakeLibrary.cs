@@ -495,7 +495,7 @@ internal sealed class FakeLibrary : IOwnerLibrary
         return id;
     }
 
-    public void RenameCollection(int collectionId, string name)
+    public void RenameCollection(int collectionId, string name, int? revision = null)
     {
         Log($"renamecollection:{collectionId}:{name}");
         lock (CollectionRows)
@@ -507,21 +507,21 @@ internal sealed class FakeLibrary : IOwnerLibrary
         RaiseChanged();
     }
 
-    public void DeleteCollection(int collectionId)
+    public void DeleteCollection(int collectionId, int? revision = null)
     {
         Log($"deletecollection:{collectionId}");
         lock (CollectionRows) CollectionRows.RemoveAll(c => c.Id == collectionId);
         RaiseChanged();
     }
 
-    public void AddToCollection(int collectionId, IReadOnlyCollection<int> titleIds)
+    public void AddToCollection(int collectionId, IReadOnlyCollection<int> titleIds, int? revision = null)
     {
         Log($"add:{collectionId}:{Ids(titleIds)}");
         Put(collectionId, titleIds, member: true);
         RaiseChanged();
     }
 
-    public void RemoveFromCollection(int collectionId, IReadOnlyCollection<int> titleIds)
+    public void RemoveFromCollection(int collectionId, IReadOnlyCollection<int> titleIds, int? revision = null)
     {
         Log($"remove:{collectionId}:{Ids(titleIds)}");
         Put(collectionId, titleIds, member: false);

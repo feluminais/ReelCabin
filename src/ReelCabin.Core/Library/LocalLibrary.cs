@@ -91,7 +91,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         _matches = source._matches;
         _progress = source._progress;
         _overrides = source._overrides;
-        _collections = source._collections;
+        _collections = new CollectionStore(source._db, viewer.UserId);
         _titleOrder = source._titleOrder;
         _posters = source._posters;
         _scans = source._scans;
@@ -112,21 +112,21 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         return new LocalLibrary(this, viewer);
     }
 
-    /// <summary>Something this PC's pages show changed: the library, or the owner's own progress.</summary>
+    /// <summary>Something this PC's pages show changed: the library, or the owner's own progress or collections.</summary>
     public event Action? Changed
     {
         add => _shared.Changed += value;
         remove => _shared.Changed -= value;
     }
 
-    /// <summary>The library that every viewer shares changed. Progress doesn't count: that belongs to one account.</summary>
+    /// <summary>The library that every viewer shares changed. Progress and collections don't count: they belong to one account.</summary>
     public event Action? ContentChanged
     {
         add => _shared.ContentChanged += value;
         remove => _shared.ContentChanged -= value;
     }
 
-    /// <summary>Raised with the account whose watched marks, positions or dismissals changed.</summary>
+    /// <summary>Raised with the account whose watched marks, positions, dismissals or collections changed.</summary>
     public event Action<int>? ProgressChanged
     {
         add => _shared.ProgressChanged += value;
@@ -136,7 +136,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     /// <summary>Tells the library its data changed underneath it (after a scan or an identification run).</summary>
     public void NotifyChanged() => RaiseChanged();
 
-    /// <summary>Tells the library this viewer's progress changed underneath it. The library itself is as it was.</summary>
+    /// <summary>Tells the library that what only this viewer sees changed, such as their progress. The library itself is as it was.</summary>
     public void NotifyProgressChanged() => _shared.RaiseProgress(_viewer.UserId);
 
     /// <summary>
@@ -363,20 +363,20 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     public int CreateCollection(string name, IReadOnlyCollection<int> titleIds)
     {
         var id = _collections.Create(name, titleIds);
-        RaiseChanged();
+        NotifyProgressChanged();
         return id;
     }
 
-    public void RenameCollection(int collectionId, string name)
+    public void RenameCollection(int collectionId, string name, int? revision = null)
     {
-        _collections.Rename(collectionId, name);
-        RaiseChanged();
+        _collections.Rename(collectionId, name, revision);
+        NotifyProgressChanged();
     }
 
-    public void DeleteCollection(int collectionId)
+    public void DeleteCollection(int collectionId, int? revision = null)
     {
-        if (_collections.Delete(collectionId) is { } poster) _posters?.Delete(poster);
-        RaiseChanged();
+        if (_collections.Delete(collectionId, revision) is { } poster) _posters?.Delete(poster);
+        NotifyProgressChanged();
     }
 
     public void SetCollectionImage(int collectionId, byte[]? png)
@@ -395,49 +395,49 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         }
 
         if (previous is not null) posters.Delete(previous);
-        RaiseChanged();
+        NotifyProgressChanged();
     }
 
-    public void AddToCollection(int collectionId, IReadOnlyCollection<int> titleIds)
+    public void AddToCollection(int collectionId, IReadOnlyCollection<int> titleIds, int? revision = null)
     {
-        _collections.Add(collectionId, titleIds);
-        RaiseChanged();
+        _collections.Add(collectionId, titleIds, revision);
+        NotifyProgressChanged();
     }
 
-    public void RemoveFromCollection(int collectionId, IReadOnlyCollection<int> titleIds)
+    public void RemoveFromCollection(int collectionId, IReadOnlyCollection<int> titleIds, int? revision = null)
     {
-        _collections.Remove(collectionId, titleIds);
-        RaiseChanged();
+        _collections.Remove(collectionId, titleIds, revision);
+        NotifyProgressChanged();
     }
 
     public void AddSavedToCollection(int collectionId, int tmdbId, TitleKind kind)
     {
         _collections.AddSaved(collectionId, tmdbId, kind);
-        RaiseChanged();
+        NotifyProgressChanged();
     }
 
     public void RemoveSavedFromCollection(int collectionId, int tmdbId, TitleKind kind)
     {
         _collections.RemoveSaved(collectionId, tmdbId, kind);
-        RaiseChanged();
+        NotifyProgressChanged();
     }
 
     public void ReorderCollections(IReadOnlyList<int> collectionIds)
     {
         _collections.Reorder(collectionIds);
-        RaiseChanged();
+        NotifyProgressChanged();
     }
 
     public void ReorderCollection(int collectionId, IReadOnlyList<int> titleIds)
     {
         _collections.ReorderTitles(collectionId, titleIds);
-        RaiseChanged();
+        NotifyProgressChanged();
     }
 
     public void ReorderSavedInCollection(int collectionId, IReadOnlyList<SavedRef> saved)
     {
         _collections.ReorderSaved(collectionId, saved.Select(s => (s.TmdbId, s.Kind)).ToList());
-        RaiseChanged();
+        NotifyProgressChanged();
     }
 
     public void ReorderTitles(IReadOnlyList<int> titleIds)

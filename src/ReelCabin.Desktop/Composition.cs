@@ -543,6 +543,7 @@ public static class Composition
                 LeadRating = () => ratings.Lead,
                 ShowCastEpisodeCount = () => settings.Load().ShowCastEpisodeCount,
                 Owner = sp.GetService<IOwnerLibrary>(), // only this PC's own library takes edits
+                Collections = sp.GetService<ICollectionLibrary>(),
                 FillSeasons = sp.GetService<SeasonsBackfill>() is { } seasons // only this PC's own library has one
                     ? (titleId, tmdbId) => Task.Run(() => seasons.FillAsync(titleId, tmdbId, CancellationToken.None))
                     : null,

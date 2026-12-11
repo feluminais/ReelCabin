@@ -66,6 +66,9 @@ public sealed record CollectionView(int Id, string Name, IReadOnlyList<TitleCard
 
     /// <summary>The picture its tile shows. Null shows its titles' posters.</summary>
     public string? PosterPath { get; init; }
+
+    /// <summary>Counts the changes of its name and titles. An edit names the one it was made on.</summary>
+    public int Revision { get; init; } = 1;
 }
 
 /// <summary>A watchlist title, by its TMDB id.</summary>

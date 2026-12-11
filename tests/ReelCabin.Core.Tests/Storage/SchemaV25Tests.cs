@@ -27,13 +27,14 @@ public sealed class SchemaV25Tests : IDisposable
             connection.Execute("UPDATE users SET name = @name WHERE id = 1", new { name });
             if (viewer is not null)
                 connection.Execute("INSERT INTO users(name, role, created_at) VALUES (@viewer, 'viewer', '2026-01-01')", new { viewer });
+            SchemaV26Tests.DowngradeToV25(connection);
             connection.Execute("PRAGMA user_version = 24");
         }
 
         SqliteConnection.ClearAllPools();
 
         using var upgraded = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(25, upgraded.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(26, upgraded.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(expected, upgraded.ExecuteScalar<string>("SELECT name FROM users WHERE id = 1"));
     }
 }

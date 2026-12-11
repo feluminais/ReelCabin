@@ -405,13 +405,148 @@ public sealed class CollectionTests : IDisposable
     }
 
     [Fact]
-    public async Task AViewer_IsNotToldAboutCollections()
+    public async Task AnAccount_SeesAndChangesItsOwnCollectionsOnly()
+    {
+        var heat = await Movie("Heat", 1);
+        var mine = _library.CreateCollection("Mine", [heat]);
+        var sam = _library.ForViewer(new Viewer(Account("Sam"), null, OverNetwork: true));
+        var theirs = sam.CreateCollection("Sam's", [heat]);
+
+        Assert.Equal(theirs, Assert.Single(sam.Collections(true)).Id);
+        Assert.Equal(mine, Assert.Single(Collections()).Id);
+        Assert.Equal(mine, Assert.Single(_library.ForViewer(new Viewer(LibraryDatabase.OwnerId, null, OverNetwork: true)).Collections(true)).Id);
+
+        Assert.Throws<ArgumentException>(() => sam.RenameCollection(mine, "Taken"));
+        Assert.Throws<ArgumentException>(() => sam.AddToCollection(mine, [heat]));
+        Assert.Throws<ArgumentException>(() => sam.RemoveFromCollection(mine, [heat]));
+        Assert.Throws<ArgumentException>(() => sam.ReorderCollection(mine, [heat]));
+        sam.DeleteCollection(mine);
+        sam.ReorderCollections([mine, theirs]);
+
+        var kept = Assert.Single(Collections());
+        Assert.Equal(("Mine", 1, 1), (kept.Name, kept.Revision, kept.Titles.Count));
+    }
+
+    [Fact]
+    public async Task HiddenTitles_AreNeverInACollectionOverTheNetwork()
     {
         var heat = await Movie("Heat", 1);
         _library.CreateCollection("Mine", [heat]);
-        var viewer = _library.ForViewer(new Viewer(LibraryDatabase.OwnerId, null, OverNetwork: true));
+        _library.SetHidden(TargetKind.Title, heat, true);
+        var phone = _library.ForViewer(new Viewer(LibraryDatabase.OwnerId, null, OverNetwork: true));
 
-        Assert.Empty(viewer.Collections(true));
+        Assert.Empty(Assert.Single(phone.Collections(includeHidden: true)).Titles);
+    }
+
+    [Fact]
+    public void AnAccountThatIsRemoved_TakesItsCollectionsAlong()
+    {
+        var sam = Account("Sam");
+        _library.ForViewer(new Viewer(sam, null, OverNetwork: true)).CreateCollection("Sam's", []);
+        _library.CreateCollection("Mine", []);
+
+        using (var connection = _db.Open()) connection.Execute("DELETE FROM users WHERE id = @sam", new { sam });
+
+        Assert.Equal(1, Scalar<int>("SELECT COUNT(*) FROM collections"));
+    }
+
+    [Fact]
+    public async Task AnAccountsEdit_IsNewsToThatAccountOnly()
+    {
+        var heat = await Movie("Heat", 1);
+        var sam = Account("Sam");
+        var told = new List<int>();
+        var everyone = 0;
+        _library.ProgressChanged += told.Add;
+        _library.ContentChanged += () => everyone++;
+
+        _library.ForViewer(new Viewer(sam, null, OverNetwork: true)).CreateCollection("Sam's", [heat]);
+        _library.CreateCollection("Mine", [heat]);
+
+        Assert.Equal([sam, LibraryDatabase.OwnerId], told);
+        Assert.Equal(0, everyone);
+    }
+
+    // ---- Edits made on an older revision ----
+
+    [Fact]
+    public async Task TheRevision_CountsChangesOfNameAndTitles_AndNothingElse()
+    {
+        var heat = await Movie("Heat", 1);
+        var alien = await Movie("Alien", 2);
+        var id = _library.CreateCollection("One", [heat]);
+        Assert.Equal(1, Revision());
+
+        _library.AddToCollection(id, [alien]);
+        Assert.Equal(2, Revision());
+        _library.RenameCollection(id, "Two");
+        Assert.Equal(3, Revision());
+        _library.RemoveFromCollection(id, [alien]);
+        Assert.Equal(4, Revision());
+
+        // None of these change what the collection is called or holds.
+        _library.AddToCollection(id, [heat]);
+        _library.RemoveFromCollection(id, [alien]);
+        _library.RenameCollection(id, "Two");
+        _library.ReorderCollection(id, [heat]);
+        Assert.Equal(4, Revision());
+    }
+
+    [Fact]
+    public async Task TitlesAddedAndTakenOutOnOlderRevisions_AllLand()
+    {
+        var heat = await Movie("Heat", 1);
+        var alien = await Movie("Alien", 2);
+        var up = await Movie("Up", 3);
+        var id = _library.CreateCollection("One", [heat]);
+
+        _library.AddToCollection(id, [alien], revision: 1);
+        _library.AddToCollection(id, [up], revision: 1);
+        _library.RemoveFromCollection(id, [heat], revision: 1);
+
+        Assert.Equal([alien, up], Assert.Single(Collections()).Titles.Select(t => t.TitleId));
+    }
+
+    [Fact]
+    public async Task AfterARename_OlderEditsOfTheNameAndTheTitlesAreRefused()
+    {
+        var heat = await Movie("Heat", 1);
+        var id = _library.CreateCollection("Comedies", [heat]);
+        _library.RenameCollection(id, "Crime", revision: 1);
+
+        Assert.Throws<CollectionChangedException>(() => _library.RenameCollection(id, "Funny", revision: 1));
+        Assert.Throws<CollectionChangedException>(() => _library.AddToCollection(id, [heat], revision: 1));
+        Assert.Throws<CollectionChangedException>(() => _library.RemoveFromCollection(id, [heat], revision: 1));
+        _library.RenameCollection(id, "Crime", revision: 1); // what is asked for is so already
+
+        var kept = Assert.Single(Collections());
+        Assert.Equal(("Crime", 1), (kept.Name, kept.Titles.Count));
+
+        _library.RenameCollection(id, "Heists", kept.Revision);
+        Assert.Equal("Heists", Assert.Single(Collections()).Name);
+    }
+
+    [Fact]
+    public async Task ADelete_IsRefusedAfterAnyChange()
+    {
+        var heat = await Movie("Heat", 1);
+        var id = _library.CreateCollection("One", []);
+        _library.AddToCollection(id, [heat]);
+
+        Assert.Throws<CollectionChangedException>(() => _library.DeleteCollection(id, revision: 1));
+        Assert.Single(Collections());
+
+        _library.DeleteCollection(id, Revision());
+        _library.DeleteCollection(id, revision: 1); // gone already
+        Assert.Empty(Collections());
+    }
+
+    private int Revision() => Assert.Single(Collections()).Revision;
+
+    private int Account(string name)
+    {
+        using var connection = _db.Open();
+        return connection.ExecuteScalar<int>("INSERT INTO users(name, role, created_at) VALUES (@name, 'viewer', '2026-01-01') RETURNING id", new { name });
     }
 
     [Fact]

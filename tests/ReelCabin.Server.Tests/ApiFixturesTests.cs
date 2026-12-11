@@ -30,6 +30,7 @@ public sealed class ApiFixturesTests
     [
         typeof(ApiErrorBody), typeof(ProgressEntry), typeof(ContinueItem), typeof(TitleCard), typeof(TitleDetailsView),
         typeof(SearchResults), typeof(TitleDetails), typeof(SeasonDetails), typeof(PersonCredits), typeof(PersonDetails),
+        typeof(CollectionView),
     ];
 
     private static readonly CardState Card = new(true, true, true, false, true, false, true, true, true);
@@ -49,6 +50,10 @@ public sealed class ApiFixturesTests
         new WatchedRequest(true, WhenOffset),
         new TitleWatchedRequest(true, [12, 13]),
         new FileReply(12, "Heat (1995).mkv", "Heat", "S01E02", 6120.5, new Progress(12, 600.25, 6120.5, false, When), false, 4_294_967_296, "100000000-8dd31d0f0c4a000"),
+        new CreateCollectionRequest("Heists", [7, 9]),
+        new RenameCollectionRequest("Heists", 4),
+        new CollectionTitlesRequest([7, 9], 4),
+        new CollectionOrderRequest([3, 1, 2]),
         new ExtraReply(0, ExtraKind.Subtitle, "Heat (1995).en.srt", 98_304),
         new PingReply(ApiVersion.Current),
         new RedeemRequest { Code = "invite-code", Password = "correct horse battery", DeviceName = "Pixel 8" },
@@ -93,6 +98,8 @@ public sealed class ApiFixturesTests
         // The library and search replies
         new ContinueItem(7, 12, TitleKind.Show, "The Wire", "S01E02", "The Detail", "/wire.jpg", 600.25, 3480, true, false, When, Card, 9.3, RatingSource.Imdb, 8.6, 9.3),
         Card1,
+        new CollectionView(3, "Heists", [Card1], [new SavedRef(949, TitleKind.Movie)]) { PosterPath = "/customposter0.png", Revision = 4 },
+        new SavedRef(949, TitleKind.Movie),
         Card,
         Facts,
         new PersonRef(1158, "Al Pacino"),
