@@ -21,6 +21,9 @@ public sealed class ProgressMergeFlowTests : IDisposable
     private readonly ProgressStore _store;
     private readonly int _fileId;
     private readonly int _episodeId;
+    private readonly int _film;
+    private readonly int _filmA;
+    private readonly int _filmB;
 
     public ProgressMergeFlowTests()
     {
@@ -30,11 +33,25 @@ public sealed class ProgressMergeFlowTests : IDisposable
         connection.Execute("INSERT INTO folders(path, enabled, added_at) VALUES ('X:\\Media', 1, '2026-01-01')");
         var show = connection.ExecuteScalar<int>("INSERT INTO titles(tmdb_id, kind, name) VALUES (70523, 'show', 'Dark') RETURNING id");
         _episodeId = connection.ExecuteScalar<int>("INSERT INTO episodes(title_id, season, number) VALUES (@show, 1, 1) RETURNING id", new { show });
-        _fileId = connection.ExecuteScalar<int>(
-            "INSERT INTO files(folder_id, rel_path, size, mtime, first_seen, missing, parsed_json, status) " +
-            "VALUES (1, 'a.mkv', 1, 1, '2026-01-01', 0, '{}', 'matched') RETURNING id");
-        connection.Execute("INSERT INTO file_titles(file_id, title_id, confidence, source) VALUES (@_fileId, @show, 1, 'auto')", new { _fileId, show });
+        _fileId = AddFile(connection, "a.mkv", show);
         connection.Execute("INSERT INTO file_episodes(file_id, episode_id, part) VALUES (@_fileId, @_episodeId, NULL)", new { _fileId, _episodeId });
+
+        // A film kept in two versions.
+        _film = connection.ExecuteScalar<int>(
+            "INSERT INTO titles(tmdb_id, kind, name) VALUES (949, 'movie', 'Heat') RETURNING id");
+        _filmA = AddFile(connection, "Heat.mkv", _film);
+        _filmB = AddFile(connection, "Heat.2160p.mkv", _film);
+    }
+
+    private static int AddFile(SqliteConnection connection, string name, int titleId)
+    {
+        var id = connection.ExecuteScalar<int>(
+            "INSERT INTO files(folder_id, rel_path, size, mtime, first_seen, missing, parsed_json, status) " +
+            "VALUES (1, @name, 1, 1, '2026-01-01', 0, '{}', 'matched') RETURNING id", new { name });
+        connection.Execute(
+            "INSERT INTO file_titles(file_id, title_id, confidence, source) VALUES (@id, @titleId, 1, 'auto')",
+            new { id, titleId });
+        return id;
     }
 
     public void Dispose()
@@ -163,6 +180,123 @@ public sealed class ProgressMergeFlowTests : IDisposable
         Assert.True(Mark(false, unwatchedOnPhone));
 
         Assert.Equal((400, false, false), Shown());
+    }
+
+    private bool FilmWatched()
+    {
+        using var connection = _db.Open();
+        return connection.ExecuteScalar<bool>(
+            "SELECT EXISTS (SELECT 1 FROM title_watched WHERE user_id = @Owner AND title_id = @_film)",
+            new { Owner, _film });
+    }
+
+    /// <summary>Whether each version of the film and the film itself show as watched.</summary>
+    private (bool A, bool B, bool Film) FilmShown() =>
+        (_store.Get(Owner, _filmA)?.Watched ?? false, _store.Get(Owner, _filmB)?.Watched ?? false, FilmWatched());
+
+    // (j) A film in two versions. The phone, offline, finishes it through one version. The film is then unmarked on the
+    // PC through the other. The phone's report arrives after that: the unmark is the newest word on the film, so the
+    // late report loses on the other version as it would on the version unmarked.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void FlowJ_WatchedOfflineThroughOneVersion_UnmarkedThroughTheOther_TheLateReportLoses(
+        bool withAPlace, bool otherVersionWatchedBefore)
+    {
+        _store.SetWatched(Owner, otherVersionWatchedBefore ? [_filmA, _filmB] : [_filmA], true);
+        Later(60);
+        var watchedOnPhone = Now;
+        Later(60);
+        _store.SetWatched(Owner, _filmA, false);
+        Later(60);
+        if (withAPlace) _store.SaveIfNewer(Owner, _filmB, new ProgressEntry(Length, Length, true, watchedOnPhone));
+        else _store.SetWatchedIfNewer(Owner, _filmB, true, watchedOnPhone);
+
+        Assert.False(FilmWatched());
+        Assert.False(_store.Get(Owner, _filmB)?.Watched ?? false);
+    }
+
+    // (j) the other way round: the phone, offline, unmarks the film through one version. It is then watched on the PC
+    // through the other. The phone's unmark arrives after that: the watch is the newest word, so the film stays
+    // watched through that version, as when the unmark had arrived in time.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void FlowJ_UnmarkedOfflineThroughOneVersion_WatchedThroughTheOther_TheLateUnmarkLosesThere(
+        bool withAPlace, bool otherVersionPlayedBefore)
+    {
+        _store.SetWatched(Owner, _filmA, true);
+        if (otherVersionPlayedBefore) _store.Save(Owner, _filmB, 600, Length);
+        Later(60);
+        var unwatchedOnPhone = Now;
+        Later(60);
+        _store.SetWatched(Owner, _filmB, true);
+        Later(60);
+        if (withAPlace) _store.SaveIfNewer(Owner, _filmA, new ProgressEntry(0, Length, false, unwatchedOnPhone));
+        else _store.SetWatchedIfNewer(Owner, _filmA, false, unwatchedOnPhone);
+
+        Assert.Equal((false, true, true), FilmShown());
+    }
+
+    // An unmark through one version that loses there, the version being watched again since, still reaches the other
+    // version, which it would have unmarked had it arrived in time.
+    // It counts as stored, so the devices hear of the change.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FlowJ_AnUnmarkThatLosesOnItsOwnVersion_StillUnmarksAnOlderWatchOfTheOther(bool withAPlace)
+    {
+        _store.SetWatched(Owner, [_filmA, _filmB], true);
+        Later(60);
+        var unwatchedOnPhone = Now;
+        Later(60);
+        _store.SetWatched(Owner, _filmA, true);
+        _store.Save(Owner, _filmA, 900, Length);
+        Later(60);
+        var stored = withAPlace
+            ? _store.SaveIfNewer(Owner, _filmA, new ProgressEntry(0, Length, false, unwatchedOnPhone))
+            : _store.SetWatchedIfNewer(Owner, _filmA, false, unwatchedOnPhone);
+
+        Assert.True(stored);
+        Assert.Equal((true, false, true), FilmShown());
+    }
+
+    // A report older than everything stored writes nothing and counts as not stored, so stale reports wake no device.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AReportOlderOnEveryField_WritesNothing_AndIsNotStored(bool? watched)
+    {
+        var old = Now;
+        Later(60);
+        _store.SetWatched(Owner, [_filmA, _filmB], false);
+        if (watched != true) _store.SetWatched(Owner, [_filmA, _filmB], true);
+        _store.Save(Owner, _filmA, 900, Length);
+        _store.Save(Owner, _filmB, 900, Length);
+        var before = Rows();
+        Later(60);
+
+        Assert.False(_store.SaveIfNewer(Owner, _filmA, new ProgressEntry(100, Length, watched, old)));
+        if (watched is { } flag) Assert.False(_store.SetWatchedIfNewer(Owner, _filmA, flag, old));
+        Assert.Equal(before, Rows());
+    }
+
+    // Every column of every row of the account, the times included, and the marks.
+    private string Rows()
+    {
+        using var connection = _db.Open();
+        var rows = connection.Query("SELECT * FROM progress WHERE user_id = @Owner ORDER BY file_id", new { Owner })
+            .Select(r => string.Join(", ", ((IDictionary<string, object?>)r).Select(c => $"{c.Key} = {c.Value}")));
+        var marks = connection.Query<string>(
+            "SELECT title_id || ' ' || watched_at || ' ' || COALESCE(via_file_id, '') FROM title_watched " +
+            "WHERE user_id = @Owner",
+            new { Owner });
+        return string.Join(" | ", rows.Concat(marks));
     }
 
     // An unwatch newer than a finished place sends it back to 0, so the next play starts over, whichever comes first.
