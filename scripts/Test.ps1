@@ -89,9 +89,10 @@ function Invoke-Step([string]$Command, [string[]]$Arguments) {
 $failed = [Collections.Generic.List[string]]::new()
 $buildFailed = $false
 $started = Get-Date
-if (-not $WhatIfPreference) { Enter-HeavyJob "scripts/Test.ps1 -Suite $($names -join ',') in $root" }
 Push-Location $root
 try {
+    # Inside the try, so a wait stopped with Ctrl+C still reaches Exit-HeavyJob.
+    if (-not $WhatIfPreference) { Enter-HeavyJob "scripts/Test.ps1 -Suite $($names -join ',') in $root" }
     if ($dotnetSuites.Count -gt 0 -and -not $NoBuild) {
         $all = $dotnetSuites.Count -eq $projects.Count
         $targets = if ($all) { @('ReelCabin.sln') } else { @($dotnetSuites | ForEach-Object { $projects[$_] }) }
