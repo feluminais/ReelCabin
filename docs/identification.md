@@ -10,7 +10,7 @@ ReelCabin reads the whole path, folder names included, and handles release noise
    used up, OMDb is searched when it has a key. A file OMDb can't place waits for TMDB and doesn't go to Needs review.
 4. Candidates are scored on title similarity, year, type and popularity, and checked against the episode list, episode titles
    and the file's duration (read with the `ffprobe` that comes with ReelCabin).
-5. A confident match is accepted. Anything else goes to **Needs review** with candidates and a search box, and your choice is
+5. A confident match is accepted. Anything else goes to **Needs review** with candidates and a title search, and your choice is
    remembered for the other episodes of the same show folder.
 
 When the name gives no match, the title stored inside the file is tried, or its show, season and episode for a file
@@ -48,6 +48,8 @@ of new copies that replaced missing files.
 
 ## Fixing things by hand
 
+- **Fix match** opens a window that searches titles and shows each one's poster, year, length or number of episodes,
+  genres, actors, director and description. `↑` and `↓` select, `Enter` uses the selected title.
 - **Fix match** and **Not a movie or show** on a title apply to every file of it, including second versions and
   missing files.
 - **Play** in Needs review opens the file from the start in the chosen player. No progress is saved and nothing is marked

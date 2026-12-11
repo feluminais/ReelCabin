@@ -1,12 +1,78 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:views="using:ReelCabin.Desktop.Views"
+        xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+        xmlns:controls="using:ReelCabin.Desktop.Controls"
         x:Class="ReelCabin.Desktop.Views.FixMatchDialog"
-        Width="560" SizeToContent="Height" CanResize="False"
+        x:DataType="vm:FixMatchPickerViewModel"
+        Title="Fix match"
+        Width="760" Height="700" MinWidth="480" MinHeight="400"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
-    <StackPanel Margin="24,4,24,24" Spacing="12">
-        <TextBlock x:Name="NameText" FontSize="{DynamicResource DialogTitleFontSize}" FontWeight="SemiBold"
-                   TextTrimming="CharacterEllipsis" />
-        <views:FixMatchPickerView x:Name="Picker" />
-    </StackPanel>
+    <Window.Styles>
+        <!-- A result: shaded while selected or under the mouse, as in the search palette. -->
+        <Style Selector="Button.match">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Button.match:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.match.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+        </Style>
+        <Style Selector="Button.match:pressed">
+            <Setter Property="RenderTransform" Value="none" />
+        </Style>
+    </Window.Styles>
+    <DockPanel Margin="24,4,12,24">
+        <SelectableTextBlock x:Name="SubjectText" DockPanel.Dock="Top" Classes="muted" IsTabStop="False" Text="{Binding Subject}"
+                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Subject}" Margin="0,0,12,12" />
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,12,12">
+            <ComboBox DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="110" AutomationProperties.Name="Movies or shows"
+                      ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" />
+            <TextBox x:Name="Input" Classes="searchField" Text="{Binding Query}" PlaceholderText="Search titles" />
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,12,0" LastChildFill="False">
+            <Button x:Name="AutomaticButton" DockPanel.Dock="Left" Content="Match automatically" Command="{Binding MatchAutomaticallyCommand}"
+                    IsVisible="{Binding CanMatchAutomatically}" />
+            <Button x:Name="UseButton" DockPanel.Dock="Right" Content="Use this" Classes="accent" MinWidth="88" HorizontalContentAlignment="Center"
+                    Command="{Binding PickSelectedCommand}" Margin="8,0,0,0" />
+            <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" MinWidth="88" HorizontalContentAlignment="Center"
+                    Command="{Binding CancelCommand}" />
+        </DockPanel>
+        <Panel>
+            <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" Margin="0,4,12,0"
+                       IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="RowList" ItemsSource="{Binding Results}" Margin="0,0,12,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MatchChoice">
+                            <!-- Not focusable: the caret stays in the box while the arrows move the selection. The height is the
+                                 poster's, so nothing moves when the rest arrives. -->
+                            <Button Classes="match" Classes.selected="{Binding IsSelected}" Focusable="False"
+                                    AutomationProperties.Name="{Binding Name}">
+                                <DockPanel Height="120">
+                                    <Panel DockPanel.Dock="Left" Width="80" Height="120" Margin="0,0,14,0">
+                                        <Border CornerRadius="6" ClipToBounds="True">
+                                            <controls:PosterImage LocalPath="{Binding PosterLocalPath}" Title="{Binding Name}" DecodeWidth="160" />
+                                        </Border>
+                                        <!-- The placeholder has the colour of a selected row, so without an edge it would vanish there. -->
+                                        <Border CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource ButtonBorderBrush}"
+                                                IsVisible="{Binding PosterLocalPath, Converter={x:Static ObjectConverters.IsNull}}" />
+                                    </Panel>
+                                    <StackPanel Spacing="3">
+                                        <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Name}" FontWeight="SemiBold" /><Run Text="{Binding OriginalName, StringFormat='  {0}', TargetNullValue=''}" Foreground="{DynamicResource MutedTextBrush}" /></TextBlock>
+                                        <TextBlock Classes="muted" FontSize="{DynamicResource SmallFontSize}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock FontSize="{DynamicResource SmallFontSize}" Text="{Binding People}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock FontSize="{DynamicResource SmallFontSize}" Text="{Binding Overview}" TextWrapping="Wrap"
+                                                   MaxLines="3" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Panel>
+    </DockPanel>
 </Window>

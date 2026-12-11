@@ -405,6 +405,60 @@ public sealed class SearchServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TitleSearch_AsksForOneKind_AndReturnsTheWholePage()
+    {
+        _tmdb.OnSearch("dune", null, TitleKind.Movie, Enumerable.Range(1, 20).Select(i => Hit(i, $"Dune {i}")).ToArray());
+
+        var found = await _service.SearchTitlesAsync(" dune ", TitleKind.Movie, Ct);
+
+        Assert.Equal(20, found.Value!.Count);
+        Assert.Equal([("dune", null, TitleKind.Movie)], _tmdb.Searches);
+        Assert.Empty(_tmdb.AnySearches);
+    }
+
+    [Theory]
+    [InlineData("Heat 1995")]
+    [InlineData("Heat (1995)")]
+    public async Task TitleSearch_WithAYearThatFindsNothing_ReadsItAsTheTitlesYear(string query)
+    {
+        _tmdb.OnSearch("Heat", 1995, TitleKind.Movie, Hit(949, "Heat"));
+
+        var found = await _service.SearchTitlesAsync(query, TitleKind.Movie, Ct);
+
+        Assert.Equal([949], found.Value!.Select(c => c.TmdbId));
+    }
+
+    [Fact]
+    public async Task TitleSearch_ForATitleThatEndsInAYear_AsksOnce()
+    {
+        _tmdb.OnSearch("Wonder Woman 1984", null, TitleKind.Movie, Hit(464052, "Wonder Woman 1984"));
+
+        Assert.Single((await _service.SearchTitlesAsync("Wonder Woman 1984", TitleKind.Movie, Ct)).Value!);
+        Assert.Single(_tmdb.Searches);
+    }
+
+    [Fact]
+    public async Task TitleSearch_OfBothKinds_KeepsTheTitlesOfTheYear()
+    {
+        _tmdb.OnSearchAny("Heat", Hit(1, "Heat") with { Year = 1986 }, Hit(949, "Heat") with { Year = 1995 });
+
+        var found = await _service.SearchTitlesAsync("Heat 1995", null, Ct);
+
+        Assert.Equal([949], found.Value!.Select(c => c.TmdbId));
+    }
+
+    [Fact]
+    public async Task TitleSearch_SaysWhyItHasNoAnswer()
+    {
+        _tmdb.Unavailable = UnavailableReason.RateLimited;
+
+        var found = await _service.SearchTitlesAsync("dune", TitleKind.Movie, Ct);
+
+        Assert.Null(found.Value);
+        Assert.Equal(UnavailableReason.RateLimited, found.Problem!.Reason);
+    }
+
+    [Fact]
     public async Task Cancellation_Propagates()
     {
         using var cts = new CancellationTokenSource();

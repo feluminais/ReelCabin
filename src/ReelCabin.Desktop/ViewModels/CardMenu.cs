@@ -541,7 +541,7 @@ public sealed class CardMenu
 
             // Every file of the title, the versions and missing files its page doesn't list included.
             var files = await Task.Run(() => _s.Edits.FileIdsOf(card.TitleId));
-            if (files.Count == 0 || await Dialogs.ChooseMatch(title.Name, title.Kind, title.PickedByHand) is not { } answer) return;
+            if (files.Count == 0 || await MatchMover.AskAsync(_s, files, title.Name, title.Kind, title.PickedByHand) is not { } answer) return;
 
             int moved;
             string? problem;

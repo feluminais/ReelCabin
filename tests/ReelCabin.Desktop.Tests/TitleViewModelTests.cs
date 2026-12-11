@@ -712,57 +712,38 @@ public class TitleViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task FixMatch_OpensSearchPicker()
+    public async Task FixMatch_AsksForTheTitle_AndMovesItsFile()
     {
         _library.Details[1] = FakeLibrary.Movie(1, "Klaus", fileId: 10);
-        _t.Search.Candidates.Add(new SearchCandidate(11, TitleKind.Movie, "Klaus", null, 2019, 50, 8.1, null, null));
-        _t.Search.Candidates.Add(new SearchCandidate(12, TitleKind.Show, "Klaus Show", null, 2001, 5, 6.0, null, null));
+        _library.Paths = [@"D:\Films\Klaus.2019.mkv"];
+        _t.MatchAnswer = new MatchAnswer(new SearchCandidate(12, TitleKind.Show, "Klaus Show", null, 2001, 5, 6.0, null, null));
         var page = await Loaded(1);
 
-        page.FixMatchCommand.Execute(null);
+        await page.FixMatchCommand.ExecuteAsync(null);
 
-        var picker = Assert.IsType<FixMatchPickerViewModel>(page.Picker);
-        Assert.Equal("Klaus", picker.Query);
-        Assert.Equal(MatchFilter.Movies, picker.Filter); // the title's own kind
-        await picker.SearchAsync();
-        Assert.Equal(["Klaus"], picker.Results.Select(r => r.Name));
-        Assert.Equal("2019 \u00b7 Movie \u00b7 8.1", picker.Results[0].Detail);
-        picker.Filter = MatchFilter.All;
-        Assert.Equal(["Klaus", "Klaus Show"], picker.Results.Select(r => r.Name));
-
-        await picker.PickCommand.ExecuteAsync(picker.Results[1]);
-
+        Assert.Equal([new MatchQuestion("Klaus", TitleKind.Movie, "Klaus.2019.mkv")], _t.MatchesAsked);
         Assert.Contains("fix:10:12:Show", _library.Edits);
-        Assert.Null(page.Picker);
         Assert.Equal(1, _t.Identified); // identification runs for the siblings the fix requeued
     }
 
     [AvaloniaFact]
-    public async Task FixMatch_Searches_AfterATypingPause()
+    public async Task FixMatch_ForSeveralFiles_NamesTheFirst_AndCancellingChangesNothing()
     {
-        _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
-        _t.Search.Candidates.Add(new SearchCandidate(11, TitleKind.Movie, "Heat", null, 1995, 50, 8.0, null, null));
-        var page = await Loaded(1);
-        page.FixMatchCommand.Execute(null);
-        var picker = page.Picker!;
-        await picker.SearchAsync();
-        _t.Search.Queries.Clear();
+        AddShow();
+        _library.Paths = [@"D:\Shows\Show\S01E01.mkv", @"D:\Shows\Show\S01E02.mkv", @"D:\Shows\Show\S01E03.mkv"];
+        var page = await Loaded(2);
 
-        picker.Query = "H";
-        picker.Query = "Heat";
-        await Ui.WaitUntil(() => _t.Search.Queries.Count >= 1);
-        // The cancelled pause of "H" must not search too. It runs on the real clock and leaves nothing to wait for.
-        await Task.Delay(2 * FixMatchPickerViewModel.TypingPauseMs);
-        Ui.Flush();
+        await page.FixMatchCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Heat"], _t.Search.Queries); // one search, for the final text
+        Assert.Equal("S01E01.mkv and 2 more files", Assert.Single(_t.MatchesAsked).File);
+        Assert.Empty(_library.Edits);
     }
 
     [AvaloniaTheory]
     [InlineData(false, KeyState.Ok, "Connect to the internet to fix this match")]
     [InlineData(true, KeyState.Missing, "Add a TMDB or OMDb key in Settings")]
     [InlineData(true, KeyState.Rejected, "TMDB rejected the key. Check it in Settings.")]
-    public async Task FixMatch_WithoutTmdb_SaysWhy_AndOpensNoPicker(bool online, KeyState key, string message)
+    public async Task FixMatch_WithoutTmdb_SaysWhy_AndAsksNothing(bool online, KeyState key, string message)
     {
         _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
         _hub.SetOnline(online);
@@ -771,7 +752,7 @@ public class TitleViewModelTests
 
         page.FixMatchCommand.Execute(null);
 
-        Assert.Null(page.Picker);
+        Assert.Empty(_t.MatchesAsked);
         Assert.Equal(message, page.Notice);
     }
 
@@ -780,65 +761,19 @@ public class TitleViewModelTests
     {
         _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
         _library.OnFixMatch = _ => throw new MetadataUnavailableException(UnavailableReason.Offline);
-        _t.Search.Candidates.Add(new SearchCandidate(11, TitleKind.Movie, "Klaus", null, 2019, 50, 8.1, null, null));
         var page = await Loaded(1);
-        page.FixMatchCommand.Execute(null);
-        await page.Picker!.SearchAsync();
 
-        await page.Picker.PickCommand.ExecuteAsync(page.Picker.Results[0]);
+        await PickFirst(page, 11, TitleKind.Movie);
 
         Assert.Equal("Connect to the internet to fix this match", page.Notice);
         Assert.Equal(0, _t.Identified);
         Assert.Equal("Klaus", page.Header.Name);
     }
 
-    [AvaloniaTheory]
-    [InlineData(OnlineState.Offline, "Connect to the internet to search")]
-    [InlineData(OnlineState.NoKey, "Add a TMDB or OMDb key in Settings")]
-    [InlineData(OnlineState.KeyRejected, "TMDB rejected the key. Check it in Settings.")]
-    [InlineData(OnlineState.TooShort, "Type to search")]
-    [InlineData(OnlineState.Failed, "TMDB isn't answering. Try again later.")]
-    [InlineData(OnlineState.Limited, "TMDB request limit reached. Try again later.")]
-    public async Task Picker_ExplainsWhyThereAreNoResults(OnlineState state, string message)
-    {
-        _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
-        _t.Search.State = state;
-        _t.Search.Problem = state switch
-        {
-            OnlineState.KeyRejected => new MetadataProblem(UnavailableReason.KeyRejected, ApiService.Tmdb),
-            OnlineState.Failed => new MetadataProblem(UnavailableReason.ServerError, ApiService.Tmdb),
-            OnlineState.Limited => new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb),
-            _ => null,
-        };
-        var page = await Loaded(1);
-        page.FixMatchCommand.Execute(null);
-
-        await page.Picker!.SearchAsync();
-
-        Assert.Empty(page.Picker.Results);
-        Assert.Equal(message, page.Picker.Message);
-    }
-
-    [AvaloniaFact]
-    public async Task Picker_WithNoMatches_Says()
-    {
-        _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
-        var page = await Loaded(1);
-        page.FixMatchCommand.Execute(null);
-
-        await page.Picker!.SearchAsync();
-
-        Assert.Equal("No matches", page.Picker.Message);
-    }
-
     private async Task PickFirst(TitleViewModel page, int tmdbId, TitleKind kind)
     {
-        _t.Search.Candidates.Clear();
-        _t.Search.Candidates.Add(new SearchCandidate(tmdbId, kind, "Better match", null, 2019, 50, 8.1, null, null));
-        page.FixMatchCommand.Execute(null);
-        page.Picker!.Filter = MatchFilter.All;
-        await page.Picker.SearchAsync();
-        await page.Picker.PickCommand.ExecuteAsync(page.Picker.Results[0]);
+        _t.MatchAnswer = new MatchAnswer(new SearchCandidate(tmdbId, kind, "Better match", null, 2019, 50, 8.1, null, null));
+        await page.FixMatchCommand.ExecuteAsync(null);
     }
 
     [AvaloniaFact]
@@ -910,9 +845,8 @@ public class TitleViewModelTests
     private async Task<TitleViewModel> PickedByHand()
     {
         _library.Details[1] = FakeLibrary.Movie(1, "Wrong", fileId: 10) with { PickedByHand = true };
-        var page = await Loaded(1);
-        page.FixMatchCommand.Execute(null);
-        return page;
+        _t.MatchAnswer = MatchAnswer.Automatic;
+        return await Loaded(1);
     }
 
     private void IdentifyMovesTheFile()
@@ -925,12 +859,13 @@ public class TitleViewModelTests
     public async Task MatchAutomatically_IsOffered_OnlyForAPickByHand()
     {
         var picked = await PickedByHand();
-        Assert.True(picked.Picker!.CanMatchAutomatically);
+        _t.MatchAnswer = null;
+        await picked.FixMatchCommand.ExecuteAsync(null);
+        Assert.True(_t.MatchesAsked[^1].Automatic);
 
         _library.Details[2] = FakeLibrary.Movie(2, "Heat");
-        var found = await Loaded(2);
-        found.FixMatchCommand.Execute(null);
-        Assert.False(found.Picker!.CanMatchAutomatically);
+        await (await Loaded(2)).FixMatchCommand.ExecuteAsync(null);
+        Assert.False(_t.MatchesAsked[^1].Automatic);
     }
 
     [AvaloniaFact]
@@ -940,11 +875,10 @@ public class TitleViewModelTests
         _t.OnIdentify = () => search.Task;
         var page = await PickedByHand();
 
-        var running = page.Picker!.MatchAutomaticallyCommand.ExecuteAsync(null);
+        var running = page.FixMatchCommand.ExecuteAsync(null);
         await Ui.WaitUntil(() => _t.Identified == 1);
 
         Assert.Equal(["forget:1"], _library.Edits);
-        Assert.Null(page.Picker);
         Assert.Equal("Searching again\u2026", page.Notice);
 
         IdentifyMovesTheFile();
@@ -962,7 +896,7 @@ public class TitleViewModelTests
         var page = await PickedByHand();
         _hub.SetIdentificationPause(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb, free));
 
-        await page.Picker!.MatchAutomaticallyCommand.ExecuteAsync(null);
+        await page.FixMatchCommand.ExecuteAsync(null);
 
         Assert.Empty(_library.Edits); // the pick is not taken back for files that would only wait
         Assert.Equal(0, _t.Identified);
@@ -979,7 +913,7 @@ public class TitleViewModelTests
             return Task.CompletedTask;
         };
 
-        await page.Picker!.MatchAutomaticallyCommand.ExecuteAsync(null);
+        await page.FixMatchCommand.ExecuteAsync(null);
 
         Assert.Equal("OMDb request limit reached. Try again later.", page.Notice);
     }
@@ -991,9 +925,9 @@ public class TitleViewModelTests
         _hub.SetIdentificationPause(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb));
         var page = await Loaded(1);
 
-        page.FixMatchCommand.Execute(null);
+        await page.FixMatchCommand.ExecuteAsync(null);
 
-        Assert.NotNull(page.Picker); // background work is paused at its share. A search by hand still has requests
+        Assert.Single(_t.MatchesAsked); // background work is paused at its share. A search by hand still has requests
         Assert.Null(page.Notice);
     }
 
@@ -1002,7 +936,7 @@ public class TitleViewModelTests
     {
         var page = await PickedByHand();
 
-        await page.Picker!.MatchAutomaticallyCommand.ExecuteAsync(null);
+        await page.FixMatchCommand.ExecuteAsync(null);
 
         Assert.Empty(_t.Replaced);
         Assert.Equal(0, _t.WentBack);
@@ -1015,7 +949,7 @@ public class TitleViewModelTests
         var search = new TaskCompletionSource();
         _t.OnIdentify = () => search.Task;
         var page = await PickedByHand();
-        var running = page.Picker!.MatchAutomaticallyCommand.ExecuteAsync(null);
+        var running = page.FixMatchCommand.ExecuteAsync(null);
         await Ui.WaitUntil(() => _t.Identified == 1);
 
         page.Closed();
@@ -1033,7 +967,7 @@ public class TitleViewModelTests
         var page = await PickedByHand();
         _hub.SetOnline(false);
 
-        await page.Picker!.MatchAutomaticallyCommand.ExecuteAsync(null);
+        await page.FixMatchCommand.ExecuteAsync(null);
 
         Assert.Empty(_library.Edits);
         Assert.Equal(0, _t.Identified);

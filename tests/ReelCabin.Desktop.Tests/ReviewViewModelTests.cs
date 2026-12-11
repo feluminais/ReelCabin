@@ -126,65 +126,38 @@ public class ReviewViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task SearchBox_FindsOtherTitles()
+    public async Task Search_AsksWithWhatTheFileNameSays_AndTakesThePick()
     {
-        _library.Review.Add(MovieFile(1, "Heat.1995.mkv", "Heat", 1995, Movie(1, "Wrong", 1986)));
-        _t.Search.Candidates.Add(new SearchCandidate(949, TitleKind.Movie, "Heat", null, 1995, 50, 8.3, null, null));
-        _t.Search.Candidates.Add(new SearchCandidate(5, TitleKind.Show, "Heat Show", null, 2001, 5, 6.0, null, null));
+        _library.Review.Add(MovieFile(1, @"Movies\Heat.1995.mkv", "Heat", 1995, Movie(1, "Wrong", 1986)));
+        _t.MatchAnswer = new MatchAnswer(new SearchCandidate(949, TitleKind.Movie, "Heat", null, 1995, 50, 8.3, null, null));
         var page = await Loaded();
-        var row = page.Groups[0].Rows[0];
 
-        row.SearchCommand.Execute(null);
-        var picker = Assert.IsType<FixMatchPickerViewModel>(row.Picker);
-        await picker.SearchAsync();
-
-        Assert.Equal("Heat", picker.Query); // starts from what the file name says
-        Assert.Equal(["Heat"], picker.Results.Select(c => c.Name)); // a movie file filters to movies first
-        picker.Filter = MatchFilter.All;
-        Assert.Equal(["Heat", "Heat Show"], picker.Results.Select(c => c.Name));
-
-        await picker.PickCommand.ExecuteAsync(picker.Results[0]);
+        await page.Groups[0].Rows[0].SearchCommand.ExecuteAsync(null);
         await page.Identification;
 
+        Assert.Equal([new MatchQuestion("Heat", TitleKind.Movie, @"Movies\Heat.1995.mkv", 1995)], _t.MatchesAsked);
         Assert.Equal(["fix:1:949:Movie"], _library.Edits);
-        Assert.Null(row.Picker);
         Assert.Empty(page.Groups);
     }
 
     [AvaloniaFact]
-    public async Task SearchBox_ForAnEpisode_StartsWithShows()
+    public async Task Search_ForAnEpisode_StartsWithShows_AndCancellingChangesNothing()
     {
         _library.Review.Add(EpisodeFile(1, @"Mystery\Mystery.S01E01.mkv", "Mystery", 1, 1, "Mystery"));
         var page = await Loaded();
 
-        page.Groups[0].Rows[0].SearchCommand.Execute(null);
+        await page.Groups[0].Rows[0].SearchCommand.ExecuteAsync(null);
 
-        Assert.Equal(MatchFilter.Shows, page.Groups[0].Rows[0].Picker!.Filter);
-    }
-
-    [AvaloniaFact]
-    public async Task SearchBox_OpensOnOneRowAtATime()
-    {
-        _library.Review.Add(MovieFile(1, "A.mkv", "A", null));
-        _library.Review.Add(MovieFile(2, "B.mkv", "B", null));
-        var page = await Loaded();
-        var rows = page.Groups[0].Rows;
-
-        rows[0].SearchCommand.Execute(null);
-        rows[1].SearchCommand.Execute(null);
-
-        Assert.Null(rows[0].Picker);
-        Assert.NotNull(rows[1].Picker);
-
-        rows[1].Picker!.CancelCommand.Execute(null);
-        Assert.Null(rows[1].Picker);
+        Assert.Equal(TitleKind.Show, Assert.Single(_t.MatchesAsked).Kind);
+        Assert.Empty(_library.Edits);
+        Assert.Single(page.Groups[0].Rows);
     }
 
     [AvaloniaTheory]
     [InlineData(false, KeyState.Ok, "Connect to the internet to fix this match")]
     [InlineData(true, KeyState.Missing, "Add a TMDB or OMDb key in Settings")]
     [InlineData(true, KeyState.Rejected, "TMDB rejected the key. Check it in Settings.")]
-    public async Task SearchBox_WithoutTmdb_SaysWhy_AndOpensNoPicker(bool online, KeyState key, string message)
+    public async Task Search_WithoutTmdb_SaysWhy_AndAsksNothing(bool online, KeyState key, string message)
     {
         _library.Review.Add(MovieFile(1, "A.mkv", "A", null));
         var page = await Loaded();
@@ -194,7 +167,7 @@ public class ReviewViewModelTests
 
         row.SearchCommand.Execute(null);
 
-        Assert.Null(row.Picker);
+        Assert.Empty(_t.MatchesAsked);
         Assert.Equal(message, row.Notice);
     }
 
@@ -342,7 +315,7 @@ public class ReviewViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task Refresh_QueriesOffTheUiThread_AndKeepsTheOpenSearch()
+    public async Task Refresh_QueriesOffTheUiThread_AndKeepsTheRow()
     {
         _library.Review.Add(MovieFile(1, "A.mkv", "A", null));
         var threads = new List<int>();
@@ -351,14 +324,13 @@ public class ReviewViewModelTests
             if (name == nameof(ILibrary.NeedsReview)) lock (threads) threads.Add(Environment.CurrentManagedThreadId);
         };
         var page = await Loaded();
-        page.Groups[0].Rows[0].SearchCommand.Execute(null);
-        var picker = page.Groups[0].Rows[0].Picker;
+        var row = page.Groups[0].Rows[0];
 
         await page.RefreshAsync(); // the library changed behind the page
 
         Assert.All(threads, id => Assert.NotEqual(Environment.CurrentManagedThreadId, id));
         Assert.Equal(2, threads.Count);
-        Assert.Same(picker, page.Groups[0].Rows[0].Picker);
+        Assert.Same(row, page.Groups[0].Rows[0]);
     }
 
     [AvaloniaFact]
@@ -572,21 +544,25 @@ public class ReviewViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task ARowThatNoLongerMatches_IsReplaced_KeepingItsOpenSearch()
+    public async Task ARowReplacedWhileTheSearchIsOpen_GetsThePicksNotice()
     {
         _library.Review.Add(MovieFile(1, "Heat.mkv", "Heat", null, Movie(1, "Old", 2000)));
+        _library.OnFixMatch = _ => throw new MetadataUnavailableException(UnavailableReason.Offline);
+        var answer = new TaskCompletionSource<MatchAnswer?>();
+        _t.Dialogs = CardDialogs.None with { ChooseMatch = _ => answer.Task };
         var page = await Loaded();
         var first = page.Groups[0].Rows[0];
-        first.SearchCommand.Execute(null);
-        var picker = first.Picker;
+        var searching = first.SearchCommand.ExecuteAsync(null);
 
         _library.Review.Clear();
         _library.Review.Add(MovieFile(1, "Heat.mkv", "Heat", null, Movie(2, "New", 2001)));
         await page.RefreshAsync();
+        answer.SetResult(new MatchAnswer(new SearchCandidate(949, TitleKind.Movie, "Heat", null, 1995, 50, 8.3, null, null)));
+        await searching;
 
         var second = Assert.Single(page.Groups[0].Rows);
         Assert.NotSame(first, second);
-        Assert.Same(picker, second.Picker);
+        Assert.Equal("Connect to the internet to fix this match", second.Notice);
         Assert.Same(second, Assert.Single(page.Items));
     }
 

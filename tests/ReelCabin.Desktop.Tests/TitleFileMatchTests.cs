@@ -204,9 +204,9 @@ public class TitleFileMatchTests
         var asked = new List<string>();
         _t.Dialogs = CardDialogs.None with
         {
-            ChooseMatch = (name, _, _) =>
+            ChooseMatch = question =>
             {
-                asked.Add(name);
+                asked.Add(question.Name);
                 return Task.FromResult<MatchAnswer?>(new MatchAnswer(new SearchCandidate(500, TitleKind.Movie, "Loose Film", null, 2007, 1, 7, null, null)));
             },
         };

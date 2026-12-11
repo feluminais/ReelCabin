@@ -451,13 +451,6 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     public bool HasNotice => Notice is not null;
 
-    /// <summary>The Fix match search. Null while it is closed.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPicker))]
-    public partial FixMatchPickerViewModel? Picker { get; private set; }
-
-    public bool HasPicker => Picker is not null;
-
     /// <summary>What the last "Delete from disk" did, one line each.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDeleteSummary))]
@@ -877,13 +870,13 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         }
     }
 
-    private static string? YearOf(int? year, int? endYear) =>
+    internal static string? YearOf(int? year, int? endYear) =>
         year is not { } y ? null
         : endYear is { } end && end != y ? string.Create(CultureInfo.InvariantCulture, $"{y}–{end}")
         : y.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>"1 h 35 min", or "45 min" under an hour. Null for a show.</summary>
-    private static string? LengthOf(TitleKind kind, int? runtimeMin) =>
+    internal static string? LengthOf(TitleKind kind, int? runtimeMin) =>
         kind != TitleKind.Movie || runtimeMin is not ({ } m and > 0) ? null
         : m < 60 ? string.Create(CultureInfo.InvariantCulture, $"{m} min")
         : m % 60 == 0 ? string.Create(CultureInfo.InvariantCulture, $"{m / 60} h")
@@ -1139,7 +1132,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     // ---- Fix match ----
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
-    private void FixMatch()
+    private async Task FixMatchAsync()
     {
         Notice = null;
         if (ConnectionProblem() is { } problem)
@@ -1150,20 +1143,18 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
         if (_files.Count == 0) return;
 
-        Picker = new FixMatchPickerViewModel(
-            _s.Search, _s.Hub, Header.Name, _kind, PickMatchAsync, () => Picker = null,
-            _pickedByHand ? MatchAutomaticallyAsync : null, _s.VisibleRatings);
+        var fileIds = await AllFilesAsync();
+        if (fileIds.Count == 0 || await MatchMover.AskAsync(_s, fileIds, Header.Name, _kind, _pickedByHand) is not { } answer) return;
+
+        if (answer.Pick is { } choice) await PickMatchAsync(fileIds, choice);
+        else await MatchAutomaticallyAsync();
     }
 
     private string? ConnectionProblem() => MatchProblems.Of(_s.Hub.Current);
 
     // Every file of the title is moved to the pick.
-    private async Task PickMatchAsync(SearchCandidate choice)
+    private async Task PickMatchAsync(IReadOnlyList<int> fileIds, SearchCandidate choice)
     {
-        Picker = null;
-        var fileIds = await AllFilesAsync();
-        if (fileIds.Count == 0) return;
-
         var (moved, problem) = await MatchMover.MoveAsync(_s.Edits, _s.Hub, fileIds, choice);
         if (problem is not null)
         {
@@ -1178,7 +1169,6 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     // The pick is taken back and the files are identified again. The page goes where they end up.
     private async Task MatchAutomaticallyAsync()
     {
-        Picker = null;
         var (files, problem) = await MatchMover.ForgetAsync(_s.Edits, _s.Hub, _titleId);
         Notice = problem;
         if (files.Count == 0) return;
@@ -1280,7 +1270,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             return;
         }
 
-        if (await _s.Dialogs.ChooseMatch(name, _kind, false) is not { Pick: { } choice }) return;
+        if (await MatchMover.AskAsync(_s, [fileId], name, _kind, automatic: false) is not { Pick: { } choice }) return;
 
         var (moved, failure) = await MatchMover.MoveAsync(_s.Edits, _s.Hub, [fileId], choice, alone: true);
         Notice = failure;
