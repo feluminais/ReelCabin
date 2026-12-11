@@ -72,7 +72,7 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
     /// <param name="player">mpv as detected. <see cref="PlayerInfo.ExePath"/> is launched.</param>
     /// <param name="connect">One attempt to connect to the named pipe (name without <c>\\.\pipe\</c>). Null when it does not exist yet.</param>
     /// <param name="start">Starts the player process.</param>
-    /// <param name="time">The clock for throttling positions and judging an early exit.</param>
+    /// <param name="time">The clock for throttling positions, judging an early exit and timing the drain after exit.</param>
     /// <param name="connectTimeout">How long to keep trying to connect after launch (default 5 s).</param>
     /// <param name="retryDelay">The pause between connection attempts (default 100 ms).</param>
     /// <param name="closeTimeout">How long disposal waits for mpv to close before killing it (default 3 s).</param>
@@ -519,8 +519,9 @@ public sealed class MpvSession : IPlayerSession, IAttachableSession, IControllab
         }
 
         // mpv closes its end of the pipe on the way out. Let the read loop deliver what is still in it (the
-        // end-file event comes just before the exit) before the final event shuts the session.
-        if (answered) await run.WaitAsync(_exitDrain).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        // end-file event comes just before the exit) before the final event shuts the session. The bound is only for
+        // a pipe that outlives mpv: once it runs out, lines not yet read are lost.
+        if (answered) await run.WaitAsync(_exitDrain, _time).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         await _stop.CancelAsync().ConfigureAwait(false);
 
         var exit = PlayerLaunch.ExitEvent(_player.Name, PlayerLaunch.ExitCodeOrZero(process), answered, _time.GetElapsedTime(_startStamp));
