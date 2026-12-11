@@ -18,9 +18,11 @@ namespace ReelCabin.Desktop.Tests;
 
 public partial class MainWindowViewModelTests
 {
+    private readonly string _guidePath = Path.Combine(Path.GetTempPath(), $"reelcabin-guide-{Guid.NewGuid():N}.json");
+
     private (MainWindowViewModel Shell, SettingsStore Store) WithGuide(Func<AppSettings, AppSettings>? saved = null)
     {
-        var store = new SettingsStore(Path.Combine(Path.GetTempPath(), $"reelcabin-guide-{Guid.NewGuid():N}.json"));
+        var store = new SettingsStore(_guidePath);
         if (saved is not null) store.Update(saved);
         var settings = new SettingsViewModel(store, new ReelCabin.Core.Players.PlayerDetector(_ => false, () => [], _hub),
             _hub, () => Task.FromResult<string?>(null), _ => { });
