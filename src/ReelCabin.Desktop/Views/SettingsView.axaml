@@ -635,6 +635,20 @@
                                     <CheckBox Content="{Binding LightPostersLabel}" IsChecked="{Binding LightPosters}" />
                                 </StackPanel>
                             </StackPanel>
+                            <StackPanel x:Name="AwakePart" Spacing="8">
+                                <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="{Binding AwakeTitle}" />
+                                <ToggleSwitch x:Name="AwakeStreamingSwitch" IsChecked="{Binding AwakeWhileStreaming}" OnContent="{Binding AwakeStreamingLabel}"
+                                              OffContent="{Binding AwakeStreamingLabel}" AutomationProperties.Name="{Binding AwakeStreamingLabel}"
+                                              IsVisible="{Binding CanShare}" />
+                                <ToggleSwitch x:Name="AwakeSharingSwitch" IsChecked="{Binding AwakeWhileSharing}" OnContent="{Binding AwakeSharingLabel}"
+                                              OffContent="{Binding AwakeSharingLabel}" AutomationProperties.Name="{Binding AwakeSharingLabel}"
+                                              IsVisible="{Binding CanShare}" />
+                                <ToggleSwitch x:Name="AwakePlayingSwitch" IsChecked="{Binding AwakeWhilePlaying}" OnContent="{Binding AwakePlayingLabel}"
+                                              OffContent="{Binding AwakePlayingLabel}" AutomationProperties.Name="{Binding AwakePlayingLabel}" />
+                                <ToggleSwitch x:Name="AwakeOpenSwitch" IsChecked="{Binding AwakeWhileOpen}" OnContent="{Binding AwakeOpenLabel}"
+                                              OffContent="{Binding AwakeOpenLabel}" AutomationProperties.Name="{Binding AwakeOpenLabel}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding AwakeHint}" />
+                            </StackPanel>
                         </StackPanel>
 
                         <Border x:Name="RuleBeforeAccount" Classes="rule" />

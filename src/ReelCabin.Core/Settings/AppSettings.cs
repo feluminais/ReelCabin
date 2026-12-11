@@ -139,6 +139,9 @@ public sealed record AppSettings
     /// <summary>Draw less, for a slow PC.</summary>
     public LowSpecSettings LowSpec { get; init; } = new();
 
+    /// <summary>When the PC is kept from going to sleep.</summary>
+    public KeepAwakeSettings KeepAwake { get; init; } = new();
+
     public SharingSettings Sharing { get; init; } = new();
 
     /// <summary>Whose library this PC shows. Unset until someone chooses. A PC that already has a library then stays local.</summary>
@@ -184,6 +187,21 @@ public sealed record LowSpecSettings
     /// <summary><see cref="LightPosters"/> applies.</summary>
     [JsonIgnore]
     public bool Light => On && LightPosters;
+}
+
+/// <summary>The cases in which the PC is kept awake. The screen may still turn off.</summary>
+public sealed record KeepAwakeSettings
+{
+    /// <summary>Someone streams or downloads from this PC's shared library.</summary>
+    public bool Streaming { get; init; } = true;
+
+    public bool Sharing { get; init; }
+
+    /// <summary>A player started or followed by the app plays. A paused one doesn't count.</summary>
+    public bool Playback { get; init; }
+
+    /// <summary>The app runs, also without a window in the tray.</summary>
+    public bool AppOpen { get; init; }
 }
 
 public sealed record SharingSettings
