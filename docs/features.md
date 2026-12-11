@@ -2,7 +2,8 @@
 
 ## Browse and search
 
-- Home shows what you started, the next episode of what you finished, and what was added recently.
+- Home shows what you started, the next episode of what you finished, and what was added recently. `Q` and `E`
+  page through Continue watching, `A` and `D` through Recently added.
 - `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the description and
   rating of a show outside your library. Type `>` for commands such as *Rescan library*. With nothing typed it lists your
   last 20 searches.

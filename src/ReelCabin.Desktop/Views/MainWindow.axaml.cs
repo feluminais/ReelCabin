@@ -326,10 +326,19 @@ public partial class MainWindow : Window
         {
             e.Handled = _vm.CurrentPage is PageViewModel shown && shown.GoBack() || CloseGuideInFront();
         }
-        else if (HistoryStep(e) is { } back && FocusManager?.GetFocusedElement() is not TextBox)
+        else if (FocusManager?.GetFocusedElement() is TextBox)
         {
-            // Only a key no control used: a list moving its selection, or a text box deleting a letter, keeps it.
+            // A letter or Backspace is typing.
+        }
+        else if (HistoryStep(e) is { } back)
+        {
+            // Only a key no control used: a list moving its selection keeps it.
             e.Handled = back ? _vm.StepBack() : _vm.Forward();
+        }
+        else if (e.KeyModifiers == KeyModifiers.None && _vm.CurrentPage is HomeViewModel)
+        {
+            // From anywhere in the window, such as the sidebar button that opened Home.
+            e.Handled = PageHost.FindDescendantOfType<HomeView>()?.PageRow(e.Key) == true;
         }
     }
 

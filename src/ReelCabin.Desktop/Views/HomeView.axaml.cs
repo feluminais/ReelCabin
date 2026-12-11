@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using ReelCabin.Desktop.Controls;
 using ReelCabin.Desktop.ViewModels;
@@ -8,14 +9,16 @@ namespace ReelCabin.Desktop.Views;
 
 public partial class HomeView : UserControl
 {
+    private readonly RowPager _continuePager;
+    private readonly RowPager _recentPager;
     private bool _pulseContinue;
     private bool _pulseRecent;
 
     public HomeView()
     {
         InitializeComponent();
-        _ = new RowPager(ContinueRow, ContinueItems, ContinuePrevious, ContinueNext, ContinueEdges, ContinueEdgePrevious, ContinueEdgeNext);
-        _ = new RowPager(RecentRow, RecentItems, RecentPrevious, RecentNext, RecentEdges, RecentEdgePrevious, RecentEdgeNext);
+        _continuePager = new RowPager(ContinueRow, ContinueItems, ContinuePrevious, ContinueNext, ContinueEdges, ContinueEdgePrevious, ContinueEdgeNext);
+        _recentPager = new RowPager(RecentRow, RecentItems, RecentPrevious, RecentNext, RecentEdges, RecentEdgePrevious, RecentEdgeNext);
         ContinueTypes.SelectionChanged += (_, _) => _pulseContinue = true;
         RecentTypes.SelectionChanged += (_, _) => _pulseRecent = true;
         _ = new CardGestures(this, Locate);
@@ -25,6 +28,22 @@ public partial class HomeView : UserControl
         {
             if (TopLevel.GetTopLevel(this) is not null) WatchHome(DataContext as HomeViewModel);
         };
+    }
+
+    /// <summary>Pages a row: Q and E for Continue watching, A and D for Recently added. False for any other key.</summary>
+    public bool PageRow(Key key)
+    {
+        switch (key)
+        {
+            case Key.Q or Key.E:
+                _continuePager.Page(back: key == Key.Q);
+                return true;
+            case Key.A or Key.D:
+                _recentPager.Page(back: key == Key.A);
+                return true;
+            default:
+                return false;
+        }
     }
 
     private HomeViewModel? _home;
