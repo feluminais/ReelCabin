@@ -10,10 +10,11 @@
   a crash at startup fails here.
 
   The script builds the r8check APK (the release build signed with the debug key, see android/app/build.gradle.kts)
-  unless -Apk names one, and builds ReelCabin.Server.Tests. It starts the LanHost test, which serves one playable film
-  over TLS on 127.0.0.1, and a new emulator made for this run only: its AVD lives in the run folder and is deleted at
-  the end, so no AVD of yours is opened or changed. The emulator runs without a window, audio or cameras, on 4 cores
-  at below-normal priority. Every adb command names its serial, so a phone plugged in meanwhile is never touched.
+  unless -Apk names one, and builds ReelCabin.Server.Tests. It starts the LanHost test, which serves one playable
+  25-second film over TLS on 127.0.0.1, and a new emulator made for this run only: its AVD lives in the run folder and
+  is deleted at the end, so no AVD of yours is opened or changed. The emulator runs without a window, audio or cameras,
+  on 4 cores with 3 GB at below-normal priority. Every adb command names its serial, so a phone plugged in meanwhile
+  is never touched.
 
   Five stages, each judged from what the app shows:
     1. Connect: the invite and the account's password are typed in, and Home says it is connected to the server.
