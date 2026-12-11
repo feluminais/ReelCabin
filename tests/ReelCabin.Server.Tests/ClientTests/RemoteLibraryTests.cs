@@ -98,7 +98,7 @@ public sealed class RemoteLibraryTests
             _disposables.Add(gone);
             var endpoint = new ServerEndpoint(
                 "Gone", [gone.Address], CertificateStore.Fingerprint(Fixture.NewCertificate()));
-            var client = new ApiClient(endpoint, () => Phone.Token, _ => { }) { Connect = FastRefusal.ConnectAsync };
+            var client = new ApiClient(endpoint, () => Phone.Token, _ => { }, connect: FastRefusal.ConnectAsync);
             _disposables.Add(client);
             return client;
         }
