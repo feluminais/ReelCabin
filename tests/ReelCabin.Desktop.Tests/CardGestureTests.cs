@@ -929,7 +929,7 @@ public class CardGestureTests
 
         Assert.InRange(near, 0.21, 0.99);
         Assert.Equal(0.2, Picture(window).Opacity, 3);
-        await Task.Delay(200); // about twelve frames of the edge scrolling that a7ba653 removed, if it ever came back
+        await Task.Delay(200); // about twelve frames: long enough for edge scrolling during a drag to show
         Settle(window);
         Assert.Equal(0, scroller.Offset.Y);
         Press(window, PhysicalKey.Escape);
