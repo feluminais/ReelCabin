@@ -17,6 +17,9 @@ public partial class SearchPalette : UserControl
 
         // The arrows, Enter and Escape belong to the palette, whatever the box would do with them.
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+
+        // A press on a button that can't take the focus moves it to the window's root, and typing would go nowhere.
+        AddHandler(Button.ClickEvent, (_, _) => Input.Focus());
     }
 
     /// <summary>Puts the caret in the box, with what it holds selected.</summary>

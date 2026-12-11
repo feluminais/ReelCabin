@@ -310,6 +310,7 @@ public static class GuideTopics
                     "Type > (the greater-than sign) at the start to list commands, such as Rescan library. Words after it narrow the list.",
                     "Search movies, Search shows, Search people (commands): keep the results to one section until you press Escape, or Backspace in an empty box.",
                     "An empty box lists your last 20 searches.",
+                    "A search stays in the box for 5 minutes after you close it.",
                 ]),
                 new("Notes",
                 [

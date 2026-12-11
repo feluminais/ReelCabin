@@ -75,12 +75,17 @@
                                 <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.14" /></Transitions>
                             </Border.Transitions>
                         </Border>
-                        <Grid ColumnDefinitions="Auto,*">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
                             <TextBlock Text="{Binding FilterEntryLabel}" IsVisible="{Binding HasActiveFilter}"
                                        FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" Margin="6,0,2,0" />
                             <TextBox x:Name="Input" Grid.Column="1" Classes="bare" Text="{Binding Query}"
                                      FontSize="{DynamicResource BodyFontSize}" PlaceholderText="{Binding Placeholder}"
                                      ToolTip.Tip="Search movies, shows, actors, directors, genres or decades. Start with &gt; (greater-than sign) for commands. Type @director, @year or @years to filter." />
+                            <Button x:Name="ClearButton" Grid.Column="2" Classes="icon clearFind" Focusable="False" VerticalAlignment="Center"
+                                    IsVisible="{Binding CanClear}" Command="{Binding ResetCommand}"
+                                    ToolTip.Tip="Clear search" AutomationProperties.Name="Clear search">
+                                <Path Classes="icon" Data="{StaticResource IconClose}" />
+                            </Button>
                         </Grid>
                     </Grid>
                 </Grid>
