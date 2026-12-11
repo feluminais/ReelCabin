@@ -56,20 +56,29 @@
             <Setter Property="Opacity" Value="0.5" />
         </Style>
         <Style Selector="Button.titlePlay">
-            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource LinkTextBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
         </Style>
         <Style Selector="Button.titlePlay /template/ ContentPresenter#PART_ContentPresenter, Button.titlePlay:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.titlePlay:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.titlePlay:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
         </Style>
-        <!-- A lighter wash slides over the fill on hover (ported from 08-sliding-fill), up to the Resume progress when there is one. -->
+        <Style Selector="Button.titlePlay /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource LinkTextBrush}" />
+        </Style>
+        <Style Selector="Button.titlePlay:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.titlePlay:focus-visible /template/ ContentPresenter#PART_ContentPresenter, Button.titlePlay:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <!-- Soft tinted ghost wash, with an accent fill that slides in on hover (ported from 08-sliding-fill), up to the Resume progress when there is one. -->
+        <Style Selector="Button.titlePlay Border.playWash">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Opacity" Value="0.11" />
+        </Style>
         <Style Selector="Button.titlePlay ProgressBar.playSlideFill, Button.titlePlay Border.playSlideFull">
-            <Setter Property="Opacity" Value="0.16" />
+            <Setter Property="Opacity" Value="0.34" />
             <Setter Property="RenderTransformOrigin" Value="0%,50%" />
             <Setter Property="RenderTransform" Value="scaleX(0)" />
             <Setter Property="Transitions">
@@ -84,13 +93,19 @@
         </Style>
         <Style Selector="Button.titlePlay:pressed ProgressBar.playSlideFill, Button.titlePlay:pressed Border.playSlideFull">
             <Setter Property="RenderTransform" Value="scaleX(1)" />
-            <Setter Property="Opacity" Value="0.28" />
+            <Setter Property="Opacity" Value="0.46" />
         </Style>
         <Style Selector="Button.titlePlay Path.icon">
-            <Setter Property="Stroke" Value="{DynamicResource OnAccentBrush}" />
+            <Setter Property="Stroke" Value="{DynamicResource LinkTextBrush}" />
         </Style>
         <Style Selector="Button.titlePlay Path.iconFill">
-            <Setter Property="Fill" Value="{DynamicResource OnAccentBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource LinkTextBrush}" />
+        </Style>
+        <Style Selector="Button.titlePlay:pointerover Path.icon, Button.titlePlay:focus-visible Path.icon">
+            <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="Button.titlePlay:pointerover Path.iconFill, Button.titlePlay:focus-visible Path.iconFill">
+            <Setter Property="Fill" Value="{DynamicResource AccentTextBrush}" />
         </Style>
         <Style Selector="Button.titlePlay:disabled">
             <Setter Property="Opacity" Value="0.45" />
@@ -277,12 +292,13 @@
                                             ToolTip.Tip="{Binding PlayText}" AutomationProperties.Name="{Binding PlayText}">
                                         <Border CornerRadius="6" ClipToBounds="True">
                                             <Panel>
-                                                <Border Classes="playSlideFull" Background="{DynamicResource OnAccentBrush}"
+                                                <Border Classes="playWash" IsHitTestVisible="False" />
+                                                <Border Classes="playSlideFull" Background="{DynamicResource AccentBrush}"
                                                         IsVisible="{Binding !HasPlayProgress}" IsHitTestVisible="False" />
                                                 <ProgressBar Classes="playSlideFill" VerticalAlignment="Stretch" MinWidth="0" MinHeight="0"
                                                              Minimum="0" Maximum="1" Value="{Binding PlayProgress}"
                                                              IsVisible="{Binding HasPlayProgress}" IsHitTestVisible="False"
-                                                             Background="Transparent" Foreground="{DynamicResource OnAccentBrush}" />
+                                                             Background="Transparent" Foreground="{DynamicResource AccentBrush}" />
                                                 <Grid ColumnDefinitions="Auto,Auto" HorizontalAlignment="Center" Margin="10,0">
                                                     <Panel Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
                                                         <Path Classes="iconFill" Data="{StaticResource IconTitlePlay}"
@@ -296,10 +312,10 @@
                                                                TextTrimming="CharacterEllipsis" />
                                                 </Grid>
                                                 <Panel VerticalAlignment="Bottom" Margin="12,0,12,5" IsVisible="{Binding HasPlayProgress}" IsHitTestVisible="False">
-                                                    <Border Background="{DynamicResource OnAccentBrush}" CornerRadius="1.5" Opacity="0.3" />
+                                                    <Border Background="{DynamicResource AccentBrush}" CornerRadius="1.5" Opacity="0.25" />
                                                     <ProgressBar x:Name="PlayProgressBar" Height="3" MinWidth="0" MinHeight="0" Minimum="0" Maximum="1"
                                                                  Value="{Binding PlayProgress}" CornerRadius="1.5"
-                                                                 Background="Transparent" Foreground="{DynamicResource OnAccentBrush}" />
+                                                                 Background="Transparent" Foreground="{DynamicResource AccentBrush}" />
                                                 </Panel>
                                             </Panel>
                                         </Border>
