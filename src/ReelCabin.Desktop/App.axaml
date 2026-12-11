@@ -40,8 +40,10 @@
             <StreamGeometry x:Key="IconAddToCollection">M4 7 H16 Q16.5 7 16.5 7.5 V15.5 Q16.5 16 16 16 H4 Q3.5 16 3.5 15.5 V7.5 Q3.5 7 4 7 Z M5.5 4.8 H14.5 M7 2.8 H13 M10 9.5 V13.5 M8 11.5 H12</StreamGeometry>
             <StreamGeometry x:Key="IconRemoveFromCollection">M4 7 H16 Q16.5 7 16.5 7.5 V15.5 Q16.5 16 16 16 H4 Q3.5 16 3.5 15.5 V7.5 Q3.5 7 4 7 Z M5.5 4.8 H14.5 M7 2.8 H13 M8 11.5 H12</StreamGeometry>
             <StreamGeometry x:Key="IconResetProgress">M4.5 10 A5.5 5.5 0 1 0 6.1 6.1 M6 3 V6.5 H9.5</StreamGeometry>
-            <StreamGeometry x:Key="IconShow">M2.5 10 Q10 2.5 17.5 10 Q10 17.5 2.5 10 Z M10 7.75 A2.25 2.25 0 1 0 10 12.25 A2.25 2.25 0 1 0 10 7.75 Z</StreamGeometry>
-            <StreamGeometry x:Key="IconHide">M2.5 10 Q10 2.5 17.5 10 Q10 17.5 2.5 10 Z M10 7.75 A2.25 2.25 0 1 0 10 12.25 A2.25 2.25 0 1 0 10 7.75 Z M4 4 L16 16</StreamGeometry>
+            <!-- Hide and Show a title: a poster card, so they never look like the watched eyes beside them in the selection bar. -->
+            <StreamGeometry x:Key="IconShow">M6.5 3 H13.5 Q15 3 15 4.5 V15.5 Q15 17 13.5 17 H6.5 Q5 17 5 15.5 V4.5 Q5 3 6.5 3 Z M10 13.5 V7 M7.6 9.4 L10 7 L12.4 9.4</StreamGeometry>
+            <StreamGeometry x:Key="IconHide">M6.5 3 H13.5 Q15 3 15 4.5 V15.5 Q15 17 13.5 17 H6.5 Q5 17 5 15.5 V4.5 Q5 3 6.5 3 Z M3.5 3.5 L16.5 16.5</StreamGeometry>
+            <StreamGeometry x:Key="IconNoSpoilers">M2.5 10 Q10 2.5 17.5 10 Q10 17.5 2.5 10 Z M10 7.75 A2.25 2.25 0 1 0 10 12.25 A2.25 2.25 0 1 0 10 7.75 Z M4 4 L16 16</StreamGeometry>
             <StreamGeometry x:Key="IconRemoveFromLibrary">M4 4 H16 V16 H4 Z M7.5 7.5 L12.5 12.5 M12.5 7.5 L7.5 12.5</StreamGeometry>
             <StreamGeometry x:Key="IconTiles">M4 4 H9 V9 H4 Z M11 4 H16 V9 H11 Z M4 11 H9 V16 H4 Z M11 11 H16 V16 H11 Z</StreamGeometry>
             <StreamGeometry x:Key="IconList">M3.5 5.5 H4.5 M3.5 10 H4.5 M3.5 14.5 H4.5 M7.5 5.5 H16.5 M7.5 10 H16.5 M7.5 14.5 H16.5</StreamGeometry>

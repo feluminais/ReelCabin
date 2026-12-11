@@ -644,7 +644,7 @@
 
                         <StackPanel x:Name="AntiSpoilerSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowAntiSpoilerSection}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Path Classes="icon sectionIcon" Data="{StaticResource IconHide}" />
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconNoSpoilers}" />
                                 <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="{Binding AntiSpoilerTitle}" VerticalAlignment="Center" />
                             </StackPanel>
                             <ToggleSwitch x:Name="CastEpisodeCountSwitch" IsChecked="{Binding ShowCastEpisodeCount}"
