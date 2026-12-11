@@ -756,6 +756,52 @@ public class HomeViewModelTests : IDisposable
         Assert.Equal(expected, RowPager.PreviousPage(Cards, offset, viewport, max));
 
     [AvaloniaFact]
+    public async Task Rows_PageWithTheKeyboard_FromAnywhereButATextBox()
+    {
+        for (var i = 1; i <= 14; i++)
+        {
+            _library.Recent.Add(FakeLibrary.Card(i, $"Film {i}"));
+            _library.Continue.Add(FakeLibrary.Resume(i, $"Show {i}"));
+        }
+        var (shell, _) = await LoadedHome();
+        var window = new MainWindow { DataContext = shell, Width = 900, Height = 700 };
+        window.Show();
+        window.Resources["SmoothScrolling"] = false;
+        Ui.Flush();
+        try
+        {
+            var continueRow = window.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Name == "ContinueRow");
+            var recentRow = window.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Name == "RecentRow");
+            window.FindControl<Button>("StatusStrip")!.Focus();
+            Ui.Flush();
+
+            window.KeyPressQwerty(PhysicalKey.E, RawInputModifiers.None);
+            Assert.True(continueRow.Offset.X > 0);
+            Assert.Equal(0, recentRow.Offset.X);
+            window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.None);
+            Assert.Equal(0, continueRow.Offset.X);
+
+            window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.None);
+            Assert.True(recentRow.Offset.X > 0);
+            Assert.Equal(0, continueRow.Offset.X);
+            window.KeyPressQwerty(PhysicalKey.A, RawInputModifiers.None);
+            Assert.Equal(0, recentRow.Offset.X);
+
+            // Typing a search moves nothing.
+            shell.OpenSearchCommand.Execute(null);
+            Ui.Flush();
+            window.KeyPressQwerty(PhysicalKey.E, RawInputModifiers.None);
+            window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.None);
+            Assert.Equal(0, continueRow.Offset.X);
+            Assert.Equal(0, recentRow.Offset.X);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Rows_PageWithTheArrows_AndLeaveTheWheelToThePage()
     {
         for (var i = 1; i <= 14; i++)

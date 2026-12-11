@@ -35,10 +35,10 @@ public sealed class RowPager
         _edges = edges;
         _edgePrevious = edgePrevious;
         _edgeNext = edgeNext;
-        previous.Click += (_, _) => Go(back: true);
-        next.Click += (_, _) => Go(back: false);
-        edgePrevious.Click += (_, _) => Go(back: true);
-        edgeNext.Click += (_, _) => Go(back: false);
+        previous.Click += (_, _) => Page(back: true);
+        next.Click += (_, _) => Page(back: false);
+        edgePrevious.Click += (_, _) => Page(back: true);
+        edgeNext.Click += (_, _) => Page(back: false);
         edges.PointerMoved += (_, e) =>
         {
             _pointerX = e.GetPosition(edges).X;
@@ -57,7 +57,8 @@ public sealed class RowPager
 
     private Vector TargetOffset => (_row.Presenter as SmoothScrollPresenter)?.TargetOffset ?? _row.Offset;
 
-    private void Go(bool back)
+    /// <summary>Moves the row by a page. At its end it stays.</summary>
+    public void Page(bool back)
     {
         var offset = TargetOffset;
         var at = offset.X;
