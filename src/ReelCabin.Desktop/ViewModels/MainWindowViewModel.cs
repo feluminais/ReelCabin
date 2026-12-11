@@ -408,8 +408,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     partial void OnIsSearchOpenChanged(bool value)
     {
-        if (value) Search.Reset();
-        else Search.Cancel();
+        if (value) Search.Open();
+        else Search.Leave();
     }
 
     partial void OnCurrentPageChanged(ObservableObject oldValue, ObservableObject newValue)

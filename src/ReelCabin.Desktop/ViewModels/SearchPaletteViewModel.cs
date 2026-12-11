@@ -126,6 +126,9 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     /// <summary>How long typing must pause before TMDB is asked.</summary>
     public static readonly TimeSpan OnlineDelay = TimeSpan.FromMilliseconds(300);
 
+    /// <summary>How long a closed palette keeps its search.</summary>
+    public static readonly TimeSpan KeepFor = TimeSpan.FromMinutes(5);
+
     private readonly ISearchService _search;
     private readonly ILibrary _library;
     private readonly PaletteActions _actions;
@@ -149,6 +152,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     private Task _libraryTask = Task.CompletedTask;
     private Task _onlineTask = Task.CompletedTask;
     private string? _lastFailure;
+    private long _leftAt; // the time stamp of the last Leave
     private bool _libraryPending; // a viewer's library group hasn't answered for the current text
     private string _rowQuery = ""; // the text the rows being built answer for. Opening one of them remembers it
     private PaletteSection? _scope; // a "Search people" command keeps the results to that section
@@ -179,15 +183,15 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
     /// <summary>What the box holds.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FilterHint))]
+    [NotifyPropertyChangedFor(nameof(FilterHint), nameof(CanClear))]
     public partial string Query { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasActiveFilter), nameof(Placeholder), nameof(FilterEntryLabel), nameof(FilterEntryOpacity), nameof(FilterHint))]
+    [NotifyPropertyChangedFor(nameof(HasActiveFilter), nameof(Placeholder), nameof(FilterEntryLabel), nameof(FilterEntryOpacity), nameof(FilterHint), nameof(CanClear))]
     public partial PaletteFilterKind? ActiveFilter { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFilters))]
+    [NotifyPropertyChangedFor(nameof(HasFilters), nameof(CanClear))]
     public partial IReadOnlyList<PaletteFilterChip> Filters { get; private set; } = [];
 
     public bool HasFilters => Filters.Count > 0;
@@ -215,7 +219,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
     /// <summary>The one section searched, beside the box ("People"). Null when every section is.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasScope), nameof(Placeholder))]
+    [NotifyPropertyChangedFor(nameof(HasScope), nameof(Placeholder), nameof(CanClear))]
     public partial string? ScopeText { get; private set; }
 
     public bool HasScope => ScopeText is not null;
@@ -248,7 +252,27 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     /// <summary>Completes when the latest keystroke has been answered in full (or dropped): library and online.</summary>
     public Task Settled => Task.WhenAll(_libraryTask, _onlineTask);
 
-    /// <summary>Empties the box and the results, for the next time the palette opens.</summary>
+    /// <summary>Whether there is a search to clear: text, a filter or a section.</summary>
+    public bool CanClear => Query.Length > 0 || HasActiveFilter || HasFilters || HasScope;
+
+    /// <summary>The palette opened: the search left there a moment ago runs again, anything else starts empty.</summary>
+    public void Open()
+    {
+        var searched = Query.Trim().Length > 0 || _filterSearchText.Length > 0 || HasFilters;
+        var command = Query.TrimStart().StartsWith('>');
+        if (searched && !command && _time.GetElapsedTime(_leftAt) < KeepFor) Update(Query);
+        else Reset();
+    }
+
+    /// <summary>The palette closed: the search in flight stops.</summary>
+    public void Leave()
+    {
+        _leftAt = _time.GetTimestamp();
+        Cancel();
+    }
+
+    /// <summary>Empties the box and the results.</summary>
+    [RelayCommand]
     public void Reset()
     {
         SetScope(null);
@@ -259,8 +283,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         Update(""); // the text may already have been empty, which raises no change
     }
 
-    /// <summary>Stops the search in flight. The palette closed.</summary>
-    public void Cancel()
+    private void Cancel()
     {
         _onlineCancel?.Cancel();
         _libraryQuery.Discard();
