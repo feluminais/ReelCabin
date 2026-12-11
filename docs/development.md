@@ -202,7 +202,8 @@ the baselines again. Look over the changed PNGs before committing them. A failed
 `_compare.png` beside it in `android/app/build/outputs/roborazzi/`.
 
 Most tests stand in for the downloads database with `FakeDownloadDb`. `DownloadDbContract` runs the same tests on the
-fake and on the real Room database in memory, so the fake can't drift from the SQL.
+fake and on the real Room database in memory, so where the two answer a case the contract covers differently, a test
+fails.
 
 `qualityCheck` also measures line coverage with Kover and fails under 69%. Generated code and previews are left out.
 The report is `android/app/build/reports/kover/reportDebug.xml`.
