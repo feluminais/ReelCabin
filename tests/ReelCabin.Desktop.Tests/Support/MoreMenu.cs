@@ -1,6 +1,8 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 
 namespace ReelCabin.Desktop.Tests.Support;
 
@@ -10,8 +12,9 @@ internal static class MoreMenu
     /// <summary>Opens the button's menu and returns the entries it shows.</summary>
     public static List<MenuItem> Open(Button more)
     {
-        var flyout = (MenuFlyout)more.Flyout!;
-        flyout.ShowAt(more);
+        if (more.Flyout is null) more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); // a row's, made by the click
+        else more.Flyout.ShowAt(more);
+        var flyout = (MenuFlyout)(more.Flyout ?? FlyoutBase.GetAttachedFlyout(more))!;
         Ui.Flush();
         return flyout.Items.OfType<MenuItem>().Where(i => i.IsVisible).ToList();
     }

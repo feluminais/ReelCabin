@@ -418,6 +418,9 @@ internal sealed class Titles
     /// <summary>The session bar the pages start and join rooms through. Null for a run without watch together.</summary>
     public PartyBarViewModel? Party { get; set; }
 
+    /// <summary>The rating settings the pages follow. Null shows every rating, without vote counts.</summary>
+    public RatingSwitches? Ratings { get; set; }
+
     /// <summary>Every show whose missing seasons a page asked for, as (title id, TMDB id).</summary>
     public List<(int TitleId, int TmdbId)> SeasonFills { get; } = [];
 
@@ -433,6 +436,7 @@ internal sealed class Titles
         Players = () => Players.ToList(),
         Confirm = prompt => { Confirmations.Add(prompt); return Task.FromResult(ConfirmAnswer); },
         Party = Party,
+        Ratings = Ratings,
         Dialogs = Dialogs,
         Owner = Library,
         People = People,

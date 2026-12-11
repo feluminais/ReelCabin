@@ -570,7 +570,7 @@ public class LibraryEpisodeMapTests
         await page.RefreshAsync();
         await Ui.WaitUntil(() => page.ListedSeason?.Episodes.Take(2).All(e => e.Ratings.Count > 0) == true);
         var view = new TitleView { DataContext = page };
-        var window = new Window { Width = 1200, Height = 1100, Content = view };
+        var window = new Window { Width = 1200, Height = 1600, Content = view }; // room for every row
         UiSizes.For(new AppSettings { UiSizePercent = scale, GrowWithWindow = false }, 1200).Apply(window.Resources, 1);
         window.Show();
         try
@@ -611,7 +611,7 @@ public class LibraryEpisodeMapTests
         Assert.Equal([false, false, true, false, false, true, true, true], episodes.SelectMany(e => e.RatingSlots.Select(s => s.IsBlank)));
 
         var view = new TitleView { DataContext = page };
-        var window = new Window { Width = width, Height = 1200, Content = view };
+        var window = new Window { Width = width, Height = 1600, Content = view };
         window.Show();
         try
         {
@@ -765,6 +765,65 @@ public class LibraryEpisodeMapTests
 
         Assert.Single(extents);
         Assert.Equal([TitleViewModel.RowHeight], heights);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task TheNameAndBack_ArePinnedToTheTop_OnceTheHeaderHasScrolledOut()
+    {
+        var episodes = Enumerable.Range(1, 60).Select(i => FakeLibrary.Episode(i, 1, i, $"Episode {i}", 1000 + i)).ToArray();
+        _library.Details[2] = FakeLibrary.Show(2, "Long runner", FakeLibrary.Season(2, 1, episodes));
+        _library.Next[2] = 1001;
+        var page = await Loaded();
+        var view = new TitleView { DataContext = page };
+        var window = new Window { Width = 1000, Height = 700, Content = view };
+        window.Show();
+        Ui.Flush();
+        window.UpdateLayout();
+        var scroller = view.FindControl<ScrollViewer>("PageScroller")!;
+        var bar = view.FindControl<Border>("PinnedBar")!;
+        Assert.False(bar.IsVisible);
+
+        scroller.Offset = new Vector(0, 900);
+        Ui.Flush();
+        window.UpdateLayout();
+        Assert.True(bar.IsVisible);
+        Assert.Equal("Long runner", view.FindControl<TextBlock>("PinnedName")!.Text);
+        bar.GetVisualDescendants().OfType<Button>().Single().Command!.Execute(null);
+        Assert.Equal(1, _t.WentBack);
+
+        // Its line starts and ends with the page's content, in a window wider than the content and in a narrower one.
+        foreach (var width in new[] { 1000, 1400 })
+        {
+            window.Width = width;
+            Ui.Flush();
+            window.UpdateLayout();
+            var line = view.FindControl<Border>("PinnedLine")!;
+            var list = view.FindControl<ItemsControl>("List")!;
+            Assert.Equal(list.TranslatePoint(default, view)!.Value.X, line.TranslatePoint(default, view)!.Value.X, 0.5);
+            Assert.Equal(list.Bounds.Width, line.Bounds.Width, 0.5);
+        }
+
+        window.Width = 1000;
+        Ui.Flush();
+        window.UpdateLayout();
+
+        // A row above the view, brought into it, stops under the bar.
+        var row = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("episodeRow"))
+            .MinBy(b => b.TranslatePoint(default, view)!.Value.Y)!;
+        scroller.Offset = new Vector(0, scroller.Offset.Y + row.TranslatePoint(new Point(0, 30), scroller)!.Value.Y);
+        Ui.Flush();
+        window.UpdateLayout();
+        row.BringIntoView();
+        Ui.Flush();
+        window.UpdateLayout();
+        var barBottom = bar.TranslatePoint(new Point(0, bar.Bounds.Height), view)!.Value.Y;
+        Assert.True(row.TranslatePoint(default, view)!.Value.Y >= barBottom - 0.5);
+
+        scroller.Offset = default;
+        Ui.Flush();
+        window.UpdateLayout();
+        Assert.False(bar.IsVisible);
         window.Close();
     }
 

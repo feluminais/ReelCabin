@@ -354,6 +354,10 @@
                                     </StackPanel>
                                     <CheckBox HorizontalAlignment="Left" Content="{Binding GrowLabel}" IsChecked="{Binding GrowWithWindow}" />
                                 </StackPanel>
+                                <StackPanel x:Name="SkippedQuestions" Orientation="Horizontal" Spacing="16" IsVisible="{Binding SkipsQuestions}">
+                                    <SelectableTextBlock IsTabStop="False" Text="Questions set to “Don't ask again”" VerticalAlignment="Center" />
+                                    <Button Content="Ask again" Command="{Binding AskAgainCommand}" />
+                                </StackPanel>
                             </StackPanel>
                         </StackPanel>
 
@@ -647,6 +651,10 @@
                                           OnContent="{Binding ShowCastEpisodeCountLabel}"
                                           OffContent="{Binding ShowCastEpisodeCountLabel}"
                                           AutomationProperties.Name="{Binding ShowCastEpisodeCountLabel}" />
+                            <ToggleSwitch x:Name="EpisodeFramesSwitch" IsChecked="{Binding ShowEpisodeFrames}"
+                                          OnContent="{Binding ShowEpisodeFramesLabel}"
+                                          OffContent="{Binding ShowEpisodeFramesLabel}"
+                                          AutomationProperties.Name="{Binding ShowEpisodeFramesLabel}" />
                         </StackPanel>
 
                         <Border x:Name="RuleBeforePerformance" Classes="rule" />

@@ -18,10 +18,14 @@
   known, 10 episodes or more count as main and 1 or 2 as secondary. A part whose size can't be told shows under neither.
 - **Movies**, **Shows** and the **Watchlist** filter by name, and under **Filters** by genre, actor, director or
   creator, decade, rating, length and language. Movies and shows can be narrowed to unwatched ones.
-- A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got.
+- A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got. Under it,
+  each episode of a season has a picture, its description and where you stopped. In your own library, an
+  episode TMDB has no picture for shows a frame of its file, when Windows can play the format. **Settings > Anti-spoiler** turns the pictures off.
+- The title's name and **Back** stay at the top of its page as you scroll down.
 - Right-click a poster (or press the Menu key or `Shift+F10`) to play, mark watched or unwatched, reset progress,
   rename, change the poster, fix a wrong match, hide or delete a title without opening its page. A Recently added
   poster can also be removed from that list.
+- On a title's page, right-click the poster to see it large or save the picture to your PC.
 - A new poster can be another one from TMDB or a picture from your PC. The app keeps its own copy of the picture, and
   people watching your shared library see it too.
 - A title TMDB has no poster for gets one from its files: a `poster.jpg`, `folder.jpg` or `<file name>-poster.jpg`
@@ -79,7 +83,7 @@ People watching your shared library don't see collections.
 **IMDb and TMDB ratings.** Every rating carries a small TMDB or IMDb label, and cards show it under the title. A
 **Continue watching** card shows the rating of the movie or show, whichever episode it is on. With both keys, cards,
 full lists, title pages and the episode hover card show both ratings, and **Show TMDB first** decides which one
-leads on cards and in search. Under **Episode graph ratings**, **Auto** follows that order and fills gaps from the other source.
+leads on cards and in search. On a title's page, clicking a rating opens the title on IMDb or TMDB in your browser. Under **Episode graph ratings**, **Auto** follows that order and fills gaps from the other source.
 Choose **IMDb** (via OMDb), **TMDB** or **IMDb pack** to colour the graph using one source.
 Switching needs no new requests. Search results show an IMDb rating only for titles ReelCabin already has stored.
 

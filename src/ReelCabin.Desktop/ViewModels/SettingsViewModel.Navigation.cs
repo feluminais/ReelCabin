@@ -236,7 +236,7 @@ public sealed partial class SettingsViewModel
         _sectionSpecs =
         [
             new(SettingsSectionId.Display, "Display",
-                "display appearance theme dark light default star platinum purple haze hierophant green ui size font scale grow wide window",
+                "display appearance theme dark light default star platinum purple haze hierophant green ui size font scale grow wide window questions dont don't ask again",
                 () => true,
                 IsDisplayModified),
             new(SettingsSectionId.Playback, "Playback",
@@ -248,9 +248,9 @@ public sealed partial class SettingsViewModel
                 () => true,
                 IsTitleCardsModified),
             new(SettingsSectionId.AntiSpoiler, "Anti-spoiler",
-                "anti-spoiler spoiler cast episode count actor",
+                "anti-spoiler spoiler cast episode count actor episode frames pictures stills",
                 () => true,
-                () => ShowCastEpisodeCount != Defaults.ShowCastEpisodeCount),
+                () => ShowCastEpisodeCount != Defaults.ShowCastEpisodeCount || ShowEpisodeFrames != Defaults.ShowEpisodeFrames),
             new(SettingsSectionId.Performance, "Performance",
                 "performance low-spec low spec slow pc still motion animations smooth scrolling light posters memory don't sleep keep awake streams downloads sharing playing open tray",
                 () => true,
