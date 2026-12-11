@@ -43,7 +43,7 @@ public sealed class SchemaV21Tests : IDisposable
         MakeV20File();
 
         using var connection = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(24, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(25, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM title_tracks"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v20.bak")));
     }

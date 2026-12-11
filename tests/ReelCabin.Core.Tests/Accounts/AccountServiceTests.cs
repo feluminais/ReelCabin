@@ -793,7 +793,7 @@ public sealed class AccountServiceTests : IDisposable
     public void Disable_Owner_IsRefused_LeavingDevicesAlone()
     {
         _service.SetOwnerPassword(Good);
-        var device = _service.SignIn("Owner", Good, "Laptop", Address).Issued!;
+        var device = _service.SignIn("Admin", Good, "Laptop", Address).Issued!;
         var closed = new List<int>();
         _service.AccountClosed += closed.Add;
 
@@ -971,7 +971,7 @@ public sealed class AccountServiceTests : IDisposable
     {
         _service.SetOwnerPassword(Good);
 
-        Assert.NotNull(_service.SignIn("Owner", Good, "Laptop", Address).Issued);
+        Assert.NotNull(_service.SignIn("Admin", Good, "Laptop", Address).Issued);
     }
 
     [Fact]
