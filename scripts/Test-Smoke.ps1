@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Starts the published desktop app and checks that it really runs: the smoke test of what ships.
@@ -6,7 +8,7 @@
   a resource that was not copied or a crash on a real window fails here instead of on a user's PC.
 
   The app runs on a Windows desktop of its own (OwnDesktop.psm1), where nothing shows on screen or takes the focus,
-  with a new data folder in %TEMP%, never your own library or settings. It passes when:
+  with a new data folder in %TEMP% that skips first run, never your own library or settings. It passes when:
     1. After 10 s it still runs, shows its main window and nothing else, and the window's thread answers.
     2. A screenshot of the main window is not blank (not one flat colour).
     3. Neither error.log in its data folder nor its own output holds an unhandled exception.

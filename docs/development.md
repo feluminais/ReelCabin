@@ -13,13 +13,25 @@ leaves the shortcut alone. Set `ReelCabinNoShortcut=true` to skip it everywhere.
 
 ## Build and test
 
+The scripts need PowerShell 7.6 or later (`pwsh`) and refuse to start in an older one. The .NET suites need the .NET 10
+SDK. The Android suite also needs JDK 21 and Android SDK 36, found through `ANDROID_HOME` or `sdk.dir` in
+`android/local.properties`. [Android app](#android-app) has the details. Without them, run only the .NET suites:
+
+```powershell
+scripts/Test.ps1 -Suite core,desktop,server
+```
+
+With everything in place, run every suite:
+
 ```powershell
 scripts/Test.ps1
 ```
 
 `scripts/Test.ps1` builds, then runs the .NET tests and the Android checks. It leaves the PC usable meanwhile: it runs at
-below-normal priority, keeps to about 10 threads, and runs one build or test run at a time, so a second run waits for
-the first.
+below-normal priority with the thread and worker caps that `scripts/HeavyJob.psm1` sets, and runs one build or test run
+at a time, so a second run waits for the first. A .NET test run still going after 20 minutes is stopped with everything
+it started. The run then fails with "(time limit)" after the name of what was stopped, so a hung test can't keep the
+other runs waiting.
 
 | Switch | Does |
 | --- | --- |
@@ -34,10 +46,11 @@ The Core and Server tests run their test collections in parallel. The Desktop te
 Avalonia tests share one dispatcher, so the project turns parallel runs off for itself in `TestAppBuilder.cs`. A
 `--parallel` switch on the command line would override that. Tests that need real time to pass run alone in the
 `RealTime` collection. `scripts/Coverage.ps1` runs the tests with coverage, writes an HTML report to
-`coverage-report/` and fails when the line coverage of `ReelCabin.Core` or `ReelCabin.Server` is under 85%. A line
-counts as covered when any test project covers it, and Desktop has no floor. The Coverage workflow on GitHub runs the
-same check every Monday and on demand. `scripts/Test-CoverageFloor.ps1 -Floor 90` checks the files a run already
-left in `TestResults/` against another floor. Warnings are errors, and the Meziantou analyzers run on every build.
+`coverage-report/` and fails when the line coverage of `ReelCabin.Core` or `ReelCabin.Server` is under the floor that
+`scripts/Test-CoverageFloor.ps1` sets. A line counts as covered when any test project covers it, and Desktop has no
+floor. The Coverage workflow on GitHub runs the same check every Monday and on demand.
+`scripts/Test-CoverageFloor.ps1 -Floor 90` checks the files a run already left in `TestResults/` against another
+floor. Warnings are errors, and the Meziantou analyzers run on every build.
 
 On GitHub, the Windows app workflow builds and tests with `dotnet` directly, without the local limits. When a test
 fails there, the run keeps each test project's TRX report for 7 days: download `test-reports` from the run's
@@ -100,7 +113,8 @@ network. They take about a minute and need the Android SDK (`ANDROID_HOME` or `a
 scripts/Test-E2E.ps1
 ```
 
-The script prints where the desktop seat's log and the phone's test report are. Without it the tests are skipped.
+The script prints where the phone's test report is, and after a failure the folder with the server's and the desktop
+seat's logs. A run without the script skips these tests.
 On GitHub, the Phone-to-PC workflow runs the same script on every push and pull request that changes more than docs.
 There it takes no run lock and runs at normal priority without the thread limits.
 
@@ -116,10 +130,8 @@ scripts/Test-Smoke.ps1
 ```
 
 The app runs on a Windows desktop of its own, so no window shows or takes the focus, with a new data folder in
-`%TEMP%` that skips first run. Your own library and settings are never read. The test passes when, after 10 seconds,
-the app still runs and shows its main window, a screenshot of that window is not blank, it has logged no unhandled
-exception, and closing the window ends it within 20 seconds with exit code 0. A failure keeps the run folder with
-the screenshot, the app's output and its data folder, and prints where it is.
+`%TEMP%`. Your own library and settings are never read. `Get-Help scripts/Test-Smoke.ps1` lists what a pass needs
+and what a failure keeps.
 
 Without `-Exe` the script runs `scripts/Publish.ps1` into a temporary folder and deletes it after a pass. Like
 `Publish.ps1`, it then refuses a working tree with uncommitted changes, so commit first. A run takes about 10 seconds
@@ -135,15 +147,13 @@ before a release:
 ```powershell
 scripts/Test-SmokeAndroid.ps1
 scripts/Test-SmokeAndroid.ps1 -Apk android\app\build\outputs\apk\release\app-arm64-v8a-release.apk
+scripts/Test-SmokeAndroid.ps1 -CheckOnly
 ```
 
-Without `-Apk` it builds the `r8check` APK, which needs no release key. It starts the same test sharing server as the
-phone-to-PC tests, serving a 25-second test film, and a new Android emulator made for this run in a temporary folder.
-Your own emulators are never opened, and the new one keeps its files in that folder. In the app it types the
-server's invite and the account's password, then checks that Home says it is connected and shows the film, that the
-film's page opens, that the film plays for 5 seconds, and that a download ends as Downloaded. The app must not crash
-on the way. A failure keeps the run folder with the last screen, a screenshot, the logcat and the server's log, and
-prints where it is.
+Without `-Apk` it builds the `r8check` APK, which needs no release key. On a new emulator made for this run, the app
+connects to the same test sharing server as the phone-to-PC tests, then opens, plays and downloads a test film. Your
+own emulators are never opened. `Get-Help scripts/Test-SmokeAndroid.ps1` lists the stages a pass needs, the
+emulator's size and what a failure keeps.
 
 It needs:
 
@@ -152,14 +162,13 @@ It needs:
 - the `android` command-line tool on `PATH`, which reads the screen,
 - Windows Hypervisor Platform, so the emulator runs accelerated.
 
-A missing piece stops the script before it builds anything, with the package to install. A run takes about 2 minutes
-plus the build. The emulator runs without a window on 4 cores and 3 GB, at below-normal priority, and the script
-holds the same run lock as the tests for the whole run. The app is built for phones (arm64), so the emulator
-translates its code. A pass shows the app works on Android 15. It doesn't show the speed or the video decoders of a
-real phone.
+A missing piece stops the script before it builds anything, with the package to install. `-CheckOnly` runs only that
+check. A run takes about 2 minutes plus the build, and holds the same run lock as the tests. The app is built for
+phones (arm64), so the emulator translates its code. A pass shows the app works on Android 15. It doesn't show the
+speed or the video decoders of a real phone.
 
-It isn't part of `scripts/Test.ps1` or CI. `scripts/release-android.ps1` runs it on the release APK
-it has just built, before anything is committed or tagged.
+It isn't part of `scripts/Test.ps1` or CI. `scripts/release-android.ps1` checks its needs before the release build,
+then runs it on the release APK it has just built, before anything is committed or tagged.
 
 ## Projects
 
@@ -214,10 +223,15 @@ recorded on Windows. When it fails there, the run keeps for 7 days each changed 
 Roborazzi's summary, the test reports and, when the tests passed, the coverage report: download `android-test-reports`
 from the run's artifacts.
 
-`scripts/release-android.ps1` builds the signed release APKs, runs the
-[smoke test](#smoke-test-of-the-android-app) on the arm64 one, commits the new version and tags it
-`android-v<version>`, locally. It reads `RELEASE_KEYSTORE_PATH`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
-`RELEASE_KEY_PASSWORD` from `android/local.properties` or the environment, and stops without them. The passwords can
+`scripts/release-android.ps1` makes a release locally. It refuses a working tree with uncommitted changes, a next
+version whose tag already exists, and a PC that lacks what the [smoke test](#smoke-test-of-the-android-app) needs.
+Then, under the same run lock as the tests, it runs `qualityCheck`, raises the version, builds the signed release APKs
+and runs the smoke test on the arm64 one. A failed build or smoke test puts the old version back. After a pass it
+copies the APKs to the repository root, commits the new version and tags it `android-v<version>`.
+`Get-Help scripts/release-android.ps1` lists the steps.
+
+It reads `RELEASE_KEYSTORE_PATH`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` from
+`android/local.properties` or the environment, and the release build fails without them. The passwords can
 stay out of both: `scripts/release-android.ps1 -SavePassword` saves the keystore password in Windows Credential
 Manager once, and later runs take it from there.
 `./gradlew :app:assembleR8check` builds the same shrunk APKs signed with the debug key, as "ReelCabin R8" under its own
