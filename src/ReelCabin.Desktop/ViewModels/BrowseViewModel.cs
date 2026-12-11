@@ -43,7 +43,8 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     public const string DirectorNote = "Director";
 
     private static readonly string[] Sorts = ["Newest first", "Oldest first", "Highest rated"];
-    private static readonly int[] VoteThresholds = [0, 10, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000];
+    private const int DefaultMinimumVotes = 20;
+    private static readonly int[] VoteThresholds = [0, 10, 20, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000];
 
     private readonly BrowseTarget _target;
     private readonly TitleServices _s;
@@ -97,7 +98,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MinimumVotesText))]
-    public partial double VoteThresholdIndex { get; set; }
+    public partial double VoteThresholdIndex { get; set; } = Array.IndexOf(VoteThresholds, DefaultMinimumVotes);
 
     public static double LastVoteThresholdIndex => VoteThresholds.Length - 1;
 
@@ -342,7 +343,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         {
             var matches = cards.Where(card => card.Subject is { } s && filter.Matches(s));
             if (VoiceOnly || OnScreenOnly) matches = matches.Where(MatchesRole);
-            if (MinimumVotes > 0) matches = matches.Where(c => Rating(c) is > 0 && KnownVotes(c, ActiveVoteSource) >= MinimumVotes);
+            if (ShowVoteFilter && MinimumVotes > 0) matches = matches.Where(c => Rating(c) is > 0 && KnownVotes(c, ActiveVoteSource) >= MinimumVotes);
             return SortIndex switch
             {
                 1 => matches.OrderBy(c => Year(c) ?? int.MaxValue).ToList(),
