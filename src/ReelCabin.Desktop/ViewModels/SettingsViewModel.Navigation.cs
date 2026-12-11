@@ -232,7 +232,7 @@ public sealed partial class SettingsViewModel
         _sectionSpecs =
         [
             new(SettingsSectionId.Display, "Display",
-                "display appearance theme dark light default star platinum purple haze hierophant green ui size font scale grow wide window",
+                "display appearance theme dark light default star platinum purple haze hierophant green ui size font scale grow wide window questions dont don't ask again",
                 () => true,
                 IsDisplayModified),
             new(SettingsSectionId.Playback, "Playback",

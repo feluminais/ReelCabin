@@ -76,6 +76,21 @@ public sealed record AppSettings
     /// <summary>The key guide was told not to open by itself again.</summary>
     public bool KeyReminderOff { get; init; }
 
+    /// <summary>The questions answered with "Don't ask again" ticked.</summary>
+    public SkippableQuestions SkippedQuestions { get; init; }
+
+    /// <summary>A question or reminder was told not to come back.</summary>
+    [JsonIgnore]
+    public bool SkipsQuestions =>
+        SkippedQuestions != SkippableQuestions.None || Sharing.CloseWindow != CloseWhileSharing.Ask || (KeyReminderOff && TitleKey is null);
+
+    /// <summary>The same settings with every such question and reminder back.</summary>
+    public AppSettings AskAgain() => this with
+    {
+        SkippedQuestions = SkippableQuestions.None,
+        Sharing = Sharing with { CloseWindow = CloseWhileSharing.Ask },
+        KeyReminderOff = false,
+    };
 
     /// <summary>Ask GitHub once a day whether a newer release exists.</summary>
     public bool CheckForUpdates { get; init; } = true;
@@ -220,6 +235,17 @@ public enum CloseWhileSharing
     Ask,
     HideToTray,
     Quit,
+}
+
+/// <summary>The questions with a "Don't ask again" box.</summary>
+[Flags]
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<SkippableQuestions>))]
+public enum SkippableQuestions
+{
+    None = 0,
+
+    /// <summary>Open a title's page on another site?</summary>
+    OpenSite = 1,
 }
 
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<AppMode>))]

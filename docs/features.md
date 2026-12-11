@@ -70,7 +70,7 @@ People watching your shared library don't see collections.
 **IMDb and TMDB ratings.** Every rating carries a small TMDB or IMDb label, and cards show it under the title. A
 **Continue watching** card shows the rating of the movie or show, whichever episode it is on. With both keys, cards,
 full lists, title pages and the episode hover card show both ratings, and **Show TMDB first** decides which one
-leads on cards and in search. Under **Episode graph ratings**, **Auto** follows that order and fills gaps from the other source.
+leads on cards and in search. On a title's page, clicking a rating opens the title on IMDb or TMDB in your browser. Under **Episode graph ratings**, **Auto** follows that order and fills gaps from the other source.
 Choose **IMDb** (via OMDb), **TMDB** or **IMDb pack** to colour the graph using one source.
 Switching needs no new requests. Search results show an IMDb rating only for titles ReelCabin already has stored.
 

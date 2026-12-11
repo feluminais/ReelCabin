@@ -133,6 +133,12 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
 
         InitNavigation();
+        SkipsQuestions = saved.SkipsQuestions;
+        settings.Changed += changed =>
+        {
+            if (Dispatcher.UIThread.CheckAccess()) SkipsQuestions = changed.SkipsQuestions;
+            else Dispatcher.UIThread.Post(() => SkipsQuestions = settings.Load().SkipsQuestions);
+        };
     }
 
     private bool ShowsOwnerParts { get; }
@@ -915,6 +921,14 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnShowCastEpisodeCountChanged(bool value) =>
         SaveChoice(s => s with { ShowCastEpisodeCount = value }, v => ShowCastEpisodeCount = v, value, !value);
+
+    /// <summary>Some question or reminder was answered with "Don't ask again".</summary>
+    [ObservableProperty]
+    public partial bool SkipsQuestions { get; private set; }
+
+    /// <summary>Brings every such question back.</summary>
+    [RelayCommand]
+    private void AskAgain() => Update(s => s.AskAgain());
 
     public string ShowEpisodeFramesLabel => "Show episode frames on a show's page";
 

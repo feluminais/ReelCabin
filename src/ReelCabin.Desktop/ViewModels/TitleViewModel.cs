@@ -247,6 +247,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         if (tmdbId is not { } id || _castAsked == (id, kind)) return;
 
         _castAsked = (id, kind);
+        ShowImdbId(null);
         _cast = LoadCastAsync(id, kind);
     }
 
@@ -255,7 +256,10 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         try
         {
             var answer = await _s.Search.GetDetailsWithCastAsync(tmdbId, kind, CancellationToken.None);
-            if (!_closed) Facts.ShowCast(tmdbId, kind, answer.Value?.Cast);
+            if (_closed || _castAsked != (tmdbId, kind)) return;
+
+            Facts.ShowCast(tmdbId, kind, answer.Value?.Cast);
+            ShowImdbId(answer.Value?.ImdbId);
         }
         catch (Exception e)
         {
@@ -351,7 +355,26 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     /// <summary>Every rating the title has, the one shown first leading, each with its source.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RatingLinks))]
     public partial IReadOnlyList<RatingPick> Ratings { get; private set; } = [];
+
+    /// <summary><see cref="Ratings"/>, each opening the title's page on its site.</summary>
+    public IReadOnlyList<RatingLink> RatingLinks => Ratings.Select(LinkOf).ToList();
+
+    // The title's IMDb id, which arrives with the cast.
+    private string? _imdbId;
+
+    private RatingLink LinkOf(RatingPick rating)
+    {
+        var url = _castAsked is { } title ? ProviderLinks.Title(rating.Source, title.Kind, title.TmdbId, _imdbId) : null;
+        return new(rating, url is null ? null : new AsyncRelayCommand(() => _s.OpenSite(Header.Name, ProviderLinks.Name(rating.Source), url)));
+    }
+
+    private void ShowImdbId(string? imdbId)
+    {
+        _imdbId = imdbId;
+        OnPropertyChanged(nameof(RatingLinks));
+    }
 
     [ObservableProperty]
     public partial string? Overview { get; private set; }
@@ -784,8 +807,17 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         ShowRatings(details.Rating, details.RatingFrom, details.TmdbValue, details.ImdbRating, details.TmdbVotes, details.ImdbVotes);
         Overview = details.Overview;
         Facts.ShowFacts(_tmdbId, details.Kind, details.Facts);
-        if (details.Cast is { } cast) Facts.ShowCast(_tmdbId, details.Kind, cast);
-        else LoadCast(_tmdbId, details.Kind);
+        if (details.Cast is { } cast)
+        {
+            _castAsked = (_tmdbId, details.Kind);
+            Facts.ShowCast(_tmdbId, details.Kind, cast);
+        }
+        else
+        {
+            LoadCast(_tmdbId, details.Kind);
+        }
+
+        if (details.ImdbId is { } imdbId) ShowImdbId(imdbId);
         ShowPoster(details.PosterPath);
         ShowFreshness(_tmdbId, details.Kind, details.FetchedAt);
         ShowGraph(details);
