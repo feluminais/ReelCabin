@@ -367,7 +367,9 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
 
     public event Action<string?, int>? FocusRequested;
 
-    public override void Opened() => _ = RefreshAsync();
+    public override void Opened() => ArriveAfter(IsLoaded, RefreshAsync());
+
+    protected override Task LoadFirstAsync() => IsLoaded ? Task.CompletedTask : RefreshAsync();
 
     public override void Closed() => Selection.Clear();
 

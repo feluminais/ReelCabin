@@ -20,21 +20,28 @@ public partial class MainWindowViewModelTests
     {
         var vm = Create();
         vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
+        Ui.Arrive(vm);
         var home = vm.CurrentPage;
         vm.NavigateCommand.Execute(MainWindowViewModel.ShowsPage);
+        Ui.Arrive(vm);
         var shows = vm.CurrentPage;
         vm.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+        Ui.Arrive(vm);
 
         Assert.True(vm.Back());
+        Ui.Arrive(vm);
         Assert.Same(shows, vm.CurrentPage);
         Assert.True(vm.NavItems.Single(i => i.Key == MainWindowViewModel.ShowsPage).IsSelected);
         Assert.True(vm.Back());
+        Ui.Arrive(vm);
         Assert.Same(home, vm.CurrentPage);
         Assert.False(vm.Back());
 
         Assert.True(vm.Forward());
+        Ui.Arrive(vm);
         Assert.Same(shows, vm.CurrentPage);
         Assert.True(vm.Forward());
+        Ui.Arrive(vm);
         Assert.IsType<SettingsViewModel>(vm.CurrentPage);
         Assert.False(vm.Forward());
     }
@@ -100,8 +107,10 @@ public partial class MainWindowViewModelTests
         var window = new MainWindow { DataContext = vm };
         window.Show();
         vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
+        Ui.Arrive(vm);
         var home = vm.CurrentPage;
         vm.NavigateCommand.Execute(MainWindowViewModel.ShowsPage);
+        Ui.Arrive(vm);
         var shows = vm.CurrentPage;
         Flush();
 
@@ -118,6 +127,7 @@ public partial class MainWindowViewModelTests
         Assert.Same(home, vm.CurrentPage);
 
         vm.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+        Ui.Arrive(vm);
         Flush();
         var box = window.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible);
         box.Focus();
@@ -135,8 +145,10 @@ public partial class MainWindowViewModelTests
         var window = new MainWindow { DataContext = vm };
         window.Show();
         vm.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+        Ui.Arrive(vm);
         var movies = vm.CurrentPage;
         vm.OpenTitle(1);
+        Ui.Arrive(vm);
         await Ui.WaitUntil(() => vm.CurrentPage is TitleViewModel { IsLoaded: true }, Within);
 
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
@@ -160,7 +172,9 @@ public partial class MainWindowViewModelTests
         var window = new MainWindow { DataContext = vm };
         window.Show();
         vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
+        Ui.Arrive(vm);
         vm.NavigateCommand.Execute(MainWindowViewModel.CollectionsPage);
+        Ui.Arrive(vm);
         var page = Assert.IsType<CollectionsViewModel>(vm.CurrentPage);
         await Ui.WaitUntil(() => page.IsLoaded, Within);
         page.OpenCollection(1);
@@ -183,6 +197,7 @@ public partial class MainWindowViewModelTests
         var window = new MainWindow { DataContext = vm };
         window.Show();
         vm.NavigateCommand.Execute(MainWindowViewModel.CollectionsPage);
+        Ui.Arrive(vm);
         var page = Assert.IsType<CollectionsViewModel>(vm.CurrentPage);
         await Ui.WaitUntil(() => page.IsLoaded, Within);
         page.OpenCollection(1);
@@ -209,8 +224,10 @@ public partial class MainWindowViewModelTests
     {
         var vm = Create();
         vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
+        Ui.Arrive(vm);
 
         vm.OpenRatingSources(source);
+        Ui.Arrive(vm);
 
         var settings = Assert.IsType<SettingsViewModel>(vm.CurrentPage);
         Assert.Equal(part, settings.TakeReveal());
@@ -222,6 +239,7 @@ public partial class MainWindowViewModelTests
     {
         var vm = Create();
         vm.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+        Ui.Arrive(vm);
         var settings = Assert.IsType<SettingsViewModel>(vm.CurrentPage);
 
         Assert.Equal(["Auto", "IMDb", "TMDB", "IMDb pack"], settings.GridOptions.Select(o => o.Label));
