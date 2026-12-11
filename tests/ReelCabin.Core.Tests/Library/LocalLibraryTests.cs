@@ -1154,6 +1154,26 @@ public sealed class LocalLibraryTests : IDisposable
         Assert.Contains(_library.RecentlyAdded(10), c => c.Offline);
     }
 
+    // It is on Needs review. A file still waiting to be looked up is nowhere else, so that one stays on the shelf.
+    [Fact]
+    public async Task RecentlyAdded_LeavesOutWhatNeedsReview()
+    {
+        await Linked(@"Heat (1995).mkv", MovieTitle("Heat", 949, 1995));
+        _lib.File(@"Mystery E08.mkv", 4096);
+        await Scan();
+        var file = Row(@"Mystery E08.mkv");
+        _matches.SetReview(file.Id, [], _titles.UpsertProvisional("Mystery E08", TitleKind.Movie, null));
+        _library.NotifyChanged();
+
+        Assert.Equal(["Heat"], _library.RecentlyAdded(10).Select(c => c.Name));
+        Assert.Single(_library.NeedsReview());
+
+        _matches.SetMatch(file.Id, MovieTitle("Mystery", 950), [], 1.0, "user");
+        _library.NotifyChanged();
+
+        Assert.Equal(["Heat", "Mystery"], _library.RecentlyAdded(10).Select(c => c.Name).Order());
+    }
+
     [Fact]
     public async Task MissingFile_ShowsMissing_KeepsProgress()
     {

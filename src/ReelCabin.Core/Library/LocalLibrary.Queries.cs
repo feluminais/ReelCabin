@@ -52,6 +52,8 @@ public sealed partial class LocalLibrary
         var snapshot = Snapshot();
         return Cards(snapshot, includeHidden: false, kind)
             .Where(c => c.Kind != TitleKind.Show || snapshot.Titles[c.TitleId].TmdbId is not null)
+            // A file that needs review is listed there. One still waiting to be looked up stays.
+            .Where(c => !c.Offline || snapshot.FilesByTitle[c.TitleId].Any(f => f.Status != "review"))
             // Removed by the user. It returns when a file of the title is added later.
             .Where(c => !snapshot.RecentDismissed.TryGetValue(c.TitleId, out var dismissedAt) || c.DateAdded > dismissedAt)
             .OrderByDescending(c => c.DateAdded).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal)
