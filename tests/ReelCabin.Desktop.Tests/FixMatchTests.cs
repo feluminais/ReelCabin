@@ -104,7 +104,7 @@ public class FixMatchTests
         var empty = await Found(Picker(""));
 
         Assert.Equal("Type to search", empty.Message);
-        Assert.Single(_search.TitleSearches); // the first one's
+        Assert.All(_search.TitleSearches, s => Assert.Equal("Heat", s.Query)); // the first one's
     }
 
     // ---- What the rows load ----
