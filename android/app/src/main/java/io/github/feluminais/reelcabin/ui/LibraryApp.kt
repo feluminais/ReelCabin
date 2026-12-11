@@ -3,7 +3,6 @@ package io.github.feluminais.reelcabin.ui
 import android.Manifest
 import android.content.Intent
 import android.os.Build
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -551,13 +550,7 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
             session.preferences.setSubtitleScale(state.subtitleScale)
         }
     }
-    // Locked, or another app in front: the film waits where it was. The small picture-in-picture window keeps the
-    // activity started, so the film plays on in it.
-    val activity = LocalActivity.current
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (activity?.isChangingConfigurations != true) player.onLeft()
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { player.onShown() }
+    PlayerInSight(player)
     PlayerScreen(
         state = state,
         playback = playback,
