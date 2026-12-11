@@ -1283,7 +1283,7 @@
             <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
             <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
             <Setter Property="Foreground" Value="{DynamicResource MenuFlyoutItemForeground}" />
-            <Setter Property="Padding" Value="11,0,10,0" />
+            <Setter Property="Padding" Value="11,0,10,4" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
@@ -1302,6 +1302,7 @@
             <Setter Property="Width" Value="1" />
             <Setter Property="Margin" Value="0,6" />
             <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
         </Style>
         <Style Selector="MenuItem.menuSplitSub">

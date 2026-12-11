@@ -448,9 +448,10 @@ public class CardMenuTests
         Assert.Contains("menuSplitHost", hostItem.Classes);
         var row = Assert.IsType<Grid>(hostItem.Header);
         Assert.Contains("menuSplit", row.Classes);
-        var primary = Assert.IsType<Button>(row.Children[0]);
+        var halves = Assert.IsType<Avalonia.Controls.Primitives.UniformGrid>(row.Children[0]);
+        var primary = Assert.IsType<Button>(halves.Children[0]);
         Assert.Equal("Resume", primary.Content);
-        var sub = Assert.IsType<MenuItem>(row.Children[2]);
+        var sub = Assert.IsType<MenuItem>(halves.Children[1]);
         Assert.Equal("Resume in", sub.Header);
 
         var menu = new ContextMenu { ItemsSource = controls };
@@ -463,7 +464,8 @@ public class CardMenuTests
             Ui.Flush();
             var openItem = Assert.IsType<MenuItem>(controls[0]);
             var playFromStartItem = Assert.IsType<MenuItem>(controls[2]);
-            Assert.True(primary.Bounds.Width > 0 && sub.Bounds.Width > 0);
+            Assert.Equal(primary.Bounds.Width, sub.Bounds.Width, 1.0);
+            Assert.True(sub.Bounds.Width >= sub.DesiredSize.Width, "\"Resume in\" is cut off");
             Assert.InRange(hostItem.Bounds.Height, openItem.Bounds.Height - 2, openItem.Bounds.Height + 2);
 
             // Hovering "Resume in" highlights it. Moving to a sibling clears both its submenu and :selected state.
