@@ -273,7 +273,7 @@ public class ReviewViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task Play_StartsTheFile_AndKeepsItInTheList()
+    public async Task Play_OpensTheFileWithoutProgress_AndKeepsItInTheList()
     {
         _library.Review.Add(MovieFile(1, "Holiday.mkv", "Holiday", null));
         _library.Review.Add(MovieFile(2, "Alien.mkv", "Alien", null));
@@ -281,7 +281,8 @@ public class ReviewViewModelTests
 
         await page.Groups[0].Rows[1].PlayCommand.ExecuteAsync(null);
 
-        Assert.Equal([2], _t.Playback.Played.Select(p => p.FileId));
+        Assert.Equal([2], _t.Playback.Previewed);
+        Assert.Empty(_t.Playback.Played); // which would keep progress
         Assert.Equal(2, page.Groups.SelectMany(g => g.Rows).Count());
     }
 
