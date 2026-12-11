@@ -529,7 +529,7 @@
                 Background="{DynamicResource OverlayBrush}"
                 PointerPressed="OnBackdropPressed">
             <views:SearchPalette x:Name="Palette" DataContext="{Binding Search}"
-                                 Width="600" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,80,0,0" />
+                                 Width="600" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,80,0,24" />
         </Border>
     </Panel>
 </Window>

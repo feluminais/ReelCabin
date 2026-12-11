@@ -73,6 +73,7 @@ public partial class MainWindowViewModelTests
         first.Filter.Text = "hea";
         first.VoteThresholdIndex = 4;
         first.VoiceOnly = true;
+        first.MainOnly = true;
 
         // Straight from one results page to the next, then with another page in between.
         var second = await Open("Drama");
@@ -81,6 +82,8 @@ public partial class MainWindowViewModelTests
         Assert.Equal(["Heat"], second.Items.Select(c => c.Name));
         Assert.Equal(4, second.VoteThresholdIndex);
         Assert.True(second.VoiceOnly);
+        Assert.True(second.MainOnly);
+        Assert.False(second.SecondaryOnly);
 
         vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
         clock.Advance(MainWindowViewModel.KeepFiltersFor - TimeSpan.FromSeconds(1));

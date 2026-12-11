@@ -117,6 +117,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Search = new SearchPaletteViewModel(
             titles.Search,
             library,
+            posters,
             new PaletteActions(OpenTitleFromSearch, OpenOnlineTitle, () => Navigate(SettingsPage), RescanAsync, ShowHiddenItems,
                 OpenBrowse),
             hub,

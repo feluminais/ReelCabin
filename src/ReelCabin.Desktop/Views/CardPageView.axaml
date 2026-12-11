@@ -72,11 +72,17 @@
                 <ContentControl.DataTemplates>
                     <DataTemplate DataType="vm:BrowseViewModel" x:DataType="vm:BrowseViewModel">
                         <WrapPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowRoleFilters}" Margin="16,0,0,0">
-                                <CheckBox Content="Voice" IsChecked="{Binding VoiceOnly}" />
-                                <CheckBox Content="On-screen" IsChecked="{Binding OnScreenOnly}" />
+                            <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding ShowRoleFilters}" Margin="0,0,24,0">
+                                <CheckBox Content="Voice-over" IsChecked="{Binding VoiceOnly}" />
+                                <CheckBox Content="On camera" IsChecked="{Binding OnScreenOnly}" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowVoteFilter}" Margin="16,0,0,0">
+                            <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding ShowPartFilters}" Margin="0,0,24,0">
+                                <CheckBox Content="Main character" IsChecked="{Binding MainOnly}"
+                                          ToolTip.Tip="One of the first three names in a movie's cast, or in at least a third of a show's episodes" />
+                                <CheckBox Content="Secondary character" IsChecked="{Binding SecondaryOnly}"
+                                          ToolTip.Tip="Any smaller part" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowVoteFilter}">
                                 <TextBlock Text="{Binding VoteFilterLabel}" Classes="muted" VerticalAlignment="Center" />
                                 <ComboBox x:Name="VoteSourcePicker" MinWidth="78" Padding="8,4" MinHeight="28"
                                           IsVisible="{Binding ShowVoteSourcePicker}" ItemsSource="{Binding VoteSourceLabels}"

@@ -566,7 +566,8 @@ public sealed class RemoteLibraryTests
         await using var world = await World.StartAsync();
         var movie = new SearchCandidate(101, TitleKind.Movie, "Heat", null, 1995, 50, 8.2, null, null);
         world.Fixture.Provider.Hits.Add(movie);
-        world.Fixture.Provider.Credits = new PersonCredits([movie], []);
+        var part = new SearchCandidate(102, TitleKind.Show, "Saul", null, 2015, 50, 8.2, null, null, Role: "Saul") { Episodes = 63, ShowEpisodes = 63 };
+        world.Fixture.Provider.Credits = new PersonCredits([movie with { Role = "Neil", Billing = 1 }, part], []);
         var search = new RemoteSearchService(world.Client);
         var filter = new TitleFilter(Text: "Heat", Genre: "Crime", Director: "Michael Mann", YearFrom: 1990, YearTo: 1999);
 
@@ -574,7 +575,8 @@ public sealed class RemoteLibraryTests
         var credits = await search.GetPersonCreditsAsync(42, Ct);
 
         Assert.Equal(movie, Assert.Single(found.Value!));
-        Assert.Equal(movie, Assert.Single(credits.Value!.Acting));
+        Assert.Equal([movie with { Role = "Neil", Billing = 1 }, part], credits.Value!.Acting);
+        Assert.All(credits.Value.Acting, c => Assert.Equal(PartSize.Main, c.PartSize)); // a viewer filters by it too
         Assert.Equal(2, world.Fixture.Provider.Discoveries.Count);
         Assert.All(world.Fixture.Provider.Discoveries, request =>
             Assert.Equal((filter, 42, false, true), (request.Filter, request.PersonId, request.Acting, request.Directing)));

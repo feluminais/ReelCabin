@@ -261,7 +261,7 @@ public sealed class RatingSwitchesTests : IDisposable
     {
         _library.LocalSearch = _ => [Rated(2, "Heat")];
         var palette = new SearchPaletteViewModel(
-            new FakeSearch(), _library, new PaletteActions(_ => { }, (_, _) => { }, () => { }, () => Task.CompletedTask, () => { }),
+            new FakeSearch(), _library, Posters.None(), new PaletteActions(_ => { }, (_, _) => { }, () => { }, () => Task.CompletedTask, () => { }),
             _hub, new ManualClock(), () => { }, ratings: _switches);
         Switch(r => r with { TmdbIcon = false });
 
@@ -281,7 +281,7 @@ public sealed class RatingSwitchesTests : IDisposable
     {
         _library.LocalSearch = _ => [Rated(2, "Heat")];
         var palette = new SearchPaletteViewModel(
-            new FakeSearch(), _library, new PaletteActions(_ => { }, (_, _) => { }, () => { }, () => Task.CompletedTask, () => { }),
+            new FakeSearch(), _library, Posters.None(), new PaletteActions(_ => { }, (_, _) => { }, () => { }, () => Task.CompletedTask, () => { }),
             _hub, new ManualClock(), () => { }, ratings: _switches);
         Switch(r => r with { Tmdb = false });
 

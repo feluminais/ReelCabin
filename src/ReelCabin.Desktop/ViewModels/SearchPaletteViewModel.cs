@@ -82,6 +82,16 @@ public sealed partial class PaletteRow(string key, string text, string? detail, 
 
     public bool IsSelectable => kind == PaletteRowKind.Item;
 
+    /// <summary>A title's poster, found while the row is on screen. Null for everything else.</summary>
+    public PosterCardViewModel? Poster { get; init; }
+
+    public bool HasPoster => Poster is not null;
+
+    /// <summary>The detail of a title goes under its name, beside the poster. Any other stands at the row's end.</summary>
+    public bool HasDetailBelow => HasDetail && HasPoster;
+
+    public bool HasDetailAtEnd => HasDetail && !HasPoster;
+
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
@@ -131,6 +141,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
     private readonly ISearchService _search;
     private readonly ILibrary _library;
+    private readonly PosterLoader _posters;
     private readonly PaletteActions _actions;
     private readonly ActivityHub _hub;
     private readonly TimeProvider _time;
@@ -161,6 +172,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     public SearchPaletteViewModel(
         ISearchService search,
         ILibrary library,
+        PosterLoader posters,
         PaletteActions actions,
         ActivityHub hub,
         TimeProvider time,
@@ -173,6 +185,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         _facets = facets;
         _search = search;
         _library = library;
+        _posters = posters;
         _actions = actions;
         _hub = hub;
         _time = time;
@@ -632,6 +645,13 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             AddRecentGroup(rows);
         }
 
+        // A title still listed keeps the poster found for it, so typing on doesn't flash placeholders.
+        var found = Rows.Select(r => r.Poster).OfType<PosterCardViewModel>().DistinctBy(p => p.PosterPath).ToDictionary(p => p.PosterPath ?? "");
+        foreach (var poster in rows.Select(r => r.Poster).OfType<PosterCardViewModel>())
+        {
+            if (found.TryGetValue(poster.PosterPath ?? "", out var before)) poster.Inherit(before);
+        }
+
         Rows = rows;
         EmptyText = empty;
         var keptIndex = kept is null ? -1 : rows.FindIndex(r => r.IsSelectable && r.Key == kept);
@@ -755,7 +775,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         {
             if (!shown.Add(card.TitleId)) continue;
             add(SectionOf(card.Kind), new Entry(SearchRank.Of(text, card.Name), true, order++, LibraryItem(
-                card.TitleId, card.Name, card.Year, RatingProjection.Of(card.Rating, card.RatingFrom, card.TmdbRating,
+                card.TitleId, card.Name, card.Year, card.PosterPath, RatingProjection.Of(card.Rating, card.RatingFrom, card.TmdbRating,
                     card.ImdbRating, card.TmdbVotes, card.ImdbVotes))));
         }
 
@@ -768,13 +788,13 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             var ratings = RatingProjection.Of(c.Rating, c.RatingFrom, c.TmdbRating, c.ImdbRating, c.VoteCount, c.ImdbVotes);
             if (hit.LibraryTitleId is { } id)
             {
-                if (shown.Add(id)) add(SectionOf(c.Kind), new Entry(rank, true, order++, LibraryItem(id, c.Name, c.Year, ratings)));
+                if (shown.Add(id)) add(SectionOf(c.Kind), new Entry(rank, true, order++, LibraryItem(id, c.Name, c.Year, c.PosterPath, ratings)));
                 continue;
             }
 
             add(SectionOf(c.Kind), new Entry(rank, false, order++, Item(
                 $"online:{c.Kind}:{c.TmdbId}", c.Name, Describe(c.Year, ratings, library: false),
-                Remembering(() => _actions.OpenOnlineTitle(c.TmdbId, c.Kind)))));
+                Remembering(() => _actions.OpenOnlineTitle(c.TmdbId, c.Kind)), PosterOf(c.Name, c.PosterPath))));
         }
     }
 
@@ -894,18 +914,21 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     private string ProblemNote(UnavailableReason reason) =>
         ProblemText.Line(_onlineProblem ?? new MetadataProblem(reason), _time, ownKeys: !_searchesServer);
 
-    private PaletteRow LibraryItem(int titleId, string name, int? year, IReadOnlyList<RatingPick> ratings) =>
-        Item($"title:{titleId}", name, Describe(year, ratings, library: true), Remembering(() => _actions.OpenTitle(titleId)));
+    private PaletteRow LibraryItem(int titleId, string name, int? year, string? posterPath, IReadOnlyList<RatingPick> ratings) =>
+        Item($"title:{titleId}", name, Describe(year, ratings, library: true), Remembering(() => _actions.OpenTitle(titleId)),
+            PosterOf(name, posterPath));
+
+    private PosterCardViewModel PosterOf(string name, string? posterPath) => PosterCardViewModel.Picture(posterPath, name, _posters);
 
     private static PaletteRow Header(string text) => new($"header:{text}", text, null, PaletteRowKind.Header, null);
 
     // Choosing closes the palette first, then does the thing.
-    private PaletteRow Item(string key, string text, string? detail, Action action) =>
+    private PaletteRow Item(string key, string text, string? detail, Action action, PosterCardViewModel? poster = null) =>
         new(key, text, detail, PaletteRowKind.Item, () =>
         {
             _close();
             action();
-        });
+        }) { Poster = poster };
 
     private void RunCommand(string id)
     {

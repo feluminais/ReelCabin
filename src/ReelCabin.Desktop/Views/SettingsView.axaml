@@ -595,11 +595,11 @@
                                             <TextBlock Classes="muted" Text="{Binding PreviewCardSubtitle}"
                                                        FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis" />
                                         </controls:Marquee>
-                                        <controls:Marquee Margin="0,6,0,0" IsVisible="{Binding HasPreviewRatings}">
-                                            <controls:RatingLine Ratings="{Binding PreviewCardRatings}"
-                                                                 TextElement.Foreground="{DynamicResource MutedTextBrush}"
-                                                                 TextElement.FontSize="{DynamicResource SmallFontSize}" />
-                                        </controls:Marquee>
+                                        <controls:RatingLine Margin="0,6,0,0" Ratings="{Binding PreviewCardRatings}"
+                                                             IsVisible="{Binding HasPreviewRatings}"
+                                                             Arrangement="{DynamicResource CardRatingLayout}" ShowVotes="{DynamicResource CardVotesFit}"
+                                                             TextElement.Foreground="{DynamicResource MutedTextBrush}"
+                                                             TextElement.FontSize="{DynamicResource SmallFontSize}" />
                                     </StackPanel>
                                 </StackPanel>
                             </Grid>

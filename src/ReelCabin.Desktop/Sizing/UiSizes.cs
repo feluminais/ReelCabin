@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using ReelCabin.Core.Settings;
+using ReelCabin.Desktop.Controls;
 
 namespace ReelCabin.Desktop.Sizing;
 
@@ -38,13 +39,22 @@ public sealed record UiSizes(
 
     private const double PageTitleSize = 22;
 
-    // Two ratings side by side, with their icons, at 100%.
-    private const double RatingPairWidth = 158;
-    private const double RatingPairWithVotesWidth = 240;
+    // The widest the ratings of a card get at 100%, two of 10.0 with their source tags, in each layout, and the widest
+    // vote count beside one ("(999.9K)").
+    private static readonly (RatingLayout Layout, double Width, int Counts)[] RatingLayouts =
+    [
+        (RatingLayout.Line, 170, 2),
+        (RatingLayout.CompactLine, 130, 2),
+        (RatingLayout.Stacked, 95, 1),
+        (RatingLayout.CompactStacked, 70, 1),
+    ];
+
+    private const double VoteCountWidth = 52;
 
     // Font sizes at 100%, by resource key.
     private static readonly (string Key, double Size)[] Fonts =
     [
+        ("SmallBadgeSize", 9), // the source tags of ratings on a narrow card
         ("CaptionFontSize", 11),
         ("SmallFontSize", 12),
         ("MetaFontSize", 13),
@@ -62,13 +72,29 @@ public sealed record UiSizes(
 
     public double TitlePosterHeight => TitlePosterWidth * 1.5;
 
+    /// <summary>The first layout in which two ratings fit a card, and whether their vote counts fit with them.</summary>
+    public (RatingLayout Layout, bool Votes) CardRatings
+    {
+        get
+        {
+            foreach (var votes in ShowVoteCounts ? [true, false] : (bool[])[false])
+            {
+                foreach (var (layout, width, counts) in RatingLayouts)
+                {
+                    if ((width + (votes ? counts * VoteCountWidth : 0)) * TextScale <= PosterWidth) return (layout, votes);
+                }
+            }
+
+            return (RatingLayout.CompactStacked, false);
+        }
+    }
+
     /// <summary>
-    /// The poster, then the name, subtitle and rating lines under it and the 12 px under the card. Ratings with vote
-    /// counts or with scrolling off take a second line on a card too narrow for both.
+    /// The poster, then the name, subtitle and rating lines under it and the 12 px under the card. Stacked ratings take
+    /// a fourth line.
     /// </summary>
     public double PosterCellHeight =>
-        Math.Ceiling(PosterHeight + ((ShowVoteCounts || !ScrollText)
-            && (ShowVoteCounts ? RatingPairWithVotesWidth : RatingPairWidth) * TextScale > PosterWidth ? 106 : 86) * TextScale);
+        Math.Ceiling(PosterHeight + (CardRatings.Layout is RatingLayout.Stacked or RatingLayout.CompactStacked ? 106 : 86) * TextScale);
 
     /// <summary>How many steps a window of <paramref name="width"/> takes; 0 when growing is off.</summary>
     public static int StepFor(double width, bool growWithWindow) =>
@@ -113,6 +139,8 @@ public sealed record UiSizes(
         resources["PosterDecodeWidth"] = DecodeWidth(PosterWidth, renderScaling);
         resources["PosterGap"] = PosterGap;
         resources["PosterCellHeight"] = PosterCellHeight;
+        resources["CardRatingLayout"] = CardRatings.Layout;
+        resources["CardVotesFit"] = CardRatings.Votes || !ShowVoteCounts;
         resources["ScrollLongText"] = ScrollText;
         resources["SmoothScrolling"] = SmoothScrolling;
         resources["ShowSeriesEpisodeCounts"] = ShowSeriesEpisodeCounts;
