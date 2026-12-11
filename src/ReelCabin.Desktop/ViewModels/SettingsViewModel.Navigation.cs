@@ -16,6 +16,7 @@ public enum SettingsSectionId
     Account,
     Keys,
     EditedRatings,
+    Shortcuts,
     About,
 }
 
@@ -202,6 +203,9 @@ public sealed partial class SettingsViewModel
     public partial bool ShowAccountSection { get; private set; }
 
     [ObservableProperty]
+    public partial bool ShowShortcutsSection { get; private set; } = true;
+
+    [ObservableProperty]
     public partial bool ShowAboutSection { get; private set; } = true;
 
     [RelayCommand]
@@ -263,6 +267,10 @@ public sealed partial class SettingsViewModel
                 "edited ratings manual score reset provider",
                 () => HasEditedRatings,
                 () => false),
+            new(SettingsSectionId.Shortcuts, "Shortcuts",
+                "shortcuts keyboard keys hotkeys ctrl alt shift esc enter backspace",
+                () => true,
+                () => false),
             new(SettingsSectionId.About, "About",
                 "about version update github check new versions tmdb attribution imdb credit",
                 () => true,
@@ -282,7 +290,7 @@ public sealed partial class SettingsViewModel
             or nameof(HasVisibleSections) or nameof(ShowNoMatches) or nameof(HasFilterQuery)
             or nameof(ShowDisplaySection) or nameof(ShowPlaybackSection) or nameof(ShowTitleCardsSection) or nameof(ShowAntiSpoilerSection)
             or nameof(ShowAccountSection) or nameof(ShowKeysSection) or nameof(ShowEditedRatingsSection)
-            or nameof(ShowPerformanceSection) or nameof(ShowAboutSection)
+            or nameof(ShowPerformanceSection) or nameof(ShowShortcutsSection) or nameof(ShowAboutSection)
             or nameof(ShowsTileSize) or nameof(ShowsEditedRatings) or nameof(ShowsKeys) or nameof(ShowsOtherPlayersDetails)
             or nameof(OtherPlayersSummary) or nameof(VisibleOutlineItems)
             or nameof(PreviewAsShow) or nameof(IsPreviewMovie) or nameof(IsPreviewShow)
@@ -436,6 +444,7 @@ public sealed partial class SettingsViewModel
             case SettingsSectionId.AntiSpoiler: ShowAntiSpoilerSection = visible; break;
             case SettingsSectionId.Performance: ShowPerformanceSection = visible; break;
             case SettingsSectionId.Account: ShowAccountSection = visible; break;
+            case SettingsSectionId.Shortcuts: ShowShortcutsSection = visible; break;
             case SettingsSectionId.About: ShowAboutSection = visible; break;
         }
     }
