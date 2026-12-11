@@ -10,6 +10,6 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Meziantou.Analyzer" Version="3.0.341" PrivateAssets="all" />
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.344" PrivateAssets="all" />
   </ItemGroup>
 </Project>
