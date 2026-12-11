@@ -277,7 +277,7 @@ public class CollectionsPageTests
         var page = await _world.Collections();
         var menu = page.Items[0].MenuEntries();
 
-        Assert.Equal(["Open", "-", "Rename", "Choose photo", "Delete collection"], menu.Headers());
+        Assert.Equal(["Open", "-", "Rename", "Choose photo", "Folder look", "Delete collection"], menu.Headers());
         await menu.Choose("Open");
         Assert.True(page.IsOpen);
     }
@@ -296,7 +296,7 @@ public class CollectionsPageTests
         var tile = (CollectionTileViewModel)page.Items[0];
         Assert.True(tile.HasPhoto);
         Assert.Empty(tile.Previews);
-        Assert.Equal(["Open", "-", "Rename", "Choose photo", "Remove photo", "Delete collection"], tile.MenuEntries().Headers());
+        Assert.Equal(["Open", "-", "Rename", "Choose photo", "Remove photo", "Folder look", "Delete collection"], tile.MenuEntries().Headers());
 
         await tile.MenuEntries().Choose("Remove photo");
 

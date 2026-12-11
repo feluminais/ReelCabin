@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Metadata.Omdb;
 using ReelCabin.Core.Metadata.Tmdb;
@@ -45,6 +46,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     private const string NotSavedMessage = "Couldn't save that change. See the status panel.";
 
     private bool _applying;
+    private CollectionLook _savedCollectionTiles;
     private bool _readFailed;
     private int _tmdbEdits;
     private int _omdbEdits;
@@ -88,6 +90,9 @@ public sealed partial class SettingsViewModel : PageViewModel
         FollowWindowsMode();
         var saved = settings.Load();
         TrackPreferences = new TrackPreferencesViewModel(saved.PlaybackTracks ?? new(), SaveTrackPreference);
+        _savedCollectionTiles = saved.CollectionTiles ?? new();
+        CollectionTiles = new CollectionLookEditor(_savedCollectionTiles);
+        CollectionTiles.Settled += SaveCollectionTiles;
         TmdbKey = saved.TmdbKey ?? "";
         OmdbKey = saved.OmdbKey ?? "";
         _savedKeys = (saved.HasTmdbKey, saved.HasOmdbKey);
@@ -884,6 +889,27 @@ public sealed partial class SettingsViewModel : PageViewModel
         SaveChoice(s => s with { PosterSizePercent = percent }, v => TileSizePercent = v, newValue, oldValue);
     }
 
+    // ---- Collection tiles ----
+
+    /// <summary>The colour and blur of the collections' folders. A collection can have its own, from its right-click menu.</summary>
+    public CollectionLookEditor CollectionTiles { get; }
+
+    /// <summary>A viewer's PC has no collections.</summary>
+    public bool ShowsCollectionTiles => ShowsOwnerParts;
+
+    [RelayCommand]
+    private void ResetCollectionTiles() => CollectionTiles.Reset();
+
+    private void SaveCollectionTiles()
+    {
+        var before = _savedCollectionTiles;
+        var tried = CollectionTiles.Look;
+        if (tried == before) return;
+
+        SaveChoice(s => s with { CollectionTiles = tried }, CollectionTiles.Show, tried, before, () => _savedCollectionTiles = tried);
+        RefreshNavigation();
+    }
+
     public string ScrollLabel => "Scroll long text";
 
     [ObservableProperty]
@@ -998,6 +1024,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 PosterSizePercent = defaults.PosterSizePercent,
                 ScrollLongText = defaults.ScrollLongText,
                 ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts,
+                CollectionTiles = defaults.CollectionTiles,
                 ShowCastEpisodeCount = defaults.ShowCastEpisodeCount,
                 RatingSource = defaults.RatingSource,
                 GridRatings = defaults.GridRatings,
@@ -1025,6 +1052,8 @@ public sealed partial class SettingsViewModel : PageViewModel
             SelectedPosterSize = PosterSizeOptions.First(o => o.Size == defaults.PosterSize);
             TileSizePercent = Sizing.UiSizes.EffectivePosterSizePercent(defaults);
             ScrollLongText = defaults.ScrollLongText;
+            _savedCollectionTiles = defaults.CollectionTiles;
+            CollectionTiles.Show(defaults.CollectionTiles);
             ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = defaults.ShowCastEpisodeCount;
             TmdbRatingsFirst = defaults.RatingSource == RatingSource.Tmdb;

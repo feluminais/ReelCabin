@@ -187,6 +187,7 @@ public sealed class CardMenu
                 "remove the collection's photo", library => library.SetCollectionImage(tile.Id, null), [tile], page)));
         }
 
+        entries.Add(new("Folder look", () => EditCollectionLookAsync(tile, page)));
         entries.Add(new("Delete collection", () => DeleteCollectionAsync(tile.Id, tile.Name, [tile], page)) { IsDanger = true });
         return entries;
     }
@@ -208,6 +209,14 @@ public sealed class CardMenu
         }
 
         if (picture is not null) await EditAsync("change the collection's photo", library => library.SetCollectionImage(id, picture), items, page);
+    }
+
+    private async Task EditCollectionLookAsync(CollectionTileViewModel tile, ICardPage page)
+    {
+        var model = new CollectionLookViewModel(tile, _s.CollectionLooks.App);
+        if (!await Dialogs.EditCollectionLook(model) || model.Editor.Look == tile.Look) return;
+
+        await EditAsync("change the folder's look", library => library.SetCollectionLook(tile.Id, model.Editor.Look), [tile], page);
     }
 
     public async Task RenameCollectionAsync(int id, string name, IReadOnlyList<PosterItemViewModel> items, ICardPage page)

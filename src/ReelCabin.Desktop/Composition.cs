@@ -539,6 +539,7 @@ public static class Composition
                 },
                 Ratings = ratings,
                 Looks = new ListLooks(settings),
+                CollectionLooks = new CollectionLooks(settings),
                 EpisodeRatings = sp.GetService<EpisodeRatingStore>(),
                 LeadRating = () => ratings.Lead,
                 ShowCastEpisodeCount = () => settings.Load().ShowCastEpisodeCount,
@@ -584,6 +585,7 @@ public static class Composition
                     ChooseEpisode = dialogs.ChooseEpisodeAsync,
                     EditTitleTracks = dialogs.EditTitleTracksAsync,
                     ShowMediaInfo = dialogs.ShowMediaInfoAsync,
+                    EditCollectionLook = dialogs.EditCollectionLookAsync,
                 },
             };
         });

@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:controls="using:ReelCabin.Desktop.Controls"
+             x:Class="ReelCabin.Desktop.Views.CollectionLookEditorView"
+             x:DataType="vm:CollectionLookEditor">
+    <UserControl.Styles>
+        <Style Selector="Button.swatch">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+            <Setter Property="Padding" Value="5,4" />
+            <Setter Property="Margin" Value="0,0,2,2" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="Button.swatch /template/ ContentPresenter#PART_ContentPresenter, Button.swatch:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.swatch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.swatch.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <!-- Any colour, until one is picked. -->
+        <Style Selector="controls|FolderShape.folder.custom">
+            <Setter Property="Background" Value="{x:Static controls:HueStrip.Hues}" />
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Spacing="8">
+        <TextBlock Text="Folder colour" />
+        <ItemsControl x:Name="SwatchList" ItemsSource="{Binding Swatches}" Margin="-7,0,0,0" MaxWidth="290" HorizontalAlignment="Left">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FolderSwatch">
+                    <Button Classes="swatch" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding Name}"
+                            AutomationProperties.Name="{Binding Name}">
+                        <controls:FolderShape Classes="folder" Classes.custom="{Binding IsCustom}" Tint="{Binding Color}"
+                                              Width="30" Height="24" TabWidth="13" TabHeight="4" CornerRadius="3" />
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Spacing="8" Margin="0,12,0,0" IsVisible="{Binding HasPhoto}">
+            <TextBlock Text="Photo blur" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Slider x:Name="BlurSlider" Width="136" Minimum="0" Maximum="100" TickFrequency="{x:Static vm:CollectionLookEditor.BlurStep}"
+                        IsSnapToTickEnabled="True" Value="{Binding Blur}" VerticalAlignment="Center" AutomationProperties.Name="Photo blur" />
+                <TextBlock Text="{Binding BlurText}" MinWidth="40" VerticalAlignment="Center" />
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

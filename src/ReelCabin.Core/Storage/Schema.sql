@@ -276,7 +276,9 @@ CREATE TABLE collections (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     name     TEXT    NOT NULL,
     position INTEGER NOT NULL DEFAULT 0, -- its place among the collections. Equal places go by name
-    poster_path TEXT -- a picture from this PC kept as its tile ("/customposter….png"). Null shows its titles' posters
+    poster_path TEXT, -- a picture from this PC kept as its tile ("/customposter….png"). Null shows its titles' posters
+    color    TEXT, -- its folder's colour: "#RRGGBB", or "theme" for the theme's own. Null takes the app's setting
+    blur     INTEGER -- the blur of its picture, 0 to 100. Null takes the app's setting
 );
 
 -- A title can be in several collections. position is its place in the collection, counted together with

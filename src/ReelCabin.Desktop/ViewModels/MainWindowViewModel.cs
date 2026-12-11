@@ -138,7 +138,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (titles.Owner is { } owner)
         {
             _pages[CollectionsPage] = new CollectionsViewModel(
-                owner, titles.Watchlist, hub, posters, OpenTitle, OpenOnlineTitle, _cards, titles.Ratings);
+                owner, titles.Watchlist, hub, posters, OpenTitle, OpenOnlineTitle, _cards, titles.Ratings, titles.CollectionLooks);
             sidebar.Add(new NavItem(CollectionsPage, "Collections"));
         }
 

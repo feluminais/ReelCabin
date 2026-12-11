@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Remote;
 
@@ -135,6 +136,9 @@ public sealed record AppSettings
 
     /// <summary>Show the total episode count on series poster tiles when it is known.</summary>
     public bool ShowSeriesEpisodeCounts { get; init; }
+
+    /// <summary>The color and blur of the collections' tiles. A collection can have its own.</summary>
+    public CollectionLook CollectionTiles { get; init; } = new();
 
     /// <summary>Draw less, for a slow PC.</summary>
     public LowSpecSettings LowSpec { get; init; } = new();

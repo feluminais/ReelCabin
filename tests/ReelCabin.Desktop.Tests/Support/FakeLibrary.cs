@@ -438,6 +438,7 @@ internal sealed class FakeLibrary : IOwnerLibrary
                     .OrderBy(t => Array.IndexOf(c.TitleIds, t.TitleId)).ToList(), SavedRows.GetValueOrDefault(c.Id)?.ToList())
                 {
                     PosterPath = CollectionPosters.GetValueOrDefault(c.Id),
+                    Look = CollectionLooks.GetValueOrDefault(c.Id, new()),
                 })
                 .ToList(); // the rows and each row's ids are in the custom order
         }
@@ -606,6 +607,16 @@ internal sealed class FakeLibrary : IOwnerLibrary
             else CollectionPosters[collectionId] = $"/customposter{collectionId:D32}.png";
         }
 
+        RaiseChanged();
+    }
+
+    /// <summary>The look each collection has of its own, by collection id.</summary>
+    public Dictionary<int, CollectionLook> CollectionLooks { get; } = [];
+
+    public void SetCollectionLook(int collectionId, CollectionLook look)
+    {
+        Log($"collectionlook:{collectionId}:{look.Color ?? "-"}:{look.Blur?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}");
+        lock (CollectionRows) CollectionLooks[collectionId] = look;
         RaiseChanged();
     }
 
