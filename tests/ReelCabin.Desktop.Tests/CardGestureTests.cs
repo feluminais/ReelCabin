@@ -1162,7 +1162,7 @@ public class CardGestureTests
         Click(window, Poster(view, "Film 001"), RawInputModifiers.Control);
 
         var mark = BarButtons(bar).Single(b => BarName(b) == "Mark watched");
-        Assert.True(bar.TryFindResource("IconMarkWatched", out var eye));
+        Assert.True(bar.TryFindResource("IconEyeOpen", out var eye));
         Assert.Same(eye, Assert.IsType<Avalonia.Controls.Shapes.Path>(mark.Content).Data);
         window.Close();
     }
