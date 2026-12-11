@@ -307,6 +307,7 @@ public static class GuideTopics
                     "A genre, actor, director or decade such as \"90s\" lists its titles.",
                     "A person's, genre's or decade's page lists its titles in your library under Library, and other TMDB titles under Online. Online needs a TMDB key.",
                     "On a person's page, Voice marks a voice part; Director, a title they only directed.",
+                    "Filters set on a person's, genre's or decade's page stay on for the next such page you open within 30 minutes of leaving it.",
                     "Type > (the greater-than sign) at the start to list commands, such as Rescan library. Words after it narrow the list.",
                     "Search movies, Search shows, Search people (commands): keep the results to one section until you press Escape, or Backspace in an empty box.",
                     "An empty box lists your last 20 searches.",

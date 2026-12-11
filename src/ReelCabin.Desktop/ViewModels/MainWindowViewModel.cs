@@ -39,6 +39,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public const string SharingPage = "Sharing";
     public const string SettingsPage = "Settings";
 
+    /// <summary>How long after a results page is left the next one opens with its filters.</summary>
+    internal static readonly TimeSpan KeepFiltersFor = TimeSpan.FromMinutes(30);
+
     private readonly ILibrary _library;
     private readonly ActivityHub _hub;
     private readonly PosterLoader _posters;
@@ -52,6 +55,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly BackgroundQuery _reviewCount;
     private readonly Dictionary<string, PageViewModel> _pages;
     private readonly CardMenu _cards;
+    private readonly TimeProvider _time;
+    private (BrowseFilters Filters, DateTimeOffset LeftAt)? _keptFilters;
     private int _refreshQueued;
 
     public MainWindowViewModel(
@@ -78,6 +83,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _hub = hub;
         _posters = posters;
         _titles = titles;
+        _time = timeProvider ?? TimeProvider.System;
         _rescanAll = rescanAll;
         Action? openRatingGuide = guide is null ? null : () => guide.OpenAt(GuidePage.EpisodeRatings);
         _titleNavigation = new TitleNavigation(GoBack, () => Navigate(SettingsPage), ReplaceTitle, openRatingGuide, OpenRatingSources, OpenBrowse);
@@ -111,7 +117,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new PaletteActions(OpenTitleFromSearch, OpenOnlineTitle, () => Navigate(SettingsPage), RescanAsync, ShowHiddenItems,
                 OpenBrowse),
             hub,
-            timeProvider ?? TimeProvider.System,
+            _time,
             () => IsSearchOpen = false,
             _capabilities,
             facets,
@@ -309,6 +315,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var page = new BrowseViewModel(target, _titles, _cards, OpenTitle, OpenOnlineTitle, GoBack);
         Leave(page);
         CurrentPage = page;
+        // Read after the page before this one is closed, since that one may be a results page too.
+        if (_keptFilters is { } kept && _time.GetUtcNow() - kept.LeftAt < KeepFiltersFor) page.Filters = kept.Filters;
         _ = page.RefreshAsync();
     }
 
@@ -415,6 +423,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     partial void OnCurrentPageChanged(ObservableObject oldValue, ObservableObject newValue)
     {
         if (oldValue is PageViewModel closed && !ReferenceEquals(oldValue, newValue)) closed.Closed();
+        if (oldValue is BrowseViewModel results) _keptFilters = (results.Filters, _time.GetUtcNow());
         Connection?.Follow(newValue);
 
         // Settings is where the player is chosen.
