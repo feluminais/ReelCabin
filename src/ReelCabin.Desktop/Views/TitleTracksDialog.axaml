@@ -7,13 +7,11 @@
         WindowStartupLocation="CenterOwner">
     <Window.Resources>
         <DataTemplate x:Key="TitleTrackTemplate" x:DataType="vm:TitleTrackChoice">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="12" VerticalAlignment="Center"
-                               IsVisible="{Binding HasDetail}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <TextBlock Grid.Column="1" Text="default" Classes="muted" FontSize="11"
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" ToolTip.Tip="{Binding Detail}">
+                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="muted" FontSize="12" VerticalAlignment="Center"
+                           IsVisible="{Binding HasDetail}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Text="default" Classes="muted" FontSize="11"
                            VerticalAlignment="Center" IsVisible="{Binding IsGlobalDefault}" />
             </Grid>
         </DataTemplate>
@@ -24,14 +22,14 @@
         <StackPanel Spacing="6">
             <TextBlock Text="Audio" />
             <ComboBox x:Name="AudioBox" ItemsSource="{Binding AudioOptions}" SelectedItem="{Binding SelectedAudio}"
-                      HorizontalAlignment="Stretch" AutomationProperties.Name="Audio"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Audio"
                       ItemTemplate="{StaticResource TitleTrackTemplate}" />
         </StackPanel>
 
         <StackPanel Spacing="6">
             <TextBlock Text="Subtitles" />
             <ComboBox x:Name="SubtitleBox" ItemsSource="{Binding SubtitleOptions}" SelectedItem="{Binding SelectedSubtitle}"
-                      HorizontalAlignment="Stretch" AutomationProperties.Name="Subtitles"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Subtitles"
                       ItemTemplate="{StaticResource TitleTrackTemplate}" />
         </StackPanel>
 
