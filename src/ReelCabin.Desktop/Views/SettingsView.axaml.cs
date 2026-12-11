@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ReelCabin.Desktop.Controls;
 using ReelCabin.Desktop.Sizing;
 using ReelCabin.Desktop.ViewModels;
 
@@ -363,11 +364,12 @@ public partial class SettingsView : UserControl
     }
 
     // Restores the saved scroll position when returning to Settings within the retention window,
-    // or scrolls to a part requested by another page (Reveal takes precedence).
+    // or scrolls to a part requested by another page (Reveal takes precedence). Before the page's first frame, or it
+    // is seen at the top first.
     private void RestoreOrReveal()
     {
         _scrollReady = false;
-        Dispatcher.UIThread.Post(() =>
+        BeforeFrame.Post(() =>
         {
             if (!this.IsAttachedToVisualTree() || _model is null) return;
 
@@ -393,7 +395,7 @@ public partial class SettingsView : UserControl
             }
 
             _scrollReady = true;
-        }, DispatcherPriority.Loaded);
+        });
     }
 
     private void SyncActiveOutlineImmediate()

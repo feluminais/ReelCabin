@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 
@@ -10,6 +11,17 @@ internal static class Ui
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(15);
 
     public static void Flush() => Dispatcher.UIThread.RunJobs();
+
+    /// <summary>
+    /// Brings the window to what its next frame is drawn from, and no further: the jobs that run before a frame, then
+    /// the layout. A job posted at Loaded priority or lower runs after that frame is on screen, so what it puts right
+    /// was seen wrong first, and it does not run here.
+    /// </summary>
+    public static void FirstFrame(Window window)
+    {
+        Dispatcher.UIThread.RunJobs(DispatcherPriority.Render);
+        window.UpdateLayout();
+    }
 
     public static Task WaitForFramesUntil(
         Func<bool> done, [CallerArgumentExpression(nameof(done))] string expression = "") => WaitUntil(() =>

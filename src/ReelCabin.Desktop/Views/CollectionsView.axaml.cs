@@ -66,12 +66,13 @@ public partial class CollectionsView : UserControl
         }
     }
 
-    // Opening a collection starts at its top. Leaving it goes back to where the tiles were. The new items are laid out first.
-    private void ScrollTo(double offset) => Dispatcher.UIThread.Post(() =>
+    // Opening a collection starts at its top. Leaving it goes back to where the tiles were. The new items are laid out
+    // first, and all of it before the next frame: the new items are never drawn at the old place.
+    private void ScrollTo(double offset) => BeforeFrame.Post(() =>
     {
         UpdateLayout();
         Scroller.Offset = new Vector(0, offset);
-    }, DispatcherPriority.Loaded);
+    });
 
     // The box shows with the binding that follows the event.
     private void FocusAddBox() => Dispatcher.UIThread.Post(() => AddBox.Focus(), DispatcherPriority.Loaded);
