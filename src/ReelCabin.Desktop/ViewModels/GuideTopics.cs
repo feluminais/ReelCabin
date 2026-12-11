@@ -235,6 +235,9 @@ public static class GuideTopics
                 [
                     "Click a poster to open its title's page.",
                     "Episode graph: a show's seasons as a grid, coloured by rating or progress.",
+                    "Episode list (below the graph): click an episode's picture or Play to watch it. The eye marks it watched. More actions (⋯) opens the episode's menu.",
+                    "In your own library, an episode with no picture from TMDB shows a frame of its file, when Windows can play the format.",
+                    "Show episode frames on a show's page (Settings > Anti-spoiler): turn it off to hide the pictures in the episode list.",
                     "Refresh: fetches the title again from TMDB or OMDb.",
                     "Genres and cast: click a name to list its titles.",
                     "Show all (above the cast): lists the whole cast. A show's cast starts with the actors in the most episodes.",

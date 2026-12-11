@@ -133,6 +133,9 @@ public sealed record AppSettings
     /// <summary>Show how many episodes of a show each actor appears in. Off hides the count to avoid spoilers.</summary>
     public bool ShowCastEpisodeCount { get; init; }
 
+    /// <summary>Show a picture of each episode in a show's episode list.</summary>
+    public bool ShowEpisodeFrames { get; init; } = true;
+
     /// <summary>Show the total episode count on series poster tiles when it is known.</summary>
     public bool ShowSeriesEpisodeCounts { get; init; }
 

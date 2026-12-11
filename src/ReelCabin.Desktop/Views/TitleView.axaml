@@ -144,10 +144,13 @@
         </Style>
         <!-- An episode row: a fixed height, so the list scrolls without its scroll bar moving. -->
         <Style Selector="Border.episodeRow">
-            <Setter Property="Height" Value="56" />
+            <Setter Property="Height" Value="{DynamicResource EpisodeRowHeight}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style Selector="Border.episodeRow.compact">
+            <Setter Property="Height" Value="{DynamicResource FileRowHeight}" />
         </Style>
         <Style Selector="Border.episodeRow:pointerover">
             <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
@@ -171,11 +174,21 @@
             <Setter Property="Foreground" Value="{DynamicResource LinkTextBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
-        <!-- Rename and Hide show while the pointer is on the row or keyboard focus is in it. -->
-        <Style Selector="Border.episodeRow Button.quiet">
+        <Style Selector="TextBlock.episodeName.unavailable">
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="Button.frame">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Button.frame Border.playOverlay">
             <Setter Property="Opacity" Value="0" />
         </Style>
-        <Style Selector="Border.episodeRow:pointerover Button.quiet, Border.episodeRow:focus-within Button.quiet">
+        <Style Selector="Button.frame:pointerover Border.playOverlay">
             <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="Border.episodeRow ProgressBar">
@@ -572,43 +585,66 @@
                             </DockPanel>
                             <TextBlock Classes="muted" FontSize="{DynamicResource MetaFontSize}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding CanEdit}">
-                            <Button Classes="icon" Command="{Binding BeginRenameCommand}" ToolTip.Tip="Rename" AutomationProperties.Name="Rename">
-                                <Path Classes="icon" Data="{StaticResource IconRename}" />
-                            </Button>
-                            <Button Content="{Binding HideText}" Classes="rowAction" Command="{Binding ToggleHiddenCommand}" />
-                        </StackPanel>
+                        <Button Grid.Column="2" Classes="icon more" Margin="0,0,4,0" IsVisible="{Binding CanEdit}" ToolTip.Tip="More actions" AutomationProperties.Name="More actions">
+                            <Path Classes="iconFill" Data="{StaticResource IconMoreDots}" />
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem Header="Rename" Command="{Binding BeginRenameCommand}" />
+                                    <MenuItem Header="{Binding HideText}" Command="{Binding ToggleHiddenCommand}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
                     </Grid>
                 </DataTemplate>
                 </ContentControl.DataTemplates>
             </ContentControl>
 
-            <ItemsControl x:Name="List" ItemsSource="{Binding Rows}" MinHeight="{Binding ListHeight}" Grid.IsSharedSizeScope="True">
+            <ItemsControl x:Name="List" ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <VirtualizingStackPanel />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.DataTemplates>
-                    <!-- One episode, or one loose file: label, name (renamed in place), status, and the row's buttons. -->
+                    <!-- One episode, or one loose file: label, picture, what is known about it, and the row's buttons. -->
                     <DataTemplate DataType="vm:EpisodeItem">
-                    <Border Classes="episodeRow" Classes.dimmed="{Binding IsHidden}">
+                    <Border Classes="episodeRow" Classes.dimmed="{Binding IsHidden}" Classes.compact="{Binding IsCompact}">
                         <Border.ContextMenu>
                             <ContextMenu />
                         </Border.ContextMenu>
-                        <Grid ColumnDefinitions="3,56,*,132,Auto">
+                        <Grid ColumnDefinitions="3,Auto,Auto,*,Auto">
                             <!-- The episode Play starts -->
                             <Border Width="3" Margin="0,12" CornerRadius="2" Background="{DynamicResource AccentBrush}" IsVisible="{Binding IsNext}" />
-                            <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Label}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                       IsVisible="{Binding HasLabel}" />
+                            <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Label}" Width="{DynamicResource EpisodeLabelWidth}" Padding="8,0,0,0"
+                                       VerticalAlignment="Center" />
 
-                            <!-- Name and meta, renamed in place: both lines are always there, so every row is the same height. -->
-                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0" IsVisible="{Binding !IsEditing}">
-                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            <!-- The episode's picture, which plays it. Tab goes to the Play button of the row. -->
+                            <Button Grid.Column="2" Classes="frame" Command="{Binding PlayCommand}" IsTabStop="False" IsHitTestVisible="{Binding CanPlay}"
+                                    IsVisible="{Binding ShowsFrame}" AutomationProperties.AccessibilityView="Raw"
+                                    Width="{DynamicResource EpisodeFrameWidth}" Height="{DynamicResource EpisodeFrameHeight}" Margin="0,0,16,0">
+                                <Border CornerRadius="6" ClipToBounds="True" Background="{DynamicResource PosterPlaceholderBrush}">
+                                    <Panel>
+                                        <controls:PosterImage LocalPath="{Binding FramePath}" DecodeWidth="300" />
+                                        <Path Classes="icon" Data="{StaticResource IconSeries}" HorizontalAlignment="Center" Opacity="0.5"
+                                              IsVisible="{Binding !HasFrame}" />
+                                        <Border Classes="playOverlay" Width="32" Height="32" CornerRadius="16" Background="#99404040"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Path Data="M0,0 L16,9 L0,18 Z" Fill="White" Stretch="Uniform" Width="11" Height="11" Margin="2,0,0,0" />
+                                        </Border>
+                                    </Panel>
+                                </Border>
+                            </Button>
+
+                            <!-- Name, facts and ratings, then what the episode is about. The name is renamed in place. -->
+                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,16,0" IsVisible="{Binding !IsEditing}">
+                                <TextBlock Classes="episodeName" Classes.unavailable="{Binding !CanPlay}" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                           PointerEntered="OnCutTextPointerEntered" />
                                 <DockPanel MinHeight="16">
-                                    <!-- The ratings, each source in its own column down the list. A row too narrow for them shows none. -->
-                                    <controls:WholeOrNothing DockPanel.Dock="Right">
-                                        <ItemsControl ItemsSource="{Binding RatingSlots}" Margin="8,0,0,0"
+                                    <TextBlock DockPanel.Dock="Left" Classes="muted" MinWidth="{DynamicResource EpisodeFactsWidth}" FontSize="{DynamicResource SmallFontSize}" Text="{Binding Facts}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" PointerEntered="OnCutTextPointerEntered" />
+                                    <!-- The ratings, each source in its own column down the list. They get the room the facts leave, and a row too narrow for them shows none. -->
+                                    <controls:WholeOrNothing HorizontalAlignment="Right">
+                                        <ItemsControl ItemsSource="{Binding RatingSlots}" Margin="12,0,0,0"
                                                       TextElement.FontSize="{DynamicResource SmallFontSize}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
@@ -623,40 +659,38 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </controls:WholeOrNothing>
-                                    <TextBlock Classes="muted" FontSize="{DynamicResource SmallFontSize}" Text="{Binding Meta}"
-                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                 </DockPanel>
+                                <TextBlock Classes="muted" FontSize="{DynamicResource SmallFontSize}" Text="{Binding Overview}" IsVisible="{Binding HasOverview}"
+                                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"
+                                           PointerEntered="OnCutTextPointerEntered" />
                             </StackPanel>
-                            <TextBlock Grid.Column="3" Classes="muted" FontSize="{DynamicResource MetaFontSize}" Text="{Binding StatusText}" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsEditing}" />
-                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="0,0,4,0">
-                                <!-- As wide as the widest Play in the list, so the buttons after it stay in their columns on a row that has none. -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="RowPlay" />
-                                    </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,4,0">
+                                <!-- Room for "Resume" on every row, so what is beside it keeps its column down the list. -->
+                                <Panel MinWidth="{DynamicResource EpisodePlayWidth}">
                                     <Button Classes="rowAction play" Command="{Binding PlayCommand}" IsVisible="{Binding CanPlay}"
                                             AutomationProperties.Name="{Binding PlayText}">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <Path Data="M0 0 L8 4.5 L0 9 Z" Width="8" Height="9" VerticalAlignment="Center"
                                                   Fill="{Binding $parent[ContentPresenter].Foreground}" />
-                                            <TextBlock Text="{Binding PlayText}" VerticalAlignment="Center" MaxWidth="160"
-                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding PlayText}" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
-                                </Grid>
-                                <Panel Width="112">
-                                    <Button Content="{Binding WatchedText}" Classes="rowAction" Command="{Binding ToggleWatchedCommand}"
-                                            IsVisible="{Binding CanMarkWatched}" />
                                 </Panel>
-                                <Button Classes="icon quiet" Command="{Binding BeginRenameCommand}" IsVisible="{Binding CanEdit}"
-                                        ToolTip.Tip="Rename" AutomationProperties.Name="Rename">
-                                    <Path Classes="icon" Data="{StaticResource IconRename}" />
-                                </Button>
-                                <Button Content="{Binding HideText}" Classes="rowAction quiet" Width="56" Command="{Binding ToggleHiddenCommand}" IsVisible="{Binding CanEdit}" />
+                                <Panel Width="32">
+                                    <Button Classes="icon" Classes.current="{Binding IsWatched}" Command="{Binding ToggleWatchedCommand}" IsVisible="{Binding CanMarkWatched}"
+                                            ToolTip.Tip="{Binding WatchedText}" AutomationProperties.Name="{Binding WatchedText}">
+                                        <Path Classes="icon" Data="{StaticResource IconMarkWatched}" />
+                                    </Button>
+                                </Panel>
+                                <Panel Width="32">
+                                    <Button Classes="icon more" IsVisible="{Binding HasMenu}" Click="OnEpisodeMoreClick"
+                                            ToolTip.Tip="More actions" AutomationProperties.Name="More actions">
+                                        <Path Classes="iconFill" Data="{StaticResource IconMoreDots}" />
+                                    </Button>
+                                </Panel>
                             </StackPanel>
 
-                            <DockPanel Grid.Column="2" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="0,0,12,0" IsVisible="{Binding IsEditing}">
+                            <DockPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,16,0" IsVisible="{Binding IsEditing}">
                                 <Button DockPanel.Dock="Right" Content="Cancel" Classes="small plain" Margin="6,0,0,0" Command="{Binding CancelRenameCommand}" />
                                 <Button DockPanel.Dock="Right" Content="Save" Classes="small accent" Margin="6,0,0,0" Command="{Binding CommitRenameCommand}" />
                                 <controls:RenameBox Text="{Binding EditText}" Editing="{Binding IsEditing}" PlaceholderText="Leave empty to reset">
@@ -675,7 +709,7 @@
                 </DataTemplate>
 
                     <DataTemplate DataType="vm:FilesHeader">
-                    <TextBlock Classes="rowTitle" Text="Other files" Height="48" Padding="0,18,0,0" />
+                    <TextBlock Classes="rowTitle" Text="Other files" Height="{DynamicResource FilesHeaderHeight}" Padding="0,18,0,0" />
                 </DataTemplate>
                 </ItemsControl.DataTemplates>
             </ItemsControl>

@@ -156,7 +156,7 @@ public sealed class RemoteUiTests : IDisposable
         var play = root.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PlayButton");
         var watched = root.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "WatchedButton");
         var rowPlay = root.GetVisualDescendants().OfType<Button>()
-            .Count(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, page.Seasons[0].Episodes[0].PlayCommand));
+            .Count(b => b.IsEffectivelyVisible && b.Classes.Contains("play") && ReferenceEquals(b.Command, page.Seasons[0].Episodes[0].PlayCommand));
         var more = root.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MoreButton");
         var menuShown = more.IsEffectivelyVisible;
         var menu = MoreMenu.Open(more).Select(i => i.Header as string).ToList();

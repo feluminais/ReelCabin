@@ -120,8 +120,9 @@ public class FocusAndScaleTests
         double Middle(Control c) => c.TranslatePoint(new Point(0, c.Bounds.Height / 2), view)!.Value.Y;
 
         var episodes = page.Seasons[0].Episodes;
-        Assert.Null(In(rows[0], episodes[0].PlayCommand));
-        var play = In(rows[1], episodes[1].PlayCommand)!;
+        Assert.DoesNotContain(rows[0].GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("play") && b.IsEffectivelyVisible);
+        Button Play(int row) => rows[row].GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("play") && b.IsEffectivelyVisible);
+        var play = Play(1);
         var text = play.GetVisualDescendants().OfType<TextBlock>().Single();
         var icon = play.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
         Assert.Equal("Play", text.Text);
@@ -131,47 +132,46 @@ public class FocusAndScaleTests
         var marks = rows.Select((row, i) => Left(In(row, episodes[i].ToggleWatchedCommand)!)).ToList();
         Assert.Equal(marks[1], marks[0]);
         Assert.Equal(marks[1], marks[2]);
-        Assert.Equal(Left(play), Left(In(rows[2], episodes[2].PlayCommand)!));
+        Assert.Equal(Left(play), Left(Play(2)));
         window.Close();
     }
 
     [AvaloniaFact]
     public async Task TitlePage_Refresh_KeepsTheFocusedRowButton()
     {
-        LongShow(2, 10);
+        LongShow(2, 5);
         var (page, view, window) = await ShownTitle(2);
         ScrollToList(window, view);
-        var button = view.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Mark watched" && b.Classes.Contains("rowAction"));
+        var button = view.GetVisualDescendants().OfType<Button>().First(b => ReferenceEquals(b.Command, page.Seasons[0].Episodes[0].ToggleWatchedCommand));
         button.Focus();
         Assert.Same(button, Focused(window));
 
-        LongShow(2, 10, firstWatched: true); // what pressing the button does to the library
+        LongShow(2, 5, firstWatched: true); // what pressing the button does to the library
         await page.RefreshAsync();
         Settle(window);
 
         Assert.Same(button, Focused(window));
-        Assert.Equal("Mark unwatched", button.Content);
+        Assert.Equal("Mark unwatched", ToolTip.GetTip(button));
         window.Close();
     }
 
     [AvaloniaFact]
-    public async Task TitlePage_RenameClosed_GivesTheFocusBackToTheRenameButton()
+    public async Task TitlePage_RenameClosed_GivesTheFocusBackToTheRowsMenuButton()
     {
         LongShow(1, 5);
         var (page, view, window) = await ShownTitle(2);
         var episode = page.Seasons[0].Episodes[1];
         ScrollToList(window, view);
-        var rename = view.GetVisualDescendants().OfType<Button>().First(b => ReferenceEquals(b.Command, episode.BeginRenameCommand));
-        rename.Focus();
+        var more = view.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("more") && ReferenceEquals(b.DataContext, episode));
 
-        episode.BeginRenameCommand.Execute(null);
+        MoreMenu.Choose(window, more, "Rename");
         Settle(window);
         Assert.IsType<RenameBox>(Focused(window));
 
         episode.CancelRenameCommand.Execute(null);
         Settle(window);
 
-        Assert.Same(rename, Focused(window));
+        Assert.Same(more, Focused(window));
         window.Close();
     }
 

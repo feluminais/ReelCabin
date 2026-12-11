@@ -73,6 +73,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         _players = new Lazy<IReadOnlyList<PlayerChoice>>(services.Players);
         Header = new EditableItem(null, TargetKind.Title, titleId, "", false);
         PlayText = PlayLabel = "Play";
+        ShowsEpisodeFrames = services.ShowEpisodeFrames();
         Facts = new TitleFactsBlock(navigation.OpenBrowse, services.People)
         {
             ShowEpisodes = services.ShowCastEpisodeCount(),
@@ -88,14 +89,17 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     /// </summary>
     public ObservableCollection<object> Rows { get; } = [];
 
-    /// <summary>The height of an episode or file row in the list. TitleView's row style says the same number.</summary>
-    public const double RowHeight = 56;
+    /// <summary>The height of a row in a show's list at 100% size. <see cref="Sizing.UiSizes"/> holds what it is drawn at.</summary>
+    public const double RowHeight = 96;
 
-    /// <summary>The height of the "Other files" heading row. TitleView's template says the same number.</summary>
+    /// <summary>The same for the files of a movie that has several.</summary>
+    public const double FileRowHeight = 56;
+
+    /// <summary>The height of the "Other files" heading row at 100% size.</summary>
     public const double FilesHeaderHeight = 48;
 
     /// <summary>
-    /// What the list adds up to. Every row has a known height, so the list is given its full height at once: the scroll
+    /// What the list adds up to at 100% size. Every row has a known height, so the list is given its full height at once: the scroll
     /// bar is right from the first frame, and it does not jump when the list first scrolls into view.
     /// </summary>
     [ObservableProperty]
@@ -845,8 +849,65 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     private void OnGraphPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(EpisodeGraphViewModel.Seasons) && _selected is { } season) SetRowRatings(season);
+        if (e.PropertyName is nameof(EpisodeGraphViewModel.Seasons) or nameof(EpisodeGraphViewModel.IsLoading) && _selected is { } season)
+            SetRowDetails(season);
     }
+
+    // What the sources say about the season's episodes: ratings, descriptions and stills. The graph has them, except
+    // for the specials, which it leaves out.
+    private void SetRowDetails(SeasonItem season)
+    {
+        SetRowRatings(season);
+
+        var specials = season.Number == 0;
+        if (specials && _graphCanLoad && !_specialsAsked) _ = LoadSpecialsAsync();
+        var known = specials
+            ? _specials?.Select(e => (e.Number, e.Overview, e.StillPath))
+            : Graph?.Seasons.FirstOrDefault(s => s.Number == season.Number)?.Episodes.Select(e => (e.Number, e.Overview, e.StillPath));
+        var details = (known ?? []).GroupBy(e => e.Number).ToDictionary(g => g.Key, g => g.First());
+        var settled = !_graphCanLoad || (specials ? _specials is not null : Graph?.IsLoading != true);
+        foreach (var item in season.Episodes)
+        {
+            var (_, overview, still) = details.GetValueOrDefault(item.Number);
+            item.SetDetails(overview, still, settled);
+            foreach (var part in item.Parts) part.SetDetails(null, null, settled: true);
+        }
+    }
+
+    private bool _specialsAsked;
+    private IReadOnlyList<EpisodeDetails>? _specials; // null until the source answered
+
+    // Once, the first time the specials are listed.
+    private async Task LoadSpecialsAsync()
+    {
+        if (_refreshTmdbId is not { } tmdbId) return;
+
+        _specialsAsked = true;
+        IReadOnlyList<EpisodeDetails> found = [];
+        try
+        {
+            found = (await _s.Search.GetOnlineSeasonAsync(tmdbId, 0, CancellationToken.None)).Value?.Episodes ?? [];
+        }
+        catch (Exception e)
+        {
+            _s.Hub.Log(ActivityLevel.Warning, $"Couldn't load the specials: {e.Message}");
+        }
+
+        _specials = found;
+        if (_selected is { Number: 0 } season) SetRowDetails(season);
+    }
+
+    /// <summary>The list holds a movie's several files, and no episodes.</summary>
+    internal bool ListsMovieFiles => _kind == TitleKind.Movie;
+
+    /// <summary>The rows of a show keep a place for each episode's picture.</summary>
+    internal bool ShowsEpisodeFrames { get; private set; }
+
+    internal DateTimeOffset Now => _s.Time.GetUtcNow();
+
+    internal Task<string?> LoadStillAsync(string path, CancellationToken ct) => _s.Posters.LoadStillAsync(path, ct);
+
+    internal Task<string?> FrameOfFileAsync(int fileId, CancellationToken ct) => _s.FrameOfFileAsync(fileId, ct);
 
     // The season's rows get their ratings from the graph, which has them with the edits applied.
     private void SetRowRatings(SeasonItem season)
@@ -873,6 +934,12 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     {
         _closed = false;
         Facts.ShowEpisodes = _s.ShowCastEpisodeCount();
+        if (ShowsEpisodeFrames != _s.ShowEpisodeFrames())
+        {
+            ShowsEpisodeFrames = !ShowsEpisodeFrames;
+            foreach (var item in _items.Values.OfType<EpisodeItem>()) item.RaiseFrameShown();
+        }
+
         if (Graph is { } graph && (IsOnline || _graphCanLoad)) _ = graph.LoadAsync(); // the rest, and edits made meanwhile
 
         // Coming back to a page it left: "Updated 5 min ago" has to catch up and start counting again.
@@ -942,7 +1009,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         {
             var at = Seasons.ToList().IndexOf(season);
             season.SetNeighbours(at > 0, at >= 0 && at < Seasons.Count - 1);
-            SetRowRatings(season);
+            SetRowDetails(season);
             rows.AddRange(season.Episodes.SelectMany(e => e.Parts.Prepend(e)));
         }
 
@@ -954,7 +1021,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         }
 
         CollectionSync.Sync(Rows, rows);
-        ListHeight = rows.Sum(r => r is FilesHeader ? FilesHeaderHeight : RowHeight);
+        ListHeight = rows.Sum(r => r is FilesHeader ? FilesHeaderHeight : ListsMovieFiles ? FileRowHeight : RowHeight);
+        foreach (var item in files) item.SetDetails(null, null, settled: true);
     }
 
     // ---- Edits ----

@@ -12,7 +12,10 @@ internal sealed class FakeLibrary : IOwnerLibrary
 
     public int FilesBehindLinks() => LinkedFiles;
 
-    public IReadOnlyList<string> FilePaths(IReadOnlyCollection<int> fileIds) => [];
+    public Dictionary<int, string> FilePathsById { get; } = [];
+
+    public IReadOnlyList<string> FilePaths(IReadOnlyCollection<int> fileIds) =>
+        fileIds.Where(FilePathsById.ContainsKey).Select(id => FilePathsById[id]).ToList();
 
     public List<FolderRow> FolderRows { get; } = [];
 
