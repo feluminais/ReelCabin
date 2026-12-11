@@ -270,7 +270,8 @@ public static class GuideTopics
                 ]),
                 new("The folder's look",
                 [
-                    "Folder look, in a collection's right-click menu: sets the folder's colour and blurs its photo. Use default goes back to the look in Settings.",
+                    "Right-click a collection. Choose photo takes a picture file, and Choose poster from collection takes a poster of a title inside it.",
+                    "Folder look, in the same menu: sets the folder's colour and blurs its photo. Use default goes back to the look in Settings.",
                     "Collection tiles, in Settings > Title cards: sets both for every collection without a look of its own.",
                 ]),
                 new("Notes",

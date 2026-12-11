@@ -27,6 +27,9 @@ public sealed record CardDialogs(
     /// <summary>"Media info" for a file on disk.</summary>
     public Func<MediaInfoViewModel, Task> ShowMediaInfo { get; init; } = _ => Task.CompletedTask;
 
+    /// <summary>"Choose poster from collection". The task ends when it has closed.</summary>
+    public Func<CollectionPosterPickerViewModel, Task> ChooseCollectionPoster { get; init; } = _ => Task.CompletedTask;
+
     /// <summary>"Folder look" for a collection. True when the viewer saved it.</summary>
     public Func<CollectionLookViewModel, Task<bool>> EditCollectionLook { get; init; } = _ => Task.FromResult(false);
 

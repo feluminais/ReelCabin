@@ -93,8 +93,11 @@ internal sealed class CardWorld
         },
         () => PickImage())
     {
+        ChooseCollectionPoster = picker => OnChooseCollectionPoster?.Invoke(picker) ?? Task.CompletedTask,
         EditCollectionLook = look => Task.FromResult(OnEditCollectionLook?.Invoke(look) ?? false),
     };
+
+    public Func<CollectionPosterPickerViewModel, Task>? OnChooseCollectionPoster { get; set; }
 
     /// <summary>Changes the look as a person would, and answers whether it was saved.</summary>
     public Func<CollectionLookViewModel, bool>? OnEditCollectionLook { get; set; }

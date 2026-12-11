@@ -60,7 +60,9 @@ when you switch back. Titles you never moved go newest first, and a title you ad
 dragging a title there moves it. A title added later goes to the top.
 
 **Settings > Title cards > Collection tiles** sets the colour of the folders and how much their photos are blurred. A
-collection can have its own: right-click it and choose **Folder look**.
+collection can have its own: right-click it and choose **Folder look**. Its photo comes from a file with **Choose photo**,
+or from a title inside it with **Choose poster from collection**, which keeps a copy, so the photo stays when the title
+leaves.
 
 Collections live in ReelCabin's database, so no file is moved or renamed, and deleting a collection keeps its titles.
 People watching your shared library don't see collections.

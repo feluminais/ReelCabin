@@ -20,7 +20,7 @@ using SkiaSharp;
 
 namespace ReelCabin.Desktop.Tests;
 
-/// <summary>The colour and blur of collection tiles, for the app and for one collection.</summary>
+/// <summary>The colour and blur of collection tiles, for the app and for one collection, and a poster of a collection as its photo.</summary>
 public sealed class CollectionLookTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("reelcabin-look-").FullName;
@@ -210,6 +210,75 @@ public sealed class CollectionLookTests : IDisposable
         using var pixels = SKBitmap.Decode(stream.ToArray());
         var row = Enumerable.Range(pixels.Width / 5, pixels.Width * 3 / 5).Select(x => (int)pixels.GetPixel(x, pixels.Height / 2).Red).ToList();
         return row.Max() - row.Min();
+    }
+
+    [AvaloniaFact]
+    public async Task ATitlesPoster_BecomesTheCollectionsPhoto_AsACopy()
+    {
+        Seed();
+        var poster = Stripes("large.png", 500, 750);
+        var asked = new List<(string Path, int Width)>();
+        var picker = new CollectionPosterPickerViewModel("Alien saga",
+            (await Opened(1)).Items.OfType<PosterCardViewModel>(),
+            new PosterLoader((path, width, _) =>
+            {
+                asked.Add((path, width));
+                return Task.FromResult(width == PosterPhoto.Width ? null : poster); // the large one can't be had offline
+            }),
+            _world.Hub,
+            picture =>
+            {
+                _world.Library.SetCollectionImage(1, picture);
+                return Task.FromResult(true);
+            });
+        var closed = false;
+        picker.CloseRequested += () => closed = true;
+        Assert.Equal(["/a.jpg", "/e.jpg"], picker.Choices.Select(c => c.PosterPath)); // a poster two titles share is there once
+
+        await picker.ChooseAsync(picker.Choices[0]);
+
+        Assert.True(closed);
+        Assert.Equal([("/a.jpg", PosterPhoto.Width), ("/a.jpg", PosterLoader.CardWidth)], asked);
+        Assert.Contains(_world.Library.Edits, e => e.StartsWith("collectionimage:1:", StringComparison.Ordinal) && !e.EndsWith(":none", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public async Task APosterThatCannotBeLoaded_KeepsTheDialogOpen()
+    {
+        Seed();
+        var picker = new CollectionPosterPickerViewModel("Alien saga", (await Opened(1)).Items.OfType<PosterCardViewModel>(),
+            Posters.None(), _world.Hub, _ => Task.FromResult(true));
+        picker.CloseRequested += () => Assert.Fail("The dialog closed without a photo.");
+
+        await picker.ChooseAsync(picker.Choices[0]);
+
+        Assert.Equal("Couldn't load that poster. Choose a different one.", picker.Message);
+    }
+
+    [AvaloniaFact]
+    public async Task ChoosePosterFromCollection_IsOfferedOnlyWithPostersInside_AndShowsThePhoto()
+    {
+        Seed();
+        var page = await _world.Collections();
+        Assert.DoesNotContain("Choose poster from collection", Tile(page, 2).MenuEntries().Headers());
+        _world.OnChooseCollectionPoster = async picker =>
+        {
+            Assert.Equal("Alien saga", picker.Name);
+            _world.Library.SetCollectionImage(1, [1]);
+            await Task.CompletedTask;
+        };
+
+        await Tile(page, 1).MenuEntries().Choose("Choose poster from collection");
+        await page.RefreshAsync();
+
+        Assert.True(Tile(page, 1).HasPhoto);
+    }
+
+    private async Task<CollectionsViewModel> Opened(int id)
+    {
+        var page = await _world.Collections();
+        page.OpenCollection(id);
+        return page;
     }
 
     // ---- Settings ----

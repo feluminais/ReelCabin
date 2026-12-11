@@ -394,12 +394,15 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
                 var saved = collection.Saved.Where(wantedBy.ContainsKey).Select(s => wantedBy[s]).ToList();
                 var tile = CollectionTileViewModel.For(
                     collection, _posters, t => OpenCollection(t.Id), saved.Select(p => p.First).ToList(), tiles.GetValueOrDefault(collection.Id));
-                tile.Menu ??= () => _menu.ForCollection(tile, this);
+                tile.Menu ??= () => _menu.ForCollection(tile, this, TitlesOf(tile.Id));
                 return new Loaded(tile, inside, saved.Select(p => p.Second).ToList(), collection.Look);
             })
             .ToList();
         return new Data(collections, titles, wanted);
     }
+
+    private IReadOnlyList<PosterCardViewModel> TitlesOf(int id) =>
+        _collections.FirstOrDefault(c => c.Tile.Id == id) is { } collection ? [.. collection.Titles, .. collection.Saved] : [];
 
     private PosterCardViewModel TitleCardOf(TitleCard title)
     {
