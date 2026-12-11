@@ -1306,7 +1306,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     /// <summary>
     /// Takes the title out of the library: every file is marked "not media" and is not identified again. The Folders
-    /// page lists such files and can restore them.
+    /// page lists such files and can add them back.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private async Task NotMediaAsync()

@@ -3,6 +3,52 @@
              xmlns:vm="using:ReelCabin.Desktop.ViewModels"
              x:Class="ReelCabin.Desktop.Views.FoldersView"
              x:DataType="vm:FoldersViewModel">
+    <UserControl.Styles>
+        <!-- A folder's buttons stand beside its name, and below it where the page is too narrow for both. -->
+        <Style Selector="StackPanel.folderActions">
+            <Setter Property="DockPanel.Dock" Value="Right" />
+            <Setter Property="Margin" Value="16,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).narrow StackPanel.folderActions">
+            <Setter Property="DockPanel.Dock" Value="Bottom" />
+            <Setter Property="Margin" Value="30,10,0,0" />
+        </Style>
+        <Style Selector="StackPanel.folderActions Path.icon">
+            <Setter Property="Margin" Value="-3,-2,0,-2" />
+        </Style>
+        <Style Selector="StackPanel.folderActions Button.accent Path.icon">
+            <Setter Property="Stroke" Value="{DynamicResource OnAccentBrush}" />
+        </Style>
+
+        <!-- A path: pointed at, it takes the accent and shows the copy mark, whose room is kept. -->
+        <Style Selector="Button.path">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Button.path /template/ ContentPresenter#PART_ContentPresenter, Button.path:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.path:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.path Path.icon">
+            <Setter Property="Data" Value="{StaticResource IconCopy}" />
+            <Setter Property="Margin" Value="4,-2,0,-2" />
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="RenderTransform" Value="scale(0.8)" />
+        </Style>
+        <Style Selector="Button.path Path.icon.copied">
+            <Setter Property="Data" Value="M4.5 10.5 L8.2 14 L15.5 6.5" />
+        </Style>
+        <Style Selector="Button.path:pointerover Path.icon, Button.path:focus-visible Path.icon, Button.path Path.icon.copied">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Button.path:pointerover TextBlock.copyable">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+    </UserControl.Styles>
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
             <Button DockPanel.Dock="Right" Classes="icon accent" Command="{Binding AddFolderCommand}"
@@ -21,28 +67,54 @@
                    HorizontalAlignment="Center" VerticalAlignment="Center" />
 
         <ScrollViewer Classes="page">
-            <ItemsControl ItemsSource="{Binding Folders}">
+            <ItemsControl x:Name="FolderList" ItemsSource="{Binding Folders}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:FolderItem">
                         <Border Classes="listRow">
-                            <StackPanel Spacing="10">
+                            <StackPanel Spacing="12" Margin="0,4">
                                 <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8"
-                                                VerticalAlignment="Center" Margin="16,0,0,0">
-                                        <Button Classes.accent="{Binding IsUnavailable}" Classes.plain="{Binding !IsUnavailable}" Content="Locate…"
+                                    <StackPanel Classes="folderActions" Orientation="Horizontal" Spacing="8">
+                                        <Button Classes.accent="{Binding IsUnavailable}" AutomationProperties.Name="Locate…"
                                                 Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).RepointCommand}"
-                                                CommandParameter="{Binding}" />
-                                        <Button Classes="plain" Content="{Binding ToggleLabel}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Path Classes="icon" Data="{StaticResource IconLocate}" />
+                                                <TextBlock Text="Locate…" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button AutomationProperties.Name="{Binding ToggleLabel}"
                                                 Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).ToggleEnabledCommand}"
-                                                CommandParameter="{Binding}" />
-                                        <Button Classes="icon" ToolTip.Tip="Remove" AutomationProperties.Name="Remove"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Path Classes="icon" Data="{StaticResource IconPower}" />
+                                                <!-- The longer label keeps the width, so the button stays put when pressed. -->
+                                                <Panel VerticalAlignment="Center">
+                                                    <TextBlock Text="Disable" Opacity="0" />
+                                                    <TextBlock Text="{Binding ToggleLabel}" />
+                                                </Panel>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button AutomationProperties.Name="Remove"
                                                 Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).RemoveCommand}"
                                                 CommandParameter="{Binding}">
-                                            <Path Classes="icon" Data="{StaticResource IconDelete}" />
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Path Classes="icon" Data="{StaticResource IconRemoveFromLibrary}" />
+                                                <TextBlock Text="Remove" VerticalAlignment="Center" />
+                                            </StackPanel>
                                         </Button>
                                     </StackPanel>
+                                    <Path DockPanel.Dock="Left" Classes="icon" Data="{StaticResource IconFolder}" VerticalAlignment="Top" Margin="0,2,10,0" />
                                     <StackPanel Spacing="2">
-                                        <SelectableTextBlock Text="{Binding Path}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" IsTabStop="False" />
+                                        <TextBlock Text="{Binding Name}" FontSize="{DynamicResource RowTitleFontSize}" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <Button Classes="path" ToolTip.Tip="{Binding PathTip}" AutomationProperties.Name="{Binding Path}"
+                                                Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).CopyPathCommand}"
+                                                CommandParameter="{Binding}">
+                                            <DockPanel>
+                                                <Path DockPanel.Dock="Right" Classes="icon" Classes.copied="{Binding IsCopied}" />
+                                                <TextBlock Classes="muted copyable" Text="{Binding ShortPath}" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Button>
                                         <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" />
                                         <ProgressBar Height="3" MinHeight="0" HorizontalAlignment="Stretch"
                                                      Margin="0,4,0,0" Minimum="0" Maximum="100"
@@ -52,57 +124,74 @@
                                     </StackPanel>
                                 </DockPanel>
 
-                                <!-- A folder can skip hundreds of subfolders: they scroll in a box instead of growing the page. -->
-                                <ItemsControl ItemsSource="{Binding Ignored}" IsVisible="{Binding HasIgnored}" MaxHeight="140">
-                                    <ItemsControl.Template>
-                                        <ControlTemplate>
-                                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                                                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
-                                            </ScrollViewer>
-                                        </ControlTemplate>
-                                    </ItemsControl.Template>
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <VirtualizingStackPanel />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:IgnoredFolder">
-                                            <DockPanel Margin="0,2">
-                                                <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Label}" Margin="16,0,0,0" />
-                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                <!-- What the folder has that is not in the library, under one heading that folds it away. -->
+                                <StackPanel Margin="30,0,0,0" Spacing="4" IsVisible="{Binding HasIgnored}">
+                                    <Button Classes="headingLink" HorizontalAlignment="Left" Command="{Binding ToggleIgnoredCommand}"
+                                            AutomationProperties.Name="{Binding IgnoredTitle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock Text="{Binding IgnoredTitle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <TextBlock Classes="muted" Text="{Binding IgnoredReason}" VerticalAlignment="Center" />
+                                            <Viewbox Classes="headingChevron subLabel">
+                                                <Path Classes="headingChevron" Classes.open="{Binding IsIgnoredOpen}" RenderTransformOrigin="50%,50%" />
+                                            </Viewbox>
+                                        </StackPanel>
+                                    </Button>
 
-                                <!-- Files marked "not a movie or show": the one place they are listed, each with its way back. -->
-                                <ItemsControl ItemsSource="{Binding NotMedia}" IsVisible="{Binding HasNotMedia}" MaxHeight="140">
-                                    <ItemsControl.Template>
-                                        <ControlTemplate>
-                                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                                                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
-                                            </ScrollViewer>
-                                        </ControlTemplate>
-                                    </ItemsControl.Template>
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <VirtualizingStackPanel />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:NotMediaItem">
-                                            <DockPanel Margin="0,2">
-                                                <Button DockPanel.Dock="Right" Classes="small plain" Content="Restore" Margin="12,0,0,0"
-                                                        Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).RestoreCommand}"
-                                                        CommandParameter="{Binding}" />
-                                                <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Label}" Margin="16,0,0,0"
-                                                           VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding RelPath}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    <!-- A folder can skip hundreds of subfolders: they scroll in a box instead of growing the page. -->
+                                    <ItemsControl Classes="ignoredList" ItemsSource="{Binding Ignored}" IsVisible="{Binding IsIgnoredOpen}" MaxHeight="324">
+                                        <ItemsControl.Template>
+                                            <ControlTemplate>
+                                                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                                </ScrollViewer>
+                                            </ControlTemplate>
+                                        </ItemsControl.Template>
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <VirtualizingStackPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:IgnoredItem">
+                                                <!-- The right margin keeps the buttons clear of the list's scrollbar. -->
+                                                <DockPanel MinHeight="36" Margin="0,0,14,0">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="12,0,0,0"
+                                                                IsEnabled="{Binding !IsBusy}">
+                                                        <Button Classes="small plain" Content="Add back" IsVisible="{Binding IsFile}" VerticalAlignment="Center"
+                                                                Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).AddBackCommand}"
+                                                                CommandParameter="{Binding}" />
+                                                        <Button Classes="icon" ToolTip.Tip="Move" AutomationProperties.Name="Move"
+                                                                Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).MoveIgnoredCommand}"
+                                                                CommandParameter="{Binding}">
+                                                            <Path Classes="icon" Data="{StaticResource IconMoveToFolder}" />
+                                                        </Button>
+                                                        <Button Classes="icon" ToolTip.Tip="Delete" AutomationProperties.Name="Delete"
+                                                                Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).DeleteIgnoredCommand}"
+                                                                CommandParameter="{Binding}">
+                                                            <Path Classes="icon" Data="{StaticResource IconDelete}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <Panel DockPanel.Dock="Left" Margin="0,0,10,0">
+                                                        <Path Classes="icon" Data="{StaticResource IconFolder}" IsVisible="{Binding !IsFile}" />
+                                                        <Path Classes="icon" Data="{StaticResource IconFile}" IsVisible="{Binding IsFile}" />
+                                                    </Panel>
+                                                    <StackPanel VerticalAlignment="Center" Margin="0,4">
+                                                        <Button Classes="path" ToolTip.Tip="{Binding PathTip}" AutomationProperties.Name="{Binding Name}"
+                                                                Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).CopyPathCommand}"
+                                                                CommandParameter="{Binding}">
+                                                            <DockPanel>
+                                                                <Path DockPanel.Dock="Right" Classes="icon" Classes.copied="{Binding IsCopied}" />
+                                                                <TextBlock Classes="copyable" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            </DockPanel>
+                                                        </Button>
+                                                        <TextBlock Classes="muted" Text="{Binding Note}" TextTrimming="CharacterEllipsis"
+                                                                   IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </DataTemplate>
