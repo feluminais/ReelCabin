@@ -92,10 +92,13 @@ internal static class Golden
         if (difference.Pixels == 0) return;
 
         var folder = Save(name, actual, baseline);
-        Assert.Fail($"Frame '{name}' differs from its baseline: {difference.Describe()}. Pictures in {folder}: " +
-                    $"{name}.actual.png, {name}.expected.png, {name}.diff.png (changed pixels in magenta). If the change " +
-                    $"is intended, set {RecordVariable}=1, run scripts/Test.ps1 -Suite desktop -Filter GoldenTests and " +
-                    "review the new PNG before committing it.");
+        // Save draws no diff for frames of different sizes, as their pixels don't line up.
+        var pictures = difference.SizeChange is null
+            ? $"{name}.actual.png, {name}.expected.png, {name}.diff.png (changed pixels in magenta)"
+            : $"{name}.actual.png, {name}.expected.png";
+        Assert.Fail($"Frame '{name}' differs from its baseline: {difference.Describe()}. Pictures in {folder}: {pictures}. " +
+                    $"If the change is intended, set {RecordVariable}=1, run scripts/Test.ps1 -Suite desktop -Filter " +
+                    "GoldenTests and review the new PNG before committing it.");
     }
 
     // Layout twice (a second pass can follow what the first one bound), then until every poster on screen has its
