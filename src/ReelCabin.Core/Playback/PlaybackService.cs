@@ -132,6 +132,28 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
 
     public event Action<int?>? NowPlayingChanged;
 
+    /// <summary>
+    /// <see cref="IsPlaying"/> may have changed: read it again. Raised on whichever thread changed it, under no lock of
+    /// the service.
+    /// </summary>
+    public event Action? PlayingChanged;
+
+    /// <summary>
+    /// The current session's player is playing: it is open, and as far as it says not paused, at the end or without a
+    /// file. A file outside the library counts. A program that reports nothing counts for as long as it is open.
+    /// </summary>
+    public bool IsPlaying
+    {
+        get
+        {
+            Playing? playing;
+            lock (_stateGate) playing = _current;
+            if (playing is null) return false;
+
+            lock (playing.Gate) return !playing.Final && (playing.Runs || !playing.Session.TracksProgress);
+        }
+    }
+
     public bool CanControlChosenPlayer => _detector.Resolve(_settings.Load()) is { } player && PlayerSessionFactory.CanControl(player.Id);
 
     public string? CurrentPlayer
@@ -206,6 +228,8 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
                 _current = playing;
                 _hub.SetPlayer(session.PlayerName);
             }
+
+            PlayingChanged?.Invoke();
 
             return true;
         }
@@ -456,6 +480,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         }
 
         TellNowPlaying(fileId);
+        PlayingChanged?.Invoke();
         ReleaseLingering();
 
         try
@@ -490,6 +515,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         }
 
         NoteHeard(playing, e);
+        NoteRuns(playing, e);
         if (e is PlaybackEvent.FileChanged changed)
         {
             OnFileChanged(playing, changed.Path);
@@ -581,6 +607,34 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         }
 
         _hub.Resolve(SilentKey);
+    }
+
+    // A player moving on to its next file says nothing of playing when it wasn't paused (mpv), so a new file plays unless
+    // the player was paused. One that says it plays has a file, whether or not it named one.
+    private void NoteRuns(Playing playing, PlaybackEvent e)
+    {
+        lock (playing.Gate)
+        {
+            switch (e)
+            {
+                case PlaybackEvent.Playing:
+                    (playing.Runs, playing.Unpaused) = (true, true);
+                    break;
+                case PlaybackEvent.Paused:
+                    (playing.Runs, playing.Unpaused) = (false, false);
+                    break;
+                case PlaybackEvent.Ended or PlaybackEvent.FileChanged { Path: null }:
+                    playing.Runs = false;
+                    break;
+                case PlaybackEvent.FileChanged:
+                    playing.Runs = playing.Unpaused;
+                    break;
+                default:
+                    return;
+            }
+        }
+
+        PlayingChanged?.Invoke();
     }
 
     // The session lost the player while it may still be playing. What was saved stands. Nothing more comes.
@@ -761,6 +815,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         if (playing is null) return null;
 
         TellNowPlaying(null);
+        PlayingChanged?.Invoke();
 
         var position = await FreshPositionAsync(playing, ct).ConfigureAwait(false);
         var saved = SaveAt(playing, position, final: true);
@@ -872,6 +927,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         }
 
         TellNowPlaying(null);
+        PlayingChanged?.Invoke();
     }
 
     private void TellNowPlaying(int? fileId)
@@ -940,5 +996,9 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
 
         // The session reported something: the file loading, a position, a state.
         public bool Heard;
+
+        // The player plays, by its last report. Unpaused is kept through the end of a file, for the one after it.
+        public bool Runs;
+        public bool Unpaused;
     }
 }

@@ -257,6 +257,59 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void KeepAwake_IsForStreamsByDefault_AndEachCaseSavesOnItsOwn_UntilAReset()
+    {
+        var store = Store;
+        var vm = Create(store);
+        Assert.Equal((true, false, false, false), Shown(vm));
+
+        vm.AwakeWhileSharing = true;
+        Assert.Equal(new KeepAwakeSettings { Sharing = true }, store.Load().KeepAwake);
+        vm.AwakeWhilePlaying = true;
+        Assert.Equal(new KeepAwakeSettings { Sharing = true, Playback = true }, store.Load().KeepAwake);
+        vm.AwakeWhileOpen = true;
+        vm.AwakeWhileStreaming = false;
+        Assert.Equal(
+            new KeepAwakeSettings { Streaming = false, Sharing = true, Playback = true, AppOpen = true }, store.Load().KeepAwake);
+        Assert.Equal((false, true, true, true), Shown(Create(store)));
+        Assert.Equal(1, vm.ModifiedCount);
+
+        vm.ResetToDefaultsCommand.Execute(null);
+
+        Assert.Equal(new KeepAwakeSettings(), store.Load().KeepAwake);
+        Assert.Equal((true, false, false, false), Shown(vm));
+        Assert.Equal(0, vm.ModifiedCount);
+
+        static (bool, bool, bool, bool) Shown(SettingsViewModel vm) =>
+            (vm.AwakeWhileStreaming, vm.AwakeWhileSharing, vm.AwakeWhilePlaying, vm.AwakeWhileOpen);
+    }
+
+    [AvaloniaFact]
+    public void Shortcuts_ListEveryGroup_BeforeAbout_AndAreFoundByTheSearch()
+    {
+        var vm = Create();
+        var view = new SettingsView { DataContext = vm };
+        var window = new Window { Content = view, Width = 900, Height = 720 };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            var section = view.FindControl<StackPanel>("ShortcutsSection")!;
+            var caps = section.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("kbd"))
+                .Select(b => ((TextBlock)b.Child!).Text);
+            Assert.Equal(Shortcuts.Groups.SelectMany(g => g.Shortcuts).SelectMany(s => s.Keys).Select(k => k.Text), caps);
+
+            vm.FilterQuery = "shortcuts";
+            Assert.Equal([SettingsSectionId.Shortcuts], vm.OutlineItems.Where(i => i.IsVisible).Select(i => i.Id));
+            Assert.False(view.FindControl<Border>("RuleBeforeShortcuts")!.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [Fact]
     public void LowSpecMode_IsOffByDefault_AndItsPartsLoadAndSave()
     {
         var store = Store;
@@ -938,6 +991,10 @@ public sealed class SettingsViewModelTests : IDisposable
             vm.StillMotion = !vm.StillMotion;
             vm.DisableSmoothScrolling = !vm.DisableSmoothScrolling;
             vm.LightPosters = !vm.LightPosters;
+            vm.AwakeWhileStreaming = !vm.AwakeWhileStreaming;
+            vm.AwakeWhileSharing = !vm.AwakeWhileSharing;
+            vm.AwakeWhilePlaying = !vm.AwakeWhilePlaying;
+            vm.AwakeWhileOpen = !vm.AwakeWhileOpen;
             vm.CheckForUpdates = !vm.CheckForUpdates;
             vm.SelectedUiSize = vm.UiSizeOptions.First(o => o != vm.SelectedUiSize);
             vm.SelectedPosterSize = vm.PosterSizeOptions.First(o => o != vm.SelectedPosterSize);
@@ -954,6 +1011,7 @@ public sealed class SettingsViewModelTests : IDisposable
             vm.TmdbRatingsFirst, vm.TmdbRatingsOn, vm.ImdbRatingsOn, vm.ContinueWatchingRatings, vm.RecentlyAddedRatings, vm.MovieRatings,
             vm.ShowsRatings, vm.TmdbIconOn, vm.ImdbIconOn, vm.FollowOtherPlayers, vm.GrowWithWindow, vm.ScrollLongText,
             vm.LowSpecOn, vm.StillMotion, vm.DisableSmoothScrolling, vm.LightPosters, vm.CheckForUpdates,
+            vm.AwakeWhileStreaming, vm.AwakeWhileSharing, vm.AwakeWhilePlaying, vm.AwakeWhileOpen,
             vm.SelectedUiSize!, vm.SelectedPosterSize!,
         ];
     }
@@ -1311,6 +1369,7 @@ public sealed class SettingsViewModelTests : IDisposable
                 SettingsSectionId.Account,
                 SettingsSectionId.Keys,
                 SettingsSectionId.EditedRatings,
+                SettingsSectionId.Shortcuts,
                 SettingsSectionId.About,
             ],
             vm.OutlineItems.Select(i => i.Id).ToArray());
@@ -1622,6 +1681,11 @@ public sealed class SettingsViewModelTests : IDisposable
             scroller.Offset = new Avalonia.Vector(0, maxScroll);
             await Ui.WaitForFramesUntil(() => vm.ActiveOutlineSection == SettingsSectionId.About);
             Assert.Equal(SettingsSectionId.About, vm.ActiveOutlineSection);
+
+            // Tall enough that Performance and all after it fit at once.
+            window.Height = 2800;
+            Ui.Flush();
+            window.UpdateLayout();
 
             // Clicking a bottom section keeps it active at the scroll limit. A wheel tick advances one visible section.
             var perfItem = vm.VisibleOutlineItems.First(i => i.Id == SettingsSectionId.Performance);

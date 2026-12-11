@@ -24,7 +24,8 @@ public sealed class RemoteHost(
     ProgressOutbox outbox,
     TimeProvider time,
     UpdateChecker? updates = null,
-    ViewerAccount? account = null)
+    ViewerAccount? account = null,
+    KeepAwake? awake = null)
 {
     private const string StreamStoppedEvent = "stream-stopped";
     private const string AccountChangedEvent = "account-changed";
@@ -51,6 +52,7 @@ public sealed class RemoteHost(
         playback.ProgressChanged += OnProgressChanged;
 
         updates?.Start();
+        awake?.Start(playback, sharing: null);
         outbox.Start();
         _watching = Task.Run(() => monitor.RunAsync(_stopping.Token));
     }
@@ -62,6 +64,7 @@ public sealed class RemoteHost(
     /// </summary>
     public async Task StopAsync()
     {
+        awake?.Stop();
         lock (_graceGate)
         {
             _noGrace = true;
