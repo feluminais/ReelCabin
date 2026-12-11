@@ -236,7 +236,7 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 
     private static string? TitleSubtitle(TitleCard card, MetadataProblem? waiting)
     {
-        if (card.Offline) return NotIdentified.Label(waiting);
+        if (card.Offline) return NotIdentified.Label(card.LeftUnmatched ? null : waiting);
         if (card.Year is not { } year) return null;
         return card.EndYear is { } end && end != year ? $"{year}–{end}" : year.ToString(CultureInfo.InvariantCulture);
     }

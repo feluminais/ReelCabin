@@ -70,7 +70,6 @@
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
                                         <Button Content="Play" Classes="small" Command="{Binding PlayCommand}" />
-                                        <Button Content="Not a movie or show" Classes="small plain" Command="{Binding NotMediaCommand}" />
                                     </StackPanel>
                                     <StackPanel Margin="0,0,12,0">
                                         <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -96,13 +95,18 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <Button Classes="subtleSearch" Command="{Binding SearchCommand}" IsVisible="{Binding !HasPicker}"
-                                        AutomationProperties.Name="Search titles">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Path Classes="icon" Width="18" Height="18" Data="{StaticResource IconSearch}" />
-                                        <TextBlock Text="Search titles" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Classes="subtleSearch" Command="{Binding SearchCommand}" IsVisible="{Binding !HasPicker}"
+                                            AutomationProperties.Name="Search titles">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Path Classes="icon" Width="18" Height="18" Data="{StaticResource IconSearch}" />
+                                            <TextBlock Text="Search titles" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Content="Leave unmatched" Classes="small plain" Command="{Binding LeaveUnmatchedCommand}"
+                                            ToolTip.Tip="Keeps it in the library under its file name" />
+                                    <Button Content="Not a movie or show" Classes="small plain" Command="{Binding NotMediaCommand}" />
+                                </StackPanel>
 
                                 <TextBlock Classes="muted" Text="{Binding Notice}" IsVisible="{Binding HasNotice}" />
                                 <Panel Margin="0,4,0,0" IsVisible="{Binding HasPicker}">

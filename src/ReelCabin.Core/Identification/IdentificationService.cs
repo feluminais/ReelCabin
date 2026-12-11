@@ -339,7 +339,7 @@ public sealed class IdentificationService : IDisposable
                         continue;
                     }
 
-                    if (RestoreUserMatch(file, run)) continue;
+                    if (RestoreUserMatch(file, run) || JoinUnmatched(file, run)) continue;
 
                     if (stop is not null) MarkUnreachable(file, run);
                     else stop = await IdentifyAsync(file, run, ct).ConfigureAwait(false);
@@ -691,6 +691,22 @@ public sealed class IdentificationService : IDisposable
         {
             return new Outcome(Identifier.Unavailable(e));
         }
+    }
+
+    /// <summary>
+    /// An episode of a show folder that was left without a match joins the folder's other files on their placeholder
+    /// title: nothing is asked about it.
+    /// </summary>
+    private bool JoinUnmatched(MediaFileRow file, Run run)
+    {
+        if (file.Parsed is not { Kind: MediaKind.Episode, ShowFolder.Length: > 0 } parsed) return false;
+        if (_matches.FindRule(file.FolderId, parsed.ShowFolder, parsed.Title) is not { } titleId) return false;
+
+        if (_titles.Get(titleId) is not { TmdbId: null } || !_matches.SetMatch(file.Id, titleId, [], 1.0, "rule")) return false;
+
+        run.Waiting--;
+        _hub.SetPendingIdentification(run.Waiting);
+        return true;
     }
 
     /// <summary>

@@ -52,8 +52,9 @@ public sealed partial class LocalLibrary
         var snapshot = Snapshot();
         return Cards(snapshot, includeHidden: false, kind)
             .Where(c => c.Kind != TitleKind.Show || snapshot.Titles[c.TitleId].TmdbId is not null)
-            // A file that needs review is listed there. One still waiting to be looked up stays.
-            .Where(c => !c.Offline || snapshot.FilesByTitle[c.TitleId].Any(f => f.Status != "review"))
+            // A file that needs review is listed there, and one left without a match was seen there. One still waiting to
+            // be looked up stays.
+            .Where(c => !c.Offline || snapshot.FilesByTitle[c.TitleId].Any(f => f.Status != "review" && !f.PickedByHand))
             // Removed by the user. It returns when a file of the title is added later.
             .Where(c => !snapshot.RecentDismissed.TryGetValue(c.TitleId, out var dismissedAt) || c.DateAdded > dismissedAt)
             .OrderByDescending(c => c.DateAdded).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal)
@@ -478,7 +479,8 @@ public sealed partial class LocalLibrary
                 title.TmdbId is null, hidden, files.All(f => f.Missing), files.Max(f => f.FirstSeen), title.Facts,
                 snapshot.MarkedShows.ContainsKey(titleId) || IsTitleWatched(snapshot, title, files),
                 title.TmdbId, StateOf(snapshot, title, next, next is { InProgress: true }, unread),
-                title.RatingFrom, title.TmdbRating, title.ImdbRating, title.TmdbVotes, title.ImdbVotes);
+                title.RatingFrom, title.TmdbRating, title.ImdbRating, title.TmdbVotes, title.ImdbVotes,
+                title.TmdbId is null && files.All(f => f.PickedByHand));
         }
     }
 

@@ -226,6 +226,53 @@ public class ReviewViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task LeaveUnmatched_TakesTheFileOffTheList_AndCanBeUndone()
+    {
+        _library.Review.Add(MovieFile(1, "Holiday.mkv", "Holiday", null));
+        _library.Review.Add(MovieFile(2, "Alien.mkv", "Alien", null));
+        var page = await Loaded();
+
+        await page.Groups[0].Rows[0].LeaveUnmatchedCommand.ExecuteAsync(null);
+
+        Assert.Equal(["unmatched:1"], _library.Edits);
+        Assert.Equal([2], page.Groups.SelectMany(g => g.Rows).Select(r => r.FileId));
+        Assert.Equal("Kept Holiday in Movies without a match.", page.Notice.Text);
+
+        await page.Notice.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal("forgetfiles:1", _library.Edits[^1]);
+    }
+
+    [AvaloniaFact]
+    public async Task LeaveUnmatched_ForAnEpisode_CountsTheFilesThatWentAlong()
+    {
+        for (var i = 1; i <= 3; i++) _library.Review.Add(EpisodeFile(i, $@"Mystery\Mystery.S01E0{i}.mkv", "Mystery", 1, i, "Mystery"));
+        _library.LeftAlong = [2, 3];
+        var page = await Loaded();
+
+        await page.Groups[0].Rows[0].LeaveUnmatchedCommand.ExecuteAsync(null);
+
+        Assert.Equal("Kept 3 files in Shows without a match.", page.Notice.Text);
+        Assert.True(page.ShowEmpty);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(KeyState.Ok, null)]
+    [InlineData(KeyState.Rejected, "TMDB rejected the key. Check it in Settings.")]
+    public async Task ARejectedTmdbKey_LeavesTheSearchOpen_WhileOmdbAnswers(KeyState omdb, string? notice)
+    {
+        _hub.SetKeyState(KeyState.Rejected);
+        _hub.SetHasOmdbKey(true);
+        _hub.SetRatingsKeyState(omdb);
+        _library.Review.Add(MovieFile(1, "Heat.1995.mkv", "Heat", 1995, Movie(949, "Heat", 1995)));
+        var page = await Loaded();
+
+        page.Groups[0].Rows[0].SearchCommand.Execute(null);
+
+        Assert.Equal(notice, page.Groups[0].Rows[0].Notice);
+    }
+
+    [AvaloniaFact]
     public async Task Play_StartsTheFile_AndKeepsItInTheList()
     {
         _library.Review.Add(MovieFile(1, "Holiday.mkv", "Holiday", null));

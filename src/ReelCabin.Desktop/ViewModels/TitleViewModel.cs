@@ -539,7 +539,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         _pickedByHand = d.PickedByHand;
         ShowRemoveMissing = CanEdit && d.CanRemoveMissing;
 
-        Tag = d.Offline ? NotIdentified.Label(_s.Hub.Current.IdentificationPause) : null;
+        Tag = d.Offline ? NotIdentified.Label(_pickedByHand ? null : _s.Hub.Current.IdentificationPause) : null;
         YearText = YearOf(d.Year, d.EndYear);
         LengthText = LengthOf(d.Kind, d.RuntimeMin);
         ShowRatings(d.Rating, d.RatingFrom, d.TmdbRating, d.ImdbRating, d.TmdbVotes, d.ImdbVotes);

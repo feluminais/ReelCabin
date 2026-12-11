@@ -368,6 +368,17 @@ internal sealed class FakeLibrary : IOwnerLibrary
         lock (Review) Review.RemoveAll(r => r.FileId == fileId);
     }
 
+    /// <summary>The files <see cref="LeaveUnmatched"/> takes along with the one asked for.</summary>
+    public int[] LeftAlong { get; set; } = [];
+
+    public IReadOnlyList<int> LeaveUnmatched(int fileId)
+    {
+        int[] left = [fileId, .. LeftAlong];
+        lock (Edits) Edits.Add($"unmatched:{fileId}");
+        lock (Review) Review.RemoveAll(r => left.Contains(r.FileId));
+        return left;
+    }
+
     /// <summary>Files of a title that its page does not list: a second version of an episode, a missing duplicate.</summary>
     public Dictionary<int, int[]> UnlistedFiles { get; } = [];
 

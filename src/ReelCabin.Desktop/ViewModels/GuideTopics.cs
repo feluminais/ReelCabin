@@ -364,6 +364,11 @@ public static class GuideTopics
                     "On the title's page, open More actions (⋯) and choose Fix match. Or right-click its poster.",
                     "Search for the right title and choose Use this.",
                 ], Numbered: true),
+                new("Leave unmatched",
+                [
+                    "On a row in Needs review: takes the file off the list and keeps it in Movies or Shows under its file name. For an episode, this includes the other waiting episodes of its show folder, and ones added there later.",
+                    "The file isn't identified again. To match it later, use Fix match on its page or card.",
+                ]),
                 new("Not a movie or show",
                 [
                     "For a sample, a clip or another stray file: choose Not a movie or show in More actions (⋯), or on its row in Needs review.",

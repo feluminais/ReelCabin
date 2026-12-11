@@ -955,6 +955,90 @@ public sealed class LocalLibraryTests : IDisposable
     }
 
     [Fact]
+    public async Task LeaveUnmatched_KeepsAMovieInTheLibrary_OffReview_ThroughRescans()
+    {
+        const string rel = "Family Holiday.mkv";
+        _lib.File(rel, 4096);
+        await Scan();
+        await Identify();
+        _library.NotifyChanged();
+        var file = Row(rel).Id;
+        Assert.Equal("review", Row(rel).Status);
+
+        Assert.Equal([file], _library.LeaveUnmatched(file));
+
+        Assert.Empty(_library.NeedsReview());
+        var card = Assert.Single(_library.Titles(TitleKind.Movie, TitleSort.Name, false));
+        Assert.Equal("Family Holiday", card.Name);
+        Assert.True(card is { Offline: true, LeftUnmatched: true });
+        Assert.Empty(_library.RecentlyAdded(10));
+
+        Sql("UPDATE files SET status = 'pending' WHERE id = @file", new { file }); // what a rescan does to a file that changed
+        var asked = _tmdb.Searches.Count;
+        await Identify();
+        _library.NotifyChanged();
+
+        Assert.Equal("matched", Row(rel).Status);
+        Assert.Equal(asked, _tmdb.Searches.Count);
+        Assert.Empty(_library.NeedsReview());
+        Assert.Single(_library.Titles(TitleKind.Movie, TitleSort.Name, false));
+    }
+
+    [Fact]
+    public async Task LeaveUnmatched_ForAnEpisode_TakesItsShowFolderAlong_AndFixMatchBringsItBack()
+    {
+        var rels = new List<string> { @"Mystery\Season 1\Mystery.S01E01.mkv", @"Mystery\Season 1\Mystery.S01E02.mkv", @"Other\Other.S01E01.mkv" };
+        foreach (var rel in rels) _lib.File(rel, 4096);
+        await Scan();
+        await Identify();
+        _library.NotifyChanged();
+        Assert.All(rels, rel => Assert.Equal("review", Row(rel).Status));
+
+        Assert.Equal([Row(rels[0]).Id, Row(rels[1]).Id], _library.LeaveUnmatched(Row(rels[0]).Id));
+
+        Assert.Equal([Row(rels[2]).Id], _library.NeedsReview().Select(r => r.FileId));
+
+        rels.Add(@"Mystery\Season 1\Mystery.S01E03.mkv"); // arrives later, even without an internet connection
+        _lib.File(rels[^1], 4096);
+        await Scan();
+        TeachTwoShows();
+        _tmdb.Unavailable = UnavailableReason.Offline;
+        await Identify();
+        _tmdb.Unavailable = null;
+        _library.NotifyChanged();
+
+        var show = _library.TitleOfFile(Row(rels[0]).Id);
+        Assert.Equal(show, _library.TitleOfFile(Row(rels[^1]).Id));
+        Assert.Equal("matched", Row(rels[^1]).Status);
+        Assert.Equal([Row(rels[2]).Id], _library.NeedsReview().Select(r => r.FileId));
+
+        foreach (var rel in (string[])[rels[0], rels[1], rels[3]]) await _library.FixMatchAsync(Row(rel).Id, 777, TitleKind.Show, Ct);
+
+        var real = _titles.ByTmdb(777, TitleKind.Show)!.Id;
+        Assert.Equal(real, _library.TitleOfFile(Row(rels[3]).Id));
+        Assert.Equal(real, _matches.FindRule(_folder.Id, "Mystery", "Mystery"));
+        Assert.Null(_library.Title(show!.Value));
+    }
+
+    [Fact]
+    public async Task ForgetMatch_AfterLeaveUnmatched_IdentifiesTheFilesAgain()
+    {
+        const string rel = @"Mystery\Season 1\Mystery.S01E01.mkv";
+        _lib.File(rel, 4096);
+        await Scan();
+        await Identify();
+        _library.NotifyChanged();
+        _library.LeaveUnmatched(Row(rel).Id);
+
+        Assert.Equal([Row(rel).Id], _library.ForgetMatch(_library.TitleOfFile(Row(rel).Id)!.Value));
+        TeachTwoShows();
+        await Identify();
+        _library.NotifyChanged();
+
+        Assert.Equal(_titles.ByTmdb(615, TitleKind.Show)!.Id, _library.TitleOfFile(Row(rel).Id));
+    }
+
+    [Fact]
     public async Task ForgetMatch_Offline_KeepsTheFilesOnTheTitle()
     {
         const string rel = @"Mystery\Season 1\Mystery.S01E01.mkv";
