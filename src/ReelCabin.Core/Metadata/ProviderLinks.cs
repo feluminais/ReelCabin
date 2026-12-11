@@ -8,6 +8,16 @@ public static class ProviderLinks
 {
     public static string Name(RatingSource source) => source == RatingSource.Imdb ? "IMDb" : "TMDB";
 
+    /// <summary>The title's own page. Null when it has none there (a title read from OMDb has none on TMDB) or its IMDb id is not known.</summary>
+    /// <param name="id">The title's id, as <see cref="EpisodeList"/> takes a show's.</param>
+    public static string? Title(RatingSource source, TitleKind kind, int id, string? imdbId)
+    {
+        if (source == RatingSource.Tmdb)
+            return id > 0 ? string.Create(CultureInfo.InvariantCulture, $"https://www.themoviedb.org/{(kind == TitleKind.Movie ? "movie" : "tv")}/{id}") : null;
+
+        return ImdbIdOf(id, imdbId) is { } known ? $"https://www.imdb.com/title/{known}/" : null;
+    }
+
     /// <summary>
     /// The page listing one season's episodes with their ratings. Null when the show has no page there (a show read
     /// from OMDb has none on TMDB) or its IMDb id is not known.
@@ -18,10 +28,15 @@ public static class ProviderLinks
         if (source == RatingSource.Tmdb)
             return showId > 0 ? string.Create(CultureInfo.InvariantCulture, $"https://www.themoviedb.org/tv/{showId}/season/{season}") : null;
 
-        var imdbId = ImdbKeys.IsImdbKey(showId) ? ImdbKeys.ToImdb(showId) : showImdbId;
-        return IsImdbId(imdbId)
+        return ImdbIdOf(showId, showImdbId) is { } imdbId
             ? string.Create(CultureInfo.InvariantCulture, $"https://www.imdb.com/title/{imdbId}/episodes?season={season}")
             : null;
+    }
+
+    private static string? ImdbIdOf(int id, string? imdbId)
+    {
+        var known = ImdbKeys.IsImdbKey(id) ? ImdbKeys.ToImdb(id) : imdbId;
+        return IsImdbId(known) ? known : null;
     }
 
     // "tt" and digits: the id goes into an address as it is.

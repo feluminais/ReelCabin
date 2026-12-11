@@ -58,7 +58,7 @@ public class TitleViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task ThePosterMenu_ChangesThePoster_AndAnOnlineTitleHasNone()
+    public async Task ThePosterMenu_ChangesThePoster_AndAnOnlineTitleOnlyShowsAndSavesIt()
     {
         AddMovie();
         _library.Posters[1] = new PosterState(1, TitleKind.Movie, 949, "/chosen.jpg", "/default.jpg");
@@ -66,13 +66,96 @@ public class TitleViewModelTests
         var page = await Loaded(1);
 
         var entries = page.PosterMenu();
-        Assert.Equal(["Change poster"], entries.Select(e => e.Header));
+        Assert.Equal(["View full size", "Save poster…", "Change poster"], entries.Select(e => e.Header));
         await entries.Choose("Change poster");
         Assert.Contains("poster:1:", _library.Edits);
 
+        _t.Search.Details = new TitleDetails(949, TitleKind.Movie, "Heat", 1995, null, "x", 7.9, "/h.jpg", 170, []);
         var online = _t.OnlinePage(949, TitleKind.Movie);
         await online.RefreshAsync();
-        Assert.Empty(online.PosterMenu());
+        Assert.Equal(["View full size", "Save poster…"], online.PosterMenu().Select(e => e.Header));
+    }
+
+    [AvaloniaFact]
+    public async Task SavePoster_CopiesTheOriginal_UnderTheTitlesNameAndYear()
+    {
+        var dir = Directory.CreateTempSubdirectory("reelcabin-poster-").FullName;
+        try
+        {
+            var (original, small, target) = (Path.Combine(dir, "original.jpg"), Path.Combine(dir, "small.jpg"), Path.Combine(dir, "saved.jpg"));
+            await File.WriteAllTextAsync(original, "original", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(small, "small", TestContext.Current.CancellationToken);
+            _library.Details[1] = FakeLibrary.Movie(1, "Who: Me?");
+            _library.Next[1] = 10;
+            var suggested = new List<string>();
+            var here = true;
+            _t.Posters = new PosterLoader((_, width, _) => Task.FromResult(width != ImageCache.OriginalWidth ? small : here ? original : null));
+            _t.Dialogs = CardDialogs.None with
+            {
+                PickSavePicture = name =>
+                {
+                    suggested.Add(name);
+                    return Task.FromResult<string?>(target);
+                },
+            };
+            var page = await Loaded(1);
+
+            await page.PosterMenu().Choose("Save poster…");
+            Assert.Equal(["Who Me (1999).jpg"], suggested);
+            Assert.Equal("original", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
+
+            here = false; // offline: the one on this PC
+            await page.PosterMenu().Choose("Save poster…");
+            Assert.Equal("small", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ThePosterViewer_ShowsThePagesPoster_ThenTheLargeOne_AndSaysWhySavingFailed()
+    {
+        var dir = Directory.CreateTempSubdirectory("reelcabin-viewer-").FullName;
+        try
+        {
+            string Picture(string name, int width, int height)
+            {
+                using var bitmap = new SkiaSharp.SKBitmap(width, height);
+                bitmap.Erase(SkiaSharp.SKColors.Teal);
+                using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 90);
+                var path = Path.Combine(dir, name);
+                File.WriteAllBytes(path, data.ToArray());
+                return path;
+            }
+
+            var large = new TaskCompletionSource<string?>();
+            var dialog = new PosterViewerDialog(
+                new PosterPicture(Picture("small.png", 200, 300), _ => large.Task, () => Task.FromResult<string?>("Couldn't save the poster: full")),
+                new Size(1280, 720));
+            dialog.Show();
+            var picture = dialog.FindControl<Image>("Picture")!;
+            await Ui.WaitUntil(() => picture.Source is not null);
+            var before = picture.Source;
+
+            large.SetResult(Picture("large.png", 1000, 1000)); // not every poster is two by three
+            await Ui.WaitUntil(() => !ReferenceEquals(picture.Source, before));
+            Ui.Flush();
+            dialog.UpdateLayout();
+            var frame = dialog.FindControl<Border>("Frame")!;
+            Assert.Equal(frame.Height, frame.Width, 1.0);
+            Assert.True(dialog.Bounds.Height <= 720);
+
+            dialog.FindControl<Button>("SaveButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Ui.WaitUntil(() => dialog.FindControl<TextBlock>("Problem")!.Text == "Couldn't save the poster: full");
+            dialog.Close();
+            Assert.Null(picture.Source);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [AvaloniaFact]
@@ -93,7 +176,7 @@ public class TitleViewModelTests
         Ui.Flush();
 
         Assert.True(poster.ContextMenu!.IsOpen);
-        Assert.Equal(["Change poster"], poster.ContextMenu.Items.OfType<MenuItem>().Select(i => i.Header as string));
+        Assert.Equal(["View full size", "Save poster…", "Change poster"], poster.ContextMenu.Items.OfType<MenuItem>().Select(i => i.Header as string));
         window.Close();
     }
 
@@ -243,6 +326,21 @@ public class TitleViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task TheDailyCheck_StartsOnceThePageShowsWhatItLoaded()
+    {
+        AddMovie(1, FetchedAt);
+        _t.Search.Outcome = new RefreshOutcome(RefreshState.NotDue);
+        var page = _t.Page(1);
+        var name = _library.Details[1]!.Name;
+        (string Name, int Rows, bool CanPlay)? shown = null;
+        _t.Search.OnRefresh = _ => shown ??= (page.Header.Name, page.Rows.Count, page.CanPlay);
+
+        await page.RefreshAsync();
+
+        Assert.Equal((name, page.Rows.Count, page.CanPlay), shown);
+    }
+
+    [AvaloniaFact]
     public async Task ADailyCheckThatUpdated_ReloadsThePage()
     {
         AddMovie(1, FetchedAt);
@@ -376,7 +474,9 @@ public class TitleViewModelTests
 
         AddShow();
         _library.Next[2] = 24;
-        Assert.Equal("Resume S01E04 from 00:23:10", (await Loaded(2)).PlayText);
+        var show = await Loaded(2);
+        Assert.Equal("Resume S01E04 from 00:23:10", show.PlayText);
+        Assert.Equal("Resume S01E04", show.PlayLabel);
 
         _library.Next[2] = 25;
         var next = await Loaded(2);
@@ -715,7 +815,7 @@ public class TitleViewModelTests
     public async Task FixMatch_AsksForTheTitle_AndMovesItsFile()
     {
         _library.Details[1] = FakeLibrary.Movie(1, "Klaus", fileId: 10);
-        _library.Paths = [@"D:\Films\Klaus.2019.mkv"];
+        _library.FilePathsById[10] = @"D:\Films\Klaus.2019.mkv";
         _t.MatchAnswer = new MatchAnswer(new SearchCandidate(12, TitleKind.Show, "Klaus Show", null, 2001, 5, 6.0, null, null));
         var page = await Loaded(1);
 
@@ -730,7 +830,9 @@ public class TitleViewModelTests
     public async Task FixMatch_ForSeveralFiles_NamesTheFirst_AndCancellingChangesNothing()
     {
         AddShow();
-        _library.Paths = [@"D:\Shows\Show\S01E01.mkv", @"D:\Shows\Show\S01E02.mkv", @"D:\Shows\Show\S01E03.mkv"];
+        _library.FilePathsById[24] = @"D:\Shows\Show\S01E01.mkv";
+        _library.FilePathsById[25] = @"D:\Shows\Show\S01E02.mkv";
+        _library.FilePathsById[26] = @"D:\Shows\Show\S01E03.mkv";
         var page = await Loaded(2);
 
         await page.FixMatchCommand.ExecuteAsync(null);

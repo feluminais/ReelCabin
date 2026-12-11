@@ -144,6 +144,58 @@ public sealed class Dialogs
         return await dialog.ShowDialog<Sharing.CloseAnswer?>(owner) ?? new(Sharing.QuitAction.Cancel);
     }
 
+    /// <summary>Asks a question with Yes, No and "Don't ask again".</summary>
+    /// <param name="question">What to ask.</param>
+    /// <param name="detail">A muted line under it.</param>
+    public async Task<AskedAnswer> AskAsync(string question, string detail)
+    {
+        if (ShownOwner() is not { } owner) return new(false);
+
+        var dialog = new Window
+        {
+            Title = "ReelCabin",
+            Width = 420,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        var yes = new Button { Content = "Yes", Classes = { "accent" }, MinWidth = 88, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
+        var no = new Button { Content = "No", MinWidth = 88, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
+        var dontAsk = new CheckBox { Content = "Don't ask again", Margin = new Thickness(0, -8, 0, 0) };
+        yes.Click += (_, _) => dialog.Close(new AskedAnswer(true, dontAsk.IsChecked == true));
+        no.Click += (_, _) => dialog.Close(new AskedAnswer(false));
+        dialog.Content = new StackPanel
+        {
+            Margin = new Thickness(24, 4, 24, 24),
+            Spacing = 20,
+            Children =
+            {
+                new StackPanel
+                {
+                    Spacing = 6,
+                    Children =
+                    {
+                        new TextBlock { Text = question, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                        new TextBlock { Text = detail, Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                    },
+                },
+                dontAsk,
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Children = { no, yes },
+                },
+            },
+        };
+
+        DialogFrame.Apply(dialog, "ReelCabin");
+        // The title bar's close button answers null.
+        return await dialog.ShowDialog<AskedAnswer?>(owner) ?? new(false);
+    }
+
     /// <summary>
     /// Asked on exit while a file plays: true for "Close it", false for "Leave it playing" (also Enter, Escape, and
     /// no window).
@@ -222,6 +274,41 @@ public sealed class Dialogs
         {
             _front = null;
         }
+    }
+
+    /// <summary>Shows a poster as large as the screen allows. Finishes when it has closed.</summary>
+    public async Task ViewPosterAsync(PosterPicture poster)
+    {
+        if (ShownOwner() is not { } owner) return;
+
+        var screen = owner.Screens.ScreenFromWindow(owner);
+        var dialog = new PosterViewerDialog(poster, screen is null ? owner.ClientSize : screen.WorkingArea.Size.ToSize(screen.Scaling));
+        _front = dialog;
+        try
+        {
+            await dialog.ShowDialog(owner);
+        }
+        finally
+        {
+            _front = null;
+        }
+    }
+
+    /// <summary>Where the user chose to save a picture, or null when they cancelled.</summary>
+    public async Task<string?> PickSavePictureAsync(string suggestedFileName)
+    {
+        if ((_front ?? ShownOwner()) is not { StorageProvider: { } storage }) return null;
+
+        var extension = Path.GetExtension(suggestedFileName);
+        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save poster",
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = extension.TrimStart('.'),
+            FileTypeChoices = [new("Picture") { Patterns = ["*" + extension] }],
+            ShowOverwritePrompt = true,
+        });
+        return file?.TryGetLocalPath();
     }
 
     /// <summary>Shows "Choose poster from collection". Finishes when it has closed.</summary>

@@ -125,6 +125,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             ScrollLongText = saved.ScrollLongText;
             ShowSeriesEpisodeCounts = saved.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = saved.ShowCastEpisodeCount;
+            ShowEpisodeFrames = saved.ShowEpisodeFrames;
             LowSpecOn = saved.LowSpec.On;
             StillMotion = saved.LowSpec.StillMotion;
             DisableSmoothScrolling = saved.LowSpec.DisableSmoothScrolling;
@@ -141,6 +142,12 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
 
         InitNavigation();
+        SkipsQuestions = saved.SkipsQuestions;
+        settings.Changed += changed =>
+        {
+            if (Dispatcher.UIThread.CheckAccess()) SkipsQuestions = changed.SkipsQuestions;
+            else Dispatcher.UIThread.Post(() => SkipsQuestions = settings.Load().SkipsQuestions);
+        };
     }
 
     private bool ShowsOwnerParts { get; }
@@ -945,6 +952,22 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnShowCastEpisodeCountChanged(bool value) =>
         SaveChoice(s => s with { ShowCastEpisodeCount = value }, v => ShowCastEpisodeCount = v, value, !value);
 
+    /// <summary>Some question or reminder was answered with "Don't ask again".</summary>
+    [ObservableProperty]
+    public partial bool SkipsQuestions { get; private set; }
+
+    /// <summary>Brings every such question back.</summary>
+    [RelayCommand]
+    private void AskAgain() => Update(s => s.AskAgain());
+
+    public string ShowEpisodeFramesLabel => "Show episode frames on a show's page";
+
+    [ObservableProperty]
+    public partial bool ShowEpisodeFrames { get; set; }
+
+    partial void OnShowEpisodeFramesChanged(bool value) =>
+        SaveChoice(s => s with { ShowEpisodeFrames = value }, v => ShowEpisodeFrames = v, value, !value);
+
     // ---- Performance ----
 
     public string PerformanceTitle => "Performance";
@@ -1078,6 +1101,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts,
                 CollectionTiles = defaults.CollectionTiles,
                 ShowCastEpisodeCount = defaults.ShowCastEpisodeCount,
+                ShowEpisodeFrames = defaults.ShowEpisodeFrames,
                 RatingSource = defaults.RatingSource,
                 GridRatings = defaults.GridRatings,
                 Ratings = resetRatings,
@@ -1109,6 +1133,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             CollectionTiles.Show(defaults.CollectionTiles);
             ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = defaults.ShowCastEpisodeCount;
+            ShowEpisodeFrames = defaults.ShowEpisodeFrames;
             TmdbRatingsFirst = defaults.RatingSource == RatingSource.Tmdb;
             TmdbRatingsOn = ratings.Tmdb;
             ImdbRatingsOn = ratings.Imdb;

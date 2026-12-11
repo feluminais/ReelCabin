@@ -96,6 +96,12 @@ public sealed record UiSizes(
     public double PosterCellHeight =>
         Math.Ceiling(PosterHeight + (CardRatings.Layout is RatingLayout.Stacked or RatingLayout.CompactStacked ? 106 : 86) * TextScale);
 
+    /// <summary>
+    /// How much taller than at 100% the rows of a title page's list are, so their text fits. In eighths, which keep
+    /// every size made from it a whole pixel.
+    /// </summary>
+    public double EpisodeRowScale => Math.Max(1, Math.Ceiling(TextScale * 8 - 0.01) / 8);
+
     /// <summary>How many steps a window of <paramref name="width"/> takes; 0 when growing is off.</summary>
     public static int StepFor(double width, bool growWithWindow) =>
         growWithWindow ? StepWidths.Count(w => width >= w) : 0;
@@ -148,6 +154,15 @@ public sealed record UiSizes(
         resources["TitlePosterHeight"] = TitlePosterHeight;
         resources["TitlePosterDecodeWidth"] = DecodeWidth(TitlePosterWidth, renderScaling);
         resources["SidebarWidth"] = SidebarWidth;
+        resources["EpisodeRowScale"] = EpisodeRowScale;
+        resources["EpisodeRowHeight"] = 96 * EpisodeRowScale;
+        resources["FileRowHeight"] = 56 * EpisodeRowScale;
+        resources["FilesHeaderHeight"] = 48 * EpisodeRowScale;
+        resources["EpisodeLabelWidth"] = 56 * EpisodeRowScale;
+        resources["EpisodeFrameWidth"] = 128 * EpisodeRowScale;
+        resources["EpisodeFrameHeight"] = 72 * EpisodeRowScale;
+        resources["EpisodeFactsWidth"] = 160 * EpisodeRowScale;
+        resources["EpisodePlayWidth"] = 80 * EpisodeRowScale;
         resources["NavItemHeight"] = Math.Round(36 * TextScale);
         // The widest a column of settings or prose gets, so lines stay the same length in characters as text grows.
         resources["ReadingWidth"] = Math.Round(640 * TextScale);
