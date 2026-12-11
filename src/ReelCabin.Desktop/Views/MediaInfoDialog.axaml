@@ -5,9 +5,23 @@
         x:DataType="vm:MediaInfoViewModel"
         Width="520" MaxHeight="640" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <!-- A long track name wraps under itself, clear of the badge. -->
+        <DataTemplate x:Key="TrackLine" x:DataType="vm:MediaTrackLine">
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2" ColumnSpacing="8">
+                <SelectableTextBlock Text="{Binding Primary}" />
+                <SelectableTextBlock Grid.Column="1" Text="{Binding Details}" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                                     Margin="0,2,0,0"
+                                     IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Grid.Column="2" Text="{Binding Badge}" Classes="muted" FontSize="11" Margin="0,3,0,0"
+                           IsVisible="{Binding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
     <Grid RowDefinitions="*,Auto" Margin="24,4,24,24">
         <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" MaxHeight="520">
-            <StackPanel Spacing="14">
+            <!-- The margin keeps the rows clear of the scrollbar, which draws over the content. -->
+            <StackPanel Spacing="14" Margin="0,0,18,0">
                 <StackPanel Spacing="2">
                     <TextBlock Text="{Binding TitleName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <SelectableTextBlock Text="{Binding FilePath}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
@@ -31,45 +45,13 @@
                 <!-- Audio tracks -->
                 <StackPanel Spacing="4" IsVisible="{Binding HasAudioTracks}">
                     <TextBlock Text="Audio" FontWeight="SemiBold" />
-                    <ItemsControl ItemsSource="{Binding AudioTracks}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:MediaTrackLine">
-                                <Grid ColumnDefinitions="*,Auto" Margin="0,2" ColumnSpacing="8">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <SelectableTextBlock Text="{Binding Primary}" />
-                                        <SelectableTextBlock Text="{Binding Details}" Classes="muted" FontSize="12"
-                                                             VerticalAlignment="Center"
-                                                             IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="1" Text="{Binding Badge}" Classes="muted" FontSize="11"
-                                               VerticalAlignment="Center"
-                                               IsVisible="{Binding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding AudioTracks}" ItemTemplate="{StaticResource TrackLine}" />
                 </StackPanel>
 
                 <!-- Subtitle tracks -->
                 <StackPanel Spacing="4" IsVisible="{Binding HasSubtitleTracks}">
                     <TextBlock Text="Subtitles" FontWeight="SemiBold" />
-                    <ItemsControl ItemsSource="{Binding SubtitleTracks}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:MediaTrackLine">
-                                <Grid ColumnDefinitions="*,Auto" Margin="0,2" ColumnSpacing="8">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <SelectableTextBlock Text="{Binding Primary}" />
-                                        <SelectableTextBlock Text="{Binding Details}" Classes="muted" FontSize="12"
-                                                             VerticalAlignment="Center"
-                                                             IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="1" Text="{Binding Badge}" Classes="muted" FontSize="11"
-                                               VerticalAlignment="Center"
-                                               IsVisible="{Binding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding SubtitleTracks}" ItemTemplate="{StaticResource TrackLine}" />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

@@ -1,8 +1,15 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Probing;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Storage;
+using ReelCabin.Desktop.Tests.Support;
 using ReelCabin.Desktop.ViewModels;
+using ReelCabin.Desktop.Views;
 
 namespace ReelCabin.Desktop.Tests;
 
@@ -122,4 +129,59 @@ public sealed class TitleTracksAndMediaInfoTests
         Assert.Equal(new PlaybackTracks("ja", PlaybackTracks.Off), PlaybackTracks.Resolve(title, global));
         Assert.Equal(global, PlaybackTracks.Resolve(null, global));
     }
+
+    private const string LongName = "Commentary with directors Joaquim Dos Santos, Kemp Powers and Justin K. Thompson and the whole crew";
+
+    private static MediaFileInfo LongNames(int subtitles) => new(
+        @"D:\Movies\Film.mkv", "Film.mkv", 1_000_000, "Matroska (MKV)", 6000, 5_000_000, [],
+        [new(0, "en", LongName, "AC-3", 6, "5.1", 640_000, IsDefault: true, IsExternal: false)],
+        Enumerable.Range(0, subtitles).Select(n => new MediaSubtitleTrack(n, "en", "Full", "SRT", false, false, IsExternal: false)).ToList(),
+        ProbedWithFfprobe: true);
+
+    [AvaloniaFact]
+    public void MediaInfo_WrapsALongTrackName_ClearOfTheBadgeAndTheScrollBar()
+    {
+        var dialog = new MediaInfoDialog { DataContext = new MediaInfoViewModel("Film", LongNames(subtitles: 40)) };
+        dialog.Show();
+        try
+        {
+            Ui.Flush();
+            var details = dialog.GetVisualDescendants().OfType<SelectableTextBlock>().Single(t => t.Text?.StartsWith(LongName, StringComparison.Ordinal) == true);
+            var badge = dialog.GetVisualDescendants().OfType<TextBlock>().Single(t => t is { Text: "default", IsVisible: true });
+            var bar = dialog.GetVisualDescendants().OfType<ScrollBar>().Single(b => b is { Orientation: Avalonia.Layout.Orientation.Vertical, IsVisible: true });
+
+            Assert.True(details.TextLayout.TextLines.Count > 1);
+            Assert.True(RightOf(details, dialog) <= LeftOf(badge, dialog));
+            Assert.True(RightOf(badge, dialog) <= LeftOf(bar, dialog));
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TitleTracks_ALongTrackName_StopsBeforeTheDefaultTag()
+    {
+        var dialog = new TitleTracksDialog(new TitleTracksViewModel("Film", LongNames(subtitles: 1), null, new PlaybackTracks("en", PlaybackTracks.Off)));
+        dialog.Show();
+        try
+        {
+            Ui.Flush();
+            var box = dialog.GetVisualDescendants().OfType<ComboBox>().Single(b => b.Name == "AudioBox");
+            var details = box.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text?.StartsWith(LongName, StringComparison.Ordinal) == true);
+            var tag = box.GetVisualDescendants().OfType<TextBlock>().Single(t => t is { Text: "default", IsVisible: true });
+
+            Assert.True(RightOf(details, dialog) <= LeftOf(tag, dialog));
+            Assert.True(RightOf(tag, dialog) <= RightOf(box, dialog));
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    private static double LeftOf(Visual visual, Visual root) => visual.TranslatePoint(default, root)!.Value.X;
+
+    private static double RightOf(Visual visual, Visual root) => LeftOf(visual, root) + visual.Bounds.Width;
 }
