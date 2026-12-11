@@ -254,9 +254,11 @@ public class HomeViewModelTests : IDisposable
 
         // Stays visible when switching away from Home to other pages.
         shell.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+        Ui.Arrive(shell);
         Ui.Flush();
         Assert.True(tag.IsEffectivelyVisible);
         shell.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+        Ui.Arrive(shell);
         Ui.Flush();
         Assert.True(tag.IsEffectivelyVisible);
 
@@ -360,9 +362,11 @@ public class HomeViewModelTests : IDisposable
         var (shell, home) = await LoadedHome();
         Assert.Empty(home.ContinueWatching);
         shell.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+        Ui.Arrive(shell);
         _library.Continue.Add(FakeLibrary.Resume(1, "Klaus")); // progress saved while Home was away, without a library change
 
         shell.NavigateCommand.Execute(MainWindowViewModel.HomePage);
+        Ui.Arrive(shell);
 
         await Ui.WaitUntil(() => home.ContinueWatching.Count == 1);
         Assert.Equal("Klaus", home.ContinueWatching[0].Name);
@@ -518,7 +522,7 @@ public class HomeViewModelTests : IDisposable
         var homeForeground = homeHeading.Foreground;
 
         home.OpenContinueAllCommand.Execute(null);
-        Ui.Flush();
+        Ui.Arrive(shell);
         var listHeading = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "Heading");
         Assert.Equal(homeFontSize, listHeading.FontSize);
         Assert.Same(listHeading.Foreground, homeForeground);
@@ -649,6 +653,7 @@ public class HomeViewModelTests : IDisposable
         Assert.Contains(("ContinueWatching", int.MaxValue), _library.Limits);
 
         shell.NavigateCommand.Execute(MainWindowViewModel.HomePage);
+        Ui.Arrive(shell);
         home.OpenRecentAllCommand.Execute(null);
         var recentList = Assert.IsType<ListViewModel>(shell.CurrentPage);
         await Ui.WaitUntil(() => recentList.IsLoaded);
@@ -948,9 +953,11 @@ public class HomeViewModelTests : IDisposable
         home.RecentlyAdded[0].OpenTitleCommand.Execute(null);
 
         shell.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+        Ui.Arrive(shell);
         Assert.IsType<TitleGridViewModel>(shell.CurrentPage);
 
         shell.OpenOnlineTitle(1, ReelCabin.Core.Metadata.TitleKind.Show);
+        Ui.Arrive(shell);
         Assert.IsType<TitleViewModel>(shell.CurrentPage);
         ((TitleViewModel)shell.CurrentPage).BackCommand.Execute(null);
         Assert.IsType<TitleGridViewModel>(shell.CurrentPage); // not the Home page opened before the sidebar click
@@ -1144,9 +1151,17 @@ public class HomeViewModelTests : IDisposable
     {
         _library.TitleCards.Add(FakeLibrary.Card(1, "Coco"));
         var (shell, _) = await LoadedHome();
-        Assert.Empty(_library.TitleQueries); // Home is open: the big grids stay untouched
+        // The first loads: Movies and Shows, and Collections, which reads both.
+        await Ui.WaitUntil(() => _library.TitleQueries.Count == 4);
+
+        _library.RaiseChanged();
+        Ui.Flush();
+        await Task.Delay(50); // for a reload that must not come
+        Ui.Flush();
+        Assert.Equal(4, _library.TitleQueries.Count); // Home is open: the big grids stay untouched
 
         shell.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+        Ui.Arrive(shell);
         var grid = Assert.IsType<TitleGridViewModel>(shell.CurrentPage);
         await Ui.WaitUntil(() => grid.IsLoaded);
         var queries = _library.TitleQueries.Count;

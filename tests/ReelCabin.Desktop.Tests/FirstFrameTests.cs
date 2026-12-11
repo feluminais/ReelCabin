@@ -168,6 +168,24 @@ public sealed class FirstFrameTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Sharing_APersonAddedWhileClosed_IsThereWhenThePageTakesTheScreen()
+    {
+        await using var world = new SharingWorld();
+        world.OpenDatabase();
+        var page = SharingViewModelTests.Build(world);
+        var shell = Shell(world, page);
+        await page.LoadAheadAsync();
+        var before = page.People.Count;
+
+        world.Accounts.AddPerson("Anna", null); // no library change says so
+        shell.NavigateCommand.Execute(MainWindowViewModel.SharingPage);
+
+        Assert.NotSame(page, shell.ShownPage);
+        Ui.Arrive(shell);
+        Assert.Equal(before + 1, page.People.Count);
+    }
+
+    [AvaloniaFact]
     public async Task Sharing_OpenedAfterItsLoad_DrawsPeopleAndLogInTheFirstFrame()
     {
         await using var world = new SharingWorld();

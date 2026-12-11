@@ -25,12 +25,42 @@ public abstract class PageViewModel(string title) : ObservableObject
     /// </summary>
     public virtual Task RefreshAsync() => Task.CompletedTask;
 
+    private Task? _firstLoad;
+    private bool _behind;
+
     /// <summary>
-    /// Called whenever the library changed while the page is closed and <see cref="RefreshesWhileHidden"/> is false. A
-    /// page that is cheap to read does its first load here, so it has its data when it is first opened. One that
-    /// loads only in <see cref="Opened"/> is drawn empty first, and its data lands a moment later.
+    /// Called whenever the library changed while the page is closed and <see cref="RefreshesWhileHidden"/> is false.
+    /// The page is behind the library from here on, so its next opening waits for its reload (see <see cref="ArriveAfter"/>).
+    /// One that has not loaded yet may load now (see <see cref="LoadFirstAsync"/>), one load at a time: a scan reports
+    /// many changes before the first load is in.
     /// </summary>
-    public virtual Task LoadAheadAsync() => Task.CompletedTask;
+    public Task LoadAheadAsync()
+    {
+        _behind = true;
+        return _firstLoad is { IsCompleted: false } ? _firstLoad : _firstLoad = LoadFirstAsync();
+    }
+
+    /// <summary>
+    /// Starts the first load of a page that is cheap enough to read before it is opened, so it has its data when it
+    /// is. Called while the page is closed, also after it has loaded.
+    /// </summary>
+    protected virtual Task LoadFirstAsync() => Task.CompletedTask;
+
+    /// <summary>
+    /// What the page's latest opening is still loading. The shell keeps the page before it on screen until this
+    /// completes (see <see cref="MainWindowViewModel.ShownPage"/>), so the page is drawn with its data.
+    /// </summary>
+    public Task Arriving { get; protected internal set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// For <see cref="Opened"/>: has the shell wait for <paramref name="reload"/> when the page has nothing to show
+    /// yet or the library changed while it was closed. Otherwise the page is drawn at once with what it has.
+    /// </summary>
+    protected void ArriveAfter(bool loaded, Task reload)
+    {
+        Arriving = loaded && !_behind ? Task.CompletedTask : reload;
+        _behind = false;
+    }
 
     /// <summary>The sidebar just opened this page. Pages whose data can change without the library saying so (a drive plugged in, a player installed) reload here.</summary>
     public virtual void Opened()

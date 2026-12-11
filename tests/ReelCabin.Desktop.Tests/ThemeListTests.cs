@@ -72,6 +72,7 @@ public sealed class ThemeListTests : IDisposable
         try
         {
             shell.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+            Ui.Arrive(shell);
             Ui.Flush();
             window.UpdateLayout();
             Ui.Flush();

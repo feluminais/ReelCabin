@@ -61,6 +61,24 @@ public class PosterImageTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task PosterImage_DecodedOnScreen_FadesIn_AndOneFromTheCache_IsDrawnAtOnce()
+    {
+        var path = Posters.WritePng(_dir, "fade.png", 200, 300);
+        var image = new PosterImage { DecodeWidth = 100 };
+        Host(image);
+
+        image.LocalPath = path;
+        await Ui.WaitUntil(() => image.Image is not null);
+        Assert.True(image.IsFadingIn); // the block was on screen: the picture must not replace it in one frame
+        await Ui.WaitForFramesUntil(() => !image.IsFadingIn);
+
+        var again = new PosterImage { DecodeWidth = 100, LocalPath = path };
+        Host(again);
+        Assert.NotNull(again.Image);
+        Assert.False(again.IsFadingIn);
+    }
+
+    [AvaloniaFact]
     public async Task PosterImage_SamePathAgain_KeepsTheBitmap()
     {
         var path = Posters.WritePng(_dir, "a.png", 200, 300);

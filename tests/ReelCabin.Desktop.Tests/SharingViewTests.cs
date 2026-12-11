@@ -523,6 +523,7 @@ public sealed class SharingViewTests
 
         Assert.Equal(["Home", "Movies", "Shows", "Collections", "Folders", "Sharing", "Settings"], shell.NavItems.Select(i => i.Key));
         shell.NavigateCommand.Execute(MainWindowViewModel.SharingPage);
+        Ui.Arrive(shell);
         Assert.Same(page, shell.CurrentPage);
         await Ui.WaitUntil(() => page.IsLoaded);
     }
@@ -546,6 +547,7 @@ public sealed class SharingViewTests
         var window = new MainWindow { DataContext = shell };
         window.Show();
         shell.NavigateCommand.Execute(MainWindowViewModel.SharingPage);
+        Ui.Arrive(shell);
         await Ui.WaitUntil(() => page.IsLoaded);
         Settle(window);
 

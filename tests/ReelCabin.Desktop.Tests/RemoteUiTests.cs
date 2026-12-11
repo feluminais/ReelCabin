@@ -136,6 +136,7 @@ public sealed class RemoteUiTests : IDisposable
         foreach (var gone in new[] { MainWindowViewModel.ReviewPage, MainWindowViewModel.FoldersPage, MainWindowViewModel.SharingPage })
         {
             shell.NavigateCommand.Execute(gone);
+            Ui.Arrive(shell);
             Assert.Same(home, shell.CurrentPage);
         }
     }
@@ -860,6 +861,7 @@ public sealed class RemoteUiTests : IDisposable
         Assert.True(shell.IsPageCovered);
 
         shell.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+        Ui.Arrive(shell);
         Ui.Flush();
 
         Assert.False(shell.IsPageCovered);
@@ -874,6 +876,7 @@ public sealed class RemoteUiTests : IDisposable
         viewer.Host.Start();
         await viewer.ConnectedAsync();
         shell.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+        Ui.Arrive(shell);
         var grid = (TitleGridViewModel)shell.CurrentPage;
         await Ui.WaitUntil(() => grid.IsLoaded);
         Assert.Empty(grid.Items);
@@ -955,6 +958,7 @@ public sealed class RemoteUiTests : IDisposable
 
         // Every library page has the one answer, with no change per page.
         shell.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+        Ui.Arrive(shell);
         Ui.Flush();
         Assert.True(shell.IsPageCovered);
 
@@ -975,6 +979,7 @@ public sealed class RemoteUiTests : IDisposable
         await Ui.WaitUntil(() => shell.IsPageCovered);
 
         shell.OpenOnlineTitle(603, TitleKind.Movie);
+        Ui.Arrive(shell);
         Ui.Flush();
 
         Assert.False(shell.IsPageCovered);
@@ -1027,6 +1032,7 @@ public sealed class RemoteUiTests : IDisposable
         var (shell, panel, monitor) = await ShellWithDataAsync();
         _library.TitleCards.Add(FakeLibrary.Card(1, "Heat"));
         shell.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+        Ui.Arrive(shell);
         var grid = (TitleGridViewModel)shell.CurrentPage;
         await Ui.WaitUntil(() => grid.IsLoaded);
         var window = new MainWindow { DataContext = shell };

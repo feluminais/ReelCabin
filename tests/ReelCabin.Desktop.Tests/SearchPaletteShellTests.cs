@@ -175,6 +175,7 @@ public partial class MainWindowViewModelTests
         titles.Search.CommandList.Add(new("hidden", "Show hidden items"));
         var vm = Create(titles);
         vm.NavigateCommand.Execute(MainWindowViewModel.ShowsPage);
+        Ui.Arrive(vm);
         var shows = Assert.IsType<TitleGridViewModel>(vm.CurrentPage);
         vm.OpenSearchCommand.Execute(null);
         vm.Search.Query = ">";
@@ -271,6 +272,7 @@ public partial class MainWindowViewModelTests
     {
         var vm = Create();
         vm.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+        Ui.Arrive(vm);
         var window = new MainWindow { DataContext = vm };
         window.Show();
         Flush();
