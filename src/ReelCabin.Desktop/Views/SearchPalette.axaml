@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:views="using:ReelCabin.Desktop.Views"
              x:Class="ReelCabin.Desktop.Views.SearchPalette"
              x:DataType="vm:SearchPaletteViewModel">
     <UserControl.Styles>
@@ -37,8 +38,9 @@
             Background="{DynamicResource PanelBrush}"
             BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
             KeyboardNavigation.TabNavigation="Contained">
-        <StackPanel Spacing="8">
-            <Border Classes="palette-field" Background="{DynamicResource TextControlBackground}" BorderThickness="1"
+        <!-- The list takes what the window leaves it, so it scrolls in a short window. -->
+        <DockPanel>
+            <Border DockPanel.Dock="Top" Classes="palette-field" Background="{DynamicResource TextControlBackground}" BorderThickness="1"
                     CornerRadius="{StaticResource ControlCornerRadius}" Padding="4,2">
                 <Grid RowDefinitions="Auto,Auto">
                     <Grid ColumnDefinitions="Auto,*">
@@ -91,13 +93,13 @@
                 </Grid>
             </Border>
 
-            <TextBlock Classes="muted" Text="{Binding FilterHint}" Margin="8,0"
+            <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding FilterHint}" Margin="8,8,8,0"
                        IsVisible="{Binding FilterHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-            <TextBlock Classes="muted" Text="{Binding EmptyText}" Margin="8,4"
+            <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding EmptyText}" Margin="8,12,8,4"
                        IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-            <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto"
+            <ScrollViewer MaxHeight="500" VerticalScrollBarVisibility="Auto" VerticalAlignment="Top" Margin="0,8,0,0"
                           IsVisible="{Binding HasRows}">
                 <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
@@ -110,11 +112,16 @@
                                 <Button Classes="choice" Classes.selected="{Binding IsSelected}" Focusable="False"
                                         Command="{Binding OpenCommand}" IsVisible="{Binding IsSelectable}">
                                     <DockPanel>
+                                        <views:PosterThumb DockPanel.Dock="Left" DataContext="{Binding Poster}" Margin="0,0,12,0"
+                                                           IsVisible="{Binding $parent[Button].((vm:PaletteRow)DataContext).HasPoster}" />
                                         <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource SmallFontSize}" Margin="12,0,0,0"
                                                    VerticalAlignment="Center" Text="{Binding Detail}"
-                                                   IsVisible="{Binding HasDetail}" />
-                                        <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center" />
+                                                   IsVisible="{Binding HasDetailAtEnd}" />
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="muted" FontSize="{DynamicResource SmallFontSize}" Text="{Binding Detail}"
+                                                       TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetailBelow}" />
+                                        </StackPanel>
                                     </DockPanel>
                                 </Button>
                             </Panel>
@@ -122,6 +129,6 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
-        </StackPanel>
+        </DockPanel>
     </Border>
 </UserControl>

@@ -158,9 +158,9 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
             State = card.State ?? new CardState(!card.Missing, false, false, false, !card.Missing, false),
         };
 
-    /// <summary>A picture alone, such as a collection's photo: it opens nothing.</summary>
-    public static PosterCardViewModel Picture(string posterPath, string name, PosterLoader loader) =>
-        new(posterPath, $"p{posterPath}", 0, null, name, null, null, posterPath, 0, false, loader, _ => { });
+    /// <summary>A picture alone, such as a collection's photo: it opens nothing. Without a path it shows the placeholder.</summary>
+    public static PosterCardViewModel Picture(string? posterPath, string name, PosterLoader loader) =>
+        new(posterPath ?? "", $"p{posterPath}", 0, null, name, null, null, posterPath, 0, false, loader, _ => { });
 
     public static PosterCardViewModel For(
         ContinueItem item, PosterLoader loader, Action<PosterCardViewModel> open, Action<PosterCardViewModel>? openTitle = null) =>

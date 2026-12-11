@@ -1283,7 +1283,7 @@ public sealed class RemoteUiTests : IDisposable
     private readonly List<int> _opened = [];
 
     private SearchPaletteViewModel Palette(FakeSearch search, ManualClock clock) => new(
-        search, _library, new PaletteActions(_opened.Add, (_, _) => { }, () => { }, () => Task.CompletedTask, () => { }), _hub, clock, () => { },
+        search, _library, Posters.None(), new PaletteActions(_opened.Add, (_, _) => { }, () => { }, () => Task.CompletedTask, () => { }), _hub, clock, () => { },
         AppCapabilities.Remote(Monitor()));
 
     private static string[] Texts(SearchPaletteViewModel palette) => [.. palette.Rows.Select(r => r.Text)];

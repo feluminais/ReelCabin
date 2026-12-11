@@ -119,6 +119,8 @@ public sealed class GoldenTests
             await Ui.WaitUntil(() => shell.Search.LibraryTask.IsCompleted);
             world.Titles.Clock.Advance(SearchPaletteViewModel.OnlineDelay);
             await Ui.WaitUntil(() => shell.Search.Rows.Any(r => r.Text == "Dark Waters"));
+            // The posters' files are found on the thread pool, as a title page's is.
+            await Ui.WaitUntil(() => shell.Search.Rows.All(r => r.Poster is not { PosterPath: not null, PosterLocalPath: null }));
         });
     }
 

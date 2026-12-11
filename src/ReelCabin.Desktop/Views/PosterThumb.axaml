@@ -1,0 +1,17 @@
+<views:PosterHost xmlns="https://github.com/avaloniaui"
+                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+                  xmlns:views="using:ReelCabin.Desktop.Views"
+                  xmlns:controls="using:ReelCabin.Desktop.Controls"
+                  x:Class="ReelCabin.Desktop.Views.PosterThumb"
+                  x:DataType="vm:PosterCardViewModel"
+                  Width="32" Height="48" IsHitTestVisible="False">
+    <Panel>
+        <Border CornerRadius="4" ClipToBounds="True">
+            <controls:PosterImage LocalPath="{Binding PosterLocalPath}" DecodeWidth="64" />
+        </Border>
+        <!-- The placeholder has the colour of a selected row, so without an edge it would vanish there. -->
+        <Border CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource ButtonBorderBrush}"
+                IsVisible="{Binding PosterLocalPath, Converter={x:Static ObjectConverters.IsNull}}" />
+    </Panel>
+</views:PosterHost>
