@@ -98,7 +98,6 @@ public sealed partial class SharingViewModel : PageViewModel
     private IReadOnlyList<FolderRow> _folders = [];
     private ITimer? _reloadTimer;
     private volatile bool _open;
-    private Task? _ahead;
     private int _statusQueued;
     private int _accessWrites;
     private int _closeWrites;
@@ -393,14 +392,8 @@ public sealed partial class SharingViewModel : PageViewModel
     // The page reloads as it opens, so once it has loaded a library change only concerns it while it's open.
     public override bool RefreshesWhileHidden => false;
 
-    // The reload in Opened lands after the page's first frame, so what that frame shows is what was loaded before.
-    // One load at a time: a scan reports many library changes before the first load is in.
-    public override Task LoadAheadAsync()
-    {
-        if (IsLoaded) return Task.CompletedTask;
-
-        return _ahead is { IsCompleted: false } ? _ahead : _ahead = Task.WhenAll(RefreshAsync(), RefreshFirewallAsync());
-    }
+    // The firewall rules take too long to read as the page opens, so its first frame shows what was read here.
+    protected override Task LoadFirstAsync() => IsLoaded ? Task.CompletedTask : Task.WhenAll(RefreshAsync(), RefreshFirewallAsync());
 
     // Any thread. Followed while the page is closed too, so it opens with the log as it is and no line lands after it.
     private void OnLogChanged()
@@ -413,8 +406,8 @@ public sealed partial class SharingViewModel : PageViewModel
         _open = true;
         PeopleMessage = null;
         RefreshWatching();
-        _ = RefreshAsync();
-        _ = RefreshFirewallAsync();
+        Arriving = RefreshAsync(); // a sign-in, an invite or a failed attempt changes the page without a library change
+        _ = RefreshFirewallAsync(); // reads every firewall rule, which is too slow to hold the page for
         ArmReload();
     }
 

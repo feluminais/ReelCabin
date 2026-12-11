@@ -604,6 +604,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         _applying = true; // showing the saved choice must not save it again
         try
         {
+            _playersRead = true;
             Players = data.Detected;
             SelectedPlayer = data.InUse is { Id: not PlayerDetector.CustomId } chosen
                 ? data.Detected.FirstOrDefault(p => p.Id == chosen.Id)
@@ -628,7 +629,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         ExpireViewStateIfDue();
         ShowSavedGrid(); // the episode graph's picker saves it too
-        _ = LoadPlayersAsync(); // a player may have been installed since
+        ArriveAfter(_playersRead, LoadPlayersAsync()); // a player may have been installed since
         if (ShowsEditedRatings && EditedRatings is { } ratings) _ = ratings.LoadAsync();
     }
 
@@ -647,6 +648,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 
     private sealed record PlayersData(IReadOnlyList<PlayerInfo> Detected, PlayerInfo? InUse);
+
+    private bool _playersRead;
 
     // ---- Players opened outside the app ----
 

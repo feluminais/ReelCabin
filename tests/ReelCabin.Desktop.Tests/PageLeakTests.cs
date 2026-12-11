@@ -95,6 +95,7 @@ public sealed class PageLeakTests
         Assert.True(page is TitleViewModel { IsLoaded: false });
         shell.Back();
         shell.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+        Ui.Arrive(shell);
         return new WeakReference(page);
     }
 
@@ -110,6 +111,7 @@ public sealed class PageLeakTests
         {
             await OpenHome(world, shell);
             shell.NavigateCommand.Execute(key);
+            Ui.Arrive(shell);
             await Ui.WaitUntil(() => Loaded(shell.CurrentPage));
             await Golden.Settle(window);
 
@@ -134,6 +136,7 @@ public sealed class PageLeakTests
         {
             await OpenHome(world, shell);
             open(shell);
+            Ui.Arrive(shell);
             await Ui.WaitUntil(() => loaded(shell.CurrentPage));
             await Golden.Settle(window);
 
@@ -164,7 +167,9 @@ public sealed class PageLeakTests
         Assert.Same(page, view.DataContext);
 
         shell.Back();
+        Ui.Arrive(shell);
         shell.NavigateCommand.Execute(then);
+        Ui.Arrive(shell);
         Ui.Flush();
         window.UpdateLayout();
         Ui.Flush();

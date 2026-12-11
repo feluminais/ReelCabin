@@ -42,6 +42,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>How long after a results page is left the next one opens with its filters.</summary>
     internal static readonly TimeSpan KeepFiltersFor = TimeSpan.FromMinutes(30);
 
+    /// <summary>How long the page before stays on screen while the page opened is still loading.</summary>
+    public static readonly TimeSpan ArrivalCap = TimeSpan.FromMilliseconds(150);
+
     private readonly ILibrary _library;
     private readonly ActivityHub _hub;
     private readonly PosterLoader _posters;
@@ -169,6 +172,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ReviewItem = new NavItem(ReviewPage, ReviewLabel(0));
 
         CurrentPage = _pages[HomePage];
+        ShownPage = CurrentPage;
         NavItems[0].IsSelected = true;
         if (connection is not null) FollowConnection(connection, statusBar);
 
@@ -212,8 +216,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public NavItem ReviewItem { get; }
 
+    /// <summary>The page that was opened last. The sidebar, Back and the keys follow it at once.</summary>
     [ObservableProperty]
     public partial ObservableObject CurrentPage { get; private set; }
+
+    /// <summary>
+    /// The page on screen. It becomes <see cref="CurrentPage"/> when that page's <see cref="PageViewModel.Arriving"/>
+    /// completes, or after <see cref="ArrivalCap"/>, so a page is drawn with its data and the page before it never
+    /// gives way to an empty one.
+    /// </summary>
+    [ObservableProperty]
+    public partial ObservableObject ShownPage { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasReview))]
@@ -241,7 +254,33 @@ public sealed partial class MainWindowViewModel : ObservableObject
         (target as CollectionsViewModel)?.CloseCollection(); // the sidebar opens the page, not what was open inside it
         CurrentPage = target;
         MarkSidebar(target);
-        target.Opened();
+        Arrive(target);
+    }
+
+    // Starts the loads of the page that just became the current one, and puts it on screen when they land.
+    private void Arrive(PageViewModel page)
+    {
+        // The grids and Home may have changed behind the title page (a hidden title, a renamed one).
+        if (_pages.ContainsValue(page)) page.Opened();
+        else page.Arriving = page is TitleViewModel title ? title.OpenAsync() : page.RefreshAsync(); // built for one visit
+
+        var arriving = page.Arriving;
+        if (arriving.IsCompleted) ShownPage = page;
+        else _ = ShowWhenArrivedAsync(page, arriving);
+    }
+
+    private async Task ShowWhenArrivedAsync(PageViewModel page, Task arriving)
+    {
+        try
+        {
+            await arriving.WaitAsync(ArrivalCap, _time);
+        }
+        catch (Exception)
+        {
+            // Too slow, or a load that failed: the page takes the screen as it is.
+        }
+
+        if (ReferenceEquals(page, CurrentPage)) ShownPage = page; // another page may have been opened meanwhile
     }
 
     // The page that was open goes into the history, which Back and Forward walk.
@@ -315,9 +354,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var page = new BrowseViewModel(target, _titles, _cards, OpenTitle, OpenOnlineTitle, GoBack);
         Leave(page);
         CurrentPage = page;
-        // Read after the page before this one is closed, since that one may be a results page too.
+        // Read after the page before this one is left, since that one may be a results page too.
         if (_keptFilters is { } kept && _time.GetUtcNow() - kept.LeftAt < KeepFiltersFor) page.Filters = kept.Filters;
-        _ = page.RefreshAsync();
+        Arrive(page);
     }
 
     private void ReplaceTitle(int titleId) => ShowTitle(titleId);
@@ -330,11 +369,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Show(page);
     }
 
-    // The page loads once it is open and again whenever the library changes.
+    // The page loads as it opens and again whenever the library changes.
     private void Show(TitleViewModel page)
     {
         CurrentPage = page;
-        _ = page.RefreshAsync();
+        Arrive(page);
     }
 
     // The Back link of a title or results page: the page before it, or Home when it was the first.
@@ -356,23 +395,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         CurrentPage = page;
         MarkSidebar(page);
-
-        // The grids and Home may have changed behind the title page (a hidden title, a renamed one).
-        if (_pages.ContainsValue(page)) page.Opened();
-        else _ = page.RefreshAsync();
+        Arrive(page);
         return true;
     }
 
     // The player is started on the thread pool: finding the player and the file can touch a slow drive.
     private void PlayFile(int fileId) => _ = _titles.Launcher.PlayAsync(fileId);
 
-    // A Home row's arrow. The list reads the library once it is open and again whenever the library changes.
+    // A Home row's arrow. The list reads the library as it opens and again whenever the library changes.
     private void OpenList(ListKind kind)
     {
         var list = new ListViewModel(kind, _library, _hub, _posters, _actions, _capabilities, _cards, _titles.Ratings, _titles.Looks);
         Leave(list);
         CurrentPage = list;
-        _ = list.RefreshAsync();
+        Arrive(list);
     }
 
     // The palette's "Show hidden items": the grid on screen if it is one, otherwise Movies.
@@ -420,14 +456,22 @@ public sealed partial class MainWindowViewModel : ObservableObject
         else Search.Leave();
     }
 
+    // The page on screen is closed when it leaves the screen. One that never got there is closed here.
     partial void OnCurrentPageChanged(ObservableObject oldValue, ObservableObject newValue)
     {
-        if (oldValue is PageViewModel closed && !ReferenceEquals(oldValue, newValue)) closed.Closed();
+        if (!ReferenceEquals(oldValue, ShownPage)) Close(oldValue);
         if (oldValue is BrowseViewModel results) _keptFilters = (results.Filters, _time.GetUtcNow());
         Connection?.Follow(newValue);
+    }
+
+    partial void OnShownPageChanged(ObservableObject oldValue, ObservableObject newValue) => Close(oldValue);
+
+    private void Close(ObservableObject? page)
+    {
+        (page as PageViewModel)?.Closed();
 
         // Settings is where the player is chosen.
-        if (oldValue is SettingsViewModel) _ = _cards.RefreshPlayersAsync();
+        if (page is SettingsViewModel) _ = _cards.RefreshPlayersAsync();
     }
 
     // Home reloads even while hidden, and its newest-first list is the whole library, so its being empty answers for every page.

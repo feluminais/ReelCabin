@@ -174,6 +174,7 @@ public partial class MainWindowViewModelTests
 
         shell.Guide!.IsPinned = true;
         shell.OpenBrowse(new BrowseTarget("Drama", [new TitleFilter(Genre: "Drama")]));
+        Ui.Arrive(shell);
         Flush();
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         Flush();

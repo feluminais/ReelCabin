@@ -140,7 +140,9 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
     /// <summary>Raised when "Add titles" starts, so the view puts the caret in the box.</summary>
     public event Action? AddingStarted;
 
-    public override void Opened() => _ = RefreshAsync();
+    public override void Opened() => ArriveAfter(IsLoaded, RefreshAsync());
+
+    protected override Task LoadFirstAsync() => IsLoaded ? Task.CompletedTask : RefreshAsync();
 
     public override void Closed() => Selection.Clear();
 
