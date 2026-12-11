@@ -137,26 +137,18 @@ public static class RemoteComposition
             var token = new DeviceToken(connection.ProtectedToken);
             ConnectionMonitor? monitor = null;
             void Report(ConnectionEvent happened) => monitor?.Report(happened);
-            var client = parts?.NewClient?.Invoke(connection.Endpoint, token.Read, Report, time, locator)
-                ?? new ApiClient(connection.Endpoint, token.Read, Report, time, locator);
+            var client = new ApiClient(connection.Endpoint, token.Read, Report, time, locator, parts?.Connect);
             monitor = new ConnectionMonitor(client, parts?.MonitorTime ?? time);
             return new Link(client, monitor, token);
         }
     }
 }
 
-/// <summary>Makes the viewer's client from the arguments of <see cref="ApiClient"/>'s constructor.</summary>
-internal delegate ApiClient NewApiClient(
-    ServerEndpoint endpoint,
-    Func<string?> token,
-    Action<ConnectionEvent> report,
-    TimeProvider time,
-    IServerLocator locator);
-
 /// <summary>
-/// What makes the viewer's link to its server differ from the default, for tests: the app registers none. A test
-/// makes the client itself to give it a connect of its own, which only Core and the tests can set.
+/// What makes the viewer's link to its server differ from the default, for tests: the app registers none.
 /// </summary>
-/// <param name="NewClient">Makes the client, or null for <see cref="ApiClient"/>'s constructor.</param>
+/// <param name="Connect">The client's connect, or null for the handler's own. See <see cref="ApiClient"/>.</param>
 /// <param name="MonitorTime">The clock of the monitor's waits between tries, or null for the app's clock.</param>
-internal sealed record LinkParts(NewApiClient? NewClient = null, TimeProvider? MonitorTime = null);
+internal sealed record LinkParts(
+    Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>>? Connect = null,
+    TimeProvider? MonitorTime = null);
