@@ -17,12 +17,15 @@ import coil3.ImageLoader
 import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.downloads.DownloadBadge
 import io.github.feluminais.reelcabin.library.GridState
+import io.github.feluminais.reelcabin.ui.library.CardMenu
+import io.github.feluminais.reelcabin.ui.library.CardTitle
 import io.github.feluminais.reelcabin.ui.library.ConnectionStatus
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
 import io.github.feluminais.reelcabin.ui.library.PosterCard
 import io.github.feluminais.reelcabin.ui.library.TabBar
 import io.github.feluminais.reelcabin.ui.library.WatchingStatus
+import io.github.feluminais.reelcabin.ui.library.actionsFor
 import io.github.feluminais.reelcabin.ui.library.plusSpace
 import io.github.feluminais.reelcabin.ui.library.yearsText
 
@@ -40,6 +43,7 @@ public fun GridScreen(
     status: ConnectionStatus? = null,
     watching: WatchingStatus? = null,
     downloadBadges: Map<Int, DownloadBadge> = emptyMap(),
+    menu: CardMenu? = null,
 ) {
     Scaffold(
         modifier,
@@ -70,6 +74,7 @@ public fun GridScreen(
                         images = images,
                         onClick = { onOpen(card.titleId) },
                         downloadBadge = downloadBadges[card.titleId] ?: DownloadBadge.None,
+                        actions = menu?.actionsFor(CardTitle(card.titleId, card.name, card.state)).orEmpty(),
                     )
                 }
             }

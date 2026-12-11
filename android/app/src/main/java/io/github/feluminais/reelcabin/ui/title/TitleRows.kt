@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,11 +74,11 @@ import io.github.feluminais.reelcabin.ui.downloads.DownloadButton
 import io.github.feluminais.reelcabin.ui.downloads.DownloadedTag
 import io.github.feluminais.reelcabin.ui.downloads.downloadText
 import io.github.feluminais.reelcabin.ui.library.PosterImage
+import io.github.feluminais.reelcabin.ui.library.RatingsRow
 import io.github.feluminais.reelcabin.ui.library.statusText
 import io.github.feluminais.reelcabin.ui.library.yearsText
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinDropdownMenu
-import java.util.Locale
 
 /**
  * The top of the page: the poster blurred behind the poster itself, the name, years, seasons and ratings beside it. It
@@ -123,7 +122,7 @@ internal fun TitleHero(
                 metaText(title)?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Ratings(title)
+                RatingsRow(title.imdbRating, title.tmdbRating)
                 if (downloadBadge != DownloadBadge.None) {
                     DownloadedTag(partial = downloadBadge == DownloadBadge.Partial)
                 }
@@ -141,29 +140,6 @@ private fun metaText(title: TitleDetailsView): String? {
         seasons.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.title_seasons, it, it) },
     )
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-}
-
-@Composable
-private fun Ratings(title: TitleDetailsView, modifier: Modifier = Modifier) {
-    val scores = listOfNotNull(
-        title.imdbRating?.let { it to stringResource(R.string.title_imdb) },
-        title.tmdbRating?.let { it to stringResource(R.string.title_tmdb) },
-    )
-    if (scores.isEmpty()) return
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        scores.forEach { (score, source) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.Star,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(String.format(Locale.ROOT, "%.1f", score), style = MaterialTheme.typography.labelLarge)
-                Text(source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
 }
 
 /**
@@ -223,7 +199,7 @@ private fun playText(target: PlayTarget): String {
 /** A plain button: an icon over a short label. */
 @Composable
 private fun LabelledButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(onClick = onClick, shape = MaterialTheme.shapes.small, modifier = modifier) {
+    TextButton(onClick = onClick, shape = MaterialTheme.shapes.small, modifier = modifier, contentPadding = PaddingValues(8.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
             Text(
@@ -239,7 +215,11 @@ private fun LabelledButton(icon: ImageVector, label: String, onClick: () -> Unit
 
 /** The overview, a few lines until tapped. Then all of it. */
 @Composable
-internal fun Overview(text: String, modifier: Modifier = Modifier) {
+internal fun Overview(
+    text: String,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     Text(
         text,
@@ -250,7 +230,7 @@ internal fun Overview(text: String, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .clickable { open = !open }
             .animateContentSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(contentPadding),
     )
 }
 

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.feluminais.reelcabin.core.Outcome
+import io.github.feluminais.reelcabin.net.CastMember
 import io.github.feluminais.reelcabin.net.EpisodeRow
 import io.github.feluminais.reelcabin.net.SeasonView
 import io.github.feluminais.reelcabin.net.TitleDetailsView
@@ -26,7 +27,7 @@ import kotlin.math.floor
 
 /**
  * [season] is the number of the season listed. [nextFileId]: the file the server says to play next, if any. [gone]:
- * the title is no longer shared. [failed]: nothing could be read yet.
+ * the title is no longer shared. [failed]: nothing could be read yet. [people] made it: its directors, then its cast.
  */
 public data class TitleState(
     val title: TitleDetailsView? = null,
@@ -35,10 +36,20 @@ public data class TitleState(
     val loading: Boolean = true,
     val failed: Boolean = false,
     val gone: Boolean = false,
+    val people: List<TitlePerson> = emptyList(),
 ) {
     val episodes: List<EpisodeRow>
         get() = title?.seasons?.firstOrNull { it.number == season }?.episodes.orEmpty()
 }
+
+/** Someone who made a title. [role] is the character they play, null for a director and when the server didn't say. */
+public data class TitlePerson(
+    val id: Int,
+    val name: String,
+    val role: String? = null,
+    val profilePath: String? = null,
+    val director: Boolean = false,
+)
 
 public sealed interface TitleEvent {
     /** A watched mark didn't reach the server. The page shows it as it was. */
@@ -69,6 +80,9 @@ public class TitleViewModel(
 
     // The title as the server last sent it.
     private var loaded: TitleDetailsView? = null
+
+    // Everyone in the cast with their parts and photos, asked for once. Until then the names the title itself carries.
+    private var cast: List<CastMember>? = null
     private var shown = false
     private var shownBefore = false
 
@@ -135,6 +149,7 @@ public class TitleViewModel(
                         seasonToList(cached.seasons, chosen, nextFileId = null),
                         nextFileId = null,
                         loading = false,
+                        people = peopleOf(cached, cast),
                     )
                 }
             }
@@ -155,10 +170,20 @@ public class TitleViewModel(
                         seasonToList(title.seasons, chosen, next),
                         next,
                         loading = false,
+                        people = peopleOf(title, cast),
                     )
+                    askCast(title)
                 }
             }
         }
+    }
+
+    private suspend fun askCast(title: TitleDetailsView) {
+        val tmdbId = title.tmdbId ?: return
+        if (cast != null) return
+        val found = (library.titleWithCast(tmdbId, title.kind) as? Outcome.Ok)?.value?.cast ?: return
+        cast = found
+        _state.update { it.copy(people = peopleOf(title, found)) }
     }
 
     private fun show() {
@@ -191,6 +216,14 @@ internal fun seasonToList(seasons: List<SeasonView>, chosen: Int?, nextFileId: I
             ?: seasons.firstOrNull { season -> season.episodes.any { it.fileId != null } }
             ?: seasons.firstOrNull()
         )?.number
+
+/** Directors first, then the cast as [cast] has it, or the names the title carries before it has arrived. */
+private fun peopleOf(title: TitleDetailsView, cast: List<CastMember>?): List<TitlePerson> {
+    val directors = title.facts?.directors.orEmpty().map { TitlePerson(it.id, it.name, director = true) }
+    val actors = cast?.takeIf { it.isNotEmpty() }?.map { TitlePerson(it.id, it.name, it.role, it.profilePath) }
+        ?: title.facts?.cast.orEmpty().map { TitlePerson(it.id, it.name) }
+    return directors + actors.take(MAX_CAST)
+}
 
 private fun TitleDetailsView.fileIds(): Set<Int> =
     seasons.flatMap { season -> season.episodes.mapNotNull { it.fileId } }.toSet() + files.map { it.fileId }
@@ -273,6 +306,8 @@ public fun timeText(seconds: Double): String {
     }
 }
 
+// A row of faces to scroll, not the whole credits.
+private const val MAX_CAST = 30
 private const val SECONDS_PER_MINUTE = 60L
 private const val SECONDS_PER_HOUR = 3600L
 private const val MAX_SECONDS = 10.0 * 24 * 60 * 60

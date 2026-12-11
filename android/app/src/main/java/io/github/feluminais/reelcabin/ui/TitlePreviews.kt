@@ -9,6 +9,7 @@ import io.github.feluminais.reelcabin.downloads.DownloadProblem
 import io.github.feluminais.reelcabin.downloads.DownloadState
 import io.github.feluminais.reelcabin.downloads.DownloadedTitle
 import io.github.feluminais.reelcabin.downloads.DownloadsState
+import io.github.feluminais.reelcabin.library.TitlePerson
 import io.github.feluminais.reelcabin.library.TitleState
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
 
@@ -49,6 +50,25 @@ internal fun TitleEmptyPreview() {
 @Composable
 internal fun TitleErrorPreview() {
     Title(TitleState(loading = false, failed = true))
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+internal fun TitlePeoplePreview() {
+    Title(
+        TitleState(
+            previewShow(),
+            season = 1,
+            nextFileId = 102,
+            loading = false,
+            people = listOf(
+                TitlePerson(1, "David Simon", director = true),
+                TitlePerson(2, "Dominic West", "Jimmy McNulty"),
+                TitlePerson(3, "Sonja Sohn", "Kima Greggs"),
+                TitlePerson(4, "Lawrence Gilliard Jr.", "D'Angelo Barksdale"),
+            ),
+        ),
+    )
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
