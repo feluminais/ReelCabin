@@ -19,7 +19,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # The screenshot baselines are recorded on Windows, and Robolectric's rendering differs between operating
+    # systems, so on another one the comparison would fail for screens that did not change.
+    runs-on: windows-latest
     timeout-minutes: 45
     defaults:
       run:
@@ -40,7 +42,7 @@ jobs:
       # --continue: the configuration cache runs tasks in parallel with no set order, so without it a failed coverage
       # floor or a detekt or lint finding can stop the coverage report or the tests before they start.
       - name: Detekt, lint, unit tests and the debug APK
-        run: ./gradlew qualityCheck :app:assembleDebug --continue
+        run: .\gradlew.bat qualityCheck :app:assembleDebug --continue
 
       # Roborazzi writes a _compare.png and an _actual.png only for screenshots that differ from their baselines.
       # defaults.run applies to run steps only, so these paths start at the repository root.
