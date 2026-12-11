@@ -21,6 +21,11 @@ internal class Routes : Dispatcher() {
         return this
     }
 
+    /** Gives [next] in turn from now on, the last one for good, whatever was set before. */
+    fun replace(path: String, vararg next: () -> MockResponse) {
+        synchronized(answers) { answers[API + path] = ArrayDeque(next.toList()) }
+    }
+
     fun count(path: String): Int = requests.count { it.requestUrl?.encodedPath == API + path }
 
     fun last(path: String): RecordedRequest = requests.last { it.requestUrl?.encodedPath == API + path }

@@ -5,6 +5,20 @@ import kotlin.test.assertEquals
 
 /** What MpvPlayer reads from mpv and tells it, apart from mpv itself. */
 class MpvPlayerTest {
+    @Test
+    fun PickedTracks_AreTheSelectedOnes() {
+        val tracks = listOf(
+            Track(1, TrackKind.Video, selected = true),
+            Track(1, TrackKind.Audio),
+            Track(2, TrackKind.Audio, selected = true),
+            Track(1, TrackKind.Subtitle),
+        )
+
+        assertEquals(PickedTracks(audio = 2, subtitle = null), pickedTracks(tracks))
+        assertEquals(3, pickedTracks(tracks + Track(3, TrackKind.Subtitle, selected = true))?.subtitle)
+        assertEquals(null, pickedTracks(emptyList()))
+    }
+
     // mpv's track-list as one JSON value: a track without a language or a title simply leaves the key out.
     @Test
     fun TrackList_IsReadFromOneValue() {
