@@ -12,7 +12,7 @@ using ReelCabin.Desktop.Views;
 
 namespace ReelCabin.Desktop.Tests;
 
-public partial class MainWindowViewModelTests
+public partial class MainWindowViewModelTests : IDisposable
 {
     // Queries run on the thread pool. Ui.WaitUntil pumps the UI thread until their results are applied.
     private static readonly TimeSpan Within = TimeSpan.FromSeconds(10);
@@ -21,6 +21,12 @@ public partial class MainWindowViewModelTests
     private readonly FakeLibrary _library = new();
 
     private readonly string _settingsPath = Path.Combine(Path.GetTempPath(), $"reelcabin-shell-{Guid.NewGuid():N}.json");
+
+    public void Dispose()
+    {
+        File.Delete(_settingsPath);
+        File.Delete(_guidePath);
+    }
 
     private MainWindowViewModel Create(Titles? titles = null, Func<Task>? rescan = null, TimeProvider? clock = null) =>
         new(_library, new StatusBarViewModel(_hub), new ActivityPanelViewModel(_hub), _hub,
