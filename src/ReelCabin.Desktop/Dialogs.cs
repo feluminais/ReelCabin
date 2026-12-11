@@ -276,6 +276,41 @@ public sealed class Dialogs
         }
     }
 
+    /// <summary>Shows a poster as large as the screen allows. Finishes when it has closed.</summary>
+    public async Task ViewPosterAsync(PosterPicture poster)
+    {
+        if (ShownOwner() is not { } owner) return;
+
+        var screen = owner.Screens.ScreenFromWindow(owner);
+        var dialog = new PosterViewerDialog(poster, screen is null ? owner.ClientSize : screen.WorkingArea.Size.ToSize(screen.Scaling));
+        _front = dialog;
+        try
+        {
+            await dialog.ShowDialog(owner);
+        }
+        finally
+        {
+            _front = null;
+        }
+    }
+
+    /// <summary>Where the user chose to save a picture, or null when they cancelled.</summary>
+    public async Task<string?> PickSavePictureAsync(string suggestedFileName)
+    {
+        if ((_front ?? ShownOwner()) is not { StorageProvider: { } storage }) return null;
+
+        var extension = Path.GetExtension(suggestedFileName);
+        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save poster",
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = extension.TrimStart('.'),
+            FileTypeChoices = [new("Picture") { Patterns = ["*" + extension] }],
+            ShowOverwritePrompt = true,
+        });
+        return file?.TryGetLocalPath();
+    }
+
     /// <summary>The "Fix match" search for a title. What it was answered with, or null.</summary>
     public async Task<MatchAnswer?> ChooseMatchAsync(Func<Action<MatchAnswer?>, FixMatchPickerViewModel> search, string name)
     {

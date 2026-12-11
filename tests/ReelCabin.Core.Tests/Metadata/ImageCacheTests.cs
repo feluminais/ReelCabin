@@ -57,6 +57,24 @@ public sealed class ImageCacheTests : IDisposable
 
     private string[] FilesInCacheDir() => Directory.Exists(_dir) ? Directory.GetFiles(_dir) : [];
 
+    [Theory]
+    [InlineData("/abc123.jpg", "https://image.tmdb.org/t/p/original/abc123.jpg")]
+    [InlineData("/omdb1MV5Babc.jpg", "https://m.media-amazon.com/images/M/MV5Babc@._V1_SX2000.jpg")]
+    public async Task TheOriginal_IsItsOwnFile(string poster, string address)
+    {
+        string? asked = null;
+        var cache = CacheWith(new StubHandler((_, request) =>
+        {
+            asked = request.RequestUri!.AbsoluteUri;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Image) };
+        }));
+
+        var original = await cache.GetAsync(poster, ImageCache.OriginalWidth, Ct);
+
+        Assert.Equal(address, asked);
+        Assert.NotEqual(original, await cache.GetAsync(poster, 342, Ct));
+    }
+
     [Fact]
     public async Task Cached_ReturnsWithoutHttp()
     {
