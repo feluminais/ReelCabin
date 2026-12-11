@@ -112,8 +112,6 @@ public sealed record UiSizes(
         resources["PosterHeight"] = PosterHeight;
         resources["PosterDecodeWidth"] = DecodeWidth(PosterWidth, renderScaling);
         resources["PosterGap"] = PosterGap;
-        resources["PosterCardMargin"] = new Thickness(0, 0, PosterGap, 12);
-        resources["PosterCellWidth"] = PosterWidth + PosterGap;
         resources["PosterCellHeight"] = PosterCellHeight;
         resources["ScrollLongText"] = ScrollText;
         resources["SmoothScrolling"] = SmoothScrolling;

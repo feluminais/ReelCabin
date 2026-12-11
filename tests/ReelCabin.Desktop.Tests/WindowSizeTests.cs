@@ -30,13 +30,14 @@ public class WindowSizeTests : IDisposable
     [InlineData(130, 100)]
     [InlineData(150, 100)]
     [InlineData(150, 135)]
-    public async Task Fit_ShowsFiveTitlesARow_AndBothRowsWhole(int uiSize, int posterSize)
+    public async Task Fit_ShowsFiveTitlesARow_OnHomeAndMovies_AndBothHomeRowsWhole(int uiSize, int posterSize)
     {
         _library.FolderRows.Add(FakeLibrary.Folder(1, @"D:\Movies"));
         for (var i = 1; i <= 8; i++)
         {
             _library.Continue.Add(FakeLibrary.Resume(i, $"Film {i}"));
             _library.Recent.Add(FakeLibrary.Card(i, $"Film {i}"));
+            _library.TitleCards.Add(FakeLibrary.Card(i, $"Film {i}"));
         }
 
         var settings = new AppSettings { UiSizePercent = uiSize, PosterSizePercent = posterSize };
@@ -62,6 +63,13 @@ public class WindowSizeTests : IDisposable
 
             var page = views.Single(v => v.Name == "Page");
             Assert.InRange(page.Viewport.Height - ((Control)page.Content!).DesiredSize.Height, 0, 6);
+
+            shell.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
+            var movies = Assert.IsType<TitleGridViewModel>(shell.CurrentPage);
+            await Ui.WaitUntil(() => movies.IsLoaded);
+            Ui.Flush();
+            var tiles = window.GetVisualDescendants().OfType<ItemsRepeater>().Single(r => r.Name == "Cards").Children;
+            Assert.Equal(5, tiles.Count(t => t.Bounds.Top == 0 && t.Bounds.Left >= 0));
         }
         finally
         {
