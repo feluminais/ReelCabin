@@ -255,6 +255,37 @@ public sealed class CollectionLookTests : IDisposable
         Assert.Equal("Couldn't load that poster. Choose a different one.", picker.Message);
     }
 
+    [AvaloniaTheory]
+    [InlineData(1, 1)]
+    [InlineData(5, 4)]
+    [InlineData(40, 4)]
+    public void ThePosterWindow_IsFilledByItsColumns_WithOneGapBothWays(int count, int columns)
+    {
+        var titles = Enumerable.Range(1, count).Select(i =>
+            PosterCardViewModel.Picture($"/p{i}.jpg", "A name far too long to fit under a poster of this width", Posters.None()));
+        var dialog = new CollectionPosterDialog(new CollectionPosterPickerViewModel("Alien saga", titles, Posters.None(), _world.Hub, _ => Task.FromResult(true)));
+        dialog.Show();
+        Ui.Flush();
+        dialog.UpdateLayout();
+
+        Rect Place(Visual v) => new(v.TranslatePoint(default, dialog)!.Value, v.Bounds.Size);
+        var shown = dialog.GetVisualDescendants().OfType<PosterChoice>().Where(c => c.IsEffectivelyVisible && Place(c).Y > 0)
+            .OrderBy(c => Place(c).Y).ThenBy(c => Place(c).X).ToList();
+        var row = shown.TakeWhile(c => Place(c).Y == Place(shown[0]).Y).ToList();
+        Assert.Equal(columns, row.Count);
+        Assert.Equal(Place(row[0]).X, dialog.Bounds.Width - Place(row[^1]).Right, 1.0); // the same margin on both sides
+        var name = shown[0].GetVisualDescendants().OfType<TextBlock>().Last();
+        Assert.True(name.TextLayout.TextLines[0].HasCollapsed);
+        if (count > columns)
+        {
+            Assert.Equal(24, Place(row[0]).X);
+            var gap = Place(row[1]).X - Place(row[0]).Right;
+            Assert.Equal(gap, Place(shown[columns]).Y - Place(name).Bottom, 1.0);
+        }
+
+        dialog.Close();
+    }
+
     [AvaloniaFact]
     public async Task ChoosePosterFromCollection_IsOfferedOnlyWithPostersInside_AndShowsThePhoto()
     {
