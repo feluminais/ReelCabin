@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Runs a program on a Windows desktop of its own, where its windows never show on screen or take the focus.
@@ -10,6 +12,7 @@
   Used by Test-Smoke.ps1, and by the local test-copy tooling that runs the app for screenshots.
 #>
 
+# System.Private.Windows.GdiPlus ships from .NET 10 on, the runtime of PowerShell 7.6.
 $references = 'System.Drawing', 'System.Drawing.Common', 'System.Drawing.Primitives', 'System.Private.Windows.GdiPlus',
     'System.Private.Windows.Core', 'System.ComponentModel.Primitives', 'System.Threading.Thread', 'System.Collections',
     'System.Linq', 'Microsoft.Win32.Primitives'

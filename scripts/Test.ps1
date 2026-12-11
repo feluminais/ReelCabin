@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Builds and tests ReelCabin on this PC without taking it over. Every local build and test run goes through here.

@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Fails when the line coverage of ReelCabin.Core or ReelCabin.Server is under the floor.
