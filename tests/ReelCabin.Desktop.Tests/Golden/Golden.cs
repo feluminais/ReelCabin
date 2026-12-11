@@ -43,8 +43,8 @@ internal static class Golden
     /// </summary>
     public static Scene Begin()
     {
-        // Fonts come from Windows and differ between Windows builds, so CI renders other pixels than this PC. Lift
-        // this once CI has rendered the baselines unchanged for a week (see docs/development.md).
+        // Fonts come from Windows and differ between Windows builds, so the runners render other pixels than this PC
+        // (see docs/development.md).
         Assert.SkipWhen(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true",
             "Frame baselines run only locally, not on GitHub's runners yet.");
         return new Scene();
@@ -58,7 +58,12 @@ internal static class Golden
     {
         ClearFailure(name);
         await Settle(window);
-        await Repaint(window);
+        // The headless window draws a frame whenever its 60 fps timer fires while a test waits, and each frame redraws
+        // only the rectangle that changed since the last one. Skia antialiases a shape a little differently when that
+        // rectangle's edge cuts through it, so which frames happened to be drawn during loading would decide a few
+        // edge pixels. Invalidating every visual makes the next frame one full redraw that draws every shape whole. The
+        // window itself draws nothing, so invalidating only the window redraws nothing.
+        foreach (var visual in window.GetSelfAndVisualDescendants()) visual.InvalidateVisual();
         var actual = Render(window);
         var again = Render(window);
         var unsteady = Compare(actual, again);
@@ -111,18 +116,6 @@ internal static class Golden
         await Ui.WaitUntil(() => PostersSettled(window), expression: "every shown poster has finished loading");
         window.UpdateLayout();
         Ui.Flush();
-    }
-
-    // The renderer redraws only the parts of the window that changed since its last frame, and a control can draw an
-    // antialiased edge outside its bounds (a chevron's tip). Such a pixel keeps what an earlier state of the page drew
-    // there, in some runs and not in others. A change of scale makes the next frame redraw the whole window.
-    private static async Task Repaint(TopLevel window)
-    {
-        var scaling = window.RenderScaling;
-        window.SetRenderScaling(scaling * 2);
-        window.UpdateLayout();
-        window.SetRenderScaling(scaling);
-        await Settle(window);
     }
 
     private static bool PostersSettled(TopLevel window)
