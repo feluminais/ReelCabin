@@ -139,7 +139,27 @@ public sealed record TitleDetails(
 
 /// <summary>A person a search found.</summary>
 /// <param name="Department">What TMDB knows them for ("Acting", "Directing").</param>
-public sealed record PersonCandidate(int Id, string Name, string? Department);
+public sealed record PersonCandidate(int Id, string Name, string? Department)
+{
+    /// <summary>The photo's TMDB path, for the image cache.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ProfilePath { get; init; }
+}
+
+/// <summary>Who a person is, for their page. Null for whatever TMDB leaves empty.</summary>
+public sealed record PersonDetails(int Id, string Name, string? Department)
+{
+    /// <summary>The photo's TMDB path.</summary>
+    public string? ProfilePath { get; init; }
+
+    public DateOnly? Birthday { get; init; }
+
+    public DateOnly? Deathday { get; init; }
+
+    public string? Birthplace { get; init; }
+
+    public string? Biography { get; init; }
+}
 
 /// <summary>A genre TMDB can use to discover titles.</summary>
 public sealed record GenreCandidate(int Id, TitleKind Kind, string Name);

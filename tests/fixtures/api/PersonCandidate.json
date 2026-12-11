@@ -1,5 +1,6 @@
 {
   "id": 1158,
   "name": "Al Pacino",
-  "department": "Acting"
+  "department": "Acting",
+  "profilePath": "/al.jpg"
 }

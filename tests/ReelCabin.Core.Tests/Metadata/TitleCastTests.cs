@@ -156,6 +156,19 @@ public sealed class TitleCastTests : IDisposable
     }
 
     [Fact]
+    public async Task APersonsDetails_CarryWhatTmdbHas_AndNullForWhatItLeavesEmpty()
+    {
+        const string json = """
+            {"id":7,"name":"Ann","known_for_department":"Acting","profile_path":"/ann.jpg","birthday":"1970-01-02",
+             "deathday":null,"place_of_birth":"Rome","biography":""}
+            """;
+
+        var ann = await Client(json).GetPersonAsync(7, Ct);
+
+        Assert.Equal(new PersonDetails(7, "Ann", "Acting") { ProfilePath = "/ann.jpg", Birthday = new DateOnly(1970, 1, 2), Birthplace = "Rome" }, ann);
+    }
+
+    [Fact]
     public async Task APersonsCredits_AreKeptForADay()
     {
         _source.Credits[59410] = new PersonCredits([], []);
