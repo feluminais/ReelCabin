@@ -42,6 +42,7 @@ public partial class SettingsView : UserControl
             (SettingsSectionId.Account, AccountSection, RuleBeforeAccount),
             (SettingsSectionId.Keys, KeysSection, RuleBeforeKeys),
             (SettingsSectionId.EditedRatings, EditedRatingsSection, RuleBeforeEditedRatings),
+            (SettingsSectionId.Shortcuts, ShortcutsSection, RuleBeforeShortcuts),
             (SettingsSectionId.About, AboutSection, RuleBeforeAbout),
         ];
         SettingsScroller.ScrollChanged += (_, _) =>

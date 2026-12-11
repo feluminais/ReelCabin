@@ -1185,6 +1185,77 @@ public sealed class PlaybackServiceTests : IDisposable
         Assert.Equal([first, null, second, null], heard);
     }
 
+    [Fact]
+    public async Task IsPlaying_FollowsPause_TheEnd_AndTheNextFile()
+    {
+        var heard = new List<bool>();
+        _service.PlayingChanged += () =>
+        {
+            if (heard.LastOrDefault() != _service.IsPlaying) heard.Add(_service.IsPlaying);
+        };
+        await Play("First.mkv");
+        Assert.False(_service.IsPlaying); // the player is still opening the file
+
+        Session.Raise(new PlaybackEvent.Loaded(TimeSpan.FromSeconds(Hour)));
+        Session.Raise(new PlaybackEvent.Playing());
+        Assert.True(_service.IsPlaying);
+        Session.Raise(new PlaybackEvent.Paused());
+        Assert.False(_service.IsPlaying);
+        Session.Raise(new PlaybackEvent.Playing());
+        Session.Raise(new PlaybackEvent.Ended());
+        Assert.False(_service.IsPlaying);
+
+        Session.Raise(new PlaybackEvent.FileChanged(@"D:\Elsewhere\Not In Library.mkv")); // mpv's next file, still unpaused
+        Assert.True(_service.IsPlaying);
+        Session.Raise(new PlaybackEvent.FileChanged(null));
+        Assert.False(_service.IsPlaying);
+
+        Session.Raise(new PlaybackEvent.Playing());
+        Session.Raise(new PlaybackEvent.Closed());
+        Assert.False(_service.IsPlaying);
+        Assert.Equal([true, false, true, false, true, false, true, false], heard);
+    }
+
+    [Fact]
+    public async Task IsPlaying_StaysOff_WhenAPausedPlayerOpensAnotherFile()
+    {
+        await Play("First.mkv");
+        Session.Raise(new PlaybackEvent.Playing());
+        Session.Raise(new PlaybackEvent.Paused());
+
+        Session.Raise(new PlaybackEvent.FileChanged(@"D:\Elsewhere\Not In Library.mkv"));
+
+        Assert.False(_service.IsPlaying);
+    }
+
+    [Fact]
+    public async Task IsPlaying_InAProgramThatReportsNothing_LastsUntilItCloses()
+    {
+        var session = new FakePlayerSession(tracksProgress: false);
+        var service = new PlaybackService(_source, _source, new PlayerDetector(_ => true, () => [], _hub), _settings, _hub,
+            (_, _) => session);
+
+        await service.PlayAsync(AddFile("Movie (2020).mkv"), fromStart: false, CancellationToken.None);
+        Assert.True(service.IsPlaying);
+
+        session.Raise(new PlaybackEvent.Closed());
+        Assert.False(service.IsPlaying);
+    }
+
+    [Fact]
+    public async Task IsPlaying_EndsWithTheSession()
+    {
+        await Play("First.mkv");
+        Session.Raise(new PlaybackEvent.Playing());
+        var after = true;
+        _service.PlayingChanged += () => after = _service.IsPlaying;
+
+        await _service.StopAsync(closePlayer: false, CancellationToken.None);
+
+        Assert.False(_service.IsPlaying);
+        Assert.False(after);
+    }
+
     /// <summary>A source with no files: it throws <paramref name="refusal"/>, or knows no file when that is null.</summary>
     private sealed class RefusingSource(Exception? refusal) : IPlaybackSource
     {

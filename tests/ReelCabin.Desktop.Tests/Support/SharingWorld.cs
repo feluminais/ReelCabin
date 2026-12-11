@@ -36,7 +36,7 @@ internal sealed class SharingWorld : IAsyncDisposable
                 _ => Task.FromResult(false), TimeProvider.System, sp.GetRequiredService<ActivityHub>()));
             services.AddSingleton<IRunKey>(RunKey);
             services.AddSingleton<IFirewall>(Firewall);
-            services.AddSingleton(_ => new StreamRegistry(TimeProvider.System, new NoSleepBlock()));
+            services.AddSingleton<ISleepBlocker>(Sleep);
             services.AddSingleton(sp => new SharingController(
                 sp.GetRequiredService<SettingsStore>(),
                 sp.GetRequiredService<CertificateStore>(),
@@ -89,6 +89,8 @@ internal sealed class SharingWorld : IAsyncDisposable
     public Exception? ServerFailure { get; set; }
 
     public FakeRunKey RunKey { get; } = new();
+
+    public FakeSleepBlocker Sleep { get; } = new();
 
     public FakeFirewall Firewall { get; } = new();
 
@@ -242,15 +244,16 @@ internal sealed class SharingWorld : IAsyncDisposable
             throw new HttpRequestException("Tests don't use the network.");
     }
 
-    private sealed class NoSleepBlock : ISleepBlocker
+    /// <summary>Says whether the PC is held awake, and leaves the real power state alone.</summary>
+    public sealed class FakeSleepBlocker : ISleepBlocker
     {
-        public void Hold()
-        {
-        }
+        private volatile bool _held;
 
-        public void Release()
-        {
-        }
+        public bool Held => _held;
+
+        public void Hold() => _held = true;
+
+        public void Release() => _held = false;
     }
 }
 

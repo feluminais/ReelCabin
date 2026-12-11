@@ -36,6 +36,7 @@
   titles, `Shift+click` takes a range, `Ctrl+A` takes everything shown and `Escape` ends the selection.
 - `Escape` goes back from a title's page, an open collection or a list of results, and closes the Guide. `Backspace`,
   `Alt+Left` and the mouse's back button go back too, also between the pages the sidebar opens.
+- **Settings > Shortcuts** lists the app's keys, grouped by where they work.
 
 ## Watchlist
 
@@ -119,3 +120,6 @@ says when requests are possible again.
 - **Delete from disk** is a separate, explicit action, for one title or a selection. It names the files, asks first and
   sends them to the Recycle Bin when Windows allows it (network, removable or oversized files may be deleted permanently).
 - The status bar shows what the app is doing, such as scanning, identifying, offline or key missing.
+- The PC stays awake while someone streams or downloads from it. **Settings > Performance**, under **Don't sleep while**,
+  turns that off, or also keeps it awake while sharing is on, something is playing, or ReelCabin is open or in the tray.
+  The screen can still turn off.

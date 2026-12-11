@@ -91,7 +91,8 @@ public static class RemoteComposition
             sp.GetRequiredService<ProgressOutbox>(),
             sp.GetRequiredService<TimeProvider>(),
             sp.GetService<UpdateChecker>(),
-            sp.GetRequiredService<ViewerAccount>()));
+            sp.GetRequiredService<ViewerAccount>(),
+            sp.GetRequiredService<KeepAwake>()));
         services.AddSingleton<ITrayReason>(sp => new PlaybackTrayReason(sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<PlaybackService>()));
 
         services.AddSingleton(sp => new ViewerAccount(

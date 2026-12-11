@@ -28,6 +28,12 @@
             <Setter Property="Width" Value="18" />
             <Setter Property="Height" Value="18" />
         </Style>
+        <!-- A shortcut's row: the hairline on top, so a group's last row ends without one. -->
+        <Style Selector="Border.shortcut">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="Padding" Value="0,6" />
+        </Style>
         <Style Selector="Button.headingLink:pointerover Path.sectionIcon">
             <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
         </Style>
@@ -635,6 +641,20 @@
                                     <CheckBox Content="{Binding LightPostersLabel}" IsChecked="{Binding LightPosters}" />
                                 </StackPanel>
                             </StackPanel>
+                            <StackPanel x:Name="AwakePart" Spacing="8">
+                                <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="{Binding AwakeTitle}" />
+                                <ToggleSwitch x:Name="AwakeStreamingSwitch" IsChecked="{Binding AwakeWhileStreaming}" OnContent="{Binding AwakeStreamingLabel}"
+                                              OffContent="{Binding AwakeStreamingLabel}" AutomationProperties.Name="{Binding AwakeStreamingLabel}"
+                                              IsVisible="{Binding CanShare}" />
+                                <ToggleSwitch x:Name="AwakeSharingSwitch" IsChecked="{Binding AwakeWhileSharing}" OnContent="{Binding AwakeSharingLabel}"
+                                              OffContent="{Binding AwakeSharingLabel}" AutomationProperties.Name="{Binding AwakeSharingLabel}"
+                                              IsVisible="{Binding CanShare}" />
+                                <ToggleSwitch x:Name="AwakePlayingSwitch" IsChecked="{Binding AwakeWhilePlaying}" OnContent="{Binding AwakePlayingLabel}"
+                                              OffContent="{Binding AwakePlayingLabel}" AutomationProperties.Name="{Binding AwakePlayingLabel}" />
+                                <ToggleSwitch x:Name="AwakeOpenSwitch" IsChecked="{Binding AwakeWhileOpen}" OnContent="{Binding AwakeOpenLabel}"
+                                              OffContent="{Binding AwakeOpenLabel}" AutomationProperties.Name="{Binding AwakeOpenLabel}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding AwakeHint}" />
+                            </StackPanel>
                         </StackPanel>
 
                         <Border x:Name="RuleBeforeAccount" Classes="rule" />
@@ -786,6 +806,57 @@
                                           HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                                 <views:EditedRatingsView DataContext="{Binding EditedRatings}" Margin="0,0,16,0" />
                             </ScrollViewer>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeShortcuts" Classes="rule" />
+
+                        <StackPanel x:Name="ShortcutsSection" Spacing="14" IsVisible="{Binding ShowShortcutsSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsShortcuts}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Shortcuts" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ItemsControl ItemsSource="{Binding ShortcutGroups}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="18" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ShortcutGroup">
+                                        <StackPanel Spacing="6">
+                                            <SelectableTextBlock IsTabStop="False" Classes="subLabel" TextWrapping="Wrap" Text="{Binding Place}" />
+                                            <ItemsControl ItemsSource="{Binding Shortcuts}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:Shortcut">
+                                                        <Border Classes="shortcut">
+                                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                                                                <SelectableTextBlock IsTabStop="False" TextWrapping="Wrap" Margin="0,1,0,0" Text="{Binding Action}" />
+                                                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Keys}">
+                                                                    <ItemsControl.ItemsPanel>
+                                                                        <ItemsPanelTemplate>
+                                                                            <WrapPanel LineSpacing="4" />
+                                                                        </ItemsPanelTemplate>
+                                                                    </ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate x:DataType="vm:ShortcutKey">
+                                                                            <StackPanel Orientation="Horizontal">
+                                                                                <TextBlock Classes="muted" Margin="6,0" Text="or" IsVisible="{Binding IsAlternative}" />
+                                                                                <Border Classes="kbd">
+                                                                                    <TextBlock Text="{Binding Text}" />
+                                                                                </Border>
+                                                                            </StackPanel>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
 
                         <Border x:Name="RuleBeforeAbout" Classes="rule" />
