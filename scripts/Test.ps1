@@ -4,9 +4,9 @@
 .SYNOPSIS
   Builds and tests ReelCabin on this PC without taking it over. Every local build and test run goes through here.
 .DESCRIPTION
-  Runs at BelowNormal priority with thread and worker caps (about 10 of 28 threads) and holds the machine-wide mutex
-  Global\ReelCabinHeavyJob, so a second run waits in line instead of doubling the load (see HeavyJob.psm1). It builds,
-  then tests. The .NET suites run before Android, never beside it.
+  Runs at BelowNormal priority with the thread and worker caps of HeavyJob.psm1 and holds the machine-wide mutex
+  Global\ReelCabinHeavyJob, so a second run waits in line instead of doubling the load. It builds, then tests.
+  The .NET suites run before Android, never beside it.
 
   CI calls dotnet and Gradle directly and does not get these caps.
 
