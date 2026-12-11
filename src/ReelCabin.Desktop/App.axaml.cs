@@ -127,7 +127,8 @@ public partial class App : Application
         }
 
         var window = new MainWindow { DataContext = services.GetRequiredService<MainWindowViewModel>() };
-        // Kept alive by the window and settings events it listens to.
+        // Both are kept alive by the window and settings events they listen to.
+        _ = new WindowSize(window, services.GetRequiredService<SettingsStore>());
         _ = new UiSizeController(window, services.GetRequiredService<SettingsStore>(), Resources);
         var dialogs = services.GetRequiredService<Dialogs>();
         dialogs.Owner = window;

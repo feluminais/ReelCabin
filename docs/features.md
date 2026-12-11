@@ -4,6 +4,8 @@
 
 - Home shows what you started, the next episode of what you finished, and what was added recently. `Q` and `E`
   page through Continue watching, `A` and `D` through Recently added.
+- The window opens sized to show five titles in each Home row at your UI and tile sizes, or fewer on a small screen. Once
+  you resize or maximise it, it opens the way you left it.
 - `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the description and
   rating of a show outside your library. Type `>` for commands such as *Rescan library*. With nothing typed it lists your
   last 20 searches. A search stays in the box for 5 minutes after you close it.
