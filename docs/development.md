@@ -209,9 +209,10 @@ fails.
 The report is `android/app/build/reports/kover/reportDebug.xml`.
 
 On GitHub, the Android workflow runs `qualityCheck` and builds the debug APK with Gradle directly, without the local
-limits. When it fails there, the run keeps for 7 days each changed screenshot with its `_compare.png`, Roborazzi's
-summary, the test reports and, when the tests passed, the coverage report: download `android-test-reports` from the
-run's artifacts.
+limits. It runs on Windows because the screenshots render differently on each operating system and the baselines are
+recorded on Windows. When it fails there, the run keeps for 7 days each changed screenshot with its `_compare.png`,
+Roborazzi's summary, the test reports and, when the tests passed, the coverage report: download `android-test-reports`
+from the run's artifacts.
 
 `scripts/release-android.ps1` builds the signed release APKs, runs the
 [smoke test](#smoke-test-of-the-android-app) on the arm64 one, commits the new version and tags it
