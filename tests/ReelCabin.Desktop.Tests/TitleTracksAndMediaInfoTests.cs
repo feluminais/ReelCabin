@@ -83,6 +83,31 @@ public sealed class TitleTracksAndMediaInfoTests
         Assert.Equal(2, vm.SubtitleTracks.Count);
     }
 
+    [AvaloniaFact]
+    public void MediaInfo_PutsAFlagBesideTheLanguagesThatHaveOne()
+    {
+        var info = new MediaFileInfo(
+            @"D:\Movies\Film.mkv", "Film.mkv", 1_000_000, "Matroska (MKV)", 6000, 5_000_000, [],
+            [new(0, "uk", null, "AC-3", 6, "5.1", 640_000, IsDefault: true, IsExternal: false), new(1, null, null, "AAC", 2, "stereo", null, IsDefault: false, IsExternal: false)],
+            [new(0, "ar", null, "SRT", IsDefault: false, IsForced: false, IsExternal: false)],
+            ProbedWithFfprobe: true);
+        var model = new MediaInfoViewModel("Film", info);
+
+        Assert.Equal(["uk", null, null], model.AudioTracks.Concat(model.SubtitleTracks).Select(t => t.Flag));
+        Assert.Equal("Ukrainian", model.AudioTracks[0].Primary);
+
+        var dialog = new MediaInfoDialog(model);
+        dialog.Show();
+        Ui.Flush();
+        var names = dialog.GetVisualDescendants().OfType<SelectableTextBlock>().Where(t => t.Text is "Ukrainian" or "Track 2" or "Arabic").ToList();
+        Assert.Equal(3, names.Count);
+        Assert.Single(names.Select(n => LeftOf(n, dialog)).Distinct()); // a name without a flag lines up with the others
+        dialog.Close();
+
+        var without = new MediaInfoViewModel("Film", info with { AudioTracks = [] });
+        Assert.All(without.SubtitleTracks, t => Assert.False(t.KeepsFlagPlace));
+    }
+
     [Fact]
     public void TitleTracksViewModel_OffersOnlyFileTracks_ExcludesRussian_AndMovesDefaultWithGlobalSettings()
     {

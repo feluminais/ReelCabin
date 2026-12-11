@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+        xmlns:controls="using:ReelCabin.Desktop.Controls"
         x:Class="ReelCabin.Desktop.Views.MediaInfoDialog"
         x:DataType="vm:MediaInfoViewModel"
         Width="520" MaxHeight="640" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
@@ -9,7 +10,10 @@
         <!-- A long track name wraps under itself, clear of the badge. -->
         <DataTemplate x:Key="TrackLine" x:DataType="vm:MediaTrackLine">
             <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2" ColumnSpacing="8">
-                <SelectableTextBlock Text="{Binding Primary}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                    <controls:LanguageFlag Language="{Binding Flag}" VerticalAlignment="Center" IsVisible="{Binding KeepsFlagPlace}" />
+                    <SelectableTextBlock Text="{Binding Primary}" />
+                </StackPanel>
                 <SelectableTextBlock Grid.Column="1" Text="{Binding Details}" Classes="muted" FontSize="12" TextWrapping="Wrap"
                                      Margin="0,2,0,0"
                                      IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

@@ -1,12 +1,15 @@
 using System.Globalization;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Probing;
+using ReelCabin.Desktop.Controls;
 
 namespace ReelCabin.Desktop.ViewModels;
 
 public sealed record MediaInfoRow(string Label, string Value);
 
-public sealed record MediaTrackLine(string Primary, string? Details, string? Badge);
+/// <param name="Flag">The track's language when it has a flag (see <see cref="LanguageFlag"/>), else null.</param>
+/// <param name="KeepsFlagPlace">Another track of the file has a flag, so this one's name lines up with theirs.</param>
+public sealed record MediaTrackLine(string Primary, string? Details, string? Badge, string? Flag = null, bool KeepsFlagPlace = false);
 
 public sealed class MediaInfoViewModel
 {
@@ -40,6 +43,7 @@ public sealed class MediaInfoViewModel
 
         Summary = summary;
 
+        var anyFlag = info.AudioTracks.Select(a => a.Language).Concat(info.SubtitleTracks.Select(s => s.Language)).Any(LanguageFlag.Has);
         AudioTracks = info.AudioTracks.Select(a =>
         {
             var primary = a.Language is { Length: > 0 } lang ? DisplayLanguage(lang) : $"Track {a.Index + 1}";
@@ -49,7 +53,7 @@ public sealed class MediaInfoViewModel
             if (TitleTracksViewModel.FormatChannels(a.Channels, a.ChannelLayout) is { } ch) details.Add(ch);
             if (a.BitRate is > 0) details.Add(FormatBitRate(a.BitRate.Value));
             var badge = a.IsExternal ? "external" : a.IsDefault ? "default" : null;
-            return new MediaTrackLine(primary, details.Count > 0 ? string.Join(" · ", details) : null, badge);
+            return new MediaTrackLine(primary, details.Count > 0 ? string.Join(" · ", details) : null, badge, FlagOf(a.Language), anyFlag);
         }).ToList();
 
         SubtitleTracks = info.SubtitleTracks.Select(s =>
@@ -60,7 +64,7 @@ public sealed class MediaInfoViewModel
             if (s.Codec is { Length: > 0 }) details.Add(s.Codec);
             if (s.IsForced) details.Add("forced");
             var badge = s.IsExternal ? "external" : s.IsDefault ? "default" : null;
-            return new MediaTrackLine(primary, details.Count > 0 ? string.Join(" · ", details) : null, badge);
+            return new MediaTrackLine(primary, details.Count > 0 ? string.Join(" · ", details) : null, badge, FlagOf(s.Language), anyFlag);
         }).ToList();
     }
 
@@ -75,6 +79,8 @@ public sealed class MediaInfoViewModel
     public IReadOnlyList<MediaTrackLine> SubtitleTracks { get; }
     public bool HasAudioTracks => AudioTracks.Count > 0;
     public bool HasSubtitleTracks => SubtitleTracks.Count > 0;
+
+    private static string? FlagOf(string? language) => LanguageFlag.Has(language) ? language : null;
 
     private static string DisplayLanguage(string code)
     {
