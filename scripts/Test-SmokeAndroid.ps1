@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Installs the minified Android app on a throwaway emulator and uses it against a test sharing server: the smoke test
@@ -8,10 +10,11 @@
   a crash at startup fails here.
 
   The script builds the r8check APK (the release build signed with the debug key, see android/app/build.gradle.kts)
-  unless -Apk names one, and builds ReelCabin.Server.Tests. It starts the LanHost test, which serves one playable film
-  over TLS on 127.0.0.1, and a new emulator made for this run only: its AVD lives in the run folder and is deleted at
-  the end, so no AVD of yours is opened or changed. The emulator runs without a window, audio or cameras, on 4 cores
-  at below-normal priority. Every adb command names its serial, so a phone plugged in meanwhile is never touched.
+  unless -Apk names one, and builds ReelCabin.Server.Tests. It starts the LanHost test, which serves one playable
+  25-second film over TLS on 127.0.0.1, and a new emulator made for this run only: its AVD lives in the run folder and
+  is deleted at the end, so no AVD of yours is opened or changed. The emulator runs without a window, audio or cameras,
+  on 4 cores with 3 GB at below-normal priority. Every adb command names its serial, so a phone plugged in meanwhile
+  is never touched.
 
   Five stages, each judged from what the app shows:
     1. Connect: the invite and the account's password are typed in, and Home says it is connected to the server.
@@ -35,6 +38,9 @@
   activity are read from the APK.
 .PARAMETER Keep
   Keeps the run folder after a pass too.
+.PARAMETER CheckOnly
+  Checks only that the run has everything it needs, and fails as a run would when something is missing. Builds and
+  starts nothing. scripts/release-android.ps1 checks this before its build.
 .EXAMPLE
   scripts/Test-SmokeAndroid.ps1
 .EXAMPLE
@@ -42,7 +48,8 @@
 #>
 param(
     [string]$Apk,
-    [switch]$Keep
+    [switch]$Keep,
+    [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -100,6 +107,7 @@ if ($Apk) {
 }
 $accel = & $emulator -accel-check 2>&1
 if ($LASTEXITCODE -ne 0) { throw "The emulator cannot use hardware acceleration here:`n$($accel -join "`n")" }
+if ($CheckOnly) { return }
 
 $id = [guid]::NewGuid().ToString('N').Substring(0, 8)
 $run = Join-Path ([IO.Path]::GetTempPath()) "reelcabin-smoke-android-$id"
@@ -244,7 +252,6 @@ try {
     if (-not $Apk) {
         Push-Location (Join-Path $root 'android')
         try {
-            # By module: release-android.ps1, which calls this script, has an Invoke-Gradle of its own.
             $gradle = HeavyJob\Invoke-Gradle (@(Get-GradleCaps) + ':app:assembleR8check' + '--console=plain')
         }
         finally {

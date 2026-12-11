@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Runs the real-player tests on a Windows desktop of their own: no player window shows, none takes the focus, and no

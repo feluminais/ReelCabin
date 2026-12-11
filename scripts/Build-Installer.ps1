@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
     Builds the ReelCabin Setup.exe: publishes the self-contained app, then wraps it with Inno Setup.

@@ -1,3 +1,5 @@
+#Requires -Version 7.6
+
 <#
 .SYNOPSIS
   Runs the end-to-end tests: the Android app's download queue and watch-together seat against the real sharing server.
