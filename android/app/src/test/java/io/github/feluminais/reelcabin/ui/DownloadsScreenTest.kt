@@ -153,7 +153,7 @@ class DownloadsScreenTest {
             ReelCabinTheme {
                 DownloadsScreen(
                     state,
-                    noPosters(),
+                    previewImages(),
                     onPlay = { title, file -> played += title to file },
                     onRetry = downloads::onRetry,
                     onRemove = downloads::onRemove,

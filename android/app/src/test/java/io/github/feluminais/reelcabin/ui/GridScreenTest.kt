@@ -101,7 +101,7 @@ class GridScreenTest {
                     title = text(title),
                     empty = text(empty),
                     state = state,
-                    images = noPosters(),
+                    images = previewImages(),
                     onOpen = { opened += it },
                     onSearch = {},
                     onRetry = grid::onRetry,
