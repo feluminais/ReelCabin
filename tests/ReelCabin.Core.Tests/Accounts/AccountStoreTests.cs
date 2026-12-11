@@ -52,7 +52,7 @@ public sealed class AccountStoreTests : IDisposable
     {
         var owner = _store.Get(LibraryDatabase.OwnerId)!;
 
-        Assert.Equal("Owner", owner.Name);
+        Assert.Equal("Admin", owner.Name);
         Assert.Equal(AccountRole.Owner, owner.Role);
         Assert.Null(owner.FolderIds);
         Assert.False(owner.HasPassword);
@@ -79,7 +79,7 @@ public sealed class AccountStoreTests : IDisposable
         _store.Create("Anna", null);
 
         Assert.Throws<DuplicateNameException>(() => _store.Create("ANNA", null));
-        Assert.Throws<DuplicateNameException>(() => _store.Create("owner", null));
+        Assert.Throws<DuplicateNameException>(() => _store.Create("admin", null));
         Assert.Equal(2, _store.All().Count);
     }
 

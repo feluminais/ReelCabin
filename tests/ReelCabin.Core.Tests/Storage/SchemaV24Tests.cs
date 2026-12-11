@@ -93,7 +93,7 @@ public sealed class SchemaV24Tests : IDisposable
         Assert.Single(store.WatchedEpisodeIds(Owner));
 
         using var connection = db.Open();
-        Assert.Equal(24, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(25, connection.ExecuteScalar<int>("PRAGMA user_version"));
         var times = connection.Query<(long File, string? Position, string? Watched, string? Duration, string? Unwatched)>(
             "SELECT file_id, updated_at, watched_at, duration_at, unwatched_at FROM progress ORDER BY file_id").ToList();
         Assert.Equal(

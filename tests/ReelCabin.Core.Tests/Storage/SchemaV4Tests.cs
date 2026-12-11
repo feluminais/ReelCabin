@@ -66,7 +66,7 @@ public sealed class SchemaV4Tests : IDisposable
 
         Assert.Equal(1, LibraryDatabase.OwnerId);
         Assert.Equal((LibraryDatabase.OwnerId, "owner", null, 1L, 0L), owner);
-        Assert.Equal(24, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(25, connection.ExecuteScalar<int>("PRAGMA user_version"));
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class SchemaV4Tests : IDisposable
         var db = new LibraryDatabase(DbPath);
         using (var connection = db.Open())
         {
-            Assert.Equal(24, connection.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(25, connection.ExecuteScalar<int>("PRAGMA user_version"));
             Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM folders"));
         }
 
