@@ -115,7 +115,7 @@ class HomeScreenTest {
             ReelCabinTheme {
                 HomeScreen(
                     state,
-                    noPosters(),
+                    previewImages(),
                     onOpen = { opened += it },
                     onSearch = { searches++ },
                     onRetry = home::onRetry,

@@ -62,7 +62,12 @@ internal sealed class ManualClock : TimeProvider
             callback(state);
         }
 
-        public void Dispose() => Due = null;
+        // A disposed system timer is let go, and so is what its callback holds.
+        public void Dispose()
+        {
+            Due = null;
+            lock (clock._timers) clock._timers.Remove(this);
+        }
 
         public ValueTask DisposeAsync()
         {

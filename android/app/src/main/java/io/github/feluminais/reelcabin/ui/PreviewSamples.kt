@@ -109,7 +109,10 @@ internal fun previewShow(
     files = emptyList(),
 )
 
-/** A loader with no fetcher for the app's posters, which none of the samples has. */
+/**
+ * A loader without the app's poster fetcher: every poster stays the plain tile, and nothing is read from disk. The
+ * previews and the screen tests draw with it.
+ */
 @Composable
 internal fun previewImages(): ImageLoader {
     val context = LocalContext.current

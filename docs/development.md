@@ -65,7 +65,7 @@ Remove-Item Env:REELCABIN_GOLDEN_RECORD
 A recording run writes only the frames that changed, into the source tree, and reports each as a skipped test that
 names the file. Text is drawn with the fonts Windows has installed, so the baselines belong to the Windows build they
 were recorded on: after a Windows update that changes them, record again and review the PNGs. For the same reason the
-frame tests skip on GitHub's runners (`GITHUB_ACTIONS=true`) and run locally and in the merge gate. To run them on
+frame tests skip on GitHub's runners (`GITHUB_ACTIONS=true`) and run only locally. To run them on
 GitHub too, delete the `Assert.SkipWhen` in `Golden.Begin` once the runners have rendered the baselines unchanged for a
 week.
 
@@ -123,7 +123,7 @@ the screenshot, the app's output and its data folder, and prints where it is.
 
 Without `-Exe` the script runs `scripts/Publish.ps1` into a temporary folder and deletes it after a pass. Like
 `Publish.ps1`, it then refuses a working tree with uncommitted changes, so commit first. A run takes about 10 seconds
-on a published folder and about 30 seconds with the publish. It isn't part of `scripts/Test.ps1` or the merge check,
+on a published folder and about 30 seconds with the publish. It isn't part of `scripts/Test.ps1` or CI,
 because it publishes and starts a real process. `Publish.ps1` runs it on every folder it publishes.
 
 ## Smoke test of the Android app
@@ -202,7 +202,8 @@ the baselines again. Look over the changed PNGs before committing them. A failed
 `_compare.png` beside it in `android/app/build/outputs/roborazzi/`.
 
 Most tests stand in for the downloads database with `FakeDownloadDb`. `DownloadDbContract` runs the same tests on the
-fake and on the real Room database in memory, so the fake can't drift from the SQL.
+fake and on the real Room database in memory, so where the two answer a case the contract covers differently, a test
+fails.
 
 `qualityCheck` also measures line coverage with Kover and fails under 69%. Generated code and previews are left out.
 The report is `android/app/build/reports/kover/reportDebug.xml`.
