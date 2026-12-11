@@ -19,9 +19,12 @@ import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.party.PartySeat
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,6 +34,7 @@ import java.time.Instant
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
 
 /** Why the player closed, for the screen to say. */
 public enum class PlayerProblem { Stopped, Gone, DriveOff, TooMany, Unreachable, NotShared, SignedOut, CantPlay, NoPlayer }
@@ -65,7 +69,8 @@ public data class PlayerScreenState(
 /**
  * Plays one file, from the phone when it was downloaded and through the stream proxy when not, and keeps its progress: it resumes where the viewer stopped unless the file
  * was watched, saves the place every 10 s of playing, on a pause, when the screen is left and at the end, and marks the
- * file watched at 90%. A stream that fails closes the player with its reason and never counts as the end.
+ * file watched at 90%. A stream that fails closes the player with its reason and never counts as the end. One that
+ * only lost the connection, as while the phone slept, opens again where it was once the server answers.
  *
  * A downloaded file plays with no connection. Its place then goes to the outbox, which sends it when the server is back.
  *
@@ -105,14 +110,20 @@ public class PlayerViewModel(
     private var ended = false
     private var closed = false
 
-    // The screen is out of sight while the session drives the player.
-    private var hidden = false
+    // False while the screen is out of sight.
+    private val inSight = MutableStateFlow(true)
+
+    // Set while a stream that lost its connection waits to open again, with how often in a row it did and whether the
+    // film then plays or stays paused.
+    private var reconnecting: Job? = null
+    private var reconnects = 0
+    private var playAgain = false
 
     private val followed: Boolean get() = party?.followed?.value === player
 
     init {
         party?.attach(fileId, player)
-        viewModelScope.launch { streams.failures.collect { (url, code) -> if (url == video) close(problemOf(code)) } }
+        viewModelScope.launch { streams.failures.collect { (url, code) -> if (url == video) onStreamFailed(code) } }
         viewModelScope.launch { start() }
         party?.let { seat ->
             viewModelScope.launch { followParty(seat) }
@@ -122,7 +133,8 @@ public class PlayerViewModel(
     }
 
     override fun onPlayPause() {
-        if (player.state.value.playing) player.pause() else player.play()
+        playAgain = !player.state.value.playing
+        if (playAgain) player.play() else player.pause()
     }
 
     override fun onSeek(positionS: Double) {
@@ -199,10 +211,15 @@ public class PlayerViewModel(
      * with the room, and waits once the session lets it go.
      */
     public fun onLeft() {
+        inSight.value = false
+        onSetAside()
+    }
+
+    /** The viewer is busy with something in front of the film, as when picking another player: it waits, as in [onLeft]. */
+    public fun onSetAside() {
         if (ended || closed) return
-        if (followed) {
-            hidden = true
-        } else {
+        if (!followed) {
+            playAgain = false
             player.pause()
         }
         save()
@@ -210,7 +227,7 @@ public class PlayerViewModel(
 
     /** The screen is in sight again. */
     public fun onShown() {
-        hidden = false
+        inSight.value = true
     }
 
     override fun onCleared() {
@@ -225,7 +242,7 @@ public class PlayerViewModel(
         var wasFollowed = false
         seat.followed.collect { now ->
             val isFollowed = now === player
-            if (wasFollowed && !isFollowed && hidden) onLeft()
+            if (wasFollowed && !isFollowed && !inSight.value) onLeft()
             // The room plays at one speed.
             if (isFollowed && (_state.value.speed != 1.0 || _state.value.holdingSpeed != null)) player.setSpeed(1.0)
             _state.update {
@@ -242,7 +259,8 @@ public class PlayerViewModel(
     private suspend fun start() {
         val local = (ioCall { withContext(io) { downloads.local(fileId) } } as? Outcome.Ok)?.value
         if (local != null) return startLocal(local)
-        val file = when (val outcome = library.file(fileId)) {
+        // Android can bring this page back before the phone's network is.
+        val file = when (val outcome = fileOnceReachable(START_TRIES)) {
             is Outcome.Err -> return close(problemOf(outcome.error))
             is Outcome.Ok -> outcome.value ?: return close(PlayerProblem.NotShared)
         }
@@ -318,6 +336,52 @@ public class PlayerViewModel(
         _state.update { it.copy(episodes = choices, nextFileId = it.nextFileId ?: next) }
     }
 
+    private fun onStreamFailed(code: ApiErrorCode) {
+        when {
+            closed || marked && ended -> Unit
+            code != ApiErrorCode.Unreachable -> close(problemOf(code))
+            // One loss fails every request the player had open.
+            reconnecting != null -> Unit
+            reconnects >= MOST_RECONNECTS -> close(problemOf(code))
+            else -> reconnect()
+        }
+    }
+
+    private fun reconnect() {
+        reconnects++
+        // The player may have taken the broken stream for the end of the file already, and stopped there.
+        playAgain = ended || player.state.value.playing
+        ended = false
+        save()
+        _state.update { it.copy(loading = true, ended = false) }
+        reconnecting = viewModelScope.launch {
+            // Out of sight the phone may have no network, and nobody is waiting. The room waits for a player it drives.
+            if (!followed) inSight.first { it }
+            when (val outcome = fileOnceReachable(RECONNECT_TRIES)) {
+                is Outcome.Err -> close(problemOf(outcome.error))
+                is Outcome.Ok -> if (outcome.value == null) close(PlayerProblem.NotShared) else reopen()
+            }
+        }
+    }
+
+    private fun reopen() {
+        // First: the stream may break again as soon as it is opened.
+        reconnecting = null
+        val room = party?.startFor(player)
+        _state.update { it.copy(loading = false) }
+        player.reopen(room?.startS ?: positionS ?: savedAtS, paused = room?.paused ?: !playAgain)
+    }
+
+    /** The file from the server, asked for up to [tries] times while it is out of reach. */
+    private suspend fun fileOnceReachable(tries: Int): Outcome<FileReply?> {
+        repeat(tries - 1) {
+            val outcome = library.file(fileId)
+            if ((outcome as? Outcome.Err)?.error !is AppError.Unreachable) return outcome
+            delay(RETRY_EVERY)
+        }
+        return library.file(fileId)
+    }
+
     /** The video's URL, kept in [video], and those of its subtitle files. */
     private fun handOut(file: FileReply, extras: List<ExtraReply>): List<String> {
         video = streams.urlFor(fileId, file.fileName).also(urls::add)
@@ -331,6 +395,8 @@ public class PlayerViewModel(
             _state.update { it.copy(ended = false, nextFileId = null) }
         }
         if (ended || closed || isFalseEnd(now)) return
+        // What the player makes of the stream it lost.
+        if (reconnecting != null && (now.ended || now.failed)) return
         if (now.failed) return close(PlayerProblem.CantPlay)
         if (now.durationS > 0) {
             durationS = now.durationS
@@ -345,7 +411,10 @@ public class PlayerViewModel(
                 save()
                 outbox.setWatched(fileId, true)
             }
-            now.playing && abs(position - savedAtS) >= SAVE_EVERY_S -> save()
+            now.playing && abs(position - savedAtS) >= SAVE_EVERY_S -> {
+                reconnects = 0
+                save()
+            }
             !now.playing && !now.ended && position != savedAtS -> save()
         }
         if (now.ended) end()
@@ -387,6 +456,7 @@ public class PlayerViewModel(
         if (closed || marked && ended) return
         if (!ended) save()
         closed = true
+        reconnecting?.cancel()
         player.close()
         _state.update { it.copy(loading = false, ended = false, problem = problem) }
     }
@@ -399,6 +469,14 @@ public class PlayerViewModel(
 
     public companion object {
         private const val SAVE_EVERY_S = 10.0
+
+        // How often the server is asked while it is out of reach: on opening a file, and for a film already open.
+        private const val START_TRIES = 3
+        private const val RECONNECT_TRIES = 10
+        private val RETRY_EVERY = 2.seconds
+
+        // Losses in a row with no playing between them before the player gives up.
+        private const val MOST_RECONNECTS = 3
 
         // One per part of the library session the player uses, as the constructor takes them.
         @Suppress("LongParameterList")

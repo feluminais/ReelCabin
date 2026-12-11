@@ -62,6 +62,12 @@ public interface Player : PlaybackTuning {
     /** Opens [url] at [startS] seconds, with [subtitleUrls] offered as extra subtitle tracks. */
     public fun open(url: String, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks = PlaybackTracks())
 
+    /**
+     * Opens the file already open again, at [startS] seconds on the same URLs and with the same tracks picked, after the
+     * stream behind it broke. Does nothing before [open].
+     */
+    public fun reopen(startS: Double, paused: Boolean)
+
     public fun play()
 
     public fun pause()
