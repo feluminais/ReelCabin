@@ -419,7 +419,7 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
         // in the built-in player.
         onOpenElsewhere = if (bar == null) {
             {
-                player.onLeft()
+                player.onSetAside()
                 external.onOpenElsewhere(route.titleId, route.fileId, playback.positionS.takeIf { it > 0 })
             }
         } else {

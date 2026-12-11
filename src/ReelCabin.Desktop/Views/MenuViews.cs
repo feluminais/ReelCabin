@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
@@ -91,11 +92,7 @@ internal static class MenuViews
 
     private static MenuItem SplitItem(MenuEntry primary, MenuEntry split, List<MenuItem> splitSubmenus)
     {
-        var grid = new Grid
-        {
-            Classes = { "menuSplit" },
-            ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"),
-        };
+        var grid = new Grid { Classes = { "menuSplit" } };
 
         var primaryButton = new Button
         {
@@ -138,12 +135,9 @@ internal static class MenuViews
         };
         splitSubmenus.Add(subItem);
 
-        Grid.SetColumn(primaryButton, 0);
-        Grid.SetColumn(divider, 1);
-        Grid.SetColumn(subItem, 2);
-        grid.Children.Add(primaryButton);
+        // Two equal halves. Star columns would not do: a menu sizes to its rows, and there they take their own widths.
+        grid.Children.Add(new UniformGrid { Columns = 2, Children = { primaryButton, subItem } });
         grid.Children.Add(divider);
-        grid.Children.Add(subItem);
 
         return new MenuItem
         {

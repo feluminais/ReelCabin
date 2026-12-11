@@ -30,9 +30,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.library.Link
-import io.github.feluminais.reelcabin.ui.theme.ReelCabinButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinDropdownMenu
-import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
+import io.github.feluminais.reelcabin.ui.theme.ReelCabinSecondaryButton
 
 /**
  * The link to the server as the pages show it: [link] for the icon's colour, the server's [serverName] and [address],
@@ -100,8 +99,8 @@ private fun Details(status: ConnectionStatus, title: String, onRetry: () -> Unit
         if (status.link == Link.Unreachable) {
             Text(stringResource(R.string.connect_unreachable_step), style = MaterialTheme.typography.bodyMedium)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ReelCabinButton(onClick = onRetry) { Text(stringResource(R.string.library_retry)) }
-                ReelCabinTextLink(onClick = onOpenDownloads) { Text(stringResource(R.string.tab_downloads)) }
+                ReelCabinSecondaryButton(onClick = onRetry) { Text(stringResource(R.string.library_retry)) }
+                ReelCabinSecondaryButton(onClick = onOpenDownloads) { Text(stringResource(R.string.tab_downloads)) }
             }
         }
     }

@@ -7,10 +7,6 @@ public enum RatingBand { Absolute, Awesome, Great, Good, Average, Bad, Garbage, 
 
 public static class RatingBands
 {
-    /// <summary>The legend, in the order it is shown.</summary>
-    public static IReadOnlyList<RatingBand> Legend { get; } =
-        [RatingBand.Absolute, RatingBand.Awesome, RatingBand.Great, RatingBand.Good, RatingBand.Average, RatingBand.Bad, RatingBand.Garbage];
-
     /// <summary>The band of a rating, taken as it is drawn (one decimal). Null is unrated.</summary>
     public static RatingBand Of(double? rating) => rating switch
     {
@@ -22,18 +18,6 @@ public static class RatingBands
         >= 6.0 => RatingBand.Average,
         >= 4.0 => RatingBand.Bad,
         _ => RatingBand.Garbage,
-    };
-
-    public static string Name(RatingBand band) => band switch
-    {
-        RatingBand.Absolute => "Absolute Cinema",
-        RatingBand.Awesome => "Awesome",
-        RatingBand.Great => "Great",
-        RatingBand.Good => "Good",
-        RatingBand.Average => "Average",
-        RatingBand.Bad => "Bad",
-        RatingBand.Garbage => "Garbage",
-        _ => "Not rated",
     };
 
     public static IBrush Fill(RatingBand band) => band switch

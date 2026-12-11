@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ReelCabin.Desktop.Controls;
@@ -12,17 +11,12 @@ using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Views;
 
-public sealed record LegendEntry(string Name, IBrush Fill);
-
 public partial class EpisodeGraphView : UserControl
 {
     private const double CardWidth = 380;
     private const double CardOffset = 8;
     private const double PlotGap = 24;
     private const double MinimumPlotWidth = 240;
-
-    public static IReadOnlyList<LegendEntry> Legend { get; } =
-        RatingBands.Legend.Select(b => new LegendEntry(RatingBands.Name(b), RatingBands.Fill(b))).ToList();
 
     private ScrollViewer? _scroller;
     private OverlayLayer? _cardLayer;
