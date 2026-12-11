@@ -166,7 +166,8 @@ public sealed class CardMenu
     }
 
     /// <summary>The menu of a collection's tile.</summary>
-    public IReadOnlyList<MenuEntry> ForCollection(CollectionTileViewModel tile, ICardPage page)
+    /// <param name="titles">What the collection holds, whose posters can be its photo.</param>
+    public IReadOnlyList<MenuEntry> ForCollection(CollectionTileViewModel tile, ICardPage page, IReadOnlyList<PosterCardViewModel>? titles = null)
     {
         if (!CanEdit) return [];
 
@@ -181,6 +182,8 @@ public sealed class CardMenu
             new("Rename", () => RenameCollectionAsync(tile.Id, tile.Name, [tile], page)),
             new("Choose photo", () => ChooseCollectionPhotoAsync(tile.Id, [tile], page)),
         };
+        if (titles?.Any(t => t.PosterPath is not null) == true)
+            entries.Add(new("Choose poster from collection", () => ChooseCollectionPosterAsync(tile, titles, page)));
         if (tile.HasPhoto)
         {
             entries.Add(new("Remove photo", () => EditAsync(
@@ -209,6 +212,15 @@ public sealed class CardMenu
         }
 
         if (picture is not null) await EditAsync("change the collection's photo", library => library.SetCollectionImage(id, picture), items, page);
+    }
+
+    // A copy of a title's poster, so the collection keeps it when the title leaves.
+    private async Task ChooseCollectionPosterAsync(CollectionTileViewModel tile, IReadOnlyList<PosterCardViewModel> titles, ICardPage page)
+    {
+        var saved = false;
+        await Dialogs.ChooseCollectionPoster(new CollectionPosterPickerViewModel(tile.Name, titles, _s.Posters, _s.Hub, async picture =>
+            saved = await BackgroundWrite.RunAsync(_s.Hub, "change the collection's photo", () => _s.Edits.SetCollectionImage(tile.Id, picture))));
+        if (saved) await page.AfterEditAsync([tile]);
     }
 
     private async Task EditCollectionLookAsync(CollectionTileViewModel tile, ICardPage page)

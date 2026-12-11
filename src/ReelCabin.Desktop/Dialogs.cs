@@ -224,6 +224,12 @@ public sealed class Dialogs
         }
     }
 
+    /// <summary>Shows "Choose poster from collection". Finishes when it has closed.</summary>
+    public async Task ChooseCollectionPosterAsync(CollectionPosterPickerViewModel picker)
+    {
+        if (ShownOwner() is { } owner) await new CollectionPosterDialog(picker).ShowDialog(owner);
+    }
+
     /// <summary>Shows "Folder look". True when the user pressed Save.</summary>
     public async Task<bool> EditCollectionLookAsync(CollectionLookViewModel look) =>
         ShownOwner() is { } owner && await new CollectionLookDialog(look).ShowDialog<bool>(owner);

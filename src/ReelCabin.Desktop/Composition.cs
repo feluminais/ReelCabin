@@ -585,6 +585,7 @@ public static class Composition
                     ChooseEpisode = dialogs.ChooseEpisodeAsync,
                     EditTitleTracks = dialogs.EditTitleTracksAsync,
                     ShowMediaInfo = dialogs.ShowMediaInfoAsync,
+                    ChooseCollectionPoster = dialogs.ChooseCollectionPosterAsync,
                     EditCollectionLook = dialogs.EditCollectionLookAsync,
                 },
             };
