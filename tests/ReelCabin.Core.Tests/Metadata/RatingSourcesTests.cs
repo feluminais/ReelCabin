@@ -20,15 +20,16 @@ public sealed class MetadataSourcesTests : IDisposable
     private readonly FakeTitleSource _omdbTitles = new(TitleSource.Omdb);
     private readonly TitleIdStore _ids;
     private readonly SourceAnswerStore _answers;
+    private readonly LibraryDatabase _db;
     private bool _tmdbKey;
     private bool _omdbKey;
 
     public MetadataSourcesTests()
     {
         Directory.CreateDirectory(_dir);
-        var db = new LibraryDatabase(Path.Combine(_dir, "library.db"));
-        _ids = new TitleIdStore(db);
-        _answers = new SourceAnswerStore(db);
+        _db = new LibraryDatabase(Path.Combine(_dir, "library.db"));
+        _ids = new TitleIdStore(_db);
+        _answers = new SourceAnswerStore(_db);
     }
 
     public void Dispose()
@@ -39,6 +40,14 @@ public sealed class MetadataSourcesTests : IDisposable
 
     private MetadataSources Sources => new(_tmdb, _omdb, () => _tmdbKey, () => _omdbKey,
         new TitleAssembler([_tmdbTitles, _omdbTitles], _ids, _answers), _ids);
+
+    private static MetadataUnavailableException Limited(ApiService service, int minutes) =>
+        new(UnavailableReason.RateLimited, retryAt: At + TimeSpan.FromMinutes(minutes), service: service);
+
+    private static readonly DateTimeOffset At = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+    private static void Fail(FakeMetadataProvider provider, MetadataUnavailableException? e) =>
+        (provider.Unavailable, provider.Service, provider.RetryAt) = (e?.Reason, e?.Service, e?.RetryAt);
 
     private static SearchCandidate Candidate(int id, TitleKind kind) => new(id, kind, "Game of Thrones", null, 2011, 90, 8.4, null, null);
 
@@ -66,6 +75,88 @@ public sealed class MetadataSourcesTests : IDisposable
         Assert.Equal(new MetadataProblem(UnavailableReason.NoKey), e.Problem); // a key for either service would do
         Assert.Empty(_tmdb.Searches);
         Assert.Empty(_omdb.Searches);
+    }
+
+    [Theory]
+    [InlineData(UnavailableReason.RateLimited)]
+    [InlineData(UnavailableReason.KeyRejected)]
+    public async Task ASearchTmdbTurnsDown_GoesToOmdb_AndBackToTmdbOnceItAnswers(UnavailableReason reason)
+    {
+        (_tmdbKey, _omdbKey) = (true, true);
+        _omdb.OnSearchAny("thrones", Candidate(-944947, TitleKind.Show)).OnImdb("tt0944947", -944947, TitleKind.Show);
+        _tmdb.OnSearchAny("thrones", Candidate(1399, TitleKind.Show));
+        Fail(_tmdb, new MetadataUnavailableException(reason, service: ApiService.Tmdb));
+        var sources = Sources;
+
+        Assert.Equal(-944947, Assert.Single(await sources.SearchAnyAsync("thrones", Ct)).TmdbId);
+        Assert.Equal(-944947, Assert.Single((await sources.SearchEverythingAsync("thrones", Ct)).Titles).TmdbId);
+        Assert.Equal((-944947, TitleKind.Show), await sources.FindByImdbIdAsync("tt0944947", Ct));
+        Assert.Equal(new MetadataProblem(reason, ApiService.Tmdb), sources.StandingInFor);
+
+        Fail(_tmdb, null);
+
+        Assert.Equal(1399, Assert.Single(await sources.SearchAnyAsync("thrones", Ct)).TmdbId);
+        Assert.Null(sources.StandingInFor);
+    }
+
+    [Theory]
+    [InlineData(UnavailableReason.Offline)]
+    [InlineData(UnavailableReason.ServerError)]
+    public async Task ASearchTmdbFailsToAnswer_IsNotSentToOmdb(UnavailableReason reason)
+    {
+        (_tmdbKey, _omdbKey) = (true, true);
+        Fail(_tmdb, new MetadataUnavailableException(reason, service: ApiService.Tmdb));
+
+        var e = await Assert.ThrowsAsync<MetadataUnavailableException>(() => Sources.SearchAnyAsync("thrones", Ct));
+
+        Assert.Equal(reason, e.Reason);
+        Assert.Empty(_omdb.AnySearches);
+    }
+
+    [Theory]
+    [InlineData(30, 10, ApiService.Omdb)]
+    [InlineData(10, 30, ApiService.Tmdb)]
+    public async Task WithBothLimitsUsedUp_TheOneThatFreesUpFirstIsNamed(int tmdbMinutes, int omdbMinutes, ApiService named)
+    {
+        (_tmdbKey, _omdbKey) = (true, true);
+        Fail(_tmdb, Limited(ApiService.Tmdb, tmdbMinutes));
+        Fail(_omdb, Limited(ApiService.Omdb, omdbMinutes));
+
+        var e = await Assert.ThrowsAsync<MetadataUnavailableException>(() => Sources.SearchAnyAsync("thrones", Ct));
+
+        Assert.Equal(new MetadataProblem(UnavailableReason.RateLimited, named, At + TimeSpan.FromMinutes(10)), e.Problem);
+    }
+
+    [Fact]
+    public async Task ATitleHeldUnderItsTmdbKey_ThatOmdbFinds_ComesBackUnderThatKey()
+    {
+        (_tmdbKey, _omdbKey) = (true, true);
+        var show = new TitleDetails(1399, TitleKind.Show, "Game of Thrones", 2011, 2019, null, 8.4, null, 57, [1], ImdbId: "tt0944947");
+        new TitleStore(_db).Upsert(show);
+        new MetadataCacheStore(_db).PutTitle(CacheScope.Library, show, At, null);
+        Fail(_tmdb, Limited(ApiService.Tmdb, 10));
+        _omdb.OnSearchAny("thrones", Candidate(-944947, TitleKind.Show), Candidate(-5, TitleKind.Show)).OnImdb("tt0944947", -944947, TitleKind.Show);
+
+        Assert.Equal([1399, -5], (await Sources.SearchAnyAsync("thrones", Ct)).Select(c => c.TmdbId));
+        Assert.Equal((1399, TitleKind.Show), await Sources.FindByImdbIdAsync("tt0944947", Ct));
+    }
+
+    [Fact]
+    public async Task ATitleOmdbFoundDuringTheLimit_IsTheSameTitleWhenTmdbFindsItLater()
+    {
+        (_tmdbKey, _omdbKey) = (true, true);
+        new TitleStore(_db).Upsert(new TitleDetails(-944947, TitleKind.Show, "Game of Thrones", 2011, 2019, null, null, null, 57, [1]));
+        new TitleStore(_db).Upsert(new TitleDetails(-113277, TitleKind.Movie, "Heat", 1995, null, null, null, null, 170, []));
+        _tmdbTitles.OnFind("tt0944947", 1399);
+        _tmdb.OnSearchAny("thrones", Candidate(1399, TitleKind.Show)).OnImdb("tt0113277", 949, TitleKind.Movie);
+        var sources = Sources;
+
+        Assert.Equal(-944947, Assert.Single(await sources.SearchAnyAsync("thrones", Ct)).TmdbId);
+        Assert.Equal(-944947, Assert.Single(await sources.SearchAnyAsync("thrones", Ct)).TmdbId);
+        Assert.Single(_tmdbTitles.Resolves); // looked up once, and only the title of that name
+
+        Assert.Equal((-113277, TitleKind.Movie), await sources.FindByImdbIdAsync("tt0113277", Ct));
+        Assert.Equal(949, _ids.Get(-113277, TitleKind.Movie).TmdbId);
     }
 
     [Fact]

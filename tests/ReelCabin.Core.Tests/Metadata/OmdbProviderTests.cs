@@ -57,6 +57,25 @@ public sealed class OmdbProviderTests
     }
 
     [Fact]
+    public async Task Search_ForAShortTitleOmdbRefusesToSearch_AsksForTheTitleOfThatName()
+    {
+        var client = new OmdbClient(new HttpClient(new StubHandler((_, request) =>
+        {
+            _asked.Add(request.RequestUri!);
+            var body = request.RequestUri!.Query.Contains("&t=Up", StringComparison.Ordinal)
+                ? """{"Title":"Up","Year":"2009","imdbID":"tt1049413","Type":"movie","Poster":"N/A","Response":"True"}"""
+                : """{"Response":"False","Error":"Too many results."}""";
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        })), () => "key", new ActivityHub());
+
+        var found = Assert.Single(await client.SearchAsync("Up", 2009, TitleKind.Movie, Ct));
+
+        Assert.Equal((-1049413, "Up", 2009), (found.TmdbId, found.Name, found.Year));
+        Assert.Contains("y=2009", _asked[^1].Query, StringComparison.Ordinal);
+        Assert.Equal(-1049413, Assert.Single(await client.SearchAnyAsync("Up", Ct)).TmdbId);
+    }
+
+    [Fact]
     public async Task Title_OfAShowStillRunning_IsOngoing_WithItsSeasonsRatingAndPeople()
     {
         var client = Client(

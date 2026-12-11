@@ -53,10 +53,12 @@ public sealed class IdentificationService : IDisposable
     private bool _started;
     private bool _disposed;
     private MetadataProblem? _keyBlock;
-    private string? _blockedKey;
+    private (string?, string?) _blockedKeys;
+    private readonly Func<MetadataProblem?> _standIn;
     private readonly TimeProvider _time;
     private ITimer? _resumeTimer;
 
+    /// <param name="standIn">Why the last search was answered by OMDb in TMDB's place. Null when it was not.</param>
     public IdentificationService(
         LibraryDatabase db,
         IMetadataProvider provider,
@@ -64,7 +66,8 @@ public sealed class IdentificationService : IDisposable
         Connectivity connectivity,
         SettingsStore settings,
         ActivityHub hub,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        Func<MetadataProblem?>? standIn = null)
     {
         _db = db;
         _provider = provider;
@@ -73,6 +76,7 @@ public sealed class IdentificationService : IDisposable
         _settings = settings;
         _hub = hub;
         _time = timeProvider ?? TimeProvider.System;
+        _standIn = standIn ?? (() => null);
         _files = new FileStore(db);
         _titles = new TitleStore(db, timeProvider);
         _matches = new MatchStore(db, _time);
@@ -177,7 +181,7 @@ public sealed class IdentificationService : IDisposable
         CancellationToken ct;
         lock (_gate)
         {
-            if (_disposed || _keyBlock is null || NormalizeKey(settings.TitleKey) == _blockedKey) return;
+            if (_disposed || _keyBlock is null || KeysOf(settings) == _blockedKeys) return;
             ct = _lifetime.Token;
         }
 
@@ -269,6 +273,15 @@ public sealed class IdentificationService : IDisposable
 
         public int Waiting { get; set; }
 
+        /// <summary>
+        /// The limit that made OMDb answer in TMDB's place at some point of the run. It stays for the rest of the run,
+        /// whose searches are answered once.
+        /// </summary>
+        public MetadataProblem? StandingInFor { get; set; }
+
+        /// <summary>The limit that files OMDb could not place in TMDB's stead wait for. Null when none do.</summary>
+        public MetadataProblem? WaitsForLimit { get; set; }
+
         /// <summary>How many missing files the run's matches replaced with a new copy.</summary>
         public int Replaced { get; set; }
 
@@ -348,7 +361,7 @@ public sealed class IdentificationService : IDisposable
             }
 
             _hub.SetPendingIdentification(run.Waiting);
-            ShowPause(stop, run.Waiting);
+            ShowPause(stop ?? run.WaitsForLimit, run.Waiting);
         }
         finally
         {
@@ -418,10 +431,10 @@ public sealed class IdentificationService : IDisposable
     /// </summary>
     private MetadataProblem? StopBeforeStart(AppSettings settings)
     {
-        var key = NormalizeKey(settings.TitleKey);
+        var keys = KeysOf(settings);
         lock (_gate)
         {
-            if (_keyBlock is not null && key != _blockedKey) _keyBlock = null;
+            if (_keyBlock is not null && keys != _blockedKeys) _keyBlock = null;
             if (_keyBlock is { } block) return block;
         }
 
@@ -505,12 +518,18 @@ public sealed class IdentificationService : IDisposable
                       ?? await TryShowFolderFilmAsync(file, run, ct).ConfigureAwait(false)
                       ?? new Outcome(await run.Identifier.IdentifyAsync(file.Parsed, fullPath, duration, tags, ct).ConfigureAwait(false));
         var result = outcome.Result;
+        if (_standIn() is { Reason: UnavailableReason.RateLimited } standIn) run.StandingInFor = standIn;
 
         switch (result.Status)
         {
             case IdentificationStatus.Matched:
                 await StoreMatchAsync(file, outcome, run, ct).ConfigureAwait(false);
                 break;
+            case IdentificationStatus.NeedsReview when run.StandingInFor is { } limit:
+                // OMDb was asked in TMDB's place and gave no sure answer. TMDB may, once its limit frees up.
+                _matches.SetProvisional(file.Id, ProvisionalFor(file, run));
+                run.WaitsForLimit = WaitForLimit(limit, ResumeAfterLimit);
+                return null;
             case IdentificationStatus.NeedsReview:
                 _matches.SetReview(file.Id, result.Candidates, ProvisionalFor(file, run));
                 break;
@@ -577,15 +596,20 @@ public sealed class IdentificationService : IDisposable
                 return block;
             case IdentificationStatus.Limited:
                 // The connection is fine. The app has used up the requests it allows itself for now.
-                var now = _time.GetUtcNow();
-                var wait = problem.RetryAt is { } at ? at + ResumeMargin - now : ResumeAfterLimit;
-                if (wait < ResumeMargin) wait = ResumeMargin;
-                ScheduleResume(wait);
-                return new MetadataProblem(UnavailableReason.RateLimited, service, now + wait);
+                return WaitForLimit(problem with { Service = service }, ResumeMargin);
             default:
                 _connectivity.ReportOffline();
                 return new MetadataProblem(UnavailableReason.Offline, service);
         }
+    }
+
+    private MetadataProblem WaitForLimit(MetadataProblem limit, TimeSpan atLeast)
+    {
+        var now = _time.GetUtcNow();
+        var wait = limit.RetryAt is { } at ? at + ResumeMargin - now : ResumeAfterLimit;
+        if (wait < atLeast) wait = atLeast;
+        ScheduleResume(wait);
+        return new MetadataProblem(UnavailableReason.RateLimited, limit.Service, now + wait);
     }
 
     // The files left over wait with the status they have when the service is out of reach, and one timer starts the
@@ -604,11 +628,11 @@ public sealed class IdentificationService : IDisposable
 
     private void BlockKey(MetadataProblem block)
     {
-        var key = NormalizeKey(_settings.Load().TitleKey);
+        var keys = KeysOf(_settings.Load());
         lock (_gate)
         {
             _keyBlock = block;
-            _blockedKey = key;
+            _blockedKeys = keys;
         }
     }
 
@@ -858,6 +882,9 @@ public sealed class IdentificationService : IDisposable
 
     private static ProvisionalKey KeyOf(string title, TitleKind kind, int folderId, string? showFolder) =>
         new(TitleNormalizer.Normalize(title), kind, folderId, showFolder ?? "");
+
+    private static (string? Tmdb, string? Omdb) KeysOf(AppSettings settings) =>
+        (NormalizeKey(settings.TmdbKey), NormalizeKey(settings.OmdbKey));
 
     private static string? NormalizeKey(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim();
 

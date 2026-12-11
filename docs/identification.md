@@ -6,7 +6,8 @@ ReelCabin reads the whole path, folder names included, and handles release noise
    stored inside the video file is a certain match.
 2. Otherwise the path is parsed: release noise (resolution, codec, source, group, language tags) is stripped, then the year,
    `S01E01`, `S01E01-E02`, `1x02` and season folders are read. A bare episode number counts when the folder is one season.
-3. TMDB is searched, retrying with shorter titles and without the year when nothing fits.
+3. TMDB is searched, retrying with shorter titles and without the year when nothing fits. While TMDB's request limit is
+   used up, OMDb is searched when it has a key. A file OMDb can't place waits for TMDB and doesn't go to Needs review.
 4. Candidates are scored on title similarity, year, type and popularity, and checked against the episode list, episode titles
    and the file's duration (read with the `ffprobe` that comes with ReelCabin).
 5. A confident match is accepted. Anything else goes to **Needs review** with candidates and a search box, and your choice is
