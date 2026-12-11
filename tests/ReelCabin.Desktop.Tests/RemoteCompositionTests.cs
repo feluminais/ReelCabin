@@ -99,7 +99,7 @@ public sealed class RemoteCompositionTests
                 // A server that is off refuses at once, and the monitor tries again only when the test moves its clock.
                 if (!appLink)
                 {
-                    services.AddSingleton(new LinkParts(RefusingAtOnce, MonitorClock));
+                    services.AddSingleton(new LinkParts(FastRefusal.ConnectAsync, MonitorClock));
                 }
 
                 // What a search finds of a server listening on loopback only: nothing, but at once.
@@ -199,14 +199,6 @@ public sealed class RemoteCompositionTests
             await Wait.UntilAsync(() => MonitorClock.PendingTimers == 1, Within, "the monitor waits to try again");
             MonitorClock.Advance(wait);
         }
-
-        private static ApiClient RefusingAtOnce(
-            ServerEndpoint endpoint,
-            Func<string?> token,
-            Action<ConnectionEvent> report,
-            TimeProvider time,
-            IServerLocator locator) =>
-            new(endpoint, token, report, time, locator) { Connect = FastRefusal.ConnectAsync };
 
         public async Task StopAsync()
         {
