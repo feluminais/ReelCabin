@@ -47,27 +47,38 @@ internal static class WatchHistory
             rows, transaction);
     }
 
+    // The files an unwatch through @fileId speaks for: itself, every file of an episode it holds whole, and every
+    // file of its movie.
+    private const string SameEpisodeOrMovie =
+        """
+        SELECT other.file_id FROM file_episodes mine JOIN file_episodes other ON other.episode_id = mine.episode_id
+        WHERE mine.file_id = @fileId AND mine.part IS NULL
+        UNION
+        SELECT other.file_id FROM file_titles mine
+        JOIN titles t ON t.id = mine.title_id AND t.kind = 'movie'
+        JOIN file_titles other ON other.title_id = mine.title_id
+        WHERE mine.file_id = @fileId
+        UNION
+        SELECT @fileId
+        """;
+
     /// <summary>
-    /// Takes back the marks of the episodes and the movie the files hold. A file that holds an episode or the movie
-    /// whole also clears the watched flag of the account's other files of it, with the finished position reset as
-    /// <see cref="ProgressStore.SetWatched(int, int, bool)"/> does. Unmarking one part leaves the other parts alone.
+    /// The other files an unwatch through these takes the flag off too: the files of an episode one of them holds
+    /// whole, and of its movie. Unwatching one part leaves the other parts alone.
+    /// </summary>
+    public static IReadOnlyList<int> OtherFiles(
+        SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<int> fileIds) =>
+        [.. fileIds.SelectMany(fileId => connection.Query<int>(SameEpisodeOrMovie, new { fileId }, transaction))
+            .Distinct().Except(fileIds)];
+
+    /// <summary>
+    /// Takes back the marks of the episodes and the movie the files hold. A file of them still watched after the
+    /// unwatch, its flag newer than the unwatch, marks them again at the time of its flag, the earliest first, as the
+    /// marks stand when the reports arrive in time order.
     /// </summary>
     public static void Unmark(SqliteConnection connection, SqliteTransaction transaction, int userId, IReadOnlyCollection<int> fileIds)
     {
         var rows = fileIds.Select(fileId => new { userId, fileId }).ToList();
-        connection.Execute(
-            $"""
-            UPDATE progress SET watched = 0, position_s = {UnwatchedPosition}
-            WHERE user_id = @userId AND watched = 1 AND file_id <> @fileId AND file_id IN (
-                SELECT other.file_id FROM file_episodes mine JOIN file_episodes other ON other.episode_id = mine.episode_id
-                WHERE mine.file_id = @fileId AND mine.part IS NULL
-                UNION
-                SELECT other.file_id FROM file_titles mine
-                JOIN titles t ON t.id = mine.title_id AND t.kind = 'movie'
-                JOIN file_titles other ON other.title_id = mine.title_id
-                WHERE mine.file_id = @fileId)
-            """,
-            rows, transaction);
         connection.Execute(
             """
             DELETE FROM episode_watched
@@ -82,6 +93,15 @@ internal static class WatchHistory
                 WHERE ft.file_id = @fileId AND t.kind = 'movie')
             """,
             rows, transaction);
+
+        var stillWatched = rows.SelectMany(row => connection.Query<(int FileId, string At)>(
+            $"""
+            SELECT file_id, watched_at FROM progress
+            WHERE user_id = @userId AND watched = 1 AND file_id IN ({SameEpisodeOrMovie})
+            """,
+            row, transaction));
+        foreach (var (fileId, at) in stillWatched.Distinct().OrderBy(file => file.At, StringComparer.Ordinal))
+            Mark(connection, transaction, userId, [fileId], at);
     }
 
     /// <summary>
