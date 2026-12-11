@@ -30,15 +30,15 @@ import kotlin.math.roundToInt
 
 /**
  * Picture-in-picture for the player. [small] is whether the player shows in the small window now, and [enter], where
- * the phone has the feature, puts it there. While it plays, going home puts it there too (Android 12 and later), and
- * the small window has play or pause. [onBounds] takes where the picture is on screen, for the window to grow from.
+ * the phone has the feature, puts it there. The small window has play or pause. [onBounds] takes where the picture is on screen, for the window to grow from.
  */
 internal class PictureInPicture(val small: Boolean, val enter: (() -> Unit)?, val onBounds: (Rect) -> Unit = {})
 
+/** With [floatOnHome], going home while it plays puts the player in the small window, where [canFloatOnHome]. */
 @Composable
-internal fun rememberPictureInPicture(playing: Boolean, onPlayPause: () -> Unit): PictureInPicture {
+internal fun rememberPictureInPicture(playing: Boolean, floatOnHome: Boolean, onPlayPause: () -> Unit): PictureInPicture {
     val activity = LocalActivity.current as? ComponentActivity
-    if (activity == null || !activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+    if (activity == null || !hasPictureInPicture(activity)) {
         return PictureInPicture(small = false, enter = null)
     }
     var small by remember { mutableStateOf(activity.isInPictureInPictureMode) }
@@ -62,16 +62,24 @@ internal fun rememberPictureInPicture(playing: Boolean, onPlayPause: () -> Unit)
         }
     }
     val shown = Shown(playing, if (playing) pause else play, hint)
-    DisposableEffect(activity, shown) {
-        activity.setPictureInPictureParams(params(activity, shown, autoEnter = playing))
+    val autoEnter = playing && floatOnHome
+    DisposableEffect(activity, shown, autoEnter) {
+        activity.setPictureInPictureParams(params(activity, shown, autoEnter))
         onDispose { }
     }
     return PictureInPicture(
         small,
-        enter = { activity.enterPictureInPictureMode(params(activity, shown, autoEnter = playing)) },
+        enter = { activity.enterPictureInPictureMode(params(activity, shown, autoEnter)) },
         onBounds = { if (!small) hint = fitted(it) },
     )
 }
+
+private fun hasPictureInPicture(context: Context): Boolean =
+    context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+/** Whether this phone can put the player in the small window when the viewer goes home (Android 12 and later). */
+internal fun canFloatOnHome(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hasPictureInPicture(context)
 
 /** What the small window offers: play or pause, named [label], and the picture's place on screen. */
 private data class Shown(val playing: Boolean, val label: String, val hint: android.graphics.Rect?)
