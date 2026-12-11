@@ -190,16 +190,7 @@ public sealed partial class FfprobeFileProbe(Func<string?> ffprobePath, Activity
 
     private async Task<string?> RunAsync(IReadOnlyList<string> args, int maxChars, CancellationToken ct)
     {
-        var configured = ffprobePath();
-        var info = new ProcessStartInfo(string.IsNullOrWhiteSpace(configured) ? "ffprobe" : configured)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var arg in args) info.ArgumentList.Add(arg);
-
+        var info = FfprobeCommand.StartInfo(ffprobePath(), args);
         Process process;
         try
         {
