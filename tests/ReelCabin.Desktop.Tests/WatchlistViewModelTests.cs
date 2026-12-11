@@ -253,6 +253,36 @@ public class WatchlistViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task Browse_KeptRoleFilter_HidesNothingOnAPageWithoutRoles()
+    {
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Made") with { TmdbId = 101 });
+        _search.Credits = new PersonCredits([], [Candidate(101, "Made")]);
+        var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Director, "Ann", 1, 5)));
+        page.Filters = page.Filters with { VoiceOnly = true };
+
+        await page.RefreshAsync();
+        await page.CreditsTask;
+
+        Assert.False(page.ShowRoleFilters);
+        Assert.Equal(["Made"], page.Items.Select(c => c.Name));
+    }
+
+    [AvaloniaFact]
+    public async Task Browse_KeptVoteSource_SurvivesAPageWithOnlyTheOtherSource()
+    {
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Owned") with { TmdbId = 101, Rating = 7 });
+        _search.Credits = new PersonCredits([Candidate(101, "Owned") with { Rating = 7, VoteCount = 150 }], []);
+        var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Actor, "Ann", 1, 5)));
+        page.Filters = page.Filters with { VoteSource = 0 };
+
+        await page.RefreshAsync();
+        await page.CreditsTask;
+
+        Assert.Equal(1, page.VoteSourceIndex);
+        Assert.Equal(0, page.Filters.VoteSource);
+    }
+
+    [AvaloniaFact]
     public async Task Browse_ActorFiltersBothSections_IncludingSavedAndMixedCredits()
     {
         _library.TitleCards.Add(FakeLibrary.Card(1, "Voiced") with { TmdbId = 101 });
