@@ -142,22 +142,54 @@ public class ScrollingTextTests
         window.Close();
     }
 
-    [AvaloniaFact]
-    public void TwoRatings_FitAMediumCard_WithoutScrolling()
+    // The widest values, at every tile size, text size and window step, with and without vote counts.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TwoRatings_ShowWhole_AtEveryTileAndTextSize(bool votes)
     {
         var card = PosterCardViewModel.For(
-            FakeLibrary.Card(1, "Heat") with { Rating = 8.8, RatingFrom = RatingSource.Imdb, TmdbRating = 8.8, ImdbRating = 8.8 },
-            Posters.None(), _ => { });
+            FakeLibrary.Card(1, "Heat") with
+            {
+                Rating = 10, RatingFrom = RatingSource.Imdb, TmdbRating = 10, ImdbRating = 10, TmdbVotes = 999_900, ImdbVotes = 999_900,
+            },
+            Posters.None(), _ => { }).Limit(new RatingVisibility { ShowVoteCounts = votes });
         var view = new PosterCard { DataContext = card };
-        var window = new Window { Width = 600, Height = 500, Content = view };
+        var window = new Window { Width = 600, Height = 800, Content = view };
         window.Show();
-        Ui.Flush();
-        window.UpdateLayout();
+        try
+        {
+            foreach (var width in new[] { 1200, 1500, 1800, 2400, 3200 })
+            foreach (var text in UiSizes.UiSizeChoices)
+            for (var tile = UiSizes.MinPosterSizePercent; tile <= UiSizes.MaxPosterSizePercent; tile += 5)
+            {
+                var sizes = UiSizes.For(new AppSettings
+                {
+                    UiSizePercent = text, PosterSizePercent = tile, Ratings = new RatingVisibility { ShowVoteCounts = votes },
+                }, width);
+                sizes.Apply(window.Resources, 1);
+                Ui.Flush();
+                window.UpdateLayout();
 
-        var ratings = view.GetVisualDescendants().OfType<Marquee>().Single(line => line.Child is RatingLine);
+                var at = $"{sizes.CardRatings} at tile {tile}%, text {text}%, window {width}";
+                var labels = view.GetVisualDescendants().OfType<RatingLabel>().ToList();
+                Assert.Equal(2, labels.Count);
+                foreach (var label in labels)
+                {
+                    // The last part's own width: the label's is cut to the room it was given.
+                    var last = label.Children[^1];
+                    var right = last.TranslatePoint(new Point(last.DesiredSize.Width, 0), view)!.Value.X;
+                    Assert.True(right <= sizes.PosterWidth, $"{right} of {sizes.PosterWidth}: {at}");
+                }
 
-        Assert.Equal(0, ratings.Overflow);
-        window.Close();
+                var height = view.GetVisualDescendants().OfType<StackPanel>().First().DesiredSize.Height;
+                Assert.True(height <= sizes.PosterCellHeight, $"{height} of {sizes.PosterCellHeight}: {at}");
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [Fact]
@@ -169,15 +201,18 @@ public class ScrollingTextTests
     }
 
     [Fact]
-    public void GridCells_HoldAThirdLine_AndAFourthWhereRatingsWrap()
+    public void GridCells_HoldAThirdLine_AndAFourthWhereRatingsStack()
     {
-        var medium = UiSizes.For(new AppSettings { ScrollLongText = false }, 1200);
-        var smallScrolling = UiSizes.For(new AppSettings { PosterSize = PosterSize.Small }, 1200);
-        var smallStill = UiSizes.For(new AppSettings { PosterSize = PosterSize.Small, ScrollLongText = false }, 1200);
+        var medium = UiSizes.For(new AppSettings(), 1200);
+        var smallest = UiSizes.For(new AppSettings { PosterSizePercent = UiSizes.MinPosterSizePercent }, 1200);
+        var votes = UiSizes.For(new AppSettings { Ratings = new RatingVisibility { ShowVoteCounts = true } }, 1200);
+        var bigText = UiSizes.For(new AppSettings { PosterSizePercent = UiSizes.MinPosterSizePercent, UiSizePercent = 130 }, 1200);
 
-        Assert.Equal(medium.PosterHeight + 86, medium.PosterCellHeight); // two ratings fit a medium card
-        Assert.Equal(smallScrolling.PosterHeight + 86, smallScrolling.PosterCellHeight);
-        Assert.Equal(smallStill.PosterHeight + 106, smallStill.PosterCellHeight);
+        Assert.Equal((RatingLayout.Line, medium.PosterHeight + 86), (medium.CardRatings.Layout, medium.PosterCellHeight));
+        Assert.Equal((RatingLayout.CompactLine, smallest.PosterHeight + 86), (smallest.CardRatings.Layout, smallest.PosterCellHeight));
+        Assert.Equal((RatingLayout.Stacked, votes.PosterHeight + 106), (votes.CardRatings.Layout, votes.PosterCellHeight));
+        Assert.Equal(RatingLayout.Stacked, bigText.CardRatings.Layout);
+        Assert.Equal(Math.Ceiling(bigText.PosterHeight + 106 * bigText.TextScale), bigText.PosterCellHeight);
     }
 
     // The headless render timer hands out frame times from a real stopwatch, which a test cannot move, so the line's
