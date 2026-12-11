@@ -18,8 +18,8 @@ import kotlin.test.assertEquals
 
 /**
  * What the app's code relies on from the downloads table, checked against the fake the other tests use and against
- * Room's SQL, so the two cannot drift apart. [DownloadsRepository] reads whole rows with [DownloadDb.list], watches
- * [DownloadDb.all], and writes with the other four.
+ * Room's SQL: where the two answer a case here differently, a test fails. [DownloadsRepository] reads whole rows with
+ * [DownloadDb.list], watches [DownloadDb.all], and writes with the other four.
  *
  * The flow tests check the latest list, never how many lists were sent. Room may send equal rows again after a write
  * that changed nothing, and the repository's StateFlow drops an equal list, so that count is left open.
