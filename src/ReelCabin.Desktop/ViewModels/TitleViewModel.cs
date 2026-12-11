@@ -268,10 +268,11 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         _ = SyncWatchlistAsync();
     }
 
-    // "Updated 5 min ago" keeps counting while the page is open.
+    // "Updated 5 min ago" keeps counting while the page is open. A load that lands after the page was left starts
+    // nothing: Closed has run and would not stop the timer, which would then hold the page for the app's lifetime.
     private void StartTicking()
     {
-        if (_tick is not null) return;
+        if (_tick is not null || _closed) return;
 
         _tick = _s.Time.CreateTimer(_ => Tick(), null, TimeSpan.FromMinutes(1), Timeout.InfiniteTimeSpan);
     }
