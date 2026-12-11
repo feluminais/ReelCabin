@@ -141,7 +141,6 @@ internal class ConnectCallbacks(
 public fun ConnectScreen(viewModel: ConnectViewModel, modifier: Modifier = Modifier) {
     val step by viewModel.step.collectAsStateWithLifecycle()
     val nearby by viewModel.nearby.collectAsStateWithLifecycle()
-    val form by viewModel.form.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val serverName by viewModel.serverName.collectAsStateWithLifecycle()
@@ -167,7 +166,7 @@ public fun ConnectScreen(viewModel: ConnectViewModel, modifier: Modifier = Modif
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
 
     ConnectContent(
-        state = ConnectUiState(step, nearby, form, busy, notice, serverName, handoff),
+        state = ConnectUiState(step, nearby, viewModel.form, busy, notice, serverName, handoff),
         callbacks = ConnectCallbacks(
             onPick = viewModel::onPick,
             onSearch = viewModel::onSearch,

@@ -1,5 +1,8 @@
 package io.github.feluminais.reelcabin.library
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -44,7 +47,6 @@ public data class SettingsState(
     val accountName: String = "",
     val pendingAccountName: String? = null,
     val renaming: Boolean = false,
-    val renameInput: String = "",
     val renameError: RenameError? = null,
     val savingName: Boolean = false,
     val signingOut: Boolean = false,
@@ -97,6 +99,10 @@ public class SettingsViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(SettingsState())
     public val state: StateFlow<SettingsState> = _state.asStateFlow()
+
+    /** The rename field's text, as snapshot state for the reason given at ConnectViewModel.form. */
+    public var renameInput: String by mutableStateOf("")
+        private set
 
     private val _events = MutableSharedFlow<SettingsEvent>(extraBufferCapacity = 1)
     public val events: SharedFlow<SettingsEvent> = _events.asSharedFlow()
@@ -239,17 +245,13 @@ public class SettingsViewModel(
     public fun onRenameStart() {
         if (accountProfile == null || _state.value.signingOut) return
         val current = _state.value
-        _state.update {
-            it.copy(
-                renaming = true,
-                renameInput = current.pendingAccountName ?: current.accountName,
-                renameError = null,
-            )
-        }
+        renameInput = current.pendingAccountName ?: current.accountName
+        _state.update { it.copy(renaming = true, renameError = null) }
     }
 
     public fun onRenameChange(value: String) {
-        _state.update { it.copy(renameInput = value.take(AccountProfile.MAX_NAME_LENGTH), renameError = null) }
+        renameInput = value.take(AccountProfile.MAX_NAME_LENGTH)
+        _state.update { it.copy(renameError = null) }
     }
 
     public fun onRenameDismiss() {
@@ -260,7 +262,7 @@ public class SettingsViewModel(
     public fun onRenameSave() {
         val profile = accountProfile ?: return
         if (_state.value.savingName) return
-        val trimmed = _state.value.renameInput.trim()
+        val trimmed = renameInput.trim()
         if (trimmed.isEmpty()) {
             _state.update { it.copy(renameError = RenameError.Empty) }
             return
