@@ -195,11 +195,11 @@ public sealed class WatchHistoryTests : IDisposable
     }
 
     [Fact]
-    public void SaveIfNewer_ThatLoses_WritesNoMark()
+    public void SaveIfNewer_ThatLosesTheFlag_WritesNoMark()
     {
         var file = AddFile("Dark.S01E01.mkv", _show, (_e1, null));
         var now = _clock.GetUtcNow();
-        Assert.True(_store.SaveIfNewer(Owner, file, new ProgressEntry(600, 2800, null, now)));
+        Assert.True(_store.SaveIfNewer(Owner, file, new ProgressEntry(600, 2800, false, now)));
 
         Assert.False(_store.SaveIfNewer(Owner, file, new ProgressEntry(2700, 2800, true, now.AddMinutes(-10))));
 

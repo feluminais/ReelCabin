@@ -29,9 +29,41 @@ public sealed record ProgressEntry(
 /// <see cref="WatchHistory"/>, which every change of the watched flag here updates in the same transaction. Any thread
 /// may call these.
 /// </summary>
+/// <remarks>
+/// Devices report at their own pace, and one that was offline sends what it did hours late. Each field therefore
+/// settles on its own, by the newest report that states it: the position (with when the file was last played), the
+/// watched flag and the duration. A report that leaves a field out (a player's position says nothing of watched, a
+/// duration not yet known is 0) neither changes it nor blocks an older report that states it. A mark with no position
+/// leaves the position alone. A file never played that is only marked gets the time of its earliest mark as when it was
+/// last played. An unwatch newer than the stored position sends a finished position back to 0, whichever of the two
+/// arrives first, so the next play starts at the beginning.
+/// <para>
+/// One case still depends on arrival: the newest position came with no duration, an unwatch is newer, and older
+/// reports disagree on the duration. Played to 50 min on a phone that did not know the length yet, then unwatched, and
+/// two older reports, the first saying 52 min and a later one 100 min, arrive in that order: for a moment 50 of 52 min
+/// counts as finished, so the place goes back to 0, where the other order keeps 50 min. The reset is a write, and
+/// undoing it would need the place kept twice.
+/// </para>
+/// </remarks>
 public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider = null)
 {
     private const int SqliteConstraintForeignKey = 787;
+
+    // A mark of a file never played tells when it was last played too. Several marks keep the earliest, as one
+    // after another in time order would. A played file keeps the time of its play.
+    private const string MarkSetsLastPlayed =
+        "progress.last_played IS NULL OR (progress.updated_at IS NULL AND @at < progress.last_played)";
+
+    /// <summary>
+    /// SQL that is false for a row an unwatch or a reset left on a file never played (no place, not watched, never
+    /// played). Such a row only holds the times the merge needs, and readers see the file as having no progress, as
+    /// before the row existed.
+    /// </summary>
+    internal const string ShowsProgress = "(last_played IS NOT NULL OR watched <> 0 OR position_s <> 0)";
+
+    // A reset states the position (0) and the flag (unwatched) at once.
+    private const string ResetSet =
+        "watched = 0, position_s = 0, updated_at = @now, watched_at = @now, unwatched_at = @now";
 
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
 
@@ -40,7 +72,8 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
         using var connection = db.Open();
         return connection.QuerySingleOrDefault<Row>(
             "SELECT file_id AS FileId, position_s AS PositionS, duration_s AS DurationS, watched AS Watched, " +
-            "last_played AS LastPlayed FROM progress WHERE user_id = @userId AND file_id = @fileId", new { userId, fileId })?.ToProgress();
+            "last_played AS LastPlayed FROM progress WHERE user_id = @userId AND file_id = @fileId AND " + ShowsProgress,
+            new { userId, fileId })?.ToProgress();
     }
 
     /// <summary>Where playing the file again starts for the account, in seconds: where it was left, or 0 once it is watched.</summary>
@@ -55,11 +88,13 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
         using var connection = db.Open();
         connection.Execute(
             """
-            INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, last_played, updated_at)
-            VALUES (@userId, @fileId, @positionS, @durationS, 0, @now, @now)
+            INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, last_played, updated_at,
+                                 duration_at)
+            VALUES (@userId, @fileId, @positionS, @durationS, 0, @now, @now, CASE WHEN @durationS > 0 THEN @now END)
             ON CONFLICT(user_id, file_id) DO UPDATE SET
                 position_s = excluded.position_s,
                 duration_s = CASE WHEN excluded.duration_s > 0 THEN excluded.duration_s ELSE progress.duration_s END,
+                duration_at = CASE WHEN excluded.duration_s > 0 THEN excluded.duration_at ELSE progress.duration_at END,
                 last_played = excluded.last_played,
                 updated_at = excluded.updated_at
             """,
@@ -68,7 +103,8 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
 
     /// <summary>
     /// Marks the file watched or unwatched, keeping its position. The one position unwatched forgets is a finished one
-    /// (<see cref="WatchRules.IsWatched"/>), so the next play starts at the beginning instead of the end.
+    /// (<see cref="WatchRules.IsWatched"/>), so the next play starts at the beginning instead of the end. An unwatch of
+    /// a file with no progress yet leaves a row that shows nothing, so an older report that arrives later loses to it.
     /// </summary>
     public void SetWatched(int userId, int fileId, bool watched) => SetWatched(userId, [fileId], watched);
 
@@ -90,30 +126,9 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
             connection.Execute(sql, showIds.Select(titleId => new { userId, titleId, now }), transaction);
         }
 
+        // Made here and now, so the mark is the newest there is.
         foreach (var fileId in fileIds)
-        {
-            if (watched)
-            {
-                connection.Execute(
-                    """
-                    INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, last_played, updated_at)
-                    VALUES (@userId, @fileId, 0, 0, 1, @now, @now)
-                    ON CONFLICT(user_id, file_id) DO UPDATE SET watched = 1, updated_at = @now
-                    """,
-                    new { userId, fileId, now },
-                    transaction);
-            }
-            else
-            {
-                connection.Execute(
-                    $"""
-                    UPDATE progress SET watched = 0, position_s = {WatchHistory.UnwatchedPosition}, updated_at = @now
-                    WHERE user_id = @userId AND file_id = @fileId
-                    """,
-                    new { userId, fileId, now },
-                    transaction);
-            }
-        }
+            StoreMark(connection, transaction, userId, fileId, watched, now, onlyIfNewer: false);
 
         if (watched) WatchHistory.Mark(connection, transaction, userId, fileIds, now);
         else WatchHistory.Unmark(connection, transaction, userId, fileIds);
@@ -128,48 +143,65 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
 
     /// <summary>
     /// Forgets that the file was watched and where it was left, and unmarks what it holds as
-    /// <see cref="SetWatched(int, int, bool)"/> does. Its length and when it was last played stay.
+    /// <see cref="SetWatched(int, int, bool)"/> does. Its length and when it was last played stay. A file with no
+    /// progress yet gets a row that shows nothing, so a report from before the reset that arrives later loses to it.
     /// </summary>
     public void ResetProgress(int userId, int fileId)
     {
         using var connection = db.Open();
         using var transaction = connection.BeginTransaction();
         connection.Execute(
-            "UPDATE progress SET watched = 0, position_s = 0, updated_at = @now WHERE user_id = @userId AND file_id = @fileId",
+            $"""
+            INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, last_played, updated_at,
+                                 watched_at, unwatched_at)
+            VALUES (@userId, @fileId, 0, 0, 0, NULL, @now, @now, @now)
+            ON CONFLICT(user_id, file_id) DO UPDATE SET {ResetSet}
+            """,
             new { userId, fileId, now = Now() }, transaction);
         WatchHistory.Unmark(connection, transaction, userId, [fileId]);
         transaction.Commit();
     }
 
     /// <summary>
-    /// Stores an entry unless a newer one is already there, so devices settle by the newest time however their reports
-    /// arrive. A time ahead of this clock counts as now: taken as given, a phone an hour fast would beat every honest
-    /// entry for that hour. A tie goes to the later arrival, which two reports from such a phone can be.
+    /// Merges a report from a device into what is stored, field by field (see the class remarks), so devices settle
+    /// the same however their reports arrive. A time ahead of this clock counts as now: taken as given, a phone an hour
+    /// fast would beat every honest report for that hour. A tie goes to the later arrival, which two reports from such
+    /// a phone can be.
     /// </summary>
-    /// <returns>Whether the entry was stored.</returns>
+    /// <returns>Whether any of it was stored. The watched flag may stay as it was while the position moves.</returns>
     /// <exception cref="ArgumentException">The file or the user doesn't exist.</exception>
     public bool SaveIfNewer(int userId, int fileId, ProgressEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        var now = _time.GetUtcNow();
-        var at = FileStore.FormatTime(entry.At < now ? entry.At : now);
+        var at = Stamp(entry.At);
         using var connection = db.Open();
         using var transaction = connection.BeginTransaction();
         try
         {
-            var stored = connection.Execute(
-                """
-                INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, last_played, updated_at)
-                VALUES (@userId, @fileId, @positionS, @durationS, COALESCE(@watched, 0), @at, @at)
+            const string position = "progress.updated_at IS NULL OR @at >= progress.updated_at";
+            const string duration = "@durationS > 0 AND (progress.duration_at IS NULL OR @at >= progress.duration_at)";
+            const string watched =
+                "@watched IS NOT NULL AND (progress.watched_at IS NULL OR @at >= progress.watched_at)";
+            const string unwatch = "@watched = 0 AND (progress.unwatched_at IS NULL OR @at > progress.unwatched_at)";
+            var stored = connection.Query<string?>(
+                $"""
+                INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, last_played, updated_at,
+                                     watched_at, duration_at, unwatched_at)
+                VALUES (@userId, @fileId, @positionS, @durationS, COALESCE(@watched, 0), @at, @at,
+                        CASE WHEN @watched IS NOT NULL THEN @at END, CASE WHEN @durationS > 0 THEN @at END,
+                        CASE WHEN @watched = 0 THEN @at END)
                 ON CONFLICT(user_id, file_id) DO UPDATE SET
-                    position_s = excluded.position_s,
-                    duration_s = CASE WHEN excluded.duration_s > 0 THEN excluded.duration_s ELSE progress.duration_s END,
-                    watched = COALESCE(@watched, progress.watched),
-                    last_played = excluded.last_played,
-                    updated_at = excluded.updated_at
-                WHERE COALESCE(progress.updated_at, progress.last_played) IS NULL
-                   OR excluded.updated_at >= COALESCE(progress.updated_at, progress.last_played)
+                    position_s = CASE WHEN {position} THEN excluded.position_s ELSE progress.position_s END,
+                    last_played = CASE WHEN {position} THEN @at ELSE progress.last_played END,
+                    updated_at = CASE WHEN {position} THEN @at ELSE progress.updated_at END,
+                    duration_s = CASE WHEN {duration} THEN excluded.duration_s ELSE progress.duration_s END,
+                    duration_at = CASE WHEN {duration} THEN @at ELSE progress.duration_at END,
+                    watched = CASE WHEN {watched} THEN @watched ELSE progress.watched END,
+                    watched_at = CASE WHEN {watched} THEN @at ELSE progress.watched_at END,
+                    unwatched_at = CASE WHEN {unwatch} THEN @at ELSE progress.unwatched_at END
+                WHERE {position} OR {duration} OR {watched} OR {unwatch}
+                RETURNING watched_at
                 """,
                 new
                 {
@@ -180,16 +212,21 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
                     watched = entry.Watched,
                     at,
                 },
-                transaction) > 0;
-            // A report that loses to a newer one changes no mark.
-            if (stored && entry.Watched is { } watched)
+                transaction).ToList();
+            if (stored.Count == 0) return false;
+
+            // The report's own position is what its device held after its own unwatch, so only a newer one resets it.
+            ForgetFinishedPosition(connection, transaction, userId, fileId, arrivingUnwatch: null);
+
+            // The flag a report lost on changes no mark.
+            if (entry.Watched is { } flag && stored[0] == at)
             {
-                if (watched) WatchHistory.Mark(connection, transaction, userId, [fileId], at);
+                if (flag) WatchHistory.Mark(connection, transaction, userId, [fileId], at);
                 else WatchHistory.Unmark(connection, transaction, userId, [fileId]);
             }
 
             transaction.Commit();
-            return stored;
+            return true;
         }
         catch (Exception e) when (IsUnknownFile(e))
         {
@@ -198,60 +235,94 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
     }
 
     /// <summary>
-    /// Marks the file watched or unwatched unless a newer progress change is already stored. Used for queued watched-only
-    /// reports from remote devices so a delayed mark cannot undo a later play, edit or reset.
+    /// Marks the file watched or unwatched unless a newer statement of the flag is already stored. Used for queued
+    /// watched-only reports from remote devices, so a delayed mark cannot undo a later mark or reset. A play since then
+    /// says nothing of the flag and doesn't block it. Times are taken as in <see cref="SaveIfNewer"/>.
     /// </summary>
     /// <returns>Whether the mark was applied.</returns>
     /// <exception cref="ArgumentException">The file or the user doesn't exist.</exception>
     public bool SetWatchedIfNewer(int userId, int fileId, bool watched, DateTimeOffset at)
     {
-        var now = _time.GetUtcNow();
-        var stamped = FileStore.FormatTime(at < now ? at : now);
+        var stamped = Stamp(at);
         using var connection = db.Open();
         using var transaction = connection.BeginTransaction();
         try
         {
-            bool stored;
-            if (watched)
+            var applied = StoreMark(connection, transaction, userId, fileId, watched, stamped, onlyIfNewer: true);
+            if (applied)
             {
-                stored = connection.Execute(
-                    """
-                    INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, last_played, updated_at)
-                    VALUES (@userId, @fileId, 0, 0, 1, @at, @at)
-                    ON CONFLICT(user_id, file_id) DO UPDATE SET
-                        watched = 1,
-                        updated_at = @at
-                    WHERE COALESCE(progress.updated_at, progress.last_played) IS NULL
-                       OR @at >= COALESCE(progress.updated_at, progress.last_played)
-                    """,
-                    new { userId, fileId, at = stamped },
-                    transaction) > 0;
-                if (stored) WatchHistory.Mark(connection, transaction, userId, [fileId], stamped);
-            }
-            else
-            {
-                var updated = connection.Execute(
-                    $"""
-                    UPDATE progress SET watched = 0, position_s = {WatchHistory.UnwatchedPosition}, updated_at = @at
-                    WHERE user_id = @userId AND file_id = @fileId
-                      AND (COALESCE(updated_at, last_played) IS NULL OR @at >= COALESCE(updated_at, last_played))
-                    """,
-                    new { userId, fileId, at = stamped },
-                    transaction);
-                stored = updated > 0 || connection.ExecuteScalar<int>(
-                    "SELECT COUNT(*) FROM progress WHERE user_id = @userId AND file_id = @fileId",
-                    new { userId, fileId },
-                    transaction) == 0;
-                if (stored) WatchHistory.Unmark(connection, transaction, userId, [fileId]);
+                if (watched) WatchHistory.Mark(connection, transaction, userId, [fileId], stamped);
+                else WatchHistory.Unmark(connection, transaction, userId, [fileId]);
             }
 
             transaction.Commit();
-            return stored;
+            return applied;
         }
         catch (Exception e) when (IsUnknownFile(e))
         {
             throw new ArgumentException($"There is no file {fileId} for this user to save.", nameof(fileId), e);
         }
+    }
+
+    /// <summary>
+    /// Stores a watched or unwatched statement made at <paramref name="at"/>, leaving the position as it is except that
+    /// an unwatch newer than a finished position sends it back to 0. A file with no progress yet gets a row, so the
+    /// statement still counts against an older report that arrives after it. Marks of episodes and titles are the
+    /// caller's.
+    /// </summary>
+    /// <param name="onlyIfNewer">False for a statement made here and now: no stored one can be newer.</param>
+    /// <returns>Whether the flag took this statement.</returns>
+    private static bool StoreMark(
+        SqliteConnection connection, SqliteTransaction transaction, int userId, int fileId, bool watched, string at,
+        bool onlyIfNewer)
+    {
+        var wins = onlyIfNewer ? "progress.watched_at IS NULL OR @at >= progress.watched_at" : "1";
+        var sql = watched
+            ? $"""
+               INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, last_played, watched_at)
+               VALUES (@userId, @fileId, 0, 0, 1, @at, @at)
+               ON CONFLICT(user_id, file_id) DO UPDATE SET
+                   watched = CASE WHEN {wins} THEN 1 ELSE progress.watched END,
+                   watched_at = CASE WHEN {wins} THEN @at ELSE progress.watched_at END,
+                   last_played = CASE WHEN {MarkSetsLastPlayed} THEN @at ELSE progress.last_played END
+               WHERE {wins} OR {MarkSetsLastPlayed}
+               RETURNING watched_at
+               """
+            : $"""
+               INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, watched_at, unwatched_at)
+               VALUES (@userId, @fileId, 0, 0, 0, @at, @at)
+               ON CONFLICT(user_id, file_id) DO UPDATE SET
+                   watched = CASE WHEN {wins} THEN 0 ELSE progress.watched END,
+                   watched_at = CASE WHEN {wins} THEN @at ELSE progress.watched_at END,
+                   unwatched_at = MAX(COALESCE(progress.unwatched_at, @at), @at)
+               RETURNING watched_at
+               """;
+        var applied = connection.Query<string?>(sql, new { userId, fileId, at }, transaction).SingleOrDefault() == at;
+        if (!watched) ForgetFinishedPosition(connection, transaction, userId, fileId, arrivingUnwatch: at);
+        return applied;
+    }
+
+    /// <summary>
+    /// Sends a finished position back to 0 when an unwatch is newer than it. Checked after every write that can change
+    /// the position, the duration or the newest unwatch, so the outcome doesn't depend on which came first. At equal
+    /// times the later arrival wins, as everywhere in the merge: <paramref name="arrivingUnwatch"/>, the time of an
+    /// unwatch arriving now, also counts against a position of the same time. A stored one at that time came with the
+    /// position or before it.
+    /// </summary>
+    private static void ForgetFinishedPosition(
+        SqliteConnection connection, SqliteTransaction transaction, int userId, int fileId, string? arrivingUnwatch) =>
+        connection.Execute(
+            $"""
+            UPDATE progress SET position_s = {WatchHistory.UnwatchedPosition}
+            WHERE user_id = @userId AND file_id = @fileId
+              AND (unwatched_at > updated_at OR @arrivingUnwatch >= updated_at)
+            """,
+            new { userId, fileId, arrivingUnwatch }, transaction);
+
+    private string Stamp(DateTimeOffset at)
+    {
+        var now = _time.GetUtcNow();
+        return FileStore.FormatTime(at < now ? at : now);
     }
 
     /// <summary>
@@ -296,10 +367,13 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
         var rows = titleIds.Distinct().Select(titleId => new { userId, titleId, now }).ToList();
         using var connection = db.Open();
         using var transaction = connection.BeginTransaction();
+        // Files never played get a row that shows nothing, as in ResetProgress.
         connection.Execute(
-            """
-            UPDATE progress SET watched = 0, position_s = 0, updated_at = @now
-            WHERE user_id = @userId AND file_id IN (SELECT file_id FROM file_titles WHERE title_id = @titleId)
+            $"""
+            INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, last_played, updated_at,
+                                 watched_at, unwatched_at)
+            SELECT @userId, file_id, 0, 0, 0, NULL, @now, @now, @now FROM file_titles WHERE title_id = @titleId
+            ON CONFLICT(user_id, file_id) DO UPDATE SET {ResetSet}
             """,
             rows, transaction);
         connection.Execute(

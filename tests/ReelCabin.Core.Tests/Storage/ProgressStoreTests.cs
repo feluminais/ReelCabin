@@ -135,12 +135,22 @@ public sealed class ProgressStoreTests : IDisposable
         Assert.Equal(new Progress(_fileId, 0, 3000, false, _clock.GetUtcNow().UtcDateTime), _store.Get(Owner, _fileId));
     }
 
+    // The row a reset leaves reads as no progress, and an older report still loses to the reset: its place and flag
+    // would show. Only the length it knew is taken.
     [Fact]
-    public void ResetProgress_WithoutARow_CreatesNothing()
+    public void ResetProgress_WithoutARow_ReadsAsNoProgress_AndBeatsAnOlderReport()
     {
+        var before = _clock.GetUtcNow();
+        _clock.Advance(TimeSpan.FromHours(1));
         _store.ResetProgress(Owner, _fileId);
+        Assert.Null(_store.Get(Owner, _fileId));
+        Assert.Equal(0, _store.ResumeS(Owner, _fileId));
+
+        Assert.True(_store.SaveIfNewer(Owner, _fileId, new ProgressEntry(1200, 3000, true, before)));
 
         Assert.Null(_store.Get(Owner, _fileId));
+        using var connection = _db.Open();
+        Assert.Equal(3000, connection.ExecuteScalar<double>("SELECT duration_s FROM progress WHERE file_id = @_fileId", new { _fileId }));
     }
 
     // ---- The mark of a whole show ----
@@ -222,12 +232,19 @@ public sealed class ProgressStoreTests : IDisposable
         Assert.True(ProgressStore.IsUnknownFile(thrown));
     }
 
+    // The row an unwatch leaves reads as no progress, and an older report that says watched still loses to it. The
+    // older mark still dates the file as last played, as the mark and then the unwatch would in time order.
     [Fact]
-    public void SetWatched_False_WithoutARow_CreatesNothing()
+    public void SetWatched_False_WithoutARow_ReadsAsNoProgress_AndBeatsAnOlderMark()
     {
+        var before = _clock.GetUtcNow();
+        _clock.Advance(TimeSpan.FromHours(1));
         _store.SetWatched(Owner, _fileId, false);
-
         Assert.Null(_store.Get(Owner, _fileId));
+
+        Assert.False(_store.SetWatchedIfNewer(Owner, _fileId, true, before));
+
+        Assert.Equal(new Progress(_fileId, 0, 0, false, before.UtcDateTime), _store.Get(Owner, _fileId));
     }
 
     [Fact]
@@ -386,8 +403,9 @@ public sealed class ProgressStoreTests : IDisposable
         _clock.Advance(TimeSpan.FromHours(3));
         _store.ResetProgress(Owner, _fileId);
 
-        // A queued report made 1 hour before the reset must not resurrect progress.
-        Assert.False(_store.SaveIfNewer(Owner, _fileId, new ProgressEntry(2850, 3000, true, t0.AddHours(2))));
+        // A queued report made 1 hour before the reset must not resurrect progress. Only its length is newer than the
+        // one known, and it is the same.
+        Assert.True(_store.SaveIfNewer(Owner, _fileId, new ProgressEntry(2850, 3000, true, t0.AddHours(2))));
         var afterStale = _store.Get(Owner, _fileId)!;
         Assert.Equal(0, afterStale.PositionS);
         Assert.False(afterStale.Watched);
@@ -399,8 +417,10 @@ public sealed class ProgressStoreTests : IDisposable
         Assert.Equal(900, _store.Get(Owner, _fileId)!.PositionS);
     }
 
+    // A mark says nothing of the place, so a report older than the mark but newer than the place moves the place and
+    // leaves the flag. A reset states both.
     [Fact]
-    public void SaveIfNewer_DelayedReportAfterResetTitlesOrSetWatched_IsRejected()
+    public void SaveIfNewer_DelayedReport_AfterAMark_MovesOnlyThePlace_AndAfterResetTitles_NeitherPlaceNorFlag()
     {
         int titleId;
         using (var connection = _db.Open())
@@ -414,14 +434,13 @@ public sealed class ProgressStoreTests : IDisposable
 
         _clock.Advance(TimeSpan.FromHours(2));
         _store.SetWatched(Owner, _fileId, true);
-        Assert.False(_store.SaveIfNewer(Owner, _fileId, new ProgressEntry(1200, 3000, false, t0.AddHours(1))));
-        Assert.True(_store.Get(Owner, _fileId)!.Watched);
+        Assert.True(_store.SaveIfNewer(Owner, _fileId, new ProgressEntry(1200, 3000, false, t0.AddHours(1))));
+        Assert.Equal(new Progress(_fileId, 1200, 3000, true, t0.AddHours(1).UtcDateTime), _store.Get(Owner, _fileId));
 
         _clock.Advance(TimeSpan.FromHours(2));
         _store.ResetTitles(Owner, [titleId]);
-        Assert.False(_store.SaveIfNewer(Owner, _fileId, new ProgressEntry(2800, 3000, true, t0.AddHours(3))));
-        Assert.False(_store.Get(Owner, _fileId)!.Watched);
-        Assert.Equal(0, _store.Get(Owner, _fileId)!.PositionS);
+        _store.SaveIfNewer(Owner, _fileId, new ProgressEntry(2800, 3000, true, t0.AddHours(3)));
+        Assert.Equal(new Progress(_fileId, 0, 3000, false, t0.AddHours(1).UtcDateTime), _store.Get(Owner, _fileId));
     }
 
     [Fact]

@@ -32,13 +32,14 @@ public sealed class SchemaV23Tests : IDisposable
                     "VALUES (1, @name, 1, 1, '2026-01-01', 0, '{}', 'matched', @tags)", new { name, tags });
             }
 
+            SchemaV24Tests.DowngradeToV23(connection);
             connection.Execute("PRAGMA user_version = 22");
         }
 
         SqliteConnection.ClearAllPools();
 
         using var upgraded = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(23, upgraded.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(24, upgraded.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(plain, upgraded.ExecuteScalar<string?>("SELECT tags FROM files WHERE rel_path = 'plain.mkv'"));
         Assert.Null(upgraded.ExecuteScalar<string?>("SELECT tags FROM files WHERE rel_path = 'garbled.mkv'"));
     }
