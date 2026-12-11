@@ -145,7 +145,7 @@ public class EpisodeGraphTests
     [InlineData(5.9, RatingBand.Bad)]
     [InlineData(4.0, RatingBand.Bad)]
     [InlineData(3.9, RatingBand.Garbage)]
-    public void RatingBands_SplitWhereTheLegendSays(double? rating, RatingBand band) => Assert.Equal(band, RatingBands.Of(rating));
+    public void RatingBands_SplitAtTheirLowestRating(double? rating, RatingBand band) => Assert.Equal(band, RatingBands.Of(rating));
 
     [Fact]
     public void Episode_ColoursByTheNumberItShows()
