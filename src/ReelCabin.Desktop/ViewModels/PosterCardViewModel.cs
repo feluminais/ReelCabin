@@ -102,8 +102,6 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 
     public bool HasRatings => Ratings.Count > 0;
 
-    public bool HasVoteCounts => Ratings.Any(r => r.Votes > 0);
-
     public bool HasDetail => !string.IsNullOrEmpty(Detail);
 
     /// <summary>The cached image file, once found. Null shows the placeholder.</summary>

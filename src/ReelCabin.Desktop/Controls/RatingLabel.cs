@@ -26,6 +26,9 @@ public sealed class RatingLabel : StackPanel
     /// <summary>Off where the star would repeat, as in the second rating of a pair.</summary>
     public static readonly StyledProperty<bool> ShowStarProperty = AvaloniaProperty.Register<RatingLabel, bool>(nameof(ShowStar), true);
 
+    /// <summary>Draws the source's tag smaller, for a narrow card.</summary>
+    public static readonly StyledProperty<bool> SmallSourceProperty = AvaloniaProperty.Register<RatingLabel, bool>(nameof(SmallSource));
+
     public static readonly StyledProperty<bool> IsEditedProperty = AvaloniaProperty.Register<RatingLabel, bool>(nameof(IsEdited));
 
     public static readonly StyledProperty<bool> AlignInRowsProperty = AvaloniaProperty.Register<RatingLabel, bool>(nameof(AlignInRows));
@@ -49,6 +52,7 @@ public sealed class RatingLabel : StackPanel
         SourceProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
         ColoredSourceProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
         ShowStarProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
+        SmallSourceProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
         IsEditedProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
         AlignInRowsProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
         VotesProperty.Changed.AddClassHandler<RatingLabel>((label, _) => label.Rebuild());
@@ -84,6 +88,12 @@ public sealed class RatingLabel : StackPanel
     {
         get => GetValue(ShowStarProperty);
         set => SetValue(ShowStarProperty, value);
+    }
+
+    public bool SmallSource
+    {
+        get => GetValue(SmallSourceProperty);
+        set => SetValue(SmallSourceProperty, value);
     }
 
     public bool IsEdited
@@ -146,7 +156,7 @@ public sealed class RatingLabel : StackPanel
         }
 
         Children.Add(_valueText);
-        if (Source is { } source) Children.Add(SourcePill.For(source, ColoredSource));
+        if (Source is { } source) Children.Add(SourcePill.For(source, ColoredSource, SmallSource));
         if (IsEdited)
         {
             var pencil = new Avalonia.Controls.Shapes.Path
@@ -211,20 +221,47 @@ public sealed class RatingLabel : StackPanel
     }
 }
 
-/// <summary>The ratings of a card side by side, each as a <see cref="RatingLabel"/>. They wrap where there is no room.</summary>
+/// <summary>
+/// How the ratings under a poster are laid out. <see cref="Sizing.UiSizes"/> picks one for the tile and text size, so
+/// every card of a page has the same one and two ratings always fit.
+/// </summary>
+public enum RatingLayout
+{
+    /// <summary>Side by side behind one star.</summary>
+    Line,
+
+    /// <summary>Side by side without the star, with smaller source tags.</summary>
+    CompactLine,
+
+    /// <summary>One under the other, each with its star.</summary>
+    Stacked,
+
+    /// <summary>One under the other, without stars and with smaller source tags.</summary>
+    CompactStacked,
+}
+
+/// <summary>The ratings of a card, each as a <see cref="RatingLabel"/>, laid out as <see cref="Arrangement"/> says.</summary>
 public sealed class RatingLine : WrapPanel
 {
     public static readonly StyledProperty<IReadOnlyList<RatingPick>?> RatingsProperty =
         AvaloniaProperty.Register<RatingLine, IReadOnlyList<RatingPick>?>(nameof(Ratings));
 
+    public static readonly StyledProperty<RatingLayout> ArrangementProperty =
+        AvaloniaProperty.Register<RatingLine, RatingLayout>(nameof(Arrangement));
+
+    /// <summary>Off where the vote counts don't fit the card even with each rating on its own line.</summary>
+    public static readonly StyledProperty<bool> ShowVotesProperty = AvaloniaProperty.Register<RatingLine, bool>(nameof(ShowVotes), true);
+
     static RatingLine()
     {
         RatingsProperty.Changed.AddClassHandler<RatingLine>((line, _) => line.Rebuild());
+        ArrangementProperty.Changed.AddClassHandler<RatingLine>((line, _) => line.Rebuild());
+        ShowVotesProperty.Changed.AddClassHandler<RatingLine>((line, _) => line.Rebuild());
     }
 
     public RatingLine()
     {
-        ItemSpacing = 6; // two ratings with their icons fit a medium card
+        ItemSpacing = 6;
         LineSpacing = 2;
     }
 
@@ -234,11 +271,41 @@ public sealed class RatingLine : WrapPanel
         set => SetValue(RatingsProperty, value);
     }
 
+    public RatingLayout Arrangement
+    {
+        get => GetValue(ArrangementProperty);
+        set => SetValue(ArrangementProperty, value);
+    }
+
+    public bool ShowVotes
+    {
+        get => GetValue(ShowVotesProperty);
+        set => SetValue(ShowVotesProperty, value);
+    }
+
     private void Rebuild()
     {
+        var compact = Arrangement is RatingLayout.CompactLine or RatingLayout.CompactStacked;
+        var stacked = Arrangement is RatingLayout.Stacked or RatingLayout.CompactStacked;
+        Orientation = stacked ? Orientation.Vertical : Orientation.Horizontal;
+
         Children.Clear();
         foreach (var rating in Ratings ?? [])
-            Children.Add(new RatingLabel { Value = rating.Value, Source = rating.Icon, ColoredSource = rating.ColoredIcon, IsEdited = rating.IsEdited, Votes = rating.Votes });
+        {
+            Children.Add(new RatingLabel
+            {
+                Value = rating.Value,
+                Source = rating.Icon,
+                ColoredSource = rating.ColoredIcon,
+                SmallSource = compact,
+                // A number without a source tag keeps its star, or nothing would say it is a rating.
+                ShowStar = rating.Icon is null || !compact && (stacked || Children.Count == 0),
+                IsEdited = rating.IsEdited,
+                Votes = ShowVotes ? rating.Votes : 0,
+                // Every label starts at the left, whatever width its neighbour takes.
+                HorizontalAlignment = HorizontalAlignment.Left,
+            });
+        }
     }
 }
 
@@ -279,7 +346,7 @@ public static class SourcePill
 
     public static string Name(RatingSource source) => source == RatingSource.Imdb ? "IMDb" : "TMDB";
 
-    public static Border For(RatingSource source, bool colored = false)
+    public static Border For(RatingSource source, bool colored = false, bool small = false)
     {
         var imdb = source == RatingSource.Imdb;
         var canvasWidth = imdb ? 42.0 : 48.0;
@@ -312,14 +379,14 @@ public static class SourcePill
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        viewbox[!Layoutable.HeightProperty] = new DynamicResourceExtension("CaptionFontSize");
+        viewbox[!Layoutable.HeightProperty] = new DynamicResourceExtension(small ? "SmallBadgeSize" : "CaptionFontSize");
 
         var badge = new Border
         {
             Background = colored ? (imdb ? ImdbGold : TmdbNavy) : Brushes.Transparent,
             BorderThickness = colored ? new Thickness(0) : new Thickness(1),
             CornerRadius = new CornerRadius(3),
-            Padding = new Thickness(4, 1.5),
+            Padding = small ? new Thickness(2, 1) : new Thickness(4, 1.5),
             VerticalAlignment = VerticalAlignment.Center,
             Child = viewbox,
             [ToolTip.TipProperty] = imdb ? "Rating from IMDb" : "Rating from TMDB",

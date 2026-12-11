@@ -23,7 +23,9 @@
 - A title TMDB has no poster for gets one from its files: a `poster.jpg`, `folder.jpg` or `<file name>-poster.jpg`
   beside the video, as Kodi, Jellyfin, Plex, Radarr and Sonarr save them, or the cover inside the file. A picture of
   a movie's folder is used only when no other title is in it, and of a show's folder only when no other show is.
-- A name, episode or rating line too long for its card scrolls slowly, resting at each end. **Settings > Title cards >
+- Two ratings always show whole on a card. On small tiles they drop the star and shrink the source tags, or go one under
+  the other.
+- A name or episode line too long for its card scrolls slowly, resting at each end. **Settings > Title cards >
   Scroll long text** turns that off, as does switching off Windows' animation effects; then the line is cut short and
   pointing at a name shows all of it.
 - To act on several titles at once, `Ctrl+click` one or hold the mouse button on it. Further clicks add and remove
