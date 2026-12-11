@@ -248,11 +248,50 @@ public sealed class ProgressEndpointTests
     public async Task Watched_InAnOlderEntry_LogsNothing()
     {
         await using var world = await World.StartAsync();
-        await world.PutProgressAsync(Entry(100, Start));
+        await world.PutProgressAsync(Entry(100, Start, watched: false));
 
         await world.PutProgressAsync(Entry(50, Start.AddMinutes(-5), watched: true));
 
         Assert.Empty(Finished(world));
+    }
+
+    // An unwatch or a reset of a file never played leaves a row the merge needs. The file's reply must stay what it is
+    // for a file with no progress, which installed apps read as "nothing saved".
+    [Fact]
+    public async Task FileReply_AfterAnUnwatchOrAResetOfAFileNeverPlayed_IsTheReplyOfAFileWithNoProgress()
+    {
+        await using var world = await World.StartAsync();
+        var before = await RawReplyAsync(world);
+        Assert.Contains("\"saved\":null", before, StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await world.PutWatchedAsync($$"""{"watched":false,"at":"{{Start:O}}"}""")).StatusCode);
+        Assert.Equal(before, await RawReplyAsync(world));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await world.DeleteProgressAsync()).StatusCode);
+        Assert.Equal(before, await RawReplyAsync(world));
+        Assert.Null(world.Saved);
+    }
+
+    private static async Task<string> RawReplyAsync(World world)
+    {
+        using var request = world.Fixture.Request("GET", $"/api/v1/files/{world.File}", world.Phone.Token);
+        var response = await world.Fixture.Client.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadAsStringAsync(Ct);
+    }
+
+    // Finished on one device, while another's newer position that says nothing of watched got here first: the place
+    // stays the newer one, the episode is watched, and that counts as finishing it.
+    [Fact]
+    public async Task Watched_InAnOlderEntry_AfterAPositionAlone_IsTaken_KeepsTheNewerPlace_AndLogsFinished()
+    {
+        await using var world = await World.StartAsync();
+        await world.PutProgressAsync(Entry(100, Start));
+
+        await world.PutProgressAsync(Entry(2900, Start.AddMinutes(-1), watched: true), world.Laptop.Token);
+
+        Assert.Equal((100, true), (world.Saved!.PositionS, world.Saved.Watched));
+        Assert.Single(Finished(world));
     }
 
     [Fact]
@@ -422,7 +461,7 @@ public sealed class ProgressEndpointTests
     public async Task Watched_InAnOlderEntry_Ignored()
     {
         await using var world = await World.StartAsync();
-        await world.PutProgressAsync(Entry(100, Start));
+        await world.PutProgressAsync(Entry(100, Start, watched: false));
 
         await world.PutProgressAsync(Entry(2900, Start.AddMinutes(-1), watched: true), world.Laptop.Token);
 

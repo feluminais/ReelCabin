@@ -126,10 +126,11 @@ public sealed class LocalLibraryTests : IDisposable
         using var transaction = conn.BeginTransaction();
         conn.Execute(
             """
-            INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, last_played)
-            VALUES (1, @fileId, @position, @duration, @watched, @at)
+            INSERT INTO progress(user_id, file_id, position_s, duration_s, watched, last_played, updated_at, watched_at, duration_at)
+            VALUES (1, @fileId, @position, @duration, @watched, @at, @at, @at, @at)
             ON CONFLICT(user_id, file_id) DO UPDATE SET position_s = excluded.position_s, duration_s = excluded.duration_s,
-                watched = excluded.watched, last_played = excluded.last_played
+                watched = excluded.watched, last_played = excluded.last_played, updated_at = excluded.updated_at,
+                watched_at = excluded.watched_at, duration_at = excluded.duration_at
             """,
             new { fileId, position, duration, watched = watched ? 1 : 0, at = Utc(hour, minute) }, transaction);
         if (watched) WatchHistory.Mark(conn, transaction, LibraryDatabase.OwnerId, [fileId], Utc(hour, minute));
@@ -1373,6 +1374,22 @@ public sealed class LocalLibraryTests : IDisposable
         Assert.Equal(900, episode.PositionS);
         Assert.Equal(e1, Assert.Single(_library.ContinueWatching(10)).FileId); // it resumes where it was
         Assert.Equal(changedBefore + 2, _changed);
+    }
+
+    [Fact]
+    public async Task SetWatched_UnwatchedOrReset_OnAFileNeverPlayed_ShowsNoProgress()
+    {
+        var movie = MovieTitle("Heat", 949);
+        var unwatched = await Linked("Heat.mkv", movie);
+        var reset = await Linked("Heat.Extended.mkv", movie);
+        var untouched = await Linked("Heat.Remastered.mkv", movie);
+
+        _library.SetWatched(unwatched, false);
+        _library.ResetProgress(reset);
+
+        var snapshot = LibrarySnapshot.Load(_db, Viewer.Owner);
+        Assert.All(snapshot.Files.Where(f => f.Id == unwatched || f.Id == reset || f.Id == untouched), f => Assert.Null(f.Progress));
+        Assert.Empty(_library.ContinueWatching(10));
     }
 
     [Fact]
