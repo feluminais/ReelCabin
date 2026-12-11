@@ -30,12 +30,12 @@ public sealed class LibraryDatabaseTests : IDisposable
 
         using (var first = db.Open())
         {
-            Assert.Equal(23, first.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(24, first.ExecuteScalar<int>("PRAGMA user_version"));
             first.Execute("INSERT INTO folders(path, enabled, added_at) VALUES ('X:\\Media', 1, '2026-01-01')");
         }
 
         using var second = db.Open();
-        Assert.Equal(23, second.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(24, second.ExecuteScalar<int>("PRAGMA user_version"));
         // A second open must not re-run the schema.
         Assert.Equal(1, second.ExecuteScalar<int>("SELECT COUNT(*) FROM folders"));
     }
@@ -47,7 +47,7 @@ public sealed class LibraryDatabaseTests : IDisposable
             conn.Execute("INSERT INTO folders(path, enabled, added_at) VALUES ('X:\\Media', 1, '2026-01-01')");
 
         using var again = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(23, again.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(24, again.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(1, again.ExecuteScalar<int>("SELECT COUNT(*) FROM folders"));
     }
 
@@ -57,7 +57,7 @@ public sealed class LibraryDatabaseTests : IDisposable
         await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() =>
         {
             using var conn = new LibraryDatabase(DbPath).Open();
-            Assert.Equal(23, conn.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(24, conn.ExecuteScalar<int>("PRAGMA user_version"));
         })));
     }
 
@@ -277,7 +277,7 @@ public sealed class LibraryDatabaseTests : IDisposable
     {
         using (var connection = new LibraryDatabase(DbPath).Open())
         {
-            connection.Execute("PRAGMA user_version = 24");
+            connection.Execute("PRAGMA user_version = 25");
         }
 
         SqliteConnection.ClearAllPools();
@@ -285,11 +285,11 @@ public sealed class LibraryDatabaseTests : IDisposable
 
         var e = Assert.Throws<LibraryNewerException>(() => db.Open().Dispose());
 
-        Assert.Equal((24, 23), (e.Found, e.Supported));
+        Assert.Equal((25, 24), (e.Found, e.Supported));
         Assert.Equal(new LibraryProblem(LibraryProblemKind.NewerThanApp, null), db.Describe(e));
 
-        File.WriteAllText(Path.Combine(_dir, "library.v23.bak"), "");
-        Assert.Equal(new LibraryProblem(LibraryProblemKind.NewerThanApp, Path.Combine(_dir, "library.v23.bak")), db.Describe(e));
+        File.WriteAllText(Path.Combine(_dir, "library.v24.bak"), "");
+        Assert.Equal(new LibraryProblem(LibraryProblemKind.NewerThanApp, Path.Combine(_dir, "library.v24.bak")), db.Describe(e));
     }
 
     [Fact]

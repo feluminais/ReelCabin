@@ -9,10 +9,12 @@ using Microsoft.Data.Sqlite;
 namespace ReelCabin.Core.Tests.Storage;
 
 /// <summary>
-/// <see cref="ProgressStore.SaveIfNewer"/> merges the reports of every device that plays a file. Its rule: devices
-/// settle by the newest time however their reports arrive, and a tie goes to the later arrival. A report's time ahead
-/// of the store's clock counts as now, which makes such reports ties. What a merge leaves is the file's progress row and
-/// the episodes marked watched.
+/// <see cref="ProgressStore.SaveIfNewer"/> and <see cref="ProgressStore.SetWatchedIfNewer"/> merge the reports of every
+/// device that plays a file: a player's position, and a mark queued with no position. Their rule: each field settles by
+/// the newest report that states it, however the reports arrive, and a tie goes to the later arrival. A report's time
+/// ahead of the store's clock counts as now, which makes such reports ties. What a merge leaves is the file's progress
+/// row with the time of each field, and the episodes marked watched. The owner's own plays and marks on this PC are
+/// stamped with the store's clock when they happen, so no arrival order exists for them: example tests cover them.
 /// </summary>
 [Properties(Replay = PropertySeed.Replay)]
 public sealed class ProgressMergeProperties : IDisposable
@@ -56,22 +58,19 @@ public sealed class ProgressMergeProperties : IDisposable
         Assert.Equal(once, twice);
     });
 
-    // Reports that each state a duration and whether the file is watched, at distinct times in the past.
+    // Position reports that each state a duration and whether the file is watched, at distinct times in the past.
     [Property]
     public Property CompleteReports_InAnyArrivalOrder_SettleTheSame() => Prop.ForAll(Reports.Arbitrary(complete: true, future: false), reports =>
     {
         Assert.Equal(Merge(reports.ByTime), Merge(reports.Arrived));
     });
 
-    // Real reports leave things out: a player's position report says nothing of watched, and a duration not yet known is
-    // 0. Found 2026-12-11, shrunk from seed (20261211,3): watched 567 min ago, unwatched 412 min ago, a position 292 min
-    // ago that says nothing of watched. In time order the file ends unwatched. With the unwatch arriving last it is refused
-    // as older than the position report, and the file stays watched with its episode marked.
-    [Property(Skip = "Known gap: a report that leaves out watched or the duration lets the arrival order decide (see the comment)")]
+    // Real reports leave things out: a player's position report says nothing of watched, a duration not yet known is 0,
+    // and a mark queued offline has no position. What a report leaves out must neither change nor block what another
+    // report says about it. Left out is the one case the store documents as order-dependent (DurationRaceAfterUnwatch).
+    [Property]
     public Property AnyReports_InAnyArrivalOrder_SettleTheSame() => Prop.ForAll(Reports.Arbitrary(complete: false, future: false), reports =>
-    {
-        Assert.Equal(Merge(reports.ByTime), Merge(reports.Arrived));
-    });
+        Prop.When(!reports.DurationRaceAfterUnwatch, () => Assert.Equal(Merge(reports.ByTime), Merge(reports.Arrived))));
 
     private Settled Merge(IEnumerable<Report> reports)
     {
@@ -79,20 +78,33 @@ public sealed class ProgressMergeProperties : IDisposable
             connection.Execute("DELETE FROM progress; DELETE FROM episode_watched; DELETE FROM title_watched");
 
         foreach (var report in reports)
-            _store.SaveIfNewer(Owner, _fileId, report.Entry(_clock.GetUtcNow()));
-        return new Settled(_store.Get(Owner, _fileId), string.Join(",", _store.WatchedEpisodeIds(Owner)));
+        {
+            var at = _clock.GetUtcNow().AddMinutes(-report.MinutesAgo);
+            if (report.MarkOnly) _store.SetWatchedIfNewer(Owner, _fileId, report.Watched!.Value, at);
+            else _store.SaveIfNewer(Owner, _fileId, new ProgressEntry(report.PositionS, report.DurationS, report.Watched, at));
+        }
+
+        // Every column, so a time the merge keeps per field counts too.
+        using var read = _db.Open();
+        var row = read.Query("SELECT * FROM progress WHERE user_id = @Owner AND file_id = @_fileId", new { Owner, _fileId })
+            .Select(r => string.Join(", ", ((IDictionary<string, object?>)r).Select(c => $"{c.Key} = {c.Value ?? "null"}")))
+            .SingleOrDefault();
+        return new Settled(row, string.Join(",", _store.WatchedEpisodeIds(Owner)));
     }
 
-    private sealed record Settled(Progress? Row, string WatchedEpisodes);
+    /// <param name="Row">The whole progress row, the time of each field included, or null for none.</param>
+    private sealed record Settled(string? Row, string WatchedEpisodes);
 
+    /// <param name="MarkOnly">A watched or unwatched mark sent with no position, as an outbox sends one.</param>
     /// <param name="MinutesAgo">When the report was made, before the store's clock. Negative is ahead of it.</param>
-    private sealed record Report(int PositionS, int DurationS, bool? Watched, int MinutesAgo)
+    private sealed record Report(int PositionS, int DurationS, bool? Watched, int MinutesAgo, bool MarkOnly = false)
     {
-        public ProgressEntry Entry(DateTimeOffset now) => new(PositionS, DurationS, Watched, now.AddMinutes(-MinutesAgo));
-
         public override string ToString() =>
-            $"({PositionS} s of {(DurationS == 0 ? "unknown" : DurationS + " s")}, watched {(Watched is { } w ? w.ToString() : "unsaid")}, " +
-            (MinutesAgo >= 0 ? $"{MinutesAgo} min ago)" : $"{-MinutesAgo} min ahead)");
+            MarkOnly
+                ? $"(mark {(Watched == true ? "watched" : "unwatched")}, {When})"
+                : $"({PositionS} s of {(DurationS == 0 ? "unknown" : DurationS + " s")}, watched {(Watched is { } w ? w.ToString() : "unsaid")}, {When})";
+
+        private string When => MinutesAgo >= 0 ? $"{MinutesAgo} min ago" : $"{-MinutesAgo} min ahead";
     }
 
     /// <summary>Reports in the order they arrive.</summary>
@@ -102,21 +114,53 @@ public sealed class ProgressMergeProperties : IDisposable
 
         public IEnumerable<Report> ByTime => Arrived.OrderByDescending(r => r.MinutesAgo);
 
+        /// <summary>
+        /// The case <see cref="ProgressStore"/> documents as order-dependent: the newest position came with no
+        /// duration, an unwatch is newer than it, and of the older reports' durations one makes that position finished
+        /// while the newest of them does not. Whether its place goes back to 0 then depends on which duration was
+        /// stored when the unwatch was checked.
+        /// </summary>
+        public bool DurationRaceAfterUnwatch
+        {
+            get
+            {
+                var positions = Arrived.Where(r => !r.MarkOnly).ToList();
+                if (positions.Count == 0) return false;
+
+                var newest = positions.MinBy(r => r.MinutesAgo)!;
+                if (newest.DurationS != 0) return false;
+                if (!Arrived.Any(r => r.Watched == false && r.MinutesAgo < newest.MinutesAgo)) return false;
+
+                var known = positions.Where(r => r.DurationS > 0).ToList();
+                if (known.Count == 0) return false;
+
+                var settled = known.MinBy(r => r.MinutesAgo)!.DurationS;
+                return known.Any(r => Finished(newest.PositionS, r.DurationS)) && !Finished(newest.PositionS, settled);
+            }
+        }
+
+        // WatchRules.IsWatched, in whole seconds.
+        private static bool Finished(int positionS, int durationS) => durationS > 0 && positionS * 10L >= durationS * 9L;
+
         public static Arbitrary<Reports> Arbitrary(bool complete, bool future)
         {
             var watched = complete ? Gen.Elements<bool?>(true, false) : Gen.Elements<bool?>(true, false, null);
             var duration = complete ? Gen.Choose(1, 10_800) : Gen.Frequency((1, Gen.Constant(0)), (3, Gen.Choose(1, 10_800)));
             var minutes = future ? Gen.Frequency((5, Gen.Choose(0, 600)), (1, Gen.Choose(-60, -1))) : Gen.Choose(0, 600);
-            var report =
+            var positionReport =
                 from position in Gen.Choose(0, 10_800)
                 from d in duration
                 from w in watched
-                select (position, d, w);
+                select (position, d, w, markOnly: false);
+            var mark =
+                from w in Gen.Elements(true, false)
+                select (position: 0, d: 0, w: (bool?)w, markOnly: true);
+            var report = complete ? positionReport : Gen.Frequency((3, positionReport), (1, mark));
             var reports =
                 from n in Gen.Choose(1, 5)
                 from parts in report.ArrayOf(n)
                 from times in minutes.ArrayOf(n)
-                select new Reports([.. parts.Zip(future ? times : Distinct(times), (p, t) => new Report(p.position, p.d, p.w, t))]);
+                select new Reports([.. parts.Zip(future ? times : Distinct(times), (p, t) => new Report(p.position, p.d, p.w, t, p.markOnly))]);
             return Arb.From(reports, Shrink);
         }
 
@@ -144,6 +188,7 @@ public sealed class ProgressMergeProperties : IDisposable
             for (var i = 0; i < arrived.Length; i++)
             {
                 var r = arrived[i];
+                if (r.MarkOnly) continue;
                 foreach (var simpler in new[] { r with { PositionS = 0 }, r with { DurationS = r.DurationS == 0 ? 0 : 1 } })
                 {
                     if (simpler == r) continue;

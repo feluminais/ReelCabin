@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 23;
+    private const int CurrentVersion = 24;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -216,6 +216,7 @@ public sealed class LibraryDatabase
             if (version < 21) MigrateToV21(connection);
             if (version < 22) MigrateToV22(connection);
             if (version < 23) MigrateToV23(connection);
+            if (version < 24) MigrateToV24(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -401,6 +402,18 @@ public sealed class LibraryDatabase
     private static void MigrateToV23(SqliteConnection connection) => Execute(connection,
         """
         UPDATE files SET tags = NULL WHERE instr(tags, '\u') > 0;
+        """);
+
+    // To v24: a time per progress field, so a report that leaves a field out neither changes nor blocks it. An existing
+    // row gets the time of its whole row for each field, so the next report settles as it did before. No unwatch is
+    // known to be newer than a stored position.
+    private static void MigrateToV24(SqliteConnection connection) => Execute(connection,
+        """
+        ALTER TABLE progress ADD COLUMN watched_at TEXT;
+        ALTER TABLE progress ADD COLUMN duration_at TEXT;
+        ALTER TABLE progress ADD COLUMN unwatched_at TEXT;
+        UPDATE progress SET updated_at = COALESCE(updated_at, last_played);
+        UPDATE progress SET watched_at = updated_at, duration_at = updated_at;
         """);
 
     private static long ReadVersion(SqliteConnection connection)
