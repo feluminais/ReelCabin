@@ -131,7 +131,7 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
             StoreMark(connection, transaction, userId, fileId, watched, now, onlyIfNewer: false);
 
         if (watched) WatchHistory.Mark(connection, transaction, userId, fileIds, now);
-        else WatchHistory.Unmark(connection, transaction, userId, fileIds);
+        else Unwatch(connection, transaction, userId, fileIds, now, tookIt: true);
         transaction.Commit();
     }
 
@@ -148,6 +148,7 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
     /// </summary>
     public void ResetProgress(int userId, int fileId)
     {
+        var now = Now();
         using var connection = db.Open();
         using var transaction = connection.BeginTransaction();
         connection.Execute(
@@ -157,8 +158,8 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
             VALUES (@userId, @fileId, 0, 0, 0, NULL, @now, @now, @now)
             ON CONFLICT(user_id, file_id) DO UPDATE SET {ResetSet}
             """,
-            new { userId, fileId, now = Now() }, transaction);
-        WatchHistory.Unmark(connection, transaction, userId, [fileId]);
+            new { userId, fileId, now }, transaction);
+        Unwatch(connection, transaction, userId, [fileId], now, tookIt: true);
         transaction.Commit();
     }
 
@@ -168,7 +169,10 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
     /// fast would beat every honest report for that hour. A tie goes to the later arrival, which two reports from such
     /// a phone can be.
     /// </summary>
-    /// <returns>Whether any of it was stored. The watched flag may stay as it was while the position moves.</returns>
+    /// <returns>
+    /// Whether any of it was stored, on this file or, for an unwatch, on another file of what it holds. The watched
+    /// flag may stay as it was while the position moves.
+    /// </returns>
     /// <exception cref="ArgumentException">The file or the user doesn't exist.</exception>
     public bool SaveIfNewer(int userId, int fileId, ProgressEntry entry)
     {
@@ -213,20 +217,18 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
                     at,
                 },
                 transaction).ToList();
-            if (stored.Count == 0) return false;
-
             // The report's own position is what its device held after its own unwatch, so only a newer one resets it.
-            ForgetFinishedPosition(connection, transaction, userId, fileId, arrivingUnwatch: null);
+            if (stored.Count > 0)
+                ForgetFinishedPosition(connection, transaction, userId, fileId, arrivingUnwatch: null);
 
-            // The flag a report lost on changes no mark.
-            if (entry.Watched is { } flag && stored[0] == at)
-            {
-                if (flag) WatchHistory.Mark(connection, transaction, userId, [fileId], at);
-                else WatchHistory.Unmark(connection, transaction, userId, [fileId]);
-            }
+            // The flag a report lost on marks nothing. An unwatch still speaks for the other files of what it holds.
+            var tookFlag = stored.Count > 0 && stored[0] == at;
+            var changed = stored.Count > 0;
+            if (entry.Watched == true && tookFlag) WatchHistory.Mark(connection, transaction, userId, [fileId], at);
+            if (entry.Watched == false) changed |= Unwatch(connection, transaction, userId, [fileId], at, tookFlag);
 
             transaction.Commit();
-            return true;
+            return changed;
         }
         catch (Exception e) when (IsUnknownFile(e))
         {
@@ -239,7 +241,7 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
     /// watched-only reports from remote devices, so a delayed mark cannot undo a later mark or reset. A play since then
     /// says nothing of the flag and doesn't block it. Times are taken as in <see cref="SaveIfNewer"/>.
     /// </summary>
-    /// <returns>Whether the mark was applied.</returns>
+    /// <returns>Whether the mark was applied, for an unwatch on this file or another file of what it holds.</returns>
     /// <exception cref="ArgumentException">The file or the user doesn't exist.</exception>
     public bool SetWatchedIfNewer(int userId, int fileId, bool watched, DateTimeOffset at)
     {
@@ -249,11 +251,8 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
         try
         {
             var applied = StoreMark(connection, transaction, userId, fileId, watched, stamped, onlyIfNewer: true);
-            if (applied)
-            {
-                if (watched) WatchHistory.Mark(connection, transaction, userId, [fileId], stamped);
-                else WatchHistory.Unmark(connection, transaction, userId, [fileId]);
-            }
+            if (watched && applied) WatchHistory.Mark(connection, transaction, userId, [fileId], stamped);
+            if (!watched) applied = Unwatch(connection, transaction, userId, [fileId], stamped, applied);
 
             transaction.Commit();
             return applied;
@@ -300,6 +299,23 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
         var applied = connection.Query<string?>(sql, new { userId, fileId, at }, transaction).SingleOrDefault() == at;
         if (!watched) ForgetFinishedPosition(connection, transaction, userId, fileId, arrivingUnwatch: at);
         return applied;
+    }
+
+    /// <summary>
+    /// Applies an unwatch made at <paramref name="at"/> to the other files of what these hold
+    /// (<see cref="WatchHistory.OtherFiles"/>) by the rule each file's own flag follows, then takes back the marks if
+    /// any flag took it. The files themselves are stored already.
+    /// </summary>
+    /// <param name="tookIt">Whether the flag of these files took the unwatch.</param>
+    /// <returns>Whether any flag took it.</returns>
+    private static bool Unwatch(
+        SqliteConnection connection, SqliteTransaction transaction, int userId, IReadOnlyCollection<int> fileIds,
+        string at, bool tookIt)
+    {
+        foreach (var other in WatchHistory.OtherFiles(connection, transaction, fileIds))
+            tookIt |= StoreMark(connection, transaction, userId, other, watched: false, at, onlyIfNewer: true);
+        if (tookIt) WatchHistory.Unmark(connection, transaction, userId, fileIds);
+        return tookIt;
     }
 
     /// <summary>

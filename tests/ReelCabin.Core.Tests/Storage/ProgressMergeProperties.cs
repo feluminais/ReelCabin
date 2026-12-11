@@ -25,7 +25,8 @@ public sealed class ProgressMergeProperties : IDisposable
     private readonly LibraryDatabase _db;
     private readonly FakeClock _clock = new();
     private readonly ProgressStore _store;
-    private readonly int _fileId;
+    // Two copies of one episode: unwatching either takes the flag off the other.
+    private readonly int[] _fileIds;
 
     public ProgressMergeProperties()
     {
@@ -35,11 +36,15 @@ public sealed class ProgressMergeProperties : IDisposable
         connection.Execute("INSERT INTO folders(path, enabled, added_at) VALUES ('X:\\Media', 1, '2026-01-01')");
         var show = connection.ExecuteScalar<int>("INSERT INTO titles(tmdb_id, kind, name) VALUES (70523, 'show', 'Dark') RETURNING id");
         var episode = connection.ExecuteScalar<int>("INSERT INTO episodes(title_id, season, number) VALUES (@show, 1, 1) RETURNING id", new { show });
-        _fileId = connection.ExecuteScalar<int>(
-            "INSERT INTO files(folder_id, rel_path, size, mtime, first_seen, missing, parsed_json, status) " +
-            "VALUES (1, 'a.mkv', 1, 1, '2026-01-01', 0, '{}', 'matched') RETURNING id");
-        connection.Execute("INSERT INTO file_titles(file_id, title_id, confidence, source) VALUES (@_fileId, @show, 1, 'auto')", new { _fileId, show });
-        connection.Execute("INSERT INTO file_episodes(file_id, episode_id, part) VALUES (@_fileId, @episode, NULL)", new { _fileId, episode });
+        _fileIds = [.. new[] { "a.mkv", "a.1080p.mkv" }.Select(name =>
+        {
+            var fileId = connection.ExecuteScalar<int>(
+                "INSERT INTO files(folder_id, rel_path, size, mtime, first_seen, missing, parsed_json, status) " +
+                "VALUES (1, @name, 1, 1, '2026-01-01', 0, '{}', 'matched') RETURNING id", new { name });
+            connection.Execute("INSERT INTO file_titles(file_id, title_id, confidence, source) VALUES (@fileId, @show, 1, 'auto')", new { fileId, show });
+            connection.Execute("INSERT INTO file_episodes(file_id, episode_id, part) VALUES (@fileId, @episode, NULL)", new { fileId, episode });
+            return fileId;
+        })];
     }
 
     public void Dispose()
@@ -80,29 +85,30 @@ public sealed class ProgressMergeProperties : IDisposable
         foreach (var report in reports)
         {
             var at = _clock.GetUtcNow().AddMinutes(-report.MinutesAgo);
-            if (report.MarkOnly) _store.SetWatchedIfNewer(Owner, _fileId, report.Watched!.Value, at);
-            else _store.SaveIfNewer(Owner, _fileId, new ProgressEntry(report.PositionS, report.DurationS, report.Watched, at));
+            var fileId = _fileIds[report.File];
+            if (report.MarkOnly) _store.SetWatchedIfNewer(Owner, fileId, report.Watched!.Value, at);
+            else _store.SaveIfNewer(Owner, fileId, new ProgressEntry(report.PositionS, report.DurationS, report.Watched, at));
         }
 
         // Every column, so a time the merge keeps per field counts too.
         using var read = _db.Open();
-        var row = read.Query("SELECT * FROM progress WHERE user_id = @Owner AND file_id = @_fileId", new { Owner, _fileId })
-            .Select(r => string.Join(", ", ((IDictionary<string, object?>)r).Select(c => $"{c.Key} = {c.Value ?? "null"}")))
-            .SingleOrDefault();
-        return new Settled(row, string.Join(",", _store.WatchedEpisodeIds(Owner)));
+        var rows = read.Query("SELECT * FROM progress WHERE user_id = @Owner ORDER BY file_id", new { Owner })
+            .Select(r => string.Join(", ", ((IDictionary<string, object?>)r).Select(c => $"{c.Key} = {c.Value ?? "null"}")));
+        return new Settled(string.Join(" | ", rows), string.Join(",", _store.WatchedEpisodeIds(Owner)));
     }
 
-    /// <param name="Row">The whole progress row, the time of each field included, or null for none.</param>
-    private sealed record Settled(string? Row, string WatchedEpisodes);
+    /// <param name="Rows">The whole progress row of each copy, the time of each field included.</param>
+    private sealed record Settled(string Rows, string WatchedEpisodes);
 
     /// <param name="MarkOnly">A watched or unwatched mark sent with no position, as an outbox sends one.</param>
     /// <param name="MinutesAgo">When the report was made, before the store's clock. Negative is ahead of it.</param>
-    private sealed record Report(int PositionS, int DurationS, bool? Watched, int MinutesAgo, bool MarkOnly = false)
+    /// <param name="File">Which copy of the episode the report is for, 0 or 1.</param>
+    private sealed record Report(int PositionS, int DurationS, bool? Watched, int MinutesAgo, bool MarkOnly = false, int File = 0)
     {
         public override string ToString() =>
             MarkOnly
-                ? $"(mark {(Watched == true ? "watched" : "unwatched")}, {When})"
-                : $"({PositionS} s of {(DurationS == 0 ? "unknown" : DurationS + " s")}, watched {(Watched is { } w ? w.ToString() : "unsaid")}, {When})";
+                ? $"(copy {File}: mark {(Watched == true ? "watched" : "unwatched")}, {When})"
+                : $"(copy {File}: {PositionS} s of {(DurationS == 0 ? "unknown" : DurationS + " s")}, watched {(Watched is { } w ? w.ToString() : "unsaid")}, {When})";
 
         private string When => MinutesAgo >= 0 ? $"{MinutesAgo} min ago" : $"{-MinutesAgo} min ahead";
     }
@@ -120,23 +126,23 @@ public sealed class ProgressMergeProperties : IDisposable
         /// while the newest of them does not. Whether its place goes back to 0 then depends on which duration was
         /// stored when the unwatch was checked.
         /// </summary>
-        public bool DurationRaceAfterUnwatch
+        /// <remarks>Checked per copy. An unwatch of either copy counts, as it unwatches the other too.</remarks>
+        public bool DurationRaceAfterUnwatch => Enumerable.Range(0, 2).Any(DurationRaceOn);
+
+        private bool DurationRaceOn(int file)
         {
-            get
-            {
-                var positions = Arrived.Where(r => !r.MarkOnly).ToList();
-                if (positions.Count == 0) return false;
+            var positions = Arrived.Where(r => !r.MarkOnly && r.File == file).ToList();
+            if (positions.Count == 0) return false;
 
-                var newest = positions.MinBy(r => r.MinutesAgo)!;
-                if (newest.DurationS != 0) return false;
-                if (!Arrived.Any(r => r.Watched == false && r.MinutesAgo < newest.MinutesAgo)) return false;
+            var newest = positions.MinBy(r => r.MinutesAgo)!;
+            if (newest.DurationS != 0) return false;
+            if (!Arrived.Any(r => r.Watched == false && r.MinutesAgo < newest.MinutesAgo)) return false;
 
-                var known = positions.Where(r => r.DurationS > 0).ToList();
-                if (known.Count == 0) return false;
+            var known = positions.Where(r => r.DurationS > 0).ToList();
+            if (known.Count == 0) return false;
 
-                var settled = known.MinBy(r => r.MinutesAgo)!.DurationS;
-                return known.Any(r => Finished(newest.PositionS, r.DurationS)) && !Finished(newest.PositionS, settled);
-            }
+            var settled = known.MinBy(r => r.MinutesAgo)!.DurationS;
+            return known.Any(r => Finished(newest.PositionS, r.DurationS)) && !Finished(newest.PositionS, settled);
         }
 
         // WatchRules.IsWatched, in whole seconds.
@@ -160,7 +166,9 @@ public sealed class ProgressMergeProperties : IDisposable
                 from n in Gen.Choose(1, 5)
                 from parts in report.ArrayOf(n)
                 from times in minutes.ArrayOf(n)
-                select new Reports([.. parts.Zip(future ? times : Distinct(times), (p, t) => new Report(p.position, p.d, p.w, t, p.markOnly))]);
+                from files in Gen.Choose(0, 1).ArrayOf(n)
+                select new Reports([.. parts.Zip(future ? times : Distinct(times), files).Select(x =>
+                    new Report(x.First.position, x.First.d, x.First.w, x.Second, x.First.markOnly, x.Third))]);
             return Arb.From(reports, Shrink);
         }
 
@@ -188,8 +196,10 @@ public sealed class ProgressMergeProperties : IDisposable
             for (var i = 0; i < arrived.Length; i++)
             {
                 var r = arrived[i];
-                if (r.MarkOnly) continue;
-                foreach (var simpler in new[] { r with { PositionS = 0 }, r with { DurationS = r.DurationS == 0 ? 0 : 1 } })
+                var simplerOnes = r.MarkOnly
+                    ? new[] { r with { File = 0 } }
+                    : [r with { File = 0 }, r with { PositionS = 0 }, r with { DurationS = r.DurationS == 0 ? 0 : 1 }];
+                foreach (var simpler in simplerOnes)
                 {
                     if (simpler == r) continue;
                     var copy = (Report[])arrived.Clone();
