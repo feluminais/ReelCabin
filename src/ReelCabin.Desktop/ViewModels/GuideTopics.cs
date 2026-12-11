@@ -358,12 +358,12 @@ public static class GuideTopics
                 [
                     "Open Needs review, at the bottom of the sidebar. It shows while files wait.",
                     "Choose Play on a row to see what the file is. No progress is saved.",
-                    "Pick a candidate with Use this, or search for the right title first.",
+                    "Choose Use this beside the right title. Or choose Search titles, and pick it in the Fix match window.",
                 ], Numbered: true),
                 new("A wrong match",
                 [
                     "On the title's page, open More actions (⋯) and choose Fix match. Or right-click its poster.",
-                    "Search for the right title and choose Use this.",
+                    "In the Fix match window, search for the right title, select it and choose Use this.",
                 ], Numbered: true),
                 new("Leave unmatched",
                 [
@@ -386,6 +386,7 @@ public static class GuideTopics
                 new("Notes",
                 [
                     "Fix match on a show's page or card applies to the other episodes of its show folders, including ones added later.",
+                    "In the Fix match window, the search also takes a year after the title (Heat 1995). Press the Up or Down arrow key to select a title, then Enter to use it.",
                     "Match automatically, in the Fix match window: drops your pick and identifies the files again.",
                     "Fixing a match needs the internet and a TMDB or OMDb key.",
                 ]),

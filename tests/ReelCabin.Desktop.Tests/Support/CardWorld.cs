@@ -81,9 +81,9 @@ internal sealed class CardWorld
             return Task.FromResult(ConfirmAnswer);
         },
         picker => OnChoosePoster?.Invoke(picker) ?? Task.CompletedTask,
-        (name, kind, offerAutomatic) =>
+        question =>
         {
-            MatchesAsked.Add((name, kind, offerAutomatic));
+            MatchesAsked.Add((question.Name, question.Kind, question.Automatic));
             return Task.FromResult(MatchAnswer);
         },
         message =>

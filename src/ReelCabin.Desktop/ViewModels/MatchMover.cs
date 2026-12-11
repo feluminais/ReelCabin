@@ -7,6 +7,15 @@ namespace ReelCabin.Desktop.ViewModels;
 /// <summary>Moving a title to the TMDB title picked in "Fix match", for the title page and a card's menu.</summary>
 internal static class MatchMover
 {
+    /// <summary>Asks in the "Fix match" window what a title's files are: the answer, or null.</summary>
+    public static async Task<MatchAnswer?> AskAsync(TitleServices services, IReadOnlyList<int> fileIds, string name, TitleKind kind, bool automatic)
+    {
+        var paths = await Task.Run(() => services.Edits.FilePaths(fileIds));
+        var file = paths.Count == 0 ? null : Path.GetFileName(paths[0]);
+        if (paths.Count > 1) file = $"{file} and {Plural.Of(paths.Count - 1, "more file")}";
+        return await services.Dialogs.ChooseMatch(new MatchQuestion(name, kind, file, Automatic: automatic));
+    }
+
     /// <summary>
     /// The library fixes one file at a time, so every file is moved, one after the other. The first failure stops the
     /// run. What already moved stays moved, and the problem says how many did.

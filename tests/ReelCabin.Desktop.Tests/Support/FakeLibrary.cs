@@ -12,7 +12,10 @@ internal sealed class FakeLibrary : IOwnerLibrary
 
     public int FilesBehindLinks() => LinkedFiles;
 
-    public IReadOnlyList<string> FilePaths(IReadOnlyCollection<int> fileIds) => [];
+    /// <summary>What <see cref="FilePaths"/> answers for any files.</summary>
+    public IReadOnlyList<string> Paths { get; set; } = [];
+
+    public IReadOnlyList<string> FilePaths(IReadOnlyCollection<int> fileIds) => Paths;
 
     public List<FolderRow> FolderRows { get; } = [];
 

@@ -224,12 +224,12 @@ public sealed class Dialogs
         }
     }
 
-    /// <summary>The "Fix match" search for a title. What it was answered with, or null.</summary>
-    public async Task<MatchAnswer?> ChooseMatchAsync(Func<Action<MatchAnswer?>, FixMatchPickerViewModel> search, string name)
+    /// <summary>The "Fix match" window. What it was answered with, or null.</summary>
+    public async Task<MatchAnswer?> ChooseMatchAsync(Func<Action<MatchAnswer?>, FixMatchPickerViewModel> search)
     {
         if (ShownOwner() is not { } owner) return null;
 
-        return await new FixMatchDialog(search, name).ShowDialog<MatchAnswer?>(owner);
+        return await new FixMatchDialog(search).ShowDialog<MatchAnswer?>(owner);
     }
 
     /// <summary>"Set episode" for one file. The episode and part picked, or null.</summary>

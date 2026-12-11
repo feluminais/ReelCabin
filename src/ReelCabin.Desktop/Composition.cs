@@ -566,24 +566,9 @@ public static class Composition
                     dialogs.AskNameAsync,
                     (question, yes) => dialogs.ConfirmAsync(question, yes, danger: true),
                     dialogs.ChoosePosterAsync,
-                    (name, kind, offerAutomatic) => dialogs.ChooseMatchAsync(
-                        answer => new FixMatchPickerViewModel(
-                            sp.GetRequiredService<ISearchService>(), sp.GetRequiredService<ActivityHub>(), name, kind,
-                            choice =>
-                            {
-                                answer(new MatchAnswer(choice));
-                                return Task.CompletedTask;
-                            },
-                            () => answer(null),
-                            offerAutomatic
-                                ? () =>
-                                {
-                                    answer(MatchAnswer.Automatic);
-                                    return Task.CompletedTask;
-                                }
-                                : null,
-                            ratings.Current),
-                        name),
+                    question => dialogs.ChooseMatchAsync(answer => new FixMatchPickerViewModel(
+                        sp.GetRequiredService<ISearchService>(), sp.GetRequiredService<PosterLoader>(), sp.GetRequiredService<ActivityHub>(),
+                        question, answer, ratings.Current)),
                     dialogs.ShowMessageAsync,
                     () => dialogs.PickImageAsync())
                 {
