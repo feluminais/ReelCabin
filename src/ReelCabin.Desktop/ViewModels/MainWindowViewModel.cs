@@ -117,6 +117,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Search = new SearchPaletteViewModel(
             titles.Search,
             library,
+            posters,
             new PaletteActions(OpenTitleFromSearch, OpenOnlineTitle, () => Navigate(SettingsPage), RescanAsync, ShowHiddenItems,
                 OpenBrowse),
             hub,
@@ -134,11 +135,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
             [SettingsPage] = settings,
         };
         var sidebar = new List<NavItem> { new(HomePage, "Home"), new(MoviesPage, "Movies"), new(ShowsPage, "Shows") };
-        // Collections are the owner's, like the watchlist.
-        if (titles.Owner is { } owner)
+        if (titles.Collections is { } collections)
         {
             _pages[CollectionsPage] = new CollectionsViewModel(
-                owner, titles.Watchlist, hub, posters, OpenTitle, OpenOnlineTitle, _cards, titles.Ratings);
+                collections, titles.Watchlist, hub, posters, OpenTitle, OpenOnlineTitle, _cards, titles.Ratings, titles.CollectionLooks, _capabilities);
             sidebar.Add(new NavItem(CollectionsPage, "Collections"));
         }
 

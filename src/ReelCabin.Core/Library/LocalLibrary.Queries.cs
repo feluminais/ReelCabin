@@ -52,8 +52,9 @@ public sealed partial class LocalLibrary
         var snapshot = Snapshot();
         return Cards(snapshot, includeHidden: false, kind)
             .Where(c => c.Kind != TitleKind.Show || snapshot.Titles[c.TitleId].TmdbId is not null)
-            // A file that needs review is listed there. One still waiting to be looked up stays.
-            .Where(c => !c.Offline || snapshot.FilesByTitle[c.TitleId].Any(f => f.Status != "review"))
+            // A file that needs review is listed there, and one left without a match was seen there. One still waiting to
+            // be looked up stays.
+            .Where(c => !c.Offline || snapshot.FilesByTitle[c.TitleId].Any(f => f.Status != "review" && !f.PickedByHand))
             // Removed by the user. It returns when a file of the title is added later.
             .Where(c => !snapshot.RecentDismissed.TryGetValue(c.TitleId, out var dismissedAt) || c.DateAdded > dismissedAt)
             .OrderByDescending(c => c.DateAdded).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal)
@@ -113,11 +114,14 @@ public sealed partial class LocalLibrary
 
     public IReadOnlyList<CollectionView> Collections(bool includeHidden)
     {
-        // One small query first: a library without collections isn't read whole to say so.
-        if (!_viewer.SeesHidden || _collections.All().Count == 0) return [];
+        // A small query first: a library without collections isn't read whole to say so.
+        var rows = _collections.All();
+        if (rows.Count == 0) return [];
 
+        var members = _collections.Members().ToLookup(m => m.CollectionId);
+        var savedMembers = _collections.Saved().ToLookup(s => s.CollectionId);
         var snapshot = Snapshot();
-        var cards = Sorted(Cards(snapshot, includeHidden), TitleSort.DateAdded).ToList();
+        var cards = Sorted(Cards(snapshot, includeHidden && _viewer.SeesHidden), TitleSort.DateAdded).ToList();
 
         // A watchlist title whose files have arrived is a library title from then on, the way the watchlist marks it.
         var held = new Dictionary<(int, TitleKind), int>();
@@ -126,13 +130,13 @@ public sealed partial class LocalLibrary
             if (title.TmdbId is { } tmdbId && !snapshot.FilesByTitle[titleId].All(f => f.Missing)) held[(tmdbId, title.Kind)] = titleId;
         }
 
-        return snapshot.Library.Collections
+        return rows
             .OrderBy(c => c.Position).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal).ThenBy(c => c.Id)
             .Select(c =>
             {
-                var places = snapshot.Library.CollectionTitles[c.Id].ToDictionary(m => m.TitleId, m => m.Position);
+                var places = members[c.Id].ToDictionary(m => m.TitleId, m => m.Position);
                 var saved = new List<SavedRef>();
-                foreach (var member in snapshot.Library.CollectionSaved[c.Id].OrderBy(m => m.Position))
+                foreach (var member in savedMembers[c.Id].OrderBy(m => m.Position))
                 {
                     if (held.TryGetValue((member.TmdbId, member.Kind), out var titleId)) places.TryAdd(titleId, member.Position);
                     else saved.Add(new SavedRef(member.TmdbId, member.Kind));
@@ -140,7 +144,7 @@ public sealed partial class LocalLibrary
 
                 // The cards are newest first, and the sort keeps that order among equal places.
                 var titles = cards.Where(card => places.ContainsKey(card.TitleId)).OrderBy(card => places[card.TitleId]).ToList();
-                return new CollectionView(c.Id, c.Name, titles, saved) { PosterPath = c.PosterPath };
+                return new CollectionView(c.Id, c.Name, titles, saved) { PosterPath = c.PosterPath, Look = c.Look, Revision = c.Revision };
             })
             .ToList();
     }
@@ -478,7 +482,8 @@ public sealed partial class LocalLibrary
                 title.TmdbId is null, hidden, files.All(f => f.Missing), files.Max(f => f.FirstSeen), title.Facts,
                 snapshot.MarkedShows.ContainsKey(titleId) || IsTitleWatched(snapshot, title, files),
                 title.TmdbId, StateOf(snapshot, title, next, next is { InProgress: true }, unread),
-                title.RatingFrom, title.TmdbRating, title.ImdbRating, title.TmdbVotes, title.ImdbVotes);
+                title.RatingFrom, title.TmdbRating, title.ImdbRating, title.TmdbVotes, title.ImdbVotes,
+                title.TmdbId is null && files.All(f => f.PickedByHand));
         }
     }
 

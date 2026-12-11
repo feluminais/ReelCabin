@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Settings;
@@ -5,7 +7,7 @@ using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Library;
 
-public sealed class SearchService(
+public sealed partial class SearchService(
     ILibrary library,
     IMetadataProvider provider,
     Connectivity connectivity,
@@ -68,6 +70,38 @@ public sealed class SearchService(
             return new SearchResults(local, [], StateOf(Failure(e).Reason), Problem: e.Problem);
         }
     }
+
+    public async Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> SearchTitlesAsync(string query, TitleKind? kind, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var text = query.Trim();
+        if (text.Length == 0) return new([]);
+        if (!connectivity.IsOnline) return new(null, Offline);
+
+        try
+        {
+            var found = await FindAsync(text, null).ConfigureAwait(false);
+            // "Heat 1995". The whole text goes first, since a title can end in a year ("Wonder Woman 1984").
+            if (found.Count == 0 && TrailingYear().Match(text) is { Success: true } match)
+                found = await FindAsync(match.Groups["title"].Value, int.Parse(match.Groups["year"].ValueSpan, CultureInfo.InvariantCulture)).ConfigureAwait(false);
+            return new(found);
+        }
+        catch (MetadataUnavailableException e)
+        {
+            return new(null, Failure(e));
+        }
+
+        async Task<IReadOnlyList<SearchCandidate>> FindAsync(string title, int? year)
+        {
+            if (kind is { } one) return await provider.SearchAsync(title, year, one, ct).ConfigureAwait(false);
+
+            var all = await provider.SearchAnyAsync(title, ct).ConfigureAwait(false);
+            return year is null ? all : all.Where(c => c.Year == year).ToList(); // a search of both kinds takes no year
+        }
+    }
+
+    [GeneratedRegex(@"^(?<title>.*\S)\s+\(?(?<year>(19|20)\d\d)\)?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
+    private static partial Regex TrailingYear();
 
     public async Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(
         TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
@@ -173,6 +207,20 @@ public sealed class SearchService(
         try
         {
             return new(await provider.GetPersonCreditsAsync(personId, ct).ConfigureAwait(false));
+        }
+        catch (MetadataUnavailableException e)
+        {
+            return new(null, Failure(e));
+        }
+    }
+
+    public async Task<OnlineAnswer<PersonDetails>> GetPersonAsync(int personId, CancellationToken ct)
+    {
+        if (!connectivity.IsOnline) return new(null, Offline);
+
+        try
+        {
+            return new(await provider.GetPersonAsync(personId, ct).ConfigureAwait(false));
         }
         catch (MetadataUnavailableException e)
         {

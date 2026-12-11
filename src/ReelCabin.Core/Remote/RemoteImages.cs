@@ -46,6 +46,7 @@ public sealed class RemoteImages(
     /// <param name="width">342 or 780 for a poster, 300 for an episode still, 185 for a person's photo.</param>
     public async Task<string?> GetAsync(string posterPath, int width, CancellationToken ct)
     {
+        if (width == ImageCache.OriginalWidth) width = 780; // the largest the server hands out
         if (width is not (185 or 300 or 342 or 780)) throw new ArgumentOutOfRangeException(nameof(width), width, "Only 185, 300, 342 and 780 are cached.");
 
         if (FileNameOf(posterPath) is not { } file) return null;

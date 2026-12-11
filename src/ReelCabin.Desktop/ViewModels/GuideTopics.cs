@@ -182,9 +182,16 @@ public static class GuideTopics
                     [
                         new("Locate…", ["Points the folder to where it was moved or copied.", "Kept"]),
                         new("Disable", ["Takes the folder's titles out of the library. Enable brings them back.", "Kept"]),
-                        new("Remove", ["Takes the folder's titles out of the library.", "Progress, fixed matches and file edits deleted; title names, posters and collections kept"], FallbackIcon: "IconDelete"),
+                        new("Remove", ["Takes the folder's titles out of the library.", "Progress, fixed matches and file edits deleted; title names, posters and collections kept"], FallbackIcon: "IconRemoveFromLibrary"),
                     ],
                     [8, 18, 8])),
+                new("Ignored",
+                [
+                    "Under a folder: lists its folders with no video and its files marked Not a movie or show.",
+                    "Move (the folder with an arrow): asks for another folder and moves the item there.",
+                    "Delete (the bin): asks, then sends the item to the Recycle Bin.",
+                    "Add back (on a marked file): identifies it again.",
+                ]),
                 new("Notes",
                 [
                     "Files are rescanned at every start and while the app is open.",
@@ -201,7 +208,7 @@ public static class GuideTopics
                 [
                     "Continue watching: titles you started, with the next episode of each show.",
                     "Recently added: titles most recently added to the library.",
-                    "Q and E page through Continue watching, A and D through Recently added.",
+                    $"{Shortcuts.ContinueBack.KeysText} and {Shortcuts.ContinueNext.KeysText} page through Continue watching, {Shortcuts.RecentBack.KeysText} and {Shortcuts.RecentNext.KeysText} through Recently added.",
                     "List, Tiles (icons beside the heading of a full Continue watching or Recently added list): show the list as rows or as posters. Each list keeps its choice.",
                     "Reset episode progress, Reset show progress (right-click a show's Continue watching card): the episode or the whole show becomes unwatched.",
                     "Remove from Recently added (right-click a Recently added card): takes the title off the list until a new file of it is added.",
@@ -223,21 +230,27 @@ public static class GuideTopics
                     Table: new(
                         ["Action", "Mouse", "Keyboard"],
                         [
-                            new("Open a title's menu", ["Right-click its poster", "Menu key or Shift+F10"]),
-                            new("Select several", ["Ctrl+click, or press and hold a poster", "None"]),
-                            new("Select a range", ["Shift+click", "None"]),
-                            new("Select every title shown", ["None", "Ctrl+A"]),
-                            new("End the selection", ["None", "Escape"]),
-                            new("Go back", ["Back, or the mouse's back button", "Escape or Backspace"]),
+                            new("Open a title's menu", ["Right-click its poster", Shortcuts.Menu.KeysText]),
+                            new("Select several", [$"{Shortcuts.Select.KeysText}, or press and hold a poster", "None"]),
+                            new("Select a range", [Shortcuts.SelectRange.KeysText, "None"]),
+                            new("Select every title shown", ["None", Shortcuts.SelectAll.KeysText]),
+                            new("End the selection", ["None", Shortcuts.EndSelection.KeysText]),
+                            new("Go back", ["Back, or the mouse's back button", $"{Shortcuts.Leave.KeysText}, {Shortcuts.Back.KeysText}"]),
+                            new("Go forward", ["The mouse's forward button", Shortcuts.Forward.KeysText]),
                         ],
                         [12, 14, 12])),
                 new("A title's page",
                 [
                     "Click a poster to open its title's page.",
                     "Episode graph: a show's seasons as a grid, coloured by rating or progress.",
+                    "Episode list (below the graph): click an episode's picture or Play to watch it. The eye marks it watched. More actions (⋯) opens the episode's menu.",
+                    "In your own library, an episode with no picture from TMDB shows a frame of its file, when Windows can play the format.",
+                    "Show episode frames on a show's page (Settings > Anti-spoiler): turn it off to hide the pictures in the episode list.",
                     "Refresh: fetches the title again from TMDB or OMDb.",
+                    "Ratings: click one to open the title on IMDb or TMDB in your browser.",
                     "Genres and cast: click a name to list its titles.",
                     "Show all (above the cast): lists the whole cast. A show's cast starts with the actors in the most episodes.",
+                    "View full size, Save poster (right-click the poster): shows it large, or saves the picture to your PC.",
                     "Point at an actor's name to see their photo.",
                     "Change picture (right-click an actor's name): uses a picture from this PC for that person on every title. Only this PC shows it. Reset picture removes it.",
                 ]),
@@ -268,12 +281,19 @@ public static class GuideTopics
                     "On Movies or Shows, drag a title onto a collection's name in the strip that appears. Selected titles go together.",
                     "In the Custom sort, drag a poster to a new place.",
                 ]),
+                new("The folder's look",
+                [
+                    "Right-click a collection. Choose photo takes a picture file, and Choose poster from collection takes a poster of a title inside it.",
+                    "Folder look, in the same menu: sets the folder's colour and blurs its photo. Use default goes back to the look in Settings.",
+                    "Collection tiles, in Settings > Title cards: sets both for every collection without a look of its own.",
+                ]),
                 new("Notes",
                 [
                     "A title can be in several collections, and stays on Movies or Shows.",
                     "A title you add goes to the end of the collection.",
                     "Titles on your watchlist can be added too. A collection lists them under On the watchlist until their files are in your library.",
                     "Deleting a collection keeps its titles.",
+                    "Each person watching a shared library has their own collections, the same on all their devices.",
                 ]),
             ],
             new("Open Collections", MainWindowViewModel.CollectionsPage)),
@@ -283,7 +303,7 @@ public static class GuideTopics
             [
                 new(null,
                 [
-                    "Press Ctrl+F and type the title.",
+                    $"Press {Shortcuts.Search.KeysText} and type the title.",
                     "Open it from the online results and choose Add to Watchlist.",
                 ], Numbered: true),
                 new("Notes",
@@ -296,7 +316,7 @@ public static class GuideTopics
             new("Open Watchlist", MainWindowViewModel.WatchlistPage)),
 
         new(GuidePage.Search, "Your library", "Search",
-            "Ctrl+F searches your library and online.",
+            $"{Shortcuts.Search.KeysText} searches your library and online.",
             [
                 new(null,
                 [
@@ -306,10 +326,12 @@ public static class GuideTopics
                     "Results tagged Library open the title's page in your library. Other results open its online page.",
                     "A genre, actor, director or decade such as \"90s\" lists its titles.",
                     "A person's, genre's or decade's page lists its titles in your library under Library, and other TMDB titles under Online. Online needs a TMDB key.",
-                    "On a person's page, Voice marks a voice part; Director, a title they only directed.",
+                    "On a person's page, Voice-over marks a voice part; Director, a title they only directed.",
+                    "Main character (on an actor's page): one of the first three names in a movie's cast, or in at least a third of a show's episodes. When the show's length isn't known, 10 episodes or more.",
+                    "Secondary character (on an actor's page): a smaller part. A part whose size isn't known shows under neither filter.",
                     "Filters set on a person's, genre's or decade's page stay on for the next such page you open within 30 minutes of leaving it.",
                     "Type > (the greater-than sign) at the start to list commands, such as Rescan library. Words after it narrow the list.",
-                    "Search movies, Search shows, Search people (commands): keep the results to one section until you press Escape, or Backspace in an empty box.",
+                    $"Search movies, Search shows, Search people (commands): keep the results to one section until you press {Shortcuts.ClearSearch.KeysText}, or {Shortcuts.RemoveFilter.KeysText} in an empty box.",
                     "An empty box lists your last 20 searches.",
                     "A search stays in the box for 5 minutes after you close it.",
                 ]),
@@ -346,6 +368,7 @@ public static class GuideTopics
                 new("Notes",
                 [
                     "With no TMDB or OMDb key, files wait until one is added.",
+                    "With both keys, OMDb finds titles while TMDB's request limit is reached or its key is rejected.",
                     "Tags also work as tmdb-123 or imdbid=tt0123456, in (), [] or {}.",
                 ]),
             ]),
@@ -356,17 +379,23 @@ public static class GuideTopics
                 new("Needs review",
                 [
                     "Open Needs review, at the bottom of the sidebar. It shows while files wait.",
-                    "Pick a candidate with Use this, or search for the right title first.",
+                    "Choose Play on a row to see what the file is. No progress is saved.",
+                    "Choose Use this beside the right title. Or choose Search titles, and pick it in the Fix match window.",
                 ], Numbered: true),
                 new("A wrong match",
                 [
                     "On the title's page, open More actions (⋯) and choose Fix match. Or right-click its poster.",
-                    "Search for the right title and choose Use this.",
+                    "In the Fix match window, search for the right title, select it and choose Use this.",
                 ], Numbered: true),
+                new("Leave unmatched",
+                [
+                    "On a row in Needs review: takes the file off the list and keeps it in Movies or Shows under its file name. For an episode, this includes the other waiting episodes of its show folder, and ones added there later.",
+                    "The file isn't identified again. To match it later, use Fix match on its page or card.",
+                ]),
                 new("Not a movie or show",
                 [
                     "For a sample, a clip or another stray file: choose Not a movie or show in More actions (⋯), or on its row in Needs review.",
-                    "The file isn't identified again. Restore, under its folder in Folders, brings it back.",
+                    "The file stays out of the library. To identify it again, choose Add back on its row under Ignored in Folders.",
                 ]),
                 new("Match folder",
                 [
@@ -379,6 +408,7 @@ public static class GuideTopics
                 new("Notes",
                 [
                     "Fix match on a show's page or card applies to the other episodes of its show folders, including ones added later.",
+                    "In the Fix match window, the search also takes a year after the title (Heat 1995). Press the Up or Down arrow key to select a title, then Enter to use it.",
                     "Match automatically, in the Fix match window: drops your pick and identifies the files again.",
                     "Fixing a match needs the internet and a TMDB or OMDb key.",
                 ]),
@@ -544,6 +574,12 @@ public static class GuideTopics
                         new("Another player", ["The app asks whether you finished."]),
                     ],
                     [16, 14])),
+                new("Collections and progress",
+                [
+                    "Press and hold a poster: Add to collection, Reset progress (once the title is watched or started), Remove from Recently added (on Home's Recently added row) or Remove from collection (in a collection).",
+                    "Collections (bottom of Home): press and hold a collection for Rename collection and Delete collection. Tap the Collections heading for New collection.",
+                    "Without a connection, collections open as they were last loaded and can't be changed.",
+                ]),
                 new("Notes",
                 [
                     "Away from your network, send an invite instead. The phone takes it under Paste the invite.",
@@ -559,7 +595,9 @@ public static class GuideTopics
                 [
                     "Theme, UI size (Display), Tile size (Title cards): set the look.",
                     "In Low-spec mode, choose No animations or shadows, Disable smooth scrolling, or Use less memory for posters. You can turn on more than one.",
+                    "Don't sleep while (Performance): keeps the PC awake in the cases you turn on.",
                     "Close to tray (title bar): keeps the app running without a window, so sharing continues.",
+                    "Ask again (Display, shown after you tick Don't ask again): brings those questions back.",
                     "Check for new versions: asks GitHub once a day. The status bar announces a newer version, and you install it yourself.",
                     "Library, settings and keys are kept in %LOCALAPPDATA%\\ReelCabin.",
                 ]),

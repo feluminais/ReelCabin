@@ -666,6 +666,20 @@ public class IdentifierTests : IDisposable
         Assert.Equal(949, result.Title!.TmdbId);
     }
 
+    // A request is worth sending only while what it finds could still be accepted, or while nothing is found at all.
+    [Theory]
+    [InlineData(true, 7)]
+    [InlineData(false, 10)]
+    public async Task ALongTitle_StopsShortening_OnceThereIsSomethingToShow(bool found, int searches)
+    {
+        if (found) _tmdb.OnSearch("one two three four five six seven eight nine ten", null, TitleKind.Movie, Film(1, "Unrelated", 1980));
+
+        var result = await Identify(Movie("one two three four five six seven eight nine ten"));
+
+        Assert.NotEqual(IdentificationStatus.Matched, result.Status);
+        Assert.Equal(searches, _tmdb.Searches.Count);
+    }
+
     [Fact]
     public async Task ShortenedTitle_DoesNotAutoAcceptTheWrongSequel()
     {

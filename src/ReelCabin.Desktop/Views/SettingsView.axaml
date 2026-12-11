@@ -28,6 +28,12 @@
             <Setter Property="Width" Value="18" />
             <Setter Property="Height" Value="18" />
         </Style>
+        <!-- A shortcut's row: the hairline on top, so a group's last row ends without one. -->
+        <Style Selector="Border.shortcut">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="Padding" Value="0,6" />
+        </Style>
         <Style Selector="Button.headingLink:pointerover Path.sectionIcon">
             <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
         </Style>
@@ -348,6 +354,10 @@
                                     </StackPanel>
                                     <CheckBox HorizontalAlignment="Left" Content="{Binding GrowLabel}" IsChecked="{Binding GrowWithWindow}" />
                                 </StackPanel>
+                                <StackPanel x:Name="SkippedQuestions" Orientation="Horizontal" Spacing="16" IsVisible="{Binding SkipsQuestions}">
+                                    <SelectableTextBlock IsTabStop="False" Text="Questions set to “Don't ask again”" VerticalAlignment="Center" />
+                                    <Button Content="Ask again" Command="{Binding AskAgainCommand}" />
+                                </StackPanel>
                             </StackPanel>
                         </StackPanel>
 
@@ -595,13 +605,38 @@
                                             <TextBlock Classes="muted" Text="{Binding PreviewCardSubtitle}"
                                                        FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis" />
                                         </controls:Marquee>
-                                        <controls:Marquee Margin="0,6,0,0" IsVisible="{Binding HasPreviewRatings}">
-                                            <controls:RatingLine Ratings="{Binding PreviewCardRatings}"
-                                                                 TextElement.Foreground="{DynamicResource MutedTextBrush}"
-                                                                 TextElement.FontSize="{DynamicResource SmallFontSize}" />
-                                        </controls:Marquee>
+                                        <controls:RatingLine Margin="0,6,0,0" Ratings="{Binding PreviewCardRatings}"
+                                                             IsVisible="{Binding HasPreviewRatings}"
+                                                             Arrangement="{DynamicResource CardRatingLayout}" ShowVotes="{DynamicResource CardVotesFit}"
+                                                             TextElement.Foreground="{DynamicResource MutedTextBrush}"
+                                                             TextElement.FontSize="{DynamicResource SmallFontSize}" />
                                     </StackPanel>
                                 </StackPanel>
+                            </Grid>
+
+                            <!-- Collection tiles: the look of every collection that has none of its own, on a sample folder. -->
+                            <Grid x:Name="CollectionTilesPart" ColumnDefinitions="*,Auto" ColumnSpacing="28" Margin="0,10,0,0"
+                                  IsVisible="{Binding ShowsCollectionTiles}">
+                                <StackPanel Spacing="12" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Collection tiles" />
+                                    <views:CollectionLookEditorView DataContext="{Binding CollectionTiles}" />
+                                    <Button x:Name="CollectionTilesResetButton" Classes="plain" Content="Reset" Margin="-10,0,0,0"
+                                            Command="{Binding ResetCollectionTilesCommand}" IsEnabled="{Binding CollectionTiles.CanReset}" />
+                                </StackPanel>
+                                <Panel x:Name="CollectionTileSample" Grid.Column="1" Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}"
+                                       VerticalAlignment="Top" IsHitTestVisible="False">
+                                    <controls:FolderShape Classes="folder" Tint="{Binding CollectionTiles.Tint}" />
+                                    <Border Margin="9,21,9,9" CornerRadius="4" ClipToBounds="True">
+                                        <!-- Larger than its frame, so a blur has no pale edge. -->
+                                        <Canvas Margin="-40" Background="#7FB2D9"
+                                                Effect="{Binding CollectionTiles.BlurPercent, Converter={x:Static vm:FolderColors.SampleBlur}}">
+                                            <Ellipse Canvas.Left="130" Canvas.Top="85" Width="44" Height="44" Fill="#FBE3A1" />
+                                            <Path Fill="#4E7A93" Data="M0,230 L90,130 L150,200 L190,160 L320,290 V600 H0 Z" />
+                                            <Path Fill="#2F5B4F" Data="M0,270 Q90,215 180,262 T360,250 V600 H0 Z" />
+                                            <Path Fill="#1E3B34" Data="M0,320 Q120,280 320,330 V600 H0 Z" />
+                                        </Canvas>
+                                    </Border>
+                                </Panel>
                             </Grid>
                         </StackPanel>
 
@@ -616,6 +651,10 @@
                                           OnContent="{Binding ShowCastEpisodeCountLabel}"
                                           OffContent="{Binding ShowCastEpisodeCountLabel}"
                                           AutomationProperties.Name="{Binding ShowCastEpisodeCountLabel}" />
+                            <ToggleSwitch x:Name="EpisodeFramesSwitch" IsChecked="{Binding ShowEpisodeFrames}"
+                                          OnContent="{Binding ShowEpisodeFramesLabel}"
+                                          OffContent="{Binding ShowEpisodeFramesLabel}"
+                                          AutomationProperties.Name="{Binding ShowEpisodeFramesLabel}" />
                         </StackPanel>
 
                         <Border x:Name="RuleBeforePerformance" Classes="rule" />
@@ -634,6 +673,20 @@
                                     <CheckBox Content="{Binding DisableSmoothScrollingLabel}" IsChecked="{Binding DisableSmoothScrolling}" />
                                     <CheckBox Content="{Binding LightPostersLabel}" IsChecked="{Binding LightPosters}" />
                                 </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="AwakePart" Spacing="8">
+                                <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="{Binding AwakeTitle}" />
+                                <ToggleSwitch x:Name="AwakeStreamingSwitch" IsChecked="{Binding AwakeWhileStreaming}" OnContent="{Binding AwakeStreamingLabel}"
+                                              OffContent="{Binding AwakeStreamingLabel}" AutomationProperties.Name="{Binding AwakeStreamingLabel}"
+                                              IsVisible="{Binding CanShare}" />
+                                <ToggleSwitch x:Name="AwakeSharingSwitch" IsChecked="{Binding AwakeWhileSharing}" OnContent="{Binding AwakeSharingLabel}"
+                                              OffContent="{Binding AwakeSharingLabel}" AutomationProperties.Name="{Binding AwakeSharingLabel}"
+                                              IsVisible="{Binding CanShare}" />
+                                <ToggleSwitch x:Name="AwakePlayingSwitch" IsChecked="{Binding AwakeWhilePlaying}" OnContent="{Binding AwakePlayingLabel}"
+                                              OffContent="{Binding AwakePlayingLabel}" AutomationProperties.Name="{Binding AwakePlayingLabel}" />
+                                <ToggleSwitch x:Name="AwakeOpenSwitch" IsChecked="{Binding AwakeWhileOpen}" OnContent="{Binding AwakeOpenLabel}"
+                                              OffContent="{Binding AwakeOpenLabel}" AutomationProperties.Name="{Binding AwakeOpenLabel}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding AwakeHint}" />
                             </StackPanel>
                         </StackPanel>
 
@@ -786,6 +839,57 @@
                                           HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                                 <views:EditedRatingsView DataContext="{Binding EditedRatings}" Margin="0,0,16,0" />
                             </ScrollViewer>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeShortcuts" Classes="rule" />
+
+                        <StackPanel x:Name="ShortcutsSection" Spacing="14" IsVisible="{Binding ShowShortcutsSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsShortcuts}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Shortcuts" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ItemsControl ItemsSource="{Binding ShortcutGroups}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="18" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ShortcutGroup">
+                                        <StackPanel Spacing="6">
+                                            <SelectableTextBlock IsTabStop="False" Classes="subLabel" TextWrapping="Wrap" Text="{Binding Place}" />
+                                            <ItemsControl ItemsSource="{Binding Shortcuts}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:Shortcut">
+                                                        <Border Classes="shortcut">
+                                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                                                                <SelectableTextBlock IsTabStop="False" TextWrapping="Wrap" Margin="0,1,0,0" Text="{Binding Action}" />
+                                                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Keys}">
+                                                                    <ItemsControl.ItemsPanel>
+                                                                        <ItemsPanelTemplate>
+                                                                            <WrapPanel LineSpacing="4" />
+                                                                        </ItemsPanelTemplate>
+                                                                    </ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate x:DataType="vm:ShortcutKey">
+                                                                            <StackPanel Orientation="Horizontal">
+                                                                                <TextBlock Classes="muted" Margin="6,0" Text="or" IsVisible="{Binding IsAlternative}" />
+                                                                                <Border Classes="kbd">
+                                                                                    <TextBlock Text="{Binding Text}" />
+                                                                                </Border>
+                                                                            </StackPanel>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
 
                         <Border x:Name="RuleBeforeAbout" Classes="rule" />

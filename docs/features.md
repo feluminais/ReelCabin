@@ -8,28 +8,39 @@
   you resize or maximise it, it opens the way you left it.
 - `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the description and
   rating of a show outside your library. Type `>` for commands such as *Rescan library*. With nothing typed it lists your
-  last 20 searches. A search stays in the box for 5 minutes after you close it.
+  last 20 searches. A search stays in the box for 5 minutes after you close it. Movies and shows are listed with their
+  posters.
 - `Ctrl+F` also finds genres, actors, directors and decades ("90s") among your titles and your watchlist, and picking
   one lists what has it. A person found online lists their movies and shows. Filters set on one of these pages stay on
   for the next one opened within 30 minutes of leaving it.
+- An actor's page filters by **Voice-over** and **On camera**, and by **Main character** (one of the first three names in
+  a movie's cast, or in at least a third of a show's episodes) and **Secondary character**. When a show's length isn't
+  known, 10 episodes or more count as main and 1 or 2 as secondary. A part whose size can't be told shows under neither.
 - **Movies**, **Shows** and the **Watchlist** filter by name, and under **Filters** by genre, actor, director or
   creator, decade, rating, length and language. Movies and shows can be narrowed to unwatched ones.
-- A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got.
+- A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got. Under it,
+  each episode of a season has a picture, its description and where you stopped. In your own library, an
+  episode TMDB has no picture for shows a frame of its file, when Windows can play the format. **Settings > Anti-spoiler** turns the pictures off.
+- The title's name and **Back** stay at the top of its page as you scroll down.
 - Right-click a poster (or press the Menu key or `Shift+F10`) to play, mark watched or unwatched, reset progress,
   rename, change the poster, fix a wrong match, hide or delete a title without opening its page. A Recently added
   poster can also be removed from that list.
+- On a title's page, right-click the poster to see it large or save the picture to your PC.
 - A new poster can be another one from TMDB or a picture from your PC. The app keeps its own copy of the picture, and
   people watching your shared library see it too.
 - A title TMDB has no poster for gets one from its files: a `poster.jpg`, `folder.jpg` or `<file name>-poster.jpg`
   beside the video, as Kodi, Jellyfin, Plex, Radarr and Sonarr save them, or the cover inside the file. A picture of
   a movie's folder is used only when no other title is in it, and of a show's folder only when no other show is.
-- A name, episode or rating line too long for its card scrolls slowly, resting at each end. **Settings > Title cards >
+- Two ratings always show whole on a card. On small tiles they drop the star and shrink the source tags, or go one under
+  the other.
+- A name or episode line too long for its card scrolls slowly, resting at each end. **Settings > Title cards >
   Scroll long text** turns that off, as does switching off Windows' animation effects; then the line is cut short and
   pointing at a name shows all of it.
 - To act on several titles at once, `Ctrl+click` one or hold the mouse button on it. Further clicks add and remove
   titles, `Shift+click` takes a range, `Ctrl+A` takes everything shown and `Escape` ends the selection.
 - `Escape` goes back from a title's page, an open collection or a list of results, and closes the Guide. `Backspace`,
   `Alt+Left` and the mouse's back button go back too, also between the pages the sidebar opens.
+- **Settings > Shortcuts** lists the app's keys, grouped by where they work.
 
 ## Watchlist
 
@@ -59,15 +70,22 @@ when you switch back. Titles you never moved go newest first, and a title you ad
 **Movies** and **Shows** have a **Custom** sort too. It starts in the order the titles were added, newest first, and
 dragging a title there moves it. A title added later goes to the top.
 
+**Settings > Title cards > Collection tiles** sets the colour of the folders and how much their photos are blurred. A
+collection can have its own: right-click it and choose **Folder look**. Its photo comes from a file with **Choose photo**,
+or from a title inside it with **Choose poster from collection**, which keeps a copy, so the photo stays when the title
+leaves.
+
 Collections live in ReelCabin's database, so no file is moved or renamed, and deleting a collection keeps its titles.
-People watching your shared library don't see collections.
+Each person watching your shared library has collections of their own, on their PCs and phones, and sees nobody else's.
+If a collection was renamed or deleted on another device first, a change to it isn't saved: the app says so and shows the
+collection as it is now.
 
 ## Ratings and fresh data
 
 **IMDb and TMDB ratings.** Every rating carries a small TMDB or IMDb label, and cards show it under the title. A
 **Continue watching** card shows the rating of the movie or show, whichever episode it is on. With both keys, cards,
 full lists, title pages and the episode hover card show both ratings, and **Show TMDB first** decides which one
-leads on cards and in search. Under **Episode graph ratings**, **Auto** follows that order and fills gaps from the other source.
+leads on cards and in search. On a title's page, clicking a rating opens the title on IMDb or TMDB in your browser. Under **Episode graph ratings**, **Auto** follows that order and fills gaps from the other source.
 Choose **IMDb** (via OMDb), **TMDB** or **IMDb pack** to colour the graph using one source.
 Switching needs no new requests. Search results show an IMDb rating only for titles ReelCabin already has stored.
 
@@ -100,7 +118,8 @@ airing. It works once a minute per title. A viewer on a shared library sees the 
 
 **Request limits.** ReelCabin counts its requests and keeps them under 900 a day and 150 an hour for OMDb (its free key
 allows 1,000 a day) and 2,000 an hour for TMDB. The counts survive a restart. Over a limit it shows what it has stored and
-says when requests are possible again.
+says when requests are possible again. With both keys, OMDb answers searches while TMDB's limit is used up or its key is
+rejected, and TMDB takes over again by itself.
 
 ## Library
 
@@ -110,6 +129,13 @@ says when requests are possible again.
   finishes. **Rescan library** on the status bar scans at once.
 - If a drive is unplugged or a file moves, the title keeps its progress and edits and recovers when the file returns. A file
   with the same name and size that turns up elsewhere in a library folder is relinked automatically.
+- Each folder on the **Folders** page lists under **Ignored** what it has that is not in the library: folders with no
+  video, and files marked **Not a movie or show**. Each can be moved to another folder or deleted there. A delete goes to
+  the Recycle Bin or is refused. A move never overwrites, and a move to another drive removes the original once the copy
+  is complete.
 - **Delete from disk** is a separate, explicit action, for one title or a selection. It names the files, asks first and
   sends them to the Recycle Bin when Windows allows it (network, removable or oversized files may be deleted permanently).
 - The status bar shows what the app is doing, such as scanning, identifying, offline or key missing.
+- The PC stays awake while someone streams or downloads from it. **Settings > Performance**, under **Don't sleep while**,
+  turns that off, or also keeps it awake while sharing is on, something is playing, or ReelCabin is open or in the tray.
+  The screen can still turn off.

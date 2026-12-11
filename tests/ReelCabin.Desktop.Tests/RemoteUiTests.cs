@@ -118,6 +118,19 @@ public sealed class RemoteUiTests : IDisposable
 
     // ---- What's gone ----
 
+    [Fact]
+    public void Settings_LeaveOutWhatOnlyAnOwnersPcDoes()
+    {
+        var viewer = NewSettings(AppCapabilities.Remote(Monitor()));
+        Assert.False(viewer.CanShare);
+        Assert.DoesNotContain(viewer.ShortcutGroups, g => g.OwnerOnly);
+        Assert.NotEmpty(viewer.ShortcutGroups);
+
+        var owner = NewSettings();
+        Assert.True(owner.CanShare);
+        Assert.Equal(Shortcuts.Groups, owner.ShortcutGroups);
+    }
+
     [AvaloniaFact]
     public async Task Sidebar_Remote_HasNoReviewFoldersSharing()
     {
@@ -156,7 +169,7 @@ public sealed class RemoteUiTests : IDisposable
         var play = root.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PlayButton");
         var watched = root.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "WatchedButton");
         var rowPlay = root.GetVisualDescendants().OfType<Button>()
-            .Count(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, page.Seasons[0].Episodes[0].PlayCommand));
+            .Count(b => b.IsEffectivelyVisible && b.Classes.Contains("play") && ReferenceEquals(b.Command, page.Seasons[0].Episodes[0].PlayCommand));
         var more = root.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MoreButton");
         var menuShown = more.IsEffectivelyVisible;
         var menu = MoreMenu.Open(more).Select(i => i.Header as string).ToList();
@@ -1283,7 +1296,7 @@ public sealed class RemoteUiTests : IDisposable
     private readonly List<int> _opened = [];
 
     private SearchPaletteViewModel Palette(FakeSearch search, ManualClock clock) => new(
-        search, _library, new PaletteActions(_opened.Add, (_, _) => { }, () => { }, () => Task.CompletedTask, () => { }), _hub, clock, () => { },
+        search, _library, Posters.None(), new PaletteActions(_opened.Add, (_, _) => { }, () => { }, () => Task.CompletedTask, () => { }), _hub, clock, () => { },
         AppCapabilities.Remote(Monitor()));
 
     private static string[] Texts(SearchPaletteViewModel palette) => [.. palette.Rows.Select(r => r.Text)];

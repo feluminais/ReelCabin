@@ -78,11 +78,32 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         List<(string, string)> query = [("s", title), ("type", kind == TitleKind.Show ? "series" : "movie")];
         if (year is { } y) query.Add(("y", y.ToString(CultureInfo.InvariantCulture)));
 
-        return Candidates(await GetAsync<OmdbSearch>(query, s => s.Response, s => s.Error, ct).ConfigureAwait(false));
+        return await SearchAsync(query, title, ct).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<SearchCandidate>> SearchAnyAsync(string query, CancellationToken ct) =>
-        Candidates(await GetAsync<OmdbSearch>([("s", query)], s => s.Response, s => s.Error, ct).ConfigureAwait(false));
+        await SearchAsync([("s", query)], query, ct).ConfigureAwait(false);
+
+    /// <summary>
+    /// OMDb refuses to search for a very short title ("Up", "It", "Us"): too many results. It still answers with the
+    /// one title of exactly that name.
+    /// </summary>
+    private async Task<IReadOnlyList<SearchCandidate>> SearchAsync(
+        IReadOnlyList<(string Key, string Value)> query, string title, CancellationToken ct)
+    {
+        if (await GetAsync<OmdbSearch>(query, s => s.Response, s => s.Error, ct).ConfigureAwait(false) is { } found) return Candidates(found);
+        if (title.Trim().Length > ShortTitle) return [];
+
+        var exact = query.Select(p => p.Key == "s" ? ("t", p.Value) : p).ToList();
+        return await GetAsync<OmdbTitle>(exact, t => t.Response, t => t.Error, ct).ConfigureAwait(false) is { } one
+            ? Candidates(new OmdbSearch
+            {
+                Search = [new OmdbSearchItem { Title = one.Title, Year = one.Year, ImdbId = one.ImdbId, Type = one.Type, Poster = one.Poster }],
+            })
+            : [];
+    }
+
+    private const int ShortTitle = 3;
 
     public async Task<(int TmdbId, TitleKind Kind)?> FindByImdbIdAsync(string imdbId, CancellationToken ct)
     {
@@ -339,10 +360,10 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
 
     // ---- mapping --------------------------------------------------------------------------------
 
-    private static List<SearchCandidate> Candidates(OmdbSearch? found)
+    private static List<SearchCandidate> Candidates(OmdbSearch found)
     {
         var candidates = new List<SearchCandidate>();
-        foreach (var item in found?.Search ?? [])
+        foreach (var item in found.Search ?? [])
         {
             if (ImdbKeys.FromImdb(item.ImdbId) is not { } id || KindOf(item.Type) is not { } kind) continue;
 

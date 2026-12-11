@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
@@ -18,6 +19,13 @@ public interface IPlaybackService
     /// <param name="playerId">The player for this one start (see <see cref="PlayerDetector.Installed"/>). Null for the chosen one.</param>
     /// <param name="tracks">Track preferences for this start, or null to use Settings.</param>
     Task PlayAsync(int fileId, bool fromStart, CancellationToken ct, string? playerId = null, PlaybackTracks? tracks = null);
+
+    /// <summary>
+    /// Opens a file from the start in the chosen player, to see what it is. Nothing of it is kept: no progress, no watched
+    /// mark, no question at the end. The same goes for a player found running with the file later, for as long as the file
+    /// needs review and until <see cref="PlayAsync"/> plays it.
+    /// </summary>
+    Task PreviewAsync(int fileId, CancellationToken ct);
 
     /// <summary>
     /// A launch-only player closed, or a player that reports progress closed without having reported anything, so
@@ -105,6 +113,9 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
     private string? _lingering;
     private volatile bool _endedWithNews;
 
+    // The files opened with PreviewAsync. Read under a session's gate, so it takes no other lock.
+    private readonly ConcurrentDictionary<int, bool> _previewed = new();
+
     // The file NowPlayingChanged last named. Guarded by _stateGate.
     private int? _nowPlaying;
 
@@ -132,6 +143,28 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
 
     public event Action<int?>? NowPlayingChanged;
 
+    /// <summary>
+    /// <see cref="IsPlaying"/> may have changed: read it again. Raised on whichever thread changed it, under no lock of
+    /// the service.
+    /// </summary>
+    public event Action? PlayingChanged;
+
+    /// <summary>
+    /// The current session's player is playing: it is open, and as far as it says not paused, at the end or without a
+    /// file. A file outside the library counts. A program that reports nothing counts for as long as it is open.
+    /// </summary>
+    public bool IsPlaying
+    {
+        get
+        {
+            Playing? playing;
+            lock (_stateGate) playing = _current;
+            if (playing is null) return false;
+
+            lock (playing.Gate) return !playing.Final && (playing.Runs || !playing.Session.TracksProgress);
+        }
+    }
+
     public bool CanControlChosenPlayer => _detector.Resolve(_settings.Load()) is { } player && PlayerSessionFactory.CanControl(player.Id);
 
     public string? CurrentPlayer
@@ -150,6 +183,9 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
 
     public Task PlayAsync(int fileId, bool fromStart, CancellationToken ct, string? playerId = null, PlaybackTracks? tracks = null) =>
         PlayGatedAsync(fileId, fromStart, playerId, tracks, null, ct);
+
+    public Task PreviewAsync(int fileId, CancellationToken ct) =>
+        PlayGatedAsync(fileId, fromStart: true, playerId: null, tracks: null, controlled: null, ct, preview: true);
 
     public Task<IControllablePlayer?> PlayControlledAsync(int fileId, TimeSpan startAt, bool paused, CancellationToken ct) =>
         PlayGatedAsync(fileId, fromStart: false, playerId: null, tracks: null, new ControlledStart(startAt, paused), ct);
@@ -206,6 +242,8 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
                 _current = playing;
                 _hub.SetPlayer(session.PlayerName);
             }
+
+            PlayingChanged?.Invoke();
 
             return true;
         }
@@ -300,12 +338,12 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
     /// <param name="controlled">How to start a player the app drives, or null to start as Play does.</param>
     /// <returns>The player when <paramref name="controlled"/> is set and it started. Otherwise null.</returns>
     private async Task<IControllablePlayer?> PlayGatedAsync(int fileId, bool fromStart, string? playerId, PlaybackTracks? tracks,
-        ControlledStart? controlled, CancellationToken ct)
+        ControlledStart? controlled, CancellationToken ct, bool preview = false)
     {
         await _playGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            return await PlayCoreAsync(fileId, fromStart, playerId, tracks, controlled, ct).ConfigureAwait(false);
+            return await PlayCoreAsync(fileId, fromStart, playerId, tracks, controlled, preview, ct).ConfigureAwait(false);
         }
         catch (ServerUnreachableException)
         {
@@ -351,7 +389,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
     }
 
     private async Task<IControllablePlayer?> PlayCoreAsync(int fileId, bool fromStart, string? playerId, PlaybackTracks? tracks,
-        ControlledStart? controlled, CancellationToken ct)
+        ControlledStart? controlled, bool preview, CancellationToken ct)
     {
         var target = await _source.ResolveAsync(fileId, ct).ConfigureAwait(false);
         if (target is null)
@@ -439,14 +477,17 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
             return null;
         }
 
-        var playing = new Playing(fileId, target.Title, player.Name, session, target.Locator, player.Id, _time.GetTimestamp())
+        var playing = new Playing(preview ? null : fileId, target.Title, player.Name, session, target.Locator, player.Id, _time.GetTimestamp())
         {
+            Preview = preview,
             Duration = target.DurationS ?? saved?.DurationS ?? 0,
             StartPosition = startAt?.TotalSeconds ?? 0,
             Marked = saved?.Watched ?? false,
             // With a saved or given position, the player's first positions may still be 0 (the start seek has not landed).
             CanSave = controlled is null ? saved is null || saved.PositionS <= RealPositionS : controlled.Value.StartAt.TotalSeconds <= RealPositionS,
         };
+        if (preview) _previewed[fileId] = true;
+        else _previewed.TryRemove(fileId, out _);
         session.Event += e => OnEvent(playing, e);
 
         lock (_stateGate)
@@ -455,7 +496,8 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
             _hub.SetPlayer(player.Name);
         }
 
-        TellNowPlaying(fileId);
+        TellNowPlaying(playing.FileId);
+        PlayingChanged?.Invoke();
         ReleaseLingering();
 
         try
@@ -490,6 +532,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         }
 
         NoteHeard(playing, e);
+        NoteRuns(playing, e);
         if (e is PlaybackEvent.FileChanged changed)
         {
             OnFileChanged(playing, changed.Path);
@@ -515,6 +558,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
             // came: what it played is unknown. Closing sooner means the viewer shut it right after opening.
             silent = end == EndKind.Closed
                 && playing.Session.TracksProgress
+                && !playing.Preview
                 && playing.Locator is not null
                 && !playing.Heard
                 && elapsed >= WatchRules.SilentGrace;
@@ -583,12 +627,40 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         _hub.Resolve(SilentKey);
     }
 
+    // A player moving on to its next file says nothing of playing when it wasn't paused (mpv), so a new file plays unless
+    // the player was paused. One that says it plays has a file, whether or not it named one.
+    private void NoteRuns(Playing playing, PlaybackEvent e)
+    {
+        lock (playing.Gate)
+        {
+            switch (e)
+            {
+                case PlaybackEvent.Playing:
+                    (playing.Runs, playing.Unpaused) = (true, true);
+                    break;
+                case PlaybackEvent.Paused:
+                    (playing.Runs, playing.Unpaused) = (false, false);
+                    break;
+                case PlaybackEvent.Ended or PlaybackEvent.FileChanged { Path: null }:
+                    playing.Runs = false;
+                    break;
+                case PlaybackEvent.FileChanged:
+                    playing.Runs = playing.Unpaused;
+                    break;
+                default:
+                    return;
+            }
+        }
+
+        PlayingChanged?.Invoke();
+    }
+
     // The session lost the player while it may still be playing. What was saved stands. Nothing more comes.
     private void LogReportingStopped(Playing playing)
     {
         lock (playing.Gate)
         {
-            if (playing.Final) return;
+            if (playing.Final || playing is { Preview: true, FileId: null }) return;
         }
 
         var hint = playing.Locator is null
@@ -618,6 +690,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         {
             // Under the gate on the player's event thread: the source must answer without blocking.
             var next = path is null ? null : _source.FindByLocator(path);
+            if (next is { NeedsReview: true } && (playing.Preview || _previewed.ContainsKey(next.FileId))) next = null;
             if (playing.Final || next?.FileId == playing.FileId) return;
 
             try
@@ -761,6 +834,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         if (playing is null) return null;
 
         TellNowPlaying(null);
+        PlayingChanged?.Invoke();
 
         var position = await FreshPositionAsync(playing, ct).ConfigureAwait(false);
         var saved = SaveAt(playing, position, final: true);
@@ -872,6 +946,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         }
 
         TellNowPlaying(null);
+        PlayingChanged?.Invoke();
     }
 
     private void TellNowPlaying(int? fileId)
@@ -923,6 +998,9 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         public string? Locator => locator;
         public long StartStamp => startStamp;
 
+        /// <summary>Opened with <see cref="PreviewAsync"/>: the files that need review keep nothing in this session.</summary>
+        public bool Preview { get; init; }
+
         // Everything below is guarded by Gate. The file changes when the player moves on to another one. It is
         // null while the player has a file that is not in the library, or none.
         public int? FileId = fileId;
@@ -940,5 +1018,9 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
 
         // The session reported something: the file loading, a position, a state.
         public bool Heard;
+
+        // The player plays, by its last report. Unpaused is kept through the end of a file, for the one after it.
+        public bool Runs;
+        public bool Unpaused;
     }
 }

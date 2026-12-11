@@ -33,8 +33,10 @@ import io.github.feluminais.reelcabin.library.playTarget
 import io.github.feluminais.reelcabin.library.statusOf
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.ui.library.BackButton
+import io.github.feluminais.reelcabin.ui.library.CardTitle
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
+import io.github.feluminais.reelcabin.ui.library.PeopleRow
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 import io.github.feluminais.reelcabin.ui.title.FileRow
 import io.github.feluminais.reelcabin.ui.title.Overview
@@ -47,7 +49,7 @@ import io.github.feluminais.reelcabin.ui.title.TitleHero
  * One title: the poster and what it is at the top, Play or Resume for the file to watch next, then a show's seasons and
  * the episodes of the one picked, or a movie's files. [onPlay] plays a file, [onWatchTogether] starts a session,
  * [onOpenElsewhere] opens it in another player and [onDownload] downloads it, with Download season for a season. Null
- * leaves it out. [downloads] are this phone's downloads by file id.
+ * leaves it out. [onOpenPerson] opens the page of someone in it. [downloads] are this phone's downloads by file id.
  */
 @Composable
 public fun TitleScreen(
@@ -68,6 +70,8 @@ public fun TitleScreen(
     downloadBadge: DownloadBadge = DownloadBadge.None,
     onRemoveDownload: ((fileId: Int) -> Unit)? = null,
     onStopDownload: ((fileId: Int) -> Unit)? = null,
+    onOpenPerson: (id: Int, name: String) -> Unit = { _, _ -> },
+    onAddToCollection: ((CardTitle) -> Unit)? = null,
 ) {
     val actions = RowActions(
         onWatchedChange,
@@ -107,7 +111,12 @@ public fun TitleScreen(
                         onOpenElsewhere,
                         onDownload.takeIf { online },
                         downloadedIds = if (online) null else downloadedIds,
+                        onAddToCollection = onAddToCollection?.let { add -> { add(CardTitle(title.titleId, title.name, null)) } },
                     )
+                    if (state.people.isNotEmpty()) {
+                        item(key = KEY_PEOPLE, contentType = KEY_PEOPLE) { PeopleRow(state.people, images, onOpenPerson) }
+                    }
+                    item(key = KEY_RULE, contentType = KEY_RULE) { ReelCabinRule(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                     if (title.seasons.isNotEmpty()) {
                         episodes(title, state, onSeasonPick, actions, downloads, online)
                     } else {
@@ -135,6 +144,7 @@ private fun LazyListScope.titleDetails(
     onOpenElsewhere: ((fileId: Int) -> Unit)?,
     onDownload: ((fileIds: List<Int>) -> Unit)?,
     downloadedIds: Set<Int>?,
+    onAddToCollection: (() -> Unit)? = null,
 ) {
     item(key = KEY_ACTIONS, contentType = KEY_ACTIONS) {
         val target = playTarget(title, state.nextFileId, downloadedIds)
@@ -151,12 +161,12 @@ private fun LazyListScope.titleDetails(
             onDownload = onDownload?.takeIf { toDownload.isNotEmpty() }?.let { download -> { download(toDownload) } },
             downloadLabel = stringResource(if (title.seasons.isNotEmpty()) R.string.downloads_season else R.string.downloads_download),
             onOpenElsewhere = onOpenElsewhere,
+            onAddToCollection = onAddToCollection,
         )
     }
     title.overview?.takeIf { it.isNotBlank() }?.let { overview ->
         item(key = KEY_OVERVIEW, contentType = KEY_OVERVIEW) { Overview(overview) }
     }
-    item(key = KEY_RULE, contentType = KEY_RULE) { ReelCabinRule(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
 }
 
 private fun LazyListScope.episodes(
@@ -216,6 +226,7 @@ private fun progressOf(positionS: Double, durationS: Double): Float = if (durati
 private const val KEY_HERO = "hero"
 private const val KEY_ACTIONS = "actions"
 private const val KEY_OVERVIEW = "overview"
+private const val KEY_PEOPLE = "people"
 private const val KEY_RULE = "rule"
 private const val KEY_SEASONS = "seasons"
 private const val KEY_FILES = "files"

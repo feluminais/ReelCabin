@@ -101,6 +101,9 @@ public sealed class ActivityHub
     public void SetRatingsKeyState(KeyState state) =>
         Update(s => s.RatingsKeyState == state ? s : s with { RatingsKeyState = state });
 
+    public void SetHasOmdbKey(bool has) =>
+        Update(s => s.HasOmdbKey == has ? s : s with { HasOmdbKey = has });
+
     public void SetPlayer(string? name) =>
         Update(s => s.PlayerName == name ? s : s with { PlayerName = name });
 

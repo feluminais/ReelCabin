@@ -110,10 +110,70 @@
     <string name="library_no_matches">No matches</string>
     <string name="library_search_failed">Couldn\'t search</string>
 
+    <!-- Library: search -->
+    <string name="search_people">People</string>
+    <string name="search_genres">Genres</string>
+    <string name="search_in_library">%1$d in library</string>
+    <string name="search_looking_online">Searching online…</string>
+    <string name="search_online_failed">Couldn\'t search online</string>
+
+    <!-- Library: a person, a genre, and titles the library doesn't have -->
+    <string name="person_actor">Actor</string>
+    <string name="person_director">Director</string>
+    <string name="person_writer">Writer</string>
+    <string name="person_producer">Producer</string>
+    <string name="person_editor">Editor</string>
+    <string name="person_born">Born %1$s</string>
+    <string name="person_died">Died %1$s</string>
+    <string name="browse_library">Library</string>
+    <string name="browse_nothing">Nothing found</string>
+    <string name="online_movie">Movie</string>
+    <string name="online_show">Show</string>
+    <string name="online_not_in_library">Not in library</string>
+
+    <!-- Library: a card's long-press menu -->
+    <string name="card_reset_progress">Reset progress</string>
+    <string name="card_reset_question">Reset progress of \"%1$s\"?</string>
+    <string name="card_reset_detail">It becomes unwatched. This can\'t be undone.</string>
+    <string name="card_reset">Reset</string>
+    <string name="card_remove_recent">Remove from Recently added</string>
+    <string name="card_removed_recent">%1$s removed from Recently added</string>
+    <string name="card_undo">Undo</string>
+    <string name="card_not_connected">Not connected</string>
+
+    <!-- Library: collections -->
+    <string name="collections">Collections</string>
+    <string name="collection_new">New collection</string>
+    <string name="collection_create">Create</string>
+    <string name="collection_name_used">Name already used</string>
+    <string name="collection_add">Add to collection</string>
+    <string name="collection_remove">Remove from collection</string>
+    <string name="collection_rename">Rename collection</string>
+    <string name="collection_delete">Delete collection</string>
+    <string name="collection_delete_question">Delete collection \"%1$s\"?</string>
+    <string name="collection_delete_detail">Titles stay in the library.</string>
+    <string name="collection_delete_confirm">Delete</string>
+    <string name="collection_none">No collections yet</string>
+    <string name="collection_empty">No titles yet. Press and hold a poster to add it to a collection.</string>
+    <string name="collection_gone">This collection was deleted</string>
+    <string name="collection_added">Added to %1$s</string>
+    <string name="collection_removed">Removed from %1$s</string>
+    <string name="collection_changed_elsewhere">The change was not saved because the collection was changed elsewhere. Try again.</string>
+    <string name="collection_deleted_elsewhere">The change was not saved because the collection was deleted elsewhere.</string>
+    <plurals name="collection_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <plurals name="collection_saved">
+        <item quantity="one">%1$d more on the watchlist</item>
+        <item quantity="other">%1$d more on the watchlist</item>
+    </plurals>
+
     <!-- Library: a title -->
     <string name="title_gone">This title isn\'t in the library anymore.</string>
     <string name="title_years">%1$d–%2$d</string>
     <string name="title_files">Files</string>
+    <string name="title_people">Cast and crew</string>
     <string name="title_play">Play</string>
     <string name="title_stopped_at">Stopped at %1$s</string>
     <string name="title_file_missing">File missing</string>

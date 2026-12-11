@@ -105,6 +105,26 @@ public sealed class MetadataCache(
 
     private readonly Dictionary<int, (PersonCredits Credits, DateTimeOffset At)> _people = [];
 
+    /// <summary>Kept in memory for a day, like their credits.</summary>
+    public async Task<PersonDetails?> GetPersonAsync(int personId, CancellationToken ct)
+    {
+        lock (_details)
+        {
+            if (_details.TryGetValue(personId, out var kept) && _clock.GetUtcNow() - kept.At < Daily) return kept.Person;
+        }
+
+        var person = await inner.GetPersonAsync(personId, ct).ConfigureAwait(false);
+        lock (_details)
+        {
+            if (_details.Count >= MaxPeopleKept) _details.Clear();
+            _details[personId] = (person, _clock.GetUtcNow());
+        }
+
+        return person;
+    }
+
+    private readonly Dictionary<int, (PersonDetails? Person, DateTimeOffset At)> _details = [];
+
     private List<SearchCandidate> WithKnownRatings(IReadOnlyList<SearchCandidate> found)
     {
         var chosen = source();
@@ -112,7 +132,8 @@ public sealed class MetadataCache(
         {
             var scope = inLibrary(c.TmdbId, c.Kind) ? CacheScope.Library : CacheScope.Search;
             var details = store.GetTitle(scope, c.TmdbId, c.Kind)?.Details;
-            return RatingProjection.Apply(c, details?.ImdbRating, chosen, details?.ImdbVotes ?? 0);
+            var rated = RatingProjection.Apply(c, details?.ImdbRating, chosen, details?.ImdbVotes ?? 0);
+            return c.Episodes is null ? rated : rated with { ShowEpisodes = details?.Facts?.EpisodeCount };
         }).ToList();
     }
 

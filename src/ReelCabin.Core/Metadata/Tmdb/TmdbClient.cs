@@ -65,7 +65,7 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
         var results = response.Results ?? [];
         var people = results
             .Where(item => item.MediaType == "person" && !string.IsNullOrWhiteSpace(item.Name))
-            .Select(item => new PersonCandidate(item.Id, item.Name!, NullIfEmpty(item.Department)))
+            .Select(item => new PersonCandidate(item.Id, item.Name!, NullIfEmpty(item.Department)) { ProfilePath = NullIfEmpty(item.ProfilePath) })
             .ToList();
         return new SearchEverything(Candidates(results), people);
     }
@@ -160,6 +160,19 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
             MostVoted((response.Crew ?? []).Where(c => c.Job is "Director" or "Creator"), acting: false));
     }
 
+    public async Task<PersonDetails?> GetPersonAsync(int personId, CancellationToken ct)
+    {
+        var person = await GetAsync<TmdbPerson>($"/3/person/{personId.ToString(CultureInfo.InvariantCulture)}", [], ct).ConfigureAwait(false);
+        return new PersonDetails(personId, person.Name ?? "", NullIfEmpty(person.Department))
+        {
+            ProfilePath = NullIfEmpty(person.ProfilePath),
+            Birthday = ParseDate(person.Birthday),
+            Deathday = ParseDate(person.Deathday),
+            Birthplace = NullIfEmpty(person.Birthplace),
+            Biography = NullIfEmpty(person.Biography),
+        };
+    }
+
     // Show one card per title, keeping both kinds of acting credits when a person did both.
     private static List<SearchCandidate> MostVoted(IEnumerable<TmdbSearchItem> items, bool acting) =>
         items
@@ -167,11 +180,18 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
             .Select(item => ToCandidate(item, KindOf(item.MediaType)!.Value) with
             {
                 Role = NullIfEmpty(acting ? item.Character : item.Job),
+                Billing = acting ? item.Order : null,
+                Episodes = acting ? item.EpisodeCount : null,
             })
             .GroupBy(c => (c.Kind, c.TmdbId))
-            .Select(roles => roles.FirstOrDefault(c => c.IsVoice) is { } voice
+            .Select(roles => (roles.FirstOrDefault(c => c.IsVoice) is { } voice
                 ? voice with { AlsoOnScreen = roles.Any(c => c.IsOnScreen) }
-                : roles.FirstOrDefault(c => c.Role is not null) ?? roles.First())
+                : roles.FirstOrDefault(c => c.Role is not null) ?? roles.First()) with
+            {
+                // The biggest of their parts in the title.
+                Billing = roles.Min(c => c.Billing),
+                Episodes = roles.Max(c => c.Episodes),
+            })
             .OrderByDescending(c => c.VoteCount)
             .ToList();
 

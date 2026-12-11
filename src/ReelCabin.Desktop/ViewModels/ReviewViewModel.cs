@@ -65,7 +65,7 @@ public sealed partial class ReviewCandidateViewModel : ObservableObject
 /// <summary>What TMDB said about a candidate.</summary>
 internal sealed record OnlineInfo(double? Rating, string? PosterPath, RatingSource? RatingFrom, double? TmdbRating, double? ImdbRating);
 
-/// <summary>One file waiting for a decision: where it is, what the name says, its best guesses, and the search box.</summary>
+/// <summary>One file waiting for a decision: where it is, what the name says and its best guesses.</summary>
 public sealed partial class ReviewRowViewModel : ObservableObject
 {
     public const int CandidateLimit = 3;
@@ -94,13 +94,6 @@ public sealed partial class ReviewRowViewModel : ObservableObject
 
     public bool HasCandidates => Candidates.Count > 0;
 
-    /// <summary>The search box for this file. Null while it is closed.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPicker))]
-    public partial FixMatchPickerViewModel? Picker { get; internal set; }
-
-    public bool HasPicker => Picker is not null;
-
     /// <summary>A short message under the file ("Connect to the internet to fix this match").</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNotice))]
@@ -108,16 +101,19 @@ public sealed partial class ReviewRowViewModel : ObservableObject
 
     public bool HasNotice => Notice is not null;
 
-    /// <summary>Whether a refreshed list can keep this row (and its open search) for the new record.</summary>
+    /// <summary>Whether a refreshed list can keep this row for the new record.</summary>
     internal bool Matches(ReviewItem item) =>
         Item.FileId == item.FileId && Item.RelPath == item.RelPath && Item.ParsedTitle == item.ParsedTitle
         && Item.Candidates.Take(CandidateLimit).SequenceEqual(item.Candidates.Take(CandidateLimit));
 
     [RelayCommand]
-    private void Search() => _page.OpenSearch(this);
+    private Task SearchAsync() => _page.SearchAsync(this);
 
     [RelayCommand]
     private Task PlayAsync() => _page.PlayAsync(this);
+
+    [RelayCommand]
+    private Task LeaveUnmatchedAsync() => _page.LeaveUnmatchedAsync(this);
 
     [RelayCommand]
     private Task NotMediaAsync() => _page.NotMediaAsync(this);
@@ -167,8 +163,8 @@ public sealed class ReviewGroup : ObservableObject
 }
 
 /// <summary>
-/// Needs review: the files the app could not identify with confidence, each with its best TMDB guesses, a search box and
-/// "Not a movie or show". Episodes of one show folder are listed together, because one pick covers them all: the
+/// Needs review: the files the app could not identify with confidence, each with its best guesses, a search, "Leave
+/// unmatched" and "Not a movie or show". Episodes of one show folder are listed together, because one pick covers them all: the
 /// library stores a rule for the folder and puts its other waiting files back in the identification queue.
 /// Every library read goes through a <see cref="BackgroundQuery"/>.
 /// </summary>
@@ -272,7 +268,6 @@ public sealed partial class ReviewViewModel : PageViewModel
             var row = old is not null && old.Matches(item) ? old : new ReviewRowViewModel(item, this);
             if (old is not null && !ReferenceEquals(old, row))
             {
-                row.Picker = old.Picker;
                 row.Notice = old.Notice;
             }
 
@@ -324,7 +319,8 @@ public sealed partial class ReviewViewModel : PageViewModel
 
     // ---- Search ----
 
-    internal void OpenSearch(ReviewRowViewModel row)
+    // In the Fix match window, which starts from what the file name says.
+    internal async Task SearchAsync(ReviewRowViewModel row)
     {
         Hint = null;
         row.Notice = null;
@@ -334,11 +330,12 @@ public sealed partial class ReviewViewModel : PageViewModel
             return;
         }
 
-        foreach (var other in _rows.Values) other.Picker = null; // one search box at a time
-        var kind = row.Item.Kind == MediaKind.Movie ? TitleKind.Movie : TitleKind.Show;
-        row.Picker = new FixMatchPickerViewModel(
-            _s.Search, _s.Hub, row.Item.ParsedTitle, kind, choice => PickAsync(row, choice.TmdbId, choice.Kind), () => row.Picker = null,
-            ratings: _s.VisibleRatings);
+        var item = row.Item;
+        var question = new MatchQuestion(item.ParsedTitle, item.Kind == MediaKind.Movie ? TitleKind.Movie : TitleKind.Show, item.RelPath, item.Year);
+        if (await _s.Dialogs.ChooseMatch(question) is not { Pick: { } choice }) return;
+
+        // A refresh while the window was open may have replaced the row.
+        await PickAsync(_rows.GetValueOrDefault(row.FileId, row), choice.TmdbId, choice.Kind);
     }
 
     // ---- Pick ----
@@ -351,7 +348,6 @@ public sealed partial class ReviewViewModel : PageViewModel
     {
         Hint = null;
         row.Notice = null;
-        row.Picker = null;
         if (_picking) return; // one question at a time
 
         var before = _rows.Count;
@@ -370,7 +366,7 @@ public sealed partial class ReviewViewModel : PageViewModel
 
                 var files = await Task.Run(() => _s.Edits.ApplyFolderMatchAsync(chosen, CancellationToken.None));
                 matched = $"Matched {Plural.Of(files.Count, "file")} to {chosen.ShowName}.";
-                Notice.Show(matched, () => UndoFolderMatchAsync(files));
+                Notice.Show(matched, () => UndoPickAsync(files));
             }
             else
             {
@@ -403,7 +399,7 @@ public sealed partial class ReviewViewModel : PageViewModel
     }
 
     // The files go back to identification, which puts those it still can't decide back on this page.
-    private async Task UndoFolderMatchAsync(IReadOnlyList<int> files)
+    private async Task UndoPickAsync(IReadOnlyList<int> files)
     {
         Hint = null;
         try
@@ -412,7 +408,7 @@ public sealed partial class ReviewViewModel : PageViewModel
         }
         catch (Exception e)
         {
-            _s.Hub.Log(ActivityLevel.Error, $"Couldn't undo the folder match: {e.Message}");
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't undo the change: {e.Message}");
             return;
         }
 
@@ -422,8 +418,36 @@ public sealed partial class ReviewViewModel : PageViewModel
 
     // ---- Play ----
 
-    // To see what a file is before deciding. The launcher logs a failed start and ignores a start while another is starting.
-    internal Task PlayAsync(ReviewRowViewModel row) => _s.Launcher.PlayAsync(row.FileId);
+    // To see what a file is before deciding, so no progress is kept. The launcher logs a failed start and ignores a
+    // start while another is starting.
+    internal Task PlayAsync(ReviewRowViewModel row) => _s.Launcher.PreviewAsync(row.FileId);
+
+    // ---- Leave unmatched ----
+
+    // The other waiting episodes of the show folder go along, so the notice counts them.
+    internal async Task LeaveUnmatchedAsync(ReviewRowViewModel row)
+    {
+        Hint = null;
+        row.Notice = null;
+        IReadOnlyList<int> files;
+        try
+        {
+            files = await Task.Run(() => _s.Edits.LeaveUnmatched(row.FileId));
+        }
+        catch (Exception e)
+        {
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't leave the file unmatched: {e.Message}");
+            row.Notice = "Couldn't leave it unmatched.";
+            return;
+        }
+
+        var item = row.Item;
+        var what = files.Count > 1 ? Plural.Of(files.Count, "file")
+            : string.IsNullOrWhiteSpace(item.ParsedTitle) ? item.FileName
+            : item.ParsedTitle;
+        Notice.Show($"Kept {what} in {(item.Kind == MediaKind.Episode ? "Shows" : "Movies")} without a match.", () => UndoPickAsync(files));
+        await RefreshAsync();
+    }
 
     // ---- Not a movie or show ----
 

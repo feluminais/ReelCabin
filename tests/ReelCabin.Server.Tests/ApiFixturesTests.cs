@@ -29,7 +29,8 @@ public sealed class ApiFixturesTests
     private static readonly Type[] OtherRoots =
     [
         typeof(ApiErrorBody), typeof(ProgressEntry), typeof(ContinueItem), typeof(TitleCard), typeof(TitleDetailsView),
-        typeof(SearchResults), typeof(TitleDetails), typeof(SeasonDetails),
+        typeof(SearchResults), typeof(TitleDetails), typeof(SeasonDetails), typeof(PersonCredits), typeof(PersonDetails),
+        typeof(CollectionView),
     ];
 
     private static readonly CardState Card = new(true, true, true, false, true, false, true, true, true);
@@ -38,6 +39,8 @@ public sealed class ApiFixturesTests
 
     private static readonly SearchCandidate Candidate = new(
         949, TitleKind.Movie, "Heat", "Heat", 1995, 52.5, 8.3, "/heat.jpg", "A thief and a detective.", 7000, 8.3, 7.9, RatingSource.Imdb, Role: "Neil McCauley");
+
+    private static readonly CollectionLook Look = new() { Color = "#1E8C8C", Blur = 30 };
 
     private static readonly TitleCard Card1 = new(
         7, TitleKind.Movie, "Heat", 1995, null, "/heat.jpg", 8.3, false, false, false, When, Facts, true, 949, Card, RatingSource.Imdb, 7.9, 8.3);
@@ -49,6 +52,10 @@ public sealed class ApiFixturesTests
         new WatchedRequest(true, WhenOffset),
         new TitleWatchedRequest(true, [12, 13]),
         new FileReply(12, "Heat (1995).mkv", "Heat", "S01E02", 6120.5, new Progress(12, 600.25, 6120.5, false, When), false, 4_294_967_296, "100000000-8dd31d0f0c4a000"),
+        new CreateCollectionRequest("Heists", [7, 9]),
+        new RenameCollectionRequest("Heists", 4),
+        new CollectionTitlesRequest([7, 9], 4),
+        new CollectionOrderRequest([3, 1, 2]),
         new ExtraReply(0, ExtraKind.Subtitle, "Heat (1995).en.srt", 98_304),
         new PingReply(ApiVersion.Current),
         new RedeemRequest { Code = "invite-code", Password = "correct horse battery", DeviceName = "Pixel 8" },
@@ -93,6 +100,9 @@ public sealed class ApiFixturesTests
         // The library and search replies
         new ContinueItem(7, 12, TitleKind.Show, "The Wire", "S01E02", "The Detail", "/wire.jpg", 600.25, 3480, true, false, When, Card, 9.3, RatingSource.Imdb, 8.6, 9.3),
         Card1,
+        new CollectionView(3, "Heists", [Card1], [new SavedRef(949, TitleKind.Movie)]) { PosterPath = "/customposter0.png", Revision = 4, Look = Look },
+        Look,
+        new SavedRef(949, TitleKind.Movie),
         Card,
         Facts,
         new PersonRef(1158, "Al Pacino"),
@@ -105,11 +115,20 @@ public sealed class ApiFixturesTests
         new EpisodeRow(40, 1, 2, "The Detail", "2002-06-09", 60, false, 12, true, 600.25, 3480, false, true),
         new FileView(13, "Extra.mkv", "Extra.mkv", false, true, 30.5, 900, false, true),
         new SearchResults(
-            [Card1], [new OnlineResult(Candidate, 7)], OnlineState.Ok, [new PersonCandidate(1158, "Al Pacino", "Acting")],
+            [Card1], [new OnlineResult(Candidate, 7)], OnlineState.Ok, [new PersonCandidate(1158, "Al Pacino", "Acting") { ProfilePath = "/al.jpg" }],
             new MetadataProblem(UnavailableReason.Offline, ApiService.Omdb, WhenOffset), ["Crime", "Drama"]),
         new OnlineResult(Candidate, 7),
         Candidate,
-        new PersonCandidate(1158, "Al Pacino", "Acting"),
+        new PersonCandidate(1158, "Al Pacino", "Acting") { ProfilePath = "/al.jpg" },
+        new PersonCredits([Candidate], [Candidate]),
+        new PersonDetails(1158, "Al Pacino", "Acting")
+        {
+            ProfilePath = "/al.jpg",
+            Birthday = new DateOnly(1940, 4, 25),
+            Deathday = new DateOnly(2040, 4, 25),
+            Birthplace = "New York City",
+            Biography = "An American actor.",
+        },
         new TitleDetails(
             1438, TitleKind.Show, "The Wire", 2002, 2008, "Baltimore.", 9.3, "/wire.jpg", 60, [1, 2], false, "tt0306414", 9.3, 400_000,
             WhenOffset, Facts, 8.6, RatingSource.Imdb) { Cast = [new CastMember(1158, "Al Pacino", "Vincent Hanna", 62, "/al.jpg")] },

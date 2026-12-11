@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -158,6 +159,7 @@ public sealed record RatingSlot(RatingPick Pick, bool IsBlank = false)
 }
 
 /// <summary>An episode row, one part of an episode held in several files, or a file the library could not place in an episode.</summary>
+[SuppressMessage("Design", "CA1001", Justification = "LoadFrameAsync disposes the cancellation source it creates.")]
 public sealed partial class EpisodeItem : EditableItem
 {
     private readonly TitleViewModel _page;
@@ -176,7 +178,7 @@ public sealed partial class EpisodeItem : EditableItem
 
     public static EpisodeItem Of(TitleViewModel page, EpisodeRow row) =>
         new EpisodeItem(page, TargetKind.Episode, row.EpisodeId, row.Name, row.Hidden, $"E{row.Number:00}", $"S{row.Season:00}E{row.Number:00}", row.FileId, row.Watched,
-            row.PositionS, row.DurationS, row.Missing) { Number = row.Number, SeasonNumber = row.Season, Meta = MetaOf(row), CanRemove = row.CanRemove }
+            row.PositionS, row.DurationS, row.Missing) { Number = row.Number, SeasonNumber = row.Season, Meta = MetaOf(row), _airs = DateOf(row), CanRemove = row.CanRemove }
             .WithParts(row);
 
     public static EpisodeItem Of(TitleViewModel page, FileView file) =>
@@ -202,12 +204,33 @@ public sealed partial class EpisodeItem : EditableItem
         return this;
     }
 
+    /// <summary>
+    /// The line under the name: where the viewer is with the episode, then <see cref="Meta"/>. An episode with no file
+    /// that is still to air says when it airs.
+    /// </summary>
+    public string Facts
+    {
+        get
+        {
+            if (FileId is null && !IsWatched && _airs is { } airs && airs > DateOnly.FromDateTime(_page.Now.UtcDateTime)) return $"Airs {DateText(airs)}";
+
+            var stopped = FileId is not null && !Missing && !IsWatched && PositionS > 0 && StatusText == TimeText.Format(PositionS);
+            return string.Join(", ", new[] { stopped ? $"Stopped at {StatusText}" : StatusText, Meta }.Where(s => s.Length > 0));
+        }
+    }
+
+    private DateOnly? _airs;
+
+    private static string DateText(DateOnly date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
+    private static DateOnly? DateOf(EpisodeRow row) =>
+        DateOnly.TryParseExact(row.AirDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+
     // "12 Mar 2021, 24 min": what is known about the episode besides its name. Empty when nothing is.
     private static string MetaOf(EpisodeRow row)
     {
         var parts = new List<string>(2);
-        if (row.AirDate is { } date && DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var aired))
-            parts.Add(aired.ToString("d MMM yyyy", CultureInfo.InvariantCulture));
+        if (DateOf(row) is { } aired) parts.Add(DateText(aired));
         if (row.RuntimeMin is { } minutes and > 0) parts.Add($"{minutes} min");
         return string.Join(", ", parts);
     }
@@ -220,6 +243,7 @@ public sealed partial class EpisodeItem : EditableItem
         SeasonNumber = row.Season;
         Set($"E{row.Number:00}", $"S{row.Season:00}E{row.Number:00}", row.FileId, row.Watched, row.PositionS, row.DurationS, row.Missing);
         Meta = MetaOf(row);
+        _airs = DateOf(row);
         CanRemove = row.CanRemove;
         WithParts(row);
         RaiseAll();
@@ -259,7 +283,8 @@ public sealed partial class EpisodeItem : EditableItem
     private static readonly string[] Derived =
     [
         nameof(Label), nameof(Code), nameof(PositionS), nameof(DurationS), nameof(FileId), nameof(IsWatched), nameof(Missing), nameof(Progress),
-        nameof(HasProgress), nameof(Meta), nameof(StatusText), nameof(HasStatus), nameof(HasLabel), nameof(CanPlay), nameof(CanMarkWatched), nameof(WatchedText),
+        nameof(HasProgress), nameof(Meta), nameof(StatusText), nameof(Facts), nameof(CanPlay), nameof(PlayText), nameof(CanMarkWatched),
+        nameof(WatchedText), nameof(IsCompact), nameof(ShowsFrame), nameof(HasMenu),
     ];
 
     /// <summary>"E04", or "Part 2" for a part of an episode. Null for a file with no episode.</summary>
@@ -317,10 +342,6 @@ public sealed partial class EpisodeItem : EditableItem
     /// <summary>"Watched", the time left off at, "File missing" or "No file". Empty for an episode not started.</summary>
     public string StatusText { get; private set; } = "";
 
-    public bool HasStatus => StatusText.Length > 0;
-
-    public bool HasLabel => Label is not null;
-
     /// <summary>The air date and length of an episode, or the path of a loose file. Empty when nothing is known.</summary>
     public string Meta { get; private set; } = "";
 
@@ -331,7 +352,91 @@ public sealed partial class EpisodeItem : EditableItem
     public bool CanPlay => FileId is not null && !Missing;
 
     /// <summary>The row's Play button.</summary>
-    public string PlayText => "Play";
+    public string PlayText => !IsWatched && PositionS > 0 ? "Resume" : "Play";
+
+    /// <summary>One of a movie's several files: a lower row, with no picture or description.</summary>
+    public bool IsCompact => _page.ListsMovieFiles;
+
+    // ---- The episode's picture and description ----
+
+    private string? _stillPath;
+    private bool _detailsSettled; // no still is on its way, so the video may be read for a picture
+    private bool _inView;
+    private CancellationTokenSource? _frameRun;
+
+    /// <summary>What the episode is about. Null for a file, and while no source says.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOverview))]
+    public partial string? Overview { get; private set; }
+
+    public bool HasOverview => !string.IsNullOrEmpty(Overview);
+
+    /// <summary>The row keeps a place for the episode's picture.</summary>
+    public bool ShowsFrame => !IsCompact && _page.ShowsEpisodeFrames;
+
+    /// <summary>The picture's file: the source's still, else a frame of the video. Null until it is found, and when there is none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFrame))]
+    public partial string? FramePath { get; private set; }
+
+    public bool HasFrame => FramePath is not null;
+
+    /// <param name="settled">The source has answered, or can't: an episode without a still has none coming.</param>
+    internal void SetDetails(string? overview, string? stillPath, bool settled)
+    {
+        Overview = overview;
+        _detailsSettled = settled;
+        if (_stillPath != stillPath)
+        {
+            _stillPath = stillPath;
+            StopLoadingFrame();
+            FramePath = null;
+        }
+
+        _ = LoadFrameAsync();
+    }
+
+    /// <summary>The row came on screen or left it. A picture is only looked for while it is there.</summary>
+    internal void SetInView(bool inView)
+    {
+        _inView = inView;
+        if (inView) _ = LoadFrameAsync();
+        else StopLoadingFrame();
+    }
+
+    internal void RaiseFrameShown()
+    {
+        OnPropertyChanged(nameof(ShowsFrame));
+        _ = LoadFrameAsync();
+    }
+
+    private void StopLoadingFrame()
+    {
+        _frameRun?.Cancel();
+        _frameRun = null;
+    }
+
+    private async Task LoadFrameAsync()
+    {
+        if (!_inView || !ShowsFrame || HasFrame || _frameRun is not null || (_stillPath is null && !_detailsSettled)) return;
+
+        using var run = new CancellationTokenSource();
+        _frameRun = run;
+        try
+        {
+            var found = _stillPath is { } still ? await _page.LoadStillAsync(still, run.Token) : null;
+            if (found is null && _detailsSettled && CanPlay && FileId is { } file) found = await _page.FrameOfFileAsync(file, run.Token);
+            if (ReferenceEquals(_frameRun, run)) FramePath = found;
+        }
+        catch (OperationCanceledException)
+        {
+            // The row left the screen, or its still changed.
+        }
+        finally
+        {
+            if (ReferenceEquals(_frameRun, run)) _frameRun = null;
+        }
+    }
 
     public bool CanMarkWatched => FileId is not null;
 
@@ -376,6 +481,20 @@ public sealed partial class EpisodeItem : EditableItem
 
         return entries;
     }
+
+    /// <summary>The row's menu has something in it.</summary>
+    public bool HasMenu => CanEdit || FileId is not null;
+
+    /// <summary>Rename and Hide, on a PC that may edit.</summary>
+    public IReadOnlyList<MenuEntry> EditMenu() => !CanEdit ? [] :
+    [
+        new("Rename", () =>
+        {
+            BeginRenameCommand.Execute(null);
+            return Task.CompletedTask;
+        }),
+        new(HideText, () => ToggleHiddenCommand.ExecuteAsync(null)),
+    ];
 
     /// <summary>The file is missing from a folder that could be read, so it can leave the library.</summary>
     public bool CanRemove { get; private set; }

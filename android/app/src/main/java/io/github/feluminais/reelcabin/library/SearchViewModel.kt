@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.feluminais.reelcabin.core.Outcome
+import io.github.feluminais.reelcabin.net.OnlineState
+import io.github.feluminais.reelcabin.net.SearchCandidate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +19,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import io.github.feluminais.reelcabin.net.SearchResults as ServerSearchResults
+
+/**
+ * A person a search found: one a library title credits, or one TMDB knows. [id] is TMDB's, or 0 or less for a person
+ * known only by name. [department] is TMDB's word for what they do, such as "Acting". [inLibrary] counts the library
+ * titles that credit them.
+ */
+public data class SearchPerson(
+    val id: Int,
+    val name: String,
+    val department: String? = null,
+    val profilePath: String? = null,
+    val inLibrary: Int = 0,
+)
 
 public sealed interface SearchResults {
     /** Nothing typed. */
@@ -24,7 +40,21 @@ public sealed interface SearchResults {
 
     public data object Searching : SearchResults
 
-    public data class Hits(val hits: List<SearchHit>) : SearchResults
+    /**
+     * What matches: the library's [hits], [people], [genres], and titles the library doesn't have in [online].
+     * [lookingOnline] while the server still asks TMDB. [onlineFailed] once it couldn't.
+     */
+    public data class Hits(
+        val hits: List<SearchHit>,
+        val people: List<SearchPerson> = emptyList(),
+        val genres: List<String> = emptyList(),
+        val online: List<SearchCandidate> = emptyList(),
+        val lookingOnline: Boolean = false,
+        val onlineFailed: Boolean = false,
+    ) : SearchResults {
+        internal val isEmpty: Boolean
+            get() = hits.isEmpty() && people.isEmpty() && genres.isEmpty() && online.isEmpty()
+    }
 
     public data object NoMatches : SearchResults
 
@@ -32,7 +62,8 @@ public sealed interface SearchResults {
 }
 
 /**
- * Search: the library's titles that match what is typed. It asks once typing pauses for [pause], and a newer query
+ * Search: the library's titles, the people and genres in it, and what TMDB knows that match what is typed. The library
+ * answers first, offline too. It asks once typing pauses for [pause], and TMDB after one more pause. A newer query
  * cancels the one on its way.
  */
 public class SearchViewModel(private val library: LibraryRepository, private val pause: Duration = PAUSE) : ViewModel() {
@@ -53,18 +84,68 @@ public class SearchViewModel(private val library: LibraryRepository, private val
             return
         }
         _results.value = SearchResults.Searching
-        searching = viewModelScope.launch {
-            delay(pause)
-            _results.value = when (val outcome = library.search(text)) {
-                is Outcome.Ok -> if (outcome.value.isEmpty()) SearchResults.NoMatches else SearchResults.Hits(outcome.value)
-                is Outcome.Err -> SearchResults.Failed
+        searching = viewModelScope.launch { search(text.trim()) }
+    }
+
+    private suspend fun search(text: String) {
+        delay(pause)
+        val hits = when (val outcome = library.search(text)) {
+            is Outcome.Ok -> outcome.value
+            is Outcome.Err -> {
+                _results.value = SearchResults.Failed
+                return
             }
         }
+        val titles = library.allTitles()
+        val genres = titles.flatMap { it.facts?.genres.orEmpty() }
+        val local = SearchResults.Hits(hits, findPeople(titles, text, MAX_PEOPLE), findGenres(genres, text, MAX_GENRES))
+        if (text.length < MIN_ONLINE_LENGTH || library.unreachable) {
+            _results.value = if (local.isEmpty) SearchResults.NoMatches else local
+            return
+        }
+        if (!local.isEmpty) _results.value = local.copy(lookingOnline = true)
+        delay(pause)
+        val found = when (val outcome = library.searchOnline(text)) {
+            is Outcome.Ok -> local.with(outcome.value, genres, text)
+            is Outcome.Err -> local.copy(onlineFailed = true)
+        }
+        _results.value = if (found.isEmpty) SearchResults.NoMatches else found
     }
 
     public companion object {
         // Long enough to skip the letters of a word typed at speed, short enough to feel immediate.
         private val PAUSE = 300.milliseconds
+        private const val MAX_PEOPLE = 6
+        private const val MAX_GENRES = 4
+
+        // Keep in step with MinOnlineQueryLength in SearchService.cs: the server asks TMDB nothing shorter.
+        private const val MIN_ONLINE_LENGTH = 2
+
+        private fun SearchResults.Hits.with(found: ServerSearchResults, known: List<String>, text: String): SearchResults.Hits {
+            // TMDB finds a title by names the library doesn't show. One that is in the library opens there.
+            val (here, elsewhere) = found.online.partition { it.libraryTitleId != null }
+            val alsoHere = here.map { result ->
+                val title = result.candidate
+                SearchHit(checkNotNull(result.libraryTitleId), title.kind, title.name, title.year, title.posterPath)
+            }
+            return copy(
+                hits = (hits + alsoHere).distinctBy { it.titleId },
+                people = people.with(found),
+                genres = findGenres(known + found.genres.orEmpty(), text, MAX_GENRES),
+                online = elsewhere.map { it.candidate },
+                // With no TMDB key on the PC there is nothing to have failed.
+                onlineFailed = found.state !in setOf(OnlineState.Ok, OnlineState.NoKey, OnlineState.TooShort),
+            )
+        }
+
+        /** The library's people with the photo TMDB has of them, then the people only TMDB found. */
+        private fun List<SearchPerson>.with(found: ServerSearchResults): List<SearchPerson> {
+            val online = found.people.orEmpty().associateBy { it.id }
+            val known = map { person -> online[person.id]?.let { person.copy(profilePath = it.profilePath) } ?: person }
+            val ids = mapTo(mutableSetOf()) { it.id }
+            val more = online.values.filter { it.id !in ids }.map { SearchPerson(it.id, it.name, it.department, it.profilePath) }
+            return (known + more).take(MAX_PEOPLE)
+        }
 
         public fun factory(library: LibraryRepository): ViewModelProvider.Factory = viewModelFactory {
             initializer { SearchViewModel(library) }

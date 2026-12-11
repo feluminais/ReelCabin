@@ -1,9 +1,11 @@
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
 using ReelCabin.Core.Library;
 
 namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>A collection on the Collections page: a folder tile with its name, how many titles it holds and some of their posters.</summary>
-public sealed class CollectionTileViewModel : PosterItemViewModel
+public sealed partial class CollectionTileViewModel : PosterItemViewModel
 {
     private const int PreviewCount = 4;
 
@@ -34,6 +36,17 @@ public sealed class CollectionTileViewModel : PosterItemViewModel
     /// <summary>Cards of their own for the first titles that have a poster, so the tile asks for pictures on its own.</summary>
     public IReadOnlyList<PosterCardViewModel> Previews { get; }
 
+    /// <summary>What the collection has of its own, which may be nothing.</summary>
+    public CollectionLook Look { get; private set; } = new();
+
+    /// <summary>The folder's colour. Null is the theme's.</summary>
+    [ObservableProperty]
+    public partial Color? Tint { get; private set; }
+
+    /// <summary>How much the photo is blurred, 0 to 100.</summary>
+    [ObservableProperty]
+    public partial int Blur { get; private set; }
+
     private IEnumerable<PosterCardViewModel> Pictures => Photo is null ? Previews : [Photo];
 
     public override bool IsLookingForPoster => Pictures.Any(p => p.IsLookingForPoster);
@@ -61,6 +74,18 @@ public sealed class CollectionTileViewModel : PosterItemViewModel
 
         return new CollectionTileViewModel(source, photo, shown, open);
     }
+
+    /// <summary>Draws the tile with its collection's look, and with the app's where that leaves something open.</summary>
+    public void Wear(CollectionLook look, CollectionLook app)
+    {
+        Look = look;
+        var shown = look.Over(app);
+        Tint = FolderColors.Parse(shown.Color);
+        Blur = FolderColors.BlurOf(shown);
+    }
+
+    /// <summary>A second tile over the same pictures, to try a look on.</summary>
+    public CollectionTileViewModel Sample() => new((TileSource)Source, Photo, Previews, _ => { });
 
     public override void RequestPoster()
     {

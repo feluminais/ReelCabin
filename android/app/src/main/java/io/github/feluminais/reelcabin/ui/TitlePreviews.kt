@@ -1,5 +1,6 @@
 package io.github.feluminais.reelcabin.ui
 
+import android.content.res.Configuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -9,13 +10,14 @@ import io.github.feluminais.reelcabin.downloads.DownloadProblem
 import io.github.feluminais.reelcabin.downloads.DownloadState
 import io.github.feluminais.reelcabin.downloads.DownloadedTitle
 import io.github.feluminais.reelcabin.downloads.DownloadsState
+import io.github.feluminais.reelcabin.library.TitlePerson
 import io.github.feluminais.reelcabin.library.TitleState
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
 
 // A title's page and the Downloads page in each state they can be in. Previews double as the screenshot tests' cases.
 
 @Composable
-private fun Title(state: TitleState) {
+private fun Title(state: TitleState, everyAction: Boolean = false) {
     ReelCabinTheme {
         TitleScreen(
             state = state,
@@ -28,6 +30,8 @@ private fun Title(state: TitleState) {
             onPlay = {},
             onDownload = {},
             onWatchTogether = {},
+            onOpenElsewhere = if (everyAction) ({}) else null,
+            onAddToCollection = if (everyAction) ({}) else null,
         )
     }
 }
@@ -53,8 +57,33 @@ internal fun TitleErrorPreview() {
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
+internal fun TitlePeoplePreview() {
+    Title(
+        TitleState(
+            previewShow(),
+            season = 1,
+            nextFileId = 102,
+            loading = false,
+            people = listOf(
+                TitlePerson(1, "David Simon", director = true),
+                TitlePerson(2, "Dominic West", "Jimmy McNulty"),
+                TitlePerson(3, "Sonja Sohn", "Kima Greggs"),
+                TitlePerson(4, "Lawrence Gilliard Jr.", "D'Angelo Barksdale"),
+            ),
+        ),
+    )
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
 internal fun TitleFullPreview() {
     Title(TitleState(previewShow(), season = 1, nextFileId = 102, loading = false))
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun TitleEveryActionPreview() {
+    Title(TitleState(previewShow(), season = 1, nextFileId = 102, loading = false), everyAction = true)
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)

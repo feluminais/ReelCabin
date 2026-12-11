@@ -16,6 +16,7 @@ public enum SettingsSectionId
     Account,
     Keys,
     EditedRatings,
+    Shortcuts,
     About,
 }
 
@@ -202,6 +203,9 @@ public sealed partial class SettingsViewModel
     public partial bool ShowAccountSection { get; private set; }
 
     [ObservableProperty]
+    public partial bool ShowShortcutsSection { get; private set; } = true;
+
+    [ObservableProperty]
     public partial bool ShowAboutSection { get; private set; } = true;
 
     [RelayCommand]
@@ -232,7 +236,7 @@ public sealed partial class SettingsViewModel
         _sectionSpecs =
         [
             new(SettingsSectionId.Display, "Display",
-                "display appearance theme dark light default star platinum purple haze hierophant green ui size font scale grow wide window",
+                "display appearance theme dark light default star platinum purple haze hierophant green ui size font scale grow wide window questions dont don't ask again",
                 () => true,
                 IsDisplayModified),
             new(SettingsSectionId.Playback, "Playback",
@@ -240,17 +244,17 @@ public sealed partial class SettingsViewModel
                 () => true,
                 IsPlaybackModified),
             new(SettingsSectionId.TitleCards, "Title cards",
-                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview rating sources imdb tmdb ratings order show tmdb first episode graph imdb icon tmdb icon color icons colored outline vote counts show ratings in continue watching recently added movies shows",
+                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview rating sources imdb tmdb ratings order show tmdb first episode graph imdb icon tmdb icon color icons colored outline vote counts show ratings in continue watching recently added movies shows collection tiles folder colour color blur photo",
                 () => true,
                 IsTitleCardsModified),
             new(SettingsSectionId.AntiSpoiler, "Anti-spoiler",
-                "anti-spoiler spoiler cast episode count actor",
+                "anti-spoiler spoiler cast episode count actor episode frames pictures stills",
                 () => true,
-                () => ShowCastEpisodeCount != Defaults.ShowCastEpisodeCount),
+                () => ShowCastEpisodeCount != Defaults.ShowCastEpisodeCount || ShowEpisodeFrames != Defaults.ShowEpisodeFrames),
             new(SettingsSectionId.Performance, "Performance",
-                "performance low-spec low spec slow pc still motion animations smooth scrolling light posters memory",
+                "performance low-spec low spec slow pc still motion animations smooth scrolling light posters memory don't sleep keep awake streams downloads sharing playing open tray",
                 () => true,
-                () => LowSpecOn != Defaults.LowSpec.On),
+                () => LowSpecOn != Defaults.LowSpec.On || ChosenAwake != Defaults.KeepAwake),
             new(SettingsSectionId.Account, "Account",
                 "account server signed in name password sign out use this pc library",
                 () => ShowAccount,
@@ -262,6 +266,10 @@ public sealed partial class SettingsViewModel
             new(SettingsSectionId.EditedRatings, "Edited ratings",
                 "edited ratings manual score reset provider",
                 () => HasEditedRatings,
+                () => false),
+            new(SettingsSectionId.Shortcuts, "Shortcuts",
+                "shortcuts keyboard keys hotkeys ctrl alt shift esc enter backspace",
+                () => true,
                 () => false),
             new(SettingsSectionId.About, "About",
                 "about version update github check new versions tmdb attribution imdb credit",
@@ -282,7 +290,7 @@ public sealed partial class SettingsViewModel
             or nameof(HasVisibleSections) or nameof(ShowNoMatches) or nameof(HasFilterQuery)
             or nameof(ShowDisplaySection) or nameof(ShowPlaybackSection) or nameof(ShowTitleCardsSection) or nameof(ShowAntiSpoilerSection)
             or nameof(ShowAccountSection) or nameof(ShowKeysSection) or nameof(ShowEditedRatingsSection)
-            or nameof(ShowPerformanceSection) or nameof(ShowAboutSection)
+            or nameof(ShowPerformanceSection) or nameof(ShowShortcutsSection) or nameof(ShowAboutSection)
             or nameof(ShowsTileSize) or nameof(ShowsEditedRatings) or nameof(ShowsKeys) or nameof(ShowsOtherPlayersDetails)
             or nameof(OtherPlayersSummary) or nameof(VisibleOutlineItems)
             or nameof(PreviewAsShow) or nameof(IsPreviewMovie) or nameof(IsPreviewShow)
@@ -320,6 +328,7 @@ public sealed partial class SettingsViewModel
         || RecentlyAddedRatings != Defaults.Ratings.RecentlyAdded
         || MovieRatings != Defaults.Ratings.Movies
         || ShowsRatings != Defaults.Ratings.Shows
+        || (ShowsCollectionTiles && CollectionTiles.CanReset)
         || IsRatingsModified();
 
     private bool IsRatingsModified()
@@ -436,6 +445,7 @@ public sealed partial class SettingsViewModel
             case SettingsSectionId.AntiSpoiler: ShowAntiSpoilerSection = visible; break;
             case SettingsSectionId.Performance: ShowPerformanceSection = visible; break;
             case SettingsSectionId.Account: ShowAccountSection = visible; break;
+            case SettingsSectionId.Shortcuts: ShowShortcutsSection = visible; break;
             case SettingsSectionId.About: ShowAboutSection = visible; break;
         }
     }

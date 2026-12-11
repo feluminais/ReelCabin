@@ -44,7 +44,8 @@ public sealed class AppHost(
     UpdateChecker? updates = null,
     ImdbDataUpdater? imdbData = null,
     VotesBackfill? votes = null,
-    FilePosters? filePosters = null)
+    FilePosters? filePosters = null,
+    KeepAwake? awake = null)
 {
     // "Rescan library" scans every enabled folder again, and a scan that works clears the failure.
     private const string RescanHint = "Press Rescan library in the status bar to scan it again.";
@@ -94,6 +95,7 @@ public sealed class AppHost(
         seasons.Stored += library.NotifyChanged;
 
         updates?.Start(); // needs no library
+        awake?.Start(playback, sharing);
         _startup = Task.Run(() => RunStartupAsync(_stopping.Token));
     }
 
@@ -104,6 +106,7 @@ public sealed class AppHost(
     /// </summary>
     public async Task StopAsync()
     {
+        awake?.Stop();
         settings.Changed -= OnSettingsChanged;
         hub.StatusChanged -= OnStatusChanged;
         watcher.Rescanned -= OnRescanned;
@@ -576,6 +579,7 @@ public sealed class AppHost(
         lock (_keyGate)
         {
             if (key is null || key != _lastOmdbKey || hub.Current.RatingsKeyState == KeyState.Missing) hub.SetRatingsKeyState(KeyState.Ok);
+            hub.SetHasOmdbKey(key is not null);
             _lastOmdbKey = key;
         }
     }

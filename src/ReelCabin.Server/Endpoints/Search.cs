@@ -50,6 +50,15 @@ internal static class Search
             return answer.Value is { } credits ? ApiResults.Ok(credits) : ApiResults.NoAnswer(answer.Problem);
         });
 
+        // Who the person is. search/people/{id} has their titles.
+        api.MapGet("search/people/{personId:int}/details", async (HttpContext context, int personId) =>
+        {
+            if (!tmdb.TryTake(UserOf(context))) return ApiResults.Error(ApiErrorCode.Busy);
+
+            var answer = await SearchFor(context, shared).GetPersonAsync(personId, context.RequestAborted);
+            return answer.Value is { } person ? ApiResults.Ok(person) : ApiResults.NoAnswer(answer.Problem);
+        });
+
         api.MapGet("search/discover", async (HttpContext context) =>
         {
             if (!tmdb.TryTake(UserOf(context))) return ApiResults.Error(ApiErrorCode.Busy);

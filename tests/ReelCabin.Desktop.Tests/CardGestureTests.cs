@@ -1541,62 +1541,6 @@ public class CardGestureTests
     }
 
     [AvaloniaFact]
-    public async Task FixMatchDialog_FocusesTheSearch_AndReturnsThePick_OrNothing()
-    {
-        var owner = new Window();
-        owner.Show();
-        var dialogs = new Dialogs { Owner = owner };
-        _world.Titles.Search.Candidates.Add(new SearchCandidate(603, TitleKind.Movie, "The Matrix", null, 1999, 1, null, null, null));
-        Task<MatchAnswer?> Open(bool automatic = false) => dialogs.ChooseMatchAsync(
-            done => new FixMatchPickerViewModel(
-                _world.Titles.Search, _world.Hub, "Matrix", TitleKind.Movie,
-                choice =>
-                {
-                    done(new MatchAnswer(choice));
-                    return Task.CompletedTask;
-                },
-                () => done(null),
-                automatic
-                    ? () =>
-                    {
-                        done(MatchAnswer.Automatic);
-                        return Task.CompletedTask;
-                    }
-                    : null),
-            "Matrix");
-
-        var picked = Open();
-        Ui.Flush();
-        var dialog = Assert.IsType<FixMatchDialog>(Assert.Single(owner.OwnedWindows));
-        Settle(dialog);
-        Assert.Equal("Input", Assert.IsType<TextBox>(Focused(dialog)).Name);
-        await Ui.WaitUntil(() => dialog.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Use this"));
-        Click(dialog, dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Use this"));
-        Assert.Equal(603, (await picked)?.Pick?.TmdbId);
-
-        Button? Automatic(Visual window) => window.GetVisualDescendants().OfType<Button>()
-            .SingleOrDefault(b => b.Name == "MatchAutomaticallyLink" && b.IsEffectivelyVisible);
-        var automatic = Open(automatic: true);
-        Ui.Flush();
-        var offered = Assert.Single(owner.OwnedWindows);
-        Settle(offered);
-        Click(offered, Automatic(offered)!);
-        Assert.Same(MatchAnswer.Automatic, await automatic);
-
-        var cancelled = Open();
-        Ui.Flush();
-        var second = Assert.Single(owner.OwnedWindows);
-        Settle(second);
-        Assert.Null(Automatic(second)); // nothing was picked by hand
-        Press(second, PhysicalKey.Escape); // clears the box
-        Assert.False(cancelled.IsCompleted);
-        second.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None); // closes
-        Ui.Flush();
-        Assert.Null(await cancelled);
-        owner.Close();
-    }
-
-    [AvaloniaFact]
     public async Task TheUploadMenu_ClosesOnEscapeBackspaceAndABackdropClick_AndCtrlVPastes()
     {
         var owner = new Window();

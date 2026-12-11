@@ -5,13 +5,21 @@ import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.downloads.KeptPlaces
 import io.github.feluminais.reelcabin.net.Api
 import io.github.feluminais.reelcabin.net.ApiErrorCode
+import io.github.feluminais.reelcabin.net.CollectionTitlesRequest
+import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.net.ConnectionMonitor
 import io.github.feluminais.reelcabin.net.ConnectionState
 import io.github.feluminais.reelcabin.net.ContinueItem
+import io.github.feluminais.reelcabin.net.CreateCollectionRequest
 import io.github.feluminais.reelcabin.net.ExtraReply
 import io.github.feluminais.reelcabin.net.FileReply
 import io.github.feluminais.reelcabin.net.NextReply
+import io.github.feluminais.reelcabin.net.PersonCredits
+import io.github.feluminais.reelcabin.net.PersonDetails
+import io.github.feluminais.reelcabin.net.RenameCollectionRequest
+import io.github.feluminais.reelcabin.net.SearchCandidate
 import io.github.feluminais.reelcabin.net.TitleCard
+import io.github.feluminais.reelcabin.net.TitleDetails
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
 import io.github.feluminais.reelcabin.net.WatchedRequest
@@ -27,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
 import java.util.Locale
+import io.github.feluminais.reelcabin.net.SearchResults as ServerSearchResults
 
 /** The two lists of the library. */
 public enum class MediaKind(public val wire: TitleKind) {
@@ -48,8 +57,8 @@ public data class SearchHit(
  * as an [Outcome.Err] and is told to the [monitor], which shows the states that hold.
  *
  * A read that finds the server out of reach gives the last answer kept in [cache] (persisted on disk across restarts)
- * or [savedTitle] (kept beside downloaded files), so Home, Movies, Shows, Search and title pages stay usable while
- * offline. Each place the server gives or takes is told to [places], so a downloaded file starts there offline too.
+ * or [savedTitle] (kept beside downloaded files), so Home, Movies, Shows, Search, collections and title pages
+ * stay usable while offline. Each place the server gives or takes is told to [places], so a downloaded file starts there offline too.
  *
  * Keep in step with RemoteLibrary.cs: the routes and what a missing title reads as.
  *
@@ -105,6 +114,10 @@ public class LibraryRepository(
     public val connected: Boolean
         get() = monitor.state.value == ConnectionState.Connected
 
+    /** The server couldn't be reached last time. What the phone keeps is all there is for now. */
+    public val unreachable: Boolean
+        get() = monitor.state.value == ConnectionState.Unreachable
+
     /** Tells every open screen to reload from the server (or cache). */
     public fun notifyChanged() {
         _changed.tryEmit(Unit)
@@ -115,6 +128,8 @@ public class LibraryRepository(
     public suspend fun cachedRecent(): List<TitleCard>? = cache.recent()
 
     public suspend fun cachedTitles(kind: MediaKind): List<TitleCard>? = cache.titles(kind)
+
+    public suspend fun cachedCollections(): List<CollectionView>? = cache.collections()
 
     public suspend fun cachedTitle(id: Int): TitleDetailsView? =
         cache.title(id) ?: withContext(io) { savedTitle(id) }
@@ -169,12 +184,85 @@ public class LibraryRepository(
         if (monitor.state.value == ConnectionState.Unreachable) {
             cachedSearch(query)?.let { return Outcome.Ok(it) }
         }
-        val route = "search/local?q=${URLEncoder.encode(query, Charsets.UTF_8.name())}&limit=$SEARCH_LIMIT"
+        val route = "search/local?q=${query.encoded()}&limit=$SEARCH_LIMIT"
         val outcome = told(apiCall { api.get<List<TitleCard>>(route) }.map { cards -> cards.map(::hitOf) })
         if (outcome is Outcome.Err && outcome.error is AppError.Unreachable) {
             cachedSearch(query)?.let { return Outcome.Ok(it) }
         }
         return outcome
+    }
+
+    /** Every title of both lists: as last kept, or read now when one was never kept. Empty when neither can be read. */
+    public suspend fun allTitles(): List<TitleCard> =
+        MediaKind.entries.flatMap { kind -> cache.titles(kind) ?: (titles(kind) as? Outcome.Ok)?.value.orEmpty() }
+
+    /** The library, people, genres and online titles that match [text], as the PC's search finds them. */
+    public suspend fun searchOnline(text: String): Outcome<ServerSearchResults> =
+        online("search?q=${text.trim().encoded()}") { api.get(it) }
+
+    /** Who a person is. [id] is TMDB's. */
+    public suspend fun person(id: Int): Outcome<PersonDetails> = online("search/people/$id/details") { api.get(it) }
+
+    /** What a person acted in and directed. [id] is TMDB's. */
+    public suspend fun personCredits(id: Int): Outcome<PersonCredits> = online("search/people/$id") { api.get(it) }
+
+    /** TMDB's titles of a genre. */
+    public suspend fun onlineOfGenre(genre: String): Outcome<List<SearchCandidate>> =
+        online("search/discover?genre=${genre.encoded()}") { api.get(it) }
+
+    /** A title as its source describes it, with everyone in its cast. [tmdbId] as the library has it. */
+    public suspend fun titleWithCast(tmdbId: Int, kind: TitleKind): Outcome<TitleDetails> =
+        online("online/${if (kind == TitleKind.Show) "tv" else "movie"}/$tmdbId?cast=true") { api.get(it) }
+
+    /** Forgets that the title was watched and where it stopped. */
+    public suspend fun resetProgress(titleId: Int): Outcome<Unit> {
+        val outcome = told(apiCall { api.send<Unit>("DELETE", "titles/$titleId/progress") })
+        if (outcome is Outcome.Ok) {
+            refreshTitles(listOf(titleId))
+            notifyChanged()
+        }
+        return outcome
+    }
+
+    /** Takes the title off Recently added until a new file of it is added, or with [dismissed] false puts it back. */
+    public suspend fun setRecentDismissed(titleId: Int, dismissed: Boolean): Outcome<Unit> {
+        val outcome = told(apiCall { api.send<Unit>(if (dismissed) "POST" else "DELETE", "recent/$titleId/dismiss") })
+        if (outcome is Outcome.Ok) notifyChanged()
+        return outcome
+    }
+
+    /** The account's collections with their titles, in their order. Null when the server is too old to give them. */
+    public suspend fun collections(): Outcome<List<CollectionView>?> {
+        val outcome = kept(read = { cache.collections() }, write = { cache.saveCollections(it) }) {
+            api.get<List<CollectionView>>("collections")
+        }
+        return if (outcome.isNotFound()) Outcome.Ok(null) else outcome
+    }
+
+    public suspend fun createCollection(name: String, titleIds: List<Int>): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("POST", "collections", CreateCollectionRequest(name, titleIds)) })
+
+    // Each of the edits below names the revision of the collection the viewer saw, and is refused with CollectionChanged
+    // when another device changed the collection since in a way the edit can't be joined with (CollectionStore.cs).
+
+    public suspend fun renameCollection(collection: CollectionView, name: String): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("PUT", "collections/${collection.id}", RenameCollectionRequest(name, collection.revision)) })
+
+    public suspend fun deleteCollection(collection: CollectionView): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("DELETE", "collections/${collection.id}?revision=${collection.revision}") })
+
+    public suspend fun addToCollection(collection: CollectionView, titleId: Int): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("POST", "collections/${collection.id}/titles", titleOf(collection, titleId)) })
+
+    public suspend fun removeFromCollection(collection: CollectionView, titleId: Int): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("POST", "collections/${collection.id}/titles/remove", titleOf(collection, titleId)) })
+
+    private fun titleOf(collection: CollectionView, titleId: Int) = CollectionTitlesRequest(listOf(titleId), collection.revision)
+
+    // A question only the server can answer. Out of reach, it isn't asked: the page has shown what the phone keeps.
+    private suspend fun <T> online(route: String, call: suspend (String) -> T): Outcome<T> {
+        if (monitor.state.value == ConnectionState.Unreachable) return Outcome.Err(AppError.Unreachable())
+        return told(apiCall { call(route) })
     }
 
     /** The file of the episode to play next, or null when there is none or the title is gone. */
@@ -246,6 +334,8 @@ public class LibraryRepository(
 }
 
 private fun Outcome<*>.isNotFound(): Boolean = ((this as? Outcome.Err)?.error as? AppError.Api)?.code == ApiErrorCode.NotFound
+
+private fun String.encoded(): String = URLEncoder.encode(this, Charsets.UTF_8.name())
 
 private fun <T, R> Outcome<T>.map(transform: (T) -> R): Outcome<R> = when (this) {
     is Outcome.Ok -> Outcome.Ok(transform(value))

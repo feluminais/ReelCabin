@@ -138,6 +138,41 @@ public class CardMenuTests
         Assert.Empty(_world.Menu.ForSelection([card], await _world.Grid()));
     }
 
+    // The tile's photo and look stay with the library's owner.
+    [AvaloniaFact]
+    public async Task AViewersCollection_IsOpenedRenamedAndDeleted_AndKeepsItsLook()
+    {
+        _world.Capabilities = AppCapabilities.Local with { CanEditLibrary = false, ManagesFolders = false };
+        _world.CollectsAsViewer = true;
+        _world.AddCollection(1, "Crime");
+
+        var page = await _world.Collections();
+
+        Assert.Equal(["Open", "-", "Rename", "Delete collection"], page.Items[0].MenuEntries().Headers());
+    }
+
+    // What a viewer's menu offers goes to their own progress and collections on the server.
+    [AvaloniaFact]
+    public async Task AViewer_ChangesTheirOwnProgressAndCollections()
+    {
+        _world.Capabilities = AppCapabilities.Local with { CanEditLibrary = false, ManagesFolders = false };
+        _world.CollectsAsViewer = true;
+        _world.AddCollection(1, "Crime");
+        var (grid, card) = await One(State(any: true));
+        await _world.Menu.RefreshCollectionsAsync();
+
+        Assert.Equal(["Open", "Play", "Mark watched", "Mark unwatched", "Reset progress", "-", "Add to collection"], card.MenuEntries().Headers());
+        Assert.Equal(["Add to collection"], _world.Menu.ForSelection([card], grid).Headers());
+
+        await card.MenuEntries().Choose("Mark watched");
+        await card.MenuEntries().Choose("Reset progress");
+        await _world.Menu.SetMembershipAsync(1, [card], member: true, grid);
+
+        Assert.Contains($"markwatched:{card.TitleId}::True", _world.Library.Edits);
+        Assert.Contains($"resettitles:{card.TitleId}", _world.Library.Edits);
+        Assert.Contains($"add:1:{card.TitleId}", _world.Library.Edits);
+    }
+
     [AvaloniaFact]
     public async Task AContinueShowCard_MarksAndResetsItsOwnEpisode()
     {

@@ -37,11 +37,20 @@ internal sealed class TmdbSearchItem
     /// <summary>For a person in /search/multi: "Acting", "Directing", ...</summary>
     [JsonPropertyName("known_for_department")] public string? Department { get; set; }
 
+    /// <summary>For a person in /search/multi: their photo.</summary>
+    [JsonPropertyName("profile_path")] public string? ProfilePath { get; set; }
+
     /// <summary>For a crew entry in a person's credits.</summary>
     [JsonPropertyName("job")] public string? Job { get; set; }
 
     /// <summary>For a cast entry in a person's credits: "Homer Simpson (voice)".</summary>
     [JsonPropertyName("character")] public string? Character { get; set; }
+
+    /// <summary>For a movie in a person's cast credits: their place in its cast list, from 0. Shows have none.</summary>
+    [JsonPropertyName("order")] public int? Order { get; set; }
+
+    /// <summary>For a show in a person's credits: how many episodes the credit covers.</summary>
+    [JsonPropertyName("episode_count")] public int? EpisodeCount { get; set; }
 }
 
 /// <summary>/person/{id}/combined_credits: search-shaped items, with media_type.</summary>
@@ -49,6 +58,18 @@ internal sealed class TmdbPersonCredits
 {
     [JsonPropertyName("cast")] public List<TmdbSearchItem>? Cast { get; set; }
     [JsonPropertyName("crew")] public List<TmdbSearchItem>? Crew { get; set; }
+}
+
+/// <summary>/person/{id}</summary>
+internal sealed class TmdbPerson
+{
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("known_for_department")] public string? Department { get; set; }
+    [JsonPropertyName("profile_path")] public string? ProfilePath { get; set; }
+    [JsonPropertyName("birthday")] public string? Birthday { get; set; }
+    [JsonPropertyName("deathday")] public string? Deathday { get; set; }
+    [JsonPropertyName("place_of_birth")] public string? Birthplace { get; set; }
+    [JsonPropertyName("biography")] public string? Biography { get; set; }
 }
 
 internal sealed class TmdbFindResponse

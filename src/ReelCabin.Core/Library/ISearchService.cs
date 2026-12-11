@@ -48,6 +48,14 @@ public interface ISearchService
     /// </summary>
     Task<SearchResults> SearchAsync(string query, CancellationToken ct);
 
+    /// <summary>
+    /// Titles only, for picking the right one by hand: up to a page of online hits, or why there are none. A year at the
+    /// end of <paramref name="query"/> is read as the title's year when the whole text finds nothing.
+    /// </summary>
+    /// <param name="kind">Null searches both.</param>
+    Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> SearchTitlesAsync(string query, TitleKind? kind, CancellationToken ct) =>
+        Task.FromResult(new OnlineAnswer<IReadOnlyList<SearchCandidate>>(null));
+
     /// <summary>Finds online titles matching a browse filter. The caller keeps local results when none are available.</summary>
     Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(
         TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
@@ -82,6 +90,10 @@ public interface ISearchService
     /// <summary>A person's movies and shows, or why TMDB cannot give them (nothing at all, for a viewer).</summary>
     Task<OnlineAnswer<PersonCredits>> GetPersonCreditsAsync(int personId, CancellationToken ct) =>
         Task.FromResult(new OnlineAnswer<PersonCredits>(null));
+
+    /// <summary>Who a person is, or why TMDB cannot say. Nothing at all for a person only OMDb named.</summary>
+    Task<OnlineAnswer<PersonDetails>> GetPersonAsync(int personId, CancellationToken ct) =>
+        Task.FromResult(new OnlineAnswer<PersonDetails>(null));
 
     /// <summary>The person may refresh titles here. False for a viewer, whose refreshes would use the owner's request limits.</summary>
     bool CanRefresh { get; }

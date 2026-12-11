@@ -103,7 +103,7 @@ internal static class MenuViews
         {
             primaryButton.Command = new AsyncRelayCommand(async () =>
             {
-                grid.FindAncestorOfType<ContextMenu>()?.Close();
+                grid.FindAncestorOfType<MenuBase>()?.Close();
                 await run();
             });
         }
@@ -125,7 +125,7 @@ internal static class MenuViews
         {
             subItem.IsSubMenuOpen = false;
             subItem.IsSelected = false;
-            grid.FindAncestorOfType<ContextMenu>()?.Close();
+            grid.FindAncestorOfType<MenuBase>()?.Close();
         }, RoutingStrategies.Bubble);
 
         primaryButton.PointerEntered += (_, _) =>

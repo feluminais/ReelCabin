@@ -1,9 +1,13 @@
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Desktop.Tests.Support;
 using ReelCabin.Desktop.ViewModels;
+using ReelCabin.Desktop.Views;
 
 namespace ReelCabin.Desktop.Tests;
 
@@ -16,7 +20,7 @@ public class SearchPaletteViewModelTests
 
     private sealed class Rig
     {
-        public Rig(bool enableBrowse = false)
+        public Rig(bool enableBrowse = false, PosterLoader? posters = null)
         {
             var actions = new PaletteActions(
                 id => Calls.Add($"title:{id}"),
@@ -29,7 +33,7 @@ public class SearchPaletteViewModelTests
                 },
                 () => Calls.Add("hidden"),
                 enableBrowse ? target => BrowseTargets.Add(target) : null);
-            Palette = new SearchPaletteViewModel(Search, Library, actions, Hub, Clock, () => Closed++);
+            Palette = new SearchPaletteViewModel(Search, Library, posters ?? Posters.None(), actions, Hub, Clock, () => Closed++);
         }
 
         public FakeLibrary Library { get; } = new();
@@ -83,6 +87,106 @@ public class SearchPaletteViewModelTests
         Assert.Equal(["Recent", "Dune", "Severance"], rig.Texts);
         Assert.True(rig.Palette.Rows[0].IsHeader);
         Assert.All(rig.Palette.Rows.Skip(1), r => Assert.True(r.IsSelectable));
+    }
+
+    [AvaloniaFact]
+    public async Task Titles_ShowTheirPoster_AndNothingElseDoes()
+    {
+        var asked = new List<string>();
+        var rig = new Rig(enableBrowse: true, Posters.Local(asked));
+        rig.Library.LocalSearch = _ => [FakeLibrary.Card(1, "Heat") with { PosterPath = "/heat.jpg" }, FakeLibrary.Card(2, "Heat wave") with { PosterPath = null }];
+        rig.Search.Candidates.Add(Matrix with { Name = "Heat haze", PosterPath = "/haze.jpg" });
+        rig.Search.People = [new PersonCandidate(5, "Heather", "Acting")];
+        var view = new SearchPalette { DataContext = rig.Palette, Width = 600 };
+        var window = new Window { Content = view, Width = 700, Height = 700 };
+        window.Show();
+        try
+        {
+            await rig.TypeAsync("heat");
+            await Ui.WaitUntil(() => rig.Palette.Rows.Any(r => r.Poster?.PosterLocalPath == "local:/heat.jpg"));
+            await rig.PauseAsync();
+
+            // The answer from TMDB makes new rows. The poster already found stays on its title.
+            Assert.Equal("local:/heat.jpg", rig.Palette.Rows.Single(r => r.Text == "Heat").Poster!.PosterLocalPath);
+            await Ui.WaitUntil(() => rig.Palette.Rows.Any(r => r.Poster?.PosterLocalPath == "local:/haze.jpg"));
+            Assert.Equal(["Heat", "Heat haze", "Heat wave"], rig.Palette.Rows.Where(r => r.HasPoster).Select(r => r.Text).Order());
+            Assert.Null(rig.Palette.Rows.Single(r => r.Text == "Heat wave").Poster!.PosterLocalPath);
+            Assert.Equal(["/haze.jpg", "/heat.jpg"], asked.Order());
+
+            // With and without a picture a row is as tall.
+            window.UpdateLayout();
+            var heights = view.GetVisualDescendants().OfType<PosterThumb>().Where(t => t.IsEffectivelyVisible)
+                .Select(t => t.FindAncestorOfType<Button>()!.Bounds.Height).ToList();
+            Assert.Equal(3, heights.Count);
+            Assert.Single(heights.Distinct());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task APosterStillLooking_IsDropped_WhenItsRowGoes()
+    {
+        var cancelled = 0;
+        var started = 0;
+        var posters = new PosterLoader(async (_, _, ct) =>
+        {
+            Interlocked.Increment(ref started);
+            try
+            {
+                await Task.Delay(Timeout.Infinite, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                Interlocked.Increment(ref cancelled);
+                throw;
+            }
+
+            return null;
+        });
+        var rig = new Rig(posters: posters);
+        rig.Library.LocalSearch = text => text == "heat" ? [FakeLibrary.Card(1, "Heat") with { PosterPath = "/heat.jpg" }] : [];
+        var window = new Window { Content = new SearchPalette { DataContext = rig.Palette }, Width = 700, Height = 700 };
+        window.Show();
+        try
+        {
+            await rig.TypeAsync("heat");
+            await Ui.WaitUntil(() => Volatile.Read(ref started) > 0);
+            await rig.TypeAsync("heatx");
+
+            await Ui.WaitUntil(() => Volatile.Read(ref cancelled) == Volatile.Read(ref started));
+            Assert.DoesNotContain(rig.Palette.Rows, r => r.HasPoster);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ALongList_StaysInsideAShortWindow()
+    {
+        var rig = WithLibrary([.. Enumerable.Range(1, 5).Select(i => FakeLibrary.Card(i, $"Heat {i}")),
+            .. Enumerable.Range(6, 5).Select(i => FakeLibrary.Card(i, $"Heat {i}", TitleKind.Show))]);
+        var view = new SearchPalette { DataContext = rig.Palette, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, Margin = new Thickness(0, 80, 0, 24) };
+        var window = new Window { Content = view, Width = 700, Height = 480 };
+        window.Show();
+        try
+        {
+            await rig.TypeAsync("heat");
+            Ui.Flush();
+            window.UpdateLayout();
+
+            var list = view.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Content is ItemsControl { Name: "RowList" });
+            Assert.True(list.TranslatePoint(new Point(0, list.Bounds.Height), window)!.Value.Y <= 480 - 24);
+            Assert.True(list.Extent.Height > list.Viewport.Height);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

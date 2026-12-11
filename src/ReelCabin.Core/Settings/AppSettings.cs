@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Remote;
 
@@ -76,6 +77,21 @@ public sealed record AppSettings
     /// <summary>The key guide was told not to open by itself again.</summary>
     public bool KeyReminderOff { get; init; }
 
+    /// <summary>The questions answered with "Don't ask again" ticked.</summary>
+    public SkippableQuestions SkippedQuestions { get; init; }
+
+    /// <summary>A question or reminder was told not to come back.</summary>
+    [JsonIgnore]
+    public bool SkipsQuestions =>
+        SkippedQuestions != SkippableQuestions.None || Sharing.CloseWindow != CloseWhileSharing.Ask || (KeyReminderOff && TitleKey is null);
+
+    /// <summary>The same settings with every such question and reminder back.</summary>
+    public AppSettings AskAgain() => this with
+    {
+        SkippedQuestions = SkippableQuestions.None,
+        Sharing = Sharing with { CloseWindow = CloseWhileSharing.Ask },
+        KeyReminderOff = false,
+    };
 
     /// <summary>Ask GitHub once a day whether a newer release exists.</summary>
     public bool CheckForUpdates { get; init; } = true;
@@ -133,11 +149,20 @@ public sealed record AppSettings
     /// <summary>Show how many episodes of a show each actor appears in. Off hides the count to avoid spoilers.</summary>
     public bool ShowCastEpisodeCount { get; init; }
 
+    /// <summary>Show a picture of each episode in a show's episode list.</summary>
+    public bool ShowEpisodeFrames { get; init; } = true;
+
     /// <summary>Show the total episode count on series poster tiles when it is known.</summary>
     public bool ShowSeriesEpisodeCounts { get; init; }
 
+    /// <summary>The color and blur of the collections' tiles. A collection can have its own.</summary>
+    public CollectionLook CollectionTiles { get; init; } = new();
+
     /// <summary>Draw less, for a slow PC.</summary>
     public LowSpecSettings LowSpec { get; init; } = new();
+
+    /// <summary>When the PC is kept from going to sleep.</summary>
+    public KeepAwakeSettings KeepAwake { get; init; } = new();
 
     public SharingSettings Sharing { get; init; } = new();
 
@@ -186,6 +211,21 @@ public sealed record LowSpecSettings
     public bool Light => On && LightPosters;
 }
 
+/// <summary>The cases in which the PC is kept awake. The screen may still turn off.</summary>
+public sealed record KeepAwakeSettings
+{
+    /// <summary>Someone streams or downloads from this PC's shared library.</summary>
+    public bool Streaming { get; init; } = true;
+
+    public bool Sharing { get; init; }
+
+    /// <summary>A player started or followed by the app plays. A paused one doesn't count.</summary>
+    public bool Playback { get; init; }
+
+    /// <summary>The app runs, also without a window in the tray.</summary>
+    public bool AppOpen { get; init; }
+}
+
 public sealed record SharingSettings
 {
     /// <summary>Sharing came up the last time it was asked to, so startup brings it back.</summary>
@@ -217,6 +257,17 @@ public enum CloseWhileSharing
     Ask,
     HideToTray,
     Quit,
+}
+
+/// <summary>The questions with a "Don't ask again" box.</summary>
+[Flags]
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<SkippableQuestions>))]
+public enum SkippableQuestions
+{
+    None = 0,
+
+    /// <summary>Open a title's page on another site?</summary>
+    OpenSite = 1,
 }
 
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<AppMode>))]

@@ -99,6 +99,39 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     }
 
     /// <summary>
+    /// The user's choice to leave a file without a match: it stays on its placeholder title, as a match made by hand, so
+    /// no identification touches it. An episode takes the other waiting files of the placeholder along, since they have
+    /// the same show name in the same show folder. With <paramref name="rule"/>, files added there later follow.
+    /// </summary>
+    /// <returns>The files left so. Empty when the file is on no placeholder.</returns>
+    public IReadOnlyList<int> KeepPlaceholder(int fileId, MatchRule? rule)
+    {
+        using var connection = db.Open();
+        using var transaction = BeginWrite(connection);
+        if (PlaceholderOf(connection, transaction, fileId) is not { } placeholder) return [];
+
+        var files = connection.Query<long>(
+                """
+                SELECT f.id FROM files f
+                JOIN file_titles ft ON ft.file_id = f.id
+                JOIN titles t ON t.id = ft.title_id
+                WHERE ft.title_id = @placeholder
+                  AND (f.id = @fileId OR (t.kind = 'show' AND f.status IN ('review', 'offline', 'pending')))
+                ORDER BY f.id
+                """,
+                new { placeholder, fileId }, transaction)
+            .Select(id => (int)id).ToList();
+        connection.Execute("UPDATE file_titles SET source = 'user', confidence = 1.0 WHERE file_id IN @files", new { files }, transaction);
+        connection.Execute("DELETE FROM review_candidates WHERE file_id IN @files", new { files }, transaction);
+        connection.Execute("UPDATE files SET status = 'matched' WHERE id IN @files", new { files }, transaction);
+        if (rule is not null)
+            StoreRule(connection, transaction, rule.FolderId, rule.ShowFolder, TitleNormalizer.Normalize(rule.ParsedTitle), placeholder);
+
+        transaction.Commit();
+        return files;
+    }
+
+    /// <summary>
     /// Takes back the user's picks for a title, in one transaction. Its files' links become automatic ones, which
     /// identification may replace, and the files are set to "pending". The rules that point at the title, and those
     /// that cover its files, are dropped. Returns the files set back.
