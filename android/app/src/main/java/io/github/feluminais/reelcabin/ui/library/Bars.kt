@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -110,6 +111,30 @@ internal fun PosterCard(
     downloadBadge: DownloadBadge = DownloadBadge.None,
     actions: List<CardAction> = emptyList(),
 ) {
+    PictureCard(name, detail, onClick, modifier, actions) {
+        PosterImage(posterPath, images, Modifier.fillMaxWidth())
+        if (downloadBadge != DownloadBadge.None) {
+            DownloadBadgeTag(
+                downloadBadge,
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp),
+            )
+        }
+        if (progress != null) ProgressEdge(progress, Modifier.align(Alignment.BottomStart))
+    }
+}
+
+/** A card: [picture] with [name] under it, and [detail] under that. A long press opens [actions]. */
+@Composable
+internal fun PictureCard(
+    name: String,
+    detail: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    actions: List<CardAction> = emptyList(),
+    picture: @Composable BoxScope.() -> Unit,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     val press = if (actions.isEmpty()) {
         Modifier.clickable(onClick = onClick)
@@ -122,17 +147,8 @@ internal fun PosterCard(
     }
     Column(modifier.then(press), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)) {
-            PosterImage(posterPath, images, Modifier.fillMaxWidth())
+            picture()
             CardMenuPopup(actions, menuOpen, onDismiss = { menuOpen = false })
-            if (downloadBadge != DownloadBadge.None) {
-                DownloadBadgeTag(
-                    downloadBadge,
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp),
-                )
-            }
-            if (progress != null) ProgressEdge(progress, Modifier.align(Alignment.BottomStart))
         }
         Text(
             name,

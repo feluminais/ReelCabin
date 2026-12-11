@@ -4,13 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +30,7 @@ import io.github.feluminais.reelcabin.library.BrowseTarget
 import io.github.feluminais.reelcabin.net.PersonDetails
 import io.github.feluminais.reelcabin.net.SearchCandidate
 import io.github.feluminais.reelcabin.ui.library.BackButton
+import io.github.feluminais.reelcabin.ui.library.CardGrid
 import io.github.feluminais.reelcabin.ui.library.CardMenu
 import io.github.feluminais.reelcabin.ui.library.CardTitle
 import io.github.feluminais.reelcabin.ui.library.OnlineNote
@@ -45,8 +40,8 @@ import io.github.feluminais.reelcabin.ui.library.PageMessage
 import io.github.feluminais.reelcabin.ui.library.PersonPhoto
 import io.github.feluminais.reelcabin.ui.library.PosterCard
 import io.github.feluminais.reelcabin.ui.library.actionsFor
-import io.github.feluminais.reelcabin.ui.library.plusSpace
 import io.github.feluminais.reelcabin.ui.library.professionText
+import io.github.feluminais.reelcabin.ui.library.wide
 import io.github.feluminais.reelcabin.ui.library.yearsText
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 import io.github.feluminais.reelcabin.ui.title.Overview
@@ -122,15 +117,7 @@ private fun BrowseGrid(
     downloadBadges: Map<Int, DownloadBadge> = emptyMap(),
     menu: CardMenu? = null,
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(MIN_CARD_WIDTH),
-        modifier = modifier
-            .fillMaxSize()
-            .consumeWindowInsets(padding),
-        contentPadding = padding.plusSpace(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    CardGrid(padding, modifier) {
         if (target is BrowseTarget.Person) {
             wide(KEY_PERSON) { PersonHeader(target.name, state.person, images) }
         }
@@ -167,11 +154,6 @@ private fun BrowseGrid(
             )
         }
     }
-}
-
-/** An item as wide as the grid. */
-private fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) {
-    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = key) { content() }
 }
 
 @Composable
@@ -213,7 +195,6 @@ private fun dateText(date: String): String = try {
     date
 }
 
-private val MIN_CARD_WIDTH = 108.dp
 private val PHOTO = 112.dp
 private const val KEY_PERSON = "person"
 private const val KEY_LIBRARY = "library"

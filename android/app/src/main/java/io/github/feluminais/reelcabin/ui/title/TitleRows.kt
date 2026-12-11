@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
@@ -155,6 +156,7 @@ internal fun TitleActions(
     downloadLabel: String,
     onOpenElsewhere: ((fileId: Int) -> Unit)?,
     modifier: Modifier = Modifier,
+    onAddToCollection: (() -> Unit)? = null,
 ) {
     Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (target != null && onPlay != null) {
@@ -164,19 +166,31 @@ internal fun TitleActions(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            // At most an equal part each, so four long labels wrap instead of pushing the last one out.
+            val share = Modifier.weight(1f, fill = false)
             if (target != null && onWatchTogether != null) {
                 LabelledButton(
                     Icons.Filled.Groups,
                     stringResource(R.string.party_watch_together),
                     onClick = { onWatchTogether(target.fileId) },
+                    modifier = share,
                 )
             }
-            if (onDownload != null) LabelledButton(Icons.Filled.Download, downloadLabel, onClick = onDownload)
+            if (onDownload != null) LabelledButton(Icons.Filled.Download, downloadLabel, onClick = onDownload, modifier = share)
             if (target != null && onOpenElsewhere != null) {
                 LabelledButton(
                     Icons.AutoMirrored.Filled.OpenInNew,
                     stringResource(R.string.title_other_player),
                     onClick = { onOpenElsewhere(target.fileId) },
+                    modifier = share,
+                )
+            }
+            if (onAddToCollection != null) {
+                LabelledButton(
+                    Icons.AutoMirrored.Filled.PlaylistAdd,
+                    stringResource(R.string.collection_add),
+                    onClick = onAddToCollection,
+                    modifier = share,
                 )
             }
         }

@@ -1,5 +1,6 @@
 package io.github.feluminais.reelcabin.ui
 
+import android.content.res.Configuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -16,7 +17,7 @@ import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
 // A title's page and the Downloads page in each state they can be in. Previews double as the screenshot tests' cases.
 
 @Composable
-private fun Title(state: TitleState) {
+private fun Title(state: TitleState, everyAction: Boolean = false) {
     ReelCabinTheme {
         TitleScreen(
             state = state,
@@ -29,6 +30,8 @@ private fun Title(state: TitleState) {
             onPlay = {},
             onDownload = {},
             onWatchTogether = {},
+            onOpenElsewhere = if (everyAction) ({}) else null,
+            onAddToCollection = if (everyAction) ({}) else null,
         )
     }
 }
@@ -75,6 +78,12 @@ internal fun TitlePeoplePreview() {
 @Composable
 internal fun TitleFullPreview() {
     Title(TitleState(previewShow(), season = 1, nextFileId = 102, loading = false))
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun TitleEveryActionPreview() {
+    Title(TitleState(previewShow(), season = 1, nextFileId = 102, loading = false), everyAction = true)
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)

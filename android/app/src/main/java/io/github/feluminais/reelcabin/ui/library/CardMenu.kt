@@ -21,11 +21,15 @@ internal class CardAction(val label: String, val enabled: Boolean, val note: Str
 /** The title a card stands for, as its menu's entries name it. */
 public class CardTitle(public val id: Int, public val name: String, public val state: CardState?)
 
-/** What the cards' menus do. [connected]: the server is there to take a change. Without it every entry is off. */
+/**
+ * What the cards' menus do. [connected]: the server is there to take a change. Without it every entry is off.
+ * [onAddToCollection] is null when the server has no collections to add to.
+ */
 public class CardMenu(
     public val connected: Boolean,
     public val onResetProgress: (CardTitle) -> Unit,
     public val onRemoveFromRecent: (CardTitle) -> Unit,
+    public val onAddToCollection: ((CardTitle) -> Unit)? = null,
 )
 
 /** The entries for [title]'s card. [recent]: it is on the Recently added row. Empty leaves the card without a menu. */
@@ -34,7 +38,9 @@ internal fun CardMenu.actionsFor(title: CardTitle, recent: Boolean = false): Lis
     val note = if (connected) null else stringResource(R.string.card_not_connected)
     val reset = stringResource(R.string.card_reset_progress)
     val remove = stringResource(R.string.card_remove_recent)
+    val collect = stringResource(R.string.collection_add)
     return buildList {
+        onAddToCollection?.let { add(CardAction(collect, connected, note) { it(title) }) }
         // Keep in step with HasProgress in CardMenu.cs.
         if (title.state?.run { anyWatched || resumes || showMarkedWatched } == true) {
             add(CardAction(reset, connected, note) { onResetProgress(title) })

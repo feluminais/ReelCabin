@@ -33,6 +33,7 @@ import io.github.feluminais.reelcabin.library.playTarget
 import io.github.feluminais.reelcabin.library.statusOf
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.ui.library.BackButton
+import io.github.feluminais.reelcabin.ui.library.CardTitle
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
 import io.github.feluminais.reelcabin.ui.library.PeopleRow
@@ -70,6 +71,7 @@ public fun TitleScreen(
     onRemoveDownload: ((fileId: Int) -> Unit)? = null,
     onStopDownload: ((fileId: Int) -> Unit)? = null,
     onOpenPerson: (id: Int, name: String) -> Unit = { _, _ -> },
+    onAddToCollection: ((CardTitle) -> Unit)? = null,
 ) {
     val actions = RowActions(
         onWatchedChange,
@@ -109,6 +111,7 @@ public fun TitleScreen(
                         onOpenElsewhere,
                         onDownload.takeIf { online },
                         downloadedIds = if (online) null else downloadedIds,
+                        onAddToCollection = onAddToCollection?.let { add -> { add(CardTitle(title.titleId, title.name, null)) } },
                     )
                     if (state.people.isNotEmpty()) {
                         item(key = KEY_PEOPLE, contentType = KEY_PEOPLE) { PeopleRow(state.people, images, onOpenPerson) }
@@ -141,6 +144,7 @@ private fun LazyListScope.titleDetails(
     onOpenElsewhere: ((fileId: Int) -> Unit)?,
     onDownload: ((fileIds: List<Int>) -> Unit)?,
     downloadedIds: Set<Int>?,
+    onAddToCollection: (() -> Unit)? = null,
 ) {
     item(key = KEY_ACTIONS, contentType = KEY_ACTIONS) {
         val target = playTarget(title, state.nextFileId, downloadedIds)
@@ -157,6 +161,7 @@ private fun LazyListScope.titleDetails(
             onDownload = onDownload?.takeIf { toDownload.isNotEmpty() }?.let { download -> { download(toDownload) } },
             downloadLabel = stringResource(if (title.seasons.isNotEmpty()) R.string.downloads_season else R.string.downloads_download),
             onOpenElsewhere = onOpenElsewhere,
+            onAddToCollection = onAddToCollection,
         )
     }
     title.overview?.takeIf { it.isNotBlank() }?.let { overview ->
