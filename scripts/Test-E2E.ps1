@@ -8,8 +8,9 @@
   a desktop seat in any room the phone opens; the phone side runs as LanE2ETest in the Android unit tests, on the JVM.
 
   The script builds the server tests, starts the host, waits for it to write server.json, runs the phone tests, then
-  stops the host. The host's desktop.log and the Gradle report are kept in the folder it prints. It runs with the
-  priority, caps and one-run-at-a-time lock of scripts/Test.ps1 (HeavyJob.psm1).
+  stops the host. It prints where the Gradle report is. The host's run folder in %TEMP% is deleted after a pass and
+  kept after a failure, with its path printed: host.log and desktop.log are there. It runs with the priority, caps
+  and one-run-at-a-time lock of scripts/Test.ps1 (HeavyJob.psm1).
 .PARAMETER Configuration
   The .NET build configuration. Default: Debug.
 .EXAMPLE
@@ -21,6 +22,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $dir = Join-Path ([IO.Path]::GetTempPath()) "reelcabin-e2e-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory $dir | Out-Null
 Import-Module (Join-Path $PSScriptRoot 'HeavyJob.psm1')
+$passed = $false
 # Inside the try: a variable left set makes a later scripts/Test.ps1 in this shell run the LanHost test.
 try {
     $env:REELCABIN_E2E_DIR = $dir
@@ -48,7 +50,7 @@ try {
         try {
             $gradle = Invoke-Gradle (@(Get-GradleCaps) + ':app:testDebugUnitTest' + '--tests' +
                 'io.github.feluminais.reelcabin.e2e.*' + '--rerun' + '--console=plain')
-            $failed = $gradle.Code -ne 0
+            $passed = $gradle.Code -eq 0
         }
         finally {
             Pop-Location
@@ -56,14 +58,17 @@ try {
     }
     finally {
         New-Item -ItemType File (Join-Path $dir 'stop') -Force | Out-Null
-        if (-not $server.WaitForExit(15000)) { $server.Kill() }
+        # Waits after a kill too: the host's logs stay open until it has gone, and the folder is deleted after a pass.
+        if (-not $server.WaitForExit(15000)) { $server.Kill(); $server.WaitForExit() }
     }
 }
 finally {
     Remove-Item Env:REELCABIN_E2E_DIR -ErrorAction SilentlyContinue
     Exit-HeavyJob
+    # Also after a build or start failure, which throws past the lines below.
+    if (-not $passed) { Write-Host "Kept for a look: $dir" }
 }
 
-Write-Host "Desktop seat log: $(Join-Path $dir 'desktop.log')"
 Write-Host "Phone test report: $(Join-Path $root 'android\app\build\reports\tests\testDebugUnitTest\index.html')"
-if ($failed) { throw 'The end-to-end tests failed.' }
+if (-not $passed) { throw 'The end-to-end tests failed.' }
+Remove-Item -LiteralPath $dir -Recurse -Force
