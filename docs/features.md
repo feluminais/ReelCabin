@@ -30,6 +30,7 @@
   titles, `Shift+click` takes a range, `Ctrl+A` takes everything shown and `Escape` ends the selection.
 - `Escape` goes back from a title's page, an open collection or a list of results, and closes the Guide. `Backspace`,
   `Alt+Left` and the mouse's back button go back too, also between the pages the sidebar opens.
+- **Settings > Shortcuts** lists the app's keys, grouped by where they work.
 
 ## Watchlist
 

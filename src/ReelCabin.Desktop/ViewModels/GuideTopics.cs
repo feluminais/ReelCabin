@@ -201,7 +201,7 @@ public static class GuideTopics
                 [
                     "Continue watching: titles you started, with the next episode of each show.",
                     "Recently added: titles most recently added to the library.",
-                    "Q and E page through Continue watching, A and D through Recently added.",
+                    $"{Shortcuts.ContinueBack.KeysText} and {Shortcuts.ContinueNext.KeysText} page through Continue watching, {Shortcuts.RecentBack.KeysText} and {Shortcuts.RecentNext.KeysText} through Recently added.",
                     "List, Tiles (icons beside the heading of a full Continue watching or Recently added list): show the list as rows or as posters. Each list keeps its choice.",
                     "Reset episode progress, Reset show progress (right-click a show's Continue watching card): the episode or the whole show becomes unwatched.",
                     "Remove from Recently added (right-click a Recently added card): takes the title off the list until a new file of it is added.",
@@ -223,12 +223,13 @@ public static class GuideTopics
                     Table: new(
                         ["Action", "Mouse", "Keyboard"],
                         [
-                            new("Open a title's menu", ["Right-click its poster", "Menu key or Shift+F10"]),
-                            new("Select several", ["Ctrl+click, or press and hold a poster", "None"]),
-                            new("Select a range", ["Shift+click", "None"]),
-                            new("Select every title shown", ["None", "Ctrl+A"]),
-                            new("End the selection", ["None", "Escape"]),
-                            new("Go back", ["Back, or the mouse's back button", "Escape or Backspace"]),
+                            new("Open a title's menu", ["Right-click its poster", Shortcuts.Menu.KeysText]),
+                            new("Select several", [$"{Shortcuts.Select.KeysText}, or press and hold a poster", "None"]),
+                            new("Select a range", [Shortcuts.SelectRange.KeysText, "None"]),
+                            new("Select every title shown", ["None", Shortcuts.SelectAll.KeysText]),
+                            new("End the selection", ["None", Shortcuts.EndSelection.KeysText]),
+                            new("Go back", ["Back, or the mouse's back button", $"{Shortcuts.Leave.KeysText}, {Shortcuts.Back.KeysText}"]),
+                            new("Go forward", ["The mouse's forward button", Shortcuts.Forward.KeysText]),
                         ],
                         [12, 14, 12])),
                 new("A title's page",
@@ -283,7 +284,7 @@ public static class GuideTopics
             [
                 new(null,
                 [
-                    "Press Ctrl+F and type the title.",
+                    $"Press {Shortcuts.Search.KeysText} and type the title.",
                     "Open it from the online results and choose Add to Watchlist.",
                 ], Numbered: true),
                 new("Notes",
@@ -296,7 +297,7 @@ public static class GuideTopics
             new("Open Watchlist", MainWindowViewModel.WatchlistPage)),
 
         new(GuidePage.Search, "Your library", "Search",
-            "Ctrl+F searches your library and online.",
+            $"{Shortcuts.Search.KeysText} searches your library and online.",
             [
                 new(null,
                 [
@@ -309,7 +310,7 @@ public static class GuideTopics
                     "On a person's page, Voice marks a voice part; Director, a title they only directed.",
                     "Filters set on a person's, genre's or decade's page stay on for the next such page you open within 30 minutes of leaving it.",
                     "Type > (the greater-than sign) at the start to list commands, such as Rescan library. Words after it narrow the list.",
-                    "Search movies, Search shows, Search people (commands): keep the results to one section until you press Escape, or Backspace in an empty box.",
+                    $"Search movies, Search shows, Search people (commands): keep the results to one section until you press {Shortcuts.ClearSearch.KeysText}, or {Shortcuts.RemoveFilter.KeysText} in an empty box.",
                     "An empty box lists your last 20 searches.",
                     "A search stays in the box for 5 minutes after you close it.",
                 ]),

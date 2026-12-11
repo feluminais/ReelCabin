@@ -284,6 +284,31 @@ public sealed class SettingsViewModelTests : IDisposable
             (vm.AwakeWhileStreaming, vm.AwakeWhileSharing, vm.AwakeWhilePlaying, vm.AwakeWhileOpen);
     }
 
+    [AvaloniaFact]
+    public void Shortcuts_ListEveryGroup_BeforeAbout_AndAreFoundByTheSearch()
+    {
+        var vm = Create();
+        var view = new SettingsView { DataContext = vm };
+        var window = new Window { Content = view, Width = 900, Height = 720 };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            var section = view.FindControl<StackPanel>("ShortcutsSection")!;
+            var caps = section.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("kbd"))
+                .Select(b => ((TextBlock)b.Child!).Text);
+            Assert.Equal(Shortcuts.Groups.SelectMany(g => g.Shortcuts).SelectMany(s => s.Keys).Select(k => k.Text), caps);
+
+            vm.FilterQuery = "shortcuts";
+            Assert.Equal([SettingsSectionId.Shortcuts], vm.OutlineItems.Where(i => i.IsVisible).Select(i => i.Id));
+            Assert.False(view.FindControl<Border>("RuleBeforeShortcuts")!.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [Fact]
     public void LowSpecMode_IsOffByDefault_AndItsPartsLoadAndSave()
     {
@@ -1344,6 +1369,7 @@ public sealed class SettingsViewModelTests : IDisposable
                 SettingsSectionId.Account,
                 SettingsSectionId.Keys,
                 SettingsSectionId.EditedRatings,
+                SettingsSectionId.Shortcuts,
                 SettingsSectionId.About,
             ],
             vm.OutlineItems.Select(i => i.Id).ToArray());
@@ -1657,7 +1683,7 @@ public sealed class SettingsViewModelTests : IDisposable
             Assert.Equal(SettingsSectionId.About, vm.ActiveOutlineSection);
 
             // Tall enough that Performance and all after it fit at once.
-            window.Height = 1000;
+            window.Height = 2800;
             Ui.Flush();
             window.UpdateLayout();
 

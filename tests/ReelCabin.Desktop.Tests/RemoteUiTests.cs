@@ -118,6 +118,19 @@ public sealed class RemoteUiTests : IDisposable
 
     // ---- What's gone ----
 
+    [Fact]
+    public void Settings_LeaveOutWhatOnlyAnOwnersPcDoes()
+    {
+        var viewer = NewSettings(AppCapabilities.Remote(Monitor()));
+        Assert.False(viewer.CanShare);
+        Assert.DoesNotContain(viewer.ShortcutGroups, g => g.OwnerOnly);
+        Assert.NotEmpty(viewer.ShortcutGroups);
+
+        var owner = NewSettings();
+        Assert.True(owner.CanShare);
+        Assert.Equal(Shortcuts.Groups, owner.ShortcutGroups);
+    }
+
     [AvaloniaFact]
     public async Task Sidebar_Remote_HasNoReviewFoldersSharing()
     {

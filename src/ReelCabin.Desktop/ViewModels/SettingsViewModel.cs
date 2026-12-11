@@ -1005,6 +1005,10 @@ public sealed partial class SettingsViewModel : PageViewModel
         Streaming = AwakeWhileStreaming, Sharing = AwakeWhileSharing, Playback = AwakeWhilePlaying, AppOpen = AwakeWhileOpen,
     };
 
+    // ---- Shortcuts ----
+
+    public IReadOnlyList<ShortcutGroup> ShortcutGroups => ShowsOwnerParts ? Shortcuts.Groups : [.. Shortcuts.Groups.Where(g => !g.OwnerOnly)];
+
     // ---- About ----
 
     public string AppName => "ReelCabin";

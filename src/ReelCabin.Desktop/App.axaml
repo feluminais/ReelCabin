@@ -58,6 +58,7 @@
             <StreamGeometry x:Key="IconSettingsPerformance">M4.2 14.2 A6.8 6.8 0 1 1 15.8 14.2 M10 12 L13.4 8.2 M9.4 12 A0.8 0.8 0 1 0 10.6 12</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsAccount">M10 4 A2.8 2.8 0 1 0 10 9.6 A2.8 2.8 0 1 0 10 4 Z M4.5 16.2 C4.5 12.8 6.9 11.6 10 11.6 C13.1 11.6 15.5 12.8 15.5 16.2</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsConnect">M8.2 11.8 L11.8 8.2 M6.2 9.4 L4.6 11 A2.6 2.6 0 0 0 8.3 14.7 L9.9 13.1 M10.1 6.9 L11.7 5.3 A2.6 2.6 0 0 1 15.4 9 L13.8 10.6</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsShortcuts">M3.7 5 H16.3 Q17 5 17 5.7 V14.3 Q17 15 16.3 15 H3.7 Q3 15 3 14.3 V5.7 Q3 5 3.7 5 Z M6 8.2 H6.2 M8.6 8.2 H8.8 M11.2 8.2 H11.4 M13.8 8.2 H14 M6.8 11.8 H13.2</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsAbout">M10 3.5 A6.5 6.5 0 1 0 10 16.5 A6.5 6.5 0 1 0 10 3.5 Z M10 9.2 V14 M10 6.5 V6.7</StreamGeometry>
             <!-- Player icons in colour, on a 20 by 20 canvas, for a player that is not on this PC to give its own. -->
             <DrawingImage x:Key="PlayerIconMpv">
