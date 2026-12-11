@@ -57,7 +57,7 @@ of new copies that replaced missing files.
 - **Leave unmatched** in Needs review keeps a file in Movies or Shows under its file name and stops looking it up. An
   episode takes the other waiting episodes of its show folder along, and ones added there later. **Fix match** still works
   on the title, and its **Match automatically** looks the files up again. The title stays out of Recently added.
-- **Not a movie or show** is listed per folder on the Folders page, where **Restore** sends the file back to
+- **Not a movie or show** is listed per folder on the Folders page, where **Add back** sends the file back to
   identification.
 - **Remove from library**, on a card or a title page, forgets files that are missing, with their watch progress. It is
   offered only while the folder itself can be read; for an unplugged or moved folder use **Locate…** on the Folders

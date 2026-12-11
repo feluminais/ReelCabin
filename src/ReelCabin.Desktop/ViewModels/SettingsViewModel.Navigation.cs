@@ -244,7 +244,7 @@ public sealed partial class SettingsViewModel
                 () => true,
                 IsPlaybackModified),
             new(SettingsSectionId.TitleCards, "Title cards",
-                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview rating sources imdb tmdb ratings order show tmdb first episode graph imdb icon tmdb icon color icons colored outline vote counts show ratings in continue watching recently added movies shows",
+                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview rating sources imdb tmdb ratings order show tmdb first episode graph imdb icon tmdb icon color icons colored outline vote counts show ratings in continue watching recently added movies shows collection tiles folder colour color blur photo",
                 () => true,
                 IsTitleCardsModified),
             new(SettingsSectionId.AntiSpoiler, "Anti-spoiler",
@@ -328,6 +328,7 @@ public sealed partial class SettingsViewModel
         || RecentlyAddedRatings != Defaults.Ratings.RecentlyAdded
         || MovieRatings != Defaults.Ratings.Movies
         || ShowsRatings != Defaults.Ratings.Shows
+        || (ShowsCollectionTiles && CollectionTiles.CanReset)
         || IsRatingsModified();
 
     private bool IsRatingsModified()

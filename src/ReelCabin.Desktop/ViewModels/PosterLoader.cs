@@ -38,6 +38,9 @@ public sealed class PosterLoader
     /// <summary>The local file of a person's photo, with the same rules as <see cref="LoadAsync(string, CancellationToken)"/>.</summary>
     public Task<string?> LoadProfileAsync(string profilePath, CancellationToken ct) => LoadAsync(profilePath, ProfileWidth, ct);
 
+    /// <summary>The largest size the app keeps of a poster, with the same rules as <see cref="LoadAsync(string, CancellationToken)"/>.</summary>
+    public Task<string?> LoadLargeAsync(string posterPath, CancellationToken ct) => LoadAsync(posterPath, PosterPhoto.Width, ct);
+
     private async Task<string?> LoadAsync(string path, int width, CancellationToken ct)
     {
         await _slots.WaitAsync(ct).ConfigureAwait(false);

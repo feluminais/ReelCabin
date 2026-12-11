@@ -723,6 +723,39 @@ public sealed class CollectionTests : IDisposable
     }
 
     [Fact]
+    public void ACollectionsLook_IsKept_PartByPart_AndTheRestFollowsTheApp()
+    {
+        var id = _library.CreateCollection("Crime", []);
+        var app = new CollectionLook { Color = "#3B7F86", Blur = 30 };
+        CollectionLook Look() => _library.Collections(includeHidden: false).Single().Look;
+        Assert.Equal(app, Look().Over(app));
+
+        _library.SetCollectionLook(id, new CollectionLook { Blur = 0 });
+        Assert.Equal(app with { Blur = 0 }, Look().Over(app));
+
+        _library.SetCollectionLook(id, new CollectionLook { Color = CollectionLook.ThemeColor });
+        Assert.Equal(app with { Color = CollectionLook.ThemeColor }, Look().Over(app));
+
+        _library.SetCollectionLook(id, new CollectionLook());
+        Assert.Equal(new CollectionLook(), Look());
+    }
+
+    [Theory]
+    [InlineData("red", null)]
+    [InlineData("#12345", null)]
+    [InlineData("", null)]
+    [InlineData(null, 101)]
+    [InlineData(null, -1)]
+    public void ALookATileCantHave_IsRefused(string? color, int? blur)
+    {
+        var id = _library.CreateCollection("Crime", []);
+
+        Assert.Throws<ArgumentException>(() => _library.SetCollectionLook(id, new CollectionLook { Color = color, Blur = blur }));
+        Assert.Throws<ArgumentException>(() => _library.SetCollectionLook(999, new CollectionLook()));
+        Assert.Equal(new CollectionLook(), _library.Collections(includeHidden: false).Single().Look);
+    }
+
+    [Fact]
     public async Task DeletingACollection_RemovesItsPhoto()
     {
         var id = _library.CreateCollection("Crime", [await Movie("Heat", 1)]);

@@ -375,8 +375,10 @@ public static class Composition
                 sp.GetRequiredService<ILibrary>(),
                 sp.GetRequiredService<IFolderActions>(),
                 sp.GetRequiredService<ActivityHub>(),
-                dialogs.PickFolderAsync,
-                prompt => dialogs.ConfirmAsync(prompt.Question, prompt.Yes, danger: true, detail: prompt.Detail));
+                () => dialogs.PickFolderAsync("Choose folder"),
+                prompt => dialogs.ConfirmAsync(prompt.Question, prompt.Yes, danger: true, detail: prompt.Detail),
+                pickTarget: () => dialogs.PickFolderAsync("Move to"),
+                copy: dialogs.CopyAsync);
         });
         services.AddSingleton(sp =>
         {
@@ -534,7 +536,7 @@ public static class Composition
                 dialogs.ConfirmDeleteAsync,
                 name => dialogs.ConfirmAsync(
                     $"Mark \"{name}\" as not a movie or show?", "Mark",
-                    detail: "It leaves the library until you restore it on the Folders page."),
+                    detail: "It leaves the library until you add it back on the Folders page."),
                 sp.GetRequiredService<ShellParts>().IdentifyPending)
             {
                 ConfirmFolderMatch = dialogs.ConfirmFolderMatchAsync,
@@ -547,6 +549,7 @@ public static class Composition
                 },
                 Ratings = ratings,
                 Looks = new ListLooks(settings),
+                CollectionLooks = new CollectionLooks(settings),
                 EpisodeRatings = sp.GetService<EpisodeRatingStore>(),
                 LeadRating = () => ratings.Lead,
                 ShowCastEpisodeCount = () => settings.Load().ShowCastEpisodeCount,
@@ -577,6 +580,8 @@ public static class Composition
                     ChooseEpisode = dialogs.ChooseEpisodeAsync,
                     EditTitleTracks = dialogs.EditTitleTracksAsync,
                     ShowMediaInfo = dialogs.ShowMediaInfoAsync,
+                    ChooseCollectionPoster = dialogs.ChooseCollectionPosterAsync,
+                    EditCollectionLook = dialogs.EditCollectionLookAsync,
                 },
             };
         });

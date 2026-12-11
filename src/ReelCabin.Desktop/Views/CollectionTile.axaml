@@ -10,32 +10,7 @@
     <!-- A folder the size of a poster card: a tab, its photo or up to four of its posters, the name and the count. -->
     <StackPanel Spacing="6" VerticalAlignment="Top">
         <Button Classes="card" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Name}">
-            <Panel Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}">
-                <controls:FolderShape Classes="folder" />
-                <Border Margin="0,12,0,0" Padding="6">
-                    <Panel>
-                        <Border Margin="3" CornerRadius="4" ClipToBounds="True" IsVisible="{Binding HasPhoto}">
-                            <controls:PosterImage LocalPath="{Binding Photo.PosterLocalPath, FallbackValue={x:Null}}" Title="{Binding Name}"
-                                                  DecodeWidth="{DynamicResource PosterDecodeWidth}" />
-                        </Border>
-                        <ItemsControl ItemsSource="{Binding Previews}" IsVisible="{Binding !HasPhoto}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Rows="2" Columns="2" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:PosterCardViewModel">
-                                    <Border Margin="3" CornerRadius="4" ClipToBounds="True">
-                                        <controls:PosterImage LocalPath="{Binding PosterLocalPath}" DecodeWidth="{DynamicResource PosterDecodeWidth}" />
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Panel>
-                </Border>
-                <controls:FolderShape Classes="frame" IsHitTestVisible="False" />
-            </Panel>
+            <views:CollectionFolder />
         </Button>
         <Button Classes="card cardText" HorizontalAlignment="Stretch" Command="{Binding OpenCommand}" IsTabStop="False">
             <StackPanel Spacing="6">

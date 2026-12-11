@@ -7,32 +7,25 @@ using ReelCabin.Core.Library;
 
 namespace ReelCabin.Desktop.ViewModels;
 
-/// <summary>A top-level folder a scan skipped because no video is below it.</summary>
-public sealed record IgnoredFolder(string Name, string Label);
-
-/// <summary>A file marked "not a movie or show", which Restore sends back to identification.</summary>
-public sealed record NotMediaItem(int FileId, string RelPath, string Label);
-
 /// <summary>
 /// One library folder as the Folders page shows it. The row comes from the library. The scan state comes from the hub
 /// and changes in place while a scan runs (<see cref="SetScan"/>), so the row's progress bar is not rebuilt.
 /// </summary>
-public sealed partial class FolderItem : ObservableObject
+public sealed partial class FolderItem : DiskPlace
 {
-    public const string IgnoredLabel = "Ignored: no video";
-    public const string NotMediaLabel = "Not a movie or show";
+    /// <summary>A longer list of ignored items starts folded.</summary>
+    private const int OpenIgnored = 6;
 
     private string _idleSummary = "";
+    private bool? _ignoredOpen;
 
     /// <param name="scanFailed">The folder's last scan threw (the status bar says so too).</param>
     /// <param name="scan">Where the folder's scan is. Null when none runs or waits.</param>
     public FolderItem(FolderRow row, bool scanFailed = false, FolderScan? scan = null)
     {
         Id = row.Id;
-        Path = "";
         Name = "";
         Ignored = [];
-        NotMedia = [];
         Fill(row, scanFailed);
         SetScan(scan);
     }
@@ -50,8 +43,8 @@ public sealed partial class FolderItem : ObservableObject
 
     private static readonly string[] Changeable =
     [
-        nameof(Path), nameof(Name), nameof(IsEnabled), nameof(IsUnavailable), nameof(ToggleLabel),
-        nameof(Ignored), nameof(HasIgnored), nameof(NotMedia), nameof(HasNotMedia),
+        nameof(Path), nameof(PathTip), nameof(ShortPath), nameof(Name), nameof(IsEnabled), nameof(IsUnavailable), nameof(ToggleLabel),
+        nameof(Ignored), nameof(HasIgnored), nameof(IgnoredTitle), nameof(IgnoredReason), nameof(IsIgnoredOpen),
     ];
 
     private void Fill(FolderRow row, bool scanFailed)
@@ -60,15 +53,29 @@ public sealed partial class FolderItem : ObservableObject
         IsEnabled = row.Enabled;
         IsUnavailable = row.Unavailable;
         Name = NameOf(row.Path);
-        Ignored = row.IgnoredFolders.Select(name => new IgnoredFolder(name, IgnoredLabel)).ToList();
-        var notMedia = (row.NotMedia ?? []).Select(f => new NotMediaItem(f.FileId, f.RelPath, NotMediaLabel)).ToList();
-        if (!NotMedia.SequenceEqual(notMedia)) NotMedia = notMedia;
+        FillIgnored(row);
         _idleSummary = row.Unavailable
             ? "Unavailable. Reconnect the drive, or locate the folder."
             : scanFailed ? "Scan failed. Press Rescan library to try again."
             : !row.Enabled ? "Disabled"
             : row.FileCount == 0 ? "No videos found"
             : CountTitles(row) ?? (row.FileCount == 1 ? "1 file" : $"{row.FileCount} files");
+    }
+
+    // Marked files first: someone put them there, and there are few of them. What is listed already keeps its row, and an
+    // unchanged list stays the same one, so the list keeps its place.
+    private void FillIgnored(FolderRow row)
+    {
+        var shown = Ignored.Where(i => i.Path == System.IO.Path.Combine(row.Path, i.Entry.RelPath)).ToDictionary(i => i.Entry);
+        var items = (row.NotMedia ?? []).Select(f => new IgnoredEntry(row.Id, f.RelPath, f.FileId))
+            .Concat(row.IgnoredFolders.Select(name => new IgnoredEntry(row.Id, name)))
+            .Select(entry => shown.GetValueOrDefault(entry) ?? new IgnoredItem(entry, row.Path))
+            .ToList();
+        if (!Ignored.SequenceEqual(items)) Ignored = items;
+
+        var hasFolders = row.IgnoredFolders.Count > 0;
+        IgnoredReason = hasFolders ? "no video" : "not a movie or show";
+        foreach (var item in Ignored) item.Explain(item.IsFile && hasFolders ? "Not a movie or show" : null);
     }
 
     /// <summary>"3 shows, 12 movies": what the folder holds, not how many files. Null while none of its files has a title yet.</summary>
@@ -82,9 +89,9 @@ public sealed partial class FolderItem : ObservableObject
 
     public int Id { get; }
 
-    public string Path { get; private set; }
+    public string ShortPath => Shorten(Path);
 
-    /// <summary>The last part of the path, for the remove question.</summary>
+    /// <summary>The last part of the path: the row's heading.</summary>
     public string Name { get; private set; }
 
     public bool IsEnabled { get; private set; }
@@ -119,14 +126,25 @@ public sealed partial class FolderItem : ObservableObject
     [ObservableProperty]
     public partial double ScanPercent { get; private set; }
 
-    public IReadOnlyList<IgnoredFolder> Ignored { get; private set; }
+    /// <summary>The folder's files marked "not a movie or show", then its folders with no video.</summary>
+    public IReadOnlyList<IgnoredItem> Ignored { get; private set; }
 
     public bool HasIgnored => Ignored.Count > 0;
 
-    /// <summary>The folder's files marked "not a movie or show", each with a Restore button.</summary>
-    public IReadOnlyList<NotMediaItem> NotMedia { get; private set; }
+    public string IgnoredTitle => $"Ignored ({Ignored.Count})";
 
-    public bool HasNotMedia => NotMedia.Count > 0;
+    /// <summary>Why they are ignored, once for all of them. One that is there for another reason says so itself.</summary>
+    public string IgnoredReason { get; private set; } = "";
+
+    /// <summary>The ignored items are listed under their heading. Stays as chosen while the app runs.</summary>
+    public bool IsIgnoredOpen => _ignoredOpen ?? Ignored.Count <= OpenIgnored;
+
+    [RelayCommand]
+    private void ToggleIgnored()
+    {
+        _ignoredOpen = !IsIgnoredOpen;
+        OnPropertyChanged(nameof(IsIgnoredOpen));
+    }
 
     /// <summary>Shows a scan that runs or waits, or (null) the folder's counts again.</summary>
     public void SetScan(FolderScan? scan)
@@ -157,9 +175,9 @@ public sealed partial class FolderItem : ObservableObject
 /// <summary>
 /// Folders: the library folders with their state, and add, disable, remove and re-point. Locate… is always offered:
 /// a library copied to a new drive is pointed there, which keeps what Remove and Add would lose. Each folder also
-/// lists its files marked "not a movie or show", with a Restore that sends one back to identification. The folder
-/// picker and the remove question are passed in so tests (and the real dialogs) can stand in for them. Commands
-/// never throw: a refusal or a failure shows as <see cref="Message"/>.
+/// lists what it has that is ignored, to delete or move, or, for a file marked "not a movie or show", to add back. The
+/// folder pickers, the questions and the clipboard are passed in so tests (and the real dialogs) can stand in for them.
+/// Commands never throw: a refusal or a failure shows as <see cref="Message"/>.
 /// </summary>
 public sealed partial class FoldersViewModel : PageViewModel
 {
@@ -168,14 +186,21 @@ public sealed partial class FoldersViewModel : PageViewModel
     private readonly ActivityHub _hub;
     private readonly Func<Task<string?>> _pickFolder;
     private readonly Func<ConfirmPrompt, Task<bool>> _confirm;
+    private readonly Func<Task<string?>> _pickTarget;
+    private readonly Func<string, Task> _copy;
     private readonly BackgroundQuery _query;
+    private DiskPlace? _copied;
 
+    /// <param name="pickTarget">Asks where to move something. Null uses <paramref name="pickFolder"/>.</param>
+    /// <param name="copy">Puts a path on the clipboard.</param>
     public FoldersViewModel(
         ILibrary library,
         IFolderActions actions,
         ActivityHub hub,
         Func<Task<string?>> pickFolder,
-        Func<ConfirmPrompt, Task<bool>> confirm)
+        Func<ConfirmPrompt, Task<bool>> confirm,
+        Func<Task<string?>>? pickTarget = null,
+        Func<string, Task>? copy = null)
         : base("Folders")
     {
         _library = library;
@@ -183,6 +208,8 @@ public sealed partial class FoldersViewModel : PageViewModel
         _hub = hub;
         _pickFolder = pickFolder;
         _confirm = confirm;
+        _pickTarget = pickTarget ?? pickFolder;
+        _copy = copy ?? (_ => Task.CompletedTask);
         _query = new BackgroundQuery(hub, "the folders");
         _ = new StatusFeed(hub, ApplyScans);
     }
@@ -203,9 +230,13 @@ public sealed partial class FoldersViewModel : PageViewModel
 
     public bool ShowEmpty => IsLoaded && Folders.Count == 0;
 
+    /// <summary>An action is over and the rows show what it did.</summary>
+    public event Action? Acted;
+
     public override void Opened()
     {
         Message = null;
+        ShowCopied(null);
         _ = RefreshAsync();
     }
 
@@ -287,8 +318,65 @@ public sealed partial class FoldersViewModel : PageViewModel
         "Remove");
 
     [RelayCommand]
-    private Task RestoreAsync(NotMediaItem? file) =>
-        file is null ? Task.CompletedTask : ActAsync(() => _actions.RestoreFileAsync(file.FileId));
+    private Task AddBackAsync(IgnoredItem? item) =>
+        item?.Entry.FileId is not { } fileId ? Task.CompletedTask : ActAsync(() => _actions.RestoreFileAsync(fileId));
+
+    [RelayCommand]
+    private Task DeleteIgnoredAsync(IgnoredItem? item) => item is null ? Task.CompletedTask : ActAsync(async () =>
+    {
+        var look = await _actions.LookAtIgnoredAsync(item.Entry);
+        if (look.Preview is not { } preview) return new FolderOutcome(look.Problem);
+        if (!await _confirm(DeletePrompt(item.Name, preview))) return FolderOutcome.Done;
+
+        return await BusyAsync(item, "Deleting…", () => _actions.DeleteIgnoredAsync(preview));
+    });
+
+    internal static ConfirmPrompt DeletePrompt(string name, IgnoredPreview preview) => new(
+        $"Delete \"{name}\"?",
+        preview.FileCount == 0
+            ? "The empty folder goes to the Recycle Bin."
+            : $"{Plural.Of(preview.FileCount, "file")} ({MediaInfoViewModel.FormatSize(preview.Size)}) " +
+              $"{(preview.FileCount == 1 ? "goes" : "go")} to the Recycle Bin.",
+        "Delete");
+
+    [RelayCommand]
+    private Task MoveIgnoredAsync(IgnoredItem? item) => item is null ? Task.CompletedTask : ActAsync(async () =>
+    {
+        var target = await _pickTarget();
+        return target is null
+            ? FolderOutcome.Done
+            : await BusyAsync(item, "Moving…", () => _actions.MoveIgnoredAsync(item.Entry, target));
+    });
+
+    private static async Task<FolderOutcome> BusyAsync(IgnoredItem item, string doing, Func<Task<FolderOutcome>> work)
+    {
+        item.SetBusy(doing);
+        try
+        {
+            return await work();
+        }
+        finally
+        {
+            item.SetBusy(null);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopyPathAsync(DiskPlace? place)
+    {
+        if (place is null) return;
+
+        await _copy(place.Path);
+        ShowCopied(place);
+    }
+
+    // One row at a time says "Copied": the one whose path the clipboard has.
+    private void ShowCopied(DiskPlace? place)
+    {
+        if (_copied is not null) _copied.IsCopied = false;
+        _copied = place;
+        if (place is not null) place.IsCopied = true;
+    }
 
     [RelayCommand(CanExecute = nameof(CanToggleEnabled))]
     private Task ToggleEnabledAsync(FolderItem? item) =>
@@ -317,5 +405,6 @@ public sealed partial class FoldersViewModel : PageViewModel
         }
 
         await RefreshAsync();
+        Acted?.Invoke();
     }
 }

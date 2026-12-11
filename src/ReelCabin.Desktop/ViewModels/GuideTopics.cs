@@ -182,9 +182,16 @@ public static class GuideTopics
                     [
                         new("Locate…", ["Points the folder to where it was moved or copied.", "Kept"]),
                         new("Disable", ["Takes the folder's titles out of the library. Enable brings them back.", "Kept"]),
-                        new("Remove", ["Takes the folder's titles out of the library.", "Progress, fixed matches and file edits deleted; title names, posters and collections kept"], FallbackIcon: "IconDelete"),
+                        new("Remove", ["Takes the folder's titles out of the library.", "Progress, fixed matches and file edits deleted; title names, posters and collections kept"], FallbackIcon: "IconRemoveFromLibrary"),
                     ],
                     [8, 18, 8])),
+                new("Ignored",
+                [
+                    "Under a folder: lists its folders with no video and its files marked Not a movie or show.",
+                    "Move (the folder with an arrow): asks for another folder and moves the item there.",
+                    "Delete (the bin): asks, then sends the item to the Recycle Bin.",
+                    "Add back (on a marked file): identifies it again.",
+                ]),
                 new("Notes",
                 [
                     "Files are rescanned at every start and while the app is open.",
@@ -268,6 +275,12 @@ public static class GuideTopics
                 [
                     "On Movies or Shows, drag a title onto a collection's name in the strip that appears. Selected titles go together.",
                     "In the Custom sort, drag a poster to a new place.",
+                ]),
+                new("The folder's look",
+                [
+                    "Right-click a collection. Choose photo takes a picture file, and Choose poster from collection takes a poster of a title inside it.",
+                    "Folder look, in the same menu: sets the folder's colour and blurs its photo. Use default goes back to the look in Settings.",
+                    "Collection tiles, in Settings > Title cards: sets both for every collection without a look of its own.",
                 ]),
                 new("Notes",
                 [
@@ -376,7 +389,7 @@ public static class GuideTopics
                 new("Not a movie or show",
                 [
                     "For a sample, a clip or another stray file: choose Not a movie or show in More actions (⋯), or on its row in Needs review.",
-                    "The file isn't identified again. Restore, under its folder in Folders, brings it back.",
+                    "The file stays out of the library. To identify it again, choose Add back on its row under Ignored in Folders.",
                 ]),
                 new("Match folder",
                 [

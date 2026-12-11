@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:controls="using:ReelCabin.Desktop.Controls"
+             x:Class="ReelCabin.Desktop.Views.CollectionFolder"
+             x:DataType="vm:CollectionTileViewModel">
+    <!-- The folder of a collection tile: its photo, or up to four of its posters. -->
+    <Panel Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}">
+        <controls:FolderShape Classes="folder" Tint="{Binding Tint}" />
+        <Border Margin="0,12,0,0" Padding="6">
+            <Panel>
+                <Border Margin="3" CornerRadius="4" ClipToBounds="True" IsVisible="{Binding HasPhoto}">
+                    <controls:PosterImage LocalPath="{Binding Photo.PosterLocalPath, FallbackValue={x:Null}}" Title="{Binding Name}"
+                                          DecodeWidth="{DynamicResource PosterDecodeWidth}" Blur="{Binding Blur}" />
+                </Border>
+                <ItemsControl ItemsSource="{Binding Previews}" IsVisible="{Binding !HasPhoto}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="2" Columns="2" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PosterCardViewModel">
+                            <Border Margin="3" CornerRadius="4" ClipToBounds="True">
+                                <controls:PosterImage LocalPath="{Binding PosterLocalPath}" DecodeWidth="{DynamicResource PosterDecodeWidth}" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Panel>
+        </Border>
+        <controls:FolderShape Classes="frame" Classes.tinted="{Binding Tint, Converter={x:Static ObjectConverters.IsNotNull}}" IsHitTestVisible="False" />
+    </Panel>
+</UserControl>

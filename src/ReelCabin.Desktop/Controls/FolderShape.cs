@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Rendering;
 
 namespace ReelCabin.Desktop.Controls;
@@ -29,6 +30,9 @@ public sealed class FolderShape : Control, ICustomHitTest
     public static readonly StyledProperty<double> CornerRadiusProperty =
         AvaloniaProperty.Register<FolderShape, double>(nameof(CornerRadius), 8);
 
+    public static readonly StyledProperty<Color?> TintProperty =
+        AvaloniaProperty.Register<FolderShape, Color?>(nameof(Tint));
+
     private Size _cachedSize;
     private double _cachedTabWidth;
     private double _cachedTabHeight;
@@ -39,7 +43,7 @@ public sealed class FolderShape : Control, ICustomHitTest
 
     static FolderShape() => AffectsRender<FolderShape>(
         BackgroundProperty, BorderBrushProperty, BorderThicknessProperty,
-        TabWidthProperty, TabHeightProperty, CornerRadiusProperty);
+        TabWidthProperty, TabHeightProperty, CornerRadiusProperty, TintProperty);
 
     public IBrush? Background
     {
@@ -77,6 +81,13 @@ public sealed class FolderShape : Control, ICustomHitTest
         set => SetValue(CornerRadiusProperty, value);
     }
 
+    /// <summary>A colour that fills the folder in place of <see cref="Background"/>. Null keeps the theme's.</summary>
+    public Color? Tint
+    {
+        get => GetValue(TintProperty);
+        set => SetValue(TintProperty, value);
+    }
+
     public bool HitTest(Point point)
     {
         if (Background is null) return false;
@@ -91,7 +102,7 @@ public sealed class FolderShape : Control, ICustomHitTest
 
         EnsureGeometry(size);
 
-        if (Background is { } fill && _fill is not null)
+        if ((Tint is { } tint ? new ImmutableSolidColorBrush(tint) : Background) is { } fill && _fill is not null)
             context.DrawGeometry(fill, null, _fill);
 
         var thickness = StrokeWidth();

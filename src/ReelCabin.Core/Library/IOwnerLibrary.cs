@@ -133,6 +133,9 @@ public interface IOwnerLibrary : ILibrary
     /// </summary>
     void SetCollectionImage(int collectionId, byte[]? png);
 
+    /// <summary>Sets the color and blur of the collection's tile. What the look leaves open follows the app's setting.</summary>
+    void SetCollectionLook(int collectionId, CollectionLook look);
+
     /// <summary>Adds the titles to the collection. They stay in the other collections they are in.</summary>
     void AddToCollection(int collectionId, IReadOnlyCollection<int> titleIds);
 

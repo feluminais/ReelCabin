@@ -35,6 +35,9 @@ public sealed class PosterImage : Control
     public static readonly StyledProperty<int> DecodeWidthProperty =
         AvaloniaProperty.Register<PosterImage, int>(nameof(DecodeWidth), 240);
 
+    public static readonly StyledProperty<int> BlurProperty =
+        AvaloniaProperty.Register<PosterImage, int>(nameof(Blur));
+
     public static readonly StyledProperty<string?> TitleProperty =
         AvaloniaProperty.Register<PosterImage, string?>(nameof(Title));
 
@@ -46,6 +49,7 @@ public sealed class PosterImage : Control
 
     private LeaseCache<Bitmap>.Entry? _lease;
     private string? _key;
+    private string? _shownFile; // the file and width of the picture shown, whatever its blur
     private int _generation;
     private bool _attached;
     private bool _suspended;
@@ -61,6 +65,7 @@ public sealed class PosterImage : Control
         AffectsRender<PosterImage>(TitleProperty);
         LocalPathProperty.Changed.AddClassHandler<PosterImage>((image, _) => image.Reload());
         DecodeWidthProperty.Changed.AddClassHandler<PosterImage>((image, _) => image.Reload());
+        BlurProperty.Changed.AddClassHandler<PosterImage>((image, _) => image.Reload());
         TitleProperty.Changed.AddClassHandler<PosterImage>((image, _) => image._text = null);
     }
 
@@ -102,6 +107,16 @@ public sealed class PosterImage : Control
     {
         get => GetValue(DecodeWidthProperty);
         set => SetValue(DecodeWidthProperty, value);
+    }
+
+    /// <summary>
+    /// How much the picture is blurred, 0 to 100. It is blurred once, as it is decoded, and the cache keeps the result,
+    /// so drawing it costs the same as a sharp one.
+    /// </summary>
+    public int Blur
+    {
+        get => GetValue(BlurProperty);
+        set => SetValue(BlurProperty, value);
     }
 
     /// <summary>What the placeholder says.</summary>
@@ -206,6 +221,7 @@ public sealed class PosterImage : Control
     {
         var path = LocalPath;
         var width = DecodeWidth;
+        var blur = Blur;
         if (!Active || string.IsNullOrEmpty(path) || width <= 0)
         {
             _generation++;
@@ -214,7 +230,8 @@ public sealed class PosterImage : Control
             return;
         }
 
-        var key = $"{width}|{path}";
+        var file = $"{width}|{path}";
+        var key = blur > 0 ? $"{blur}%{file}" : file;
         if (key == _key) return; // the same picture again: keep what is there
 
         var generation = ++_generation;
@@ -223,20 +240,23 @@ public sealed class PosterImage : Control
         {
             IsLoading = false;
             Show(cached, key);
+            _shownFile = file;
             return;
         }
 
-        // A different picture that isn't ready: show the placeholder, not the previous title's poster.
+        // A different picture that isn't ready: show the placeholder, not the previous title's poster. The same one
+        // with another blur stays until the new one is there.
         IsLoading = true;
-        Show(null, key);
-        _ = LoadAsync(key, path, width, generation);
+        if (file == _shownFile && Image is not null) _key = key;
+        else Show(null, key);
+        _ = LoadAsync(key, path, width, blur, file, generation);
     }
 
-    private async Task LoadAsync(string key, string path, int width, int generation)
+    private async Task LoadAsync(string key, string path, int width, int blur, string file, int generation)
     {
         if (!Decoding.TryGetValue(key, out var decode))
         {
-            Decoding[key] = decode = Task.Run(() => Decode(path, width));
+            Decoding[key] = decode = Task.Run(() => Decode(path, width, blur));
         }
 
         var bitmap = await decode; // resumes on the UI thread
@@ -251,8 +271,10 @@ public sealed class PosterImage : Control
         }
 
         IsLoading = false;
+        var replaces = Image is not null; // the same picture with another blur: nothing to fade in over
         Show(entry, key);
-        if (entry.Value is not null) StartFadeIn();
+        _shownFile = file;
+        if (entry.Value is not null && !replaces) StartFadeIn();
     }
 
     private void Show(LeaseCache<Bitmap>.Entry? entry, string? key)
@@ -260,6 +282,7 @@ public sealed class PosterImage : Control
         var old = _lease;
         _lease = entry;
         _key = key;
+        _shownFile = null;
         _opacity = 1;
         _fade++; // ends a fade of the picture before
         if (old is not null) Shared.Release(old);
@@ -287,10 +310,12 @@ public sealed class PosterImage : Control
         }
     }
 
-    private static Bitmap? Decode(string path, int width)
+    private static Bitmap? Decode(string path, int width, int blur)
     {
         try
         {
+            if (blur > 0) return PosterPhoto.Blurred(path, width, blur);
+
             using var stream = File.OpenRead(path);
             return Bitmap.DecodeToWidth(stream, width, BitmapInterpolationMode.MediumQuality);
         }
