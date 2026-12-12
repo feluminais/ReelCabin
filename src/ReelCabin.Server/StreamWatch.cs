@@ -9,7 +9,9 @@ namespace ReelCabin.Server;
 internal sealed class StreamWatch(
     StreamRegistry streams, AccountService service, AccountStore accounts, DeviceStore devices, SharedLibrary library) : IDisposable
 {
+    private readonly Lock _gate = new();
     private int _queued;
+    private Task _checks = Task.CompletedTask;
 
     public void Start()
     {
@@ -29,6 +31,18 @@ internal sealed class StreamWatch(
         library.Owner.ForgetSnapshot();
     }
 
+    /// <summary>
+    /// Completes once every re-check started so far has finished. A stop waits for it: a re-check still reading the
+    /// library would otherwise outlive the server.
+    /// </summary>
+    public Task Settled
+    {
+        get
+        {
+            lock (_gate) return _checks;
+        }
+    }
+
     /// <summary>Whether the device's row still exists. Every way of revoking a token deletes it.</summary>
     public bool IsSignedIn(int deviceId) => devices.Get(deviceId) is not null;
 
@@ -42,11 +56,12 @@ internal sealed class StreamWatch(
     {
         if (streams.Current.Count == 0 || Interlocked.Exchange(ref _queued, 1) == 1) return;
 
-        _ = Task.Run(() =>
+        var check = Task.Run(() =>
         {
             // Cleared first: a change arriving during the check must get a check of its own.
             Volatile.Write(ref _queued, 0);
             streams.CloseUnreachable(Reachable);
         });
+        lock (_gate) _checks = _checks.IsCompleted ? check : Task.WhenAll(_checks, check);
     }
 }
