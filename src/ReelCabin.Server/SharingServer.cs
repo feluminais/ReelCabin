@@ -89,6 +89,9 @@ public sealed class SharingServer(
     private WebApplication? _app;
     private DiscoveryResponder? _discovery;
     private int _partyRecheckQueued;
+    private readonly Lock _partyGate = new();
+    private Task _partyChecks = Task.CompletedTask;
+    private StreamWatch? _watch;
 
     /// <summary>The UDP port discovery answers on, or null while stopped or when it couldn't be bound.</summary>
     public int? DiscoveryPort => Volatile.Read(ref _discovery)?.Port;
@@ -141,14 +144,23 @@ public sealed class SharingServer(
                 await discovery.DisposeAsync();
             }
 
+            using var timeout = new CancellationTokenSource(StopTimeout, _time);
             try
             {
-                using var timeout = new CancellationTokenSource(StopTimeout, _time);
                 await app.StopAsync(timeout.Token);
             }
             finally
             {
                 await app.DisposeAsync();
+                // A re-check queued by a change just before the stop still reads the library, and once stopped nothing
+                // of the server should. It shares the stop's limit, past which the stop goes on and leaves it running.
+                Task partyChecks;
+                lock (_partyGate) partyChecks = _partyChecks;
+                var checks = Volatile.Read(ref _watch) is { } watch
+                    ? Task.WhenAll(watch.Settled, partyChecks)
+                    : partyChecks;
+                await checks.WaitAsync(timeout.Token).ConfigureAwait(
+                    ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
                 // The stop-time clears run before Kestrel drains open requests, and one of those can keep the base again
                 // or open a room.
                 library.Owner.ForgetSnapshot();
@@ -181,6 +193,7 @@ public sealed class SharingServer(
         Search.Map(api, library, _time);
 
         var watch = new StreamWatch(streams, service, accounts, devices, library);
+        Volatile.Write(ref _watch, watch);
         Playback.Map(api, library, streams, watch, log);
         Extras.Map(api, library);
         var events = new EventHub(service, streams, library.Owner, parties, _time);
@@ -255,12 +268,13 @@ public sealed class SharingServer(
     {
         if (Interlocked.Exchange(ref _partyRecheckQueued, 1) == 1) return;
 
-        _ = Task.Run(() =>
+        var check = Task.Run(() =>
         {
             // Cleared first: an edit arriving during the check must get a check of its own.
             Volatile.Write(ref _partyRecheckQueued, 0);
             parties.RemoveUnreachable();
         });
+        lock (_partyGate) _partyChecks = _partyChecks.IsCompleted ? check : Task.WhenAll(_partyChecks, check);
     }
 
     // Once a day per title: a token cycling through files could otherwise push everything else out of the capped log.
