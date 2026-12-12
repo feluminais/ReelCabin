@@ -139,7 +139,7 @@ public partial class EpisodeGraphView : UserControl
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(EpisodeGraphViewModel.Seasons)) UpdatePlotWidths();
+        if (e.PropertyName == nameof(EpisodeGraphViewModel.PlottedSeasons)) UpdatePlotWidths();
         else if (e.PropertyName is nameof(EpisodeGraphViewModel.Mode) or nameof(EpisodeGraphViewModel.HasRatings)
             or nameof(EpisodeGraphViewModel.ShowStatus)) UpdateLayoutMode();
     }
@@ -148,7 +148,7 @@ public partial class EpisodeGraphView : UserControl
     {
         if (_model is { ShowModes: true } model)
         {
-            var counts = model.Seasons.Select(s => s.Episodes.Count).ToList();
+            var counts = model.PlottedSeasons;
             _progressWidth = PlotWidth(counts, labels: false);
             _ratingsWidth = PlotWidth(counts, labels: true);
         }
@@ -156,8 +156,8 @@ public partial class EpisodeGraphView : UserControl
         UpdateLayoutMode();
     }
 
-    private static double PlotWidth(IReadOnlyList<int> counts, bool labels) =>
-        Math.Max(MinimumPlotWidth, GraphLayout.Compute(counts, double.PositiveInfinity, GraphMetrics.Compact, labels).Size.Width);
+    private static double PlotWidth(IReadOnlyList<GraphSeason> counts, bool labels) =>
+        Math.Max(MinimumPlotWidth, GraphLayout.ForSeasons(counts, double.PositiveInfinity, GraphMetrics.Compact, labels).Size.Width);
 
     private void UpdateLayoutMode()
     {

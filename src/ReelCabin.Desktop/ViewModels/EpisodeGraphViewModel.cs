@@ -72,6 +72,11 @@ public sealed record GraphEpisode(
 
 public sealed record GraphSeason(int Number, IReadOnlyList<GraphEpisode> Episodes);
 
+public sealed record GraphSeasonChoice(int? Number)
+{
+    public override string ToString() => Number is { } n ? $"Season {n}" : "All seasons";
+}
+
 /// <summary>A season of a library show as the graph needs it.</summary>
 public sealed record LibrarySeason(int Number, IReadOnlyList<LibraryEpisode> Episodes);
 
@@ -286,6 +291,48 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<GraphSeason> Seasons { get; private set; } = [];
 
+    public ObservableCollection<GraphSeasonChoice> SeasonChoices { get; } = [new(null)];
+
+    [ObservableProperty]
+    public partial GraphSeasonChoice? SeasonChoice { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowSeasonPicker { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<GraphSeason> PlottedSeasons { get; private set; } = [];
+
+    partial void OnSeasonChoiceChanged(GraphSeasonChoice? value) => UpdatePlot();
+
+    private void UpdatePlot()
+    {
+        PlottedSeasons = ShowSeasonPicker && SeasonChoice?.Number is { } n
+            ? Seasons.Where(s => s.Number == n).ToList() : Seasons;
+    }
+
+    private void UpdateSeasonChoices()
+    {
+        var large = Seasons.Count > 1 && (_numbers.Count > 10 || Seasons.Sum(s => s.Episodes.Count) > 120 || Seasons.Any(s => s.Episodes.Count > 30));
+        if (large)
+        {
+            var previous = SeasonChoice?.Number;
+            if (!SeasonChoices.Skip(1).Select(c => c.Number).SequenceEqual(Seasons.Select(s => (int?)s.Number)))
+            {
+                for (var i = 0; i < Seasons.Count; i++)
+                {
+                    var number = Seasons[i].Number;
+                    if (i + 1 == SeasonChoices.Count || SeasonChoices[i + 1].Number != number)
+                        SeasonChoices.Insert(i + 1, new(number));
+                }
+                while (SeasonChoices.Count > Seasons.Count + 1) SeasonChoices.RemoveAt(SeasonChoices.Count - 1);
+                var target = ShowSeasonPicker ? previous : SelectedSeason ?? Seasons[0].Number;
+                SeasonChoice = SeasonChoices.FirstOrDefault(c => c.Number == target) ?? SeasonChoices[1];
+            }
+        }
+        ShowSeasonPicker = large;
+        UpdatePlot();
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowProgressLegend), nameof(ShowRatingLegend))]
     public partial GraphMode Mode { get; set; }
@@ -309,6 +356,12 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
     /// <summary>The season whose episodes the page lists under the graph (library shows). Drawn as chosen in the graph.</summary>
     [ObservableProperty]
     public partial int? SelectedSeason { get; set; }
+
+    partial void OnSelectedSeasonChanged(int? value)
+    {
+        if (ShowSeasonPicker && SeasonChoice?.Number is not null && SeasonChoices.FirstOrDefault(c => c.Number == value) is { } choice)
+            SeasonChoice = choice;
+    }
 
     /// <summary>The card for the episode under the pointer. Its <see cref="EpisodeCardViewModel.Episode"/> is null when none is.</summary>
     public EpisodeCardViewModel Card { get; }
@@ -363,6 +416,8 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
         if (_reveal is not { } target || !Seasons.Any(s => s.Number == target.Season && s.Episodes.Any(e => e.Number == target.Episode)))
             return;
 
+        if (ShowSeasonPicker && SeasonChoice?.Number is not null)
+            SeasonChoice = SeasonChoices.First(c => c.Number == target.Season);
         _reveal = null;
         RevealRequested?.Invoke(target.Season, target.Episode);
     }
@@ -526,6 +581,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
     {
         if (_dataRevision < 0) _dataRevision = DataRevision;
         Seasons = _library is { } library ? FromLibrary(library) : FromOnline();
+        UpdateSeasonChoices();
         HasRatings = Seasons.Any(s => s.Episodes.Any(e => e.Ratings is { Count: > 0 }));
         FallbackLegend = Seasons.Any(s => s.Episodes.Any(e => e.IsFallback))
             ? $"From {ProviderLinks.Name(AutoLead == RatingSource.Imdb ? RatingSource.Tmdb : RatingSource.Imdb)}"
@@ -633,6 +689,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
         _numbers.Where(_loaded.ContainsKey)
             .Select(n => new GraphSeason(n, _loaded[n].Episodes
                 .Where(e => e.Number > 0)
+                .DistinctBy(e => e.Number)
                 .OrderBy(e => e.Number)
                 .Select(e => WithRatings(new GraphEpisode(n, e.Number, e.Name, null, 0, e.Overview, e.StillPath,
                     RuntimeMin: e.RuntimeMin, AirDate: e.AirDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), e))

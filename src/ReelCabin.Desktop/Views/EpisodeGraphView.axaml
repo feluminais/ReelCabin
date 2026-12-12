@@ -16,10 +16,13 @@
             <TextBlock Classes="rowTitle" Text="{Binding Heading}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </DockPanel>
 
-        <StackPanel x:Name="StatusPanel" Orientation="Horizontal" Spacing="12" IsVisible="False">
-            <TextBlock Classes="muted" Text="{Binding Status}" VerticalAlignment="Center" />
+        <ComboBox x:Name="SeasonPicker" HorizontalAlignment="Left" MinWidth="156" MaxDropDownHeight="320"
+                  AutomationProperties.Name="Graph season" IsVisible="{Binding ShowSeasonPicker}"
+                  ItemsSource="{Binding SeasonChoices}" SelectedItem="{Binding SeasonChoice, Mode=TwoWay}" />
+        <WrapPanel x:Name="StatusPanel" ItemSpacing="12" LineSpacing="4" IsVisible="False">
+            <TextBlock Classes="muted" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
             <Button Content="Retry" Classes="small" Command="{Binding LoadCommand}" IsVisible="{Binding ShowRetry}" />
-        </StackPanel>
+        </WrapPanel>
         <!-- Episodes with no rating to show. A few are listed. Many start as a count that opens the list, so the graph stays in view. -->
         <StackPanel x:Name="MissingPanel" Spacing="6" IsVisible="{Binding HasMissingRatings}">
             <WrapPanel ItemSpacing="12" LineSpacing="4">
@@ -121,9 +124,9 @@
 
             <!-- The graph draws every cell itself. The card is one element moved next to the cell the pointer is on.
                  The -3 margin lets the control own the 3 px ring pad around its cells while keeping cells flush with the headings. -->
-            <controls:EpisodeGraph x:Name="Graph" Grid.Row="2" Grid.Column="2" Margin="-3" Seasons="{Binding Seasons}" SelectedSeason="{Binding SelectedSeason}"
+            <controls:EpisodeGraph x:Name="Graph" Grid.Row="2" Grid.Column="2" Margin="-3" Seasons="{Binding PlottedSeasons}" SelectedSeason="{Binding SelectedSeason}"
                                    IsChoosable="{Binding IsLibrary}" IsCompact="{Binding IsLibrary}" />
-            <controls:EpisodeGraph x:Name="ProgressPlot" Grid.Row="2" Margin="-3" Seasons="{Binding Seasons}" Mode="Progress" SelectedSeason="{Binding SelectedSeason}"
+            <controls:EpisodeGraph x:Name="ProgressPlot" Grid.Row="2" Margin="-3" Seasons="{Binding PlottedSeasons}" Mode="Progress" SelectedSeason="{Binding SelectedSeason}"
                                    IsChoosable="True" IsCompact="True" IsVisible="False" />
             <Canvas x:Name="CardHome" Grid.RowSpan="3" Grid.ColumnSpan="3" IsHitTestVisible="False" ZIndex="1">
                 <Border x:Name="CardBox" Classes="floating" Width="380" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True"

@@ -39,8 +39,8 @@ public class EpisodeGraphTests
     private static TitleDetails Show(int tmdbId, params int[] seasons) =>
         new(tmdbId, TitleKind.Show, "Dark", 2017, null, "A town.", 8.0, "/p.jpg", 60, seasons);
 
-    // One Piece on TMDB: about 22 seasons, 1,150 episodes, one of them very long.
-    private static readonly int[] OnePiece = [8, 17, 22, 39, 13, 52, 53, 39, 52, 54, 62, 52, 53, 52, 53, 52, 52, 52, 52, 52, 52, 56];
+    // One Piece uses continuous episode numbers across 23 seasons.
+    private static readonly int[] OnePiece = [61, 16, 14, 39, 13, 52, 33, 35, 73, 45, 26, 14, 101, 58, 62, 50, 56, 55, 74, 14, 197, 67, 25];
 
     private void AddSeasons(int tmdbId, params int[] episodeCounts)
     {
@@ -75,10 +75,27 @@ public class EpisodeGraphTests
     public void Layout_ASeasonLongerThanTheCap_ContinuesInAnotherColumnWithItsOwnLabels()
     {
         var layout = GraphLayout.Compute([5, 130, 5], 2000);
+        Assert.Equal(44, layout.Columns[0].LabelCount);
 
         Assert.Equal(
-            [(0, 0, 5, true), (1, 0, 60, false), (1, 60, 60, true), (1, 120, 10, true), (2, 0, 5, true)],
+            [(0, 0, 5, true), (1, 0, 44, false), (1, 44, 43, true), (1, 87, 43, true), (2, 0, 5, true)],
             layout.Columns.Select(c => (c.Season, c.Start, c.Count, c.Rail)));
+    }
+
+    [Fact]
+    public void SparseAndFourDigitEpisodes_HaveTheirOwnLabelsAndFitANarrowPlot()
+    {
+        var seasons = new[]
+        {
+            new GraphSeason(1, [new GraphEpisode(1, 1, "Pilot", null, 0, null, null)]),
+            new GraphSeason(23, [new GraphEpisode(23, 1156, "Return", null, 0, null, null),
+                new GraphEpisode(23, 1180, "Finale", null, 0, null, null)]),
+        };
+        var layout = GraphLayout.ForSeasons(seasons, 160, GraphMetrics.Compact, labels: true);
+        Assert.True(layout.Size.Width <= 160);
+        Assert.True(layout.Metrics.RailWidth >= 42);
+        Assert.All(layout.Columns, c => Assert.True(c.Rail));
+        Assert.Equal((1, 1), layout.HitTest(layout.CellRect(layout.Columns[1], 1).Center));
     }
 
     [Fact]
@@ -939,7 +956,16 @@ public class EpisodeGraphTests
     public async Task LongShow_FillsTheWidth_DrawsFast_AndTheCardFollowsThePointer()
     {
         _t.Search.Details = Show(37854, Enumerable.Range(1, OnePiece.Length).ToArray());
-        AddSeasons(37854, OnePiece);
+        var offset = 0;
+        for (var i = 1; i <= OnePiece.Length; i++)
+        {
+            var season = Season(i, OnePiece[i - 1]);
+            _t.Search.Seasons[(37854, i)] = season with
+            {
+                Episodes = season.Episodes.Select(e => e with { Number = e.Number + offset }).ToList(),
+            };
+            offset += season.Episodes.Count;
+        }
         var page = _t.OnlinePage(37854, TitleKind.Show);
         await page.RefreshAsync();
         await Ui.WaitUntil(() => page.Graph!.IsComplete);
@@ -955,7 +981,23 @@ public class EpisodeGraphTests
         Assert.Equal(OnePiece.Sum(), page.Graph!.Seasons.Sum(s => s.Episodes.Count));
         Assert.True(graph.Layout.Size.Width <= graph.Bounds.Width + 1, "the graph never needs a sideways scroll");
 
-        var column = graph.Layout.Columns[3];
+        var picker = graphView.FindControl<ComboBox>("SeasonPicker")!;
+        Assert.True(picker.IsVisible);
+        Assert.Equal(1, Assert.Single(graph.Seasons!).Number);
+        Assert.All(graph.Layout.Columns, c => Assert.InRange(c.Count, 1, 14));
+        picker.SelectedIndex = 21;
+        Ui.Flush();
+        Assert.Equal(21, Assert.Single(graph.Seasons!).Number);
+        Assert.NotNull(graph.CellFor(21, 1088));
+        Assert.All(graph.Layout.Columns, c => Assert.True(c.Rail));
+        page.Graph.Choose(2, 62);
+        Ui.Flush();
+        Assert.NotNull(graph.CellFor(2, 62));
+        picker.SelectedIndex = 0;
+        Ui.Flush();
+        Assert.Equal(23, graph.Seasons!.Count);
+
+        var column = graph.Layout.Columns[0];
         graph.Hover((column.Season, column.Start + 4));
         var box = graphView.FindControl<Border>("CardBox")!;
         Assert.True(box.IsVisible);

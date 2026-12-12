@@ -184,7 +184,7 @@ public sealed class EpisodeGraph : Control
         if (width.Equals(_layoutWidth)) return false;
 
         _layoutWidth = width;
-        _layout = GraphLayout.Compute(seasons.Select(s => s.Episodes.Count).ToList(), width, IsCompact ? GraphMetrics.Compact : GraphMetrics.Regular,
+        _layout = GraphLayout.ForSeasons(seasons, width, IsCompact ? GraphMetrics.Compact : GraphMetrics.Regular,
             labels: Mode != GraphMode.Progress); // a progress cell already shows its episode number
         return true;
     }
@@ -219,13 +219,17 @@ public sealed class EpisodeGraph : Control
 
         using var pad = context.PushTransform(Matrix.CreateTranslation(RingPad, RingPad));
         var progress = Mode == GraphMode.Progress;
+        GraphLayout.Column? previous = null;
         foreach (var column in _layout.Columns)
         {
             var season = seasons[column.Season];
             var selected = SelectedSeason == season.Number;
             var m = _layout.Metrics;
             var headerTop = column.Top - m.HeaderHeight;
-            DrawText(context, Label($"S{season.Number}", selected), column.CellsX, headerTop, m.CellWidth, m.HeaderHeight - 2);
+            // Keep every clickable heading. On read-only plots label each run once per band.
+            if (IsChoosable || previous?.Season != column.Season || previous?.Top != column.Top)
+                DrawText(context, Label($"S{season.Number}", selected), column.CellsX, headerTop, m.CellWidth, m.HeaderHeight - 2);
+            previous = column;
             if (selected) context.DrawRectangle(_accent, null, new Rect(column.CellsX + 6, column.Top - 4, m.CellWidth - 12, 2), 1, 1);
 
             for (var row = 0; row < column.Count; row++)
@@ -237,10 +241,15 @@ public sealed class EpisodeGraph : Control
 
                 if (column.Rail)
                 {
-                    DrawText(context, Label($"E{column.Start + row + 1}", false), column.CellsX - m.RailWidth - m.Gap, rect.Y,
+                    DrawText(context, Label($"E{episode.Number}", false), column.CellsX - m.RailWidth - m.Gap, rect.Y,
                         m.RailWidth, rect.Height);
                 }
             }
+
+            // Only sequentially numbered seasons share a rail.
+            for (var row = column.Count; row < column.LabelCount; row++)
+                DrawText(context, Label($"E{column.Start + row + 1}", false), column.CellsX - m.RailWidth - m.Gap,
+                    _layout.CellRect(column, row).Y, m.RailWidth, m.CellHeight);
         }
 
         if (_hover is { } h)
