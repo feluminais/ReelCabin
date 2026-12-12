@@ -34,11 +34,10 @@ jobs:
         run: dotnet build ReelCabin.sln
 
       # All three test projects: Core and Server code also runs under the Desktop tests, and a line counts as
-      # covered when any of them covers it. No --parallel switch, as in the Windows app workflow.
+      # covered when any of them covers it. The script sizes the run to the runner's cores and writes the Cobertura
+      # files to TestResults/.
       - name: Test with coverage
-        run: >-
-          dotnet test --solution ReelCabin.sln --no-build --
-          --coverage --coverage-output-format cobertura --results-directory "${{ github.workspace }}/TestResults"
+        run: scripts/Test.ps1 -Suite core,desktop,server -NoBuild -Coverage
 
       - name: Line coverage floor for Core and Server
         run: scripts/Test-CoverageFloor.ps1 -Floor 85

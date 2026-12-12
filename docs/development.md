@@ -52,9 +52,17 @@ floor. The Coverage workflow on GitHub runs the same check every Monday and on d
 `scripts/Test-CoverageFloor.ps1 -Floor 90` checks the files a run already left in `TestResults/` against another
 floor. Warnings are errors, and the Meziantou analyzers run on every build.
 
-On GitHub, the Windows app workflow builds and tests with `dotnet` directly, without the local limits. When a test
-fails there, the run keeps each test project's TRX report for 7 days: download `test-reports` from the run's
-artifacts.
+The run fits the cores the script may use, on a PC and on a GitHub runner alike. Two test projects run at once (one
+on a single core), and each runs up to half the cores' worth of tests at a time, so the tests in flight never
+outnumber the cores. A share is at most 8 tests, which keeps a large PC usable, and `-Full` lifts that cap. Left to
+their defaults, each test project would take every core for itself: on a 4-core runner all three ran at once with up
+to 9 tests between them, and tests that wait on real time ran out of time. The script prints the count it found
+before the tests start. It reads the cores the way .NET does, so a shell limited to some cores, or
+`DOTNET_PROCESSOR_COUNT`, gives a smaller run.
+
+On GitHub, the Windows app workflow builds with `dotnet` and tests with `scripts/Test.ps1 -Trx`, without the run
+lock, the lower priority or the build caps, but with the same fit to the cores. When a test fails there, the run
+keeps each test project's TRX report for 7 days: download `test-reports` from the run's artifacts.
 
 ## Frame baselines
 

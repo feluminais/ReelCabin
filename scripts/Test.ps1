@@ -6,9 +6,11 @@
 .DESCRIPTION
   Runs at BelowNormal priority with the thread and worker caps of HeavyJob.psm1 and holds the machine-wide mutex
   Global\ReelCabinHeavyJob, so a second run waits in line instead of doubling the load. It builds, then tests.
-  The .NET suites run before Android, never beside it.
+  The .NET suites run before Android, never beside it. The number of test applications at once and of tests at a time
+  in each follow the cores this process may use (Get-TestRunShape).
 
-  CI calls dotnet and Gradle directly and does not get these caps.
+  The Windows app and Coverage workflows run the .NET tests through this script too. On a GitHub runner it takes no
+  lock, keeps normal priority and does not cap the build, but sizes the test run by the same rule.
 
   Exit code: 0 when everything passed, 1 when a test or the Android build failed, 2 when the .NET build failed.
 .PARAMETER Suite
@@ -25,7 +27,8 @@
   Writes a TRX report with every .NET test's duration into TestResults/, one file a test project (xunit v3's
   --report-xunit-trx).
 .PARAMETER Full
-  Lifts the thread and worker caps for a run when the PC is free. The priority and the mutex stay.
+  Lifts the thread and worker caps for a run when the PC is free. The priority and the mutex stay, and the tests in
+  flight still do not outnumber the cores.
 .PARAMETER NoBuild
   Tests the .NET build that is already there.
 .PARAMETER Configuration
@@ -158,8 +161,10 @@ try {
     if ($dotnetSuites.Count -gt 0 -and -not $buildFailed) {
         # Core and Server run their test collections in parallel. The Desktop project turns that off for itself
         # (TestAppBuilder.cs), so no --parallel switch here: one would override it.
-        $platform = @()
-        if (-not $Full) { $platform += '--max-threads', '8' }
+        $shape = Get-TestRunShape -Full:$Full
+        Write-Host ("$(Get-Date -Format 'HH:mm:ss') $($shape.Cores) cores: up to $($shape.Modules) test " +
+            "application(s) at once, $($shape.Threads) test(s) at a time in each.")
+        $platform = @('--max-threads', "$($shape.Threads)")
         if ($Coverage) { $platform += '--coverage', '--coverage-output-format', 'cobertura' }
         if ($Trx) { $platform += '--report-xunit-trx' }
         if ($Coverage -or $Trx) { $platform += '--results-directory', (Join-Path $root 'TestResults') }
@@ -179,7 +184,7 @@ try {
             }
         }
         elseif ($dotnetSuites.Count -eq $projects.Count) {
-            $modules = if ($Full) { @() } else { @('--max-parallel-test-modules', '2') }
+            $modules = @('--max-parallel-test-modules', "$($shape.Modules)")
             $code = Invoke-Step 'dotnet' (@('test', '--solution', 'ReelCabin.sln', '--configuration', $Configuration, '--no-build') +
                 $modules + '--' + $platform) $timeLimit
             if ($code -ne 0) { Add-TestFailure '.NET' $code }
