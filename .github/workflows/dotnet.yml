@@ -41,12 +41,9 @@ jobs:
       - name: Build
         run: dotnet build ReelCabin.sln
 
-      # Core and Server run their test collections in parallel. The Desktop test project turns that off for
-      # itself (TestAppBuilder.cs), so no --parallel switch here: one would override it.
+      # The script sizes the run to the runner's cores, as it does on a PC. The TRX reports go to TestResults/.
       - name: Test
-        run: >-
-          dotnet test --solution ReelCabin.sln --no-build --
-          --report-xunit-trx --results-directory "${{ github.workspace }}/TestResults"
+        run: scripts/Test.ps1 -Suite core,desktop,server -NoBuild -Trx
 
       - name: Upload the test reports
         if: failure()
