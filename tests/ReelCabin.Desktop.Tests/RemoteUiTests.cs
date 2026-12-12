@@ -456,7 +456,11 @@ public sealed class RemoteUiTests : IDisposable
         viewer.Host.Start();
         await viewer.ConnectedAsync();
         await world.Sharing.SetOnAsync(false);
-        await Ui.WaitUntil(() => viewer.Monitor.State == ConnectionState.Unreachable);
+
+        // The state changes before the monitor starts its wait. Signed out in between, it waits for good and never tries
+        // again, so there would be no next try to check.
+        await Ui.WaitUntil(() =>
+            viewer.Monitor.State == ConnectionState.Unreachable && viewer.MonitorClock.PendingTimers == 1);
 
         await account.SignOutCommand.ExecuteAsync(null);
         await world.Sharing.SetOnAsync(true);
