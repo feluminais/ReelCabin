@@ -11,6 +11,17 @@ namespace ReelCabin.Desktop.Tests;
 /// </summary>
 public partial class MainWindowViewModelTests
 {
+    // Holds the library's answers to the query named until the gate opens, so a load can't land before the test looks.
+    private ManualResetEventSlim Hold(string query)
+    {
+        var gate = new ManualResetEventSlim();
+        _library.OnQuery = name =>
+        {
+            if (name == query) gate.Wait();
+        };
+        return gate;
+    }
+
     private int MovieQueries()
     {
         lock (_library.TitleQueries) return _library.TitleQueries.Count(q => q.Kind == TitleKind.Movie);
@@ -51,13 +62,15 @@ public partial class MainWindowViewModelTests
     public async Task APageOpened_TakesTheScreen_OnceItsLoadHasLanded()
     {
         _library.TitleCards.Add(FakeLibrary.Card(1, "Klaus"));
-        var vm = Create();
+        using var gate = Hold(nameof(FakeLibrary.Titles));
+        var vm = Create(clock: new ManualClock()); // the arrival cap never runs out
         var home = vm.ShownPage;
 
         vm.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
 
         var movies = Assert.IsType<TitleGridViewModel>(vm.CurrentPage);
         Assert.Same(home, vm.ShownPage); // it has nothing to draw yet
+        gate.Set();
         await Ui.WaitUntil(() => ReferenceEquals(vm.ShownPage, movies), Within);
         Assert.True(movies.IsLoaded);
         Assert.Single(movies.Items);
@@ -82,7 +95,7 @@ public partial class MainWindowViewModelTests
     public async Task ALoadedPage_ReopenedAfterTheLibraryChanged_TakesTheScreenReloaded()
     {
         _library.TitleCards.Add(FakeLibrary.Card(1, "Klaus"));
-        var vm = Create();
+        var vm = Create(clock: new ManualClock()); // the arrival cap never runs out
         vm.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
         Ui.Arrive(vm);
         var movies = (TitleGridViewModel)vm.ShownPage;
@@ -91,10 +104,12 @@ public partial class MainWindowViewModelTests
         _library.TitleCards.Add(FakeLibrary.Card(2, "Heat"));
         _library.RaiseChanged();
         Flush();
+        using var gate = Hold(nameof(FakeLibrary.Titles));
 
         vm.NavigateCommand.Execute(MainWindowViewModel.MoviesPage);
 
         Assert.IsType<HomeViewModel>(vm.ShownPage); // Movies still lists one film
+        gate.Set();
         await Ui.WaitUntil(() => ReferenceEquals(vm.ShownPage, movies), Within);
         Assert.Equal(2, movies.Items.Count);
     }
@@ -103,11 +118,13 @@ public partial class MainWindowViewModelTests
     public async Task ATitlePage_TakesTheScreen_Loaded()
     {
         _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
-        var vm = Create();
+        using var gate = Hold(nameof(FakeLibrary.Title));
+        var vm = Create(clock: new ManualClock()); // the arrival cap never runs out
 
         vm.OpenTitle(1);
 
         Assert.IsType<HomeViewModel>(vm.ShownPage);
+        gate.Set();
         await Ui.WaitUntil(() => vm.ShownPage is TitleViewModel, Within);
         Assert.True(((TitleViewModel)vm.ShownPage).IsLoaded);
     }
@@ -144,11 +161,13 @@ public partial class MainWindowViewModelTests
         await Ui.WaitUntil(() => vm.ShownPage is TitleGridViewModel { IsLoaded: true }, Within);
         var movies = (TitleGridViewModel)vm.ShownPage;
         movies.Selection.Toggle((PosterCardViewModel)movies.Items[0]);
+        using var gate = Hold(nameof(FakeLibrary.Titles));
 
         vm.NavigateCommand.Execute(MainWindowViewModel.ShowsPage);
 
         Assert.Same(movies, vm.ShownPage);
         Assert.Equal(1, movies.Selection.Count); // still on screen: nothing on it changes
+        gate.Set();
         await Ui.WaitUntil(() => ReferenceEquals(vm.ShownPage, vm.CurrentPage), Within);
         Assert.Equal(0, movies.Selection.Count);
     }
@@ -158,6 +177,7 @@ public partial class MainWindowViewModelTests
     {
         _library.TitleCards.Add(FakeLibrary.Card(1, "Klaus"));
         _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
+        using var gate = Hold(nameof(FakeLibrary.Title));
         var vm = Create();
         var home = vm.ShownPage;
 
@@ -166,6 +186,7 @@ public partial class MainWindowViewModelTests
         Assert.True(vm.Back());
 
         Assert.Same(home, vm.ShownPage);
+        gate.Set();
         await Ui.WaitUntil(() => title.IsLoaded, Within);
         Flush();
         Assert.Same(home, vm.ShownPage);
