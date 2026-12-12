@@ -889,7 +889,6 @@ public sealed class ConnectViewModelTests
 
     // A sign-in or pairing client makes its own HTTP handler, whose connect Windows takes about 2 s to give up on where
     // nothing listens.
-    [Collection(RealTime.Name)]
     public sealed class RealConnect
     {
         // The first address has failed, the failure is waiting to resume, and the next address would go to a disposed

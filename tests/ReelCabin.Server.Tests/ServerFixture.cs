@@ -200,7 +200,7 @@ public sealed class ServerFixture : IAsyncDisposable
 
     /// <summary>
     /// Starts <see cref="Server"/> on a free port, for a test that does not care which, and returns the options it
-    /// started with. A port <see cref="FreePort"/> hands out can be taken by a test running in parallel before the
+    /// started with. A port <see cref="FreePort"/> hands out can be taken by another program before the
     /// server binds it, and nothing outside the server can close that gap. So a start that finds the port in use
     /// tries a fresh one, a few times at most. Only the start is tried again, never what the test does after it.
     /// </summary>

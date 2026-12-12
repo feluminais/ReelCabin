@@ -587,7 +587,6 @@ public sealed class AppHostTests : IDisposable
     }
 
     // The app's watcher as composed, on the app's clock and its 2 s debounce, so one test runs it end to end.
-    [Collection(RealTime.Name)]
     public sealed class RealWatcher : IDisposable
     {
         private readonly string _dir = Directory.CreateTempSubdirectory("reelcabin-host-").FullName;

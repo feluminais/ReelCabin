@@ -902,7 +902,6 @@ public sealed class RemotePlaybackTests
     }
 
     // On the handler's own connect, so starting a film on a server that stopped meets the real refusal.
-    [Collection(RealTime.Name)]
     public sealed class RealConnect
     {
         [Fact]

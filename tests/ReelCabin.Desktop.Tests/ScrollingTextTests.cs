@@ -217,7 +217,6 @@ public class ScrollingTextTests
 
     // The headless render timer hands out frame times from a real stopwatch, which a test cannot move, so the line's
     // 2 s rest is waited out.
-    [Collection(RealTime.Name)]
     public sealed class RealFrames
     {
         [AvaloniaFact]

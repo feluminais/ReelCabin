@@ -1488,7 +1488,6 @@ public sealed class ApiClientTests
     }
 
     // On the handler's own connect, so the real refusal, 2 s and all, stays covered.
-    [Collection(RealTime.Name)]
     public sealed class RealConnect
     {
         [Fact]
@@ -1505,7 +1504,6 @@ public sealed class ApiClientTests
     }
 
     // The handler enforces its connect limit on real time, which no clock of the test can move.
-    [Collection(RealTime.Name)]
     public sealed class RealConnectLimit
     {
         // The clock never moves, so only the 5 s connect limit can end the wait. These two also pin that limit, which has to

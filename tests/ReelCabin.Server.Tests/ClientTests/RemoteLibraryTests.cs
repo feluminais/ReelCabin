@@ -935,7 +935,6 @@ public sealed class RemoteLibraryTests
     }
 
     // On the handler's own connect, so a request to a server that stopped meets the real refusal, 2 s and all.
-    [Collection(RealTime.Name)]
     public sealed class RealConnect
     {
         [Fact]

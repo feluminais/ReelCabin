@@ -310,7 +310,6 @@ public sealed class PairingEndpointTests
     }
 
     // A search listens for a whole real window: no event says a reply was read, and "nobody answers" takes all of it.
-    [Collection(RealTime.Name)]
     public sealed class RealDiscoveryWindow
     {
         [Fact]
@@ -331,7 +330,6 @@ public sealed class PairingEndpointTests
     }
 
     // PairingClient makes its own handler, so its connect to a port nothing listens on is the real one, 2 s and all.
-    [Collection(RealTime.Name)]
     public sealed class RealConnect
     {
         [Fact]

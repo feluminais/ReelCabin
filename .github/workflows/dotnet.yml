@@ -41,7 +41,7 @@ jobs:
       - name: Build
         run: dotnet build ReelCabin.sln
 
-      # The script sizes the run to the runner's cores, as it does on a PC. The TRX reports go to TestResults/.
+      # The TRX reports go to TestResults/.
       - name: Test
         run: scripts/Test.ps1 -Suite core,desktop,server -NoBuild -Trx
 

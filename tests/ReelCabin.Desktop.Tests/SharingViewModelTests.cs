@@ -2077,7 +2077,6 @@ public sealed class SharingViewModelTests
     }
 
     // The check makes its own HTTP handler, whose connect Windows takes about 2 s to give up on where nothing listens.
-    [Collection(RealTime.Name)]
     public sealed class RealConnect
     {
         [AvaloniaFact]

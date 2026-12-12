@@ -317,7 +317,6 @@ public sealed class HostTests
     }
 
     // A search listens for a whole real window: no event says a reply was read, and "nobody answers" takes all of it.
-    [Collection(RealTime.Name)]
     public sealed class RealDiscoveryWindow
     {
         [Fact]

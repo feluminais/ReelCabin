@@ -28,9 +28,9 @@ scripts/Test.ps1
 ```
 
 `scripts/Test.ps1` builds, then runs the .NET tests and the Android checks. It leaves the PC usable meanwhile: it runs at
-below-normal priority with the thread and worker caps that `scripts/HeavyJob.psm1` sets, and runs one build or test run
-at a time, so a second run waits for the first. A .NET test run still going after 20 minutes is stopped with everything
-it started. The run then fails with "(time limit)" after the name of what was stopped, so a hung test can't keep the
+below-normal priority with the worker caps that `scripts/HeavyJob.psm1` sets, and runs one build or test run at a
+time, so a second run waits for the first. A .NET test run still going after 20 minutes is stopped with everything it
+started. The run then fails with "(time limit)" after the name of what was stopped, so a hung test can't keep the
 other runs waiting.
 
 | Switch | Does |
@@ -40,29 +40,21 @@ other runs waiting.
 | `-Record` | Android: writes the screenshot baselines again instead of comparing against them, for all screenshot tests or those `-Filter` names. |
 | `-Coverage` | Also collects .NET code coverage into `TestResults/`. |
 | `-Trx` | Also writes a TRX report with each .NET test's duration into `TestResults/`, one file a test project. |
-| `-Full` | Lifts the thread limits when the PC is free. |
+| `-Full` | Lifts the worker limits of the .NET build and Gradle when the PC is free. |
 
-The Core and Server tests run their test collections in parallel. The Desktop tests run one at a time: the headless
-Avalonia tests share one dispatcher, so the project turns parallel runs off for itself in `TestAppBuilder.cs`. A
-`--parallel` switch on the command line would override that. Tests that need real time to pass run alone in the
-`RealTime` collection. `scripts/Coverage.ps1` runs the tests with coverage, writes an HTML report to
-`coverage-report/` and fails when the line coverage of `ReelCabin.Core` or `ReelCabin.Server` is under the floor that
-`scripts/Test-CoverageFloor.ps1` sets. A line counts as covered when any test project covers it, and Desktop has no
-floor. The Coverage workflow on GitHub runs the same check every Monday and on demand.
+A run of all three .NET suites starts them side by side, and each runs one test at a time: tests that wait on real
+time fail under load, and the headless Avalonia tests share one dispatcher.
+
+`scripts/Coverage.ps1` runs the tests with coverage, writes an HTML report to `coverage-report/` and fails when the
+line coverage of `ReelCabin.Core` or `ReelCabin.Server` is under the floor that `scripts/Test-CoverageFloor.ps1` sets.
+A line counts as covered when any test project covers it, and Desktop has no floor. The Coverage workflow on GitHub
+runs the same check every Monday and on demand.
 `scripts/Test-CoverageFloor.ps1 -Floor 90` checks the files a run already left in `TestResults/` against another
 floor. Warnings are errors, and the Meziantou analyzers run on every build.
 
-The run fits the cores the script may use, on a PC and on a GitHub runner alike. Two test projects run at once (one
-on a single core), and each runs up to half the cores' worth of tests at a time, so the tests in flight never
-outnumber the cores. A share is at most 8 tests, which keeps a large PC usable, and `-Full` lifts that cap. Left to
-their defaults, each test project would take every core for itself: on a 4-core runner all three ran at once with up
-to 9 tests between them, and tests that wait on real time ran out of time. The script prints the count it found
-before the tests start. It reads the cores the way .NET does, so a shell limited to some cores, or
-`DOTNET_PROCESSOR_COUNT`, gives a smaller run.
-
 On GitHub, the Windows app workflow builds with `dotnet` and tests with `scripts/Test.ps1 -Trx`, without the run
-lock, the lower priority or the build caps, but with the same fit to the cores. When a test fails there, the run
-keeps each test project's TRX report for 7 days: download `test-reports` from the run's artifacts.
+lock, the lower priority or the build caps. When a test fails there, the run keeps each test project's TRX report for
+7 days: download `test-reports` from the run's artifacts.
 
 ## Frame baselines
 
@@ -118,7 +110,7 @@ scripts/Test-E2E.ps1
 The script prints where the phone's test report is, and after a failure the folder with the server's and the desktop
 seat's logs. A run without the script skips these tests.
 On GitHub, the Phone-to-PC workflow runs the same script on every push and pull request that changes more than docs.
-There it takes no run lock and runs at normal priority without the thread limits.
+There it takes no run lock and runs at normal priority without the worker limits.
 
 ## Smoke test of the published app
 

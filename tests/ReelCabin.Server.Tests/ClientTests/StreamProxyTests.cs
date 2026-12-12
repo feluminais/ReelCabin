@@ -871,7 +871,6 @@ public sealed class StreamProxyTests
     }
 
     // On the handler's own connect, so a stream whose server is gone meets the real refusal.
-    [Collection(RealTime.Name)]
     public sealed class RealConnect
     {
         [Fact]

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Shared by the scripts that build and test: lower priority, the thread and worker caps, and one heavy job at a time.
+  Shared by the scripts that build and test: lower priority, the worker caps, and one heavy job at a time.
 .DESCRIPTION
   Enter-HeavyJob sets this PowerShell process to BelowNormal, which every child process (dotnet, MSBuild nodes, test
   hosts, the Gradle client) inherits, and takes the machine-wide mutex Global\ReelCabinHeavyJob. A second caller waits
@@ -10,9 +10,8 @@
   Nested calls do not wait on themselves: a call inside the same process only counts up, and a child process started
   while the mutex is held sees REELCABIN_HEAVY_JOB and does not take it again.
 
-  The caps keep a run to about 10 of the PC's 28 threads. On a GitHub Actions runner the lock, the priority change and
-  the build and Gradle caps do not apply (Test-HostedRunner). Get-TestRunShape applies everywhere: it fits a .NET test
-  run to the cores, which a runner has few of.
+  The caps keep a build to about 10 of the PC's 28 threads. On a GitHub Actions runner the lock, the priority change and
+  the caps do not apply (Test-HostedRunner).
 #>
 
 $script:depth = 0
@@ -94,19 +93,6 @@ function Get-DotnetBuildCaps([switch]$Full) {
     return @('-m:6', '-lowPriority:true', '--disable-build-servers')
 }
 
-# How a .NET test run fits the cores this process may use (its affinity, or DOTNET_PROCESSOR_COUNT), by one rule on a
-# GitHub runner and on a PC: two test applications at once (one on a single core), each running its share of the
-# cores' worth of tests at a time, so the tests in flight never outnumber the cores. Left alone, every application
-# takes all the cores for itself, and on a small machine their waits on real time run out. A share is at most 8
-# tests (-Full lifts that cap), which keeps a large PC usable.
-function Get-TestRunShape([switch]$Full) {
-    $cores = [Environment]::ProcessorCount
-    $modules = [math]::Min(2, $cores)
-    $threads = [math]::Floor($cores / $modules)
-    if (-not $Full) { $threads = [math]::Min(8, $threads) }
-    return [pscustomobject]@{ Cores = $cores; Modules = [int]$modules; Threads = [int]$threads }
-}
-
 # Arguments for gradlew. The Gradle daemon is a separate long-lived process that does not inherit this priority:
 # --priority low gives it, and every process it starts, low priority, and it stops after 10 idle minutes instead of 3
 # hours. Test forks need no cap: Gradle runs one fork (maxParallelForks 1) with a 512 MB heap unless told otherwise.
@@ -154,5 +140,5 @@ function Invoke-Gradle([string[]]$Arguments) {
     }
 }
 
-Export-ModuleMember -Function Enter-HeavyJob, Exit-HeavyJob, Get-DotnetBuildCaps, Get-GradleCaps, Get-TestRunShape,
-    Invoke-Gradle, Invoke-WithoutHandleInheritance
+Export-ModuleMember -Function Enter-HeavyJob, Exit-HeavyJob, Get-DotnetBuildCaps, Get-GradleCaps, Invoke-Gradle,
+    Invoke-WithoutHandleInheritance

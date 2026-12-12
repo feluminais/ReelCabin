@@ -261,7 +261,6 @@ public sealed class AddressRecoveryTests
 
     // On the handler's own connect, so a saved address that a real refused connect rules out, and the search after it,
     // stay covered.
-    [Collection(RealTime.Name)]
     public sealed class RealConnect
     {
         [Fact]

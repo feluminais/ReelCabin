@@ -553,7 +553,6 @@ public sealed class LibraryWatcherTests : IDisposable
     }
 
     // No clock passed: the watcher's own system-clock timers stay covered.
-    [Collection(RealTime.Name)]
     public sealed class RealClock : IDisposable
     {
         private readonly TempLibrary _lib = new();

@@ -777,7 +777,6 @@ public sealed class ProgressOutboxTests
     }
 
     // On the handler's own connect, so an outbox send that a real refused connect ends stays covered.
-    [Collection(RealTime.Name)]
     public sealed class RealConnect
     {
         [Fact]
