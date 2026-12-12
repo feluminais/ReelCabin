@@ -136,6 +136,15 @@ public sealed class StreamTests
     private static Task AssertCutAsync(Stream body) =>
         Assert.ThrowsAnyAsync<IOException>(() => body.CopyToAsync(Stream.Null, Ct).WaitAsync(CutWithin, Ct));
 
+    // A re-check runs on the pool, and a client reading meanwhile can take the rest of the file before it lands. Not
+    // reading holds the server in a write, so the body can only end in the cut.
+    private static async Task AssertRecheckCutAsync(World world, Stream body, int left = 0)
+    {
+        await Wait.UntilAsync(
+            () => world.Fixture.Streams.Current.Count == left, CutWithin, "the re-check ended the stream");
+        await AssertCutAsync(body);
+    }
+
     private static async Task AssertErrorAsync(HttpStatusCode status, ApiErrorCode code, HttpResponseMessage response)
     {
         Assert.Equal(status, response.StatusCode);
@@ -518,7 +527,7 @@ public sealed class StreamTests
 
         world.Fixture.Service.SetFolders(world.Sam.Id, []);
 
-        await AssertCutAsync(body);
+        await AssertRecheckCutAsync(world, body);
         await AssertErrorAsync(HttpStatusCode.NotFound, ApiErrorCode.NotFound, await world.StreamAsync("bytes=0-0"));
         Assert.Empty(world.Fixture.Streams.Current);
     }
@@ -534,7 +543,7 @@ public sealed class StreamTests
         world.Fixture.Service.SetFolders(world.Sam.Id, [world.Open.Id]);
 
         // The cut shows the re-check has run, so what survives it was looked at and kept.
-        await AssertCutAsync(taken);
+        await AssertRecheckCutAsync(world, taken, left: 1);
         Assert.Equal(world.File, Assert.Single(world.Fixture.Streams.Current).FileId);
         await kept.ReadExactlyAsync(new byte[8 * 1024 * 1024], Ct);
     }
@@ -549,7 +558,7 @@ public sealed class StreamTests
         world.BreakAccountReads();
         world.Fixture.Owner.NotifyChanged();
 
-        await AssertCutAsync(body);
+        await AssertRecheckCutAsync(world, body);
         Assert.Empty(world.Fixture.Streams.Current);
         Assert.Contains(logs.Lines, line => line.Contains("SqliteException", StringComparison.Ordinal));
     }
@@ -619,7 +628,7 @@ public sealed class StreamTests
 
         world.Fixture.Owner.SetHidden(TargetKind.Title, world.Movie, hidden: true);
 
-        await AssertCutAsync(body);
+        await AssertRecheckCutAsync(world, body);
         await AssertErrorAsync(HttpStatusCode.NotFound, ApiErrorCode.NotFound, await world.StreamAsync("bytes=0-0"));
     }
 
@@ -678,7 +687,7 @@ public sealed class StreamTests
 
         world.Fixture.Service.SetFolders(world.Sam.Id, []);
 
-        await AssertCutAsync(body);
+        await AssertRecheckCutAsync(world, body);
     }
 
     // ---- The file's details ----
