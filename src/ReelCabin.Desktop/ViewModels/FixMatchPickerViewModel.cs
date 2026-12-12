@@ -242,7 +242,7 @@ public sealed partial class FixMatchPickerViewModel : ObservableObject
         if (text.Length == 0)
         {
             _query.Discard();
-            Show([], "Type to search");
+            Show([], "Type to search", text);
             return Task.CompletedTask;
         }
 
@@ -263,13 +263,15 @@ public sealed partial class FixMatchPickerViewModel : ObservableObject
                     { Reason: UnavailableReason.Offline } => "Connect to the internet to search",
                     { } problem => ProblemText.Line(problem),
                     null => "No matches",
-                });
+                }, text);
             });
     }
 
-    private void Show(IReadOnlyList<SearchCandidate> titles, string? message)
+    private void Show(IReadOnlyList<SearchCandidate> titles, string? message, string searched)
     {
-        IsSearching = false;
+        // A search that lands after newer text was typed still shows, but Enter searches for the text instead of
+        // taking one of its results.
+        IsSearching = searched != Query.Trim();
         _unreachable = false;
         _inView = (0, -1);
         if (_question.Year is { } year) titles = titles.OrderByDescending(t => t.Year == year).ToList();
