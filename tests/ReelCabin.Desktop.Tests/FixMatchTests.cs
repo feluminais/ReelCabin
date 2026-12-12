@@ -340,10 +340,36 @@ public class FixMatchTests
         Press(dialog, PhysicalKey.Enter);
 
         Assert.False(answer.IsCompleted);
+        // Enter starts the search, which asks from the pool.
+        await picker.EnterCommand.ExecutionTask!;
         Assert.Equal("Alien", _search.TitleSearches[^1].Query);
         dialog.Close();
         Assert.Null(await answer);
         owner.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Enter_AsAnOlderSearchLands_SearchesInsteadOfTakingItsResult()
+    {
+        var heat = new TaskCompletionSource();
+        _search.OnSearchTitles = async (query, _) =>
+        {
+            if (query == "Heat") await heat.Task;
+            return new OnlineAnswer<IReadOnlyList<SearchCandidate>>([Movie(query.Length, query, 1995)]);
+        };
+        var picker = Picker();
+        var older = picker.SearchAsync();
+
+        picker.Query = "Alien";
+        heat.SetResult();
+        await older;
+        Assert.Equal(["Heat"], picker.Results.Select(r => r.Name)); // shown while the pause for "Alien" runs
+
+        picker.EnterCommand.Execute(null);
+
+        Assert.Empty(_answers);
+        await picker.EnterCommand.ExecutionTask!;
+        Assert.Equal(["Alien"], picker.Results.Select(r => r.Name));
     }
 
     [AvaloniaFact]
