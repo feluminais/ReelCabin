@@ -88,10 +88,10 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                             <Button x:Name="ContinuePrevious" Classes="icon" ToolTip.Tip="Previous (Q)" AutomationProperties.Name="Previous">
-                                <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" />
+                                <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
                             </Button>
                             <Button x:Name="ContinueNext" Classes="icon" ToolTip.Tip="Next (E)" AutomationProperties.Name="Next">
-                                <Path Classes="icon" Data="M8 4.5 L13.5 10 L8 15.5" />
+                                <Path Classes="icon" Data="{StaticResource IconChevronRight}" />
                             </Button>
                         </StackPanel>
                         <WrapPanel ItemSpacing="12" LineSpacing="4" VerticalAlignment="Center">
@@ -126,11 +126,11 @@
                             <Panel Height="{DynamicResource PosterHeight}" VerticalAlignment="Top">
                                 <Button x:Name="ContinueEdgePrevious" Classes="rowEdge previous" HorizontalAlignment="Left"
                                         AutomationProperties.Name="Previous">
-                                    <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" />
+                                    <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
                                 </Button>
                                 <Button x:Name="ContinueEdgeNext" Classes="rowEdge next" HorizontalAlignment="Right"
                                         AutomationProperties.Name="Next">
-                                    <Path Classes="icon" Data="M8 4.5 L13.5 10 L8 15.5" />
+                                    <Path Classes="icon" Data="{StaticResource IconChevronRight}" />
                                 </Button>
                             </Panel>
                         </Panel>
@@ -141,10 +141,10 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                             <Button x:Name="RecentPrevious" Classes="icon" ToolTip.Tip="Previous (A)" AutomationProperties.Name="Previous">
-                                <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" />
+                                <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
                             </Button>
                             <Button x:Name="RecentNext" Classes="icon" ToolTip.Tip="Next (D)" AutomationProperties.Name="Next">
-                                <Path Classes="icon" Data="M8 4.5 L13.5 10 L8 15.5" />
+                                <Path Classes="icon" Data="{StaticResource IconChevronRight}" />
                             </Button>
                         </StackPanel>
                         <WrapPanel ItemSpacing="12" LineSpacing="4" VerticalAlignment="Center">
@@ -183,11 +183,11 @@
                             <Panel Height="{DynamicResource PosterHeight}" VerticalAlignment="Top">
                                 <Button x:Name="RecentEdgePrevious" Classes="rowEdge previous" HorizontalAlignment="Left"
                                         AutomationProperties.Name="Previous">
-                                    <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" />
+                                    <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
                                 </Button>
                                 <Button x:Name="RecentEdgeNext" Classes="rowEdge next" HorizontalAlignment="Right"
                                         AutomationProperties.Name="Next">
-                                    <Path Classes="icon" Data="M8 4.5 L13.5 10 L8 15.5" />
+                                    <Path Classes="icon" Data="{StaticResource IconChevronRight}" />
                                 </Button>
                             </Panel>
                         </Panel>

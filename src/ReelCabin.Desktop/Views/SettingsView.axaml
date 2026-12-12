@@ -293,11 +293,11 @@
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                                             <Button x:Name="ThemePrevButton" Classes="icon clearFind" IsVisible="False"
                                                     ToolTip.Tip="Previous themes" AutomationProperties.Name="Previous themes">
-                                                <Path Classes="icon" Data="M12 5.5 L7.5 10 L12 14.5" />
+                                                <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
                                             </Button>
                                             <Button x:Name="ThemeNextButton" Classes="icon clearFind" IsVisible="False"
                                                     ToolTip.Tip="More themes" AutomationProperties.Name="More themes">
-                                                <Path Classes="icon" Data="M8 5.5 L12.5 10 L8 14.5" />
+                                                <Path Classes="icon" Data="{StaticResource IconChevronRight}" />
                                             </Button>
                                         </StackPanel>
                                         <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Theme" VerticalAlignment="Center" />
@@ -644,7 +644,7 @@
 
                         <StackPanel x:Name="AntiSpoilerSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowAntiSpoilerSection}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Path Classes="icon sectionIcon" Data="{StaticResource IconHide}" />
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconNoSpoilers}" />
                                 <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="{Binding AntiSpoilerTitle}" VerticalAlignment="Center" />
                             </StackPanel>
                             <ToggleSwitch x:Name="CastEpisodeCountSwitch" IsChecked="{Binding ShowCastEpisodeCount}"
@@ -897,7 +897,7 @@
                         <!-- 11. About -->
                         <StackPanel x:Name="AboutSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowAboutSection}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsAbout}" />
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconInfo}" />
                                 <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="About" VerticalAlignment="Center" />
                             </StackPanel>
                             <StackPanel Spacing="12">

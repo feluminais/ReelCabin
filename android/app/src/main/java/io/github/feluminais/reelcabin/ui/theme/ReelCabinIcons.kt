@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,10 @@ internal fun ReelCabinMark(
     }
 }
 
-/** Stroke icons on a 20x20 grid (1.5 stroke, round caps and joins), kept in step with MainWindow.axaml and App.axaml. */
+/**
+ * Stroke icons on a 20x20 grid (1.5 stroke, round caps and joins), kept in step with the Icon resources in App.axaml:
+ * one meaning, one picture on both apps.
+ */
 internal object ReelCabinIcons {
     val Home: ImageVector by lazy {
         strokeIcon("Home") {
@@ -183,12 +187,56 @@ internal object ReelCabinIcons {
         }
     }
 
-    val ChevronRight: ImageVector by lazy {
-        strokeIcon("ChevronRight") {
-            moveTo(7.5f, 5f)
-            lineTo(12.5f, 10f)
-            lineTo(7.5f, 15f)
-        }
+    val ChevronRight: ImageVector by lazy { strokeIcon("ChevronRight", "M8 4.5 L13.5 10 L8 15.5") }
+
+    /** Back: the chevron the desktop's Back links draw (IconChevronLeft). */
+    val Back: ImageVector by lazy { strokeIcon("Back", "M12 4.5 L6.5 10 L12 15.5") }
+
+    val WatchTogether: ImageVector by lazy {
+        strokeIcon(
+            "WatchTogether",
+            "M4.2 2.5 H15.8 Q17 2.5 17 3.7 V7.3 Q17 8.5 15.8 8.5 H4.2 Q3 8.5 3 7.3 V3.7 Q3 2.5 4.2 2.5 Z " +
+                "M6.8 10.2 A1.8 1.8 0 1 0 6.8 13.8 A1.8 1.8 0 1 0 6.8 10.2 Z " +
+                "M3.4 17.8 C3.4 15.4 4.9 14.6 6.8 14.6 C8.3 14.6 9.4 15.1 10 16.2 " +
+                "M13.2 10.2 A1.8 1.8 0 1 0 13.2 13.8 A1.8 1.8 0 1 0 13.2 10.2 Z " +
+                "M10 16.2 C10.6 15.1 11.7 14.6 13.2 14.6 C15.1 14.6 16.6 15.4 16.6 17.8",
+        )
+    }
+
+    val AddToCollection: ImageVector by lazy {
+        strokeIcon("AddToCollection", "$COLLECTIONS M10 9.5 V13.5 M8 11.5 H12")
+    }
+
+    /** A file on the phone: the Downloads tray with a tick in place of the arrow. */
+    val Downloaded: ImageVector by lazy {
+        strokeIcon(
+            "Downloaded",
+            "M6.6 7.6 L9 10 L13.6 5.2 M3.5 11.5 V15 Q3.5 16.5 5 16.5 H15 Q16.5 16.5 16.5 15 V11.5",
+        )
+    }
+
+    /** Resume: an open ring around a small play mark (IconResumeArc and IconResumePlay). */
+    val Resume: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Resume",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 20f,
+            viewportHeight = 20f,
+        ).apply {
+            addPath(
+                addPathNodes("M10 16 A6 6 0 1 1 15.6 7.9"),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.6f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            addPath(
+                addPathNodes("M8.9 7.8 Q8.5 7.5 8.5 8 V12 Q8.5 12.5 8.9 12.2 L12.5 10.2 Q12.9 10 12.5 9.8 Z"),
+                fill = SolidColor(Color.Black),
+            )
+        }.build()
     }
 
     val CheckCircle: ImageVector by lazy {
@@ -218,6 +266,28 @@ private fun strokeIcon(name: String, draw: PathBuilder.() -> Unit): ImageVector 
             pathBuilder = draw,
         )
     }.build()
+
+private fun strokeIcon(name: String, pathData: String): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 20.dp,
+        defaultHeight = 20.dp,
+        viewportWidth = 20f,
+        viewportHeight = 20f,
+    ).apply {
+        addPath(
+            addPathNodes(pathData),
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.5f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        )
+    }.build()
+
+// IconCollections in App.axaml: a frame with two shorter lines stacked above it.
+private const val COLLECTIONS =
+    "M4 7 H16 Q16.5 7 16.5 7.5 V15.5 Q16.5 16 16 16 H4 Q3.5 16 3.5 15.5 V7.5 Q3.5 7 4 7 Z M5.5 4.8 H14.5 M7 2.8 H13"
 
 private fun PathBuilder.roundedRect(left: Float, top: Float, right: Float, bottom: Float, radius: Float) {
     moveTo(left + radius, top)
