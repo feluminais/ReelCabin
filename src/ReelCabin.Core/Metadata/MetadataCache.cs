@@ -195,12 +195,16 @@ public sealed class MetadataCache(
     public SeasonDetails? StoredSeason(int showTmdbId, int season)
     {
         var scope = ScopeOf(showTmdbId, TitleKind.Show);
-        return store.GetSeason(scope, showTmdbId, season) is { } entry
-            ? RatingProjection.Apply(entry.Details, source()) with
-            {
-                ShowImdbId = store.GetTitle(scope, showTmdbId, TitleKind.Show)?.Details.ImdbId,
-            }
-            : null;
+        if (store.GetSeason(scope, showTmdbId, season) is not { } entry) return null;
+        var id = store.GetTitle(scope, showTmdbId, TitleKind.Show)?.Details.ImdbId;
+        return RatingProjection.Apply(WithAbsoluteRatings(entry.Details, id, showTmdbId), source()) with { ShowImdbId = id };
+    }
+
+    private SeasonDetails WithAbsoluteRatings(SeasonDetails season, string? id, int showTmdbId)
+    {
+        if (!ImdbOn || id is null || season.AnsweredBy(TitleSource.Omdb, showTmdbId)
+            || season.Episodes.All(e => e.ImdbFromFile)) return season;
+        return ratings!.AbsoluteRatings(id, season) is { } found ? WithImdb(season, found) : season;
     }
 
     /// <summary>
@@ -271,7 +275,7 @@ public sealed class MetadataCache(
         catch (MetadataUnavailableException e) when (entry is not null)
         {
             LogStored(showTmdbId, TitleKind.Show, title?.Details.Name, e);
-            return RatingProjection.Apply(entry.Details, source()) with
+            return RatingProjection.Apply(WithAbsoluteRatings(entry.Details, title?.Details.ImdbId, showTmdbId), source()) with
             {
                 RatingsIssue = SeasonRatingsIssue.RefreshFailed,
                 ShowImdbId = title?.Details.ImdbId,
@@ -463,7 +467,7 @@ public sealed class MetadataCache(
             {
                 if (store.GetSeason(CacheScope.Library, details.TmdbId, season) is not { } entry) continue;
 
-                var found = data.Season(imdbId, season);
+                var found = data.AbsoluteRatings(imdbId, entry.Details) ?? data.Season(imdbId, season);
                 if (found.Count == 0) continue;
 
                 var merged = WithImdb(entry.Details, found);
@@ -631,6 +635,9 @@ public sealed class MetadataCache(
             return (WithImdb(details, found: null, old?.Details), _clock.GetUtcNow(), details);
 
         details = ImdbNumbering.Carry(details, old?.Details);
+        var rated = WithAbsoluteRatings(details, show?.ImdbId, showTmdbId);
+        if (!ReferenceEquals(rated, details)) return (WithImdb(rated, null, old?.Details), _clock.GetUtcNow(), rated);
+
         var (found, issue) = await LookUpSeasonAsync(show, season, ct).ConfigureAwait(false);
         if (found is not null) details = await PlaceAsync(details, show!.ImdbId!, found, ct).ConfigureAwait(false);
         var observed = (found is null ? details : WithImdb(details, found)) with { RatingsIssue = issue };
@@ -708,6 +715,16 @@ public sealed class MetadataCache(
 
         IReadOnlyDictionary<int, ImdbRating>? found;
         SeasonDetails placed;
+        // Repair cached misses immediately, even if the normal retry is days away.
+        var rated = WithAbsoluteRatings(entry.Details, imdbId, showTmdbId);
+        if (!ReferenceEquals(rated, entry.Details))
+        {
+            if (rated.Episodes.SequenceEqual(entry.Details.Episodes)) return entry;
+            var repairedAt = _clock.GetUtcNow();
+            store.PutSeason(scope, showTmdbId, rated, entry.FetchedAt, repairedAt);
+            return entry with { Details = rated, ImdbFetchedAt = repairedAt };
+        }
+
         if (entry.ImdbFetchedAt is { } checkedAt)
         {
             if (!RecheckDue(entry.Details, checkedAt)) return entry;

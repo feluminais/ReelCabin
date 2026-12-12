@@ -61,6 +61,23 @@ public sealed class ImdbDatasetTests : IDisposable
         ImdbFiles.Episodes("tt4477554\ttt3032476\t2\t6", "tt6208480\ttt3032476\t4\t1", "tt9999999\ttt3032476\t4\t2"),
         Day, ct: TestContext.Current.CancellationToken);
 
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void AbsoluteNumbers_RequireASingleSeasonPackAndNoRestart(int lastSeason, bool continuous)
+    {
+        _data.Import(ImdbFiles.Ratings("tt0000001\t8.3\t10", "tt0000002\t7.1\t30", "tt0000003\t6.2\t50"),
+            ImdbFiles.Episodes("tt0000001\ttt0388629\t1\t61", "tt0000002\ttt0388629\t1\t62", $"tt0000003\ttt0388629\t{lastSeason}\t63"),
+            Day, ct: TestContext.Current.CancellationToken);
+        var season = new SeasonDetails(2, [new EpisodeDetails(2, 62, "Laboon", 24, null)]);
+        var scores = _data.AbsoluteRatings("tt0388629", season);
+        if (continuous) Assert.Equal(7.1, scores![62].Value);
+        else Assert.Null(scores);
+        Assert.Null(_data.AbsoluteRatings("tt0388629", SeasonRestart()));
+
+        static SeasonDetails SeasonRestart() => new(2, [new EpisodeDetails(2, 1, "First", 24, null)]);
+    }
+
     [Fact]
     public void NothingLoaded_AnswersNothing()
     {
@@ -336,6 +353,32 @@ public sealed class ImdbDataUpdaterTests : IDisposable
 
     private static TitleDetails Saul() =>
         new(60059, TitleKind.Show, "Better Call Saul", 2015, null, null, 8.7, null, 46, [2], Ongoing: false, ImdbId: "tt3032476");
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ContinuousEpisodes_ReadThePackEvenAfterACachedMiss(bool cached)
+    {
+        _settings.Update(s => s with { ImdbData = true });
+        _data.Import(ImdbFiles.Ratings("tt0000001\t8.3\t10", "tt0000002\t7.1\t30"),
+            ImdbFiles.Episodes("tt0000001\ttt0388629\t1\t61", "tt0000002\ttt0388629\t1\t62"), Published, ct: Ct);
+        var show = Saul() with { TmdbId = 37854, Name = "One Piece", ImdbId = "tt0388629", SeasonNumbers = [1, 2] };
+        var season = new SeasonDetails(2, [new EpisodeDetails(2, 62, "Laboon", 24, null, Rating: 7.2)]);
+        var now = _clock.GetUtcNow();
+        _store.PutTitle(CacheScope.Search, show, now, now);
+        if (cached)
+        {
+            _store.PutSeason(CacheScope.Search, show.TmdbId, season, now, now);
+            Assert.Equal(7.1, _cache.StoredSeason(show.TmdbId, 2)!.Episodes[0].ImdbRating);
+        }
+        else _tmdb.OnSeason(show.TmdbId, season);
+
+        var result = await _cache.GetSeasonAsync(show.TmdbId, 2, Ct);
+        var episode = Assert.Single(result.Episodes);
+        Assert.True(episode.ImdbFromFile);
+        Assert.Equal(7.1, episode.ImdbRating);
+        Assert.Equal(7.1, _store.GetSeason(CacheScope.Search, show.TmdbId, 2)!.Details.Episodes[0].ImdbRating);
+    }
 
     // Both titles in the library, stored while there was no way to get an IMDb rating.
     private async Task StoreLibraryAsync()

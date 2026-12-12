@@ -7,6 +7,9 @@ namespace ReelCabin.Core.Metadata;
 /// </summary>
 public interface IRatingLookup
 {
+    // Some shows use continuous episode numbers across TMDB seasons and a single season in the pack.
+    IReadOnlyDictionary<int, ImdbRating>? AbsoluteRatings(string showImdbId, SeasonDetails details) => null;
+
     Task<ImdbRating?> GetTitleAsync(string imdbId, CancellationToken ct);
 
     /// <summary>The ratings of one season's episodes, by episode number. An episode with no rating is left out.</summary>

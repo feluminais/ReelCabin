@@ -7,6 +7,9 @@ namespace ReelCabin.Core.Metadata.Imdb;
 /// </summary>
 public sealed class ImdbRatings(ImdbDataset data, IRatingLookup omdb, Func<bool> hasOmdbKey) : IRatingLookup
 {
+    public IReadOnlyDictionary<int, ImdbRating>? AbsoluteRatings(string showImdbId, SeasonDetails details) =>
+        data.AbsoluteRatings(showImdbId, details);
+
     public async Task<ImdbRating?> GetTitleAsync(string imdbId, CancellationToken ct)
     {
         if (data.Title(imdbId) is { } local) return local;

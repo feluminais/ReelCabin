@@ -75,6 +75,31 @@ public sealed class ImdbDataset : IRatingLookup
         return reader.Read() ? new ImdbRating(reader.GetDouble(0), reader.GetInt32(1)) { From = ImdbOrigin.File } : null;
     }
 
+    // Only use the absolute numbers supplied by the provider. Never infer an offset from
+    // episode counts: specials, missing episodes and split seasons make that unsafe.
+    public IReadOnlyDictionary<int, ImdbRating>? AbsoluteRatings(string showImdbId, SeasonDetails details)
+    {
+        if (details.Season <= 1 || details.Episodes.Count == 0 || !IsLoaded || Number(showImdbId) is not { } show) return null;
+        var first = details.Episodes.Min(e => e.Number);
+        if (first <= 1 || details.Episodes.Any(e => e.ImdbEpisode is not null || e.Season != details.Season)) return null;
+
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT episode, rating, votes FROM episodes
+            WHERE show = $show AND season = 1 AND episode BETWEEN $first AND $last
+              AND NOT EXISTS (SELECT 1 FROM episodes WHERE show = $show AND season > 1)
+              AND EXISTS (SELECT 1 FROM episodes WHERE show = $show AND season = 1 AND episode = $first - 1)
+            """;
+        command.Parameters.AddWithValue("$show", show);
+        command.Parameters.AddWithValue("$first", first);
+        command.Parameters.AddWithValue("$last", details.Episodes.Max(e => e.Number));
+        using var reader = command.ExecuteReader();
+        var found = new Dictionary<int, ImdbRating>();
+        while (reader.Read()) found[reader.GetInt32(0)] = new ImdbRating(reader.GetDouble(1), reader.GetInt32(2)) { From = ImdbOrigin.File };
+        return details.Episodes.Any(e => found.ContainsKey(e.Number)) ? found : null;
+    }
+
     /// <summary>The rated episodes of one season, by episode number. Empty when there are none or nothing is loaded.</summary>
     public IReadOnlyDictionary<int, ImdbRating> Season(string showImdbId, int season)
     {
