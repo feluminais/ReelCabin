@@ -237,7 +237,7 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                     <Button Classes="textLink backLink" Command="{Binding BackCommand}" VerticalAlignment="Center" Margin="-6,0,0,0">
                         <StackPanel Orientation="Horizontal" Spacing="2">
-                            <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" Margin="-5,0,0,0" />
+                            <Path Classes="icon" Data="{StaticResource IconChevronLeft}" Margin="-5,0,0,0" />
                             <TextBlock Text="Back" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
@@ -257,7 +257,7 @@
                         <Button x:Name="BackButton" Classes="textLink backLink" Command="{Binding BackCommand}"
                                 HorizontalAlignment="Left" Margin="-6,-6,0,-6">
                             <StackPanel Orientation="Horizontal" Spacing="2">
-                                <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" Margin="-5,0,0,0" />
+                                <Path Classes="icon" Data="{StaticResource IconChevronLeft}" Margin="-5,0,0,0" />
                                 <TextBlock Text="Back" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -301,11 +301,11 @@
                                                              Background="Transparent" Foreground="{DynamicResource AccentBrush}" />
                                                 <Grid ColumnDefinitions="Auto,Auto" HorizontalAlignment="Center" Margin="10,0">
                                                     <Panel Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
-                                                        <Path Classes="iconFill" Data="{StaticResource IconTitlePlay}"
+                                                        <Path Classes="iconFill" Data="{StaticResource IconPlay}"
                                                               IsVisible="{Binding !HasPlayProgress}" />
-                                                        <Path Classes="icon" Data="{StaticResource IconTitleResumeArc}" StrokeThickness="1.6"
+                                                        <Path Classes="icon" Data="{StaticResource IconResumeArc}" StrokeThickness="1.6"
                                                               IsVisible="{Binding HasPlayProgress}" />
-                                                        <Path Classes="iconFill" Data="{StaticResource IconTitleResumePlay}"
+                                                        <Path Classes="iconFill" Data="{StaticResource IconResumePlay}"
                                                               IsVisible="{Binding HasPlayProgress}" />
                                                     </Panel>
                                                     <TextBlock Grid.Column="1" Text="{Binding PlayLabel}" FontWeight="SemiBold" VerticalAlignment="Center"
@@ -504,7 +504,7 @@
                                         <DockPanel Grid.Column="1" VerticalAlignment="Center"
                                                    Classes="castFind" Classes.off="{Binding !Facts.ShowFilter}">
                                             <Path Classes="icon" DockPanel.Dock="Left" Width="18" Height="18"
-                                                  Data="M9 3.8 A5.2 5.2 0 1 0 9 14.2 A5.2 5.2 0 1 0 9 3.8 Z M12.9 12.9 L16.3 16.3" />
+                                                  Data="{StaticResource IconSearch}" />
                                             <TextBox x:Name="CastFilterBox" Classes="bare" Text="{Binding Facts.CastFilter}"
                                                      PlaceholderText="Actor or role" KeyDown="OnCastFilterKeyDown"
                                                      TextChanged="OnCastFilterChanged"
@@ -600,10 +600,10 @@
                     <Grid Height="64" ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0" Classes.dimmed="{Binding IsHidden}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
                             <Button Classes="textLink" Padding="6" Command="{Binding PreviousCommand}" AutomationProperties.Name="Previous season">
-                                <Path Classes="icon" Data="M12 4.5 L6.5 10 L12 15.5" />
+                                <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
                             </Button>
                             <Button Classes="textLink" Padding="6" Command="{Binding NextCommand}" AutomationProperties.Name="Next season">
-                                <Path Classes="icon" Data="M8 4.5 L13.5 10 L8 15.5" />
+                                <Path Classes="icon" Data="{StaticResource IconChevronRight}" />
                             </Button>
                         </StackPanel>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -664,7 +664,7 @@
                                               IsVisible="{Binding !HasFrame}" />
                                         <Border Classes="playOverlay" Width="32" Height="32" CornerRadius="16" Background="#99404040"
                                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <Path Data="M0,0 L16,9 L0,18 Z" Fill="White" Stretch="Uniform" Width="11" Height="11" Margin="2,0,0,0" />
+                                            <Path Data="{StaticResource IconPlay}" Fill="White" Stretch="Uniform" Width="11" Height="11" Margin="2,0,0,0" />
                                         </Border>
                                     </Panel>
                                 </Border>
@@ -705,8 +705,16 @@
                                     <Button Classes="rowAction play" Command="{Binding PlayCommand}" IsVisible="{Binding CanPlay}"
                                             AutomationProperties.Name="{Binding PlayText}">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Path Data="M0 0 L8 4.5 L0 9 Z" Width="8" Height="9" VerticalAlignment="Center"
-                                                  Fill="{Binding $parent[ContentPresenter].Foreground}" />
+                                            <!-- Play, or the title page's Resume ring while the row resumes, in the button's colour. -->
+                                            <Path Data="{StaticResource IconPlay}" Stretch="Uniform" Width="8" Height="9" VerticalAlignment="Center"
+                                                  Fill="{Binding $parent[ContentPresenter].Foreground}" IsVisible="{Binding !Resumes}" />
+                                            <Viewbox Width="16" Height="16" VerticalAlignment="Center" IsVisible="{Binding Resumes}">
+                                                <Panel Width="20" Height="20">
+                                                    <Path Data="{StaticResource IconResumeArc}" StrokeThickness="2" StrokeLineCap="Round"
+                                                          Stroke="{Binding $parent[ContentPresenter].Foreground}" />
+                                                    <Path Data="{StaticResource IconResumePlay}" Fill="{Binding $parent[ContentPresenter].Foreground}" />
+                                                </Panel>
+                                            </Viewbox>
                                             <TextBlock Text="{Binding PlayText}" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>

@@ -124,7 +124,7 @@ public class FocusAndScaleTests
         Button Play(int row) => rows[row].GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("play") && b.IsEffectivelyVisible);
         var play = Play(1);
         var text = play.GetVisualDescendants().OfType<TextBlock>().Single();
-        var icon = play.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+        var icon = play.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(p => p.IsEffectivelyVisible);
         Assert.Equal("Play", text.Text);
         Assert.True(icon.Bounds.Width > 0 && Left(icon) < Left(text));
         Assert.InRange(Middle(icon) - Middle(text), -0.5, 0.5);

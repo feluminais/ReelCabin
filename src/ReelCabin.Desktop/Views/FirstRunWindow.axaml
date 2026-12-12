@@ -38,7 +38,7 @@
                 <StackPanel Spacing="8">
                     <Button x:Name="AddFolderChoice" Classes="choice" AutomationProperties.Name="Add folder" Command="{Binding AddFolderCommand}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                            <Path Classes="icon" Data="M3.5 5.5 Q3.5 5 4 5 H8 L9.8 7 H16 Q16.5 7 16.5 7.5 V14.5 Q16.5 15 16 15 H4 Q3.5 15 3.5 14.5 Z" />
+                            <Path Classes="icon" Data="{StaticResource IconAddFolder}" />
                             <StackPanel Grid.Column="1" Spacing="2">
                                 <TextBlock Text="Add folder" FontWeight="SemiBold" />
                                 <TextBlock Classes="muted" Text="Media is on this PC." TextWrapping="Wrap" />
@@ -47,7 +47,7 @@
                     </Button>
                     <Button x:Name="ConnectChoice" Classes="choice" AutomationProperties.Name="Join a shared library" Command="{Binding ConnectToServerCommand}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                            <Path Classes="icon" Data="M5 8 A2 2 0 1 0 5 12 A2 2 0 1 0 5 8 Z M14.5 3 A2 2 0 1 0 14.5 7 A2 2 0 1 0 14.5 3 Z M14.5 13 A2 2 0 1 0 14.5 17 A2 2 0 1 0 14.5 13 Z M6.8 9.1 L12.7 5.9 M6.8 10.9 L12.7 14.1" />
+                            <Path Classes="icon" Data="{StaticResource IconSharing}" />
                             <StackPanel Grid.Column="1" Spacing="2">
                                 <TextBlock Text="Join a shared library" FontWeight="SemiBold" />
                                 <TextBlock Classes="muted" Text="Someone shared their library with you." TextWrapping="Wrap" />

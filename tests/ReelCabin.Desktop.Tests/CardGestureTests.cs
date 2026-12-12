@@ -1152,6 +1152,21 @@ public class CardGestureTests
         window.Close();
     }
 
+    // The same thing has the same icon everywhere: the bar's watched mark is the title page's eye.
+    [AvaloniaFact]
+    public async Task TheBarsWatchedMark_IsTheTitlePagesEye()
+    {
+        var (_, view, window) = await ShownGrid();
+        var bar = view.GetVisualDescendants().OfType<SelectionBar>().Single();
+
+        Click(window, Poster(view, "Film 001"), RawInputModifiers.Control);
+
+        var mark = BarButtons(bar).Single(b => BarName(b) == "Mark watched");
+        Assert.True(bar.TryFindResource("IconEyeOpen", out var eye));
+        Assert.Same(eye, Assert.IsType<Avalonia.Controls.Shapes.Path>(mark.Content).Data);
+        window.Close();
+    }
+
     [AvaloniaTheory]
     [InlineData(440)] // the content width of the smallest window
     [InlineData(1000)]

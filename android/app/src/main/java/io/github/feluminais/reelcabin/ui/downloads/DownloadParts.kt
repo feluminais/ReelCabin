@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.CircularProgressIndicator
@@ -180,7 +178,7 @@ internal fun DownloadButton(download: Download?, onDownload: () -> Unit, modifie
     val label = download?.let { downloadText(it) } ?: stringResource(R.string.downloads_download)
     when (download?.state) {
         null, DownloadState.Paused, DownloadState.Failed -> IconButton(onClick = onDownload, modifier) {
-            Icon(Icons.Filled.Download, contentDescription = label)
+            Icon(ReelCabinIcons.Downloads, contentDescription = label, Modifier.size(24.dp))
         }
         DownloadState.Queued, DownloadState.Running -> {
             val progress: @Composable () -> Unit = {
@@ -203,7 +201,7 @@ internal fun DownloadButton(download: Download?, onDownload: () -> Unit, modifie
             }
         }
         DownloadState.Done -> IconButton(onClick = {}, modifier, enabled = false) {
-            Icon(Icons.Filled.DownloadDone, contentDescription = label)
+            Icon(ReelCabinIcons.Downloaded, contentDescription = label, Modifier.size(24.dp))
         }
         DownloadState.Locked -> IconButton(onClick = {}, modifier, enabled = false) {
             Icon(Icons.Filled.Lock, contentDescription = label)
