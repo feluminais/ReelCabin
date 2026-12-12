@@ -20,7 +20,7 @@
     1. Connect: the invite and the account's password are typed in, and Home says it is connected to the server.
     2. Home: the film's title is on Home.
     3. Title page: opening it shows the title with Play and Download.
-    4. Play: the player says it is playing, shows the film's duration, and its position moves on by 5 s.
+    4. Play: the player shows the film's duration and reaches at least 5 s from a fresh start.
     5. Download: the title page says Downloaded. The app says so only once the bytes it saved match the size the
        server sent.
   After the stages, the app's process must still run and Android's crash log must be empty.
@@ -396,7 +396,11 @@ fastboot.forceColdBoot=yes
     $stage = '1. connect'
     # The stages find controls by the app's English texts and descriptions from android/app/src/main/res/values/
     # strings.xml. After a rename there, the stage waiting for the old text times out and prints what is on screen.
-    Set-FieldText { param($s) Find-Field $s } $invite 'invite'
+    # When Nearby discovery ends, its result moves the invite field. Use its position after that change.
+    Set-FieldText {
+        param($s)
+        if (Find-Text $s 'Search again') { Find-Field $s }
+    } $invite 'invite'
     Hide-Keyboard
     Invoke-Tap (Wait-Screen { param($s) Find-Text $s 'Continue' } 'Continue')
     $null = Wait-Screen { param($s) Find-Text $s 'Enter your password' } 'the password step' 60
@@ -422,7 +426,6 @@ fastboot.forceColdBoot=yes
     $cpuBefore = $qemuProcess.TotalProcessorTime
     $playClock = [Diagnostics.Stopwatch]::StartNew()
     Invoke-Tap $page
-    $first = $null
     $until = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
         $screen = @(Get-Screen)
@@ -438,22 +441,14 @@ fastboot.forceColdBoot=yes
                 Invoke-Adb shell input tap $x $y | Out-Null
             }
         }
-        # The duration shows as 0:00 until the player has read the file.
-        elseif ((Find-Description $screen 'Pause') -and $times.Count -ge 2 -and $times[-1].text -eq $filmDuration) {
-            $position = Get-Seconds $times[0].text
-            if ($null -eq $first) {
-                $first = $position
-                Write-Step "4. Playing at $($times[0].text) of $filmDuration"
-            }
-            elseif ($position -ge $first + 5) {
-                Write-Step "4. Played on to $($times[0].text)"
-                break
-            }
+        # The test library has no saved progress. With no seek input, a position of 5 s proves the film played,
+        # even if this is the first layout to show the duration and the short film has already ended.
+        elseif ($times.Count -ge 2 -and $times[-1].text -eq $filmDuration -and (Get-Seconds $times[0].text) -ge 5) {
+            Write-Step "4. Playback reached $($times[0].text) of $filmDuration"
+            break
         }
         if ($until.Elapsed.TotalSeconds -gt 40) {
-            $at = if ($null -eq $first) { "never played with the duration $filmDuration shown" }
-            else { "stayed below $($first + 5) s" }
-            throw "In 40 s the player $at. On screen: $(Format-Screen $screen)"
+            throw "In 40 s playback did not reach 5 s of the $filmDuration film. On screen: $(Format-Screen $screen)"
         }
         Start-Sleep -Milliseconds 300
     }
