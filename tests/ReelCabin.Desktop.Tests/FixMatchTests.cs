@@ -123,13 +123,14 @@ public class FixMatchTests
 
         picker.ShowRows(0, 1);
         await picker.Details;
+        await Ui.WaitUntil(() => picker.Results[1].PosterLocalPath is not null); // the posters load on the pool
 
         var heat = picker.Results[0];
         Assert.Equal("1995 · Movie · 2 h 50 min · Crime, Drama · 8.3", heat.Detail);
         Assert.Equal("Al Pacino, Robert De Niro, Val Kilmer, Jon Voight · Director: Michael Mann", heat.People);
         Assert.Equal("A thief and a detective.", heat.Overview);
         Assert.Equal("local:/heat.jpg", heat.PosterLocalPath);
-        Assert.Equal(["/heat.jpg", "/two.jpg"], _postersAsked);
+        Assert.Equal(["/heat.jpg", "/two.jpg"], _postersAsked.Order(StringComparer.Ordinal)); // loaded side by side
         Assert.Equal([949, 2], _search.CastRequests.Select(r => r.TmdbId)); // the row below the fold costs nothing
 
         picker.ShowRows(0, 2);
@@ -274,6 +275,10 @@ public class FixMatchTests
         var box = Named<TextBox>(dialog, "Input");
         Assert.Same(box, Focused(dialog));
         Assert.Same(picker.Results[0], picker.Selected);
+        // The posters load on the pool. Once every row asked for has its poster, nothing more is asked without
+        // a scroll.
+        await Ui.WaitUntil(() => picker.Results.Any(r => r.PosterAsked)
+            && picker.Results.Where(r => r.PosterAsked).All(r => r.PosterLocalPath is not null));
         Assert.InRange(_postersAsked.Count, 1, 7); // only the rows in view
 
         for (var i = 0; i < 9; i++) Press(dialog, PhysicalKey.ArrowDown);
@@ -284,6 +289,7 @@ public class FixMatchTests
         var scroller = Named<ScrollViewer>(dialog, "Scroller");
         var row = rows.ContainerFromIndex(9)!.Bounds;
         Assert.InRange(row.Bottom, scroller.Offset.Y, scroller.Offset.Y + scroller.Viewport.Height + 0.5);
+        await Ui.WaitUntil(() => picker.Results[9].PosterLocalPath is not null);
         Assert.Contains("/10.jpg", _postersAsked);
 
         dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
