@@ -406,7 +406,7 @@
                                     </DockPanel>
                                 </StackPanel>
 
-                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                <WrapPanel ItemSpacing="12" LineSpacing="4">
                                     <TextBlock Text="{Binding YearText}" Classes="muted" VerticalAlignment="Center"
                                                IsVisible="{Binding YearText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                     <ItemsControl ItemsSource="{Binding RatingLinks}" VerticalAlignment="Center">
@@ -438,9 +438,9 @@
                                     <Border Classes="tag" IsVisible="{Binding ShowHiddenTag}">
                                         <TextBlock Text="Hidden" FontSize="{DynamicResource SmallFontSize}" />
                                     </Border>
-                                </StackPanel>
+                                </WrapPanel>
 
-                                <TextBlock Text="{Binding LengthText}" Classes="muted" Margin="0,-6,0,0" IsVisible="{Binding HasLengthText}" />
+                                <TextBlock TextWrapping="Wrap" Text="{Binding LengthText}" Classes="muted" Margin="0,-6,0,0" IsVisible="{Binding HasLengthText}" />
 
                                 <!-- Genres up with the metadata, in bright link colour so they stand out and open Browse. -->
                                 <ItemsControl ItemsSource="{Binding Facts.Genres}" IsVisible="{Binding Facts.HasGenres}" Margin="0,-4,0,0">
@@ -451,25 +451,25 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:FactLink">
-                                            <StackPanel Orientation="Horizontal">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="·" Classes="muted" Margin="7,0" IsVisible="{Binding HasNext}" />
                                                 <Button Classes="fact genre" Command="{Binding Open}" ToolTip.Tip="Titles in this genre">
-                                                    <TextBlock Text="{Binding Name}" />
+                                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
                                                 </Button>
-                                                <TextBlock Text="·" Classes="muted" Margin="7,0" IsVisible="{Binding HasNext}" />
-                                            </StackPanel>
+                                            </DockPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
                                 <!-- When the data last came from the source, and the button that fetches it again -->
-                                <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding ShowUpdated}">
+                                <WrapPanel ItemSpacing="12" LineSpacing="4" IsVisible="{Binding ShowUpdated}">
                                     <TextBlock Text="{Binding UpdatedText}" Classes="muted" VerticalAlignment="Center"
                                                ToolTip.Tip="{Binding UpdatedTooltip}" />
                                     <Button x:Name="RefreshButton" Classes="textLink" Content="{Binding RefreshText}" Command="{Binding RefreshNowCommand}"
                                             IsVisible="{Binding CanRefresh}" VerticalAlignment="Center" />
                                     <TextBlock Text="{Binding RefreshNote}" Classes="muted" VerticalAlignment="Center"
-                                               IsVisible="{Binding HasRefreshNote}" />
-                                </StackPanel>
+                                               TextWrapping="Wrap" IsVisible="{Binding HasRefreshNote}" />
+                                </WrapPanel>
 
                                 <TextBlock Text="{Binding Overview}" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
                                            IsVisible="{Binding Overview, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -519,17 +519,17 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:FactLink">
-                                                <StackPanel Orientation="Horizontal">
+                                                <WrapPanel>
                                                     <Button Classes="fact" Command="{Binding Open}" ToolTip.Tip="{Binding Photo.Tip}"
                                                             PointerEntered="OnPersonPointerEntered" ContextRequested="OnPersonContextRequested">
                                                         <Button.ContextMenu>
                                                             <ContextMenu />
                                                         </Button.ContextMenu>
-                                                        <TextBlock Text="{Binding Name}" />
+                                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
                                                     </Button>
-                                                    <TextBlock Text="{Binding Role}" Classes="muted" Margin="5,0,0,0" IsVisible="{Binding HasRole}" />
+                                                    <TextBlock TextWrapping="Wrap" Text="{Binding Role}" Classes="muted" Margin="5,0,0,0" IsVisible="{Binding HasRole}" />
                                                     <TextBlock Text="·" Classes="muted" Margin="7,0" IsVisible="{Binding HasNext}" />
-                                                </StackPanel>
+                                                </WrapPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
