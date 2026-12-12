@@ -60,8 +60,11 @@ public class VlcSessionTests
     {
         var session = new VlcSession(
             Player,
-            (port, password, _) =>
+            (port, password, ct) =>
             {
+                // HttpClient sends nothing on a cancelled token, so a poll that was past its loop check when the
+                // session was disposed never reaches VLC.
+                if (ct.IsCancellationRequested) return Task.FromCanceled<string>(ct);
                 lock (_requests) _requests.Add((port, password));
                 if (_fetchFailure is { } failure) return Task.FromException<string>(failure);
 

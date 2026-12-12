@@ -48,8 +48,11 @@ public class MpcHcWebSessionTests
     private MpcHcWebSession Create(int port = 13579, TimeSpan? pollInterval = null) => Attach(new MpcHcWebSession(
         "MPC-HC",
         port,
-        (p, _) =>
+        (p, ct) =>
         {
+            // HttpClient sends nothing on a cancelled token, so a poll that was past its loop check when the session
+            // was disposed never reaches MPC-HC.
+            if (ct.IsCancellationRequested) return Task.FromCanceled<string>(ct);
             lock (_requests) _requests.Add(p);
             if (_fetchFailure is { } failure) return Task.FromException<string>(failure);
 
@@ -375,7 +378,7 @@ public class MpcHcWebSessionTests
         // DisposeAsync does not wait for the poll loop, so only a pause can show that asking stops.
         await Task.Delay(100, Ct);
 
-        Assert.InRange(RequestCount, requests, requests + 1);
+        Assert.Equal(requests, RequestCount);
         Assert.Empty(_events.OfType<PlaybackEvent.Closed>());
     }
 
