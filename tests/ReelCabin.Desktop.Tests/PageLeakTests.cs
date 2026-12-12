@@ -68,7 +68,7 @@ public sealed class PageLeakTests
     [AvaloniaFact]
     public async Task FilmPage_LeftBeforeItLoaded_IsLetGo()
     {
-        using var world = new GoldenWorld("dark");
+        using var world = new GoldenWorld();
         var shell = world.Shell();
         var window = new MainWindow { DataContext = shell, Width = Width, Height = Height };
         window.Show();
@@ -103,7 +103,7 @@ public sealed class PageLeakTests
     [MemberData(nameof(SidebarPages))]
     public async Task SidebarPage_View_IsLetGo_OnceLeft(string key)
     {
-        using var world = new GoldenWorld("dark");
+        using var world = new GoldenWorld();
         var shell = world.Shell();
         var window = new MainWindow { DataContext = shell, Width = Width, Height = Height };
         window.Show();
@@ -128,7 +128,7 @@ public sealed class PageLeakTests
 
     private static async Task AssertLetGo(Action<MainWindowViewModel> open, Func<object, bool> loaded)
     {
-        using var world = new GoldenWorld("dark");
+        using var world = new GoldenWorld();
         var shell = world.Shell();
         var window = new MainWindow { DataContext = shell, Width = Width, Height = Height };
         window.Show();

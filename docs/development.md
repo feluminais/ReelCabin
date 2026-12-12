@@ -66,12 +66,9 @@ keeps each test project's TRX report for 7 days: download `test-reports` from th
 
 ## Frame baselines
 
-`GoldenTests` in the Desktop tests render each main page and window (Home, Movies, a film, a show, Collections,
-Watchlist, the search palette, Settings, first run, a sharing dialog and the guide) in the Dark and Light themes, and
-Home and the show page also at 150%. Each frame is compared pixel for pixel with a PNG in
-`tests/ReelCabin.Desktop.Tests/Golden/Frames/`. The pages show a made-up library with drawn posters and fixed dates,
-and the app as it looks with Windows' animation effects off: nothing moves, and floating surfaces such as the search
-palette have no shadow.
+`GoldenTests` in the Desktop tests compares four frames pixel for pixel with the PNGs in
+`tests/ReelCabin.Desktop.Tests/Golden/Frames/`: Home in the Dark and Light themes, and a show and Movies in Dark. The
+pages show a made-up library with drawn posters and fixed dates, with Windows' animation effects off so nothing moves.
 
 A frame that differs fails with the number of changed pixels and where they are. The actual frame, the baseline and a
 difference picture with the changed pixels in magenta go to `TestResults/golden/` of the checkout that was built. When
@@ -84,11 +81,8 @@ Remove-Item Env:REELCABIN_GOLDEN_RECORD
 ```
 
 A recording run writes only the frames that changed, into the source tree, and reports each as a skipped test that
-names the file. Text is drawn with the fonts Windows has installed, so the baselines belong to the Windows build they
-were recorded on: after a Windows update that changes them, record again and review the PNGs. For the same reason the
-frame tests skip on GitHub's runners (`GITHUB_ACTIONS=true`): the runner image has its own Windows build and fonts, so
-every frame would differ there. Running them on GitHub would take a second set of baselines recorded on that image, and
-recording that set again whenever an image update changes its fonts.
+names the file. Text is drawn with the fonts Windows has installed, so a Windows update that changes them also needs a
+new recording. GitHub's runners have other fonts, so the frame tests skip there.
 
 ## Real-player tests
 

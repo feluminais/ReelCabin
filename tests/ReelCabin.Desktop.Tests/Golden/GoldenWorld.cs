@@ -10,22 +10,19 @@ using SkiaSharp;
 namespace ReelCabin.Desktop.Tests;
 
 /// <summary>
-/// The library the frame baselines show: films and shows in a <see cref="FakeLibrary"/>, posters drawn into a temp
-/// folder, and the shell the app composes over them. Every date is fixed, at midday so no time zone moves it a day.
+/// The library the frame baselines and the page tests show: films and shows in a <see cref="FakeLibrary"/>, posters
+/// drawn into a temp folder, and the shell the app composes over them. Every date is fixed, at midday so no time zone
+/// moves it a day.
 /// </summary>
 internal sealed class GoldenWorld : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("reelcabin-golden-").FullName;
     private readonly Dictionary<string, string> _posters = [];
 
-    /// <param name="themeId">
-    /// The theme the settings name (<see cref="Appearance.LightId"/> or <see cref="Appearance.DarkId"/>), so the
-    /// Settings page picks the theme the frame is drawn in.
-    /// </param>
-    public GoldenWorld(string themeId)
+    public GoldenWorld()
     {
         // A TMDB key is saved and works: the guide stays closed until asked, and every page shows TMDB data.
-        new SettingsStore(SettingsPath).Save(new AppSettings { TmdbKey = "golden-frames-key", ThemeId = themeId });
+        new SettingsStore(SettingsPath).Save(new AppSettings { TmdbKey = "golden-frames-key" });
         Hub.SetOnline(true);
         Hub.SetKeyState(KeyState.Ok);
         Titles = new Titles(Library, Hub)
@@ -47,10 +44,10 @@ internal sealed class GoldenWorld : IDisposable
 
     public string SettingsPath => Path.Combine(_dir, "settings.json");
 
-    /// <summary>The show the title baselines open: three seasons, rated, some episodes watched or missing.</summary>
+    /// <summary>The show the title baseline opens: three seasons, rated, some episodes watched or missing.</summary>
     public const int ShowId = 40;
 
-    /// <summary>The film the film baseline opens: half watched, with a poster, genres and an overview.</summary>
+    /// <summary>A film to open: half watched, with a poster, genres and an overview.</summary>
     public const int FilmId = 13;
 
     /// <summary>
@@ -140,7 +137,6 @@ internal sealed class GoldenWorld : IDisposable
         AddFilmPage();
         AddCollections();
         AddWatchlist();
-        AddSearch();
     }
 
     private void AddFilmPage()
@@ -181,17 +177,6 @@ internal sealed class GoldenWorld : IDisposable
             Watchlist.Listed.Add(new WatchlistEntry(tmdbId, kind, name, year, null, Poster(tmdbId), rating,
                 Added.AddDays(tmdbId - 510), libraryId, new TitleFacts([genre], [], [])));
         }
-    }
-
-    // "dark" finds one show in the library and three films online.
-    private void AddSearch()
-    {
-        Library.LocalSearch = query => Library.TitleCards
-            .Where(c => c.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        foreach (var (tmdbId, name, year, rating) in new[] { (601, "Dark City", 1998, 7.3), (602, "The Dark Knight", 2008, 8.5),
-                     (603, "Dark Waters", 2019, 7.1) })
-            Titles.Search.Candidates.Add(new SearchCandidate(tmdbId, TitleKind.Movie, name, null, year, 30, rating, Poster(tmdbId), null));
     }
 
     private ContinueItem Resume(

@@ -75,7 +75,7 @@ public sealed class FirstFrameTests : IDisposable
     [AvaloniaFact]
     public async Task ATitleOpenedFromAnother_IsDrawnFromItsTop_AndBackWhereTheViewerLeft()
     {
-        using var world = new GoldenWorld("dark");
+        using var world = new GoldenWorld();
         var shell = world.Shell();
         var window = new MainWindow { DataContext = shell, Width = 1280, Height = 400 };
         window.Show();

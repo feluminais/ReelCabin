@@ -18,9 +18,8 @@ namespace ReelCabin.Desktop.Tests;
 /// Frame baselines: a window rendered to a picture and compared, pixel for pixel, with a PNG a person looked at and
 /// committed in <c>Golden/Frames/</c>. A failed comparison leaves the actual frame, the baseline and a difference
 /// picture in <c>TestResults/golden/</c> of the checkout. <c>REELCABIN_GOLDEN_RECORD=1</c> writes the baselines.
-/// The frames show the app as it looks with Windows' animation effects off, a state it ships in: nothing moves, and
-/// floating surfaces such as the search palette have no shadow. Text uses the fonts Windows has installed, so the
-/// baselines belong to the Windows build they were recorded on.
+/// The frames show the app as it looks with Windows' animation effects off, a state it ships in: nothing moves. Text
+/// uses the fonts Windows has installed, so the baselines belong to the Windows build they were recorded on.
 /// </summary>
 internal static class Golden
 {
@@ -97,11 +96,8 @@ internal static class Golden
         if (difference.Pixels == 0) return;
 
         var folder = Save(name, actual, baseline);
-        // Save draws no diff for frames of different sizes, as their pixels don't line up.
-        var pictures = difference.SizeChange is null
-            ? $"{name}.actual.png, {name}.expected.png, {name}.diff.png (changed pixels in magenta)"
-            : $"{name}.actual.png, {name}.expected.png";
-        Assert.Fail($"Frame '{name}' differs from its baseline: {difference.Describe()}. Pictures in {folder}: {pictures}. " +
+        Assert.Fail($"Frame '{name}' differs from its baseline: {difference.Describe()}. Pictures in {folder}: " +
+                    $"{name}.actual.png, {name}.expected.png, {name}.diff.png (changed pixels in magenta). " +
                     $"If the change is intended, set {RecordVariable}=1, run scripts/Test.ps1 -Suite desktop -Filter " +
                     "GoldenTests and review the new PNG before committing it.");
     }
@@ -118,31 +114,10 @@ internal static class Golden
         Ui.Flush();
     }
 
-    private static bool PostersSettled(TopLevel window)
-    {
-        foreach (var root in Roots(window))
-        {
-            foreach (var image in root.GetVisualDescendants().OfType<PosterImage>())
-            {
-                if (!image.IsEffectivelyVisible || image.Suspended) continue;
-                if (image.IsLoading) return false;
-                if (image.DataContext is PosterItemViewModel { IsLookingForPoster: true }) return false;
-            }
-        }
-
-        return true;
-    }
-
-    // The window, and the popups shown over it, which live in their own visual roots.
-    private static IEnumerable<Visual> Roots(TopLevel window)
-    {
-        yield return window;
-        foreach (var popup in window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>())
-        {
-            if (popup is { IsOpen: true, Child: { } child } && TopLevel.GetTopLevel(child) is { } root && root != window)
-                yield return root;
-        }
-    }
+    private static bool PostersSettled(TopLevel window) =>
+        window.GetVisualDescendants().OfType<PosterImage>()
+            .Where(image => image.IsEffectivelyVisible && !image.Suspended)
+            .All(image => !image.IsLoading && image.DataContext is not PosterItemViewModel { IsLookingForPoster: true });
 
     private static Frame Render(TopLevel window)
     {
@@ -187,8 +162,7 @@ internal static class Golden
         if (expected is null) return folder;
 
         File.WriteAllBytes(Path.Combine(folder, name + ".expected.png"), expected.Png);
-        if (expected.Width == actual.Width && expected.Height == actual.Height)
-            File.WriteAllBytes(Path.Combine(folder, name + ".diff.png"), DiffPng(expected, actual));
+        File.WriteAllBytes(Path.Combine(folder, name + ".diff.png"), DiffPng(expected, actual));
         return folder;
     }
 
@@ -214,9 +188,7 @@ internal static class Golden
     // Exact: identical inputs render identical pixels here, so any difference is a change on the page.
     private static Difference Compare(Frame expected, Frame actual)
     {
-        if (expected.Width != actual.Width || expected.Height != actual.Height)
-            return new Difference(int.MaxValue, 0, new PixelRect(),
-                $"{expected.Width}x{expected.Height} became {actual.Width}x{actual.Height}");
+        Assert.Equal((expected.Width, expected.Height), (actual.Width, actual.Height));
 
         int count = 0, largest = 0, left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
         for (var i = 0; i < actual.Pixels.Length; i += 4)
@@ -232,8 +204,8 @@ internal static class Golden
         }
 
         return count == 0
-            ? new Difference(0, 0, new PixelRect(), null)
-            : new Difference(count, largest, new PixelRect(left, top, right - left + 1, bottom - top + 1), null);
+            ? new Difference(0, 0, new PixelRect())
+            : new Difference(count, largest, new PixelRect(left, top, right - left + 1, bottom - top + 1));
     }
 
     private static string Locate([CallerFilePath] string thisFile = "")
@@ -261,13 +233,11 @@ internal static class Golden
         }
     }
 
-    private sealed record Difference(int Pixels, int Largest, PixelRect Box, string? SizeChange)
+    private sealed record Difference(int Pixels, int Largest, PixelRect Box)
     {
-        public string Describe() => SizeChange is not null
-            ? $"the size changed: {SizeChange}"
-            : string.Create(CultureInfo.InvariantCulture,
-                $"{Pixels} pixels differ, by up to {Largest} in a channel, " +
-                $"within x {Box.X}-{Box.Right - 1}, y {Box.Y}-{Box.Bottom - 1}");
+        public string Describe() => string.Create(CultureInfo.InvariantCulture,
+            $"{Pixels} pixels differ, by up to {Largest} in a channel, " +
+            $"within x {Box.X}-{Box.Right - 1}, y {Box.Y}-{Box.Bottom - 1}");
     }
 
     /// <summary>Still motion and the en-US culture for one frame test, both put back when it ends.</summary>

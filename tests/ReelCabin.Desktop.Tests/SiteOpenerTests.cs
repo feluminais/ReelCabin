@@ -165,7 +165,7 @@ public sealed class SiteOpenerTests : IDisposable
     public async Task ATitlesRatings_HaveTheTextColour_AndOnlyOnesThatOpenAreTintedUnderThePointer(string theme, int votes)
     {
         using var scene = Golden.Begin();
-        using var world = new GoldenWorld(theme);
+        using var world = new GoldenWorld();
         var store = new SettingsStore(world.SettingsPath);
         store.Update(s => s with { Ratings = s.Ratings with { ShowVoteCounts = true } });
         world.Titles.Ratings = new RatingSwitches(store);
