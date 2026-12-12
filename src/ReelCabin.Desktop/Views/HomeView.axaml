@@ -84,7 +84,7 @@
         <ScrollViewer x:Name="Page" Classes="page" IsVisible="{Binding ShowRows}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="20" Margin="0,0,0,16">
                 <!-- A row moves a page at a time with the arrows beside its heading or the ones over its ends. The wheel scrolls the page. -->
-                <StackPanel Spacing="8">
+                <StackPanel Spacing="12">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                             <Button x:Name="ContinuePrevious" Classes="icon" ToolTip.Tip="Previous (Q)" AutomationProperties.Name="Previous">
@@ -137,7 +137,7 @@
                     </Panel>
                 </StackPanel>
 
-                <StackPanel Spacing="8">
+                <StackPanel Spacing="12">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                             <Button x:Name="RecentPrevious" Classes="icon" ToolTip.Tip="Previous (A)" AutomationProperties.Name="Previous">

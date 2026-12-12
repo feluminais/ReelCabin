@@ -14,9 +14,9 @@ public sealed class WindowSize
 {
     private const int HomeTitles = 5;
 
-    // The fixed heights around Home's two rows: the title strip, the page's top margin, the status bar, the 8 px under
+    // The fixed heights around Home's two rows: the title strip, the page's top margin, the status bar, the 12 px under
     // each heading, the 20 px between the rows and the 16 px below them.
-    private const double HomeChrome = 40 + 12 + 28 + 2 * 8 + 20 + 16;
+    private const double HomeChrome = 40 + 12 + 28 + 2 * 12 + 20 + 16;
 
     // Rounding to whole pixels moves the size by less than this. Anything more is a resize.
     private const double Rounding = 2;
