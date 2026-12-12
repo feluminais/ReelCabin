@@ -393,6 +393,17 @@ public sealed class SearchServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task PopularSubtitleBeyondTheFirstTen_ReachesThePalette()
+    {
+        var matches = Enumerable.Range(1, 12).Select(i => Hit(i, "Mad Max") with { Popularity = i });
+        _tmdb.OnSearchAny("mad max", [.. matches, Hit(13, "Furiosa: A Mad Max Saga") with { Popularity = 100 }]);
+
+        var results = await _service.SearchAsync("mad max", Ct);
+
+        Assert.Equal([12, 13], results.Online.Take(2).Select(r => r.Candidate.TmdbId));
+    }
+
+    [Fact]
     public async Task ResultsAreLimitedToTen()
     {
         for (var i = 1; i <= 14; i++) _library.Add(Card(i, $"Dune {i}"));

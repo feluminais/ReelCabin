@@ -107,7 +107,7 @@
                             <Panel>
                                 <TextBlock Classes="muted" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Margin="8,10,8,2"
                                            Text="{Binding Text}" IsVisible="{Binding IsHeader}" />
-                                <TextBlock Classes="muted" Margin="8,4" Text="{Binding Text}" IsVisible="{Binding IsNote}" />
+                                <TextBlock Classes="muted" Margin="8,4" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding IsNote}" />
                                 <!-- Not focusable: the caret stays in the box while the arrows move the selection. -->
                                 <Button Classes="choice" Classes.selected="{Binding IsSelected}" Focusable="False"
                                         Command="{Binding OpenCommand}" IsVisible="{Binding IsSelectable}">

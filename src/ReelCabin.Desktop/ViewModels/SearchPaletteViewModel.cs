@@ -718,11 +718,21 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     }
 
     // A choice of a section, with how well its name answers the text and where it came from.
-    private sealed record Entry(int Rank, bool Library, int Order, PaletteRow Row);
+    private sealed record Entry(int Rank, bool Library, int Order, PaletteRow Row, double Interest = 0);
+
+    private static List<Entry> OrderedEntries(PaletteSection section, List<Entry> entries)
+    {
+        // Reserve one exact match. Obscure namesakes then compete with the other phrase matches.
+        var best = section is PaletteSection.Movies or PaletteSection.Shows
+            ? entries.Where(e => e.Rank == SearchRank.Whole).OrderByDescending(e => e.Library).ThenByDescending(e => e.Interest).FirstOrDefault()
+            : null;
+        return entries.OrderBy(e => best is not null && e.Rank == SearchRank.Whole && e != best ? SearchRank.Start : e.Rank)
+            .ThenByDescending(e => e.Library).ThenByDescending(e => e.Interest).ThenBy(e => e.Order).ToList();
+    }
 
     // Movies, shows, people, genres and decades, each under its heading. The section whose best choice answers the text
     // best comes first, so "bob od" leads with Bob Odenkirk and "heat" with the film. Within a section the same rule
-    // orders the choices, then what the library has, then the order the search gave.
+    // orders the choices, then library membership, title popularity and provider order.
     private void AddSections(List<PaletteRow> rows, string text)
     {
         var sections = new Dictionary<PaletteSection, List<Entry>>();
@@ -754,7 +764,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         }
 
         var ordered = sections
-            .Select(pair => (Section: pair.Key, Entries: pair.Value.OrderBy(e => e.Rank).ThenBy(e => !e.Library).ThenBy(e => e.Order).ToList()))
+            .Select(pair => (Section: pair.Key, Entries: OrderedEntries(pair.Key, pair.Value)))
             .OrderBy(group => group.Entries[0].Rank).ThenBy(group => group.Section);
         foreach (var (section, entries) in ordered)
         {
@@ -774,9 +784,9 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         foreach (var card in _libraryHits)
         {
             if (!shown.Add(card.TitleId)) continue;
-            add(SectionOf(card.Kind), new Entry(SearchRank.Of(text, card.Name), true, order++, LibraryItem(
+            add(SectionOf(card.Kind), new Entry(SearchRank.Title(text, card.Name), true, order++, LibraryItem(
                 card.TitleId, card.Name, card.Year, card.PosterPath, RatingProjection.Of(card.Rating, card.RatingFrom, card.TmdbRating,
-                    card.ImdbRating, card.TmdbVotes, card.ImdbVotes))));
+                    card.ImdbRating, card.TmdbVotes, card.ImdbVotes)), SearchRank.Interest(0, card.TmdbVotes)));
         }
 
         if (_onlineState != OnlineState.Ok) return;
@@ -784,17 +794,17 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         foreach (var hit in _onlineHits)
         {
             var c = hit.Candidate;
-            var rank = Math.Min(SearchRank.Of(text, c.Name), SearchRank.Of(text, c.OriginalName));
+            var rank = SearchRank.Title(text, c);
             var ratings = RatingProjection.Of(c.Rating, c.RatingFrom, c.TmdbRating, c.ImdbRating, c.VoteCount, c.ImdbVotes);
             if (hit.LibraryTitleId is { } id)
             {
-                if (shown.Add(id)) add(SectionOf(c.Kind), new Entry(rank, true, order++, LibraryItem(id, c.Name, c.Year, c.PosterPath, ratings)));
+                if (shown.Add(id)) add(SectionOf(c.Kind), new Entry(rank, true, order++, LibraryItem(id, c.Name, c.Year, c.PosterPath, ratings), SearchRank.Interest(c.Popularity, c.VoteCount)));
                 continue;
             }
 
             add(SectionOf(c.Kind), new Entry(rank, false, order++, Item(
                 $"online:{c.Kind}:{c.TmdbId}", c.Name, Describe(c.Year, ratings, library: false),
-                Remembering(() => _actions.OpenOnlineTitle(c.TmdbId, c.Kind)), PosterOf(c.Name, c.PosterPath))));
+                Remembering(() => _actions.OpenOnlineTitle(c.TmdbId, c.Kind)), PosterOf(c.Name, c.PosterPath)), SearchRank.Interest(c.Popularity, c.VoteCount)));
         }
     }
 

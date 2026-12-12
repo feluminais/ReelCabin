@@ -462,6 +462,26 @@ public class SearchPaletteViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task PopularPhraseInASubtitle_BeatsObscureNamesakesAndPrefixes()
+    {
+        var rig = WithLibrary();
+        rig.Search.Candidates.AddRange([
+            Matrix with { TmdbId = 1, Name = "Mad Max", Popularity = 0 },
+            Matrix with { TmdbId = 2, Name = "Mad Max Exposed", Popularity = 1 },
+            Matrix with { TmdbId = 3, Name = "Mad Max", Popularity = 10, VoteCount = 4500 },
+            Matrix with { TmdbId = 4, Name = "Mad Max: Fury Road", Popularity = 35, VoteCount = 22000 },
+            Matrix with { TmdbId = 5, Name = "Furiosa: A Mad Max Saga", Popularity = 24, VoteCount = 4000 },
+            Matrix with { TmdbId = 6, Name = "Max Goes Mad", Popularity = 500 },
+        ]);
+        await rig.TypeAsync("mad max");
+        await rig.PauseAsync();
+
+        Assert.Equal(["Movies", "Mad Max", "Mad Max: Fury Road", "Furiosa: A Mad Max Saga", "Mad Max Exposed", "Show 2 more"], rig.Texts);
+        rig.Palette.OpenSelectedCommand.Execute(null);
+        Assert.Contains("online:3:Movie", rig.Calls);
+    }
+
+    [AvaloniaFact]
     public async Task ALongSection_ListsFour_AndShowsTheRestInPlace()
     {
         var rig = WithLibrary();

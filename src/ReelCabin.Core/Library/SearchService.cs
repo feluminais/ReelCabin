@@ -60,7 +60,7 @@ public sealed partial class SearchService(
                 Failure(e); // genre discovery is optional. A title/person answer remains useful
             }
 
-            var online = found.Titles.Take(MaxOnlineResults)
+            var online = SearchRank.TopTitles(text, found.Titles, MaxOnlineResults)
                 .Select(c => new OnlineResult(c, ReachableTitleId(c)))
                 .ToList();
             return new SearchResults(local, online, OnlineState.Ok, found.People.Take(MaxPeopleResults).ToList(), Genres: genres);
