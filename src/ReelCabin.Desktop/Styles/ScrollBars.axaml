@@ -21,7 +21,9 @@
                                              IsScrollInertiaEnabled="{Binding (ScrollViewer.IsScrollInertiaEnabled), ElementName=PART_ContentPresenter}" />
                 </controls:SmoothScrollPresenter.GestureRecognizers>
             </controls:SmoothScrollPresenter>
-            <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Orientation="Vertical" />
+            <!-- The page already reserves a right gutter. Keep the bar there even when Windows keeps it
+                 visible, so scrolling never costs the grid its last column. -->
+            <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Orientation="Vertical" />
             <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Row="1" Orientation="Horizontal" />
             <Panel x:Name="PART_ScrollBarsSeparator" Grid.Row="1" Grid.Column="1" Opacity="0"
                    Background="{DynamicResource ScrollViewerScrollBarsSeparatorBackground}">
