@@ -118,11 +118,41 @@ public class WatchlistViewModelTests
         await page.CreditsTask;
 
         Assert.Equal(["Billed late", "Owned"], page.Items.Select(i => i.Name).Order());
-        Assert.Equal(["Saved", "Other"], page.MoreItems.Select(i => i.Name));
+        Assert.Equal(["Saved"], page.WatchlistItems.Select(i => i.Name));
+        Assert.Equal(["Other"], page.MoreItems.Select(i => i.Name));
         Assert.True(page.ShowItemsHeader);
         Assert.Equal((BrowseViewModel.LibraryHeader, BrowseViewModel.OthersHeader), (page.ItemsHeader, page.MoreHeader));
-        Assert.Equal("Watchlist · 2000 · Movie", ((PosterCardViewModel)page.MoreItems[0]).Subtitle);
+        Assert.Equal("2000 · Movie", ((PosterCardViewModel)page.WatchlistItems[0]).Subtitle);
         Assert.Null(page.Note);
+
+        var view = new CardPageView { DataContext = page };
+        var window = new Window { Content = view, Width = 1200, Height = 1500 };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            SaveBrowseFrame(window, "actor");
+            var saved = view.FindControl<Button>("WatchlistToggle")!;
+            double Top(string name) => view.FindControl<Button>(name)!.TranslatePoint(default, window)!.Value.Y;
+            Assert.True(saved.IsEffectivelyVisible);
+            Assert.True(Top("ItemsToggle") < Top("WatchlistToggle"));
+            Assert.True(Top("WatchlistToggle") < Top("MoreToggle"));
+            Click(window, saved.TranslatePoint(new Point(16, saved.Bounds.Height / 2), window)!.Value);
+            Assert.False(view.FindControl<ItemsRepeater>("WatchlistCards")!.IsEffectivelyVisible);
+            Assert.True(page.IsItemsExpanded && page.IsMoreExpanded);
+            page.Filter.Text = "Saved";
+            Assert.False(page.ShowEmpty);
+            Assert.True(page.ShowWatchlistHeader);
+            Assert.False(page.ShowItemsHeader || page.ShowMoreHeader);
+            Assert.False(page.IsWatchlistExpanded);
+            page.Filter.Text = "Other";
+            Assert.False(saved.IsEffectivelyVisible);
+            Assert.False(page.ShowOnlineDivider);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
@@ -144,7 +174,7 @@ public class WatchlistViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task Browse_ActorSortsBothSections_AndPlacesUnknownValuesLast()
+    public async Task Browse_ActorSortsEachSection_AndPlacesUnknownValuesLast()
     {
         _library.TitleCards.Add(FakeLibrary.Card(1, "Newer") with { TmdbId = 101, Year = 2020, Rating = 7 });
         _library.TitleCards.Add(FakeLibrary.Card(2, "Higher") with { TmdbId = 102, Year = 1990, Rating = 9 });
@@ -159,7 +189,8 @@ public class WatchlistViewModelTests
         await page.RefreshAsync();
         await page.CreditsTask;
         Assert.Equal(["Newer", "Higher"], page.Items.Select(c => c.Name));
-        Assert.Equal(["Saved", "Top rated", "Classic", "Unknown"], page.MoreItems.Select(c => c.Name));
+        Assert.Equal("Saved", Assert.Single(page.WatchlistItems).Name);
+        Assert.Equal(["Top rated", "Classic", "Unknown"], page.MoreItems.Select(c => c.Name));
 
         var view = new CardPageView { DataContext = page };
         var window = new Window { Content = view, Width = 900, Height = 720 };
@@ -169,12 +200,12 @@ public class WatchlistViewModelTests
             var sort = view.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Classes.Contains("sort"));
             sort.SetCurrentValue(ComboBox.SelectedIndexProperty, 1);
             Assert.Equal(["Higher", "Newer"], page.Items.Select(c => c.Name));
-            Assert.Equal(["Classic", "Top rated", "Saved", "Unknown"], page.MoreItems.Select(c => c.Name));
+            Assert.Equal(["Classic", "Top rated", "Unknown"], page.MoreItems.Select(c => c.Name));
 
             sort.SetCurrentValue(ComboBox.SelectedIndexProperty, 2);
             Ui.Flush();
             Assert.Equal(["Higher", "Newer"], page.Items.Select(c => c.Name));
-            Assert.Equal(["Top rated", "Classic", "Saved", "Unknown"], page.MoreItems.Select(c => c.Name));
+            Assert.Equal(["Top rated", "Classic", "Unknown"], page.MoreItems.Select(c => c.Name));
             Assert.Equal("Highest rated", sort.SelectionBoxItem);
             Assert.Contains(sort.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Highest rated" && t.IsEffectivelyVisible);
         }
@@ -227,9 +258,11 @@ public class WatchlistViewModelTests
             picker.SetCurrentValue(ComboBox.SelectedIndexProperty, 0);
             Assert.Equal(["Owned"], page.Items.Select(c => c.Name));
             Assert.Equal(["Broadly rated"], page.MoreItems.Select(c => c.Name));
+            Assert.False(page.ShowWatchlistHeader);
 
             slider.SetCurrentValue(Slider.ValueProperty, 0d);
-            Assert.Equal(4, page.MoreItems.Count);
+            Assert.Equal("Saved", Assert.Single(page.WatchlistItems).Name);
+            Assert.Equal(3, page.MoreItems.Count);
         }
         finally
         {
@@ -312,20 +345,23 @@ public class WatchlistViewModelTests
             var onScreen = view.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "On camera"));
             Assert.True(voice.IsEffectivelyVisible);
             Assert.True(onScreen.IsEffectivelyVisible);
-            Assert.EndsWith("Voice-over", ((PosterCardViewModel)page.MoreItems.Single(c => c.Name == "Saved")).Subtitle);
+            Assert.EndsWith("Voice-over", ((PosterCardViewModel)page.WatchlistItems.Single()).Subtitle);
             voice.SetCurrentValue(CheckBox.IsCheckedProperty, true);
             Assert.Equal("Voiced", page.Items.Single().Name);
-            Assert.Equal(["Mixed", "Saved"], page.MoreItems.Select(c => c.Name).Order());
+            Assert.Equal("Saved", Assert.Single(page.WatchlistItems).Name);
+            Assert.Equal(["Mixed"], page.MoreItems.Select(c => c.Name));
 
             onScreen.SetCurrentValue(CheckBox.IsCheckedProperty, true);
-            Assert.Equal(["Mixed", "On camera", "Saved"], page.MoreItems.Select(c => c.Name).Order());
+            Assert.Equal(["Mixed", "On camera"], page.MoreItems.Select(c => c.Name).Order());
 
             voice.SetCurrentValue(CheckBox.IsCheckedProperty, false);
             Assert.Empty(page.Items);
+            Assert.Empty(page.WatchlistItems);
             Assert.Equal(["Mixed", "On camera"], page.MoreItems.Select(c => c.Name).Order());
 
             onScreen.SetCurrentValue(CheckBox.IsCheckedProperty, false);
-            Assert.Equal(5, page.MoreItems.Count);
+            Assert.Single(page.WatchlistItems);
+            Assert.Equal(4, page.MoreItems.Count);
         }
         finally
         {

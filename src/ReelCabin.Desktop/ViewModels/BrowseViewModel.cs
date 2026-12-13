@@ -159,6 +159,8 @@ public sealed partial class BrowseViewModel : CardPageViewModel
 
     public Task DiscoveryTask => _discoveryTask;
 
+    private bool IsActorPage => _target.Acting && (!_target.Directing || _target.Department == "Acting");
+
     public override string? ContextLabel => (_target.Acting, _target.Directing, _target.Department) switch
     {
         (true, false, _) or (true, true, "Acting") => "Actor",
@@ -396,7 +398,13 @@ public sealed partial class BrowseViewModel : CardPageViewModel
             };
         }
 
-        Show(Display(_cards.Library), Display(_cards.Others));
+        var others = Display(_cards.Others);
+        if (IsActorPage)
+        {
+            Show(Display(_cards.Library), others.Where(c => c.Source is not WatchlistEntry).ToList(),
+                watchlist: others.Where(c => c.Source is WatchlistEntry).ToList());
+        }
+        else Show(Display(_cards.Library), others);
     }
 
     private static int? Year(PosterCardViewModel card) => card.Source is SearchCandidate online ? online.Year : card.Subject?.Year;
@@ -485,7 +493,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
 
     private PosterCardViewModel SavedCard(WatchlistEntry entry, string? note)
     {
-        var card = PosterCardViewModel.For(entry, _s.Posters, _ => _openOnline(entry.TmdbId, entry.Kind), _ => { }, listed: true, note: note)
+        var card = PosterCardViewModel.For(entry, _s.Posters, _ => _openOnline(entry.TmdbId, entry.Kind), _ => { }, listed: !IsActorPage, note: note)
             .Limit(_s.VisibleRatings);
         card.Menu = () =>
         [

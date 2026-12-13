@@ -12,6 +12,7 @@ public partial class CardPageView : UserControl
         InitializeComponent();
 
         _ = new PosterRepeater(this, Cards, Scroller);
+        _ = new PosterRepeater(this, WatchlistCards, Scroller);
         _ = new PosterRepeater(this, MoreCards, Scroller);
         _ = new ScrollMemory(this, Scroller);
         _ = new CardGestures(this, Locate);

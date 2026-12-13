@@ -25,11 +25,16 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
 
     public BulkObservableCollection<PosterItemViewModel> Items { get; } = new();
 
-    /// <summary>Cards under a second heading, such as titles the library does not have.</summary>
+    public BulkObservableCollection<PosterItemViewModel> WatchlistItems { get; } = new();
+
+    /// <summary>Cards under the final heading, such as titles the library does not have.</summary>
     public BulkObservableCollection<PosterItemViewModel> MoreItems { get; } = new();
 
     [ObservableProperty]
     public partial bool IsItemsExpanded { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsWatchlistExpanded { get; set; } = true;
 
     [ObservableProperty]
     public partial bool IsMoreExpanded { get; set; } = true;
@@ -47,6 +52,10 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
     public bool ShowItemsHeader => ItemsHeader is not null && Items.Count > 0;
 
     public bool ShowMoreHeader => MoreHeader is not null && MoreItems.Count > 0;
+
+    public bool ShowWatchlistHeader => WatchlistItems.Count > 0;
+
+    public bool ShowOnlineDivider => ShowMoreHeader && (ShowItemsHeader || ShowWatchlistHeader);
 
     public virtual string? ContextLabel => null;
 
@@ -77,7 +86,7 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
 
     public bool HasNote => Note is not null;
 
-    public bool ShowEmpty => IsLoaded && Items.Count == 0 && MoreItems.Count == 0 && Note is null;
+    public bool ShowEmpty => IsLoaded && Items.Count == 0 && WatchlistItems.Count == 0 && MoreItems.Count == 0 && Note is null;
 
     public virtual string EmptyTitle => "Nothing matches";
 
@@ -98,8 +107,9 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
         FocusRequested?.Invoke(from?.Key, place);
     }
 
-    /// <summary>Puts these cards on the page, and <paramref name="more"/> under the second heading, changing as little as it can.</summary>
-    protected void Show(IReadOnlyList<PosterItemViewModel> items, IReadOnlyList<PosterItemViewModel>? more = null)
+    /// <summary>Updates the grids, keeping unchanged cards in place.</summary>
+    protected void Show(IReadOnlyList<PosterItemViewModel> items, IReadOnlyList<PosterItemViewModel>? more = null,
+        IReadOnlyList<PosterItemViewModel>? watchlist = null)
     {
         if (!PosterCards.SameCards(Items, items))
         {
@@ -107,10 +117,14 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
             Selection.Sync();
         }
 
+        watchlist ??= [];
+        if (!PosterCards.SameCards(WatchlistItems, watchlist)) CollectionUpdate.Apply(WatchlistItems, watchlist);
         more ??= [];
         if (!PosterCards.SameCards(MoreItems, more)) CollectionUpdate.Apply(MoreItems, more);
         OnPropertyChanged(nameof(ShowItemsHeader));
         OnPropertyChanged(nameof(ShowMoreHeader));
+        OnPropertyChanged(nameof(ShowWatchlistHeader));
+        OnPropertyChanged(nameof(ShowOnlineDivider));
 
         OnPropertyChanged(nameof(ShowEmpty));
         OnPropertyChanged(nameof(EmptyTitle));
@@ -123,6 +137,9 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
 
     [RelayCommand]
     private void ToggleItemsExpanded() => IsItemsExpanded = !IsItemsExpanded;
+
+    [RelayCommand]
+    private void ToggleWatchlistExpanded() => IsWatchlistExpanded = !IsWatchlistExpanded;
 
     [RelayCommand]
     private void ToggleMoreExpanded() => IsMoreExpanded = !IsMoreExpanded;

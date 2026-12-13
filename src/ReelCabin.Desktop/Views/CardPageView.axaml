@@ -6,7 +6,7 @@
              x:DataType="vm:CardPageViewModel"
              Classes.selecting="{Binding Selection.IsActive}">
     <UserControl.Resources>
-        <!-- Both grids show the same card. -->
+        <!-- All grids show the same card. -->
         <DataTemplate x:Key="PosterCardTemplate" x:DataType="vm:PosterCardViewModel">
             <views:PosterCard Margin="{DynamicResource PosterCardMargin}" />
         </DataTemplate>
@@ -116,7 +116,6 @@
             </StackPanel>
 
             <ScrollViewer x:Name="Scroller" Classes="page" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                <!-- One grid, or two under headings: a person's titles in the library, then the others. -->
                 <StackPanel>
                     <Button x:Name="ItemsToggle" Classes="disclosure" Classes.open="{Binding IsItemsExpanded}"
                             Command="{Binding ToggleItemsExpandedCommand}" IsVisible="{Binding ShowItemsHeader}"
@@ -137,10 +136,26 @@
                         <Border.IsVisible>
                             <MultiBinding Converter="{x:Static BoolConverters.And}">
                                 <Binding Path="ShowItemsHeader" />
-                                <Binding Path="ShowMoreHeader" />
+                                <Binding Path="ShowWatchlistHeader" />
                             </MultiBinding>
                         </Border.IsVisible>
                     </Border>
+                    <StackPanel IsVisible="{Binding ShowWatchlistHeader}">
+                        <Button x:Name="WatchlistToggle" Classes="disclosure" Classes.open="{Binding IsWatchlistExpanded}"
+                                Command="{Binding ToggleWatchlistExpandedCommand}" Margin="0,0,0,12" AutomationProperties.Name="Watchlist">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="chevron" />
+                                <TextBlock Classes="rowTitle" Text="Watchlist" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <ItemsRepeater x:Name="WatchlistCards" ItemsSource="{Binding WatchlistItems}" ItemTemplate="{StaticResource PosterCardTemplate}"
+                                       IsVisible="{Binding IsWatchlistExpanded}">
+                            <ItemsRepeater.Layout>
+                                <UniformGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
+                            </ItemsRepeater.Layout>
+                        </ItemsRepeater>
+                    </StackPanel>
+                    <Border Classes="rule" Margin="0,20,0,20" IsVisible="{Binding ShowOnlineDivider}" />
                     <Button x:Name="MoreToggle" Classes="disclosure" Classes.open="{Binding IsMoreExpanded}"
                             Command="{Binding ToggleMoreExpandedCommand}" IsVisible="{Binding ShowMoreHeader}"
                             Margin="0,0,0,12" AutomationProperties.Name="{Binding MoreHeader}">
