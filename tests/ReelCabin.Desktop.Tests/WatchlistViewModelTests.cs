@@ -234,19 +234,20 @@ public class WatchlistViewModelTests
         await page.RefreshAsync();
         await page.CreditsTask;
         page.SortIndex = 2;
-        Assert.Equal("20", page.MinimumVotesText); // a few votes say nothing, so those titles start hidden
+        Assert.Equal("20", page.Filter.MinimumVotesText); // a few votes say nothing, so those titles start hidden
         Assert.DoesNotContain(page.MoreItems, c => c.Name == "Ten from two votes");
-        Assert.True(page.ShowVoteSourcePicker);
-        Assert.Equal("Min. votes", page.VoteFilterLabel);
-        Assert.Equal(1, page.VoteSourceIndex); // LeadRating defaults to TMDB
+        Assert.True(page.Filter.ShowVoteSourcePicker);
+        Assert.Equal("Min. votes", page.Filter.VoteFilterLabel);
+        Assert.Equal(1, page.Filter.VoteSourceIndex); // LeadRating defaults to TMDB
 
         var view = new CardPageView { DataContext = page };
         var window = new Window { Content = view, Width = 900, Height = 720 };
         window.Show();
         try
         {
-            var slider = view.GetVisualDescendants().OfType<Slider>().Single(c => c.IsEffectivelyVisible);
-            var picker = view.FindControl<ComboBox>("VoteSourcePicker") ?? view.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "VoteSourcePicker");
+            var panel = OpenFilters(view);
+            var slider = panel.GetVisualDescendants().OfType<Slider>().Single(c => c.IsEffectivelyVisible);
+            var picker = panel.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "VoteSourcePicker");
             Assert.True(picker.IsEffectivelyVisible);
 
             slider.SetCurrentValue(Slider.ValueProperty, 4d); // 100 votes
@@ -260,7 +261,10 @@ public class WatchlistViewModelTests
             Assert.Equal(["Broadly rated"], page.MoreItems.Select(c => c.Name));
             Assert.False(page.ShowWatchlistHeader);
 
-            slider.SetCurrentValue(Slider.ValueProperty, 0d);
+            Assert.Equal(1, page.Filter.ActiveCount);
+            page.Filter.ClearCommand.Execute(null);
+            Assert.Equal(0, slider.Value);
+            Assert.False(page.Filter.HasActive);
             Assert.Equal("Saved", Assert.Single(page.WatchlistItems).Name);
             Assert.Equal(3, page.MoreItems.Count);
         }
@@ -280,9 +284,9 @@ public class WatchlistViewModelTests
         await page.RefreshAsync();
         await page.CreditsTask;
 
-        Assert.True(page.ShowVoteFilter);
-        Assert.False(page.ShowVoteSourcePicker);
-        Assert.Equal("Min. TMDB votes", page.VoteFilterLabel);
+        Assert.True(page.Filter.ShowVoteFilter);
+        Assert.False(page.Filter.ShowVoteSourcePicker);
+        Assert.Equal("Min. TMDB votes", page.Filter.VoteFilterLabel);
     }
 
     [AvaloniaFact]
@@ -291,13 +295,12 @@ public class WatchlistViewModelTests
         _library.TitleCards.Add(FakeLibrary.Card(1, "Made") with { TmdbId = 101 });
         _search.Credits = new PersonCredits([], [Candidate(101, "Made")]);
         var page = Browse(BrowseTarget.Of(new Facet(FacetKind.Director, "Ann", 1, 5)));
-        page.Filters = page.Filters with { VoiceOnly = true, MainOnly = true };
+        page.Filters = page.Filters with { MainOnly = true };
 
         await page.RefreshAsync();
         await page.CreditsTask;
 
-        Assert.False(page.ShowRoleFilters);
-        Assert.False(page.ShowPartFilters);
+        Assert.False(page.Filter.ShowPartFilters);
         Assert.Equal(["Made"], page.Items.Select(c => c.Name));
     }
 
@@ -312,56 +315,54 @@ public class WatchlistViewModelTests
         await page.RefreshAsync();
         await page.CreditsTask;
 
-        Assert.Equal(1, page.VoteSourceIndex);
+        Assert.Equal(1, page.Filter.VoteSourceIndex);
         Assert.Equal(0, page.Filters.VoteSource);
     }
 
-    [AvaloniaFact]
-    public async Task Browse_ActorFiltersBothSections_IncludingSavedAndMixedCredits()
+    private static StackPanel OpenFilters(CardPageView view)
     {
-        _library.TitleCards.Add(FakeLibrary.Card(1, "Voiced") with { TmdbId = 101 });
-        _library.Recent.AddRange(_library.TitleCards);
-        _watchlist.Listed.Add(FakeWatchlist.Entry(201, "Saved", TitleKind.Show));
+        Assert.Empty(view.GetVisualDescendants().OfType<Slider>());
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<CheckBox>(),
+            box => box.Content is "Main character" or "Secondary character" or "Voice-over" or "On camera");
+        var bar = view.GetVisualDescendants().OfType<FilterBar>().Single();
+        var button = bar.FindControl<Button>("FiltersButton")!;
+        button.Flyout!.ShowAt(button);
+        Ui.Flush();
+        var panel = bar.FindControl<StackPanel>("Panel")!;
+        Assert.DoesNotContain(panel.GetVisualDescendants().OfType<CheckBox>(), box => box.Content is "Voice-over" or "On camera");
+        return panel;
+    }
+
+    [AvaloniaFact]
+    public async Task Browse_CreditFiltersShareThePanel_AndClearTogether()
+    {
+        _watchlist.Listed.Add(FakeWatchlist.Entry(201, "Saved") with { Rating = 8, ImdbVotes = 200 });
+        _search.Credits = new PersonCredits(
+            [Candidate(201, "Saved") with { Role = "Bird (voice)", Billing = 0, VoteCount = 150 },
+             Candidate(202, "Guest") with { Role = "Guest", Billing = 6, VoteCount = 10, Rating = 7 }], []);
         var page = Browse(BrowseTarget.Of(new PersonCandidate(5, "Ann", "Acting")));
         await page.RefreshAsync();
         await page.CreditsTask;
-
-        _search.Credits = new PersonCredits(
-            [Candidate(101, "Voiced") with { Role = "Wren (voice)" },
-             Candidate(201, "Saved", TitleKind.Show) with { Role = "Bird (voice)" },
-             Candidate(202, "Mixed") with { Role = "Alice (voice)", AlsoOnScreen = true },
-             Candidate(203, "On camera") with { Role = "Alice" }, Candidate(204, "Unknown")],
-            [Candidate(301, "Directed")]);
-        await page.RefreshAsync();
-        await page.CreditsTask;
-
         var view = new CardPageView { DataContext = page };
         var window = new Window { Content = view, Width = 900, Height = 720 };
         window.Show();
         try
         {
-            Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Actor" && t.IsEffectivelyVisible);
-            var voice = view.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "Voice-over"));
-            var onScreen = view.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "On camera"));
-            Assert.True(voice.IsEffectivelyVisible);
-            Assert.True(onScreen.IsEffectivelyVisible);
-            Assert.EndsWith("Voice-over", ((PosterCardViewModel)page.WatchlistItems.Single()).Subtitle);
-            voice.SetCurrentValue(CheckBox.IsCheckedProperty, true);
-            Assert.Equal("Voiced", page.Items.Single().Name);
+            var panel = OpenFilters(view);
+            var main = panel.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "Main character"));
+            main.SetCurrentValue(CheckBox.IsCheckedProperty, true);
+            Ui.Flush();
+            SaveBrowseFrame(TopLevel.GetTopLevel(panel)!, "filters");
+            Assert.Equal("Filters (2)", page.Filter.ButtonText);
             Assert.Equal("Saved", Assert.Single(page.WatchlistItems).Name);
-            Assert.Equal(["Mixed"], page.MoreItems.Select(c => c.Name));
-
-            onScreen.SetCurrentValue(CheckBox.IsCheckedProperty, true);
-            Assert.Equal(["Mixed", "On camera"], page.MoreItems.Select(c => c.Name).Order());
-
-            voice.SetCurrentValue(CheckBox.IsCheckedProperty, false);
-            Assert.Empty(page.Items);
-            Assert.Empty(page.WatchlistItems);
-            Assert.Equal(["Mixed", "On camera"], page.MoreItems.Select(c => c.Name).Order());
-
-            onScreen.SetCurrentValue(CheckBox.IsCheckedProperty, false);
-            Assert.Single(page.WatchlistItems);
-            Assert.Equal(4, page.MoreItems.Count);
+            Assert.Empty(page.MoreItems);
+            var clear = panel.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Clear"));
+            Assert.True(clear.IsEffectivelyEnabled);
+            clear.Command!.Execute(null);
+            Assert.Equal("Filters", page.Filter.ButtonText);
+            Assert.Equal("Any", page.Filter.MinimumVotesText);
+            Assert.False(main.IsChecked);
+            Assert.Equal("Guest", Assert.Single(page.MoreItems).Name);
         }
         finally
         {
@@ -382,7 +383,7 @@ public class WatchlistViewModelTests
         var page = Browse(BrowseTarget.Of(new PersonCandidate(5, "Ann", "Acting")));
         await page.RefreshAsync();
         await page.CreditsTask;
-        Assert.True(page.ShowPartFilters);
+        Assert.True(page.Filter.ShowPartFilters);
         Assert.Equal(["Guest", "Unknown", "Voiced lead"], page.MoreItems.Select(c => c.Name).Order());
 
         var view = new CardPageView { DataContext = page };
@@ -390,7 +391,8 @@ public class WatchlistViewModelTests
         window.Show();
         try
         {
-            CheckBox Box(string label) => view.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, label) && c.IsEffectivelyVisible);
+            var panel = OpenFilters(view);
+            CheckBox Box(string label) => panel.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, label) && c.IsEffectivelyVisible);
             var main = Box("Main character");
             var secondary = Box("Secondary character");
 
@@ -398,16 +400,16 @@ public class WatchlistViewModelTests
             Assert.Equal(["Lead"], page.Items.Select(c => c.Name));
             Assert.Equal(["Voiced lead"], page.MoreItems.Select(c => c.Name));
 
-            Box("Voice-over").SetCurrentValue(CheckBox.IsCheckedProperty, true); // both must hold
-            Assert.Empty(page.Items);
-            Assert.Equal(["Voiced lead"], page.MoreItems.Select(c => c.Name));
-            Box("Voice-over").SetCurrentValue(CheckBox.IsCheckedProperty, false);
-
             secondary.SetCurrentValue(CheckBox.IsCheckedProperty, true); // either
             Assert.Equal(["Guest", "Voiced lead"], page.MoreItems.Select(c => c.Name).Order());
 
             main.SetCurrentValue(CheckBox.IsCheckedProperty, false);
             Assert.Equal(["Guest"], page.MoreItems.Select(c => c.Name));
+            Assert.Equal(1, page.Filter.ActiveCount);
+            page.Filter.ClearCommand.Execute(null);
+            Assert.False(page.Filter.HasActive);
+            Assert.False(secondary.IsChecked);
+            Assert.Equal(3, page.MoreItems.Count);
         }
         finally
         {
@@ -658,7 +660,7 @@ public class WatchlistViewModelTests
     private static SearchCandidate Candidate(int id, string name, TitleKind kind = TitleKind.Movie) =>
         new(id, kind, name, null, 2000, 1, null, null, null);
 
-    private static void SaveBrowseFrame(Window window, string name)
+    private static void SaveBrowseFrame(TopLevel window, string name)
     {
         if (Environment.GetEnvironmentVariable("REELCABIN_BROWSE_SHOTS") is not { } folder) return;
         Directory.CreateDirectory(folder);

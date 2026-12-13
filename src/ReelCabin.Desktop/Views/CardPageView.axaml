@@ -68,39 +68,6 @@
                              Margin="0,0,12,0" VerticalAlignment="Center" />
             <ComboBox Classes="sort" IsVisible="{Binding HasSort}" ItemsSource="{Binding SortLabels}"
                       SelectedIndex="{Binding SortIndex}" />
-            <ContentControl Content="{Binding}" VerticalAlignment="Center">
-                <ContentControl.DataTemplates>
-                    <DataTemplate DataType="vm:BrowseViewModel" x:DataType="vm:BrowseViewModel">
-                        <WrapPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding ShowRoleFilters}" Margin="0,0,24,0">
-                                <CheckBox Content="Voice-over" IsChecked="{Binding VoiceOnly}" />
-                                <CheckBox Content="On camera" IsChecked="{Binding OnScreenOnly}" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding ShowPartFilters}" Margin="0,0,24,0">
-                                <CheckBox Content="Main character" IsChecked="{Binding MainOnly}"
-                                          ToolTip.Tip="One of the first three names in a movie's cast, or in at least a third of a show's episodes" />
-                                <CheckBox Content="Secondary character" IsChecked="{Binding SecondaryOnly}"
-                                          ToolTip.Tip="Any smaller part" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowVoteFilter}">
-                                <TextBlock Text="{Binding VoteFilterLabel}" Classes="muted" VerticalAlignment="Center" />
-                                <ComboBox x:Name="VoteSourcePicker" MinWidth="78" Padding="8,4" MinHeight="28"
-                                          IsVisible="{Binding ShowVoteSourcePicker}" ItemsSource="{Binding VoteSourceLabels}"
-                                          SelectedIndex="{Binding VoteSourceIndex}" VerticalAlignment="Center"
-                                          AutomationProperties.Name="Vote count source" />
-                                <Slider Width="120" Minimum="0" Maximum="{x:Static vm:BrowseViewModel.LastVoteThresholdIndex}"
-                                        Value="{Binding VoteThresholdIndex, Mode=TwoWay}" IsSnapToTickEnabled="True" TickFrequency="1"
-                                        SmallChange="1" LargeChange="1" VerticalAlignment="Center"
-                                        AutomationProperties.Name="Minimum votes" AutomationProperties.HelpText="{Binding MinimumVotesText}" />
-                                <TextBlock Text="{Binding MinimumVotesText}" MinWidth="64" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </WrapPanel>
-                    </DataTemplate>
-                    <DataTemplate DataType="vm:CardPageViewModel">
-                        <Panel IsVisible="False" />
-                    </DataTemplate>
-                </ContentControl.DataTemplates>
-            </ContentControl>
         </WrapPanel>
 
         <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding Note}" Margin="0,0,0,12" IsVisible="{Binding HasNote}" />

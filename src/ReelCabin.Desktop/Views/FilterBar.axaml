@@ -39,6 +39,7 @@
             </StackPanel>
             <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
+                    <ScrollViewer MaxHeight="640" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="Panel" Width="340" Spacing="12" Margin="2" x:DataType="vm:FilterBarViewModel">
                         <StackPanel Spacing="10" IsVisible="{Binding ShowStatePart}">
                             <ItemsControl ItemsSource="{Binding SeenOptions}" IsVisible="{Binding ShowSeen}">
@@ -59,6 +60,23 @@
                             <CheckBox Content="Show hidden" IsChecked="{Binding ShowHidden}" IsVisible="{Binding ShowHiddenSwitch}" />
                         </StackPanel>
                         <Border Classes="rule" IsVisible="{Binding ShowStatePart}" />
+
+                        <WrapPanel IsVisible="{Binding ShowPartFilters}">
+                            <CheckBox Content="Main character" IsChecked="{Binding MainOnly}" Margin="0,0,12,0"
+                                      ToolTip.Tip="One of the first three names in a movie's cast, or in at least a third of a show's episodes" />
+                            <CheckBox Content="Secondary character" IsChecked="{Binding SecondaryOnly}" ToolTip.Tip="Any smaller part" />
+                        </WrapPanel>
+                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" IsVisible="{Binding ShowVoteFilter}">
+                            <TextBlock Text="{Binding VoteFilterLabel}" Classes="muted" VerticalAlignment="Center" />
+                            <ComboBox x:Name="VoteSourcePicker" Grid.Column="1" MinWidth="84" Padding="8,4" MinHeight="28"
+                                      IsVisible="{Binding ShowVoteSourcePicker}" ItemsSource="{Binding VoteSourceLabels}"
+                                      SelectedIndex="{Binding VoteSourceIndex}" AutomationProperties.Name="Vote count source" />
+                            <TextBlock Grid.Column="2" Text="{Binding MinimumVotesText}" VerticalAlignment="Center" />
+                            <Slider Grid.Row="1" Grid.ColumnSpan="3" Minimum="0" Maximum="{x:Static vm:FilterBarViewModel.LastVoteThresholdIndex}"
+                                    Value="{Binding VoteThresholdIndex, Mode=TwoWay}" IsSnapToTickEnabled="True" TickFrequency="1"
+                                    SmallChange="1" LargeChange="1" AutomationProperties.Name="Minimum votes"
+                                    AutomationProperties.HelpText="{Binding MinimumVotesText}" />
+                        </Grid>
 
                         <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16">
                             <Grid.Styles>
@@ -131,6 +149,7 @@
                         <Button Classes="plain" Content="Clear" Command="{Binding ClearCommand}" IsEnabled="{Binding HasActive}"
                                 HorizontalAlignment="Right" />
                     </StackPanel>
+                    </ScrollViewer>
                 </Flyout>
             </Button.Flyout>
         </Button>

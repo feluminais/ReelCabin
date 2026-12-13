@@ -1,5 +1,3 @@
-using System.Globalization;
-using CommunityToolkit.Mvvm.ComponentModel;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
@@ -30,8 +28,7 @@ public sealed record BrowseTarget(string Name, IReadOnlyList<TitleFilter> Filter
 
 /// <summary>The filters of a results page, for the next one to start with.</summary>
 /// <param name="VoteSource">The source picked for the votes, as an index of the page's list. Null when none was picked.</param>
-public sealed record BrowseFilters(FilterPicks Panel, double VoteThresholdIndex, int? VoteSource, bool VoiceOnly, bool OnScreenOnly,
-    bool MainOnly, bool SecondaryOnly);
+public sealed record BrowseFilters(FilterPicks Panel, double VoteThresholdIndex, int? VoteSource, bool MainOnly, bool SecondaryOnly);
 
 /// <summary>
 /// The page behind a genre, person or decade picked in the search: library titles first, then the watchlist, then, for a
@@ -48,9 +45,6 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     public const string DirectorNote = "Director";
 
     private static readonly string[] Sorts = ["Newest first", "Oldest first", "Highest rated"];
-    private const int DefaultMinimumVotes = 20;
-    private static readonly int[] VoteThresholds = [0, 10, 20, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000];
-
     private readonly BrowseTarget _target;
     private readonly TitleServices _s;
     private readonly CardMenu? _menu;
@@ -67,75 +61,6 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     private IReadOnlyDictionary<string, PosterCardViewModel> _known = new Dictionary<string, PosterCardViewModel>();
     private Cards _cards = new([], [], null, FilterOptions.None);
     private int _sortIndex;
-    private int _voteSourceIndex = 1;
-    private int? _pickedVoteSource;
-
-    [ObservableProperty]
-    public partial bool ShowRoleFilters { get; private set; }
-
-    /// <summary>TMDB says how big some of the person's parts are.</summary>
-    [ObservableProperty]
-    public partial bool ShowPartFilters { get; private set; }
-
-    [ObservableProperty]
-    public partial bool ShowVoteFilter { get; private set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(VoteFilterLabel))]
-    public partial bool ShowVoteSourcePicker { get; private set; }
-
-    public IReadOnlyList<string> VoteSourceLabels { get; } = ["IMDb", "TMDB"];
-
-    public int VoteSourceIndex
-    {
-        get => _voteSourceIndex;
-        set
-        {
-            if (value is < 0 or > 1 || value == _voteSourceIndex) return;
-
-            _voteSourceIndex = value;
-            _pickedVoteSource = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(VoteFilterLabel));
-            ApplyControls();
-        }
-    }
-
-    private RatingSource ActiveVoteSource => _voteSourceIndex == 0 ? RatingSource.Imdb : RatingSource.Tmdb;
-
-    public string VoteFilterLabel => ShowVoteSourcePicker ? "Min. votes" : ActiveVoteSource == RatingSource.Imdb ? "Min. IMDb votes" : "Min. TMDB votes";
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MinimumVotesText))]
-    public partial double VoteThresholdIndex { get; set; } = Array.IndexOf(VoteThresholds, DefaultMinimumVotes);
-
-    public static double LastVoteThresholdIndex => VoteThresholds.Length - 1;
-
-    private int MinimumVotes => VoteThresholds[Math.Clamp((int)Math.Round(VoteThresholdIndex), 0, VoteThresholds.Length - 1)];
-
-    public string MinimumVotesText => MinimumVotes == 0 ? "Any" : MinimumVotes.ToString("N0", CultureInfo.CurrentCulture);
-
-    partial void OnVoteThresholdIndexChanged(double value) => ApplyControls();
-
-    [ObservableProperty]
-    public partial bool VoiceOnly { get; set; }
-
-    [ObservableProperty]
-    public partial bool OnScreenOnly { get; set; }
-
-    partial void OnVoiceOnlyChanged(bool value) => ApplyControls();
-
-    partial void OnOnScreenOnlyChanged(bool value) => ApplyControls();
-
-    [ObservableProperty]
-    public partial bool MainOnly { get; set; }
-
-    [ObservableProperty]
-    public partial bool SecondaryOnly { get; set; }
-
-    partial void OnMainOnlyChanged(bool value) => ApplyControls();
-
-    partial void OnSecondaryOnlyChanged(bool value) => ApplyControls();
 
     public BrowseViewModel(
         BrowseTarget target, TitleServices services, CardMenu? menu, Action<int> openTitle, Action<int, TitleKind> openOnline,
@@ -174,19 +99,17 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     /// <summary>Every filter of the page, those it doesn't show included, so they reach a later page that does.</summary>
     public BrowseFilters Filters
     {
-        get => new(_filter.Picks, VoteThresholdIndex, _pickedVoteSource, VoiceOnly, OnScreenOnly, MainOnly, SecondaryOnly);
+        get => new(_filter.Picks, _filter.VoteThresholdIndex, _filter.PickedVoteSource, _filter.MainOnly, _filter.SecondaryOnly);
         set
         {
             ArgumentNullException.ThrowIfNull(value);
 
             _filter.Picks = value.Panel;
-            VoteThresholdIndex = value.VoteThresholdIndex;
-            VoteSourceIndex = value.VoteSource ?? _voteSourceIndex;
-            _pickedVoteSource = value.VoteSource;
-            VoiceOnly = value.VoiceOnly;
-            OnScreenOnly = value.OnScreenOnly;
-            MainOnly = value.MainOnly;
-            SecondaryOnly = value.SecondaryOnly;
+            _filter.VoteThresholdIndex = value.VoteThresholdIndex;
+            _filter.VoteSourceIndex = value.VoteSource ?? _filter.VoteSourceIndex;
+            _filter.PickedVoteSource = value.VoteSource;
+            _filter.MainOnly = value.MainOnly;
+            _filter.SecondaryOnly = value.SecondaryOnly;
         }
     }
 
@@ -232,26 +155,11 @@ public sealed partial class BrowseViewModel : CardPageViewModel
             // The online cards stay known, so the merge of a kept TMDB answer shows the same cards again.
             _known = PosterCards.Index([.. _known.Values, .. cards.Library, .. cards.Others]);
             _cards = cards;
-            ShowRoleFilters = _target.Acting && credits?.Acting.Any(c => c.IsVoice || c.IsOnScreen) == true;
-            ShowPartFilters = _target.Acting && credits?.Acting.Any(c => c.PartSize != PartSize.Unknown) == true;
+            var parts = _target.Acting && credits?.Acting.Any(c => c.PartSize != PartSize.Unknown) == true;
             var visible = _s.VisibleRatings;
             var hasImdb = visible.Imdb && (cards.Library.Any(c => VotesFor(c, RatingSource.Imdb) > 0) || cards.Others.Any(c => VotesFor(c, RatingSource.Imdb) > 0));
             var hasTmdb = visible.Tmdb && (cards.Library.Any(c => VotesFor(c, RatingSource.Tmdb) > 0) || cards.Others.Any(c => VotesFor(c, RatingSource.Tmdb) > 0));
-            ShowVoteFilter = HasSort && (hasImdb || hasTmdb);
-            ShowVoteSourcePicker = ShowVoteFilter && hasImdb && hasTmdb;
-            var preferred = (hasImdb, hasTmdb) switch
-            {
-                (true, false) => 0,
-                (false, true) => 1,
-                (true, true) => _pickedVoteSource ?? (_s.LeadRating() == RatingSource.Imdb ? 0 : 1),
-                _ => _voteSourceIndex,
-            };
-            if (preferred != _voteSourceIndex)
-            {
-                _voteSourceIndex = preferred;
-                OnPropertyChanged(nameof(VoteSourceIndex));
-                OnPropertyChanged(nameof(VoteFilterLabel));
-            }
+            _filter.OfferCredits(parts, HasSort && hasImdb, HasSort && hasTmdb, _s.LeadRating());
             IsLoaded = true;
             // With TMDB's answer kept, the merge right after this shows the page, so the online cards don't drop out
             // for a moment.
@@ -367,10 +275,8 @@ public sealed partial class BrowseViewModel : CardPageViewModel
             return;
         }
 
-        var byRole = ShowRoleFilters && (VoiceOnly || OnScreenOnly);
-        var byPart = ShowPartFilters && (MainOnly || SecondaryOnly);
+        var byPart = _filter.ShowPartFilters && (_filter.MainOnly || _filter.SecondaryOnly);
 
-        // Boxes of one pair add up. The two pairs narrow each other.
         bool MatchesRole(PosterCardViewModel card)
         {
             var key = card.Source switch
@@ -381,15 +287,14 @@ public sealed partial class BrowseViewModel : CardPageViewModel
                 _ => ((int, TitleKind)?)null,
             };
             return key is { } title && _cards.Acting?.GetValueOrDefault(title) is { } credit
-                && (!byRole || (VoiceOnly && credit.IsVoice) || (OnScreenOnly && credit.IsOnScreen))
-                && (!byPart || (MainOnly && credit.PartSize == PartSize.Main) || (SecondaryOnly && credit.PartSize == PartSize.Secondary));
+                && ((_filter.MainOnly && credit.PartSize == PartSize.Main) || (_filter.SecondaryOnly && credit.PartSize == PartSize.Secondary));
         }
 
         IReadOnlyList<PosterCardViewModel> Display(List<PosterCardViewModel> cards)
         {
             var matches = cards.Where(card => card.Subject is { } s && filter.Matches(s));
-            if (byRole || byPart) matches = matches.Where(MatchesRole);
-            if (ShowVoteFilter && MinimumVotes > 0) matches = matches.Where(c => Rating(c) is > 0 && KnownVotes(c, ActiveVoteSource) >= MinimumVotes);
+            if (byPart) matches = matches.Where(MatchesRole);
+            if (_filter.ShowVoteFilter && _filter.MinimumVotes > 0) matches = matches.Where(c => Rating(c) is > 0 && KnownVotes(c, _filter.ActiveVoteSource) >= _filter.MinimumVotes);
             return SortIndex switch
             {
                 1 => matches.OrderBy(c => Year(c) ?? int.MaxValue).ToList(),

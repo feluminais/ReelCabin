@@ -71,19 +71,17 @@ public partial class MainWindowViewModelTests
         first.Filter.SelectedRating = first.Filter.Ratings.Single(r => r.Value is 8.0);
         first.Filter.SelectedGenre = first.Filter.Genres.Single(g => g.Value is "Crime");
         first.Filter.Text = "hea";
-        first.VoteThresholdIndex = 4;
-        first.VoiceOnly = true;
-        first.MainOnly = true;
+        first.Filter.VoteThresholdIndex = 4;
+        first.Filter.MainOnly = true;
 
         // Straight from one results page to the next, then with another page in between.
         var second = await Open("Drama");
         Assert.Equal("Filters (2)", second.Filter.ButtonText);
         Assert.Equal("", second.Filter.Text);
         Assert.Equal(["Heat"], second.Items.Select(c => c.Name));
-        Assert.Equal(4, second.VoteThresholdIndex);
-        Assert.True(second.VoiceOnly);
-        Assert.True(second.MainOnly);
-        Assert.False(second.SecondaryOnly);
+        Assert.Equal(4, second.Filter.VoteThresholdIndex);
+        Assert.True(second.Filter.MainOnly);
+        Assert.False(second.Filter.SecondaryOnly);
 
         vm.NavigateCommand.Execute(MainWindowViewModel.HomePage);
         clock.Advance(MainWindowViewModel.KeepFiltersFor - TimeSpan.FromSeconds(1));
@@ -99,7 +97,7 @@ public partial class MainWindowViewModelTests
         clock.Advance(MainWindowViewModel.KeepFiltersFor);
         var late = await Open("Drama");
         Assert.Equal("Filters", late.Filter.ButtonText);
-        Assert.Equal("20", late.MinimumVotesText);
+        Assert.Equal("20", late.Filter.MinimumVotesText);
         window.Close();
     }
 

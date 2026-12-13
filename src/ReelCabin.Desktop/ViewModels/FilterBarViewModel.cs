@@ -232,7 +232,9 @@ public sealed partial class FilterBarViewModel : ObservableObject
                 filter.Kind, filter.Genre, filter.Actor, filter.Director, filter.Decade, filter.MinRating, filter.Runtime,
                 filter.Language, filter.DownloadedOnly ? true : null, filter.Seen,
             ];
-            return picked.Count(value => value is not null) + (ShowHidden ? 1 : 0);
+            return picked.Count(value => value is not null) + (ShowHidden ? 1 : 0)
+                + (ShowPartFilters && (MainOnly || SecondaryOnly) ? 1 : 0)
+                + (ShowVoteFilter && MinimumVotes > 0 ? 1 : 0);
         }
     }
 
@@ -313,6 +315,8 @@ public sealed partial class FilterBarViewModel : ObservableObject
     {
         _quiet = true;
         ShowHidden = false;
+        if (ShowPartFilters) MainOnly = SecondaryOnly = false;
+        if (ShowVoteFilter) VoteThresholdIndex = 0;
         Picks = FilterPicks.None;
     }
 
