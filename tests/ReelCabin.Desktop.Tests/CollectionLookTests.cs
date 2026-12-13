@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
@@ -418,6 +419,90 @@ public sealed class CollectionLookTests : IDisposable
         Assert.Equal("#C94F8D", editor.Hex); // the picker starts from the colour the folder has
         Assert.Equal("#C94F8D", editor.Look.Color);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task SwatchOutlines_AndCollectionTilesControls_StayInsideEveryClip_AndDrawBothEdges()
+    {
+        static void AssertUnclipped(Visual target, TopLevel root)
+        {
+            var rect = new Rect(target.TranslatePoint(default, root)!.Value, target.Bounds.Size);
+            for (var p = target.GetVisualParent(); p is not null && p != root; p = p.GetVisualParent())
+            {
+                if (!p.ClipToBounds) continue;
+                var clip = new Rect(p.TranslatePoint(default, root)!.Value, p.Bounds.Size);
+                var isScroll = p.GetType().Name.Contains("Scroll", StringComparison.Ordinal);
+                Assert.True(rect.Left >= clip.Left - 0.5, $"{target.GetType().Name}#{target.Name} left {rect.Left} clipped by {p.GetType().Name}#{p.Name} left {clip.Left}");
+                Assert.True(rect.Right <= clip.Right + 0.5, $"{target.GetType().Name}#{target.Name} right {rect.Right} clipped by {p.GetType().Name}#{p.Name} right {clip.Right}");
+                if (!isScroll)
+                {
+                    Assert.True(rect.Top >= clip.Top - 0.5, $"{target.GetType().Name}#{target.Name} top {rect.Top} clipped by {p.GetType().Name}#{p.Name} top {clip.Top}");
+                    Assert.True(rect.Bottom <= clip.Bottom + 0.5, $"{target.GetType().Name}#{target.Name} bottom {rect.Bottom} clipped by {p.GetType().Name}#{p.Name} bottom {clip.Bottom}");
+                }
+            }
+        }
+
+        static void AssertBothBorderSidesDrawn(TopLevel root, Button swatch, Color expected)
+        {
+            using var stream = new MemoryStream();
+            root.CaptureRenderedFrame()!.Save(stream, new PngBitmapEncoderOptions());
+            using var pixels = SKBitmap.Decode(stream.ToArray());
+            var origin = swatch.TranslatePoint(default, root)!.Value;
+            var midY = (int)Math.Round(origin.Y + (swatch.Bounds.Height / 2));
+            var leftX = (int)Math.Round(origin.X + 1);
+            var rightX = (int)Math.Round(origin.X + swatch.Bounds.Width - 2);
+            var left = pixels.GetPixel(leftX, midY);
+            var right = pixels.GetPixel(rightX, midY);
+            Assert.InRange(Math.Abs(left.Red - expected.R) + Math.Abs(left.Green - expected.G) + Math.Abs(left.Blue - expected.B), 0, 20);
+            Assert.InRange(Math.Abs(left.Red - right.Red) + Math.Abs(left.Green - right.Green) + Math.Abs(left.Blue - right.Blue), 0, 12);
+        }
+
+        var app = Application.Current!;
+        var accent = ((ISolidColorBrush)app.FindResource(Appearance.Haze, "AccentBrush")!).Color;
+        var focusRing = ((ISolidColorBrush)app.FindResource(Appearance.Haze, "SystemControlFocusVisualPrimaryBrush")!).Color;
+        var model = new CollectionLookViewModel(CollectionTileViewModel.For(new CollectionView(1, "Drama", []), Posters.None(), _ => { }), new CollectionLook());
+        var dialog = new CollectionLookDialog(model)
+        {
+            RequestedThemeVariant = Appearance.Haze,
+        };
+        dialog.Show();
+        Ui.Flush();
+        dialog.UpdateLayout();
+
+        var dialogSwatches = dialog.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("swatch")).ToList();
+        foreach (var swatch in dialogSwatches) AssertUnclipped(swatch, dialog);
+        AssertBothBorderSidesDrawn(dialog, dialogSwatches[0], accent);
+
+        model.Editor.Choose((FolderSwatch)dialogSwatches[6].DataContext!);
+        dialogSwatches[6].Focus(NavigationMethod.Tab);
+        Ui.Flush();
+        dialog.UpdateLayout();
+        AssertBothBorderSidesDrawn(dialog, dialogSwatches[6], focusRing);
+        dialog.Close();
+
+        using var stack = new ShellStack();
+        var shell = stack.Services.GetRequiredService<MainWindowViewModel>();
+        shell.NavigateCommand.Execute(MainWindowViewModel.SettingsPage);
+        Ui.Arrive(shell);
+        var win = new MainWindow { DataContext = shell, Width = 1100, Height = 800, RequestedThemeVariant = Appearance.Haze };
+        win.Show();
+        await Ui.WaitUntil(() => win.GetVisualDescendants().OfType<CollectionLookEditorView>().Any());
+        Ui.Flush();
+        win.UpdateLayout();
+
+        var settingsSwatches = win.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("swatch")).ToList();
+        foreach (var swatch in settingsSwatches) AssertUnclipped(swatch, win);
+        foreach (var theme in win.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("themePick")))
+            AssertUnclipped(theme, win);
+        AssertUnclipped(win.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CollectionTilesResetButton"), win);
+
+        var scroller = win.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "SettingsScroller");
+        var part = win.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "CollectionTilesPart");
+        scroller.Offset = new Vector(0, part.TranslatePoint(default, (Visual)scroller.Content!)!.Value.Y - 24);
+        Ui.Flush();
+        win.UpdateLayout();
+        AssertBothBorderSidesDrawn(win, settingsSwatches[0], accent);
+        win.Close();
     }
 
     private static double Contrast(Color a, Color b)

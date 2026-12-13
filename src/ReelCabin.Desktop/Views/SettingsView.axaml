@@ -307,6 +307,7 @@
                                                   Padding="2">
                                         <ItemsControl x:Name="ThemePicker" ItemsSource="{Binding ThemeOptions}"
                                                       FontSize="{DynamicResource SmallFontSize}"
+                                                      ClipToBounds="False"
                                                       AutomationProperties.Name="Theme">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
@@ -620,7 +621,7 @@
                                 <StackPanel Spacing="12" HorizontalAlignment="Left" VerticalAlignment="Top">
                                     <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Collection tiles" />
                                     <views:CollectionLookEditorView DataContext="{Binding CollectionTiles}" />
-                                    <Button x:Name="CollectionTilesResetButton" Classes="plain" Content="Reset" Margin="-10,0,0,0"
+                                    <Button x:Name="CollectionTilesResetButton" Classes="plain" Content="Reset" Padding="5,5" Margin="-6,0,0,0"
                                             Command="{Binding ResetCollectionTilesCommand}" IsEnabled="{Binding CollectionTiles.CanReset}" />
                                 </StackPanel>
                                 <Panel x:Name="CollectionTileSample" Grid.Column="1" Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}"
