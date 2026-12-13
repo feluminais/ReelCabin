@@ -12,6 +12,9 @@ public enum FacetKind { Genre, Actor, Director, Decade }
 /// <param name="PersonId">TMDB's id of an actor or director; 0 for the others.</param>
 public sealed record Facet(FacetKind Kind, string Value, int Count, int PersonId = 0)
 {
+    /// <summary>For people, how many of the counted titles are only on the watchlist.</summary>
+    public int WatchlistCount { get; init; }
+
     /// <summary>The filter that shows the titles with this facet.</summary>
     public TitleFilter ToFilter() => Kind switch
     {
@@ -45,23 +48,24 @@ public static class Facets
 
         var words = typed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var decade = DecadeNamed(typed);
-        var found = new Dictionary<(FacetKind Kind, string Value, int PersonId), (int Rank, int Count)>();
+        var found = new Dictionary<(FacetKind Kind, string Value, int PersonId), (int Rank, int Count, int Watchlist)>();
         var seen = new Dictionary<string, int>(StringComparer.Ordinal); // a name's rank, worked out once
 
         if (decade is { } knownDecade)
         {
             var value = string.Create(CultureInfo.InvariantCulture, $"{knownDecade}s");
-            found[(FacetKind.Decade, value, 0)] = (0, 0);
+            found[(FacetKind.Decade, value, 0)] = (0, 0, 0);
         }
 
-        void Count(FacetKind kind, string value, int personId, int minLength)
+        void Count(FacetKind kind, string value, int personId, int minLength, bool watchlistOnly = false)
         {
             if (typed.Length < minLength) return;
             if (!seen.TryGetValue(value, out var rank)) seen[value] = rank = Rank(typed, words, TitleNormalizer.Normalize(value));
             if (rank < 0) return;
 
             var key = (kind, value, personId);
-            found[key] = (rank, found.GetValueOrDefault(key).Count + 1);
+            var previous = found.GetValueOrDefault(key);
+            found[key] = (rank, previous.Count + 1, previous.Watchlist + (watchlistOnly ? 1 : 0));
         }
 
         foreach (var subject in subjects)
@@ -69,21 +73,21 @@ public static class Facets
             if (decade is not null && TitleFilter.DecadeOf(subject.Year) == decade)
             {
                 var key = (FacetKind.Decade, string.Create(CultureInfo.InvariantCulture, $"{decade}s"), 0);
-                found[key] = (0, found.GetValueOrDefault(key).Count + 1);
+                found[key] = (0, found.GetValueOrDefault(key).Count + 1, 0);
             }
 
             if (subject.Facts is not { } facts) continue;
 
             foreach (var genre in facts.Genres) Count(FacetKind.Genre, genre, 0, MinGenreLength);
-            foreach (var person in facts.Cast) Count(FacetKind.Actor, person.Name, person.Id, MinPersonLength);
-            foreach (var person in facts.Directors) Count(FacetKind.Director, person.Name, person.Id, MinPersonLength);
+            foreach (var person in facts.Cast) Count(FacetKind.Actor, person.Name, person.Id, MinPersonLength, subject.WatchlistOnly);
+            foreach (var person in facts.Directors) Count(FacetKind.Director, person.Name, person.Id, MinPersonLength, subject.WatchlistOnly);
         }
 
         return found
             .OrderBy(f => f.Value.Rank).ThenByDescending(f => f.Value.Count).ThenBy(f => f.Key.Value, StringComparer.OrdinalIgnoreCase)
             .ThenBy(f => f.Key.Kind)
             .Take(limit)
-            .Select(f => new Facet(f.Key.Kind, f.Key.Value, f.Value.Count, f.Key.PersonId))
+            .Select(f => new Facet(f.Key.Kind, f.Key.Value, f.Value.Count, f.Key.PersonId) { WatchlistCount = f.Value.Watchlist })
             .ToList();
     }
 

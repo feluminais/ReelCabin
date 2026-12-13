@@ -13,12 +13,15 @@ public sealed record FilterSubject(
     string Name, TitleKind Kind, int? Year, double? Rating, TitleFacts? Facts, bool Downloaded = true, bool Watched = false,
     bool Started = false, bool SeenKnown = true)
 {
+    public bool WatchlistOnly { get; init; }
+
     public static FilterSubject Of(TitleCard card) =>
         new(card.Name, card.Kind, card.Year, card.Rating, card.Facts, !card.Missing, card.Watched,
             !card.Watched && card.State is { } state && (state.AnyWatched || state.Resumes));
 
     public static FilterSubject Of(WatchlistEntry entry) =>
-        new(entry.Name, entry.Kind, entry.Year, entry.Rating, entry.Facts, entry.LibraryTitleId is not null, SeenKnown: false);
+        new(entry.Name, entry.Kind, entry.Year, entry.Rating, entry.Facts, entry.LibraryTitleId is not null, SeenKnown: false)
+        { WatchlistOnly = entry.LibraryTitleId is null };
 
     public static FilterSubject Of(SearchCandidate candidate) =>
         new(candidate.Name, candidate.Kind, candidate.Year, candidate.Rating, null, Downloaded: false, SeenKnown: false);

@@ -166,6 +166,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     private long _leftAt; // the time stamp of the last Leave
     private bool _libraryPending; // a viewer's library group hasn't answered for the current text
     private string _rowQuery = ""; // the text the rows being built answer for. Opening one of them remembers it
+    private string? _chosenKey; // only arrow navigation and Show more pin a result across updates
     private PaletteSection? _scope; // a "Search people" command keeps the results to that section
     private readonly HashSet<PaletteSection> _expanded = []; // sections whose "Show more" was chosen for this text
 
@@ -426,13 +427,13 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     private void RemoveLastFilter()
     {
         if (Filters.Count > 0) Filters = Filters.Take(Filters.Count - 1).ToList();
-        Rebuild(keepSelection: true);
+        Rebuild();
     }
 
     private void RemoveFilter(PaletteFilterKind kind)
     {
         Filters = Filters.Where(filter => filter.Kind != kind).ToList();
-        Rebuild(keepSelection: true);
+        Rebuild();
     }
 
     private static string FilterValue(string value) => value.Trim().Trim('(', ')').Trim();
@@ -490,6 +491,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     private void Update(string text)
     {
         Cancel();
+        _chosenKey = null;
         _expanded.Clear();
         _facetHits = [];
         _onlineHits = [];
@@ -505,7 +507,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             _libraryPending = false;
             _libraryTask = Task.CompletedTask;
             _onlineTask = Task.CompletedTask;
-            Rebuild(keepSelection: false);
+            Rebuild();
         }
         else
         {
@@ -523,7 +525,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             }
 
             _onlineTask = RunOnlineAsync(trimmed, cancel.Token);
-            Rebuild(keepSelection: false); // the online group of the last keystroke goes at once
+            Rebuild(); // the online group of the last keystroke goes at once
         }
     }
 
@@ -535,13 +537,13 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             _libraryHits = hits.Titles;
             _facetHits = hits.Facets;
             _libraryPending = false;
-            Rebuild(keepSelection: false);
+            Rebuild();
         });
 
     private void OnLibraryFailed()
     {
         _libraryPending = false;
-        Rebuild(keepSelection: true);
+        Rebuild();
     }
 
     // Waits out the pause, then asks the search service on the thread pool: its library part is synchronous work.
@@ -562,7 +564,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             _onlineFacetHits = _actions.Browse is null ? [] : Facets.FindOnlineGenres(text, results.Genres ?? [], MaxFacets);
             _onlineState = results.State;
             _onlineProblem = results.Failure;
-            Rebuild(keepSelection: true);
+            Rebuild();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -593,7 +595,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         _peopleHits = [];
         _onlineState = OnlineState.Offline;
         _onlineProblem = null;
-        Rebuild(keepSelection: true);
+        Rebuild();
     }
 
     private void Report(Exception e)
@@ -605,9 +607,8 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         _hub.Log(ActivityLevel.Error, $"Couldn't search online: {e.Message}");
     }
 
-    private void Rebuild(bool keepSelection)
+    private void Rebuild()
     {
-        var kept = keepSelection ? Selected?.Key : null;
         var rows = new List<PaletteRow>();
         var trimmed = Query.Trim();
         _rowQuery = trimmed;
@@ -654,8 +655,8 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
         Rows = rows;
         EmptyText = empty;
-        var keptIndex = kept is null ? -1 : rows.FindIndex(r => r.IsSelectable && r.Key == kept);
-        Select(keptIndex >= 0 ? keptIndex : rows.FindIndex(r => r.IsSelectable));
+        var keptIndex = _chosenKey is null ? -1 : rows.FindIndex(r => r.IsSelectable && r.Key == _chosenKey);
+        Select(keptIndex >= 0 ? keptIndex : rows.FindIndex(r => r.IsSelectable), chosen: keptIndex >= 0);
     }
 
     // With nothing typed: the searches the person opened a result of. Choosing one fills the box and searches again.
@@ -823,17 +824,17 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             var key = person.Id.ToString(CultureInfo.InvariantCulture);
             if (!known.Remove(key, out var facets) && known.Remove(NameKey(person.Name), out var named)) facets = named;
 
-            var count = facets?.Max(f => f.Count) ?? 0;
             var role = facets is { Count: > 0 } ? RoleOf(facets) : RoleOf(person.Department);
-            add(PaletteSection.People, new Entry(SearchRank.Of(text, person.Name), count > 0, order++, Item(
-                $"person:{person.Id}", person.Name, PersonDetail(role, count), Remembering(() => browse(BrowseTarget.Of(person))))));
+            add(PaletteSection.People, new Entry(SearchRank.Of(text, person.Name), facets is not null, order++, Item(
+                $"person:{person.Id}", person.Name, PersonDetail(role, facets), Remembering(() => browse(BrowseTarget.Of(person))))));
         }
 
         foreach (var facets in known.Values)
         {
             var facet = facets[0];
+            var key = facet.PersonId > 0 ? $"person:{facet.PersonId}" : NameKey(facet.Value);
             add(PaletteSection.People, new Entry(SearchRank.Of(text, facet.Value), true, order++, Item(
-                $"facet:{facet.PersonId}:{facet.Value}", facet.Value, PersonDetail(RoleOf(facets), facets.Max(f => f.Count)),
+                key, facet.Value, PersonDetail(RoleOf(facets), facets),
                 Remembering(() => browse(BrowseTarget.Of(facet))))));
         }
     }
@@ -856,11 +857,17 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     };
 
     // "Actor · 3 in library".
-    private static string? PersonDetail(string? role, int inLibrary)
+    private static string? PersonDetail(string? role, List<Facet>? facets)
     {
         var parts = new List<string>(2);
         if (role is not null) parts.Add(role);
-        if (inLibrary > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{inLibrary} in library"));
+        if (facets is { Count: > 0 })
+        {
+            var inLibrary = facets.Max(f => f.Count - f.WatchlistCount);
+            if (inLibrary > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{inLibrary} in library"));
+            else if (facets.Max(f => f.WatchlistCount) is > 0 and var saved)
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{saved} on Watchlist"));
+        }
         return parts.Count > 0 ? string.Join(" · ", parts) : null;
     }
 
@@ -872,8 +879,8 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         {
             var at = Rows.ToList().FindIndex(r => r.Key == key);
             _expanded.Add(section);
-            Rebuild(keepSelection: false);
-            if (at >= 0 && at < Rows.Count && Rows[at].IsSelectable) Select(at);
+            Rebuild();
+            if (at >= 0 && at < Rows.Count && Rows[at].IsSelectable) Select(at, chosen: true);
         });
     }
 
@@ -990,11 +997,12 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
         var at = choices.IndexOf(SelectedIndex);
         var next = at < 0 ? (step > 0 ? 0 : choices.Count - 1) : (at + step + choices.Count) % choices.Count;
-        Select(choices[next]);
+        Select(choices[next], chosen: true);
     }
 
-    private void Select(int index)
+    private void Select(int index, bool chosen)
     {
+        _chosenKey = chosen ? Rows[index].Key : null;
         foreach (var row in Rows) row.IsSelected = false;
         SelectedIndex = index;
         OnPropertyChanged(nameof(Selected)); // the rows may be new while the index is not

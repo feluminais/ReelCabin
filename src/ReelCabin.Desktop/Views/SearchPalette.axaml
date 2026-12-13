@@ -99,7 +99,7 @@
             <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding EmptyText}" Margin="8,12,8,4"
                        IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-            <ScrollViewer MaxHeight="500" VerticalScrollBarVisibility="Auto" VerticalAlignment="Top" Margin="0,8,0,0"
+            <ScrollViewer x:Name="ResultsScroller" MaxHeight="500" VerticalScrollBarVisibility="Auto" VerticalAlignment="Top" Margin="0,8,0,0"
                           IsVisible="{Binding HasRows}">
                 <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>

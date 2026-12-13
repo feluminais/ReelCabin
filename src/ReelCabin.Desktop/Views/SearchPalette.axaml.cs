@@ -79,6 +79,9 @@ public partial class SearchPalette : UserControl
     // list never shows the selection out of view.
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        // A new query can still select index 1 after the previous list was scrolled by hand.
+        if (e.PropertyName == nameof(SearchPaletteViewModel.Query)) ResultsScroller.Offset = default;
+
         if (e.PropertyName == nameof(SearchPaletteViewModel.ActiveFilter) && _vm is not null)
         {
             Dispatcher.UIThread.Post(() =>
@@ -96,7 +99,7 @@ public partial class SearchPalette : UserControl
         var index = _vm.SelectedIndex;
         BeforeFrame.Post(() =>
         {
-            if (index < 0) return;
+            if (index < 0 || index != _vm?.SelectedIndex) return;
 
             var rows = this.FindControl<ItemsControl>("RowList")!;
             rows.UpdateLayout();

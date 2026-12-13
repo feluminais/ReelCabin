@@ -20,7 +20,7 @@ public class SearchPaletteViewModelTests
 
     private sealed class Rig
     {
-        public Rig(bool enableBrowse = false, PosterLoader? posters = null)
+        public Rig(bool enableBrowse = false, PosterLoader? posters = null, IWatchlist? watchlist = null)
         {
             var actions = new PaletteActions(
                 id => Calls.Add($"title:{id}"),
@@ -33,7 +33,8 @@ public class SearchPaletteViewModelTests
                 },
                 () => Calls.Add("hidden"),
                 enableBrowse ? target => BrowseTargets.Add(target) : null);
-            Palette = new SearchPaletteViewModel(Search, Library, posters ?? Posters.None(), actions, Hub, Clock, () => Closed++);
+            Palette = new SearchPaletteViewModel(Search, Library, posters ?? Posters.None(), actions, Hub, Clock, () => Closed++,
+                facets: watchlist is null ? null : new LocalFacetSearch(Library, watchlist));
         }
 
         public FakeLibrary Library { get; } = new();
@@ -768,6 +769,104 @@ public class SearchPaletteViewModelTests
         rig.Palette.MoveUpCommand.Execute(null);
 
         Assert.Equal(-1, rig.Palette.SelectedIndex);
+    }
+
+    private static Rig WithWatchlistActor()
+    {
+        var saved = new FakeWatchlist();
+        saved.Listed.Add(FakeWatchlist.Entry(1, "The Batman") with { Facts = new TitleFacts([], [new PersonRef(7, "Con O'Neill")], []) });
+        return new Rig(enableBrowse: true, watchlist: saved);
+    }
+
+    [AvaloniaFact]
+    public async Task OnlineArriving_DefaultSelectionStaysAtTheTop_AboveTheLocalPerson()
+    {
+        var rig = WithWatchlistActor();
+        rig.Library.LocalSearch = _ => [FakeLibrary.Card(2, "The Zone of Interest")];
+        rig.Search.Candidates.AddRange(Enumerable.Range(1, 5).Select(i => Matrix with { TmdbId = i, Name = $"One {i}" }));
+        rig.Search.Candidates.Add(Severance with { Name = "One Piece" });
+        var view = new SearchPalette { DataContext = rig.Palette };
+        var window = new Window { Content = view, Width = 700, Height = 320 };
+        window.Show();
+        try
+        {
+            await rig.TypeAsync("One");
+            Assert.Equal("Con O'Neill", rig.Palette.Selected?.Text);
+            await rig.PauseAsync();
+            Ui.Flush();
+            window.UpdateLayout();
+
+            var list = view.FindControl<ScrollViewer>("ResultsScroller")!;
+            Assert.True(list.Extent.Height > list.Viewport.Height);
+            Assert.Equal(0, list.Offset.Y);
+            Assert.Equal("One 1", rig.Palette.Selected?.Text);
+            Assert.Equal("Actor · 1 on Watchlist", rig.Palette.Rows.Single(r => r.Text == "Con O'Neill").Detail);
+            rig.Palette.OpenSelectedCommand.Execute(null);
+            Assert.Equal(["online:1:Movie"], rig.Calls);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task NewQuery_ReturnsToTheTop_EvenWhenTheSelectedIndexIsUnchanged()
+    {
+        var rig = WithLibrary([.. Enumerable.Range(1, 5).Select(i => FakeLibrary.Card(i, $"One {i}"))]);
+        var view = new SearchPalette { DataContext = rig.Palette };
+        var window = new Window { Content = view, Width = 700, Height = 260 };
+        window.Show();
+        try
+        {
+            await rig.TypeAsync("On");
+            Ui.Flush();
+            window.UpdateLayout();
+            var list = view.FindControl<ScrollViewer>("ResultsScroller")!;
+            list.Offset = new Vector(0, 120);
+            Assert.True(list.Offset.Y > 0);
+
+            await rig.TypeAsync("One");
+            Ui.Flush();
+            Assert.Equal(0, list.Offset.Y);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task WatchlistCredit_MergedWithOnlinePerson_DoesNotInflateLibraryCount()
+    {
+        var facts = new TitleFacts([], [new PersonRef(7, "Con O'Neill")], []);
+        var rig = WithWatchlistActor();
+        rig.Library.TitleCards.Add(FakeLibrary.Card(2, "Chernobyl", TitleKind.Show) with { Facts = facts });
+        rig.Search.People = [new PersonCandidate(7, "Con O'Neill", "Acting")];
+
+        await rig.TypeAsync("Con");
+        await rig.PauseAsync();
+
+        Assert.Equal("Actor · 1 in library", Assert.Single(rig.Palette.Rows, r => r.IsSelectable).Detail);
+    }
+
+    [AvaloniaFact]
+    public async Task OnlineArriving_KeepsAnActorChosenWithTheArrows_WhenTheCreditsMerge()
+    {
+        var rig = WithWatchlistActor();
+        rig.Library.LocalSearch = _ => [FakeLibrary.Card(2, "One Day")];
+        rig.Search.People = [new PersonCandidate(7, "Con O'Neill", "Acting")];
+        rig.Search.Candidates.Add(Severance with { Name = "One Piece" });
+
+        await rig.TypeAsync("One");
+        rig.Palette.MoveDownCommand.Execute(null);
+        Assert.Equal("Con O'Neill", rig.Palette.Selected?.Text);
+        await rig.PauseAsync();
+
+        Assert.Equal("Con O'Neill", rig.Palette.Selected?.Text);
+        Assert.Equal("Actor · 1 on Watchlist", rig.Palette.Selected?.Detail);
+        rig.Palette.OpenSelectedCommand.Execute(null);
+        Assert.Equal(7, Assert.Single(rig.BrowseTargets).PersonId);
     }
 
     [AvaloniaFact]
