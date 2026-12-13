@@ -70,10 +70,9 @@ when you switch back. Titles you never moved go newest first, and a title you ad
 **Movies** and **Shows** have a **Custom** sort too. It starts in the order the titles were added, newest first, and
 dragging a title there moves it. A title added later goes to the top.
 
-**Settings > Title cards > Collection tiles** sets the colour of the folders and how much their photos are blurred. A
-collection can have its own: right-click it and choose **Folder look**. Its photo comes from a file with **Choose photo**,
-or from a title inside it with **Choose poster from collection**, which keeps a copy, so the photo stays when the title
-leaves.
+**Settings > Title cards > Collection tiles** sets the default folder color. To change one folder, right-click it and
+open **Customization > Folder color**. In the same submenu, **Choose photo** opens an image file, and **Choose poster
+from collection** copies a poster from a title in the collection.
 
 Collections live in ReelCabin's database, so no file is moved or renamed, and deleting a collection keeps its titles.
 Each person watching your shared library has collections of their own, on their PCs and phones, and sees nobody else's.

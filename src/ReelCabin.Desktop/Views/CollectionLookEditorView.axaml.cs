@@ -5,7 +5,7 @@ using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Views;
 
-/// <summary>A folder tile's colour and the blur of its photo, in Settings and in the Folder look dialog.</summary>
+/// <summary>Folder colour swatches for Settings and the Folder color dialog.</summary>
 public partial class CollectionLookEditorView : UserControl
 {
     public CollectionLookEditorView()

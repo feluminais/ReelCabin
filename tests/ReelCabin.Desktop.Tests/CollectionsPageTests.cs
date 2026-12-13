@@ -308,7 +308,8 @@ public class CollectionsPageTests
         var page = await _world.Collections();
         var menu = page.Items[0].MenuEntries();
 
-        Assert.Equal(["Open", "-", "Rename", "Choose photo", "Choose poster from collection", "Folder look", "Delete collection"], menu.Headers());
+        Assert.Equal(["Open", "-", "Rename", "Customization", "Delete collection"], menu.Headers());
+        Assert.Equal(["Choose photo", "Choose poster from collection", "Folder color"], menu.Entry("Customization").Submenu!().Headers());
         await menu.Choose("Open");
         Assert.True(page.IsOpen);
     }
@@ -321,15 +322,16 @@ public class CollectionsPageTests
         Assert.False(((CollectionTileViewModel)page.Items[0]).HasPhoto);
         _world.PickImage = () => Task.FromResult<byte[]?>([1, 2, 3]);
 
-        await page.Items[0].MenuEntries().Choose("Choose photo");
+        await page.Items[0].MenuEntries().Entry("Customization").Submenu!().Choose("Choose photo");
 
         Assert.Contains("collectionimage:1:3", _world.Library.Edits);
         var tile = (CollectionTileViewModel)page.Items[0];
         Assert.True(tile.HasPhoto);
         Assert.Empty(tile.Previews);
-        Assert.Equal(["Open", "-", "Rename", "Choose photo", "Choose poster from collection", "Remove photo", "Folder look", "Delete collection"], tile.MenuEntries().Headers());
+        var customization = tile.MenuEntries().Entry("Customization").Submenu!();
+        Assert.Equal(["Choose photo", "Choose poster from collection", "Remove photo", "Folder color"], customization.Headers());
 
-        await tile.MenuEntries().Choose("Remove photo");
+        await customization.Choose("Remove photo");
 
         Assert.Contains("collectionimage:1:none", _world.Library.Edits);
         Assert.False(((CollectionTileViewModel)page.Items[0]).HasPhoto);
@@ -342,7 +344,7 @@ public class CollectionsPageTests
         var page = await _world.Collections();
         _world.PickImage = () => Task.FromException<byte[]?>(new InvalidDataException("That file isn't a picture."));
 
-        await page.Items[0].MenuEntries().Choose("Choose photo");
+        await page.Items[0].MenuEntries().Entry("Customization").Submenu!().Choose("Choose photo");
 
         Assert.Equal("That file isn't a picture.", Assert.Single(_world.Messages));
         Assert.DoesNotContain(_world.Library.Edits, e => e.StartsWith("collectionimage", StringComparison.Ordinal));

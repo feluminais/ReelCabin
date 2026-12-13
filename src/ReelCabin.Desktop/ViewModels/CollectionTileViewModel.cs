@@ -43,10 +43,6 @@ public sealed partial class CollectionTileViewModel : PosterItemViewModel
     [ObservableProperty]
     public partial Color? Tint { get; private set; }
 
-    /// <summary>How much the photo is blurred, 0 to 100.</summary>
-    [ObservableProperty]
-    public partial int Blur { get; private set; }
-
     private IEnumerable<PosterCardViewModel> Pictures => Photo is null ? Previews : [Photo];
 
     public override bool IsLookingForPoster => Pictures.Any(p => p.IsLookingForPoster);
@@ -79,9 +75,7 @@ public sealed partial class CollectionTileViewModel : PosterItemViewModel
     public void Wear(CollectionLook look, CollectionLook app)
     {
         Look = look;
-        var shown = look.Over(app);
-        Tint = FolderColors.Parse(shown.Color);
-        Blur = FolderColors.BlurOf(shown);
+        Tint = FolderColors.Parse(look.Color ?? app.Color);
     }
 
     /// <summary>A second tile over the same pictures, to try a look on.</summary>

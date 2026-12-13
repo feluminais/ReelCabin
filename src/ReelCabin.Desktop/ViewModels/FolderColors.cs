@@ -1,5 +1,4 @@
 using System.Globalization;
-using Avalonia.Data.Converters;
 using Avalonia.Media;
 using ReelCabin.Core.Library;
 
@@ -34,11 +33,4 @@ public static class FolderColors
             ? Color.FromUInt32(0xFF000000 | rgb)
             : null;
     }
-
-    /// <summary>The blur of the sample picture in Settings, as much for its width as <see cref="PosterPhoto.Blurred"/> gives a photo.</summary>
-    public static readonly IValueConverter SampleBlur = new FuncValueConverter<int, IEffect?>(percent =>
-        percent == 0 ? null : new ImmutableBlurEffect(percent * 0.3));
-
-    /// <summary>The blur a look asks for, in the range a settings file edited by hand may leave.</summary>
-    public static int BlurOf(CollectionLook look) => Math.Clamp(look.Blur ?? 0, 0, 100);
 }

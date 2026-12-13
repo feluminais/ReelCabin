@@ -449,6 +449,39 @@ public class CardGestureTests
     // ---- Collections on screen ----
 
     [AvaloniaFact]
+    public async Task RightClickOnACollection_OpensCustomizationAsASubmenu()
+    {
+        _world.AddFilms(2);
+        _world.AddCollection(1, "Favourites", 1, 2);
+        var page = await _world.Collections();
+        var view = new CollectionsView { DataContext = page };
+        var window = Show(view);
+        try
+        {
+            var at = Middle(Poster(view, "Favourites"), window);
+            window.MouseDown(at, MouseButton.Right);
+            window.MouseUp(at, MouseButton.Right);
+            Settle(window);
+
+            var menu = OpenMenu(Host<CollectionTile>(view, "Favourites"));
+            Assert.Equal(["Open", "-", "Rename", "Customization", "Delete collection"], Headers(menu));
+            var customization = menu.Items.OfType<MenuItem>().Single(i => (string?)i.Header == "Customization");
+            customization.IsSelected = true;
+            Press(window, PhysicalKey.ArrowRight);
+
+            Assert.True(customization.IsSubMenuOpen);
+            Assert.Equal(["Choose photo", "Folder color"], customization.Items.OfType<MenuItem>().Select(i => i.Header));
+            var folderColor = customization.Items.OfType<MenuItem>().Last();
+            Assert.True(Middle(folderColor, window).X > Middle(customization, window).X);
+            menu.Close();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ATile_OpensItsCollection_AndBackReturns_WithTheFocus()
     {
         _world.AddFilms(6);

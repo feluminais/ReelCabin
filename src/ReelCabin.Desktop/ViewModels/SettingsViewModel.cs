@@ -902,7 +902,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     // ---- Collection tiles ----
 
-    /// <summary>The colour and blur of the collections' folders. A collection can have its own, from its right-click menu.</summary>
+    /// <summary>The default folder colour. Each collection can have its own.</summary>
     public CollectionLookEditor CollectionTiles { get; }
 
     /// <summary>A viewer's PC has no collections.</summary>

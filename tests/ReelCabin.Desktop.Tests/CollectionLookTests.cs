@@ -20,7 +20,7 @@ using SkiaSharp;
 
 namespace ReelCabin.Desktop.Tests;
 
-/// <summary>The colour and blur of collection tiles, for the app and for one collection, and a poster of a collection as its photo.</summary>
+/// <summary>Default and per-collection folder colours, and using a poster as the collection photo.</summary>
 public sealed class CollectionLookTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("reelcabin-look-").FullName;
@@ -78,12 +78,10 @@ public sealed class CollectionLookTests : IDisposable
         _world.CollectionLooks = new CollectionLooks(store);
         var page = await _world.Collections();
         Assert.Null(Tile(page, 1).Tint);
-        Assert.Equal(0, Tile(page, 1).Blur);
 
         store.Update(s => s with { CollectionTiles = new CollectionLook { Color = "#2F7CCB", Blur = 40 } });
         Ui.Flush();
         Assert.Equal(Color.Parse("#2F7CCB"), Tile(page, 1).Tint); // the page open behind Settings follows at once
-        Assert.Equal(40, Tile(page, 1).Blur);
 
         _world.Library.SetCollectionLook(1, new CollectionLook { Color = "#C9483F" });
         _world.Library.SetCollectionLook(2, new CollectionLook { Color = CollectionLook.ThemeColor, Blur = 0 });
@@ -91,35 +89,39 @@ public sealed class CollectionLookTests : IDisposable
         await page.RefreshAsync();
 
         Assert.Same(before, Tile(page, 1)); // repainted in place, so its pictures stay
-        Assert.Equal((Color.Parse("#C9483F"), 40), (Tile(page, 1).Tint, Tile(page, 1).Blur));
-        Assert.Equal(((Color?)null, 0), (Tile(page, 2).Tint, Tile(page, 2).Blur));
+        Assert.Equal(Color.Parse("#C9483F"), Tile(page, 1).Tint);
+        Assert.Null(Tile(page, 2).Tint);
     }
 
     [AvaloniaFact]
-    public async Task FolderLook_IsTriedOnACopy_AndStoredOnSave()
+    public async Task FolderColor_IsTriedOnACopy_AndStoredOnSave()
     {
         Seed();
+        _world.Library.SetCollectionLook(1, new CollectionLook { Blur = 30 });
         var page = await _world.Collections();
         var tile = Tile(page, 1);
+        var customization = tile.MenuEntries().Entry("Customization").Submenu!();
+        var edits = _world.Library.Edits.Count;
         Color? onSample = null;
         _world.OnEditCollectionLook = look =>
         {
+            Assert.False(look.Editor.CanReset);
             look.Editor.Choose(look.Editor.Swatches.Single(s => s.Name == "Teal"));
             onSample = look.Tile.Tint;
             return false;
         };
 
-        await tile.MenuEntries().Choose("Folder look");
+        await customization.Choose("Folder color");
         Assert.Equal(Color.Parse("#1F8A8C"), onSample);
         Assert.Null(tile.Tint); // cancelled: the page's tile never changed
-        Assert.DoesNotContain(_world.Library.Edits, e => e.StartsWith("collectionlook", StringComparison.Ordinal));
+        Assert.Equal(edits, _world.Library.Edits.Count);
 
         _world.OnEditCollectionLook = look =>
         {
             look.Editor.Choose(look.Editor.Swatches.Single(s => s.Name == "Teal"));
             return true;
         };
-        await tile.MenuEntries().Choose("Folder look");
+        await customization.Choose("Folder color");
         Assert.Contains("collectionlook:1:#1F8A8C:-", _world.Library.Edits);
         Assert.Equal(Color.Parse("#1F8A8C"), Tile(page, 1).Tint);
 
@@ -131,11 +133,11 @@ public sealed class CollectionLookTests : IDisposable
             Assert.False(look.Editor.CanReset);
             return true;
         };
-        await tile.MenuEntries().Choose("Folder look");
+        await customization.Choose("Folder color");
         Assert.Contains("collectionlook:1:-:-", _world.Library.Edits);
-        var edits = _world.Library.Edits.Count;
+        edits = _world.Library.Edits.Count;
         _world.OnEditCollectionLook = _ => true;
-        await tile.MenuEntries().Choose("Folder look");
+        await customization.Choose("Folder color");
         Assert.Equal(edits, _world.Library.Edits.Count);
     }
 
@@ -144,14 +146,11 @@ public sealed class CollectionLookTests : IDisposable
     {
         var editor = new CollectionLookEditor(new CollectionLook(), new CollectionLook { Color = "#C9483F", Blur = 30 });
         Assert.Equal("Red", editor.Swatches.Single(s => s.IsSelected).Name);
-        Assert.Equal((30, "30%"), (editor.BlurPercent, editor.BlurText));
 
         editor.Choose(editor.Swatches[0]);
-        editor.Blur = 0;
 
-        Assert.Equal(new CollectionLook { Color = CollectionLook.ThemeColor, Blur = 0 }, editor.Look);
+        Assert.Equal(new CollectionLook { Color = CollectionLook.ThemeColor }, editor.Look);
         Assert.Null(editor.Tint);
-        Assert.Equal("Off", editor.BlurText);
     }
 
     [Fact]
@@ -179,27 +178,21 @@ public sealed class CollectionLookTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task ABlurredPicture_IsMadeOnce_AndTheSharpOneStaysUntilItIsThere()
+    public async Task ACollectionPhoto_StaysSharpWithSavedBlur()
     {
         var path = Stripes("stripes.png", 200, 300);
-        var image = new PosterImage { DecodeWidth = 100, LocalPath = path };
-        var window = new Window { Width = 100, Height = 150, Content = image };
+        var withPhoto = CollectionTileViewModel.For(
+            new CollectionView(1, "Alien saga", []) { PosterPath = path },
+            new PosterLoader((_, _, _) => Task.FromResult<string?>(path)), _ => { });
+        withPhoto.Wear(new CollectionLook { Blur = 100 }, new CollectionLook { Blur = 80 });
+        var folder = new CollectionFolder { DataContext = withPhoto };
+        var window = new Window { Width = 180, Height = 250, Content = folder };
         window.Show();
+        withPhoto.RequestPoster();
+        var image = folder.GetVisualDescendants().OfType<PosterImage>().Single();
         await Ui.WaitUntil(() => image.Image is not null);
-        var sharp = image.Image!;
 
-        image.Blur = 50;
-        Assert.Same(sharp, image.Image);
-        await Ui.WaitUntil(() => !ReferenceEquals(image.Image, sharp));
-        Assert.Equal(sharp.PixelSize, image.Image!.PixelSize);
-        Assert.False(image.IsFadingIn);
-        Assert.InRange(Spread(image.Image), 0, 40); // the black and white stripes run into one grey
-
-        var other = new PosterImage { DecodeWidth = 100, LocalPath = path, Blur = 50 };
-        var second = new Window { Width = 100, Height = 150, Content = other };
-        second.Show();
-        Assert.Same(image.Image, other.Image); // the cached one, drawn at once
-        second.Close();
+        Assert.InRange(Spread(image.Image!), 200, 255);
         window.Close();
     }
 
@@ -291,7 +284,7 @@ public sealed class CollectionLookTests : IDisposable
     {
         Seed();
         var page = await _world.Collections();
-        Assert.DoesNotContain("Choose poster from collection", Tile(page, 2).MenuEntries().Headers());
+        Assert.DoesNotContain("Choose poster from collection", Tile(page, 2).MenuEntries().Entry("Customization").Submenu!().Headers());
         _world.OnChooseCollectionPoster = async picker =>
         {
             Assert.Equal("Alien saga", picker.Name);
@@ -299,7 +292,7 @@ public sealed class CollectionLookTests : IDisposable
             await Task.CompletedTask;
         };
 
-        await Tile(page, 1).MenuEntries().Choose("Choose poster from collection");
+        await Tile(page, 1).MenuEntries().Entry("Customization").Submenu!().Choose("Choose poster from collection");
         await page.RefreshAsync();
 
         Assert.True(Tile(page, 1).HasPhoto);
@@ -326,8 +319,7 @@ public sealed class CollectionLookTests : IDisposable
         var unchanged = settings.ModifiedCount;
 
         settings.CollectionTiles.Choose(settings.CollectionTiles.Swatches.Single(s => s.Name == "Green"));
-        settings.CollectionTiles.Blur = 20;
-        Assert.Equal(new CollectionLook { Color = "#3F8F50", Blur = 20 }, Store().Load().CollectionTiles);
+        Assert.Equal(new CollectionLook { Color = "#3F8F50" }, Store().Load().CollectionTiles);
         Assert.Equal(unchanged + 1, settings.ModifiedCount);
         Assert.Equal("Green", Settings(Store()).CollectionTiles.Swatches.Single(s => s.IsSelected).Name);
 
@@ -335,10 +327,10 @@ public sealed class CollectionLookTests : IDisposable
         Assert.Equal(new CollectionLook(), Store().Load().CollectionTiles);
         Assert.Equal(unchanged, settings.ModifiedCount);
 
-        settings.CollectionTiles.Blur = 70;
+        settings.CollectionTiles.Choose(settings.CollectionTiles.Swatches.Single(s => s.Name == "Red"));
         settings.ResetToDefaultsCommand.Execute(null);
         Assert.Equal(new CollectionLook(), Store().Load().CollectionTiles);
-        Assert.Equal(0, settings.CollectionTiles.BlurPercent);
+        Assert.Null(settings.CollectionTiles.Tint);
     }
 
     [AvaloniaFact]
@@ -351,7 +343,7 @@ public sealed class CollectionLookTests : IDisposable
         File.WriteAllText(path, """{ "CollectionTiles": { "Color": "reddish", "Blur": 900 } }""");
         var editor = Settings(Store()).CollectionTiles;
         Assert.Null(editor.Tint);
-        Assert.Equal(100, editor.BlurPercent);
+        Assert.Null(editor.Look.Blur);
     }
 
     // ---- The controls ----

@@ -31,7 +31,7 @@
         </Style>
     </UserControl.Styles>
     <StackPanel Spacing="8">
-        <TextBlock Text="Folder colour" />
+        <TextBlock Text="Folder color" />
         <ItemsControl x:Name="SwatchList" ItemsSource="{Binding Swatches}" Margin="-7,0,0,0" MaxWidth="290" HorizontalAlignment="Left">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -48,13 +48,5 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel Spacing="8" Margin="0,12,0,0" IsVisible="{Binding HasPhoto}">
-            <TextBlock Text="Photo blur" />
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Slider x:Name="BlurSlider" Width="136" Minimum="0" Maximum="100" TickFrequency="{x:Static vm:CollectionLookEditor.BlurStep}"
-                        IsSnapToTickEnabled="True" Value="{Binding Blur}" VerticalAlignment="Center" AutomationProperties.Name="Photo blur" />
-                <TextBlock Text="{Binding BlurText}" MinWidth="40" VerticalAlignment="Center" />
-            </StackPanel>
-        </StackPanel>
     </StackPanel>
 </UserControl>

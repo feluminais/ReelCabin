@@ -3,22 +3,22 @@ using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Desktop.ViewModels;
 
-/// <summary>The colour and blur of every collection that has none of its own, following settings.json.</summary>
+/// <summary>The default folder colour for collections, following settings.json.</summary>
 public sealed class CollectionLooks
 {
     private volatile CollectionLook _app = new();
 
-    /// <summary>The theme's colour and no blur.</summary>
+    /// <summary>The theme's colour.</summary>
     public CollectionLooks()
     {
     }
 
     public CollectionLooks(SettingsStore settings)
     {
-        _app = settings.Load().CollectionTiles ?? new();
+        _app = new CollectionLook { Color = settings.Load().CollectionTiles?.Color };
         settings.Changed += saved =>
         {
-            var look = saved.CollectionTiles ?? new();
+            var look = new CollectionLook { Color = saved.CollectionTiles?.Color };
             if (look == _app) return;
 
             _app = look;

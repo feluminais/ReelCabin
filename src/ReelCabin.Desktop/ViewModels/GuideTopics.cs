@@ -281,11 +281,10 @@ public static class GuideTopics
                     "On Movies or Shows, drag a title onto a collection's name in the strip that appears. Selected titles go together.",
                     "In the Custom sort, drag a poster to a new place.",
                 ]),
-                new("The folder's look",
+                new("Folder color and photo",
                 [
-                    "Right-click a collection. Choose photo takes a picture file, and Choose poster from collection takes a poster of a title inside it.",
-                    "Folder look, in the same menu: sets the folder's colour and blurs its photo. Use default goes back to the look in Settings.",
-                    "Collection tiles, in Settings > Title cards: sets both for every collection without a look of its own.",
+                    "Right-click a collection and open Customization. Choose photo takes a picture file. Choose poster from collection appears when a title in the collection has a poster.",
+                    "Folder color sets the color for this folder. Use default goes back to the color under Settings > Title cards > Collection tiles.",
                 ]),
                 new("Notes",
                 [

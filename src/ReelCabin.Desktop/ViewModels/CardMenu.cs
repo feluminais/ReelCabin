@@ -197,18 +197,19 @@ public sealed class CardMenu
         };
         if (CanEdit)
         {
-            entries.Add(new("Choose photo", () => ChooseCollectionPhotoAsync(tile.Id, [tile], page)));
+            var customization = new List<MenuEntry>
+            {
+                new("Choose photo", () => ChooseCollectionPhotoAsync(tile.Id, [tile], page)),
+            };
             if (titles?.Any(t => t.PosterPath is not null) == true)
-                entries.Add(new("Choose poster from collection", () => ChooseCollectionPosterAsync(tile, titles, page)));
+                customization.Add(new("Choose poster from collection", () => ChooseCollectionPosterAsync(tile, titles, page)));
+            if (tile.HasPhoto)
+                customization.Add(new("Remove photo", () => EditAsync(
+                    "remove the collection's photo", library => library.SetCollectionImage(tile.Id, null), [tile], page)));
+            customization.Add(new("Folder color", () => EditCollectionLookAsync(tile, page)));
+            entries.Add(new("Customization") { Submenu = () => customization });
         }
 
-        if (CanEdit && tile.HasPhoto)
-        {
-            entries.Add(new("Remove photo", () => EditAsync(
-                "remove the collection's photo", library => library.SetCollectionImage(tile.Id, null), [tile], page)));
-        }
-
-        if (CanEdit) entries.Add(new("Folder look", () => EditCollectionLookAsync(tile, page)));
         entries.Add(new("Delete collection", () => DeleteCollectionAsync(tile.Id, tile.Name, [tile], page)) { IsDanger = true });
         return entries;
     }
@@ -244,9 +245,9 @@ public sealed class CardMenu
     private async Task EditCollectionLookAsync(CollectionTileViewModel tile, ICardPage page)
     {
         var model = new CollectionLookViewModel(tile, _s.CollectionLooks.App);
-        if (!await Dialogs.EditCollectionLook(model) || model.Editor.Look == tile.Look) return;
+        if (!await Dialogs.EditCollectionLook(model) || model.Editor.Look.Color == tile.Look.Color) return;
 
-        await EditAsync("change the folder's look", library => library.SetCollectionLook(tile.Id, model.Editor.Look), [tile], page);
+        await EditAsync("change the folder's color", library => library.SetCollectionLook(tile.Id, model.Editor.Look), [tile], page);
     }
 
     public async Task RenameCollectionAsync(int id, string name, IReadOnlyList<PosterItemViewModel> items, ICardPage page)

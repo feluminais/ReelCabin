@@ -11,7 +11,7 @@
             <Panel>
                 <Border Margin="3" CornerRadius="4" ClipToBounds="True" IsVisible="{Binding HasPhoto}">
                     <controls:PosterImage LocalPath="{Binding Photo.PosterLocalPath, FallbackValue={x:Null}}" Title="{Binding Name}"
-                                          DecodeWidth="{DynamicResource PosterDecodeWidth}" Blur="{Binding Blur}" />
+                                          DecodeWidth="{DynamicResource PosterDecodeWidth}" />
                 </Border>
                 <ItemsControl ItemsSource="{Binding Previews}" IsVisible="{Binding !HasPhoto}">
                     <ItemsControl.ItemsPanel>

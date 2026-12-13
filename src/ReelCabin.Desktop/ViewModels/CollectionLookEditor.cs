@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ReelCabin.Core.Library;
@@ -24,23 +23,18 @@ public sealed partial class FolderSwatch(string name, string? code) : Observable
 }
 
 /// <summary>
-/// The colour and blur of a folder tile, for the app (Settings) or for one collection (its Folder look dialog). For a
-/// collection, what it has none of its own of shows the app's.
+/// The colour of a folder tile, for the app (Settings) or for a collection (its Folder color dialog).
 /// </summary>
 public sealed partial class CollectionLookEditor : ObservableObject
 {
-    public const double BlurStep = 10;
-
     private readonly CollectionLook? _app;
     private bool _typing;
 
     /// <param name="look">The look to start from.</param>
     /// <param name="app">The app's look, for a collection. Null when this is the app's own.</param>
-    /// <param name="hasPhoto">The tile has a photo to blur.</param>
-    public CollectionLookEditor(CollectionLook look, CollectionLook? app = null, bool hasPhoto = true)
+    public CollectionLookEditor(CollectionLook look, CollectionLook? app = null)
     {
         _app = app;
-        HasPhoto = hasPhoto;
         Swatches =
         [
             new FolderSwatch("Theme", CollectionLook.ThemeColor),
@@ -52,35 +46,13 @@ public sealed partial class CollectionLookEditor : ObservableObject
 
     public IReadOnlyList<FolderSwatch> Swatches { get; }
 
-    public bool HasPhoto { get; }
-
-    /// <summary>What is kept: only what differs from what it falls back to.</summary>
+    /// <summary>The chosen colour, or the default when none was chosen.</summary>
     public CollectionLook Look { get; private set; } = new();
 
-    private CollectionLook Shown => Look.Over(_app ?? new CollectionLook());
-
     /// <summary>The folder's colour. Null is the theme's.</summary>
-    public Color? Tint => FolderColors.Parse(Shown.Color);
+    public Color? Tint => FolderColors.Parse(Look.Color ?? _app?.Color);
 
-    /// <summary>The blur shown, 0 to 100.</summary>
-    public double Blur
-    {
-        get => FolderColors.BlurOf(Shown);
-        set
-        {
-            var percent = (int)Math.Round(value);
-            if (percent == FolderColors.BlurOf(Shown)) return;
-
-            Set(Look with { Blur = percent });
-            Settle();
-        }
-    }
-
-    public int BlurPercent => FolderColors.BlurOf(Shown);
-
-    public string BlurText => BlurPercent == 0 ? "Off" : string.Create(CultureInfo.InvariantCulture, $"{BlurPercent}%");
-
-    public bool CanReset => Look != new CollectionLook();
+    public bool CanReset => Look.Color is not null;
 
     /// <summary>The look was settled on: a click, the end of a drag, a colour typed. Not raised while the pointer drags.</summary>
     public event Action? Settled;
@@ -161,11 +133,9 @@ public sealed partial class CollectionLookEditor : ObservableObject
 
     private void Set(CollectionLook look)
     {
-        // The app's own look falls back to the theme's colour and no blur, so those are not worth keeping.
-        Look = _app is not null ? look : new CollectionLook
+        Look = new CollectionLook
         {
-            Color = look.Color == CollectionLook.ThemeColor ? null : look.Color,
-            Blur = look.Blur == 0 ? null : look.Blur,
+            Color = _app is null && look.Color == CollectionLook.ThemeColor ? null : look.Color,
         };
         var shown = Tint is { } tint ? FolderColors.Code(tint) : CollectionLook.ThemeColor;
         var chosen = Swatches.FirstOrDefault(s => s.Code == shown) ?? Swatches[^1];
@@ -173,20 +143,17 @@ public sealed partial class CollectionLookEditor : ObservableObject
         Swatches[^1].Color = chosen.IsCustom ? Tint : null;
         OnPropertyChanged(nameof(Look));
         OnPropertyChanged(nameof(Tint));
-        OnPropertyChanged(nameof(Blur));
-        OnPropertyChanged(nameof(BlurPercent));
-        OnPropertyChanged(nameof(BlurText));
         OnPropertyChanged(nameof(CanReset));
     }
 }
 
-/// <summary>"Folder look" for one collection: the editor, and a copy of its tile that wears what is being chosen.</summary>
+/// <summary>"Folder color" for one collection, with a live preview of its tile.</summary>
 public sealed class CollectionLookViewModel
 {
     public CollectionLookViewModel(CollectionTileViewModel tile, CollectionLook app)
     {
         Tile = tile.Sample();
-        Editor = new CollectionLookEditor(tile.Look, app, tile.HasPhoto);
+        Editor = new CollectionLookEditor(tile.Look, app);
         Tile.Wear(Editor.Look, app);
         Editor.PropertyChanged += (_, e) =>
         {
