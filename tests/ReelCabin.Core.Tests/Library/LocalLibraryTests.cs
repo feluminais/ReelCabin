@@ -505,6 +505,29 @@ public sealed class LocalLibraryTests : IDisposable
     }
 
     [Fact]
+    public async Task Title_ListsUnwatchedRegularSeasonsWithNoFiles()
+    {
+        var show = ShowTitle("Brassic", 92621, 6, 6, 8, 8, 8, 7, 6);
+        var first = await Linked("Brassic.S01E01.mkv", show, (1, 1));
+        _titles.UpsertEpisodes(show, new SeasonDetails(0, [new EpisodeDetails(0, 1, "Special", 45, null)]));
+
+        var seasons = _library.Title(show)!.Seasons;
+
+        Assert.Equal([1, 2, 3, 4, 5, 6, 7], seasons.Select(s => s.Number));
+        Assert.Equal([6, 6, 8, 8, 8, 7, 6], seasons.Select(s => s.Episodes.Count));
+        Assert.Equal(first, seasons[0].Episodes[0].FileId);
+        Assert.All(seasons.Skip(1).SelectMany(s => s.Episodes), episode =>
+        {
+            Assert.Null(episode.FileId);
+            Assert.False(episode.Watched);
+            Assert.False(episode.Missing);
+        });
+        Assert.Equal(first, _library.NextEpisodeFileId(show));
+        var shared = _library.ForViewer(Viewer.Owner with { OverNetwork = true });
+        Assert.Equal(1, Assert.Single(shared.Title(show)!.Seasons).Number);
+    }
+
+    [Fact]
     public async Task Title_GivesAMoviesLength_FromTheSourceElseItsPlayedFile()
     {
         var listed = _titles.Upsert(new TitleDetails(949, TitleKind.Movie, "Heat", 1995, null, null, 7.0, null, 170, [],

@@ -178,8 +178,9 @@ public sealed partial class LocalLibrary
         var seasons = new List<SeasonView>();
         foreach (var group in _titles.Episodes(titleId).GroupBy(e => e.Season))
         {
-            // A season the library holds nothing of, and the viewer watched nothing of, is TMDB's list, not the user's.
-            if (!group.Any(e => filesByEpisode.ContainsKey(e.Id) || snapshot.WatchedEpisodes.Contains(e.Id))) continue;
+            // The owner's local page lists the whole regular run. Specials and shared views still need a file or watch history.
+            var includeUnownedSeason = snapshot.SeesHidden && group.Key > 0;
+            if (!includeUnownedSeason && !group.Any(e => filesByEpisode.ContainsKey(e.Id) || snapshot.WatchedEpisodes.Contains(e.Id))) continue;
 
             // An episode the viewer may not see is not listed, not even as an empty row with its name.
             var rows = group.Where(e => snapshot.SeesHidden || !snapshot.IsHidden(TargetKind.Episode, e.Id))
