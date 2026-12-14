@@ -167,11 +167,13 @@ internal sealed class TmdbTvDetails
 internal sealed class TmdbSeasonSummary
 {
     [JsonPropertyName("season_number")] public int SeasonNumber { get; set; }
+    [JsonPropertyName("name")] public string? Name { get; set; }
 }
 
 internal sealed class TmdbSeason
 {
     [JsonPropertyName("season_number")] public int SeasonNumber { get; set; }
+    [JsonPropertyName("name")] public string? Name { get; set; }
     [JsonPropertyName("episodes")] public List<TmdbEpisode>? Episodes { get; set; }
 }
 

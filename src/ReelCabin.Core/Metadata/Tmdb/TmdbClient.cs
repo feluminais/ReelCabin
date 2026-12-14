@@ -247,6 +247,13 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
             .ConfigureAwait(false);
         var ended = show.Status is "Ended" or "Canceled";
         var runtime = show.EpisodeRunTime is { Count: > 0 } runtimes && runtimes[0] > 0 ? runtimes[0] : (int?)null;
+        var seasonNames = new Dictionary<int, string>();
+        foreach (var s in show.Seasons ?? [])
+        {
+            if (SeasonDetails.CustomSeasonName(s.SeasonNumber, s.Name) is { } name)
+                seasonNames[s.SeasonNumber] = name;
+        }
+
         return new TitleDetails(show.Id, TitleKind.Show, show.Name ?? "", ParseYear(show.FirstAirDate),
             ended ? ParseYear(show.LastAirDate) : null, NullIfEmpty(show.Overview),
             RatingOf(show.VoteAverage, show.VoteCount), NullIfEmpty(show.PosterPath),
@@ -255,7 +262,7 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
             Facts: FactsOf(show.Genres, show.AggregateCredits?.Cast, show.CreatedBy?.Select(c => (c.Id, c.Name)),
                 show.OriginalLanguage, runtime) with { EpisodeCount = show.NumberOfEpisodes is > 0 ? show.NumberOfEpisodes : null },
             From: TitleSource.Tmdb,
-            Cast: CastOf(show.AggregateCredits?.Cast)) { TmdbVotes = show.VoteCount };
+            Cast: CastOf(show.AggregateCredits?.Cast)) { TmdbVotes = show.VoteCount, SeasonNames = seasonNames };
     }
 
     public async Task<SeasonDetails> GetSeasonAsync(int showTmdbId, int season, CancellationToken ct)
@@ -268,7 +275,11 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
                 e.Runtime is > 0 ? e.Runtime : null, ParseDate(e.AirDate),
                 NullIfEmpty(e.Overview), RatingOf(e.VoteAverage, e.VoteCount), e.VoteCount, NullIfEmpty(e.StillPath)))
             .ToList();
-        return new SeasonDetails(dto.SeasonNumber, episodes) { From = TitleSource.Tmdb };
+        return new SeasonDetails(dto.SeasonNumber, episodes)
+        {
+            From = TitleSource.Tmdb,
+            Name = SeasonDetails.CustomSeasonName(dto.SeasonNumber, dto.Name),
+        };
     }
 
     // ---- as one of the title sources: asked with the ids a title is known by ---------------------

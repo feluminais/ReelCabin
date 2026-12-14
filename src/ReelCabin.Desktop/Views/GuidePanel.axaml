@@ -95,7 +95,7 @@
 
         <ScrollViewer x:Name="GuideBody" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
             <ContentControl Content="{Binding Current}" Margin="24,12,24,20" MaxWidth="{DynamicResource ReadingWidth}"
-                            HorizontalAlignment="Left">
+                            HorizontalAlignment="Stretch">
                 <ContentControl.DataTemplates>
                     <DataTemplate DataType="vm:GuideKeys">
                         <views:KeyGuidePanel />

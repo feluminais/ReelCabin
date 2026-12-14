@@ -97,6 +97,18 @@ public sealed record UiSizes(
         Math.Ceiling(PosterHeight + (CardRatings.Layout is RatingLayout.Stacked or RatingLayout.CompactStacked ? 106 : 86) * TextScale);
 
     /// <summary>
+    /// Home's Continue watching shelf: poster, name and rating lines without a subtitle line or grid-row bottom margin.
+    /// </summary>
+    public double ContinueShelfHeight =>
+        Math.Ceiling(PosterHeight + (CardRatings.Layout is RatingLayout.Stacked or RatingLayout.CompactStacked ? 76 : 52) * TextScale);
+
+    /// <summary>
+    /// Home's Recently added shelf: poster, name, rating and subtitle lines without the grid-row bottom margin.
+    /// </summary>
+    public double RecentShelfHeight =>
+        Math.Ceiling(PosterHeight + (CardRatings.Layout is RatingLayout.Stacked or RatingLayout.CompactStacked ? 98 : 74) * TextScale);
+
+    /// <summary>
     /// How much taller than at 100% the rows of a title page's list are, so their text fits. In eighths, which keep
     /// every size made from it a whole pixel.
     /// </summary>
@@ -145,6 +157,8 @@ public sealed record UiSizes(
         resources["PosterDecodeWidth"] = DecodeWidth(PosterWidth, renderScaling);
         resources["PosterGap"] = PosterGap;
         resources["PosterCellHeight"] = PosterCellHeight;
+        resources["ContinueShelfHeight"] = ContinueShelfHeight;
+        resources["RecentShelfHeight"] = RecentShelfHeight;
         resources["CardRatingLayout"] = CardRatings.Layout;
         resources["CardVotesFit"] = CardRatings.Votes || !ShowVoteCounts;
         resources["ScrollLongText"] = ScrollText;
@@ -166,6 +180,11 @@ public sealed record UiSizes(
         resources["NavItemHeight"] = Math.Round(36 * TextScale);
         // The widest a column of settings or prose gets, so lines stay the same length in characters as text grows.
         resources["ReadingWidth"] = Math.Round(640 * TextScale);
+        resources["SettingsWidth"] = Math.Round(760 * TextScale);
+        resources["ContentWidth"] = Math.Round(960 * TextScale);
+        resources["TitlePageWidth"] = Math.Round(1160 * TextScale);
+        resources["SharingWideWidth"] = Math.Round(1180 * TextScale);
+        resources["SearchPillMaxWidth"] = Math.Min(520, Math.Round(420 * TextScale));
         // The same for the size the guide opens at, and its sidebar.
         resources["GuideWidth"] = Math.Round(780 * TextScale);
         resources["GuideHeight"] = Math.Round(590 * TextScale);

@@ -267,7 +267,7 @@ public sealed class FirstFrameTests : IDisposable
 
         var shown = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
         Assert.Contains("Anna", shown);
-        Assert.Contains("Anna joined on Pixel 9", shown);
+        Assert.Contains(shown, text => text?.Contains("Anna joined on Pixel 9", StringComparison.Ordinal) == true);
         window.Close();
         await page.RefreshAsync();
     }

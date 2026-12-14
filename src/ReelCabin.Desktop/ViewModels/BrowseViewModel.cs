@@ -28,7 +28,7 @@ public sealed record BrowseTarget(string Name, IReadOnlyList<TitleFilter> Filter
 
 /// <summary>The filters of a results page, for the next one to start with.</summary>
 /// <param name="VoteSource">The source picked for the votes, as an index of the page's list. Null when none was picked.</param>
-public sealed record BrowseFilters(FilterPicks Panel, double VoteThresholdIndex, int? VoteSource, bool MainOnly, bool SecondaryOnly);
+public sealed record BrowseFilters(FilterPicks Panel, string? MinimumVotes, string? MaximumVotes, int? VoteSource, bool MainOnly, bool SecondaryOnly);
 
 /// <summary>
 /// The page behind a genre, person or decade picked in the search: library titles first, then the watchlist, then, for a
@@ -99,13 +99,14 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     /// <summary>Every filter of the page, those it doesn't show included, so they reach a later page that does.</summary>
     public BrowseFilters Filters
     {
-        get => new(_filter.Picks, _filter.VoteThresholdIndex, _filter.PickedVoteSource, _filter.MainOnly, _filter.SecondaryOnly);
+        get => new(_filter.Picks, _filter.MinimumVotesText, _filter.MaximumVotesText, _filter.PickedVoteSource, _filter.MainOnly, _filter.SecondaryOnly);
         set
         {
             ArgumentNullException.ThrowIfNull(value);
 
             _filter.Picks = value.Panel;
-            _filter.VoteThresholdIndex = value.VoteThresholdIndex;
+            _filter.MinimumVotesText = value.MinimumVotes;
+            _filter.MaximumVotesText = value.MaximumVotes;
             _filter.VoteSourceIndex = value.VoteSource ?? _filter.VoteSourceIndex;
             _filter.PickedVoteSource = value.VoteSource;
             _filter.MainOnly = value.MainOnly;
@@ -294,7 +295,13 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         {
             var matches = cards.Where(card => card.Subject is { } s && filter.Matches(s));
             if (byPart) matches = matches.Where(MatchesRole);
-            if (_filter.ShowVoteFilter && _filter.MinimumVotes > 0) matches = matches.Where(c => Rating(c) is > 0 && KnownVotes(c, _filter.ActiveVoteSource) >= _filter.MinimumVotes);
+            if (_filter.HasVoteRange && _filter.VoteError is null)
+            {
+                var minimum = _filter.MinimumVotes;
+                var maximum = _filter.MaximumVotes;
+                matches = matches.Where(c => Rating(c) is > 0 && KnownVotes(c, _filter.ActiveVoteSource) is > 0 and var votes
+                    && votes >= minimum && votes <= maximum);
+            }
             return SortIndex switch
             {
                 1 => matches.OrderBy(c => Year(c) ?? int.MaxValue).ToList(),
@@ -400,6 +407,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     {
         var card = PosterCardViewModel.For(entry, _s.Posters, _ => _openOnline(entry.TmdbId, entry.Kind), _ => { }, listed: !IsActorPage, note: note)
             .Limit(_s.VisibleRatings);
+        card.PrepareSearchResult(_s.Search, _s.VisibleRatings);
         card.Menu = () =>
         [
             OpenEntry(entry.TmdbId, entry.Kind),
@@ -417,6 +425,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     {
         var card = PosterCardViewModel.For(candidate, _s.Posters, _ => _openOnline(candidate.TmdbId, candidate.Kind), note)
             .Limit(_s.VisibleRatings);
+        card.PrepareSearchResult(_s.Search, _s.VisibleRatings);
         card.Menu = () => _s.Watchlist is null
             ? [OpenEntry(candidate.TmdbId, candidate.Kind)]
             :

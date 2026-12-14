@@ -61,6 +61,9 @@ public sealed class Marquee : Decorator
     /// <summary>How far the line has to move for its end to show; 0 while it fits or isn't scrolling.</summary>
     public double Overflow { get; private set; }
 
+    /// <summary>The line is wider than its room, whether or not scrolling is on.</summary>
+    public bool IsCut { get; private set; }
+
     /// <summary>How far to the left the line stands now.</summary>
     public double Offset => -_shift.X;
 
@@ -110,6 +113,7 @@ public sealed class Marquee : Decorator
         if (Child is not { } child) return finalSize;
 
         var cut = _natural > finalSize.Width + 0.5;
+        IsCut = cut;
         Overflow = IsScrolling && cut ? _natural - finalSize.Width : 0;
         child.Arrange(new Rect(0, 0, IsScrolling ? Math.Max(finalSize.Width, Math.Ceiling(_natural)) : finalSize.Width, finalSize.Height));
         child.RenderTransform = _shift;

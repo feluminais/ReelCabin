@@ -260,6 +260,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
             Facts.ShowCast(tmdbId, kind, answer.Value?.Cast);
             ShowImdbId(answer.Value?.ImdbId);
+            Graph?.SetSeasonNames(answer.Value?.SeasonNames);
         }
         catch (Exception e)
         {
@@ -839,14 +840,11 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         Overview = details.Overview;
         Facts.ShowFacts(_tmdbId, details.Kind, details.Facts);
         if (details.Cast is { } cast)
-        {
-            _castAsked = (_tmdbId, details.Kind);
             Facts.ShowCast(_tmdbId, details.Kind, cast);
-        }
-        else
-        {
+        if (details.Cast is null || (details.Kind == TitleKind.Show && details.SeasonNames is null && details.AnsweredBy(TitleSource.Tmdb)))
             LoadCast(_tmdbId, details.Kind);
-        }
+        else
+            _castAsked = (_tmdbId, details.Kind);
 
         if (details.ImdbId is { } imdbId) ShowImdbId(imdbId);
         ShowPoster(details.PosterPath);
@@ -862,7 +860,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         if (!_s.VisibleRatings.ShowsAnySource) return; // this graph holds nothing but ratings
 
         Graph = new EpisodeGraphViewModel(
-            _tmdbId, details.SeasonNumbers, _s.Search, _s.Posters.LoadStillAsync, ratings: _s.VisibleRatings, hub: _s.Hub, showName: details.Name)
+            _tmdbId, details.SeasonNumbers, _s.Search, _s.Posters.LoadStillAsync, ratings: _s.VisibleRatings, hub: _s.Hub,
+            showName: details.Name, seasonNames: details.SeasonNames)
         {
             RatingEdits = _s.EpisodeRatings,
             AskRating = _s.Dialogs.AskName,

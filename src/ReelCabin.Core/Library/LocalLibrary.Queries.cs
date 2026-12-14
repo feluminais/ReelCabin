@@ -175,6 +175,9 @@ public sealed partial class LocalLibrary
             }
         }
 
+        var seasonNames = title.TmdbId is { } cachedShowId
+            ? _cache?.GetTitle(CacheScope.Library, cachedShowId, TitleKind.Show)?.Details.SeasonNames
+            : null;
         var seasons = new List<SeasonView>();
         foreach (var group in _titles.Episodes(titleId).GroupBy(e => e.Season))
         {
@@ -186,7 +189,12 @@ public sealed partial class LocalLibrary
             var rows = group.Where(e => snapshot.SeesHidden || !snapshot.IsHidden(TargetKind.Episode, e.Id))
                 .Select(e => EpisodeRowOf(snapshot, e, filesByEpisode.GetValueOrDefault(e.Id), unread)).ToList();
             var id = LibraryIds.Season(titleId, group.Key);
-            var fallbackName = group.Key == 0 ? "Specials" : $"Season {group.Key}";
+            var customName = seasonNames?.TryGetValue(group.Key, out var cachedName) == true
+                ? cachedName
+                : title.TmdbId is { } showTmdbId
+                    ? _cache?.GetSeason(CacheScope.Library, showTmdbId, group.Key)?.Details.Name
+                    : null;
+            var fallbackName = SeasonDetails.FormatSeasonName(group.Key, customName);
             seasons.Add(new SeasonView(
                 id, group.Key, snapshot.NameOverride(TargetKind.Season, id) ?? fallbackName,
                 snapshot.IsHidden(TargetKind.Season, id), rows));

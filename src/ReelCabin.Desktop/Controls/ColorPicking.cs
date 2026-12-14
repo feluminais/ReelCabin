@@ -201,7 +201,10 @@ public sealed class HueStrip : ColorSurface
     public static readonly StyledProperty<double> BrightnessProperty = ColorField.BrightnessProperty.AddOwner<HueStrip>();
 
     /// <summary>Every hue from red round to red.</summary>
-    public static readonly IBrush Hues = Rainbow();
+    public static readonly IBrush Hues = Rainbow(1, 1);
+
+    // Keep the tiny folder legible without full-intensity primaries against the page.
+    public static readonly IBrush SwatchHues = Rainbow(0.56, 0.88);
 
     private const double KeyStep = 3;
     private const double Last = 359; // 360 is red again, where the grip would jump back to the start
@@ -239,10 +242,10 @@ public sealed class HueStrip : ColorSurface
     // Grey and black have no hue to show, so the strip gives them one: its answer is a colour with the least of both.
     private void PickHue(double hue) => Pick(Math.Clamp(hue, 0, Last), Math.Max(Saturation, 0.1), Math.Max(Brightness, 0.1));
 
-    private static IBrush Rainbow()
+    private static IBrush Rainbow(double saturation, double brightness)
     {
         var brush = new LinearGradientBrush { StartPoint = RelativePoint.TopLeft, EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative) };
-        for (var i = 0; i <= 6; i++) brush.GradientStops.Add(new GradientStop(new HsvColor(1, i * 60 % 360, 1, 1).ToRgb(), i / 6.0));
+        for (var i = 0; i <= 6; i++) brush.GradientStops.Add(new GradientStop(new HsvColor(1, i * 60 % 360, saturation, brightness).ToRgb(), i / 6.0));
         return brush.ToImmutable();
     }
 }

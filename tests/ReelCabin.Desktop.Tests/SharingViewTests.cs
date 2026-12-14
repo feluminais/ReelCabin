@@ -255,11 +255,47 @@ public sealed class SharingViewTests
         page.Opened();
         var window = await Show(page);
 
-        var list = window.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "ActivityList");
-        var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().Single();
-        Assert.True(list.Bounds.Height <= 240.5);
+        var scroll = window.GetVisualDescendants().OfType<ScrollViewer>().Single(c => c.Name == "ActivityList");
+        Assert.True(scroll.Bounds.Height <= 240.5);
         Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ActivityLog_SelectsAcrossMultipleLinesIncludingTimestamps()
+    {
+        var rows = new List<SharingActivityRow>
+        {
+            new(1, "14 Dec 19:06", "Anna started South Park S01E02"),
+            new(2, "14 Dec 18:41", "Anna signed in on Pixel 9"),
+            new(3, "08:48", "Anna joined on Pixel 9"),
+        };
+        var owner = new Window();
+        owner.Show();
+        var dialog = new SharingDialog(new SharingPanel { Step = new ActivityStep(rows) });
+        var shown = dialog.ShowDialog(owner);
+        Settle(dialog);
+
+        var log = dialog.GetVisualDescendants().OfType<SelectableTextBlock>().Single();
+        log.SelectAll();
+        var selected = log.SelectedText;
+        Assert.Contains("14 Dec 19:06  Anna started South Park S01E02", selected);
+        Assert.Contains("14 Dec 18:41  Anna signed in on Pixel 9", selected);
+        Assert.Contains("08:48         Anna joined on Pixel 9", selected);
+
+        // Partial selection spanning across a line break and a timestamp.
+        var full = log.Text!;
+        var start = full.IndexOf("South Park", StringComparison.Ordinal);
+        var end = full.IndexOf("Pixel 9", StringComparison.Ordinal) + "Pixel 9".Length;
+        log.SelectionStart = start;
+        log.SelectionEnd = end;
+        Settle(dialog);
+        Assert.Equal(full[start..end], log.SelectedText);
+        Assert.Contains("14 Dec 18:41  Anna signed in on Pixel 9", log.SelectedText);
+
+        dialog.Close();
+        await shown;
+        owner.Close();
     }
 
     [AvaloniaFact]

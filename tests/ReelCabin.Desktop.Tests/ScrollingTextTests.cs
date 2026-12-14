@@ -154,8 +154,22 @@ public class ScrollingTextTests
                 Rating = 10, RatingFrom = RatingSource.Imdb, TmdbRating = 10, ImdbRating = 10, TmdbVotes = 999_900, ImdbVotes = 999_900,
             },
             Posters.None(), _ => { }).Limit(new RatingVisibility { ShowVoteCounts = votes });
+        var resume = PosterCardViewModel.For(
+            FakeLibrary.Resume(2, "Arcane", episode: "S01E04", position: 600, duration: 2400) with
+            {
+                Kind = TitleKind.Show, Rating = 10, RatingFrom = RatingSource.Imdb, TmdbRating = 10, ImdbRating = 10,
+                TmdbVotes = 999_900, ImdbVotes = 999_900,
+            },
+            Posters.None(), _ => { }).Limit(new RatingVisibility { ShowVoteCounts = votes });
         var view = new PosterCard { DataContext = card };
-        var window = new Window { Width = 600, Height = 800, Content = view };
+        var continueView = new PosterCard { DataContext = resume };
+        continueView.Classes.Add("homeCard");
+        var window = new Window
+        {
+            Width = 800,
+            Height = 800,
+            Content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 16, Children = { view, continueView } },
+        };
         window.Show();
         try
         {
@@ -184,6 +198,9 @@ public class ScrollingTextTests
 
                 var height = view.GetVisualDescendants().OfType<StackPanel>().First().DesiredSize.Height;
                 Assert.True(height <= sizes.PosterCellHeight, $"{height} of {sizes.PosterCellHeight}: {at}");
+                Assert.True(height <= sizes.RecentShelfHeight, $"{height} of {sizes.RecentShelfHeight}: {at}");
+                var continueHeight = continueView.GetVisualDescendants().OfType<StackPanel>().First().DesiredSize.Height;
+                Assert.True(continueHeight <= sizes.ContinueShelfHeight, $"{continueHeight} of {sizes.ContinueShelfHeight}: {at}");
             }
         }
         finally
@@ -209,8 +226,10 @@ public class ScrollingTextTests
         var bigText = UiSizes.For(new AppSettings { PosterSizePercent = UiSizes.MinPosterSizePercent, UiSizePercent = 130 }, 1200);
 
         Assert.Equal((RatingLayout.Line, medium.PosterHeight + 86), (medium.CardRatings.Layout, medium.PosterCellHeight));
+        Assert.Equal((medium.PosterHeight + 52, medium.PosterHeight + 74), (medium.ContinueShelfHeight, medium.RecentShelfHeight));
         Assert.Equal((RatingLayout.CompactLine, smallest.PosterHeight + 86), (smallest.CardRatings.Layout, smallest.PosterCellHeight));
         Assert.Equal((RatingLayout.Stacked, votes.PosterHeight + 106), (votes.CardRatings.Layout, votes.PosterCellHeight));
+        Assert.Equal((votes.PosterHeight + 76, votes.PosterHeight + 98), (votes.ContinueShelfHeight, votes.RecentShelfHeight));
         Assert.Equal(RatingLayout.Stacked, bigText.CardRatings.Layout);
         Assert.Equal(Math.Ceiling(bigText.PosterHeight + 106 * bigText.TextScale), bigText.PosterCellHeight);
     }

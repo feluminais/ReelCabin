@@ -348,6 +348,44 @@ public class TmdbClientTests
         Assert.Null(title.ImdbId);
     }
 
+    [Fact]
+    public async Task GetTitle_Show_KeepsCustomSeasonNames_AndDropsGenericOnes()
+    {
+        var rig = Build(new StubHandler((_, _) => Json(
+            """
+            {
+              "id": 30984,
+              "name": "Bleach",
+              "seasons": [
+                {"season_number": 0, "name": "Specials"},
+                {"season_number": 1, "name": "Season 1"},
+                {"season_number": 2, "name": "Thousand-Year Blood War"}
+              ]
+            }
+            """)));
+
+        var title = await rig.Client.GetTitleAsync(30984, TitleKind.Show, Ct);
+
+        Assert.Equal([0, 1, 2], title.SeasonNumbers);
+        Assert.NotNull(title.SeasonNames);
+        Assert.Equal(new Dictionary<int, string> { [2] = "Thousand-Year Blood War" }, title.SeasonNames);
+    }
+
+    [Theory]
+    [InlineData(2, "Thousand-Year Blood War", "Thousand-Year Blood War")]
+    [InlineData(1, "Season 1", null)]
+    [InlineData(0, "Specials", null)]
+    [InlineData(2, "  ", null)]
+    public async Task GetSeason_KeepsCustomName_AndDropsGenericOnes(int number, string raw, string? expected)
+    {
+        var payload = $$"""{"season_number":{{number}},"name":"{{raw}}","episodes":[]}""";
+        var rig = Build(new StubHandler((_, _) => Json(payload)));
+
+        var season = await rig.Client.GetSeasonAsync(30984, number, Ct);
+
+        Assert.Equal(expected, season.Name);
+    }
+
     [Theory]
     [InlineData("Ended", false)]
     [InlineData("Canceled", false)]

@@ -4,7 +4,7 @@ ReelCabin organises the movies and shows in your folders. It adds posters and ra
 and lets you share your library with family on Windows or Android.
 
 <p align="center">
-  <img src="docs/screenshots/overview.webp" alt="ReelCabin Home, a show's episode grid, Movies, Collections, and Watchlist search" width="860">
+  <img src="docs/screenshots/overview.webp" alt="ReelCabin Home, a show's page, Movies, Collections, and Watchlist with search open" width="860">
 </p>
 
 ## Why ReelCabin
@@ -26,17 +26,18 @@ To watch someone else's library, choose **Join a shared library** when you open 
 [Connection steps](docs/sharing.md)
 
 1. For your own files, open ReelCabin and choose **Add folder**.
-2. On **Home**, choose **Add key** and enter a free [TMDB or OMDb key](docs/api-keys.md).
+2. Enter a free [TMDB or OMDb key](docs/api-keys.md) in the **API keys** guide that opens, or choose **Add key** on **Home**.
 3. Choose **Add folder** again and select the folders that contain your movies and shows.
 4. ReelCabin picks an installed player. You can change it in **Settings**.
 
 ## Identify
 
 <p align="center">
-  <img src="docs/screenshots/identify.webp" alt="Needs review shows three possible titles for Metropolis.mkv" width="860">
+  <img src="docs/screenshots/identify.webp" alt="Needs review shows candidate titles and actions for Metropolis.mkv and Plan 9 from Outer Space" width="860">
 </p>
 
-ReelCabin matches your files to movies and shows automatically. If it's unsure, pick the right title in **Needs review**.
+ReelCabin matches your files to movies and shows automatically. If it's unsure, open **Needs review** to pick the right
+title, preview the file with **Play**, or leave it unmatched.
 [How matching works](docs/identification.md)
 
 ## Playback and progress
@@ -45,46 +46,48 @@ ReelCabin matches your files to movies and shows automatically. If it's unsure, 
   <img src="docs/screenshots/episodes.webp" alt="A show's episode grid, coloured by watch progress on the left and by ratings on the right" width="860">
 </p>
 
-ReelCabin resumes where you stopped in supported players such as MPC-HC, mpv and VLC. It marks a movie or episode as
-watched at 90%. [Supported players and setup](docs/players.md)
+ReelCabin resumes where you stopped in nine supported players: MPC-HC, MPC-BE, mpv, mpv.net, VLC, PotPlayer, Kodi,
+Media Player and Movies & TV. It marks a movie or episode as watched at 90%. [Supported players and setup](docs/players.md)
 
 Keep ReelCabin running on Windows to track progress or [share your library](#share). Use **Close to tray** to hide
 the window while it runs.
 
-Press **Ctrl+F** to find titles in your library or search TMDB online. Try `90s` to find movies and shows from
-the 1990s in your library. [More ways to search](docs/features.md#browse-and-search)
+Press **Ctrl+F** to find titles, people, genres or decades (`90s`) in your library, or search TMDB online.
+[More ways to search](docs/features.md#browse-and-search)
 
 ## Share
 
 <p align="center">
-  <img src="docs/screenshots/sharing.webp" alt="Sharing page with invited viewers and their recent activity" width="860">
+  <img src="docs/screenshots/sharing.webp" alt="Sharing page with invited viewers and the sharing log" width="860">
 </p>
 
 Turn on sharing in ReelCabin and choose which folders each person can see. Viewers use ReelCabin on Windows or
-[Android](#android) and have their own watch progress. They can join with a six-digit code on your home network or a
-one-time invite from elsewhere. [Sharing setup](docs/sharing.md)
+[Android](#android) and keep their own watch progress and collections. They can join with a six-digit code on your home
+network, a one-time invite from elsewhere, or a QR code on Android. [Sharing setup](docs/sharing.md)
 
 ### Watch together
 
-Choose **Watch together** on a title's page. Others can choose **Join** on **Home** to watch with you. By default,
-playback stays in sync when someone pauses or skips ahead. [Watch together setup](docs/sharing.md#watch-together)
+Choose **Watch together** on a title's page on Windows or Android. Others can choose **Join** on **Home** to watch with
+you. By default, playback stays in sync when someone pauses or skips ahead. [Watch together setup](docs/sharing.md#watch-together)
 
 ### Android
 
-You can watch a shared ReelCabin library on a phone or tablet with Android 10 or later. Stream from the PC sharing
-the library, or download movies and episodes to watch offline. ReelCabin syncs your progress when you reconnect.
+You can watch a shared ReelCabin library on a phone or tablet with Android 10 or later. Stream in the built-in player
+or hand playback to a third-party player, or download movies and episodes to watch offline. ReelCabin syncs your
+progress when you reconnect.
 [Install the Android app and connect to a library](docs/sharing.md#android)
 
 ## Customise
 
 <p align="center">
-  <img src="docs/screenshots/settings.webp" alt="Display settings with size controls and the theme picker open" width="860">
+  <img src="docs/screenshots/settings.webp" alt="Display settings with the six themes and UI size controls" width="860">
 </p>
 
-Resize text and posters, choose a theme, or pick which ratings appear. You can also change posters, group titles into
-collections and drag them into your own order. [Library and display features](docs/features.md)
+Choose a theme, resize text and posters, or pick which ratings appear. You can also change posters, group titles into
+collections with custom folder colours or photos, and drag them into your own order. [Library and display features](docs/features.md)
 
 To turn off scroll animations, use **Disable smooth scrolling** under **Settings > Performance > Low-spec mode**.
+Keyboard shortcuts are listed under **Settings > Shortcuts**.
 
 ## Your data
 

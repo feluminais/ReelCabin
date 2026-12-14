@@ -38,7 +38,7 @@
         </Style>
     </UserControl.Styles>
     <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12" MaxWidth="{DynamicResource ContentWidth}">
             <TextBlock Classes="pageTitle" Text="{Binding Title}" />
             <TextBlock Classes="muted" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
         </StackPanel>
@@ -50,7 +50,7 @@
             <!-- One flat list (a header, then its rows) so only the rows on screen are built. An ItemsControl does not
                  scroll by itself: without the ScrollViewer only the first screenful of rows is reachable. -->
             <ScrollViewer Classes="page" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-            <ItemsControl x:Name="List" ItemsSource="{Binding Items}" MaxWidth="980" Margin="0,0,16,0">
+            <ItemsControl x:Name="List" ItemsSource="{Binding Items}" MaxWidth="{DynamicResource ContentWidth}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <VirtualizingStackPanel />

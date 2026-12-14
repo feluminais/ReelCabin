@@ -50,7 +50,7 @@
         </Style>
     </UserControl.Styles>
     <DockPanel>
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20" MaxWidth="{DynamicResource ContentWidth}">
             <Button DockPanel.Dock="Right" Classes="icon accent" Command="{Binding AddFolderCommand}"
                     ToolTip.Tip="Add folder" AutomationProperties.Name="Add folder">
                 <Path Classes="icon" Data="{StaticResource IconAddFolder}" />
@@ -58,7 +58,7 @@
             <TextBlock Classes="pageTitle" Text="{Binding Title}" />
         </DockPanel>
 
-        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,12" TextWrapping="Wrap"
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,12" TextWrapping="Wrap" MaxWidth="{DynamicResource ContentWidth}"
                    Text="{Binding Message}" IsVisible="{Binding HasMessage}"
                    Foreground="{DynamicResource ErrorTextBrush}" />
 
@@ -67,7 +67,7 @@
                    HorizontalAlignment="Center" VerticalAlignment="Center" />
 
         <ScrollViewer Classes="page">
-            <ItemsControl x:Name="FolderList" ItemsSource="{Binding Folders}">
+            <ItemsControl x:Name="FolderList" ItemsSource="{Binding Folders}" MaxWidth="{DynamicResource ContentWidth}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:FolderItem">
                         <Border Classes="listRow">

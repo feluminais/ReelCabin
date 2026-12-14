@@ -33,37 +33,65 @@ public sealed class GraphLayout
         public int LabelCount { get; init; } = Count;
     }
 
-    public static GraphLayout Empty { get; } = new([], default, GraphMetrics.Regular);
+    public readonly record struct Header(int Season, Rect Bounds);
 
-    private GraphLayout(IReadOnlyList<Column> columns, Size size, GraphMetrics metrics)
+    public static GraphLayout Empty { get; } = new([], [], default, GraphMetrics.Regular);
+
+    private GraphLayout(IReadOnlyList<Column> columns, IReadOnlyList<Header> headers, Size size, GraphMetrics metrics)
     {
         Columns = columns;
+        Headers = headers;
         Size = size;
         Metrics = metrics;
     }
 
     public IReadOnlyList<Column> Columns { get; }
 
+    public IReadOnlyList<Header> Headers { get; }
+
     public Size Size { get; }
 
     public GraphMetrics Metrics { get; }
 
-    public static GraphLayout ForSeasons(IReadOnlyList<GraphSeason> seasons, double width, GraphMetrics metrics, bool labels)
+    public static GraphLayout ForSeasons(IReadOnlyList<GraphSeason> seasons, double width, GraphMetrics metrics, bool labels, double viewportHeight = 0)
     {
         // Shared rails only describe seasons numbered from one without gaps.
         var counts = seasons.Select(s => s.Episodes.Count).ToList();
         var separate = seasons.Any(s => s.Episodes.Where((e, i) => e.Number != i + 1).Any());
-        var longest = counts.Count == 0 ? 0 : counts.Max();
-        var rows = longest > 30 || separate ? 14 : metrics.MaxRows;
         var digits = seasons.SelectMany(s => s.Episodes).Select(e => Math.Max(e.Number, e.Season)).DefaultIfEmpty().Max()
             .ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
         var sized = metrics with
         {
-            MaxRows = rows,
             RailWidth = Math.Max(metrics.RailWidth, 10 + 8 * digits),
             CellWidth = Math.Max(metrics.CellWidth, 10 + 9 * digits),
         };
-        return Compute(counts, width, sized, labels, separate);
+        if (counts.Count == 0) return Empty;
+        var rows = RowsFor(counts, width, viewportHeight, sized, labels);
+        return Compute(counts, width, sized with { MaxRows = rows }, labels, separate);
+    }
+
+    private static int RowsFor(IReadOnlyList<int> counts, double width, double height, GraphMetrics m, bool labels)
+    {
+        // The page scrolls vertically, so its measure constraint is infinite. Leave room in
+        // the actual viewport for the pinned title, season picker, legends and episode list.
+        if (!double.IsFinite(height) || height <= 0) height = 720;
+        double Capacity(double fraction) => (height * fraction - m.HeaderHeight + m.Gap) / m.Pitch;
+        var preferred = Math.Max(3, (int)Math.Floor(Capacity(0.46)));
+        if (counts.Count > 1) return preferred;
+
+        // Keep a single season roughly square even on tall displays. On narrow pages
+        // allow a few more rows to avoid a second band with only one column.
+        var total = counts[0];
+        var rows = Math.Min(preferred, Math.Max(6, (int)Math.Ceiling(Math.Sqrt(2.5 * total))));
+        if (!double.IsFinite(width) || total <= rows) return rows;
+        var pitch = m.CellWidth + m.Gap + (labels ? m.RailWidth + m.Gap : 0);
+        var columns = Math.Max(1, (int)Math.Floor((width + m.Gap) / pitch));
+        // Round the upper budget to a whole row. A partial row should not force
+        // a nearly full table to wrap into a second one.
+        var limit = Math.Max(rows, Math.Round(Capacity(0.60)));
+        var bands = Math.Ceiling(total / (columns * limit));
+        var needed = (int)Math.Ceiling(total / (columns * bands));
+        return Math.Max(rows, needed);
     }
 
     /// <param name="episodeCounts">Episodes per season, in order.</param>
@@ -73,7 +101,10 @@ public sealed class GraphLayout
     public static GraphLayout Compute(IReadOnlyList<int> episodeCounts, double width, GraphMetrics? metrics = null, bool labels = true, bool separate = false)
     {
         var m = metrics ?? GraphMetrics.Regular;
+        // Only split seasons need grouping. Put the space before the next season's labels.
+        var seasonGap = episodeCounts.Any(count => count > m.MaxRows) ? 10 : 0;
         var columns = new List<Column>();
+        var headers = new List<Header>();
         double x = 0, bandTop = 0, right = 0;
         var bandRows = 0;
         var railIndex = -1;
@@ -84,13 +115,20 @@ public sealed class GraphLayout
             var total = episodeCounts[season];
             if (total <= 0) continue;
             var parts = (int)Math.Ceiling((double)total / m.MaxRows);
+            if (bandStart >= 0) x += seasonGap;
+            // Keep a split season together if it would fit on a fresh row.
+            var railWidth = labels ? m.RailWidth + m.Gap : 0;
+            var fullWidth = parts * (m.CellWidth + railWidth + m.Gap) - m.Gap;
+            var shared = !separate && bandStart == 0 ? railWidth : 0;
+            var wrapSeason = parts > 1 && fullWidth <= width && x + fullWidth - shared > width;
+            var firstIndex = columns.Count;
             for (var start = 0; start < total;)
             {
                 // Spread a long season evenly, so episode 61 does not occupy a column alone.
                 var count = (int)Math.Ceiling((double)(total - start) / parts--);
                 var rail = labels && (separate || bandStart != start);
                 var span = (rail ? m.RailWidth + m.Gap : 0) + m.CellWidth;
-                if (bandStart >= 0 && x + span > width)
+                if (bandStart >= 0 && (x + span > width || (start == 0 && wrapSeason)))
                 {
                     bandTop += m.HeaderHeight + bandRows * m.Pitch - m.Gap + m.BandGap;
                     x = 0;
@@ -113,10 +151,17 @@ public sealed class GraphLayout
                 bandStart = start;
                 start += count;
             }
+
+            // A season has one heading, spanning its columns in the first band.
+            var firstColumn = columns[firstIndex];
+            var lastIndex = firstIndex;
+            while (lastIndex + 1 < columns.Count && columns[lastIndex + 1].Top == firstColumn.Top) lastIndex++;
+            var headerWidth = columns[lastIndex].CellsX + m.CellWidth - firstColumn.CellsX;
+            headers.Add(new Header(season, new Rect(firstColumn.CellsX, firstColumn.Top - m.HeaderHeight, headerWidth, m.HeaderHeight)));
         }
 
         var height = columns.Count == 0 ? 0 : bandTop + m.HeaderHeight + bandRows * m.Pitch - m.Gap;
-        return new GraphLayout(columns, new Size(right, height), m);
+        return new GraphLayout(columns, headers, new Size(right, height), m);
     }
 
     public Rect CellRect(Column column, int row) =>
@@ -125,12 +170,8 @@ public sealed class GraphLayout
     /// <summary>The season whose heading is under a point, or null.</summary>
     public int? HitTestHeader(Point point)
     {
-        foreach (var column in Columns)
-        {
-            var dx = point.X - column.CellsX;
-            var dy = point.Y - (column.Top - Metrics.HeaderHeight);
-            if (dx >= 0 && dx < Metrics.CellWidth && dy >= 0 && dy < Metrics.HeaderHeight) return column.Season;
-        }
+        foreach (var header in Headers)
+            if (header.Bounds.Contains(point)) return header.Season;
 
         return null;
     }

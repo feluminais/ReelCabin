@@ -404,10 +404,10 @@ public class HomeViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Home_ContinueRatings_LineUpEvenWhenOnlyTheShowHasASubtitle()
+    public async Task Home_ContinueRatings_LineUpAndShowEpisodeSitsOnPoster()
     {
         _library.Continue.Add(FakeLibrary.Resume(1, "Heat") with { ImdbRating = 8.3 });
-        _library.Continue.Add(FakeLibrary.Resume(2, "Arcane", episode: "S01E04") with
+        _library.Continue.Add(FakeLibrary.Resume(2, "Arcane", episode: "S01E04", position: 600, duration: 2400) with
         {
             Kind = TitleKind.Show,
             ImdbRating = 9.0,
@@ -418,19 +418,33 @@ public class HomeViewModelTests : IDisposable
         var window = new Window { Width = 1000, Height = 700, Content = view };
         window.Show();
         Ui.Flush();
+        try
+        {
+            var scores = view.GetVisualDescendants().OfType<RatingLabel>().Where(r => r.IsEffectivelyVisible).ToArray();
+            Assert.Equal(2, scores.Length);
+            var movieY = scores.Single(r => r.Value == 8.3).TranslatePoint(default, window)!.Value.Y;
+            var showY = scores.Single(r => r.Value == 9.0).TranslatePoint(default, window)!.Value.Y;
+            var showCard = view.GetVisualDescendants().OfType<PosterCard>().Single(c => c.DataContext is PosterCardViewModel { Name: "Arcane" });
+            var episode = showCard.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible && t.Text == "S01E04");
+            var poster = showCard.GetVisualDescendants().OfType<PosterImage>().Single();
+            var bar = showCard.GetVisualDescendants().OfType<ProgressBar>().Single();
+            var episodeBottom = episode.TranslatePoint(new Point(0, episode.Bounds.Height), window)!.Value.Y;
+            var posterTop = poster.TranslatePoint(default, window)!.Value.Y;
+            var barTop = bar.TranslatePoint(default, window)!.Value.Y;
 
-        var scores = view.GetVisualDescendants().OfType<RatingLabel>().Where(r => r.IsEffectivelyVisible).ToArray();
-        Assert.Equal(2, scores.Length);
-        var movieY = scores.Single(r => r.Value == 8.3).TranslatePoint(default, window)!.Value.Y;
-        var showY = scores.Single(r => r.Value == 9.0).TranslatePoint(default, window)!.Value.Y;
-        var episode = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible && t.Text == "S01E04");
-        Assert.Equal(movieY, showY, precision: 1);
-        Assert.True(episode.TranslatePoint(default, window)!.Value.Y > showY);
-        window.Close();
+            Assert.Equal(movieY, showY, precision: 1);
+            Assert.True(episode.TranslatePoint(default, window)!.Value.Y >= posterTop);
+            Assert.True(episodeBottom < barTop);
+            Assert.True(episodeBottom < showY);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
-    public async Task Home_Cards_ShowEpisodeNumbersAndOptionalSeriesCountsBelowArtwork()
+    public async Task Home_Cards_ShowContinueEpisodeOnPoster_AndOptionalSeriesCountsOnRecent()
     {
         _library.Continue.Add(FakeLibrary.Resume(1, "Heat"));
         _library.Continue.Add(FakeLibrary.Resume(2, "Arcane", episode: "S01E04") with
@@ -459,7 +473,8 @@ public class HomeViewModelTests : IDisposable
             Assert.DoesNotContain(Labels(), label => label?.Contains("episodes", StringComparison.Ordinal) == true);
             window.Resources["ShowSeriesEpisodeCounts"] = true;
             Ui.Flush();
-            Assert.Contains("S01E04 · 18 episodes", Labels());
+            Assert.Contains("S01E04", Labels());
+            Assert.DoesNotContain(Labels(), label => label?.Contains("18 episodes", StringComparison.Ordinal) == true);
             Assert.Contains("2000 · 154 episodes", Labels());
             window.Resources["ShowSeriesEpisodeCounts"] = false;
             Ui.Flush();
@@ -903,6 +918,10 @@ public class HomeViewModelTests : IDisposable
         Assert.Contains("shown", edgePrevious.Classes);
         edgePrevious.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(0, row.Offset.X);
+        Assert.Contains("shown", edgePrevious.Classes);
+        Assert.Contains("atEnd", edgePrevious.Classes);
+        window.MouseMove(Over(edges.Bounds.Width / 2));
+        Ui.Flush();
         Assert.DoesNotContain("shown", edgePrevious.Classes);
 
         // A wide window fits the row: no arrows.
@@ -910,6 +929,161 @@ public class HomeViewModelTests : IDisposable
         Ui.Flush();
         Assert.False(next.IsVisible);
         Assert.False(previous.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task RowEdgeArrows_StayAtTheEndUntilPointerLeaves_SoFastClicksDoNotStartPlayback()
+    {
+        for (var i = 1; i <= 10; i++)
+            _library.Continue.Add(FakeLibrary.Resume(i, $"Show {i}"));
+        var (_, home) = await LoadedHome();
+        var view = new HomeView { DataContext = home };
+        var window = new Window { Width = 700, Height = 520, Content = view };
+        window.Show();
+        window.Resources["SmoothScrolling"] = false;
+        Ui.Flush();
+        try
+        {
+            var row = view.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Name == "ContinueRow");
+            var edges = view.GetVisualDescendants().OfType<Panel>().First(p => p.Name == "ContinueEdges");
+            var edgePrevious = view.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ContinueEdgePrevious");
+            var edgeNext = view.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ContinueEdgeNext");
+            var headerPrevious = view.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ContinuePrevious");
+            Point At(double x, double y = 100) => edges.TranslatePoint(new Point(x, y), window) ?? default;
+            void Click(Point point)
+            {
+                window.MouseMove(point);
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Ui.Flush();
+            }
+
+            // At the start, hovering the left edge does not bring up the arrow or get in the way.
+            var leftEdge = At(20);
+            window.MouseMove(leftEdge);
+            Ui.Flush();
+            Assert.DoesNotContain("shown", edgePrevious.Classes);
+
+            // Spam-click the right edge past the end: the button stays muted in place and absorbs extra clicks.
+            var rightEdge = At(edges.Bounds.Width - 20);
+            window.MouseMove(rightEdge);
+            Ui.Flush();
+            Assert.Contains("shown", edgeNext.Classes);
+            Assert.DoesNotContain("atEnd", edgeNext.Classes);
+
+            for (var i = 0; i < 12; i++) Click(rightEdge);
+            Assert.Equal(row.Extent.Width - row.Viewport.Width, row.Offset.X, precision: 1);
+            Assert.Contains("shown", edgeNext.Classes);
+            Assert.Contains("atEnd", edgeNext.Classes);
+            Assert.True(edgeNext.IsHitTestVisible);
+            Assert.Empty(_playback.Played);
+
+            // A small shift inside the 56 px strip keeps it held; paging back clears atEnd.
+            window.MouseMove(At(edges.Bounds.Width - 30));
+            Ui.Flush();
+            Assert.Contains("shown", edgeNext.Classes);
+            Assert.Contains("atEnd", edgeNext.Classes);
+            headerPrevious.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Ui.Flush();
+            Assert.Contains("shown", edgeNext.Classes);
+            Assert.DoesNotContain("atEnd", edgeNext.Classes);
+
+            // Click back to the end, then move off the 56 px strip onto the last poster: the arrow hides.
+            Click(rightEdge);
+            Click(rightEdge);
+            Assert.Contains("shown", edgeNext.Classes);
+            Assert.Contains("atEnd", edgeNext.Classes);
+            Assert.Empty(_playback.Played);
+
+            window.MouseMove(At(edges.Bounds.Width - 70));
+            Ui.Flush();
+            Assert.DoesNotContain("shown", edgeNext.Classes);
+            Assert.False(edgeNext.IsHitTestVisible);
+
+            // Returning to the right edge while already at the end does not show the arrow; clicking plays the card.
+            window.MouseMove(rightEdge);
+            Ui.Flush();
+            Assert.DoesNotContain("shown", edgeNext.Classes);
+            Click(rightEdge);
+            await Ui.WaitUntil(() => _playback.Played.Count == 1);
+
+            // Spam-click the left edge back to the start: stays held at the start and absorbs extra clicks.
+            window.MouseMove(leftEdge);
+            Ui.Flush();
+            Assert.Contains("shown", edgePrevious.Classes);
+            Assert.DoesNotContain("atEnd", edgePrevious.Classes);
+            for (var i = 0; i < 12; i++) Click(leftEdge);
+            Assert.Equal(0, row.Offset.X);
+            Assert.Contains("shown", edgePrevious.Classes);
+            Assert.Contains("atEnd", edgePrevious.Classes);
+            Assert.Single(_playback.Played);
+
+            // Moving straight down below the poster onto the title text releases the hold too.
+            window.MouseMove(At(20, edgePrevious.Bounds.Height + 16));
+            Ui.Flush();
+            Assert.DoesNotContain("shown", edgePrevious.Classes);
+
+            // Moving back up onto the left edge at the start keeps it out of the way.
+            window.MouseMove(leftEdge);
+            Ui.Flush();
+            Assert.DoesNotContain("shown", edgePrevious.Classes);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RowEdgeArrows_SpamClickedDuringSmoothScroll_StayHeldUntilPointerLeaves()
+    {
+        for (var i = 1; i <= 10; i++)
+            _library.Continue.Add(FakeLibrary.Resume(i, $"Show {i}"));
+        var (_, home) = await LoadedHome();
+        var view = new HomeView { DataContext = home };
+        var window = new Window { Width = 700, Height = 520, Content = view };
+        window.Show();
+        Ui.Flush();
+        try
+        {
+            var row = view.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Name == "ContinueRow");
+            var edges = view.GetVisualDescendants().OfType<Panel>().First(p => p.Name == "ContinueEdges");
+            var edgeNext = view.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ContinueEdgeNext");
+            var rightEdge = edges.TranslatePoint(new Point(edges.Bounds.Width - 20, 100), window) ?? default;
+            var onCard = edges.TranslatePoint(new Point(edges.Bounds.Width - 70, 100), window) ?? default;
+
+            window.MouseMove(rightEdge);
+            Ui.Flush();
+            Assert.Contains("shown", edgeNext.Classes);
+
+            // Rapid clicks before the smooth-scroll animation catches up.
+            for (var i = 0; i < 12; i++)
+            {
+                window.MouseDown(rightEdge, MouseButton.Left);
+                window.MouseUp(rightEdge, MouseButton.Left);
+                Ui.Flush();
+            }
+
+            Assert.Contains("shown", edgeNext.Classes);
+            Assert.Contains("atEnd", edgeNext.Classes);
+            await Ui.WaitForFramesUntil(() => Math.Abs(row.Extent.Width - row.Viewport.Width - row.Offset.X) <= 1);
+            Assert.Contains("shown", edgeNext.Classes);
+            Assert.Contains("atEnd", edgeNext.Classes);
+
+            // One more click after the slide settles still hits the held button, not the poster.
+            window.MouseDown(rightEdge, MouseButton.Left);
+            window.MouseUp(rightEdge, MouseButton.Left);
+            Ui.Flush();
+            Assert.Empty(_playback.Played);
+
+            window.MouseMove(onCard);
+            Ui.Flush();
+            Assert.DoesNotContain("shown", edgeNext.Classes);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

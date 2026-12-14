@@ -234,7 +234,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
             ];
             return picked.Count(value => value is not null) + (ShowHidden ? 1 : 0)
                 + (ShowPartFilters && (MainOnly || SecondaryOnly) ? 1 : 0)
-                + (ShowVoteFilter && MinimumVotes > 0 ? 1 : 0);
+                + (HasVoteRange ? 1 : 0);
         }
     }
 
@@ -316,7 +316,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
         _quiet = true;
         ShowHidden = false;
         if (ShowPartFilters) MainOnly = SecondaryOnly = false;
-        if (ShowVoteFilter) VoteThresholdIndex = 0;
+        if (ShowVoteFilter) MinimumVotesText = MaximumVotesText = null;
         Picks = FilterPicks.None;
     }
 

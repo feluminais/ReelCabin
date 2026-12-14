@@ -7,7 +7,8 @@ namespace ReelCabin.Desktop.Controls;
 /// Pages a row of cards sideways with a Previous and a Next button. A page ends after the last card that shows whole, so
 /// a card cut off at the edge is the first one of the next page. The buttons show only while the row is wider than its
 /// room, and each one is off at its end of the row. A second pair floats over the row's ends and fades in while the
-/// pointer is near that end.
+/// pointer is near that end; an edge arrow that reaches its end stays shown (muted) until the pointer leaves it, so fast
+/// repeated clicks never fall through onto the poster underneath.
 /// </summary>
 public sealed class RowPager
 {
@@ -23,7 +24,9 @@ public sealed class RowPager
     private readonly Control _edges;
     private readonly Button _edgePrevious;
     private readonly Button _edgeNext;
-    private double? _pointerX;
+    private Point? _pointer;
+    private bool _holdPrevious;
+    private bool _holdNext;
 
     public RowPager(ScrollViewer row, ItemsControl items, Button previous, Button next,
         Control edges, Button edgePrevious, Button edgeNext)
@@ -41,14 +44,17 @@ public sealed class RowPager
         edgeNext.Click += (_, _) => Page(back: false);
         edges.PointerMoved += (_, e) =>
         {
-            _pointerX = e.GetPosition(edges).X;
+            _pointer = e.GetPosition(edges);
             Update();
         };
         edges.PointerExited += (_, _) =>
         {
-            _pointerX = null;
+            _pointer = null;
+            _holdPrevious = _holdNext = false;
             Update();
         };
+        edgePrevious.PointerExited += (_, _) => ReleaseHold(ref _holdPrevious);
+        edgeNext.PointerExited += (_, _) => ReleaseHold(ref _holdNext);
         row.ScrollChanged += (_, _) => Update();
         Update();
     }
@@ -91,9 +97,35 @@ public sealed class RowPager
         _next.IsEnabled = canNext;
 
         var zone = Math.Min(EdgeZone, _edges.Bounds.Width / 4);
-        _edgePrevious.Classes.Set("shown", canBack && _pointerX < zone);
-        _edgeNext.Classes.Set("shown", canNext && _pointerX > _edges.Bounds.Width - zone);
+        UpdateEdge(_edgePrevious, canBack, overflows, _pointer is { } p && p.X < zone, ref _holdPrevious);
+        UpdateEdge(_edgeNext, canNext, overflows, _pointer is { } q && q.X > _edges.Bounds.Width - zone, ref _holdNext);
     }
+
+    private void ReleaseHold(ref bool held)
+    {
+        if (!held) return;
+        held = false;
+        Update();
+    }
+
+    private void UpdateEdge(Button button, bool canMove, bool overflows, bool inZone, ref bool held)
+    {
+        var wasActive = button.Classes.Contains("shown") && !button.Classes.Contains("atEnd");
+        var overButton = IsOver(button);
+        if (!overflows || !overButton || canMove)
+            held = false;
+        else if (wasActive)
+            held = true;
+
+        button.Classes.Set("shown", (canMove && inZone) || (overflows && held));
+        button.Classes.Set("atEnd", !canMove);
+    }
+
+    private bool IsOver(Button button) =>
+        _pointer is { } point
+        && button.TranslatePoint(default, _edges) is { } origin
+        && point.X >= origin.X && point.X <= origin.X + button.Bounds.Width
+        && point.Y >= origin.Y && point.Y <= origin.Y + button.Bounds.Height;
 
     // Where each card starts and ends along the row.
     private List<(double Left, double Right)> Cards()

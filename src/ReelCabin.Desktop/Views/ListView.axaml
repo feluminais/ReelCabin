@@ -4,11 +4,17 @@
              xmlns:views="using:ReelCabin.Desktop.Views"
              x:Class="ReelCabin.Desktop.Views.ListView"
              x:DataType="vm:ListViewModel"
-             Classes.selecting="{Binding Selection.IsActive}">
+             Classes.selecting="{Binding Selection.IsActive}"
+             Classes.rowsMode="{Binding ShowRows}">
+    <UserControl.Styles>
+        <Style Selector=":is(UserControl).rowsMode WrapPanel#HeaderBar">
+            <Setter Property="MaxWidth" Value="{DynamicResource ContentWidth}" />
+        </Style>
+    </UserControl.Styles>
     <DockPanel>
         <!-- The switch sits beside the heading, or under it when the window leaves it too little room. List comes
              first, as the look a list starts in. Its top margin, set in code, centres it on the heading's capitals. -->
-        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+        <WrapPanel x:Name="HeaderBar" DockPanel.Dock="Top" Margin="0,0,0,20">
             <TextBlock x:Name="Heading" Classes="pageTitle" Text="{Binding Title}" VerticalAlignment="Center" Margin="0,0,24,0"
                        TextTrimming="CharacterEllipsis" />
             <StackPanel x:Name="LookSwitch" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -50,7 +56,8 @@
 
                     <!-- Each row is a button already, so no ListBox: its items would be a second tab stop per row, with
                          a selection nothing uses. -->
-                    <ItemsControl x:Name="Rows" ItemsSource="{Binding Items}" IsVisible="{Binding ShowRows}">
+                    <ItemsControl x:Name="Rows" ItemsSource="{Binding Items}" IsVisible="{Binding ShowRows}"
+                                  MaxWidth="{DynamicResource ContentWidth}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <VirtualizingStackPanel />

@@ -13,14 +13,42 @@ public partial class SharingView : UserControl
     // Tab reaches only rows that exist, and the list makes a row once it comes near sight. So the focused row is brought
     // into sight with room for its neighbours, and Tab finds the next row there.
     private const double NeighbourRoom = 48;
+    private const double WideThreshold = 1160;
 
     private SharingViewModel? _vm;
+    private bool _isWide;
 
     public SharingView()
     {
         InitializeComponent();
         _ = new ScrollMemory(this, Scroller);
         PeopleList.GotFocus += OnPeopleFocus;
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var wide = !double.IsInfinity(availableSize.Width) && availableSize.Width >= WideThreshold;
+        if (wide != _isWide)
+        {
+            _isWide = wide;
+            Classes.Set("wide", wide);
+            if (wide)
+            {
+                SectionsGrid.ColumnDefinitions = ColumnDefinitions.Parse("7*,5*");
+                SectionsGrid.ColumnSpacing = 36;
+                Grid.SetColumn(SecondaryHost, 1);
+                Grid.SetRow(SecondaryHost, 0);
+            }
+            else
+            {
+                SectionsGrid.ColumnDefinitions = ColumnDefinitions.Parse("*");
+                SectionsGrid.ColumnSpacing = 0;
+                Grid.SetColumn(SecondaryHost, 0);
+                Grid.SetRow(SecondaryHost, 1);
+            }
+        }
+
+        return base.MeasureOverride(availableSize);
     }
 
     private void OnPeopleFocus(object? sender, FocusChangedEventArgs e)

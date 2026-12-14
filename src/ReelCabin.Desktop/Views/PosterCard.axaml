@@ -20,6 +20,17 @@
         <Style Selector="views|PosterCard.homeCard controls|RatingLine.cardRating">
             <Setter Property="Grid.Row" Value="1" />
         </Style>
+        <Style Selector="Border.episodeBadge">
+            <Setter Property="Background" Value="#BF0D0F14" />
+            <Setter Property="BorderBrush" Value="#38FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="Margin" Value="8" />
+        </Style>
+        <Style Selector="Border.episodeBadge.aboveBar">
+            <Setter Property="Margin" Value="8,0,8,10" />
+        </Style>
     </views:PosterHost.Styles>
     <!-- Top-aligned: cards in a row stretch to the tallest one, and a card without a subtitle would otherwise sit centred in that height.
          Two hit areas: the poster runs OpenCommand (plays on a Continue watching or Recently added card) and the text opens the title page. -->
@@ -31,6 +42,12 @@
                 <Border CornerRadius="8" ClipToBounds="True">
                     <Panel>
                         <controls:PosterImage LocalPath="{Binding PosterLocalPath}" Title="{Binding Name}" DecodeWidth="{DynamicResource PosterDecodeWidth}" />
+                        <Border Classes="episodeBadge" Classes.aboveBar="{Binding HasProgress}"
+                                HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False"
+                                IsVisible="{Binding HasEpisodeBadge}">
+                            <TextBlock Text="{Binding EpisodeBadge}" Foreground="White" FontWeight="SemiBold"
+                                       FontSize="{DynamicResource CaptionFontSize}" TextTrimming="CharacterEllipsis" />
+                        </Border>
                         <ProgressBar VerticalAlignment="Bottom" Height="4" MinWidth="0" MinHeight="0" Minimum="0" Maximum="1"
                                      Value="{Binding Progress}" IsVisible="{Binding HasProgress}" />
                     </Panel>

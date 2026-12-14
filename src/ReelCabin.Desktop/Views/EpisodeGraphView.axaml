@@ -16,9 +16,22 @@
             <TextBlock Classes="rowTitle" Text="{Binding Heading}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </DockPanel>
 
-        <ComboBox x:Name="SeasonPicker" HorizontalAlignment="Left" MinWidth="156" MaxDropDownHeight="320"
+        <ComboBox x:Name="SeasonPicker" HorizontalAlignment="Left" MinWidth="156" MaxWidth="260" MaxDropDownHeight="320"
                   AutomationProperties.Name="Graph season" IsVisible="{Binding ShowSeasonPicker}"
-                  ItemsSource="{Binding SeasonChoices}" SelectedItem="{Binding SeasonChoice, Mode=TwoWay}" />
+                  ItemsSource="{Binding SeasonChoices}" SelectedItem="{Binding SeasonChoice, Mode=TwoWay}">
+            <ComboBox.Styles>
+                <Style Selector="ComboBox /template/ Border#PopupBorder">
+                    <Setter Property="MaxWidth" Value="280" />
+                </Style>
+            </ComboBox.Styles>
+            <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:GraphSeasonChoice">
+                    <controls:Marquee Tip="{Binding Label}">
+                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                    </controls:Marquee>
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
         <WrapPanel x:Name="StatusPanel" ItemSpacing="12" LineSpacing="4" IsVisible="False">
             <TextBlock Classes="muted" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
             <Button Content="Retry" Classes="small" Command="{Binding LoadCommand}" IsVisible="{Binding ShowRetry}" />

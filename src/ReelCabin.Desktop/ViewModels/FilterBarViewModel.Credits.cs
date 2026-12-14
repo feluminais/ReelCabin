@@ -6,9 +6,6 @@ namespace ReelCabin.Desktop.ViewModels;
 
 public sealed partial class FilterBarViewModel
 {
-    private const int DefaultMinimumVotes = 20;
-    private static readonly int[] VoteThresholds = [0, 10, 20, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000];
-
     private int _voteSourceIndex = 1;
     internal int? PickedVoteSource { get; set; }
 
@@ -42,19 +39,29 @@ public sealed partial class FilterBarViewModel
 
     internal RatingSource ActiveVoteSource => _voteSourceIndex == 0 ? RatingSource.Imdb : RatingSource.Tmdb;
 
-    public string VoteFilterLabel => ShowVoteSourcePicker ? "Min. votes" : ActiveVoteSource == RatingSource.Imdb ? "Min. IMDb votes" : "Min. TMDB votes";
+    public string VoteFilterLabel => ShowVoteSourcePicker ? "Votes" : ActiveVoteSource == RatingSource.Imdb ? "IMDb votes" : "TMDB votes";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MinimumVotesText))]
-    public partial double VoteThresholdIndex { get; set; } = Array.IndexOf(VoteThresholds, DefaultMinimumVotes);
+    [NotifyPropertyChangedFor(nameof(VoteError))]
+    public partial string? MinimumVotesText { get; set; } = "20";
 
-    public static double LastVoteThresholdIndex => VoteThresholds.Length - 1;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VoteError))]
+    public partial string? MaximumVotesText { get; set; }
 
-    internal int MinimumVotes => VoteThresholds[Math.Clamp((int)Math.Round(VoteThresholdIndex), 0, VoteThresholds.Length - 1)];
+    partial void OnMinimumVotesTextChanged(string? value) => Raise();
 
-    public string MinimumVotesText => MinimumVotes == 0 ? "Any" : MinimumVotes.ToString("N0", CultureInfo.CurrentCulture);
+    partial void OnMaximumVotesTextChanged(string? value) => Raise();
 
-    partial void OnVoteThresholdIndexChanged(double value) => Raise();
+    private static int Bound(string? text, int empty) => string.IsNullOrWhiteSpace(text) ? empty
+        : int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var count) ? count : -1;
+
+    internal int MinimumVotes => Bound(MinimumVotesText, 0);
+    internal int MaximumVotes => Bound(MaximumVotesText, int.MaxValue);
+    internal bool HasVoteRange => ShowVoteFilter && (MinimumVotes != 0 || !string.IsNullOrWhiteSpace(MaximumVotesText));
+
+    public string? VoteError => MinimumVotes < 0 || MaximumVotes < 0 ? "Enter a whole vote count."
+        : MinimumVotes > MaximumVotes ? "The minimum exceeds the maximum." : null;
 
     [ObservableProperty]
     public partial bool MainOnly { get; set; }

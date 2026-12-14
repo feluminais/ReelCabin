@@ -55,8 +55,11 @@
         <Style Selector="ListBox.shelfTypes ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.shelfTypes ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.shelfTypes ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.shelfTypes ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
         </Style>
-        <Style Selector="Panel.shelfHost.reserved">
-            <Setter Property="MinHeight" Value="{DynamicResource PosterCellHeight}" />
+        <Style Selector="Panel.shelfHost.continue.reserved">
+            <Setter Property="MinHeight" Value="{DynamicResource ContinueShelfHeight}" />
+        </Style>
+        <Style Selector="Panel.shelfHost.recent.reserved">
+            <Setter Property="MinHeight" Value="{DynamicResource RecentShelfHeight}" />
         </Style>
     </UserControl.Styles>
     <UserControl.DataTemplates>
@@ -109,7 +112,7 @@
                                      AutomationProperties.Name="Continue watching filter" />
                         </WrapPanel>
                     </DockPanel>
-                    <Panel x:Name="ContinueShelfHost" Classes="shelfHost" Classes.reserved="{Binding ReserveContinueSpace}">
+                    <Panel x:Name="ContinueShelfHost" Classes="shelfHost continue" Classes.reserved="{Binding ReserveContinueSpace}">
                         <TextBlock Classes="muted" Text="{Binding ContinueEmptyText}" VerticalAlignment="Top"
                                    IsVisible="{Binding NothingInProgress}" />
                         <Panel x:Name="ContinueEdges" Background="Transparent" IsVisible="{Binding !NothingInProgress}">
@@ -162,7 +165,7 @@
                                      AutomationProperties.Name="Recently added filter" />
                         </WrapPanel>
                     </DockPanel>
-                    <Panel x:Name="RecentShelfHost" Classes="shelfHost" Classes.reserved="{Binding ReserveRecentSpace}">
+                    <Panel x:Name="RecentShelfHost" Classes="shelfHost recent" Classes.reserved="{Binding ReserveRecentSpace}">
                         <TextBlock Classes="muted" Text="{Binding RecentEmptyText}" VerticalAlignment="Top"
                                    IsVisible="{Binding ShowNothingAdded}" />
                         <StackPanel Spacing="2" VerticalAlignment="Top" IsVisible="{Binding ShowBusy}">

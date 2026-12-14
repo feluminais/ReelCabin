@@ -33,7 +33,7 @@
         </Style>
         <!-- Any colour, until one is picked. -->
         <Style Selector="controls|FolderShape.folder.custom">
-            <Setter Property="Background" Value="{x:Static controls:HueStrip.Hues}" />
+            <Setter Property="Background" Value="{x:Static controls:HueStrip.SwatchHues}" />
         </Style>
     </UserControl.Styles>
     <StackPanel Spacing="8">

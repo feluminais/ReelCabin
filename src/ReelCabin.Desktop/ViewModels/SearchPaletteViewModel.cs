@@ -72,7 +72,18 @@ public sealed partial class PaletteRow(string key, string text, string? detail, 
     public string Text { get; } = text;
 
     /// <summary>The year, type and rating of a title. Null for everything else.</summary>
-    public string? Detail { get; } = detail;
+    private string? _detail = detail;
+    public string? Detail
+    {
+        get => _detail;
+        internal set
+        {
+            if (!SetProperty(ref _detail, value)) return;
+            OnPropertyChanged(nameof(HasDetail));
+            OnPropertyChanged(nameof(HasDetailBelow));
+            OnPropertyChanged(nameof(HasDetailAtEnd));
+        }
+    }
 
     public bool HasDetail => Detail is not null;
 
@@ -766,7 +777,11 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
         var ordered = sections
             .Select(pair => (Section: pair.Key, Entries: OrderedEntries(pair.Key, pair.Value)))
-            .OrderBy(group => group.Entries[0].Rank).ThenBy(group => group.Section);
+            .OrderBy(group => group.Entries[0].Rank)
+            .ThenBy(group => group.Section is PaletteSection.Movies or PaletteSection.Shows ? PaletteSection.Movies : group.Section)
+            .ThenByDescending(group => group.Entries[0].Library)
+            .ThenByDescending(group => group.Entries[0].Interest)
+            .ThenBy(group => group.Section);
         foreach (var (section, entries) in ordered)
         {
             rows.Add(Header(HeaderOf(section)));
@@ -787,7 +802,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             if (!shown.Add(card.TitleId)) continue;
             add(SectionOf(card.Kind), new Entry(SearchRank.Title(text, card.Name), true, order++, LibraryItem(
                 card.TitleId, card.Name, card.Year, card.PosterPath, RatingProjection.Of(card.Rating, card.RatingFrom, card.TmdbRating,
-                    card.ImdbRating, card.TmdbVotes, card.ImdbVotes)), SearchRank.Interest(0, card.TmdbVotes)));
+                    card.ImdbRating, card.TmdbVotes, card.ImdbVotes), card.Facts?.EpisodeCount), SearchRank.Interest(0, card.TmdbVotes)));
         }
 
         if (_onlineState != OnlineState.Ok) return;
@@ -799,13 +814,16 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             var ratings = RatingProjection.Of(c.Rating, c.RatingFrom, c.TmdbRating, c.ImdbRating, c.VoteCount, c.ImdbVotes);
             if (hit.LibraryTitleId is { } id)
             {
-                if (shown.Add(id)) add(SectionOf(c.Kind), new Entry(rank, true, order++, LibraryItem(id, c.Name, c.Year, c.PosterPath, ratings), SearchRank.Interest(c.Popularity, c.VoteCount)));
+                if (shown.Add(id)) add(SectionOf(c.Kind), new Entry(rank, true, order++, LibraryItem(id, c.Name, c.Year, c.PosterPath, ratings, c.ShowEpisodes), SearchRank.Interest(c.Popularity, c.VoteCount)));
                 continue;
             }
 
-            add(SectionOf(c.Kind), new Entry(rank, false, order++, Item(
-                $"online:{c.Kind}:{c.TmdbId}", c.Name, Describe(c.Year, ratings, library: false),
-                Remembering(() => _actions.OpenOnlineTitle(c.TmdbId, c.Kind)), PosterOf(c.Name, c.PosterPath)), SearchRank.Interest(c.Popularity, c.VoteCount)));
+            var poster = PosterOf(c.Name, c.PosterPath);
+            var row = Item($"online:{c.Kind}:{c.TmdbId}", c.Name, Describe(c.Year, ratings, false, c.ShowEpisodes),
+                Remembering(() => _actions.OpenOnlineTitle(c.TmdbId, c.Kind)), poster);
+            poster.LookupMissing(_search, c.TmdbId, c.Kind, c.ShowEpisodes, ratings, _ratings?.Current ?? RatingVisibility.All,
+                (scores, count) => row.Detail = Describe(c.Year, scores.Concat(ratings).DistinctBy(r => r.Source).ToList(), false, count ?? c.ShowEpisodes));
+            add(SectionOf(c.Kind), new Entry(rank, false, order++, row, SearchRank.Interest(c.Popularity, c.VoteCount)));
         }
     }
 
@@ -931,8 +949,8 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     private string ProblemNote(UnavailableReason reason) =>
         ProblemText.Line(_onlineProblem ?? new MetadataProblem(reason), _time, ownKeys: !_searchesServer);
 
-    private PaletteRow LibraryItem(int titleId, string name, int? year, string? posterPath, IReadOnlyList<RatingPick> ratings) =>
-        Item($"title:{titleId}", name, Describe(year, ratings, library: true), Remembering(() => _actions.OpenTitle(titleId)),
+    private PaletteRow LibraryItem(int titleId, string name, int? year, string? posterPath, IReadOnlyList<RatingPick> ratings, int? episodes) =>
+        Item($"title:{titleId}", name, Describe(year, ratings, true, episodes), Remembering(() => _actions.OpenTitle(titleId)),
             PosterOf(name, posterPath));
 
     private PosterCardViewModel PosterOf(string name, string? posterPath) => PosterCardViewModel.Picture(posterPath, name, _posters);
@@ -967,11 +985,12 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     /// "Library · 1999 · ★ 8.2 IMDb". The section says whether it is a movie or a show. A missing year or rating is left
     /// out, and so is an unknown source.
     /// </summary>
-    private string? Describe(int? year, IReadOnlyList<RatingPick> ratings, bool library)
+    private string? Describe(int? year, IReadOnlyList<RatingPick> ratings, bool library, int? episodes)
     {
         var parts = new List<string>(3);
         if (library) parts.Add(LibraryTag);
         if (year is { } y) parts.Add(y.ToString(CultureInfo.InvariantCulture));
+        if (episodes is > 0) parts.Add(Plural.Of(episodes.Value, "episode"));
         var visible = _ratings?.Current ?? RatingVisibility.All;
         var shown = visible.Shown(ratings);
         if (shown.Count > 0)

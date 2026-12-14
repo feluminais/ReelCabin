@@ -141,22 +141,9 @@
                 <TextBlock Grid.Row="0" Text="Sharing log" FontSize="{DynamicResource DialogTitleFontSize}" FontWeight="SemiBold" />
                 <TextBlock Grid.Row="1" Classes="muted" Text="Nothing yet" IsVisible="{Binding HasNoRows}" VerticalAlignment="Top" />
                 <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !HasNoRows}">
-                    <ItemsControl ItemsSource="{Binding Rows}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <VirtualizingStackPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:SharingActivityRow">
-                                <DockPanel Margin="0,2">
-                                    <TextBlock DockPanel.Dock="Left" Classes="muted" Text="{Binding When}" Width="84"
-                                               FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" />
-                                    <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" IsTabStop="False" />
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <controls:SharingLogText Items="{Binding Rows}"
+                                             TimestampForeground="{DynamicResource MutedTextBrush}"
+                                             TimestampFontSize="{DynamicResource SmallFontSize}" />
                 </ScrollViewer>
                 <DockPanel Grid.Row="2">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">

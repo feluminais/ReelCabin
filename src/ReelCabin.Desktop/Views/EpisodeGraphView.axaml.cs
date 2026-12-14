@@ -19,6 +19,7 @@ public partial class EpisodeGraphView : UserControl
     private const double MinimumPlotWidth = 240;
 
     private ScrollViewer? _scroller;
+    private Control? _viewport;
     private OverlayLayer? _cardLayer;
     private EpisodeGraphViewModel? _model;
     private double _progressWidth;
@@ -38,6 +39,12 @@ public partial class EpisodeGraphView : UserControl
         Plots.SizeChanged += (_, e) =>
         {
             if (e.WidthChanged) ClearHover();
+        };
+        SeasonPicker.PointerEntered += (_, _) =>
+        {
+            var tip = SeasonPicker.GetVisualDescendants().OfType<Marquee>().FirstOrDefault(m => m.IsCut)?.Tip;
+            ToolTip.SetShowDelay(SeasonPicker, (int)Marquee.TipDelay.TotalMilliseconds);
+            ToolTip.SetTip(SeasonPicker, tip);
         };
     }
 
@@ -97,6 +104,12 @@ public partial class EpisodeGraphView : UserControl
         Observe(DataContext as EpisodeGraphViewModel);
         _scroller = this.FindAncestorOfType<ScrollViewer>();
         if (_scroller is not null) _scroller.ScrollChanged += OnScrolled;
+        _viewport = (Control?)_scroller ?? TopLevel.GetTopLevel(this);
+        if (_viewport is not null)
+        {
+            _viewport.SizeChanged += OnViewportSizeChanged;
+            UpdatePlotWidths();
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -104,6 +117,8 @@ public partial class EpisodeGraphView : UserControl
         base.OnDetachedFromVisualTree(e);
         if (_scroller is not null) _scroller.ScrollChanged -= OnScrolled;
         _scroller = null;
+        if (_viewport is not null) _viewport.SizeChanged -= OnViewportSizeChanged;
+        _viewport = null;
         ClearHover();
         if (_cardLayer is not null)
         {
@@ -144,20 +159,28 @@ public partial class EpisodeGraphView : UserControl
             or nameof(EpisodeGraphViewModel.ShowStatus)) UpdateLayoutMode();
     }
 
+    private void OnViewportSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (e.HeightChanged) UpdatePlotWidths();
+    }
+
     private void UpdatePlotWidths()
     {
+        var height = _viewport?.Bounds.Height ?? 0;
+        Graph.SetViewportHeight(height);
+        ProgressPlot.SetViewportHeight(height);
         if (_model is { ShowModes: true } model)
         {
             var counts = model.PlottedSeasons;
-            _progressWidth = PlotWidth(counts, labels: false);
-            _ratingsWidth = PlotWidth(counts, labels: true);
+            _progressWidth = PlotWidth(counts, height, labels: false);
+            _ratingsWidth = PlotWidth(counts, height, labels: true);
         }
 
         UpdateLayoutMode();
     }
 
-    private static double PlotWidth(IReadOnlyList<GraphSeason> counts, bool labels) =>
-        Math.Max(MinimumPlotWidth, GraphLayout.ForSeasons(counts, double.PositiveInfinity, GraphMetrics.Compact, labels).Size.Width);
+    private static double PlotWidth(IReadOnlyList<GraphSeason> counts, double height, bool labels) =>
+        Math.Max(MinimumPlotWidth, GraphLayout.ForSeasons(counts, double.PositiveInfinity, GraphMetrics.Compact, labels, height).Size.Width);
 
     private void UpdateLayoutMode()
     {

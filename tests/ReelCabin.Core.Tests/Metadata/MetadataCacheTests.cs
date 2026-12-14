@@ -566,7 +566,7 @@ public sealed class MetadataCacheTests : IDisposable
     {
         InLibrary(1);
         _source = RatingSource.Imdb;
-        _tmdb.OnTitle(Show(1, ongoing: false)).OnSearchAny("show",
+        _tmdb.OnTitle(Show(1, ongoing: false) with { Facts = new([], [], [], EpisodeCount: 19) }).OnSearchAny("show",
             new SearchCandidate(1, TitleKind.Show, "Show", null, 2011, 5, 7.0, null, null),
             new SearchCandidate(9, TitleKind.Show, "Other", null, 2012, 5, 6.0, null, null));
         _imdb.OnTitle("tt100", 8.1);
@@ -576,6 +576,8 @@ public sealed class MetadataCacheTests : IDisposable
         var found = await _cache.SearchAnyAsync("show", Ct);
 
         Assert.Equal([8.1, 6.0], found.Select(c => c.Rating));
+        Assert.Equal(19, found[0].ShowEpisodes);
+        Assert.Null(found[1].ShowEpisodes);
         Assert.Empty(_imdb.TitleCalls);
     }
 

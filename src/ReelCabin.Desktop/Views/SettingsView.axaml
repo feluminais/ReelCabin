@@ -80,16 +80,21 @@
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Right" />
         </Style>
+        <Style Selector="Border.outlineHost.docked Button.outlineItem">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
         <Style Selector="Button.outlineItem /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
         </Style>
-        <Style Selector="Border.outlineHost.expanded Button.outlineItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Border.outlineHost.expanded Button.outlineItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, Border.outlineHost.docked Button.outlineItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
         </Style>
         <Style Selector="Button.outlineItem:pressed">
             <Setter Property="RenderTransform" Value="none" />
         </Style>
         <Style Selector="Border.outlineLine">
+            <Setter Property="DockPanel.Dock" Value="Right" />
             <Setter Property="Width" Value="12" />
             <Setter Property="Height" Value="2" />
             <Setter Property="CornerRadius" Value="1" />
@@ -113,19 +118,23 @@
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
             <Setter Property="Opacity" Value="1" />
         </Style>
-        <Style Selector="Border.outlineHost.expanded Border.outlineLine">
+        <Style Selector="Border.outlineHost.expanded Border.outlineLine, Border.outlineHost.docked Border.outlineLine">
             <Setter Property="Width" Value="2" />
             <Setter Property="Height" Value="{DynamicResource OutlineLineExpandedHeight}" />
             <Setter Property="CornerRadius" Value="1" />
             <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
             <Setter Property="Opacity" Value="0.5" />
         </Style>
-        <Style Selector="Border.outlineHost.expanded Border.outlineLine.active">
+        <Style Selector="Border.outlineHost.expanded Border.outlineLine.active, Border.outlineHost.docked Border.outlineLine.active">
             <Setter Property="Width" Value="2" />
             <Setter Property="Height" Value="{DynamicResource OutlineLineExpandedHeight}" />
             <Setter Property="CornerRadius" Value="1" />
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
             <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Border.outlineHost.docked Border.outlineLine">
+            <Setter Property="DockPanel.Dock" Value="Left" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
         <Style Selector="Border.outlineLabelClip">
             <Setter Property="Width" Value="0" />
@@ -138,7 +147,7 @@
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Border.outlineHost.expanded Border.outlineLabelClip">
+        <Style Selector="Border.outlineHost.expanded Border.outlineLabelClip, Border.outlineHost.docked Border.outlineLabelClip">
             <Setter Property="Width" Value="{DynamicResource OutlineLabelWidth}" />
             <Setter Property="Opacity" Value="1" />
             <Setter Property="IsHitTestVisible" Value="True" />
@@ -156,14 +165,19 @@
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Border.outlineHost.expanded TextBlock.outlineLabel">
+        <Style Selector="Border.outlineHost.expanded TextBlock.outlineLabel, Border.outlineHost.docked TextBlock.outlineLabel">
             <Setter Property="RenderTransform" Value="none" />
+        </Style>
+        <Style Selector="Border.outlineHost.docked TextBlock.outlineLabel">
+            <Setter Property="Padding" Value="10,0,2,0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="TextAlignment" Value="Left" />
         </Style>
         <Style Selector="TextBlock.outlineLabel.active">
             <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
-        <Style Selector="Border.outlineHost.expanded Button.outlineItem:pointerover TextBlock.outlineLabel">
+        <Style Selector="Border.outlineHost.expanded Button.outlineItem:pointerover TextBlock.outlineLabel, Border.outlineHost.docked Button.outlineItem:pointerover TextBlock.outlineLabel">
             <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
         </Style>
 
@@ -238,10 +252,11 @@
                              Text="{Binding SaveProblem}" IsVisible="{Binding HasSaveProblem}"
                              Foreground="{DynamicResource ErrorTextBrush}" />
 
-        <!-- Pinned heading + bare inline filter and optional reset link, aligned to the settings column width. -->
-        <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
+        <!-- Pinned heading + bare inline filter and optional reset link, aligned to the centered settings column. -->
+        <Grid x:Name="HeaderGrid" DockPanel.Dock="Top" Margin="0,0,0,16" MaxWidth="{DynamicResource SettingsWidth}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MaxWidth="720" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="0" />
             </Grid.ColumnDefinitions>
             <StackPanel Spacing="10">
                 <SelectableTextBlock IsTabStop="False" Classes="pageTitle" Text="{Binding Title}" />
@@ -271,9 +286,10 @@
 
         <Panel>
             <ScrollViewer x:Name="SettingsScroller" Classes="page">
-                <Grid Margin="0,0,44,16">
+                <Grid x:Name="BodyGrid" Margin="0,0,44,16" MaxWidth="{DynamicResource SettingsWidth}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MaxWidth="720" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="0" />
                     </Grid.ColumnDefinitions>
                     <StackPanel x:Name="SectionsPanel" Spacing="20">
                         <StackPanel x:Name="NoMatchesPanel" Spacing="8" IsVisible="{Binding ShowNoMatches}">
@@ -924,35 +940,41 @@
                 </Grid>
             </ScrollViewer>
 
-            <!-- Inline morphing right-edge scroll rail: silent lines at rest that become a right-aligned vertical rail + labels on hover. -->
-            <Border x:Name="OutlineRail" Classes="outlineHost" HorizontalAlignment="Right" VerticalAlignment="Center"
-                    Margin="0,0,16,0">
-                <Panel>
-                    <Border Classes="outlineSurface" />
-                    <ItemsControl x:Name="OutlineList" Margin="7,9" ItemsSource="{Binding VisibleOutlineItems}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Spacing="2" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:SettingsOutlineItem">
-                                <Button Classes="outlineItem" Classes.active="{Binding IsActive}"
-                                        Command="{Binding #Root.((vm:SettingsViewModel)DataContext).JumpToSectionCommand}"
-                                        CommandParameter="{Binding}">
-                                    <Grid ColumnDefinitions="Auto,Auto" VerticalAlignment="Center">
-                                        <Border Grid.Column="0" Classes="outlineLabelClip" ClipToBounds="True">
-                                            <TextBlock Classes="outlineLabel" Classes.active="{Binding IsActive}"
-                                                       Text="{Binding Title}" VerticalAlignment="Center" />
-                                        </Border>
-                                        <Border Grid.Column="1" Classes="outlineLine" Classes.active="{Binding IsActive}" />
-                                    </Grid>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Panel>
-            </Border>
+            <!-- Adaptive outline rail: docked beside the centered settings column on wide windows, or a hover-morphing right-edge rail when compact. -->
+            <Grid x:Name="OutlineOverlayGrid">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="0" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="OutlineRail" Classes="outlineHost" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Margin="0,0,16,0">
+                    <Panel>
+                        <Border Classes="outlineSurface" />
+                        <ItemsControl x:Name="OutlineList" Margin="7,9" ItemsSource="{Binding VisibleOutlineItems}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SettingsOutlineItem">
+                                    <Button Classes="outlineItem" Classes.active="{Binding IsActive}"
+                                            Command="{Binding #Root.((vm:SettingsViewModel)DataContext).JumpToSectionCommand}"
+                                            CommandParameter="{Binding}">
+                                        <DockPanel VerticalAlignment="Center">
+                                            <Border Classes="outlineLine" Classes.active="{Binding IsActive}" />
+                                            <Border Classes="outlineLabelClip" ClipToBounds="True">
+                                                <TextBlock Classes="outlineLabel" Classes.active="{Binding IsActive}"
+                                                           Text="{Binding Title}" VerticalAlignment="Center" />
+                                            </Border>
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Panel>
+                </Border>
+            </Grid>
         </Panel>
     </DockPanel>
 </UserControl>

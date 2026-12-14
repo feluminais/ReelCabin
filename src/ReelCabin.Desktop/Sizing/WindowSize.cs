@@ -74,7 +74,7 @@ public sealed class WindowSize
 
         // A heading is as tall as its text, or as the 32 px arrows beside it.
         var heading = Math.Max(32, Math.Ceiling(sizes.PageTitleFontSize * 1.34));
-        return new Size(Width(sizes), WholePixels(HomeChrome + 2 * (heading + sizes.PosterCellHeight)));
+        return new Size(Width(sizes), WholePixels(HomeChrome + 2 * heading + sizes.ContinueShelfHeight + sizes.RecentShelfHeight));
 
         double Width(UiSizes s) =>
             WholePixels(s.SidebarWidth + 2 * s.PageGutter + titles * s.PosterWidth + (titles - 1) * s.PosterGap);

@@ -451,6 +451,58 @@ public class SearchPaletteViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task SameTitle_ShowWithMoreInterestOrLibraryCopyLeads()
+    {
+        var rig = WithLibrary();
+        rig.Search.Candidates.AddRange([
+            Matrix with { Name = "The Mentalist", Popularity = 1, VoteCount = 3 },
+            Severance with { Name = "The Mentalist", VoteCount = 4000, ShowEpisodes = 151 },
+        ]);
+        await rig.TypeAsync("mentalist");
+        await rig.PauseAsync();
+        Assert.Equal("Shows", rig.Texts.First());
+        Assert.Contains("151 episodes", rig.Palette.Selected?.Detail);
+        rig.Palette.OpenSelectedCommand.Execute(null);
+        Assert.Contains("online:95396:Show", rig.Calls);
+
+        var local = WithLibrary(FakeLibrary.Card(1, "The Mentalist", TitleKind.Show));
+        local.Search.Candidates.Add(Matrix with { Name = "The Mentalist" });
+        await local.TypeAsync("mentalist");
+        await local.PauseAsync();
+        Assert.Equal("Shows", local.Texts.First());
+        Assert.Contains("Library", local.Palette.Selected?.Detail);
+    }
+
+    [AvaloniaFact]
+    public async Task VisibleShow_UsesFullSeriesTotalAndEnabledScore()
+    {
+        var rig = WithLibrary();
+        var hit = Severance with { Episodes = 2 };
+        rig.Search.Candidates.Add(hit);
+        rig.Search.Details = new(hit.TmdbId, hit.Kind, hit.Name, hit.Year, null, null, 8.4, null, null, [],
+            ImdbRating: 8.7, Facts: new([], [], [], EpisodeCount: 19));
+        await rig.TypeAsync("severance");
+        await rig.PauseAsync();
+        var row = rig.Palette.Selected!;
+        Assert.DoesNotContain("2 episodes", row.Detail);
+        var card = PosterCardViewModel.For(hit, Posters.None(), _ => { });
+        var visible = new ReelCabin.Core.Settings.RatingVisibility { Tmdb = false };
+        card.Limit(visible);
+        card.PrepareSearchResult(rig.Search, visible);
+        Assert.Empty(rig.Search.DetailRequests);
+        card.RequestPoster();
+        card.CancelPoster();
+        await card.DetailsTask;
+        Assert.Empty(rig.Search.DetailRequests);
+        card.RequestPoster();
+        row.Poster!.RequestPoster();
+        await Task.WhenAll(card.DetailsTask, row.Poster.DetailsTask);
+        Assert.Contains("19 episodes", row.Detail);
+        Assert.Contains("19 episodes", card.TileSubtitleWithEpisodeCount);
+        Assert.Equal(8.7, Assert.Single(card.Ratings).Value);
+    }
+
+    [AvaloniaFact]
     public async Task TheSectionThatAnswersBest_ComesFirst()
     {
         var rig = WithLibrary(FakeLibrary.Card(1, "Dark", TitleKind.Show));

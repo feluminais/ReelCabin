@@ -1664,6 +1664,7 @@ public class TitleViewModelTests
             Kind = TitleKind.Show,
             Facts = new TitleFacts(["Drama"], [], []),
             Cast = Enumerable.Range(1, 12).Select(i => new CastMember(i, $"Actor {i}", $"Role {i}")).ToList(),
+            SeasonNames = new Dictionary<int, string>(),
         };
         _t.Posters = Posters.Local([]);
         var page = _t.OnlinePage(1398, TitleKind.Show);

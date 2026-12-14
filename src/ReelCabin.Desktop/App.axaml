@@ -191,6 +191,8 @@
             <x:Double x:Key="PosterGap">16</x:Double>
             <Thickness x:Key="PosterCardMargin">0,0,0,12</Thickness>
             <x:Double x:Key="PosterCellHeight">350</x:Double>
+            <x:Double x:Key="ContinueShelfHeight">316</x:Double>
+            <x:Double x:Key="RecentShelfHeight">338</x:Double>
             <controls:RatingLayout x:Key="CardRatingLayout">Line</controls:RatingLayout>
             <x:Boolean x:Key="CardVotesFit">True</x:Boolean>
             <x:Boolean x:Key="ScrollLongText">True</x:Boolean>
@@ -211,6 +213,11 @@
             <x:Double x:Key="SidebarWidth">220</x:Double>
             <x:Double x:Key="NavItemHeight">36</x:Double>
             <x:Double x:Key="ReadingWidth">640</x:Double>
+            <x:Double x:Key="SettingsWidth">760</x:Double>
+            <x:Double x:Key="ContentWidth">960</x:Double>
+            <x:Double x:Key="TitlePageWidth">1160</x:Double>
+            <x:Double x:Key="SharingWideWidth">1180</x:Double>
+            <x:Double x:Key="SearchPillMaxWidth">420</x:Double>
             <x:Double x:Key="GuideWidth">780</x:Double>
             <x:Double x:Key="GuideHeight">590</x:Double>
             <x:Double x:Key="GuideSidebarWidth">190</x:Double>
@@ -808,7 +815,8 @@
             <Setter Property="Opacity" Value="0.5" />
         </Style>
         <!-- The arrow over a row's end: a strip as tall as the posters that fades the row into the page, with a bare
-             chevron at the edge. It fades in while the pointer is near that end and takes no clicks while hidden. -->
+             chevron at the edge. It fades in while the pointer is near that end, stays muted while held at the end so
+             repeated clicks do not fall through to the poster behind it, and takes no clicks while hidden. -->
         <Style Selector="Button.rowEdge">
             <Setter Property="Width" Value="56" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
@@ -862,8 +870,11 @@
             <Setter Property="Opacity" Value="1" />
             <Setter Property="IsHitTestVisible" Value="True" />
         </Style>
-        <Style Selector="Button.rowEdge:pointerover Path.icon">
+        <Style Selector="Button.rowEdge:not(.atEnd):pointerover Path.icon">
             <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="Button.rowEdge.atEnd Path.icon">
+            <Setter Property="Opacity" Value="0.5" />
         </Style>
         <Style Selector="Button.rowEdge:pressed">
             <Setter Property="RenderTransform" Value="none" />

@@ -71,7 +71,8 @@ public partial class MainWindowViewModelTests
         first.Filter.SelectedRating = first.Filter.Ratings.Single(r => r.Value is 8.0);
         first.Filter.SelectedGenre = first.Filter.Genres.Single(g => g.Value is "Crime");
         first.Filter.Text = "hea";
-        first.Filter.VoteThresholdIndex = 4;
+        first.Filter.MinimumVotesText = "101";
+        first.Filter.MaximumVotesText = "12345";
         first.Filter.MainOnly = true;
 
         // Straight from one results page to the next, then with another page in between.
@@ -79,7 +80,8 @@ public partial class MainWindowViewModelTests
         Assert.Equal("Filters (2)", second.Filter.ButtonText);
         Assert.Equal("", second.Filter.Text);
         Assert.Equal(["Heat"], second.Items.Select(c => c.Name));
-        Assert.Equal(4, second.Filter.VoteThresholdIndex);
+        Assert.Equal("101", second.Filter.MinimumVotesText);
+        Assert.Equal("12345", second.Filter.MaximumVotesText);
         Assert.True(second.Filter.MainOnly);
         Assert.False(second.Filter.SecondaryOnly);
 

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:controls="using:ReelCabin.Desktop.Controls"
              x:Class="ReelCabin.Desktop.Views.SharingView"
              x:DataType="vm:SharingViewModel"
              Margin="-4,0,0,0">
@@ -52,6 +53,24 @@
         <Style Selector="Border.warningTag TextBlock">
             <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />
             <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+        </Style>
+        <Style Selector="Border#SecondaryHost">
+            <Setter Property="Margin" Value="0,20,0,0" />
+        </Style>
+        <Style Selector=":is(UserControl).wide Grid#ContentHost">
+            <Setter Property="MaxWidth" Value="{DynamicResource SharingWideWidth}" />
+        </Style>
+        <Style Selector=":is(UserControl).wide Border#RuleBeforeSecondary">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector=":is(UserControl).wide Border#SecondaryHost">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1,0,0,0" />
+            <Setter Property="Padding" Value="32,0,0,0" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector=":is(UserControl).wide ScrollViewer#ActivityList">
+            <Setter Property="MaxHeight" Value="420" />
         </Style>
     </UserControl.Styles>
 
@@ -166,19 +185,16 @@
 
     <!-- The 4 px let a row's hover shade reach past its text without being cut off at the page edge. -->
     <ScrollViewer x:Name="Scroller" Classes="page" HorizontalScrollBarVisibility="Disabled">
-        <!-- A column, not a width on the stack: the sections keep one width whatever is open in them, and still narrow with the window. -->
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MaxWidth="{DynamicResource ReadingWidth}" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <!-- Centered bounded container: single column when compact, 2-column dashboard on wide windows. -->
+        <Grid x:Name="ContentHost" MaxWidth="{DynamicResource SettingsWidth}">
         <StackPanel Spacing="20" Margin="4,0,12,16">
             <TextBlock Classes="pageTitle" Text="{Binding Title}" />
             <TextBlock Text="{Binding LoadProblem}" IsVisible="{Binding HasLoadProblem}" TextWrapping="Wrap"
                        Foreground="{DynamicResource ErrorTextBrush}" />
 
-            <!-- The rule between two sections sits halfway across the gap between them. -->
-            <StackPanel Spacing="20">
+            <Grid x:Name="SectionsGrid" ColumnDefinitions="*" RowDefinitions="Auto,Auto">
+            <!-- Primary column: sharing switch/connection, people, and join a shared library. -->
+            <StackPanel x:Name="PrimaryStack" Grid.Row="0" Grid.Column="0" Spacing="20">
                 <!-- The switch, and the connection settings behind it. -->
                 <StackPanel Spacing="10">
                     <DockPanel>
@@ -287,43 +303,6 @@
 
                 <Border Classes="rule" />
 
-                <!-- Watching now -->
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="rowTitle" Text="Watching now" />
-                    <TextBlock Classes="muted" Text="{Binding NobodyWatching}" IsVisible="{Binding IsNobodyWatching}" />
-                    <ItemsControl x:Name="WatchingList" ItemsSource="{Binding Watching}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <VirtualizingStackPanel CacheLength="1" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:WatchingRow">
-                                <DockPanel Margin="0,4">
-                                    <Button DockPanel.Dock="Right" Classes="small" Content="Stop" Margin="12,0,0,0"
-                                            VerticalAlignment="Center"
-                                            Command="{Binding $parent[UserControl].((vm:SharingViewModel)DataContext).StopCommand}"
-                                            CommandParameter="{Binding}" />
-                                    <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Speed}" Margin="12,0,0,0"
-                                               VerticalAlignment="Center" />
-                                    <StackPanel>
-                                        <DockPanel>
-                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Person}" FontWeight="SemiBold" MaxWidth="240"
-                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Person}" />
-                                            <TextBlock Classes="muted" Text="{Binding Device}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"
-                                                       ToolTip.Tip="{Binding Device}" />
-                                        </DockPanel>
-                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
-                                        <TextBlock Classes="muted" Text="{Binding Position}" FontSize="{DynamicResource SmallFontSize}" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-
-                <Border Classes="rule" />
-
                 <!-- People -->
                 <StackPanel Spacing="8">
                     <DockPanel>
@@ -379,6 +358,61 @@
                     </ItemsControl>
                 </StackPanel>
 
+                <Border Classes="rule" IsVisible="{Binding CanConnectToServer}" />
+
+                <!-- Join a shared library -->
+                <StackPanel x:Name="ConnectSection" Spacing="10" IsVisible="{Binding CanConnectToServer}">
+                    <TextBlock Classes="rowTitle" Text="Join a shared library" />
+                    <SelectableTextBlock IsTabStop="False" Classes="muted" TextWrapping="Wrap"
+                                         Text="Watch a library someone shares with you. You need their invite or code." />
+                    <Button x:Name="ConnectButton" Content="Connect" HorizontalAlignment="Left"
+                            Command="{Binding ConnectToServerCommand}" />
+                    <SelectableTextBlock IsTabStop="False" Text="{Binding ConnectMessage}" TextWrapping="Wrap"
+                                         Foreground="{DynamicResource WarningTextBrush}"
+                                         IsVisible="{Binding HasConnectMessage}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Secondary column: live watching status and sharing log. Stacks below primary on narrow windows, sits beside it when wide. -->
+            <Border x:Name="SecondaryHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top">
+            <StackPanel Spacing="20">
+                <Border x:Name="RuleBeforeSecondary" Classes="rule" />
+
+                <!-- Watching now -->
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="rowTitle" Text="Watching now" />
+                    <TextBlock Classes="muted" Text="{Binding NobodyWatching}" IsVisible="{Binding IsNobodyWatching}" />
+                    <ItemsControl x:Name="WatchingList" ItemsSource="{Binding Watching}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel CacheLength="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:WatchingRow">
+                                <DockPanel Margin="0,4">
+                                    <Button DockPanel.Dock="Right" Classes="small" Content="Stop" Margin="12,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding $parent[UserControl].((vm:SharingViewModel)DataContext).StopCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Speed}" Margin="12,0,0,0"
+                                               VerticalAlignment="Center" />
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Person}" FontWeight="SemiBold" MaxWidth="240"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Person}" />
+                                            <TextBlock Classes="muted" Text="{Binding Device}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding Device}" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                        <TextBlock Classes="muted" Text="{Binding Position}" FontSize="{DynamicResource SmallFontSize}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
                 <Border Classes="rule" />
 
                 <!-- Activity -->
@@ -403,46 +437,16 @@
                                Foreground="{DynamicResource ErrorTextBrush}" />
                     <TextBlock Classes="muted" Text="Nothing yet" IsVisible="{Binding HasNoActivity}" />
                     <!-- The log can hold 50 recent lines: it scrolls in a box instead of pushing the rest of the page down. -->
-                    <ItemsControl x:Name="ActivityList" ItemsSource="{Binding Activity}" MaxHeight="240" IsVisible="{Binding HasActivity}">
-                        <ItemsControl.Template>
-                            <ControlTemplate>
-                                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
-                                </ScrollViewer>
-                            </ControlTemplate>
-                        </ItemsControl.Template>
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <VirtualizingStackPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:SharingActivityRow">
-                                <DockPanel Margin="0,2">
-                                    <TextBlock DockPanel.Dock="Left" Classes="muted" Text="{Binding When}" Width="84"
-                                               FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" />
-                                    <SelectableTextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" IsTabStop="False"
-                                                         ToolTip.Tip="{Binding Text}" />
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-
-                <Border Classes="rule" IsVisible="{Binding CanConnectToServer}" />
-
-                <!-- Join a shared library -->
-                <StackPanel x:Name="ConnectSection" Spacing="10" IsVisible="{Binding CanConnectToServer}">
-                    <TextBlock Classes="rowTitle" Text="Join a shared library" />
-                    <SelectableTextBlock IsTabStop="False" Classes="muted" TextWrapping="Wrap"
-                                         Text="Watch a library someone shares with you. You need their invite or code." />
-                    <Button x:Name="ConnectButton" Content="Connect" HorizontalAlignment="Left"
-                            Command="{Binding ConnectToServerCommand}" />
-                    <SelectableTextBlock IsTabStop="False" Text="{Binding ConnectMessage}" TextWrapping="Wrap"
-                                         Foreground="{DynamicResource WarningTextBrush}"
-                                         IsVisible="{Binding HasConnectMessage}" />
+                    <ScrollViewer x:Name="ActivityList" MaxHeight="240" HorizontalScrollBarVisibility="Disabled"
+                                  IsVisible="{Binding HasActivity}">
+                        <controls:SharingLogText Items="{Binding Activity}"
+                                                 TimestampForeground="{DynamicResource MutedTextBrush}"
+                                                 TimestampFontSize="{DynamicResource SmallFontSize}" />
+                    </ScrollViewer>
                 </StackPanel>
             </StackPanel>
+            </Border>
+            </Grid>
         </StackPanel>
         </Grid>
     </ScrollViewer>

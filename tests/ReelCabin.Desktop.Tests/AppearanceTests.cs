@@ -84,6 +84,35 @@ public class AppearanceTests
     }
 
     [AvaloniaFact]
+    public void RowEdgeButton_AtEnd_DimsTheChevronAndSkipsHoverAccent()
+    {
+        var icon = new Avalonia.Controls.Shapes.Path();
+        icon.Classes.Add("icon");
+        var button = new Button { Content = icon };
+        button.Classes.Add("rowEdge");
+        button.Classes.Add("next");
+        button.Classes.Add("shown");
+        var window = new Window { Width = 200, Height = 200, Content = button };
+        window.Show();
+        try
+        {
+            ((IPseudoClasses)button.Classes).Add(":pointerover");
+            window.UpdateLayout();
+            Assert.Equal(1.0, icon.Opacity);
+            Assert.Equal(Colour("AccentTextBrush", window.ActualThemeVariant), ((ISolidColorBrush)icon.Stroke!).Color);
+
+            button.Classes.Add("atEnd");
+            window.UpdateLayout();
+            Assert.Equal(0.5, icon.Opacity);
+            Assert.Equal(Colour("MutedTextBrush", window.ActualThemeVariant), ((ISolidColorBrush)icon.Stroke!).Color);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void FocusedTextBox_KeepsBottomHairline()
     {
         var box = new TextBox { Width = 200, PlaceholderText = "Search title" };

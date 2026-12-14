@@ -1,6 +1,7 @@
 using System.Globalization;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Desktop.ViewModels;
 
@@ -8,6 +9,68 @@ namespace ReelCabin.Desktop.ViewModels;
 public sealed partial class PosterCardViewModel
 {
     private FilterSubject? _subject;
+    private int? _loadedEpisodes;
+    private static readonly SemaphoreSlim DetailSlots = new(3);
+    private Func<CancellationToken, Task>? _lookup;
+    private CancellationTokenSource? _detailsRequest;
+    internal Task DetailsTask { get; private set; } = Task.CompletedTask;
+
+    internal void PrepareSearchResult(ISearchService search, RatingVisibility visible)
+    {
+        if (Source is SearchCandidate hit)
+            LookupMissing(search, hit.TmdbId, hit.Kind, hit.ShowEpisodes, Ratings, visible, Apply);
+        else if (Source is WatchlistEntry saved)
+            LookupMissing(search, saved.TmdbId, saved.Kind, saved.Facts?.EpisodeCount, Ratings, visible, Apply);
+
+        void Apply(IReadOnlyList<RatingPick> scores, int? episodes)
+        {
+            _loadedEpisodes = episodes;
+            if (!HasRatings) Ratings = visible.Shown(scores);
+            OnPropertyChanged(nameof(Ratings));
+            OnPropertyChanged(nameof(HasRatings));
+            OnPropertyChanged(nameof(TileSubtitleWithEpisodeCount));
+        }
+    }
+
+    // A credit's Episodes counts appearances. Only title details give the series total.
+    internal void LookupMissing(ISearchService search, int id, TitleKind kind, int? episodes,
+        IReadOnlyList<RatingPick> ratings, RatingVisibility visible, Action<IReadOnlyList<RatingPick>, int?> apply)
+    {
+        if ((kind != TitleKind.Show || episodes is > 0) &&
+            (!visible.ShowsAnySource || ratings.Any(r => visible.Allows(r.Source)))) return;
+
+        _lookup = async ct =>
+        {
+            var answer = await Task.Run(() => search.GetOnlineDetailsAsync(id, kind, ct), ct);
+            if (ct.IsCancellationRequested || answer.Value is not { } details) return;
+            apply(RatingProjection.Of(details.Rating, details.RatingFrom, details.TmdbRating,
+                details.ImdbRating, details.TmdbVotes, details.ImdbVotes), details.Facts?.EpisodeCount);
+        };
+    }
+
+    private async Task LoadSearchDetailsAsync(Func<CancellationToken, Task> lookup, CancellationTokenSource request)
+    {
+        var ct = request.Token;
+        try
+        {
+            // Skip cards that pass through during scrolling or while typing.
+            await Task.Delay(250, ct);
+            await DetailSlots.WaitAsync(ct);
+            try { await lookup(ct); }
+            finally { DetailSlots.Release(); }
+            if (!ct.IsCancellationRequested) _lookup = null;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceWarning("Search details unavailable: {0}", error.Message);
+        }
+        finally
+        {
+            if (ReferenceEquals(_detailsRequest, request)) _detailsRequest = null;
+            request.Dispose();
+        }
+    }
 
     /// <summary>What the filters look at. Null for a Continue watching card.</summary>
     public FilterSubject? Subject => _subject ??= Source switch

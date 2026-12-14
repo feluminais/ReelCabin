@@ -133,7 +133,8 @@ public sealed class MetadataCache(
             var scope = inLibrary(c.TmdbId, c.Kind) ? CacheScope.Library : CacheScope.Search;
             var details = store.GetTitle(scope, c.TmdbId, c.Kind)?.Details;
             var rated = RatingProjection.Apply(c, details?.ImdbRating, chosen, details?.ImdbVotes ?? 0);
-            return c.Episodes is null ? rated : rated with { ShowEpisodes = details?.Facts?.EpisodeCount };
+            return c.Kind == TitleKind.Show && details?.Facts?.EpisodeCount is > 0 and var total
+                ? rated with { ShowEpisodes = total } : rated;
         }).ToList();
     }
 
@@ -169,7 +170,8 @@ public sealed class MetadataCache(
     public async Task<TitleDetails> GetTitleWithCastAsync(int tmdbId, TitleKind kind, CancellationToken ct)
     {
         var details = await GetTitleAsync(tmdbId, kind, ct).ConfigureAwait(false);
-        if (details.Cast is not null || !details.AnsweredBy(TitleSource.Tmdb)) return details;
+        var missingSeasonNames = kind == TitleKind.Show && details.SeasonNames is null;
+        if ((details.Cast is not null && !missingSeasonNames) || !details.AnsweredBy(TitleSource.Tmdb)) return details;
 
         var scope = ScopeOf(tmdbId, kind);
         try

@@ -66,16 +66,21 @@
                                       ToolTip.Tip="One of the first three names in a movie's cast, or in at least a third of a show's episodes" />
                             <CheckBox Content="Secondary character" IsChecked="{Binding SecondaryOnly}" ToolTip.Tip="Any smaller part" />
                         </WrapPanel>
-                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" IsVisible="{Binding ShowVoteFilter}">
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6" IsVisible="{Binding ShowVoteFilter}">
                             <TextBlock Text="{Binding VoteFilterLabel}" Classes="muted" VerticalAlignment="Center" />
                             <ComboBox x:Name="VoteSourcePicker" Grid.Column="1" MinWidth="84" Padding="8,4" MinHeight="28"
                                       IsVisible="{Binding ShowVoteSourcePicker}" ItemsSource="{Binding VoteSourceLabels}"
                                       SelectedIndex="{Binding VoteSourceIndex}" AutomationProperties.Name="Vote count source" />
-                            <TextBlock Grid.Column="2" Text="{Binding MinimumVotesText}" VerticalAlignment="Center" />
-                            <Slider Grid.Row="1" Grid.ColumnSpan="3" Minimum="0" Maximum="{x:Static vm:FilterBarViewModel.LastVoteThresholdIndex}"
-                                    Value="{Binding VoteThresholdIndex, Mode=TwoWay}" IsSnapToTickEnabled="True" TickFrequency="1"
-                                    SmallChange="1" LargeChange="1" AutomationProperties.Name="Minimum votes"
-                                    AutomationProperties.HelpText="{Binding MinimumVotesText}" />
+                            <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
+                                <TextBlock Text="From" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" x:Name="VotesFrom" Text="{Binding MinimumVotesText}" PlaceholderText="Any"
+                                         AutomationProperties.Name="Minimum votes" />
+                                <TextBlock Grid.Column="2" Text="To" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="3" x:Name="VotesTo" Text="{Binding MaximumVotesText}" PlaceholderText="Any"
+                                         AutomationProperties.Name="Maximum votes" />
+                            </Grid>
+                            <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding VoteError}" Foreground="{DynamicResource ErrorTextBrush}"
+                                       TextWrapping="Wrap" IsVisible="{Binding VoteError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         </Grid>
 
                         <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16">

@@ -49,6 +49,59 @@ public class EpisodeGraphTests
 
     // ---- Layout ----
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SplitSeason_HasOneClickableHeadingAcrossItsColumns(bool labels)
+    {
+        var m = GraphMetrics.Compact with { MaxRows = 12 };
+        var layout = GraphLayout.Compute([25, 12, 22, 28], 980, m, labels);
+        Assert.Equal([0, 1, 2, 3], layout.Headers.Select(h => h.Season));
+        foreach (var (season, bounds) in layout.Headers)
+        {
+            var group = layout.Columns.Where(c => c.Season == season).ToList();
+            Assert.Equal(group[0].CellsX, bounds.Left);
+            Assert.Equal(group[^1].CellsX + m.CellWidth, bounds.Right);
+            Assert.Equal(season, layout.HitTestHeader(bounds.Center));
+            Assert.Null(layout.HitTestHeader(new Point(bounds.Right + 1, bounds.Center.Y)));
+        }
+
+        var wrapped = GraphLayout.Compute([100], 160, m, labels);
+        var heading = Assert.Single(wrapped.Headers);
+        Assert.True(heading.Bounds.Right <= 160);
+        Assert.Null(wrapped.HitTestHeader(new Point(wrapped.Columns[^1].CellsX + 1, wrapped.Columns[^1].Top - 1)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SplitSeason_LeavesSpaceOnlyBetweenSeasonsAndWrapsWithoutAnIndent(bool labels)
+    {
+        var m = GraphMetrics.Compact with { MaxRows = 22 };
+        int[] counts = [25, 12, 22, 28];
+        var layout = GraphLayout.Compute(counts, 980, m, labels);
+        Assert.Equal([0, 0, 1, 2, 3, 3], layout.Columns.Select(c => c.Season));
+        double Left(GraphLayout.Column c) => c.CellsX - (c.Rail ? m.RailWidth + m.Gap : 0);
+        for (var i = 1; i < layout.Columns.Count; i++)
+        {
+            var previous = layout.Columns[i - 1];
+            var current = layout.Columns[i];
+            var gap = Left(current) - previous.CellsX - m.CellWidth;
+            if (previous.Season == current.Season) Assert.Equal(m.Gap, gap);
+            else Assert.True(gap > m.Gap);
+        }
+
+        var width = layout.Columns[2].CellsX + m.CellWidth - 1;
+        var wrapped = GraphLayout.Compute(counts, width, m, labels);
+        Assert.True(wrapped.Size.Width <= width);
+        Assert.True(wrapped.Columns[2].Top > wrapped.Columns[1].Top);
+        Assert.Equal(0, Left(wrapped.Columns[2]));
+
+        var tight = GraphLayout.Compute(counts, layout.Size.Width - 1, m, labels);
+        Assert.True(tight.Columns[4].Top > tight.Columns[3].Top);
+        Assert.Equal(tight.Columns[4].Top, tight.Columns[5].Top);
+    }
+
     [Fact]
     public void Layout_SeasonsSideBySide_OnlyTheFirstColumnHasEpisodeLabels()
     {
@@ -864,8 +917,7 @@ public class EpisodeGraphTests
         {
             Ui.Flush();
             var graph = view.FindControl<EpisodeGraph>("Graph")!;
-            var column = graph.Layout.Columns[0];
-            var cell = graph.CellRect(column, 14);
+            var cell = Assert.IsType<Rect>(graph.CellFor(1, 15));
             var origin = graph.TranslatePoint(cell.Position, scroller)!.Value;
             scroller.Offset = new Vector(0, origin.Y - (scroller.Viewport.Height - cell.Height) / 2);
             Ui.Flush();
@@ -953,6 +1005,45 @@ public class EpisodeGraphTests
     }
 
     [AvaloniaFact]
+    public async Task Mentalist_SeasonReflowsOnHeightAndWidthChangesInsideAScrollingPage()
+    {
+        AddSeasons(5920, 23, 23, 24, 24, 22, 22, 13);
+        var model = Graph(5920, [1, 2, 3, 4, 5, 6, 7], name: "The Mentalist", library: false);
+        await model.LoadAsync();
+        var view = new EpisodeGraphView { DataContext = model };
+        var scroller = new ScrollViewer { Content = view };
+        var window = new Window { Width = 980, Height = 760, Content = scroller };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            var graph = view.FindControl<EpisodeGraph>("Graph")!;
+            Assert.Equal([8, 8, 7], graph.Layout.Columns.Select(c => c.Count));
+            Assert.True(graph.Layout.Size.Height < scroller.Bounds.Height / 2);
+            window.Height = 480;
+            Ui.Flush();
+            Assert.True(graph.Layout.Columns.Count > 3);
+            Assert.True(graph.Layout.Size.Height < scroller.Bounds.Height / 2);
+            window.Width = 310;
+            Ui.Flush();
+            Assert.True(graph.Layout.Size.Width <= 310);
+            Assert.Equal(3, graph.Layout.Columns.Count);
+            Assert.Single(graph.Layout.Columns.Select(c => c.Top).Distinct());
+            Assert.Equal(23, graph.Layout.Columns.Sum(c => c.Count));
+            for (var i = 1; i <= 23; i++)
+            {
+                var rect = graph.CellFor(1, i);
+                Assert.NotNull(rect);
+                Assert.Equal(i, graph.EpisodeAt(rect.Value.Center)!.Number);
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task LongShow_FillsTheWidth_DrawsFast_AndTheCardFollowsThePointer()
     {
         _t.Search.Details = Show(37854, Enumerable.Range(1, OnePiece.Length).ToArray());
@@ -984,7 +1075,8 @@ public class EpisodeGraphTests
         var picker = graphView.FindControl<ComboBox>("SeasonPicker")!;
         Assert.True(picker.IsVisible);
         Assert.Equal(1, Assert.Single(graph.Seasons!).Number);
-        Assert.All(graph.Layout.Columns, c => Assert.InRange(c.Count, 1, 14));
+        Assert.True(graph.Layout.Size.Height < window.Height / 2);
+        Assert.Single(graph.Layout.Columns.Select(c => c.Top).Distinct());
         picker.SelectedIndex = 21;
         Ui.Flush();
         Assert.Equal(21, Assert.Single(graph.Seasons!).Number);
@@ -1006,6 +1098,66 @@ public class EpisodeGraphTests
 
         graph.Hover(null);
         Assert.False(box.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task SeasonPicker_FormatsNamedSeasons_ScrollsLongOnes_AndShowsTooltipOnHover()
+    {
+        const string longName = "Thousand-Year Blood War: The Separation and The Conflict";
+        const string expectedLabel = $"S2: {longName}";
+        _t.Search.Details = new TitleDetails(
+            30984, TitleKind.Show, "Bleach", 2004, null, null, 8.3, null, 24, [1, 2])
+        {
+            SeasonNames = new Dictionary<int, string> { [2] = longName },
+        };
+        _t.Search.Seasons[(30984, 1)] = Season(1, 40);
+        _t.Search.Seasons[(30984, 2)] = Season(2, 40) with { Name = longName };
+
+        var page = _t.OnlinePage(30984, TitleKind.Show);
+        await page.RefreshAsync();
+        await Ui.WaitUntil(() => page.Graph!.IsComplete);
+
+        Assert.Equal(["All seasons", "Season 1", expectedLabel], page.Graph!.SeasonChoices.Select(c => c.Label));
+
+        var view = new TitleView { DataContext = page };
+        var window = new Window { Width = 1000, Height = 700, Content = view };
+        window.Resources["ScrollLongText"] = true;
+        window.Show();
+        Ui.Flush();
+        window.UpdateLayout();
+
+        var graphView = view.GetVisualDescendants().OfType<EpisodeGraphView>().Single();
+        var picker = graphView.FindControl<ComboBox>("SeasonPicker")!;
+        Assert.True(picker.IsVisible);
+
+        // Short season ("Season 1") fits with no scrolling and no tooltip.
+        picker.SelectedIndex = 1;
+        Ui.Flush();
+        window.UpdateLayout();
+        var shortMarquee = picker.GetVisualDescendants().OfType<Marquee>().Single();
+        Assert.False(shortMarquee.IsCut);
+        Assert.Equal(0, shortMarquee.Overflow);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        window.MouseMove(picker.TranslatePoint(new Point(20, 12), window)!.Value);
+        Ui.Flush();
+        Assert.Null(ToolTip.GetTip(picker));
+
+        // Long named season ("S2: ...") overflows, scrolls, and shows its full label on hover.
+        picker.SelectedIndex = 2;
+        Ui.Flush();
+        window.UpdateLayout();
+        var longMarquee = picker.GetVisualDescendants().OfType<Marquee>().Single();
+        Assert.True(longMarquee.IsCut);
+        Assert.True(longMarquee.Overflow > 0);
+
+        window.MouseMove(new Point(0, 0));
+        Ui.Flush();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        window.MouseMove(picker.TranslatePoint(new Point(20, 12), window)!.Value);
+        Ui.Flush();
+        Assert.Equal(expectedLabel, ToolTip.GetTip(picker));
+
         window.Close();
     }
 

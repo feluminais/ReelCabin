@@ -19,6 +19,9 @@ public partial class SettingsView : UserControl
     private const int MaxVisibleThemes = 6;
     private const double MinThemeTileWidth = 110;
     private const double ThemeLabelBaseSize = 12;
+    private const double DockedOutlineGap = 40;
+    private const double MinDockedWidth = 1080;
+    private const double DefaultSettingsWidth = 760;
 
     private AccountViewModel? _account;
     private SettingsViewModel? _model;
@@ -58,7 +61,10 @@ public partial class SettingsView : UserControl
         };
         ThemePrevButton.Click += (_, _) => ScrollThemes(-240);
         ThemeNextButton.Click += (_, _) => ScrollThemes(240);
-        OutlineRail.PointerEntered += (_, _) => OutlineRail.Classes.Set("expanded", true);
+        OutlineRail.PointerEntered += (_, _) =>
+        {
+            if (!OutlineRail.Classes.Contains("docked")) OutlineRail.Classes.Set("expanded", true);
+        };
         OutlineRail.PointerExited += (_, _) => OutlineRail.Classes.Set("expanded", false);
         SizeChanged += (_, _) => UpdateOutlineVisibility();
         ResourcesChanged += (_, _) => UpdateOutlineVisibility();
@@ -128,14 +134,17 @@ public partial class SettingsView : UserControl
         var show = hasRoom && (_model?.HasVisibleSections ?? false);
         OutlineRail.IsVisible = show;
         if (!show) OutlineRail.Classes.Set("expanded", false);
-        UpdateOutlineMetrics();
+        UpdateOutlineMetrics(show);
     }
 
-    private void UpdateOutlineMetrics()
+    private void UpdateOutlineMetrics(bool showOutline)
     {
         var fontSize = this.TryFindResource("SmallFontSize", ActualThemeVariant, out var value) && value is double d && d > 0
             ? d
             : 12.0;
+        var settingsWidth = this.TryFindResource("SettingsWidth", ActualThemeVariant, out var sw) && sw is double s && s > 0
+            ? s
+            : DefaultSettingsWidth;
 
         var typeface = new Typeface(FontFamily, FontStyle.Normal, FontWeight.SemiBold);
         var maxLabelWidth = 0.0;
@@ -157,6 +166,46 @@ public partial class SettingsView : UserControl
         var lineExpandedHeight = Math.Max(14, Math.Round(fontSize * 1.15));
         OutlineRail.Resources["OutlineLabelWidth"] = labelClipWidth;
         OutlineRail.Resources["OutlineLineExpandedHeight"] = lineExpandedHeight;
+
+        var railWidth = labelClipWidth + 28;
+        var unitWidth = settingsWidth + DockedOutlineGap + railWidth;
+        var docked = showOutline && Bounds.Width >= Math.Max(MinDockedWidth, unitWidth + 48);
+
+        OutlineRail.Classes.Set("docked", docked);
+        if (docked) OutlineRail.Classes.Set("expanded", false);
+
+        if (docked)
+        {
+            var reserve = new GridLength(DockedOutlineGap + railWidth);
+            HeaderGrid.MaxWidth = unitWidth;
+            BodyGrid.MaxWidth = unitWidth;
+            BodyGrid.Margin = new Thickness(0, 0, 0, 16);
+            HeaderGrid.ColumnDefinitions[1].Width = reserve;
+            BodyGrid.ColumnDefinitions[1].Width = reserve;
+
+            OutlineOverlayGrid.MaxWidth = unitWidth;
+            OutlineOverlayGrid.ColumnDefinitions[1].Width = reserve;
+            Grid.SetColumn(OutlineRail, 1);
+            OutlineRail.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+            OutlineRail.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
+            OutlineRail.Margin = new Thickness(DockedOutlineGap, 0, 0, 0);
+        }
+        else
+        {
+            var zero = new GridLength(0);
+            HeaderGrid.MaxWidth = settingsWidth;
+            BodyGrid.MaxWidth = settingsWidth;
+            BodyGrid.Margin = new Thickness(0, 0, 44, 16);
+            HeaderGrid.ColumnDefinitions[1].Width = zero;
+            BodyGrid.ColumnDefinitions[1].Width = zero;
+
+            OutlineOverlayGrid.MaxWidth = double.PositiveInfinity;
+            OutlineOverlayGrid.ColumnDefinitions[1].Width = zero;
+            Grid.SetColumn(OutlineRail, 0);
+            OutlineRail.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+            OutlineRail.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+            OutlineRail.Margin = new Thickness(0, 0, 16, 0);
+        }
     }
 
     private void ScrollThemes(double delta)

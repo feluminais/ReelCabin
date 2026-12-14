@@ -71,6 +71,8 @@ public sealed class EpisodeGraph : Control
     private readonly Dictionary<(string Text, bool Selected), FormattedText> _labels = [];
     private GraphLayout _layout = GraphLayout.Empty;
     private double _layoutWidth = double.NaN;
+    private double _viewportHeight;
+
     private (int Season, int Episode)? _hover;
     private IBrush _labelBrush = Brushes.Gray;
     private IBrush _outlineBrush = Brushes.White;
@@ -178,6 +180,15 @@ public sealed class EpisodeGraph : Control
         return finalSize;
     }
 
+    internal void SetViewportHeight(double height)
+    {
+        if (_viewportHeight.Equals(height)) return;
+        _viewportHeight = height;
+        _layoutWidth = double.NaN;
+        Hover(null);
+        InvalidateMeasure();
+    }
+
     private bool Relayout(double width)
     {
         var seasons = Seasons ?? [];
@@ -185,7 +196,7 @@ public sealed class EpisodeGraph : Control
 
         _layoutWidth = width;
         _layout = GraphLayout.ForSeasons(seasons, width, IsCompact ? GraphMetrics.Compact : GraphMetrics.Regular,
-            labels: Mode != GraphMode.Progress); // a progress cell already shows its episode number
+            labels: Mode != GraphMode.Progress, viewportHeight: _viewportHeight); // a progress cell already shows its episode number
         return true;
     }
 
@@ -219,18 +230,18 @@ public sealed class EpisodeGraph : Control
 
         using var pad = context.PushTransform(Matrix.CreateTranslation(RingPad, RingPad));
         var progress = Mode == GraphMode.Progress;
-        GraphLayout.Column? previous = null;
+        var m = _layout.Metrics;
+        foreach (var (index, bounds) in _layout.Headers)
+        {
+            var number = seasons[index].Number;
+            var selected = SelectedSeason == number;
+            DrawText(context, Label($"S{number}", selected), bounds.X, bounds.Y, bounds.Width, bounds.Height - 2);
+            if (selected) context.DrawRectangle(_accent, null, new Rect(bounds.X + 6, bounds.Bottom - 4, bounds.Width - 12, 2), 1, 1);
+        }
+
         foreach (var column in _layout.Columns)
         {
             var season = seasons[column.Season];
-            var selected = SelectedSeason == season.Number;
-            var m = _layout.Metrics;
-            var headerTop = column.Top - m.HeaderHeight;
-            // Keep every clickable heading. On read-only plots label each run once per band.
-            if (IsChoosable || previous?.Season != column.Season || previous?.Top != column.Top)
-                DrawText(context, Label($"S{season.Number}", selected), column.CellsX, headerTop, m.CellWidth, m.HeaderHeight - 2);
-            previous = column;
-            if (selected) context.DrawRectangle(_accent, null, new Rect(column.CellsX + 6, column.Top - 4, m.CellWidth - 12, 2), 1, 1);
 
             for (var row = 0; row < column.Count; row++)
             {

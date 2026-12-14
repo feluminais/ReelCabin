@@ -229,10 +229,7 @@
          Back are where the page's content is. -->
     <Border x:Name="PinnedBar" ZIndex="1" VerticalAlignment="Top" Margin="-6,-12,0,0" MinHeight="44" IsVisible="False"
             Background="{DynamicResource PageBrush}">
-        <Grid Margin="6,0,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MaxWidth="980" />
-            </Grid.ColumnDefinitions>
+        <Grid Margin="6,0,0,0" MaxWidth="{DynamicResource TitlePageWidth}">
             <Border x:Name="PinnedLine" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                     <Button Classes="textLink backLink" Command="{Binding BackCommand}" VerticalAlignment="Center" Margin="-6,0,0,0">
@@ -248,10 +245,7 @@
         </Grid>
     </Border>
     <ScrollViewer x:Name="PageScroller" Classes="page" ScrollChanged="OnPageScrolled">
-        <Grid x:Name="PageContent">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MaxWidth="980" />
-            </Grid.ColumnDefinitions>
+        <Grid x:Name="PageContent" MaxWidth="{DynamicResource TitlePageWidth}">
             <StackPanel>
                     <StackPanel Spacing="20" Margin="0,0,0,8">
                         <Button x:Name="BackButton" Classes="textLink backLink" Command="{Binding BackCommand}"
@@ -471,13 +465,13 @@
                                                TextWrapping="Wrap" IsVisible="{Binding HasRefreshNote}" />
                                 </WrapPanel>
 
-                                <TextBlock Text="{Binding Overview}" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
+                                <TextBlock Text="{Binding Overview}" TextWrapping="Wrap" MaxWidth="{DynamicResource ReadingWidth}" HorizontalAlignment="Left"
                                            IsVisible="{Binding Overview, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
                                 <!-- Cast with roles. Each name opens its page in Browse. -->
                                 <Grid IsVisible="{Binding Facts.HasCast}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" MaxWidth="640" />
+                                        <ColumnDefinition Width="*" MaxWidth="{DynamicResource ReadingWidth}" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Spacing="6">
                                     <!-- For shows, the toggle sits above the cast so it stays under the pointer. Movies always show the full list. -->
@@ -607,7 +601,9 @@
                             </Button>
                         </StackPanel>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                            <TextBlock Classes="rowTitle" Text="{Binding Name}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsEditing}" />
+                            <controls:Marquee Tip="{Binding Name}" IsVisible="{Binding !IsEditing}">
+                                <TextBlock Classes="rowTitle" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </controls:Marquee>
                             <DockPanel IsVisible="{Binding IsEditing}" Margin="0,0,12,0">
                                 <Button DockPanel.Dock="Right" Content="Cancel" Classes="small plain" Margin="6,0,0,0" Command="{Binding CancelRenameCommand}" />
                                 <Button DockPanel.Dock="Right" Content="Save" Classes="small accent" Margin="6,0,0,0" Command="{Binding CommitRenameCommand}" />

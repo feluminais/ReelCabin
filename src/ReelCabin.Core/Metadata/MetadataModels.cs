@@ -58,7 +58,7 @@ public sealed record SearchCandidate(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Episodes { get; init; }
 
-    /// <summary>In a person's credits, how many episodes the show has, when the cache knows.</summary>
+    /// <summary>How many episodes the show has, when the cache knows.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? ShowEpisodes { get; init; }
 
@@ -142,6 +142,10 @@ public sealed record TitleDetails(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int TmdbVotes { get; init; }
 
+    /// <summary>Custom season names from the source (e.g. "Thousand-Year Blood War"), keyed by season number. Null when none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<int, string>? SeasonNames { get; init; }
+
     /// <summary>TMDB's rating, whether or not the cache has chosen which one leads.</summary>
     [JsonIgnore]
     public double? TmdbValue => RatingFrom is null ? Rating : TmdbRating;
@@ -190,6 +194,10 @@ public enum SeasonRatingsIssue { RefreshFailed, ImdbUnavailable }
 
 public sealed record SeasonDetails(int Season, IReadOnlyList<EpisodeDetails> Episodes)
 {
+    /// <summary>The season's custom name from the source (e.g. "Thousand-Year Blood War"). Null when it has none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ShowImdbId { get; init; }
 
@@ -209,6 +217,20 @@ public sealed record SeasonDetails(int Season, IReadOnlyList<EpisodeDetails> Epi
     /// <see cref="TitleDetails.AnsweredBy"/> does.
     /// </summary>
     public bool AnsweredBy(TitleSource source, int showKey) => From.Or(showKey).HasFlag(source);
+
+    public static string? CustomSeasonName(int seasonNumber, string? raw)
+    {
+        var trimmed = raw?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        if (string.Equals(trimmed, $"Season {seasonNumber}", StringComparison.OrdinalIgnoreCase)) return null;
+        if (seasonNumber == 0 && string.Equals(trimmed, "Specials", StringComparison.OrdinalIgnoreCase)) return null;
+        return trimmed;
+    }
+
+    public static string FormatSeasonName(int seasonNumber, string? customName) =>
+        !string.IsNullOrWhiteSpace(customName)
+            ? seasonNumber == 0 ? customName.Trim() : $"S{seasonNumber}: {customName.Trim()}"
+            : seasonNumber == 0 ? "Specials" : $"Season {seasonNumber}";
 }
 
 /// <param name="Rating">

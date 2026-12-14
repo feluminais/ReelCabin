@@ -72,9 +72,11 @@ public sealed record GraphEpisode(
 
 public sealed record GraphSeason(int Number, IReadOnlyList<GraphEpisode> Episodes);
 
-public sealed record GraphSeasonChoice(int? Number)
+public sealed record GraphSeasonChoice(int? Number, string? Name = null)
 {
-    public override string ToString() => Number is { } n ? $"Season {n}" : "All seasons";
+    public string Label => Number is { } n ? SeasonDetails.FormatSeasonName(n, Name) : "All seasons";
+
+    public override string ToString() => Label;
 }
 
 /// <summary>A season of a library show as the graph needs it.</summary>
@@ -102,6 +104,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
     private readonly ObservableCollection<GridSourceOption> _sourceOptions = []; // the options stay the same objects
     private bool _tmdbRated; // TMDB answers for the show's seasons, so they carry its episode ratings
     private readonly IReadOnlyList<int> _numbers;
+    private IReadOnlyDictionary<int, string>? _seasonNames;
     private readonly ISearchService _search;
     private readonly Dictionary<int, SeasonDetails> _loaded = [];
     private readonly HashSet<int> _pending; // seasons to ask for. One that failed, or came without some ratings, stays
@@ -121,12 +124,14 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
     /// <param name="ratings">Which ratings are shown. Null shows all.</param>
     public EpisodeGraphViewModel(
         int tmdbId, IEnumerable<int> seasonNumbers, ISearchService search, Func<string, CancellationToken, Task<string?>> loadStill,
-        bool library = false, RatingVisibility? ratings = null, ActivityHub? hub = null, string? showName = null)
+        bool library = false, RatingVisibility? ratings = null, ActivityHub? hub = null, string? showName = null,
+        IReadOnlyDictionary<int, string>? seasonNames = null)
     {
         _visible = _shown = ratings ?? RatingVisibility.All;
         _tmdbId = tmdbId;
         _tmdbRated = !ImdbKeys.IsImdbKey(tmdbId); // what the key says, until a season says who answered
         _numbers = SeasonNumbers(seasonNumbers);
+        _seasonNames = seasonNames;
         _pending = [.. _numbers];
         _search = search;
         _hub = hub;
@@ -310,21 +315,39 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
             ? Seasons.Where(s => s.Number == n).ToList() : Seasons;
     }
 
+    private string? SeasonNameOf(int number) =>
+        (_loaded.TryGetValue(number, out var details) ? details.Name : null)
+        ?? (_seasonNames?.TryGetValue(number, out var name) == true ? name : null);
+
+    internal void SetSeasonNames(IReadOnlyDictionary<int, string>? seasonNames)
+    {
+        if (seasonNames is not { Count: > 0 }) return;
+        _seasonNames = seasonNames;
+        UpdateSeasonChoices();
+    }
+
     private void UpdateSeasonChoices()
     {
         var large = Seasons.Count > 1 && (_numbers.Count > 10 || Seasons.Sum(s => s.Episodes.Count) > 120 || Seasons.Any(s => s.Episodes.Count > 30));
         if (large)
         {
             var previous = SeasonChoice?.Number;
-            if (!SeasonChoices.Skip(1).Select(c => c.Number).SequenceEqual(Seasons.Select(s => (int?)s.Number)))
+            var desired = Seasons.Select(s => new GraphSeasonChoice(s.Number, SeasonNameOf(s.Number))).ToList();
+            if (!SeasonChoices.Skip(1).SequenceEqual(desired))
             {
-                for (var i = 0; i < Seasons.Count; i++)
+                for (var i = 0; i < desired.Count; i++)
                 {
-                    var number = Seasons[i].Number;
-                    if (i + 1 == SeasonChoices.Count || SeasonChoices[i + 1].Number != number)
-                        SeasonChoices.Insert(i + 1, new(number));
+                    var choice = desired[i];
+                    if (i + 1 == SeasonChoices.Count)
+                        SeasonChoices.Add(choice);
+                    else if (SeasonChoices[i + 1].Number == choice.Number)
+                    {
+                        if (SeasonChoices[i + 1] != choice) SeasonChoices[i + 1] = choice;
+                    }
+                    else
+                        SeasonChoices.Insert(i + 1, choice);
                 }
-                while (SeasonChoices.Count > Seasons.Count + 1) SeasonChoices.RemoveAt(SeasonChoices.Count - 1);
+                while (SeasonChoices.Count > desired.Count + 1) SeasonChoices.RemoveAt(SeasonChoices.Count - 1);
                 var target = ShowSeasonPicker ? previous : SelectedSeason ?? Seasons[0].Number;
                 SeasonChoice = SeasonChoices.FirstOrDefault(c => c.Number == target) ?? SeasonChoices[1];
             }

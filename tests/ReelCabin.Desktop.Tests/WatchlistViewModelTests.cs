@@ -216,6 +216,38 @@ public class WatchlistViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task Browse_CreditsAndDiscovery_ShowTheSeriesTotalAndRating()
+    {
+        var hit = Candidate(300, "Sherlock", TitleKind.Show) with { Episodes = 2, ShowEpisodes = 12, Rating = 8.5, VoteCount = 200 };
+        _search.Discoveries = [hit];
+        _search.Credits = new PersonCredits([hit], []);
+        foreach (var target in new[] { BrowseTarget.Of(new Facet(FacetKind.Actor, "Ann", 1, 5)),
+                     BrowseTarget.Of(new Facet(FacetKind.Genre, "Drama", 1)) })
+        {
+            var page = Browse(target);
+            await page.RefreshAsync();
+            await page.CreditsTask;
+            await page.DiscoveryTask;
+            var card = Assert.IsType<PosterCardViewModel>(Assert.Single(page.MoreItems));
+            Assert.Contains("12 episodes", card.TileSubtitleWithEpisodeCount);
+            Assert.Equal(8.5, Assert.Single(card.Ratings).Value);
+            var view = new PosterCard { DataContext = card };
+            var window = new Window { Width = 380, Height = 420, Content = view };
+            window.Resources["ShowSeriesEpisodeCounts"] = true;
+            window.Show();
+            try
+            {
+                Ui.Flush();
+                SaveBrowseFrame(window, "search-card");
+                Assert.True(Assert.Single(view.GetVisualDescendants().OfType<ReelCabin.Desktop.Controls.RatingLine>()).IsEffectivelyVisible);
+                Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(),
+                    b => b.IsEffectivelyVisible && b.Text?.Contains("12 episodes", StringComparison.Ordinal) == true);
+            }
+            finally { window.Close(); }
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Browse_MinimumVotesLetsYouChooseProvider_WhenBothHaveVotes()
     {
         _library.TitleCards.Add(FakeLibrary.Card(1, "Owned") with { TmdbId = 101, Rating = 7, ImdbVotes = 500 });
@@ -237,7 +269,7 @@ public class WatchlistViewModelTests
         Assert.Equal("20", page.Filter.MinimumVotesText); // a few votes say nothing, so those titles start hidden
         Assert.DoesNotContain(page.MoreItems, c => c.Name == "Ten from two votes");
         Assert.True(page.Filter.ShowVoteSourcePicker);
-        Assert.Equal("Min. votes", page.Filter.VoteFilterLabel);
+        Assert.Equal("Votes", page.Filter.VoteFilterLabel);
         Assert.Equal(1, page.Filter.VoteSourceIndex); // LeadRating defaults to TMDB
 
         var view = new CardPageView { DataContext = page };
@@ -246,11 +278,22 @@ public class WatchlistViewModelTests
         try
         {
             var panel = OpenFilters(view);
-            var slider = panel.GetVisualDescendants().OfType<Slider>().Single(c => c.IsEffectivelyVisible);
+            var from = panel.GetVisualDescendants().OfType<TextBox>().Single(c => c.Name == "VotesFrom");
+            var to = panel.GetVisualDescendants().OfType<TextBox>().Single(c => c.Name == "VotesTo");
             var picker = panel.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "VoteSourcePicker");
             Assert.True(picker.IsEffectivelyVisible);
 
-            slider.SetCurrentValue(Slider.ValueProperty, 4d); // 100 votes
+            from.SetCurrentValue(TextBox.TextProperty, "100");
+            to.SetCurrentValue(TextBox.TextProperty, "500");
+            Assert.Equal(["Owned"], page.Items.Select(c => c.Name));
+            Assert.Equal(["Broadly rated"], page.MoreItems.Select(c => c.Name));
+            to.SetCurrentValue(TextBox.TextProperty, "99");
+            Assert.NotNull(page.Filter.VoteError);
+            from.SetCurrentValue(TextBox.TextProperty, "");
+            Assert.Null(page.Filter.VoteError);
+            Assert.Equal(["Ten from two votes"], page.MoreItems.Select(c => c.Name));
+            from.SetCurrentValue(TextBox.TextProperty, "100");
+            to.SetCurrentValue(TextBox.TextProperty, "");
             Assert.Equal(["Owned"], page.Items.Select(c => c.Name));
             Assert.Equal(["High TMDB low IMDb", "Broadly rated"], page.MoreItems.Select(c => c.Name));
 
@@ -263,7 +306,8 @@ public class WatchlistViewModelTests
 
             Assert.Equal(1, page.Filter.ActiveCount);
             page.Filter.ClearCommand.Execute(null);
-            Assert.Equal(0, slider.Value);
+            Assert.True(string.IsNullOrEmpty(from.Text));
+            Assert.True(string.IsNullOrEmpty(to.Text));
             Assert.False(page.Filter.HasActive);
             Assert.Equal("Saved", Assert.Single(page.WatchlistItems).Name);
             Assert.Equal(3, page.MoreItems.Count);
@@ -286,7 +330,7 @@ public class WatchlistViewModelTests
 
         Assert.True(page.Filter.ShowVoteFilter);
         Assert.False(page.Filter.ShowVoteSourcePicker);
-        Assert.Equal("Min. TMDB votes", page.Filter.VoteFilterLabel);
+        Assert.Equal("TMDB votes", page.Filter.VoteFilterLabel);
     }
 
     [AvaloniaFact]
@@ -360,7 +404,7 @@ public class WatchlistViewModelTests
             Assert.True(clear.IsEffectivelyEnabled);
             clear.Command!.Execute(null);
             Assert.Equal("Filters", page.Filter.ButtonText);
-            Assert.Equal("Any", page.Filter.MinimumVotesText);
+            Assert.True(string.IsNullOrEmpty(page.Filter.MinimumVotesText));
             Assert.False(main.IsChecked);
             Assert.Equal("Guest", Assert.Single(page.MoreItems).Name);
         }

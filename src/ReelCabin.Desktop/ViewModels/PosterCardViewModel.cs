@@ -61,7 +61,13 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 
     public string? Subtitle { get; }
 
-    public string? TileSubtitle => Source is ContinueItem item ? item.EpisodeLabel : Subtitle;
+    /// <summary>The episode label drawn on the poster of a Continue watching show card ("S01E04"). Null for movies and other cards.</summary>
+    public string? EpisodeBadge => Source is ContinueItem item ? item.EpisodeLabel : null;
+
+    public bool HasEpisodeBadge => !string.IsNullOrEmpty(EpisodeBadge);
+
+    /// <summary>The muted line under a poster tile. Null on Continue watching cards, where a show's episode sits on the poster.</summary>
+    public string? TileSubtitle => Source is ContinueItem ? null : Subtitle;
 
     public string? TileSubtitleWithEpisodeCount
     {
@@ -70,7 +76,8 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
             var count = Source switch
             {
                 TitleCard { Kind: TitleKind.Show } card => card.Facts?.EpisodeCount,
-                ContinueItem { Kind: TitleKind.Show } item => item.EpisodeCount,
+                WatchlistEntry { Kind: TitleKind.Show } saved => saved.Facts?.EpisodeCount ?? _loadedEpisodes,
+                SearchCandidate { Kind: TitleKind.Show } hit => hit.ShowEpisodes ?? _loadedEpisodes,
                 _ => null,
             };
             var subtitle = TileSubtitle;
@@ -198,6 +205,9 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 
     public override void RequestPoster()
     {
+        if (_lookup is { } lookup && _detailsRequest is null)
+            DetailsTask = LoadSearchDetailsAsync(lookup, _detailsRequest = new CancellationTokenSource());
+
         if (PosterPath is null || PosterLocalPath is not null || _request is not null) return;
 
         var request = _request = new CancellationTokenSource();
@@ -206,6 +216,8 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 
     public override void CancelPoster()
     {
+        _detailsRequest?.Cancel();
+        _detailsRequest = null;
         _request?.Cancel();
         _request = null;
     }

@@ -419,7 +419,7 @@
                 <Border DockPanel.Dock="Top" Height="40" Background="Transparent"
                         chrome:WindowDecorationProperties.ElementRole="TitleBar">
                     <Grid ColumnDefinitions="*,Auto,Auto">
-                        <Button x:Name="SearchButton" Classes="searchPill" MaxWidth="420" Margin="24,0"
+                        <Button x:Name="SearchButton" Classes="searchPill" MaxWidth="{DynamicResource SearchPillMaxWidth}" Margin="24,0"
                                 Command="{Binding OpenSearchCommand}"
                                 ToolTip.Tip="Search movies, shows, actors, directors, genres, decades, or > for commands (Ctrl+F)"
                                 chrome:WindowDecorationProperties.ElementRole="User">

@@ -85,7 +85,7 @@ public sealed class SearchServiceTests : IDisposable
         _titles.Upsert(Show(1399, ongoing: false, 1));
         _tmdb.OnTitle(Show(1399, ongoing: false, 1) with { From = TitleSource.Tmdb });
         await wired.Cache.GetTitleAsync(1399, TitleKind.Show, Ct);
-        _tmdb.OnTitle(Show(1399, ongoing: false, 1) with { From = TitleSource.Tmdb, Cast = [new CastMember(3, "Lee", "Walt", 62)] });
+        _tmdb.OnTitle(Show(1399, ongoing: false, 1) with { From = TitleSource.Tmdb, Cast = [new CastMember(3, "Lee", "Walt", 62)], SeasonNames = new Dictionary<int, string>() });
 
         var first = (await wired.Service.GetDetailsWithCastAsync(1399, TitleKind.Show, Ct)).Value;
         var again = (await wired.Service.GetDetailsWithCastAsync(1399, TitleKind.Show, Ct)).Value;
