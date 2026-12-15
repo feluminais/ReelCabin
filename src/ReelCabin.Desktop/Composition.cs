@@ -378,7 +378,7 @@ public static class Composition
                 sp.GetRequiredService<ActivityHub>(),
                 () => dialogs.PickFolderAsync("Choose folder"),
                 prompt => dialogs.ConfirmAsync(prompt.Question, prompt.Yes, danger: true, detail: prompt.Detail),
-                pickTarget: () => dialogs.PickFolderAsync("Move to"),
+                pickTarget: startIn => dialogs.PickFolderAsync("Move to", startIn),
                 copy: dialogs.CopyAsync);
         });
         services.AddSingleton(sp =>

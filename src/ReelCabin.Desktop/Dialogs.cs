@@ -30,11 +30,19 @@ public sealed class Dialogs
     public Window? Owner { get; set; }
 
     /// <summary>The folder the user picked, or null when they cancelled.</summary>
-    public async Task<string?> PickFolderAsync(string title)
+    /// <param name="title">The dialog title.</param>
+    /// <param name="startIn">The folder the picker opens in, when it exists. Null leaves it to the system.</param>
+    public async Task<string?> PickFolderAsync(string title, string? startIn = null)
     {
         if (Owner?.StorageProvider is not { } storage) return null;
 
-        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
+        var start = !string.IsNullOrWhiteSpace(startIn) ? await storage.TryGetFolderFromPathAsync(startIn) : null;
+        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            SuggestedStartLocation = start,
+        });
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
 

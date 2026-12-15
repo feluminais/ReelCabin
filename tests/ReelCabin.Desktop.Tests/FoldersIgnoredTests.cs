@@ -21,6 +21,7 @@ public sealed class FoldersIgnoredTests : IDisposable
     private readonly List<ConfirmPrompt> _asked = [];
     private readonly List<string> _recycled = [];
     private readonly List<string> _copied = [];
+    private readonly List<string?> _pickedFrom = [];
     private bool _answer = true;
     private string? _target;
 
@@ -45,7 +46,11 @@ public sealed class FoldersIgnoredTests : IDisposable
                 _asked.Add(prompt);
                 return Task.FromResult(_answer);
             },
-            pickTarget: () => Task.FromResult(_target),
+            pickTarget: startIn =>
+            {
+                _pickedFrom.Add(startIn);
+                return Task.FromResult(_target);
+            },
             copy: text =>
             {
                 _copied.Add(text);
@@ -161,6 +166,18 @@ public sealed class FoldersIgnoredTests : IDisposable
         Assert.Null(page.Message);
         Assert.True(File.Exists(Path.Combine(_target, "GTA IV", "setup.exe")));
         Assert.False(page.Folders[0].HasIgnored);
+        Assert.Equal([root, root, root], _pickedFrom);
+    }
+
+    [AvaloniaFact]
+    public async Task Move_StartsThePickerInTheFilesCurrentFolder()
+    {
+        var (page, root) = await Open("Heat (1995).mkv", @"Extras\bonus.mkv");
+        await Mark(page, @"Extras\bonus.mkv");
+
+        await page.MoveIgnoredCommand.ExecuteAsync(Item(page, "bonus.mkv"));
+
+        Assert.Equal([Path.Combine(root, "Extras")], _pickedFrom);
     }
 
     [Theory]

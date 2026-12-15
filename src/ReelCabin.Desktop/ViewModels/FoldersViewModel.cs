@@ -186,12 +186,12 @@ public sealed partial class FoldersViewModel : PageViewModel
     private readonly ActivityHub _hub;
     private readonly Func<Task<string?>> _pickFolder;
     private readonly Func<ConfirmPrompt, Task<bool>> _confirm;
-    private readonly Func<Task<string?>> _pickTarget;
+    private readonly Func<string?, Task<string?>> _pickTarget;
     private readonly Func<string, Task> _copy;
     private readonly BackgroundQuery _query;
     private DiskPlace? _copied;
 
-    /// <param name="pickTarget">Asks where to move something. Null uses <paramref name="pickFolder"/>.</param>
+    /// <param name="pickTarget">Asks where to move something, starting in the given folder. Null uses <paramref name="pickFolder"/>.</param>
     /// <param name="copy">Puts a path on the clipboard.</param>
     public FoldersViewModel(
         ILibrary library,
@@ -199,7 +199,7 @@ public sealed partial class FoldersViewModel : PageViewModel
         ActivityHub hub,
         Func<Task<string?>> pickFolder,
         Func<ConfirmPrompt, Task<bool>> confirm,
-        Func<Task<string?>>? pickTarget = null,
+        Func<string?, Task<string?>>? pickTarget = null,
         Func<string, Task>? copy = null)
         : base("Folders")
     {
@@ -208,7 +208,7 @@ public sealed partial class FoldersViewModel : PageViewModel
         _hub = hub;
         _pickFolder = pickFolder;
         _confirm = confirm;
-        _pickTarget = pickTarget ?? pickFolder;
+        _pickTarget = pickTarget ?? (_ => pickFolder());
         _copy = copy ?? (_ => Task.CompletedTask);
         _query = new BackgroundQuery(hub, "the folders");
         _ = new StatusFeed(hub, ApplyScans);
@@ -342,7 +342,8 @@ public sealed partial class FoldersViewModel : PageViewModel
     [RelayCommand]
     private Task MoveIgnoredAsync(IgnoredItem? item) => item is null ? Task.CompletedTask : ActAsync(async () =>
     {
-        var target = await _pickTarget();
+        var startIn = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(item.Path));
+        var target = await _pickTarget(startIn);
         return target is null
             ? FolderOutcome.Done
             : await BusyAsync(item, "Moving…", () => _actions.MoveIgnoredAsync(item.Entry, target));
