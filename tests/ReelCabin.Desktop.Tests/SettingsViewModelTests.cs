@@ -600,6 +600,30 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Saved_Removal_DefaultsToNever_SavesEachKind_AndResets()
+    {
+        var store = Store;
+        var vm = Create(store);
+        Assert.True(vm.ShowSavedSection);
+        Assert.Equal(SavedRemoval.Never, vm.SelectedMovieRemoval!.Value);
+        Assert.Equal(SavedRemoval.Never, vm.SelectedShowRemoval!.Value);
+
+        vm.SelectedShowRemoval = vm.SavedRemovalOptions.Single(o => o.Value == SavedRemoval.Watched);
+        Assert.Equal(new SavedRemovalSettings { Shows = SavedRemoval.Watched }, store.Load().Saved);
+        Assert.Equal("When watched", Create(store).SelectedShowRemoval!.Label);
+        Assert.True(vm.ModifiedCount > 0);
+
+        vm.FilterQuery = "watchlist";
+        Assert.True(vm.ShowSavedSection);
+        Assert.False(vm.ShowDisplaySection);
+        vm.ClearFilterCommand.Execute(null);
+
+        vm.ResetToDefaultsCommand.Execute(null);
+        Assert.Equal(new SavedRemovalSettings(), store.Load().Saved);
+        Assert.Equal(SavedRemoval.Never, vm.SelectedShowRemoval!.Value);
+    }
+
+    [Fact]
     public void AntiSpoiler_CastEpisodeCount_DefaultsOff_LoadsAndSaves()
     {
         var store = Store;
@@ -1365,6 +1389,7 @@ public sealed class SettingsViewModelTests : IDisposable
                 SettingsSectionId.Playback,
                 SettingsSectionId.TitleCards,
                 SettingsSectionId.AntiSpoiler,
+                SettingsSectionId.Saved,
                 SettingsSectionId.Performance,
                 SettingsSectionId.Account,
                 SettingsSectionId.Keys,

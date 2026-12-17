@@ -91,7 +91,7 @@
                             <UniformGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
                         </ItemsRepeater.Layout>
                     </ItemsRepeater>
-                    <TextBlock Classes="rowTitle" Text="On the watchlist" Margin="0,8,0,16" IsVisible="{Binding HasSaved}" />
+                    <TextBlock Classes="rowTitle" Text="Saved" Margin="0,8,0,16" IsVisible="{Binding HasSaved}" />
                     <ItemsRepeater x:Name="SavedCards" ItemsSource="{Binding Saved}" IsVisible="{Binding HasSaved}"
                                    ItemTemplate="{StaticResource Card}">
                         <ItemsRepeater.Layout>

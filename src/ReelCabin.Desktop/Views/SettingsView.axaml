@@ -672,6 +672,37 @@
                                           AutomationProperties.Name="{Binding ShowEpisodeFramesLabel}" />
                         </StackPanel>
 
+                        <Border x:Name="RuleBeforeSaved" Classes="rule" />
+
+                        <StackPanel x:Name="SavedSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowSavedSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconWatchlist}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Saved" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="10">
+                                <SelectableTextBlock IsTabStop="False" Text="Remove movies" VerticalAlignment="Center" />
+                                <ComboBox x:Name="MovieRemovalBox" Grid.Row="0" Grid.Column="1" Width="180"
+                                          ItemsSource="{Binding SavedRemovalOptions}" SelectedItem="{Binding SelectedMovieRemoval}"
+                                          AutomationProperties.Name="Remove movies">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SavedRemovalOption">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <SelectableTextBlock IsTabStop="False" Grid.Row="1" Text="Remove shows" VerticalAlignment="Center" />
+                                <ComboBox x:Name="ShowRemovalBox" Grid.Row="1" Grid.Column="1" Width="180"
+                                          ItemsSource="{Binding SavedRemovalOptions}" SelectedItem="{Binding SelectedShowRemoval}"
+                                          AutomationProperties.Name="Remove shows">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SavedRemovalOption">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+
                         <Border x:Name="RuleBeforePerformance" Classes="rule" />
 
                         <!-- 8. Performance -->

@@ -284,11 +284,23 @@ public static class Composition
         services.AddSingleton<IWatchlist>(sp =>
         {
             var images = sp.GetRequiredService<ImageCache>();
+            var library = sp.GetRequiredService<LocalLibrary>();
+            var settings = sp.GetRequiredService<SettingsStore>();
+
+            // Read once and kept from each save: the rule is asked for on every read of the list.
+            var removal = settings.Load().Saved;
+            settings.Changed += changed =>
+            {
+                if (changed.Saved == removal) return;
+                removal = changed.Saved;
+                library.NotifyChanged();
+            };
             return new Watchlist(
                 sp.GetRequiredService<WatchlistStore>(),
                 sp.GetRequiredService<MetadataCache>(),
-                sp.GetRequiredService<LocalLibrary>(),
-                (path, ct) => images.GetAsync(path, PosterLoader.CardWidth, ct));
+                library,
+                (path, ct) => images.GetAsync(path, PosterLoader.CardWidth, ct),
+                () => removal);
         });
         services.AddSingleton<IFacetSearch>(sp => new LocalFacetSearch(
             sp.GetRequiredService<ILibrary>(), sp.GetRequiredService<IWatchlist>()));

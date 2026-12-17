@@ -502,8 +502,8 @@ public class CardGestureTests
         Assert.True(page.IsOpen);
         Assert.Equal(["Film 001", "Film 002"], page.Names());
         Assert.Same(Poster(view, "Film 001"), Focused(window)); // the tile is gone: the first card has it
-        // The watchlist's group is under its own heading, below the library's.
-        var heading = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "On the watchlist");
+        // The saved titles are under their own heading, below the library's.
+        var heading = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Saved");
         Assert.True(heading.IsEffectivelyVisible);
         Assert.True(Middle(Poster(view, "Wanted"), window).Y > Middle(heading, window).Y);
         Assert.True(Middle(heading, window).Y > Middle(Poster(view, "Film 001"), window).Y);

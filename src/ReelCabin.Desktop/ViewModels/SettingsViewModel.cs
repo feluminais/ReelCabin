@@ -73,6 +73,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         ImdbData = imdbData;
         if (imdbData is not null) imdbData.Changed += ReadSavedKeys;
         GridOptions = [.. Enum.GetValues<GridRatings>().Select(g => new GridOption(g, GridSourceOption.LabelOf(g)))];
+        SavedRemovalOptions = [.. Enum.GetValues<SavedRemoval>().Select(r => new SavedRemovalOption(r, SavedRemovalOption.LabelOf(r)))];
         _keySaved = keySaved;
         _followChecks = followChecks;
         _openKeyGuide = openKeyGuide;
@@ -126,6 +127,8 @@ public sealed partial class SettingsViewModel : PageViewModel
             ShowSeriesEpisodeCounts = saved.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = saved.ShowCastEpisodeCount;
             ShowEpisodeFrames = saved.ShowEpisodeFrames;
+            SelectedMovieRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Movies);
+            SelectedShowRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Shows);
             LowSpecOn = saved.LowSpec.On;
             StillMotion = saved.LowSpec.StillMotion;
             DisableSmoothScrolling = saved.LowSpec.DisableSmoothScrolling;
@@ -940,6 +943,33 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnGrowWithWindowChanged(bool value) =>
         SaveChoice(s => s with { GrowWithWindow = value }, v => GrowWithWindow = v, value, !value);
 
+    // ---- Saved ----
+
+    /// <summary>The Saved list is the owner's: a viewer has none.</summary>
+    private bool HasSavedList => ShowsOwnerParts;
+
+    public IReadOnlyList<SavedRemovalOption> SavedRemovalOptions { get; }
+
+    [ObservableProperty]
+    public partial SavedRemovalOption? SelectedMovieRemoval { get; set; }
+
+    partial void OnSelectedMovieRemovalChanged(SavedRemovalOption? oldValue, SavedRemovalOption? newValue)
+    {
+        if (newValue is null || oldValue is null || newValue == oldValue) return;
+
+        SaveChoice(s => s with { Saved = s.Saved with { Movies = newValue.Value } }, v => SelectedMovieRemoval = v, newValue, oldValue);
+    }
+
+    [ObservableProperty]
+    public partial SavedRemovalOption? SelectedShowRemoval { get; set; }
+
+    partial void OnSelectedShowRemovalChanged(SavedRemovalOption? oldValue, SavedRemovalOption? newValue)
+    {
+        if (newValue is null || oldValue is null || newValue == oldValue) return;
+
+        SaveChoice(s => s with { Saved = s.Saved with { Shows = newValue.Value } }, v => SelectedShowRemoval = v, newValue, oldValue);
+    }
+
     // ---- Anti-spoiler ----
 
     public string AntiSpoilerTitle => "Anti-spoiler";
@@ -1102,6 +1132,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 CollectionTiles = defaults.CollectionTiles,
                 ShowCastEpisodeCount = defaults.ShowCastEpisodeCount,
                 ShowEpisodeFrames = defaults.ShowEpisodeFrames,
+                Saved = defaults.Saved,
                 RatingSource = defaults.RatingSource,
                 GridRatings = defaults.GridRatings,
                 Ratings = resetRatings,
@@ -1134,6 +1165,8 @@ public sealed partial class SettingsViewModel : PageViewModel
             ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = defaults.ShowCastEpisodeCount;
             ShowEpisodeFrames = defaults.ShowEpisodeFrames;
+            SelectedMovieRemoval = SavedRemovalOptions.First(o => o.Value == defaults.Saved.Movies);
+            SelectedShowRemoval = SavedRemovalOptions.First(o => o.Value == defaults.Saved.Shows);
             TmdbRatingsFirst = defaults.RatingSource == RatingSource.Tmdb;
             TmdbRatingsOn = ratings.Tmdb;
             ImdbRatingsOn = ratings.Imdb;
@@ -1305,6 +1338,18 @@ public sealed record PosterSizeOption(PosterSize Size, string Label);
 
 /// <summary>A source the episode graph can colour its cells with.</summary>
 public sealed record GridOption(GridRatings Value, string Label);
+
+/// <summary>A choice of when a saved title leaves the Saved list.</summary>
+public sealed record SavedRemovalOption(SavedRemoval Value, string Label)
+{
+    public static string LabelOf(SavedRemoval value) => value switch
+    {
+        SavedRemoval.Downloaded => "When downloaded",
+        SavedRemoval.Started => "When started",
+        SavedRemoval.Watched => "When watched",
+        _ => "Never",
+    };
+}
 
 /// <summary>A part of the Settings page another page can send the viewer to.</summary>
 public enum SettingsPart { TmdbKey, OmdbKey, ImdbPack }

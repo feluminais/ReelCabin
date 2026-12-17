@@ -26,7 +26,7 @@ public sealed partial class TitleViewModel
 
     public bool ShowWatchlist => _s.Watchlist is not null && _refreshTmdbId is not null && (IsOnline || IsOnWatchlist);
 
-    public string WatchlistText => IsOnWatchlist ? "Remove from Watchlist" : _adding ? "Adding…" : "Add to Watchlist";
+    public string WatchlistText => IsOnWatchlist ? WatchlistViewModel.RemoveEntry : _adding ? "Saving…" : BrowseViewModel.AddEntry;
 
     private bool CanToggleWatchlist => !_adding;
 
@@ -57,7 +57,7 @@ public sealed partial class TitleViewModel
         }
         catch (Exception e)
         {
-            _s.Hub.Log(ActivityLevel.Error, $"Couldn't change the watchlist: {e.Message}");
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't update Saved: {e.Message}");
         }
         finally
         {
@@ -85,7 +85,7 @@ public sealed partial class TitleViewModel
         }
         catch (Exception e)
         {
-            _s.Hub.Log(ActivityLevel.Warning, $"Couldn't read the watchlist: {e.Message}");
+            _s.Hub.Log(ActivityLevel.Warning, $"Couldn't read Saved: {e.Message}");
         }
     }
 }

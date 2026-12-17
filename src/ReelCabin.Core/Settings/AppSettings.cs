@@ -155,6 +155,9 @@ public sealed record AppSettings
     /// <summary>Show the total episode count on series poster tiles when it is known.</summary>
     public bool ShowSeriesEpisodeCounts { get; init; }
 
+    /// <summary>When a title leaves Saved (the watchlist) by itself.</summary>
+    public SavedRemovalSettings Saved { get; init; } = new();
+
     /// <summary>The color and blur of the collections' tiles. A collection can have its own.</summary>
     public CollectionLook CollectionTiles { get; init; } = new();
 
@@ -209,6 +212,35 @@ public sealed record LowSpecSettings
     /// <summary><see cref="LightPosters"/> applies.</summary>
     [JsonIgnore]
     public bool Light => On && LightPosters;
+}
+
+/// <summary>When a saved title leaves the list by itself, for movies and for shows.</summary>
+public sealed record SavedRemovalSettings
+{
+    public SavedRemoval Movies { get; init; }
+
+    public SavedRemoval Shows { get; init; }
+
+    public SavedRemoval For(Metadata.TitleKind kind) => kind == Metadata.TitleKind.Movie ? Movies : Shows;
+}
+
+/// <summary>
+/// What takes a saved title off the list. Plays count only after it was saved; files count whenever they arrived. The
+/// entry is hidden, not deleted, so a looser choice brings it back.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<SavedRemoval>))]
+public enum SavedRemoval
+{
+    Never,
+
+    /// <summary>Its files are in the library.</summary>
+    Downloaded,
+
+    /// <summary>Any of it was played.</summary>
+    Started,
+
+    /// <summary>The movie is watched, or every episode of the show on disk is.</summary>
+    Watched,
 }
 
 /// <summary>The cases in which the PC is kept awake. The screen may still turn off.</summary>

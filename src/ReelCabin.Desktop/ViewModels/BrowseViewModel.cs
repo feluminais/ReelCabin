@@ -38,7 +38,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
 {
     public const string LoadingNote = "Loading from TMDB…";
     public const string UnavailableNote = "TMDB didn't answer";
-    public const string AddEntry = "Add to Watchlist";
+    public const string AddEntry = "Save";
     public const string LibraryHeader = "Library";
     public const string OthersHeader = "Online";
     public const string VoiceNote = "Voice-over";
@@ -455,7 +455,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         }
         catch (Exception e)
         {
-            _s.Hub.Log(ActivityLevel.Error, $"Couldn't change the watchlist: {e.Message}");
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't update Saved: {e.Message}");
         }
     }
 }

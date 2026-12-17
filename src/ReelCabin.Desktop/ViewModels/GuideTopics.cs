@@ -290,29 +290,31 @@ public static class GuideTopics
                 [
                     "A title can be in several collections, and stays on Movies or Shows.",
                     "A title you add goes to the end of the collection.",
-                    "Titles on your watchlist can be added too. A collection lists them under On the watchlist until their files are in your library.",
+                    "Saved titles can be added too. A collection lists them under Saved until their files are in your library.",
                     "Deleting a collection keeps its titles.",
                     "Each person watching a shared library has their own collections, the same on all their devices.",
                 ]),
             ],
             new("Open Collections", MainWindowViewModel.CollectionsPage)),
 
-        new(GuidePage.Watchlist, "Your library", "Watchlist",
+        new(GuidePage.Watchlist, "Your library", "Saved",
             null,
             [
                 new(null,
                 [
                     $"Press {Shortcuts.Search.KeysText} and type the title.",
-                    "Open it from the online results and choose Add to Watchlist.",
+                    "Open it from the online results and choose Save.",
                 ], Numbered: true),
                 new("Notes",
                 [
                     "The list works offline.",
                     "A title is marked Downloaded once its files are in your library.",
-                    "A title leaves the list when you watch the movie or start the show.",
+                    "Remove from Saved (a card's menu or a title's page): takes the title off the list.",
+                    "Remove movies and Remove shows (Settings > Saved): choose when a title leaves the list by itself.",
+                    "When started and When watched count plays after the title was saved. A show is watched once all its episode files are.",
                 ]),
             ],
-            new("Open Watchlist", MainWindowViewModel.WatchlistPage)),
+            new("Open Saved", MainWindowViewModel.WatchlistPage)),
 
         new(GuidePage.Search, "Your library", "Search",
             $"{Shortcuts.Search.KeysText} searches your library and online.",

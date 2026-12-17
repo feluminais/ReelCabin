@@ -165,8 +165,8 @@
         <item quantity="other">%1$d titles</item>
     </plurals>
     <plurals name="collection_saved">
-        <item quantity="one">%1$d more on the watchlist</item>
-        <item quantity="other">%1$d more on the watchlist</item>
+        <item quantity="one">%1$d more saved</item>
+        <item quantity="other">%1$d more saved</item>
     </plurals>
 
     <!-- Library: a title -->

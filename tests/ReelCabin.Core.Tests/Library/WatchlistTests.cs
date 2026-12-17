@@ -24,6 +24,7 @@ public sealed class WatchlistTests : IDisposable
     private readonly Watchlist _watchlist;
     private readonly List<string> _images = [];
     private int _changes;
+    private SavedRemovalSettings _removal = new();
 
     public WatchlistTests()
     {
@@ -40,7 +41,7 @@ public sealed class WatchlistTests : IDisposable
         {
             _images.Add(path);
             return Task.CompletedTask;
-        });
+        }, () => _removal);
 
         _tmdb.OnTitle(Movie(1)).OnTitle(Show(2))
             .OnSeason(2, new SeasonDetails(1, [new EpisodeDetails(1, 1, "Pilot", 40, null)]));
@@ -59,7 +60,7 @@ public sealed class WatchlistTests : IDisposable
         new(id, TitleKind.Show, "A Show", 2018, 2020, "About", 8, "/s.jpg", 40, [1], Ongoing: false, Facts: Facts);
 
     // Puts a one-file title in the library and returns the file's id.
-    private int Download(TitleDetails details)
+    private int Download(TitleDetails details, string? name = null)
     {
         var titleId = _titles.Upsert(details);
         using var connection = _db.Open();
@@ -67,7 +68,7 @@ public sealed class WatchlistTests : IDisposable
         var fileId = connection.ExecuteScalar<int>(
             "INSERT INTO files(folder_id, rel_path, size, mtime, first_seen, parsed_json, status) " +
             "VALUES ((SELECT id FROM folders), @name, 1, 1, '2026-01-01', '{}', 'matched') RETURNING id",
-            new { name = $"{details.TmdbId}.mkv" });
+            new { name = name ?? $"{details.TmdbId}.mkv" });
         connection.Execute("INSERT INTO file_titles(file_id, title_id, confidence, source) VALUES (@fileId, @titleId, 1, 'auto')",
             new { fileId, titleId });
         return fileId;
@@ -102,8 +103,20 @@ public sealed class WatchlistTests : IDisposable
     }
 
     [Fact]
-    public async Task ADownloadedMovie_StaysMarked_UntilItIsWatched()
+    public async Task ByDefault_AWatchedTitle_Stays()
     {
+        await _watchlist.AddAsync(1, TitleKind.Movie, Ct);
+        _clock.Advance(TimeSpan.FromDays(1));
+        _progress.SetWatched(LibraryDatabase.OwnerId, Download(Movie(1)), true);
+
+        Assert.NotNull(Assert.Single(_watchlist.Entries()).LibraryTitleId);
+        Assert.True(_watchlist.Contains(1, TitleKind.Movie));
+    }
+
+    [Fact]
+    public async Task WhenWatched_ADownloadedMovie_StaysMarked_UntilItIsWatched()
+    {
+        _removal = new() { Movies = SavedRemoval.Watched };
         await _watchlist.AddAsync(1, TitleKind.Movie, Ct);
         _clock.Advance(TimeSpan.FromDays(1));
         var file = Download(Movie(1));
@@ -114,11 +127,29 @@ public sealed class WatchlistTests : IDisposable
         _progress.SetWatched(LibraryDatabase.OwnerId, file, true);
 
         Assert.Empty(_watchlist.Entries());
+        Assert.False(_watchlist.Contains(1, TitleKind.Movie));
     }
 
     [Fact]
-    public async Task ADownloadedShow_LeavesOnceStarted()
+    public async Task WhenWatched_AShowLeaves_OnceEveryEpisodeOnDiskIsWatched()
     {
+        _removal = new() { Shows = SavedRemoval.Watched };
+        await _watchlist.AddAsync(2, TitleKind.Show, Ct);
+        _clock.Advance(TimeSpan.FromDays(1));
+        var first = Download(Show(2), "s01e01.mkv");
+        var second = Download(Show(2), "s01e02.mkv");
+
+        _progress.SetWatched(LibraryDatabase.OwnerId, first, true);
+        Assert.Single(_watchlist.Entries());
+
+        _progress.SetWatched(LibraryDatabase.OwnerId, second, true);
+        Assert.Empty(_watchlist.Entries());
+    }
+
+    [Fact]
+    public async Task WhenStarted_AShowLeavesOnceStarted()
+    {
+        _removal = new() { Shows = SavedRemoval.Started };
         await _watchlist.AddAsync(2, TitleKind.Show, Ct);
         _clock.Advance(TimeSpan.FromDays(1));
         var file = Download(Show(2));
@@ -130,8 +161,25 @@ public sealed class WatchlistTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenDownloaded_ATitleLeaves_AndALooserChoiceBringsItBack()
+    {
+        _removal = new() { Movies = SavedRemoval.Downloaded };
+        await _watchlist.AddAsync(1, TitleKind.Movie, Ct);
+        await _watchlist.AddAsync(2, TitleKind.Show, Ct);
+        Download(Movie(1));
+        Download(Show(2));
+
+        Assert.Equal(TitleKind.Show, Assert.Single(_watchlist.Entries()).Kind);
+
+        _removal = new();
+
+        Assert.Equal(2, _watchlist.Entries().Count);
+    }
+
+    [Fact]
     public async Task ATitleWatchedBeforeItWasSaved_Stays()
     {
+        _removal = new() { Movies = SavedRemoval.Watched };
         var file = Download(Movie(1));
         _progress.SetWatched(LibraryDatabase.OwnerId, file, true);
         _clock.Advance(TimeSpan.FromDays(1));
@@ -139,6 +187,21 @@ public sealed class WatchlistTests : IDisposable
         await _watchlist.AddAsync(1, TitleKind.Movie, Ct);
 
         Assert.Single(_watchlist.Entries());
+    }
+
+    [Fact]
+    public async Task SavingATitleThatLeft_CountsFromNow()
+    {
+        _removal = new() { Movies = SavedRemoval.Watched };
+        await _watchlist.AddAsync(1, TitleKind.Movie, Ct);
+        _clock.Advance(TimeSpan.FromDays(1));
+        _progress.SetWatched(LibraryDatabase.OwnerId, Download(Movie(1)), true);
+        _clock.Advance(TimeSpan.FromDays(1));
+
+        await _watchlist.AddAsync(1, TitleKind.Movie, Ct);
+
+        Assert.Single(_watchlist.Entries());
+        Assert.True(_watchlist.Contains(1, TitleKind.Movie));
     }
 
     [Fact]

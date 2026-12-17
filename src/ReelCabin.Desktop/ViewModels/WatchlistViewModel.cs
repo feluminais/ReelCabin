@@ -5,10 +5,10 @@ using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Desktop.ViewModels;
 
-/// <summary>The Watchlist page: saved movies and shows in one poster grid, read from the database alone.</summary>
+/// <summary>The Saved page (the watchlist): saved movies and shows in one poster grid, read from the database alone.</summary>
 public sealed class WatchlistViewModel : CardPageViewModel
 {
-    public const string RemoveEntry = "Remove from Watchlist";
+    public const string RemoveEntry = "Remove from Saved";
 
     private static readonly string[] Sorts = ["Date added", "Name", "Year", "Rating"];
 
@@ -28,7 +28,7 @@ public sealed class WatchlistViewModel : CardPageViewModel
     public WatchlistViewModel(
         IWatchlist watchlist, ActivityHub hub, PosterLoader posters, Action<int> openTitle, Action<int, TitleKind> openOnline,
         RatingSwitches? ratings = null, CardMenu? menu = null)
-        : base("Watchlist", canSelect: true)
+        : base("Saved", canSelect: true)
     {
         _ratings = ratings;
         _menu = menu;
@@ -37,7 +37,7 @@ public sealed class WatchlistViewModel : CardPageViewModel
         _posters = posters;
         _openTitle = openTitle;
         _openOnline = openOnline;
-        _query = new BackgroundQuery(hub, "the watchlist", NoteLoadFailed);
+        _query = new BackgroundQuery(hub, "Saved", NoteLoadFailed);
         _filter.Changed += ApplyFilter;
     }
 
@@ -61,7 +61,7 @@ public sealed class WatchlistViewModel : CardPageViewModel
 
     public override string EmptyTitle => _all.Count > 0 ? "Nothing matches" : "Nothing saved yet";
 
-    public override string EmptyHint => _all.Count > 0 ? "" : "Press Ctrl+F, open a title and add it.";
+    public override string EmptyHint => _all.Count > 0 ? "" : "Press Ctrl+F, open a title and save it.";
 
     public override bool RefreshesWhileHidden => false;
 
@@ -138,7 +138,7 @@ public sealed class WatchlistViewModel : CardPageViewModel
 
     // The library's change event reloads the page.
     private Task RemoveAsync(WatchlistEntry entry) =>
-        BackgroundWrite.RunAsync(_hub, "remove it from the watchlist", () => _watchlist.Remove(entry.TmdbId, entry.Kind));
+        BackgroundWrite.RunAsync(_hub, "remove it from Saved", () => _watchlist.Remove(entry.TmdbId, entry.Kind));
 
     private void ApplyFilter()
     {

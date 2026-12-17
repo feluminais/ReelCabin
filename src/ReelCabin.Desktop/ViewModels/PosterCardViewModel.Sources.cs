@@ -81,12 +81,12 @@ public sealed partial class PosterCardViewModel
         _ => null,
     };
 
-    /// <param name="listed">Says "Watchlist" under the name, where entries stand among other titles.</param>
+    /// <param name="listed">Says "Saved" under the name, where entries stand among other titles.</param>
     public static PosterCardViewModel For(
         WatchlistEntry entry, PosterLoader loader, Action<PosterCardViewModel> open, Action<PosterCardViewModel> remove,
         bool listed = false, string? note = null)
     {
-        var mark = listed ? "Watchlist" : entry.LibraryTitleId is not null ? "Downloaded" : null;
+        var mark = listed ? "Saved" : entry.LibraryTitleId is not null ? "Downloaded" : null;
         return new(entry, Invariant($"w{entry.Kind}{entry.TmdbId}"), entry.LibraryTitleId ?? 0, null, entry.Name,
             Append(Join(mark, YearAndKind(entry.Year, entry.Kind)), note), null, entry.PosterPath, 0, false, loader, open, remove)
         {

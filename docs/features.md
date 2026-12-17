@@ -10,13 +10,13 @@
   rating of a show outside your library. Type `>` for commands such as *Rescan library*. With nothing typed it lists your
   last 20 searches. A search stays in the box for 5 minutes after you close it. Movies and shows are listed with their
   posters.
-- `Ctrl+F` also finds genres, actors, directors and decades ("90s") among your titles and your watchlist, and picking
+- `Ctrl+F` also finds genres, actors, directors and decades ("90s") among your titles and your saved ones, and picking
   one lists what has it. A person found online lists their movies and shows. Filters set on one of these pages stay on
   for the next one opened within 30 minutes of leaving it.
 - An actor's page filters by **Voice-over** and **On camera**, and by **Main character** (one of the first three names in
   a movie's cast, or in at least a third of a show's episodes) and **Secondary character**. When a show's length isn't
   known, 10 episodes or more count as main and 1 or 2 as secondary. A part whose size can't be told shows under neither.
-- **Movies**, **Shows** and the **Watchlist** filter by name, and under **Filters** by genre, actor, director or
+- **Movies**, **Shows** and **Saved** filter by name, and under **Filters** by genre, actor, director or
   creator, decade, rating, length and language. Movies and shows can be narrowed to unwatched ones.
 - A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got. Under it,
   each episode of a season has a picture, its description and where you stopped. In your own library, an
@@ -42,13 +42,16 @@
   `Alt+Left` and the mouse's back button go back too, also between the pages the sidebar opens.
 - **Settings > Shortcuts** lists the app's keys, grouped by where they work.
 
-## Watchlist
+## Saved
 
-The **Watchlist** keeps movies and shows you want to get or watch later. Find one with `Ctrl+F`, open its page and choose
-**Add to Watchlist**. Its description, rating, poster, seasons, genres and cast are stored, so the list works offline.
+**Saved** keeps movies and shows you marked for later. Find one with `Ctrl+F`, open its page and
+choose **Save**. Its description, rating, poster, seasons, genres and cast are stored, so the list works offline.
 
-A title whose files are in your library is marked **Downloaded**. It leaves the list once you watch the movie, or start
-the show, after adding it. People watching your shared library don't have a watchlist.
+A title whose files are in your library is marked **Downloaded**. A title stays until you choose **Remove from Saved**,
+unless **Settings > Saved** says otherwise: **Remove movies** and **Remove shows** take a title off when it is
+downloaded, started or watched. Started and watched count plays after the title was saved, and a show is watched once all
+its episode files are. A title taken off this way comes back if you pick a looser choice, and saving it again
+counts from then. People watching your shared library don't have a Saved list.
 
 A saved movie's data stays as it was fetched; **Refresh** on its page fetches it again.
 
@@ -58,8 +61,8 @@ Collections group titles that belong together, such as a movie series and its sp
 **Collections**, where each one is a folder. Make one there with **New collection**, or with **Add to collection** on a
 title or a selection. A title can be in several collections and stays on **Movies** or **Shows**.
 
-Inside a collection, **Add titles** lists your library and your watchlist: type a name and click each title to add it,
-or click it again to take it out. Watchlist titles you don't have yet are listed under **On the watchlist**, and move up
+Inside a collection, **Add titles** lists your library and your saved titles: type a name and click each title to add it,
+or click it again to take it out. Saved titles you don't have yet are listed under **Saved**, and move up
 once their files are in your library.
 
 Drag a title inside a collection to put it where you want it, and drag a collection on the **Collections** page the same
@@ -91,7 +94,7 @@ Switching needs no new requests. Search results show an IMDb rating only for tit
 **Hiding ratings.** **Settings > Title cards**, under **Show ratings in**, has a switch for the cards of
 **Continue watching**, **Recently added**, **Movies** and **Shows**. With both keys it also has **TMDB ratings** and **IMDb ratings**, which cover every place a
 rating appears: turn one off to see only the other, or both to see none. **TMDB icon** and **IMDb icon** take the
-label off that source's ratings and leave the number. The rating filter and the watchlist's rating sort keep working
+label off that source's ratings and leave the number. The rating filter and the Saved page's rating sort keep working
 while ratings are hidden.
 
 **Adding an OMDb key to a TMDB library.** Titles stored before the OMDb key have no IMDb rating yet. Saving the key asks

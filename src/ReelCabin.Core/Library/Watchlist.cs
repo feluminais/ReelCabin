@@ -26,8 +26,8 @@ public sealed record WatchlistEntry(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0);
 
 /// <summary>
-/// The owner's watchlist. A saved title leaves the list once its movie is watched, or its show started, after it was
-/// saved. Everything read here comes from the database, so the list works offline. An edit raises the library's
+/// The owner's watchlist, shown as Saved. A saved title leaves the list by the rule in <see cref="SavedRemovalSettings"/>.
+/// Everything read here comes from the database, so the list works offline. An edit raises the library's
 /// <see cref="ILibrary.Changed"/>.
 /// </summary>
 public interface IWatchlist
@@ -35,11 +35,12 @@ public interface IWatchlist
     /// <summary>Newest first.</summary>
     IReadOnlyList<WatchlistEntry> Entries();
 
+    /// <summary>On the list and not taken off it by the removal rule.</summary>
     bool Contains(int tmdbId, TitleKind kind);
 
     /// <summary>
     /// Saves the title and keeps its details, poster and seasons for offline use. The task ends when all of that is
-    /// stored. The title is on the list as soon as its details are.
+    /// stored. The title is on the list as soon as its details are. One the removal rule took off counts from now.
     /// </summary>
     /// <exception cref="MetadataUnavailableException">The details could not be fetched. Nothing is saved.</exception>
     Task AddAsync(int tmdbId, TitleKind kind, CancellationToken ct);
@@ -54,11 +55,13 @@ public interface IWatchlist
 }
 
 /// <param name="keepImage">Downloads a poster so it shows offline.</param>
+/// <param name="removal">When a title leaves by itself. Null keeps every title until it is removed.</param>
 public sealed class Watchlist(
     WatchlistStore store,
     MetadataCache cache,
     LocalLibrary library,
-    Func<string, CancellationToken, Task>? keepImage = null) : IWatchlist
+    Func<string, CancellationToken, Task>? keepImage = null,
+    Func<SavedRemovalSettings>? removal = null) : IWatchlist
 {
     public IReadOnlyList<WatchlistEntry> Entries()
     {
@@ -66,11 +69,12 @@ public sealed class Watchlist(
         if (saved.Count == 0) return [];
 
         var held = library.HeldTitles();
+        var rules = Rules();
         var entries = new List<WatchlistEntry>(saved.Count);
         foreach (var item in saved)
         {
             var onDisk = held.GetValueOrDefault((item.TmdbId, item.Kind));
-            if (onDisk is not null && onDisk.LastWatchActivity(item.Kind) >= item.Added) continue;
+            if (HasLeft(rules.For(item.Kind), item, onDisk)) continue;
             if (cache.Stored(item.TmdbId, item.Kind) is not { } d) continue;
 
             entries.Add(new WatchlistEntry(item.TmdbId, item.Kind, d.Name, d.Year, d.EndYear, d.PosterPath, d.Rating,
@@ -80,12 +84,13 @@ public sealed class Watchlist(
         return entries;
     }
 
-    public bool Contains(int tmdbId, TitleKind kind) => store.Contains(tmdbId, kind);
+    public bool Contains(int tmdbId, TitleKind kind) => store.Find(tmdbId, kind) is { } item && !HasLeft(item);
 
     public async Task AddAsync(int tmdbId, TitleKind kind, CancellationToken ct)
     {
         var details = await cache.GetFactsAsync(tmdbId, kind, ct).ConfigureAwait(false);
-        store.Add(tmdbId, kind);
+        if (store.Find(tmdbId, kind) is { } item && HasLeft(item)) store.Renew(tmdbId, kind);
+        else store.Add(tmdbId, kind);
         library.NotifyChanged();
 
         if (details.PosterPath is { } poster && keepImage is not null) await keepImage(poster, ct).ConfigureAwait(false);
@@ -108,6 +113,22 @@ public sealed class Watchlist(
         store.Remove(tmdbId, kind);
         library.NotifyChanged();
     }
+
+    private SavedRemovalSettings Rules() => removal?.Invoke() ?? new SavedRemovalSettings();
+
+    private bool HasLeft(SavedTitle item)
+    {
+        var rule = Rules().For(item.Kind);
+        return rule != SavedRemoval.Never && HasLeft(rule, item, library.HeldTitles().GetValueOrDefault((item.TmdbId, item.Kind)));
+    }
+
+    private static bool HasLeft(SavedRemoval rule, SavedTitle item, HeldTitle? held) => rule switch
+    {
+        SavedRemoval.Downloaded => held is not null,
+        SavedRemoval.Started => held?.Played >= item.Added,
+        SavedRemoval.Watched => held is not null && (item.Kind == TitleKind.Movie || held.AllWatched) && held.Watched >= item.Added,
+        _ => false,
+    };
 
     public TitleDetails? Saved(int tmdbId, TitleKind kind) => store.Contains(tmdbId, kind) ? cache.Stored(tmdbId, kind) : null;
 

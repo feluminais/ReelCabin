@@ -8,11 +8,8 @@ namespace ReelCabin.Core.Library;
 /// <summary>A title with files on disk, and when it was last watched or played.</summary>
 /// <param name="Watched">The latest play of a watched file. Null if none is.</param>
 /// <param name="Played">The latest play of a watched or half-played file. Null if there is none.</param>
-internal sealed record HeldTitle(int TitleId, DateTime? Watched, DateTime? Played)
-{
-    /// <summary>What takes a saved title off the watchlist: a movie watched, a show started.</summary>
-    public DateTime? LastWatchActivity(TitleKind kind) => kind == TitleKind.Movie ? Watched : Played;
-}
+/// <param name="AllWatched">Every file of it on disk is watched.</param>
+internal sealed record HeldTitle(int TitleId, DateTime? Watched, DateTime? Played, bool AllWatched);
 
 public sealed partial class LocalLibrary
 {
@@ -102,7 +99,8 @@ public sealed partial class LocalLibrary
             if (files.All(f => f.Missing)) continue;
 
             held[(tmdbId, title.Kind)] = new HeldTitle(titleId,
-                LastPlayedOf(files.Where(f => f.Watched)), LastPlayedOf(files.Where(f => f.WasPlayed)));
+                LastPlayedOf(files.Where(f => f.Watched)), LastPlayedOf(files.Where(f => f.WasPlayed)),
+                files.Where(f => !f.Missing).All(f => f.Watched));
         }
 
         return held;

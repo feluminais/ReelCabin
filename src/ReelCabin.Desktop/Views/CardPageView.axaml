@@ -109,10 +109,10 @@
                     </Border>
                     <StackPanel IsVisible="{Binding ShowWatchlistHeader}">
                         <Button x:Name="WatchlistToggle" Classes="disclosure" Classes.open="{Binding IsWatchlistExpanded}"
-                                Command="{Binding ToggleWatchlistExpandedCommand}" Margin="0,0,0,12" AutomationProperties.Name="Watchlist">
+                                Command="{Binding ToggleWatchlistExpandedCommand}" Margin="0,0,0,12" AutomationProperties.Name="Saved">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Path Classes="chevron" />
-                                <TextBlock Classes="rowTitle" Text="Watchlist" VerticalAlignment="Center" />
+                                <TextBlock Classes="rowTitle" Text="Saved" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <ItemsRepeater x:Name="WatchlistCards" ItemsSource="{Binding WatchlistItems}" ItemTemplate="{StaticResource PosterCardTemplate}"

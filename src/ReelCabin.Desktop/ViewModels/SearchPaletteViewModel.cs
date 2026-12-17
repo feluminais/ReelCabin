@@ -884,7 +884,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             var inLibrary = facets.Max(f => f.Count - f.WatchlistCount);
             if (inLibrary > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{inLibrary} in library"));
             else if (facets.Max(f => f.WatchlistCount) is > 0 and var saved)
-                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{saved} on Watchlist"));
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{saved} saved"));
         }
         return parts.Count > 0 ? string.Join(" · ", parts) : null;
     }

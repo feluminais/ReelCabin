@@ -145,7 +145,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (_capabilities.CanEditLibrary && titles.Watchlist is { } watchlist)
         {
             _pages[WatchlistPage] = new WatchlistViewModel(watchlist, hub, posters, OpenTitle, OpenOnlineTitle, titles.Ratings, _cards);
-            sidebar.Add(new NavItem(WatchlistPage, "Watchlist"));
+            sidebar.Add(new NavItem(WatchlistPage, "Saved"));
         }
 
         if (_capabilities.ManagesFolders && folders is not null)

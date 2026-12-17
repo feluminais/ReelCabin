@@ -21,6 +21,24 @@ public sealed class WatchlistStore(LibraryDatabase db, TimeProvider? timeProvide
             .ToList();
     }
 
+    public SavedTitle? Find(int tmdbId, TitleKind kind)
+    {
+        using var connection = db.Open();
+        var at = connection.ExecuteScalar<string?>(
+            "SELECT added_at FROM watchlist WHERE kind = @kind AND tmdb_id = @tmdbId",
+            new { kind = TitleStore.KindText(kind), tmdbId });
+        return at is null ? null : new SavedTitle(tmdbId, kind, FileStore.ParseTime(at));
+    }
+
+    /// <summary>Dates a saved title from now, so plays before count no more.</summary>
+    public void Renew(int tmdbId, TitleKind kind)
+    {
+        using var connection = db.Open();
+        connection.Execute(
+            "UPDATE watchlist SET added_at = @at WHERE kind = @kind AND tmdb_id = @tmdbId",
+            new { kind = TitleStore.KindText(kind), tmdbId, at = FileStore.FormatTime(_time.GetUtcNow()) });
+    }
+
     public bool Contains(int tmdbId, TitleKind kind)
     {
         using var connection = db.Open();

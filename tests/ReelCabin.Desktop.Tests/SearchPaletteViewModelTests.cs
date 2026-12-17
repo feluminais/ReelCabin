@@ -852,7 +852,7 @@ public class SearchPaletteViewModelTests
             Assert.True(list.Extent.Height > list.Viewport.Height);
             Assert.Equal(0, list.Offset.Y);
             Assert.Equal("One 1", rig.Palette.Selected?.Text);
-            Assert.Equal("Actor · 1 on Watchlist", rig.Palette.Rows.Single(r => r.Text == "Con O'Neill").Detail);
+            Assert.Equal("Actor · 1 saved", rig.Palette.Rows.Single(r => r.Text == "Con O'Neill").Detail);
             rig.Palette.OpenSelectedCommand.Execute(null);
             Assert.Equal(["online:1:Movie"], rig.Calls);
         }
@@ -916,7 +916,7 @@ public class SearchPaletteViewModelTests
         await rig.PauseAsync();
 
         Assert.Equal("Con O'Neill", rig.Palette.Selected?.Text);
-        Assert.Equal("Actor · 1 on Watchlist", rig.Palette.Selected?.Detail);
+        Assert.Equal("Actor · 1 saved", rig.Palette.Selected?.Detail);
         rig.Palette.OpenSelectedCommand.Execute(null);
         Assert.Equal(7, Assert.Single(rig.BrowseTargets).PersonId);
     }
