@@ -231,7 +231,7 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         _capabilities = capabilities ?? AppCapabilities.Local;
         _menu = menu;
         _ratings = ratings;
-        Filter = new FilterBarViewModel(showSeen: true, showHiddenSwitch: CanShowHidden);
+        Filter = new FilterBarViewModel(showSeen: true, showHiddenSwitch: CanShowHidden, minimumVotes: null);
         Filter.Changed += ApplyFilter;
         Filter.PropertyChanged += (_, e) =>
         {
@@ -382,6 +382,7 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         {
             _known = PosterCards.Index(titles);
             Filter.Offer(FilterOptions.From(titles.Select(c => c.Subject!)));
+            OfferVotes(titles);
             if (!IsLoaded || !PosterCards.SameCards(_all, titles))
             {
                 _all = titles;
@@ -427,10 +428,21 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         return card;
     }
 
+    // The vote range is offered for each source whose ratings show on these cards and that some title has a count from.
+    private void OfferVotes(IReadOnlyList<PosterCardViewModel> titles)
+    {
+        var visible = _ratings?.Current ?? RatingVisibility.All;
+        var place = _kind == TitleKind.Movie ? RatingPlace.Movies : RatingPlace.Shows;
+        var hasImdb = visible.Allows(RatingSource.Imdb, place) && titles.Any(c => c.Source is TitleCard { ImdbVotes: > 0 });
+        var hasTmdb = visible.Allows(RatingSource.Tmdb, place) && titles.Any(c => c.Source is TitleCard { TmdbVotes: > 0 });
+        Filter.OfferCredits(parts: false, hasImdb, hasTmdb, _ratings?.Lead ?? RatingSource.Tmdb);
+    }
+
     private void ApplyFilter()
     {
         var filter = Filter.Current;
-        var items = _all.Where(c => filter.Matches(c.Subject!)).ToList();
+        var items = _all.Where(c => filter.Matches(c.Subject!)
+            && (c.Source is not TitleCard title || Filter.VotesMatch(title.ImdbVotes, title.TmdbVotes))).ToList();
         if (!PosterCards.SameCards(Items, items))
         {
             CollectionUpdate.Apply(Items, items);

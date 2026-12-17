@@ -86,6 +86,57 @@ public sealed class RatingVisibilityTests
     }
 
     [Fact]
+    public void CardsAndTheRestOfTheApp_HaveTheirOwnSourceSwitches()
+    {
+        var visible = BothKeys(new RatingVisibility { Imdb = false, CardImdb = true, CardTmdb = false }).VisibleRatings;
+
+        Assert.False(visible.Allows(RatingSource.Imdb));
+        Assert.True(visible.Allows(RatingSource.Tmdb));
+        foreach (var place in Enum.GetValues<RatingPlace>().Where(p => p != RatingPlace.Elsewhere))
+        {
+            Assert.True(visible.Allows(RatingSource.Imdb, place));
+            Assert.False(visible.Allows(RatingSource.Tmdb, place));
+        }
+
+        Assert.True(visible.ShowsAnySourceIn(RatingPlace.Cards));
+        Assert.False((visible with { CardImdb = false }).ShowsAnySourceIn(RatingPlace.Cards));
+    }
+
+    [Fact]
+    public void SettingsSavedBeforeCardsHadTheirOwnSwitches_HideASourceOnCardsToo()
+    {
+        var settings = JsonSerializer.Deserialize<AppSettings>(
+            """{ "tmdbKey": "t", "omdbKey": "o", "ratings": { "tmdb": false, "showVoteCounts": true } }""", JsonSerializerOptions.Web)!;
+        var visible = settings.VisibleRatings;
+
+        Assert.False(visible.Allows(RatingSource.Tmdb, RatingPlace.Movies));
+        Assert.False(visible.Allows(RatingSource.Tmdb, RatingPlace.Cards));
+        Assert.True(visible.PagesShowVoteCounts);
+    }
+
+    [Fact]
+    public void CardsAndPages_HaveTheirOwnIconAndVoteCountSwitches()
+    {
+        var visible = new RatingVisibility { ImdbIcon = false, PageImdbIcon = true, PageTmdbIcon = false, ShowVoteCounts = true, PageVoteCounts = false };
+        RatingPick[] picks = [new(8.3, RatingSource.Imdb) { Votes = 1200 }, new(7.9, RatingSource.Tmdb) { Votes = 300 }];
+
+        var onCards = visible.Shown(picks, RatingPlace.Movies);
+        var onPages = visible.Shown(picks);
+
+        Assert.Equal([(true, 1200), (false, 300)], onCards.Select(r => (r.HideIcon, r.Votes)));
+        Assert.Equal([(false, 0), (true, 0)], onPages.Select(r => (r.HideIcon, r.Votes)));
+    }
+
+    [Fact]
+    public void SettingsSavedBeforePagesHadTheirOwnIconAndVoteCountSwitches_FollowTheCardsOnes()
+    {
+        var visible = new RatingVisibility { ImdbIcon = false, ShowVoteCounts = true };
+        RatingPick[] picks = [new(8.3, RatingSource.Imdb) { Votes = 1200 }];
+
+        Assert.Equal([(true, 1200)], visible.Shown(picks).Select(r => (r.HideIcon, r.Votes)));
+    }
+
+    [Fact]
     public void AnIconSwitchedOff_LeavesTheRatingWithoutItsSource()
     {
         var visible = new RatingVisibility { ImdbIcon = false };
@@ -136,4 +187,15 @@ public sealed class RatingVisibilityTests
     [InlineData(false, false, RatingSource.Imdb, RatingSource.Imdb)]
     public void TheOnlySourceThatIsOn_Leads(bool tmdb, bool imdb, RatingSource chosen, RatingSource leads) =>
         Assert.Equal(leads, BothKeys(new RatingVisibility { Tmdb = tmdb, Imdb = imdb }, chosen).LeadRating);
+
+    [Fact]
+    public void CardsAndPages_EachLeadWithTheirOwnSources()
+    {
+        var split = BothKeys(new RatingVisibility { Tmdb = false, CardTmdb = true, CardImdb = false }, RatingSource.Imdb);
+        Assert.Equal((RatingSource.Tmdb, RatingSource.Imdb), (split.LeadRating, split.PageLeadRating));
+
+        // Both on the pages: the choice leads there, whatever the cards show.
+        var cardsImdbOnly = BothKeys(new RatingVisibility { CardTmdb = false }, RatingSource.Tmdb);
+        Assert.Equal((RatingSource.Imdb, RatingSource.Tmdb), (cardsImdbOnly.LeadRating, cardsImdbOnly.PageLeadRating));
+    }
 }

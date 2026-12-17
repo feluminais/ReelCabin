@@ -103,8 +103,12 @@ public sealed partial class FilterBarViewModel : ObservableObject
 
     private bool _quiet;
 
-    public FilterBarViewModel(bool showType = false, bool showDownloaded = false, bool showSeen = false, bool showHiddenSwitch = false)
+    /// <param name="minimumVotes">Where the vote range starts. Online lists start at 20 to keep titles almost nobody
+    /// rated out. A library shows every title it has.</param>
+    public FilterBarViewModel(
+        bool showType = false, bool showDownloaded = false, bool showSeen = false, bool showHiddenSwitch = false, string? minimumVotes = "20")
     {
+        MinimumVotesText = minimumVotes;
         ShowType = showType;
         ShowDownloaded = showDownloaded;
         ShowSeen = showSeen;

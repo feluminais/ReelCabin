@@ -1,9 +1,14 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Settings;
+using ReelCabin.Desktop.Sizing;
 using ReelCabin.Desktop.Tests.Support;
 using ReelCabin.Desktop.ViewModels;
+using ReelCabin.Desktop.Views;
 
 namespace ReelCabin.Desktop.Tests;
 
@@ -81,6 +86,78 @@ public class FilterAndBrowseTests
         filter.ClearCommand.Execute(null);
         Assert.Equal(4, grid.Items.Count);
         Assert.Equal(["Any"], filter.SeenOptions.Where(o => o.IsSelected).Select(o => o.Label));
+    }
+
+    [AvaloniaFact]
+    public async Task TheVoteRange_ShowsOnceTitlesHaveVotes_StartsEmpty_AndNarrowsTheGrid()
+    {
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Niche") with { TmdbVotes = 40 });
+        _library.TitleCards.Add(FakeLibrary.Card(2, "Hit") with { TmdbVotes = 9000, ImdbVotes = 500_000 });
+        _library.TitleCards.Add(FakeLibrary.Card(3, "Unrated"));
+        var grid = await Grid();
+        var filter = grid.Filter;
+
+        Assert.True(filter.ShowVoteFilter);
+        Assert.True(filter.ShowVoteSourcePicker);
+        Assert.Null(filter.MinimumVotesText);
+        Assert.Equal(3, grid.Items.Count);
+
+        filter.VoteSourceIndex = 1;
+        filter.MinimumVotesText = "100";
+        Assert.Equal(["Hit"], grid.Items.Select(i => i.Name));
+
+        filter.MinimumVotesText = null;
+        filter.MaximumVotesText = "100";
+        Assert.Equal(["Niche"], grid.Items.Select(i => i.Name));
+
+        filter.ClearCommand.Execute(null);
+        Assert.Equal(3, grid.Items.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task TheVoteRange_StaysAwayWhileNoTitleHasVotes()
+    {
+        _library.TitleCards.Add(FakeLibrary.Card(1, "Unrated"));
+        var grid = await Grid();
+
+        Assert.False(grid.Filter.ShowVoteFilter);
+    }
+
+    // The panel's size has to grow with the text, which grows with the UI size and with a wide window, so every row is
+    // checked at the largest of each. The window is as large as such a screen gives.
+    [AvaloniaTheory]
+    [InlineData(100, 1200)]
+    [InlineData(150, 1200)]
+    [InlineData(100, 3840)]
+    [InlineData(150, 3840)]
+    public void TheFiltersPanel_FitsEveryRow_AtEveryUiSizeAndWindowWidth(int uiSize, double windowWidth)
+    {
+        var filter = new FilterBarViewModel(showDownloaded: true, showSeen: true, showHiddenSwitch: true);
+        filter.Offer(new FilterOptions([new("Any", null), new("Science Fiction", "Science Fiction")], ["Anna"], ["Lee"],
+            [new("Any", null), new("1990s", "1990")], [new("Any", null), new("English", "en")]));
+        filter.OfferCredits(parts: true, hasImdb: true, hasTmdb: true, RatingSource.Imdb);
+        var bar = new FilterBar { DataContext = filter };
+        var window = new Window { Width = 1800, Height = 1600, Content = bar };
+        UiSizes.For(new AppSettings { UiSizePercent = uiSize }, windowWidth, animations: false).Apply(window.Resources, 1);
+        window.Show();
+        try
+        {
+            var button = bar.FindControl<Button>("FiltersButton")!;
+            button.Flyout!.ShowAt(button);
+            Ui.Flush();
+            var panel = bar.FindControl<StackPanel>("Panel")!;
+            panel.UpdateLayout();
+
+            Assert.Empty(Overflow.In(panel));
+            var scroller = panel.GetVisualAncestors().OfType<ScrollViewer>().First();
+            Assert.True(scroller.Extent.Height <= scroller.Viewport.Height + 0.5, "The panel scrolls, so its last rows are out of sight.");
+            var seen = panel.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("modeTab")).ToList();
+            Assert.Equal(["Any", "Unwatched", "Started", "Watched"], seen.Select(b => b.Content as string));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

@@ -20,13 +20,19 @@ public sealed class RatingSwitches
         {
             var previous = _current;
             _current = saved;
-            if (saved.VisibleRatings != previous.VisibleRatings || saved.LeadRating != previous.LeadRating) Changed?.Invoke();
+            if (saved.VisibleRatings != previous.VisibleRatings || saved.LeadRating != previous.LeadRating
+                || saved.PageLeadRating != previous.PageLeadRating)
+                Changed?.Invoke();
         };
     }
 
     public RatingVisibility Current => _current.VisibleRatings;
 
+    /// <summary>The rating shown first on cards.</summary>
     public RatingSource Lead => _current.LeadRating;
+
+    /// <summary>The rating shown first on title pages, in search and in the episode graph.</summary>
+    public RatingSource PageLead => _current.PageLeadRating;
 
     /// <summary>Whose ratings the episode graph colours its cells with.</summary>
     public GridRatings Grid => _current.GridRatings;

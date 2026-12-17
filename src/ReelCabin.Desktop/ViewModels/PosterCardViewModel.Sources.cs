@@ -18,14 +18,14 @@ public sealed partial class PosterCardViewModel
     internal void PrepareSearchResult(ISearchService search, RatingVisibility visible)
     {
         if (Source is SearchCandidate hit)
-            LookupMissing(search, hit.TmdbId, hit.Kind, hit.ShowEpisodes, Ratings, visible, Apply);
+            LookupMissing(search, hit.TmdbId, hit.Kind, hit.ShowEpisodes, Ratings, visible, Apply, RatingPlace.Cards);
         else if (Source is WatchlistEntry saved)
-            LookupMissing(search, saved.TmdbId, saved.Kind, saved.Facts?.EpisodeCount, Ratings, visible, Apply);
+            LookupMissing(search, saved.TmdbId, saved.Kind, saved.Facts?.EpisodeCount, Ratings, visible, Apply, RatingPlace.Cards);
 
         void Apply(IReadOnlyList<RatingPick> scores, int? episodes)
         {
             _loadedEpisodes = episodes;
-            if (!HasRatings) Ratings = visible.Shown(scores);
+            if (!HasRatings) Ratings = visible.Shown(scores, RatingPlace.Cards);
             OnPropertyChanged(nameof(Ratings));
             OnPropertyChanged(nameof(HasRatings));
             OnPropertyChanged(nameof(TileSubtitleWithEpisodeCount));
@@ -34,10 +34,11 @@ public sealed partial class PosterCardViewModel
 
     // A credit's Episodes counts appearances. Only title details give the series total.
     internal void LookupMissing(ISearchService search, int id, TitleKind kind, int? episodes,
-        IReadOnlyList<RatingPick> ratings, RatingVisibility visible, Action<IReadOnlyList<RatingPick>, int?> apply)
+        IReadOnlyList<RatingPick> ratings, RatingVisibility visible, Action<IReadOnlyList<RatingPick>, int?> apply,
+        RatingPlace place = RatingPlace.Elsewhere)
     {
         if ((kind != TitleKind.Show || episodes is > 0) &&
-            (!visible.ShowsAnySource || ratings.Any(r => visible.Allows(r.Source)))) return;
+            (!visible.ShowsAnySourceIn(place) || ratings.Any(r => visible.Allows(r.Source, place)))) return;
 
         _lookup = async ct =>
         {

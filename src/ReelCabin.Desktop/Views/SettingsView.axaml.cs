@@ -40,6 +40,7 @@ public partial class SettingsView : UserControl
             (SettingsSectionId.Display, DisplaySection, null),
             (SettingsSectionId.Playback, PlaybackSection, RuleBeforePlayback),
             (SettingsSectionId.TitleCards, TitleCardsSection, RuleBeforeTitleCards),
+            (SettingsSectionId.Ratings, RatingsSection, RuleBeforeRatings),
             (SettingsSectionId.AntiSpoiler, AntiSpoilerSection, RuleBeforeAntiSpoiler),
             (SettingsSectionId.Saved, SavedSection, RuleBeforeSaved),
             (SettingsSectionId.Performance, PerformanceSection, RuleBeforePerformance),

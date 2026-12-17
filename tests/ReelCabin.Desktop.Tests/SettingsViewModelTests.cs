@@ -285,7 +285,7 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void Shortcuts_ListEveryGroup_BeforeAbout_AndAreFoundByTheSearch()
+    public void Shortcuts_StartFolded_ListEveryGroupWhenOpened_AndOpenWhenFoundByTheSearch()
     {
         var vm = Create();
         var view = new SettingsView { DataContext = vm };
@@ -294,14 +294,21 @@ public sealed class SettingsViewModelTests : IDisposable
         try
         {
             Ui.Flush();
+            var body = view.FindControl<ItemsControl>("ShortcutsBody")!;
+            Assert.False(body.IsVisible);
+
+            vm.ToggleShortcutsCommand.Execute(null);
+            Ui.Flush();
             var section = view.FindControl<StackPanel>("ShortcutsSection")!;
             var caps = section.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("kbd"))
                 .Select(b => ((TextBlock)b.Child!).Text);
             Assert.Equal(Shortcuts.Groups.SelectMany(g => g.Shortcuts).SelectMany(s => s.Keys).Select(k => k.Text), caps);
 
+            vm.ToggleShortcutsCommand.Execute(null);
             vm.FilterQuery = "shortcuts";
             Assert.Equal([SettingsSectionId.Shortcuts], vm.OutlineItems.Where(i => i.IsVisible).Select(i => i.Id));
             Assert.False(view.FindControl<Border>("RuleBeforeShortcuts")!.IsVisible);
+            Assert.True(vm.ShowsShortcuts);
         }
         finally
         {
@@ -398,17 +405,33 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ColoredIconsSwitch_HidesWhenBothSourceIconsAreOff()
+    public void TheIconSwitchesOutsideCards_SaveTheirOwnValues_AndStartFromTheCardsOnes()
+    {
+        var store = Store;
+        store.Save(new AppSettings { TmdbKey = "tmdb", OmdbKey = "omdb", Ratings = new RatingVisibility { TmdbIcon = false } });
+        var vm = Create(store);
+        Assert.False(vm.PageTmdbIconOn); // saved before pages had their own switch
+
+        vm.PageTmdbIconOn = true;
+        vm.PageImdbIconOn = false;
+
+        var saved = store.Load().Ratings;
+        Assert.Equal((false, true), (saved.TmdbIcon, saved.ImdbIcon));
+        Assert.Equal((true, false), (saved.PagesShowTmdbIcon, saved.PagesShowImdbIcon));
+    }
+
+    [Fact]
+    public void ColoredIconsSwitch_HidesOnlyWhenNoRatingAnywhereHasAnIcon()
     {
         var store = Store;
         store.Save(new AppSettings { TmdbKey = "tmdb", OmdbKey = "omdb" });
         var vm = Create(store);
-        Assert.True(vm.ShowColoredIconsSwitch);
-
         vm.TmdbIconOn = false;
-        Assert.True(vm.ShowColoredIconsSwitch);
-
         vm.ImdbIconOn = false;
+        Assert.True(vm.ShowColoredIconsSwitch); // outside cards the icons are still on
+
+        vm.PageTmdbIconOn = false;
+        vm.ImdbRatingsOn = false; // its icon is on, but no IMDb rating shows outside cards
         Assert.False(vm.ShowColoredIconsSwitch);
 
         vm.ImdbIconOn = true;
@@ -439,9 +462,13 @@ public sealed class SettingsViewModelTests : IDisposable
         var told = new List<string?>();
         vm.PropertyChanged += (_, e) => told.Add(e.PropertyName);
 
-        vm.TmdbRatingsOn = false;
+        vm.TmdbRatingsOn = false; // outside cards: those have their own icon switches
+        Assert.Equal((true, true), (vm.ShowTmdbIconSwitch, vm.ShowImdbIconSwitch));
+        Assert.Equal((false, true), (vm.ShowPageTmdbIconSwitch, vm.ShowPageImdbIconSwitch));
+        Assert.Contains(nameof(vm.ShowPageTmdbIconSwitch), told);
+        vm.CardTmdbOn = false;
         Assert.Equal((false, true), (vm.ShowTmdbIconSwitch, vm.ShowImdbIconSwitch));
-        vm.ImdbRatingsOn = false;
+        vm.CardImdbOn = false;
         Assert.Equal((false, false), (vm.ShowTmdbIconSwitch, vm.ShowImdbIconSwitch));
         Assert.Contains(nameof(vm.ShowTmdbIconSwitch), told);
         Assert.Contains(nameof(vm.ShowImdbIconSwitch), told);
@@ -452,7 +479,7 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void TheRatingOrder_IsAChoiceOnlyWhileBothSourcesAreOn()
+    public void TheRatingOrder_IsAChoiceOnlyWhileBothSourcesAreOnSomewhere()
     {
         var store = Store;
         store.Save(new AppSettings { TmdbKey = "tmdb", OmdbKey = "omdb" });
@@ -462,6 +489,8 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.True(vm.ShowRatingOrder);
 
         vm.ImdbRatingsOn = false;
+        Assert.True(vm.ShowRatingOrder); // cards still show both
+        vm.CardImdbOn = false;
         Assert.False(vm.ShowRatingOrder);
         Assert.Contains(nameof(vm.ShowRatingOrder), told);
 
@@ -1280,7 +1309,8 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.True(vm.CanResetToDefaults);
 
         vm.FilterQuery = "color icons";
-        Assert.True(vm.ShowTitleCardsSection);
+        Assert.True(vm.ShowRatingsSection);
+        Assert.False(vm.ShowTitleCardsSection);
         Assert.False(vm.ShowDisplaySection);
         Assert.False(vm.ShowAboutSection);
         Assert.Single(vm.OutlineItems, i => i.IsVisible);
@@ -1317,7 +1347,7 @@ public sealed class SettingsViewModelTests : IDisposable
         {
             TmdbKey = "keep-tmdb",
             OmdbKey = "keep-omdb",
-            Ratings = new RatingVisibility { Tmdb = false, Imdb = true },
+            Ratings = new RatingVisibility { Tmdb = false, Imdb = true, CardTmdb = false, CardImdb = true },
         }, reloaded);
     }
 
@@ -1388,6 +1418,7 @@ public sealed class SettingsViewModelTests : IDisposable
                 SettingsSectionId.Display,
                 SettingsSectionId.Playback,
                 SettingsSectionId.TitleCards,
+                SettingsSectionId.Ratings,
                 SettingsSectionId.AntiSpoiler,
                 SettingsSectionId.Saved,
                 SettingsSectionId.Performance,
@@ -1423,9 +1454,14 @@ public sealed class SettingsViewModelTests : IDisposable
             Assert.True(sections.Children.IndexOf(keys) < sections.Children.IndexOf(edited));
             Assert.True(sections.Children.IndexOf(edited) < sections.Children.IndexOf(about));
             Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "MovieRatingsSwitch");
-            Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "ImdbRatingsOnSwitch");
-            Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "TmdbRatingsSwitch");
-            Assert.Contains(titleCards.GetVisualDescendants().OfType<ComboBox>(), combo => combo.Name == "GridSourceBox");
+            Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "CardImdbRatingsSwitch");
+            Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "CardTmdbRatingsSwitch");
+            var ratings = view.FindControl<StackPanel>("RatingsSection")!;
+            Assert.Equal(sections.Children.IndexOf(titleCards) + 2, sections.Children.IndexOf(ratings)); // the rule between them
+            Assert.Contains(ratings.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "ImdbRatingsOnSwitch");
+            Assert.Contains(ratings.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "TmdbRatingsSwitch");
+            Assert.Contains(ratings.GetVisualDescendants().OfType<ComboBox>(), combo => combo.Name == "GridSourceBox");
+            Assert.DoesNotContain(titleCards.GetVisualDescendants().OfType<ComboBox>(), combo => combo.Name == "GridSourceBox");
 
             Assert.True(outline.IsVisible);
             Assert.DoesNotContain("expanded", outline.Classes);
@@ -1775,9 +1811,9 @@ public sealed class SettingsViewModelTests : IDisposable
             }
 
             // Rating source and its icon toggle sit inline on the same row and align across IMDb / TMDB.
-            var imdbRating = view.FindControl<ToggleSwitch>("ImdbRatingsOnSwitch")!;
+            var imdbRating = view.FindControl<ToggleSwitch>("CardImdbRatingsSwitch")!;
             var imdbIcon = view.FindControl<ToggleSwitch>("ImdbIconSwitch")!;
-            var tmdbRating = view.FindControl<ToggleSwitch>("TmdbRatingsSwitch")!;
+            var tmdbRating = view.FindControl<ToggleSwitch>("CardTmdbRatingsSwitch")!;
             var tmdbIcon = view.FindControl<ToggleSwitch>("TmdbIconSwitch")!;
             Assert.Equal("Icon", imdbIcon.OnContent);
             Assert.Equal("Icon", tmdbIcon.OnContent);
@@ -2014,7 +2050,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
             // A checked switch that starts hidden (never laid out while Settings opened) and becomes visible later
             // should also appear at rest rather than sliding in from the off side.
-            vm.ImdbRatingsOn = false;
+            vm.CardImdbOn = false;
             Ui.Flush();
             var freshView = new SettingsView { DataContext = vm };
             window.Content = freshView;
@@ -2024,7 +2060,7 @@ public sealed class SettingsViewModelTests : IDisposable
             Assert.False(imdbIcon.IsEffectivelyVisible);
             Assert.True(imdbIcon.IsChecked);
 
-            vm.ImdbRatingsOn = true;
+            vm.CardImdbOn = true;
             window.UpdateLayout();
             Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             var iconTrack = imdbIcon.GetVisualDescendants().OfType<Canvas>().Single(c => c.Name == "PART_SwitchKnob");

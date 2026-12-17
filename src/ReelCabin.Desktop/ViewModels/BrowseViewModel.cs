@@ -158,8 +158,8 @@ public sealed partial class BrowseViewModel : CardPageViewModel
             _cards = cards;
             var parts = _target.Acting && credits?.Acting.Any(c => c.PartSize != PartSize.Unknown) == true;
             var visible = _s.VisibleRatings;
-            var hasImdb = visible.Imdb && (cards.Library.Any(c => VotesFor(c, RatingSource.Imdb) > 0) || cards.Others.Any(c => VotesFor(c, RatingSource.Imdb) > 0));
-            var hasTmdb = visible.Tmdb && (cards.Library.Any(c => VotesFor(c, RatingSource.Tmdb) > 0) || cards.Others.Any(c => VotesFor(c, RatingSource.Tmdb) > 0));
+            var hasImdb = visible.Allows(RatingSource.Imdb, RatingPlace.Cards) && (cards.Library.Any(c => VotesFor(c, RatingSource.Imdb) > 0) || cards.Others.Any(c => VotesFor(c, RatingSource.Imdb) > 0));
+            var hasTmdb = visible.Allows(RatingSource.Tmdb, RatingPlace.Cards) && (cards.Library.Any(c => VotesFor(c, RatingSource.Tmdb) > 0) || cards.Others.Any(c => VotesFor(c, RatingSource.Tmdb) > 0));
             _filter.OfferCredits(parts, HasSort && hasImdb, HasSort && hasTmdb, _s.LeadRating());
             IsLoaded = true;
             // With TMDB's answer kept, the merge right after this shows the page, so the online cards don't drop out
@@ -296,12 +296,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
             var matches = cards.Where(card => card.Subject is { } s && filter.Matches(s));
             if (byPart) matches = matches.Where(MatchesRole);
             if (_filter.HasVoteRange && _filter.VoteError is null)
-            {
-                var minimum = _filter.MinimumVotes;
-                var maximum = _filter.MaximumVotes;
-                matches = matches.Where(c => Rating(c) is > 0 && KnownVotes(c, _filter.ActiveVoteSource) is > 0 and var votes
-                    && votes >= minimum && votes <= maximum);
-            }
+                matches = matches.Where(c => Rating(c) is > 0 && _filter.VotesMatch(VotesFor(c, RatingSource.Imdb), VotesFor(c, RatingSource.Tmdb)));
             return SortIndex switch
             {
                 1 => matches.OrderBy(c => Year(c) ?? int.MaxValue).ToList(),
@@ -330,12 +325,6 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         SearchCandidate online => source == RatingSource.Imdb ? online.ImdbVotes : online.VoteCount,
         _ => 0,
     };
-
-    // TMDB's lists carry no IMDb counts, so most online titles have none. Such a title is judged by the count it has:
-    // a missing one taken for zero would hide them all.
-    private static int KnownVotes(PosterCardViewModel card, RatingSource source) => VotesFor(card, source) is > 0 and var votes
-        ? votes
-        : VotesFor(card, source == RatingSource.Imdb ? RatingSource.Tmdb : RatingSource.Imdb);
 
     // Thread pool. A person's page lists the library's titles apart from the others: those the filters find (their
     // names among the first-billed) and those their TMDB credits name.
@@ -398,7 +387,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     private PosterCardViewModel LibraryCard(TitleCard title, string? note)
     {
         var card = PosterCardViewModel.For(title, _s.Posters, c => _openTitle(c.TitleId), waiting: _s.Hub.Current.IdentificationPause, note: note)
-            .Limit(_s.VisibleRatings);
+            .Limit(_s.VisibleRatings, RatingPlace.Cards);
         if (_menu is { } menu) card.Menu = () => menu.ForCard(card, this);
         return card;
     }
@@ -406,7 +395,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     private PosterCardViewModel SavedCard(WatchlistEntry entry, string? note)
     {
         var card = PosterCardViewModel.For(entry, _s.Posters, _ => _openOnline(entry.TmdbId, entry.Kind), _ => { }, listed: !IsActorPage, note: note)
-            .Limit(_s.VisibleRatings);
+            .Limit(_s.VisibleRatings, RatingPlace.Cards);
         card.PrepareSearchResult(_s.Search, _s.VisibleRatings);
         card.Menu = () =>
         [
@@ -424,7 +413,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     private PosterCardViewModel OnlineCard(SearchCandidate candidate, string? note)
     {
         var card = PosterCardViewModel.For(candidate, _s.Posters, _ => _openOnline(candidate.TmdbId, candidate.Kind), note)
-            .Limit(_s.VisibleRatings);
+            .Limit(_s.VisibleRatings, RatingPlace.Cards);
         card.PrepareSearchResult(_s.Search, _s.VisibleRatings);
         card.Menu = () => _s.Watchlist is null
             ? [OpenEntry(candidate.TmdbId, candidate.Kind)]

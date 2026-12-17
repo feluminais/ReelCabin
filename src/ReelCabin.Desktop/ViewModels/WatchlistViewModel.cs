@@ -113,7 +113,7 @@ public sealed class WatchlistViewModel : CardPageViewModel
     private PosterCardViewModel Card(WatchlistEntry entry)
     {
         var card = PosterCardViewModel.For(entry, _posters, _ => Open(entry), removed => _ = RemoveAsync(entry))
-            .Limit(_ratings?.Current ?? RatingVisibility.All);
+            .Limit(_ratings?.Current ?? RatingVisibility.All, RatingPlace.Cards);
         // Inside a selection of several, the menu acts on all of them.
         card.Menu = () => Selection.Count > 1 && Selection.Contains(card)
             ? SelectionEntries(Selection.Selected())

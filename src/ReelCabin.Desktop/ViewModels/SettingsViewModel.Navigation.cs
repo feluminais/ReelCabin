@@ -11,6 +11,7 @@ public enum SettingsSectionId
     Display,
     Playback,
     TitleCards,
+    Ratings,
     AntiSpoiler,
     Saved,
     Performance,
@@ -69,6 +70,7 @@ public sealed partial class SettingsViewModel
         ShowsTileSize = false;
         ShowsOtherPlayersDetails = false;
         ShowsEditedRatings = false;
+        ShowsShortcuts = false;
         ShowsKeys = !_savedKeys.Tmdb && !_savedKeys.Omdb;
         ShowKey = false;
         var first = VisibleOutlineItems.FirstOrDefault()?.Id ?? SettingsSectionId.Display;
@@ -124,8 +126,8 @@ public sealed partial class SettingsViewModel
             var picks = RatingProjection.Of(8.5, lead, tmdb: 8.1, imdb: 8.5, tmdbVotes: 14_200, imdbVotes: 542_000);
             var visibility = new RatingVisibility
             {
-                Tmdb = !ShowsOwnerParts || (_savedKeys.Tmdb && _imdbRatings ? TmdbRatingsOn : true),
-                Imdb = !ShowsOwnerParts || (_savedKeys.Tmdb && _imdbRatings ? ImdbRatingsOn : true),
+                CardTmdb = !ShowsOwnerParts || (_savedKeys.Tmdb && _imdbRatings ? CardTmdbOn : true),
+                CardImdb = !ShowsOwnerParts || (_savedKeys.Tmdb && _imdbRatings ? CardImdbOn : true),
                 TmdbIcon = TmdbIconOn,
                 ImdbIcon = ImdbIconOn,
                 ColoredIcons = ColoredIconsOn,
@@ -195,6 +197,9 @@ public sealed partial class SettingsViewModel
     public partial bool ShowTitleCardsSection { get; private set; } = true;
 
     [ObservableProperty]
+    public partial bool ShowRatingsSection { get; private set; } = true;
+
+    [ObservableProperty]
     public partial bool ShowAntiSpoilerSection { get; private set; } = true;
 
     [ObservableProperty]
@@ -248,9 +253,13 @@ public sealed partial class SettingsViewModel
                 () => true,
                 IsPlaybackModified),
             new(SettingsSectionId.TitleCards, "Title cards",
-                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview rating sources imdb tmdb ratings order show tmdb first episode graph imdb icon tmdb icon color icons colored outline vote counts show ratings in continue watching recently added movies shows collection tiles folder colour color",
+                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview ratings on cards imdb tmdb ratings imdb icon tmdb icon vote counts show ratings in continue watching recently added movies shows collection tiles folder colour color",
                 () => true,
                 IsTitleCardsModified),
+            new(SettingsSectionId.Ratings, "Ratings",
+                "ratings rating sources imdb tmdb title page search episode graph order show tmdb first imdb icon tmdb icon colour color icons colored vote counts",
+                () => true,
+                IsRatingsModified),
             new(SettingsSectionId.AntiSpoiler, "Anti-spoiler",
                 "anti-spoiler spoiler cast episode count actor episode frames pictures stills",
                 () => true,
@@ -296,10 +305,10 @@ public sealed partial class SettingsViewModel
         if (_refreshingNavigation) return;
         if (e.PropertyName is nameof(FilterQuery) or nameof(ModifiedCount) or nameof(CanResetToDefaults)
             or nameof(HasVisibleSections) or nameof(ShowNoMatches) or nameof(HasFilterQuery)
-            or nameof(ShowDisplaySection) or nameof(ShowPlaybackSection) or nameof(ShowTitleCardsSection) or nameof(ShowAntiSpoilerSection)
+            or nameof(ShowDisplaySection) or nameof(ShowPlaybackSection) or nameof(ShowTitleCardsSection) or nameof(ShowRatingsSection) or nameof(ShowAntiSpoilerSection)
             or nameof(ShowSavedSection) or nameof(ShowAccountSection) or nameof(ShowKeysSection) or nameof(ShowEditedRatingsSection)
             or nameof(ShowPerformanceSection) or nameof(ShowShortcutsSection) or nameof(ShowAboutSection)
-            or nameof(ShowsTileSize) or nameof(ShowsEditedRatings) or nameof(ShowsKeys) or nameof(ShowsOtherPlayersDetails)
+            or nameof(ShowsTileSize) or nameof(ShowsEditedRatings) or nameof(ShowsShortcuts) or nameof(ShowsKeys) or nameof(ShowsOtherPlayersDetails)
             or nameof(OtherPlayersSummary) or nameof(VisibleOutlineItems)
             or nameof(PreviewAsShow) or nameof(IsPreviewMovie) or nameof(IsPreviewShow)
             or nameof(PreviewCardTitle) or nameof(PreviewCardSubtitle) or nameof(PreviewCardRatings) or nameof(HasPreviewRatings))
@@ -308,7 +317,7 @@ public sealed partial class SettingsViewModel
         if (e.PropertyName == nameof(FollowOtherPlayers)) OnPropertyChanged(nameof(OtherPlayersSummary));
         if (e.PropertyName is nameof(ShowSeriesEpisodeCounts))
             OnPropertyChanged(nameof(PreviewCardSubtitle));
-        if (e.PropertyName is nameof(TmdbRatingsFirst) or nameof(TmdbRatingsOn) or nameof(ImdbRatingsOn)
+        if (e.PropertyName is nameof(TmdbRatingsFirst) or nameof(CardTmdbOn) or nameof(CardImdbOn)
             or nameof(TmdbIconOn) or nameof(ImdbIconOn) or nameof(ColoredIconsOn) or nameof(ShowVoteCounts)
             or nameof(MovieRatings) or nameof(ShowsRatings))
         {
@@ -330,27 +339,28 @@ public sealed partial class SettingsViewModel
         || ShowSeriesEpisodeCounts != Defaults.ShowSeriesEpisodeCounts
         || TmdbIconOn != Defaults.Ratings.TmdbIcon
         || ImdbIconOn != Defaults.Ratings.ImdbIcon
-        || ColoredIconsOn != Defaults.Ratings.ColoredIcons
         || ShowVoteCounts != Defaults.Ratings.ShowVoteCounts
         || ContinueWatchingRatings != Defaults.Ratings.ContinueWatching
         || RecentlyAddedRatings != Defaults.Ratings.RecentlyAdded
         || MovieRatings != Defaults.Ratings.Movies
         || ShowsRatings != Defaults.Ratings.Shows
         || (ShowsCollectionTiles && CollectionTiles.CanReset)
-        || IsRatingsModified();
+        || (ShowRatingSource && (CardTmdbOn, CardImdbOn) != DefaultRatingSources(_savedKeys.Tmdb, _imdbRatings));
 
     private bool IsRatingsModified()
     {
-        if ((SelectedGrid?.Value ?? Defaults.GridRatings) != Defaults.GridRatings)
+        if ((SelectedGrid?.Value ?? Defaults.GridRatings) != Defaults.GridRatings
+            || ColoredIconsOn != Defaults.Ratings.ColoredIcons
+            || PageTmdbIconOn != Defaults.Ratings.PagesShowTmdbIcon
+            || PageImdbIconOn != Defaults.Ratings.PagesShowImdbIcon
+            || PageVoteCounts != Defaults.Ratings.PagesShowVoteCounts)
             return true;
 
         if (!ShowRatingSource)
             return false;
 
-        var (defaultTmdb, defaultImdb) = DefaultRatingSources(_savedKeys.Tmdb, _imdbRatings);
         return TmdbRatingsFirst != (Defaults.RatingSource == RatingSource.Tmdb)
-            || TmdbRatingsOn != defaultTmdb
-            || ImdbRatingsOn != defaultImdb;
+            || (TmdbRatingsOn, ImdbRatingsOn) != DefaultRatingSources(_savedKeys.Tmdb, _imdbRatings);
     }
 
     private bool IsPlaybackModified()
@@ -406,6 +416,7 @@ public sealed partial class SettingsViewModel
                 if (shown && searching)
                 {
                     if (spec.Id == SettingsSectionId.Keys) ShowsKeys = true;
+                    if (spec.Id == SettingsSectionId.Shortcuts) ShowsShortcuts = true;
                     if (spec.Id == SettingsSectionId.Playback && ShowOtherPlayers
                         && terms.Any(t => OtherPlayersTerms.Any(k => k.Contains(t, StringComparison.OrdinalIgnoreCase))))
                         ShowsOtherPlayersDetails = true;
@@ -450,6 +461,7 @@ public sealed partial class SettingsViewModel
             case SettingsSectionId.Keys: ShowKeysSection = visible; break;
             case SettingsSectionId.EditedRatings: ShowEditedRatingsSection = visible; break;
             case SettingsSectionId.TitleCards: ShowTitleCardsSection = visible; break;
+            case SettingsSectionId.Ratings: ShowRatingsSection = visible; break;
             case SettingsSectionId.AntiSpoiler: ShowAntiSpoilerSection = visible; break;
             case SettingsSectionId.Saved: ShowSavedSection = visible; break;
             case SettingsSectionId.Performance: ShowPerformanceSection = visible; break;

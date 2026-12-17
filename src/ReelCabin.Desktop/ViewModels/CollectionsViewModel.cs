@@ -408,14 +408,14 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
     private PosterCardViewModel TitleCardOf(TitleCard title)
     {
         var card = PosterCardViewModel.For(title, _posters, Click, waiting: _hub.Current.IdentificationPause)
-            .Limit(_ratings?.Current ?? RatingVisibility.All);
+            .Limit(_ratings?.Current ?? RatingVisibility.All, RatingPlace.Cards);
         card.Menu = () => MenuOf(card);
         return card;
     }
 
     private PosterCardViewModel WantedCardOf(WatchlistEntry entry)
     {
-        var card = PosterCardViewModel.For(entry, _posters, Click, _ => { }).Limit(_ratings?.Current ?? RatingVisibility.All);
+        var card = PosterCardViewModel.For(entry, _posters, Click, _ => { }).Limit(_ratings?.Current ?? RatingVisibility.All, RatingPlace.Cards);
         card.Menu = () => MenuOf(card);
         return card;
     }

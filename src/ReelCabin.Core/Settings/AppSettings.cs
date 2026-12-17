@@ -54,20 +54,26 @@ public sealed record AppSettings
             var viewer = Mode == AppMode.Server;
             if (!viewer && HasTmdbKey && HasImdbRatings) return Ratings;
 
-            var sourcesOn = Ratings with { Tmdb = true, Imdb = true };
+            var sourcesOn = Ratings with { Tmdb = true, Imdb = true, CardTmdb = null, CardImdb = null };
             if (viewer || HasTmdbKey == HasImdbRatings) return sourcesOn;
 
-            return HasTmdbKey ? sourcesOn with { ImdbIcon = true } : sourcesOn with { TmdbIcon = true };
+            return HasTmdbKey ? sourcesOn with { ImdbIcon = true, PageImdbIcon = null } : sourcesOn with { TmdbIcon = true, PageTmdbIcon = null };
         }
     }
 
     /// <summary>
-    /// The rating shown first: with both sources the only one switched on, else the chosen one. IMDb's with only an OMDb
-    /// key, TMDB's otherwise.
+    /// The rating shown first on cards, which the library also sorts and filters by: with both sources the only one
+    /// switched on for cards, else the chosen one. IMDb's with only an OMDb key, TMDB's otherwise.
     /// </summary>
     [JsonIgnore]
-    public RatingSource LeadRating => HasTmdbKey && HasImdbRatings
-            ? Ratings.Tmdb == Ratings.Imdb ? RatingSource : Ratings.Imdb ? RatingSource.Imdb : RatingSource.Tmdb
+    public RatingSource LeadRating => Lead(Ratings.CardsShowTmdb, Ratings.CardsShowImdb);
+
+    /// <summary>The same as <see cref="LeadRating"/>, for title pages, search and the episode graph.</summary>
+    [JsonIgnore]
+    public RatingSource PageLeadRating => Lead(Ratings.Tmdb, Ratings.Imdb);
+
+    private RatingSource Lead(bool tmdb, bool imdb) => HasTmdbKey && HasImdbRatings
+            ? tmdb == imdb ? RatingSource : imdb ? RatingSource.Imdb : RatingSource.Tmdb
         : HasOmdbKey ? RatingSource.Imdb
         : RatingSource.Tmdb;
 

@@ -70,6 +70,7 @@ public sealed record TitleServices(
 
     public EpisodeRatingStore? EpisodeRatings { get; init; }
 
+    /// <summary>The rating shown first on title pages and in the episode graph.</summary>
     public Func<RatingSource> LeadRating { get; init; } = () => RatingSource.Tmdb;
 
     /// <summary>Whether the cast table shows how many episodes of a show each actor is in.</summary>

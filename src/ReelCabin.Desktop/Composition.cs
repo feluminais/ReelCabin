@@ -313,7 +313,7 @@ public static class Composition
             recents: sp.GetRequiredService<RecentSearchStore>(),
             refresher: sp.GetRequiredService<MetadataRefresher>(),
             watchlist: sp.GetRequiredService<IWatchlist>(),
-            lead: () => sp.GetRequiredService<SettingsStore>().Load().LeadRating));
+            lead: () => sp.GetRequiredService<SettingsStore>().Load().PageLeadRating));
 
         services.AddSingleton(sp => new LocalPlaybackSource(
             sp.GetRequiredService<FileStore>(),
@@ -564,7 +564,7 @@ public static class Composition
                 Looks = new ListLooks(settings),
                 CollectionLooks = new CollectionLooks(settings),
                 EpisodeRatings = sp.GetService<EpisodeRatingStore>(),
-                LeadRating = () => ratings.Lead,
+                LeadRating = () => ratings.PageLead,
                 ShowCastEpisodeCount = () => settings.Load().ShowCastEpisodeCount,
                 ShowEpisodeFrames = () => settings.Load().ShowEpisodeFrames,
                 OpenSite = new SiteOpener(settings, dialogs.AskAsync, dialogs.OpenUrl, sp.GetRequiredService<ActivityHub>()).OpenAsync,

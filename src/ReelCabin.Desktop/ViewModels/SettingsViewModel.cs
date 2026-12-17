@@ -104,6 +104,11 @@ public sealed partial class SettingsViewModel : PageViewModel
             TmdbRatingsFirst = saved.RatingSource == RatingSource.Tmdb;
             TmdbRatingsOn = saved.Ratings.Tmdb;
             ImdbRatingsOn = saved.Ratings.Imdb;
+            CardTmdbOn = saved.Ratings.CardsShowTmdb;
+            CardImdbOn = saved.Ratings.CardsShowImdb;
+            PageTmdbIconOn = saved.Ratings.PagesShowTmdbIcon;
+            PageImdbIconOn = saved.Ratings.PagesShowImdbIcon;
+            PageVoteCounts = saved.Ratings.PagesShowVoteCounts;
             ContinueWatchingRatings = saved.Ratings.ContinueWatching;
             RecentlyAddedRatings = saved.Ratings.RecentlyAdded;
             MovieRatings = saved.Ratings.Movies;
@@ -170,6 +175,13 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         if (value && EditedRatings is { } ratings) _ = ratings.LoadAsync();
     }
+
+    /// <summary>The Shortcuts list is open. It starts folded.</summary>
+    [ObservableProperty]
+    public partial bool ShowsShortcuts { get; set; }
+
+    [RelayCommand]
+    private void ToggleShortcuts() => ShowsShortcuts = !ShowsShortcuts;
 
     // ---- Account ----
 
@@ -375,16 +387,27 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 
     // ---- Which ratings are shown ----
+    // The Ratings section holds the switches for title pages, search and the episode graph, and Title cards holds those
+    // for cards. Which source comes first and the icons' colours apply to both.
 
-    /// <summary>The order matters only while both sources are shown.</summary>
-    public bool ShowRatingOrder => ShowRatingSource && TmdbRatingsOn && ImdbRatingsOn;
+    /// <summary>The order matters only while both sources are shown somewhere.</summary>
+    public bool ShowRatingOrder => ShowRatingSource && ((TmdbRatingsOn && ImdbRatingsOn) || (CardTmdbOn && CardImdbOn));
 
     public string RatingPlacesTitle => "Show ratings in";
 
-    /// <summary>An icon is a choice while its source's ratings can show: with one key, that key's source.</summary>
-    public bool ShowTmdbIconSwitch => !ShowsOwnerParts || ((_savedKeys.Tmdb, _imdbRatings) is (true, true) ? TmdbRatingsOn : (_savedKeys.Tmdb, _imdbRatings) is not (false, true));
+    /// <summary>A card icon is a choice while its source's ratings can show on cards: with one key, that key's source.</summary>
+    public bool ShowTmdbIconSwitch => !ShowsOwnerParts || ((_savedKeys.Tmdb, _imdbRatings) is (true, true) ? CardTmdbOn : (_savedKeys.Tmdb, _imdbRatings) is not (false, true));
 
-    public bool ShowImdbIconSwitch => !ShowsOwnerParts || ((_savedKeys.Tmdb, _imdbRatings) is (true, true) ? ImdbRatingsOn : (_savedKeys.Tmdb, _imdbRatings) is not (true, false));
+    public bool ShowImdbIconSwitch => !ShowsOwnerParts || ((_savedKeys.Tmdb, _imdbRatings) is (true, true) ? CardImdbOn : (_savedKeys.Tmdb, _imdbRatings) is not (true, false));
+
+    /// <summary>The same as <see cref="ShowTmdbIconSwitch"/>, for title pages, search and the episode graph.</summary>
+    public bool ShowPageTmdbIconSwitch => !ShowsOwnerParts || ((_savedKeys.Tmdb, _imdbRatings) is (true, true) ? TmdbRatingsOn : (_savedKeys.Tmdb, _imdbRatings) is not (false, true));
+
+    public bool ShowPageImdbIconSwitch => !ShowsOwnerParts || ((_savedKeys.Tmdb, _imdbRatings) is (true, true) ? ImdbRatingsOn : (_savedKeys.Tmdb, _imdbRatings) is not (true, false));
+
+    public bool ShowPageImdbRatingRow => ShowRatingSource || ShowPageImdbIconSwitch;
+
+    public bool ShowPageTmdbRatingRow => ShowRatingSource || ShowPageTmdbIconSwitch;
 
     public bool ShowImdbRatingRow => ShowRatingSource || ShowImdbIconSwitch;
 
@@ -394,19 +417,57 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public string TmdbIconLabel => ShowRatingSource ? "Icon" : "TMDB icon";
 
-    public bool ShowColoredIconsSwitch => (ShowImdbIconSwitch && ImdbIconOn) || (ShowTmdbIconSwitch && TmdbIconOn);
+    /// <summary>An icon is drawn somewhere: one switched on beside a source that shows.</summary>
+    public bool ShowColoredIconsSwitch => (ShowImdbIconSwitch && ImdbIconOn) || (ShowTmdbIconSwitch && TmdbIconOn)
+        || (ShowPageImdbIconSwitch && PageImdbIconOn) || (ShowPageTmdbIconSwitch && PageTmdbIconOn);
 
+    /// <summary>TMDB's ratings on title pages, in search and in the episode graph.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowTmdbIconSwitch), nameof(ShowTmdbRatingRow), nameof(ShowColoredIconsSwitch))]
+    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowPageTmdbIconSwitch), nameof(ShowPageTmdbRatingRow), nameof(ShowColoredIconsSwitch))]
     public partial bool TmdbRatingsOn { get; set; }
 
     partial void OnTmdbRatingsOnChanged(bool value) => SaveRatings(r => r with { Tmdb = value }, v => TmdbRatingsOn = v, value);
 
+    /// <summary>IMDb's ratings on title pages, in search and in the episode graph.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowImdbIconSwitch), nameof(ShowImdbRatingRow), nameof(ShowColoredIconsSwitch))]
+    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowPageImdbIconSwitch), nameof(ShowPageImdbRatingRow), nameof(ShowColoredIconsSwitch))]
     public partial bool ImdbRatingsOn { get; set; }
 
     partial void OnImdbRatingsOnChanged(bool value) => SaveRatings(r => r with { Imdb = value }, v => ImdbRatingsOn = v, value);
+
+    /// <summary>TMDB's ratings on cards.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowTmdbIconSwitch), nameof(ShowTmdbRatingRow), nameof(ShowColoredIconsSwitch))]
+    public partial bool CardTmdbOn { get; set; }
+
+    partial void OnCardTmdbOnChanged(bool value) => SaveRatings(r => r with { CardTmdb = value }, v => CardTmdbOn = v, value);
+
+    /// <summary>IMDb's ratings on cards.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowRatingOrder), nameof(ShowImdbIconSwitch), nameof(ShowImdbRatingRow), nameof(ShowColoredIconsSwitch))]
+    public partial bool CardImdbOn { get; set; }
+
+    partial void OnCardImdbOnChanged(bool value) => SaveRatings(r => r with { CardImdb = value }, v => CardImdbOn = v, value);
+
+    /// <summary>The TMDB icon on title pages, in search and in the episode graph.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowColoredIconsSwitch))]
+    public partial bool PageTmdbIconOn { get; set; }
+
+    partial void OnPageTmdbIconOnChanged(bool value) => SaveRatings(r => r with { PageTmdbIcon = value }, v => PageTmdbIconOn = v, value);
+
+    /// <summary>The IMDb icon on title pages, in search and in the episode graph.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowColoredIconsSwitch))]
+    public partial bool PageImdbIconOn { get; set; }
+
+    partial void OnPageImdbIconOnChanged(bool value) => SaveRatings(r => r with { PageImdbIcon = value }, v => PageImdbIconOn = v, value);
+
+    /// <summary>Vote counts on title pages and in search.</summary>
+    [ObservableProperty]
+    public partial bool PageVoteCounts { get; set; }
+
+    partial void OnPageVoteCountsChanged(bool value) => SaveRatings(r => r with { PageVoteCounts = value }, v => PageVoteCounts = v, value);
 
     [ObservableProperty]
     public partial bool ContinueWatchingRatings { get; set; }
@@ -537,6 +598,10 @@ public sealed partial class SettingsViewModel : PageViewModel
         OnPropertyChanged(nameof(ShowImdbIconSwitch));
         OnPropertyChanged(nameof(ShowImdbRatingRow));
         OnPropertyChanged(nameof(ShowTmdbRatingRow));
+        OnPropertyChanged(nameof(ShowPageTmdbIconSwitch));
+        OnPropertyChanged(nameof(ShowPageImdbIconSwitch));
+        OnPropertyChanged(nameof(ShowPageImdbRatingRow));
+        OnPropertyChanged(nameof(ShowPageTmdbRatingRow));
         OnPropertyChanged(nameof(ImdbIconLabel));
         OnPropertyChanged(nameof(TmdbIconLabel));
         OnPropertyChanged(nameof(ShowColoredIconsSwitch));
@@ -1119,7 +1184,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         if (!Update(s =>
         {
             var (tmdb, imdb) = DefaultRatingSources(s.HasTmdbKey, s.HasImdbRatings);
-            resetRatings = defaults.Ratings with { Tmdb = tmdb, Imdb = imdb };
+            resetRatings = defaults.Ratings with { Tmdb = tmdb, Imdb = imdb, CardTmdb = tmdb, CardImdb = imdb };
             return s with
             {
                 ThemeId = defaults.ThemeId,
@@ -1170,6 +1235,11 @@ public sealed partial class SettingsViewModel : PageViewModel
             TmdbRatingsFirst = defaults.RatingSource == RatingSource.Tmdb;
             TmdbRatingsOn = ratings.Tmdb;
             ImdbRatingsOn = ratings.Imdb;
+            CardTmdbOn = ratings.CardsShowTmdb;
+            CardImdbOn = ratings.CardsShowImdb;
+            PageTmdbIconOn = ratings.PagesShowTmdbIcon;
+            PageImdbIconOn = ratings.PagesShowImdbIcon;
+            PageVoteCounts = ratings.PagesShowVoteCounts;
             ContinueWatchingRatings = ratings.ContinueWatching;
             RecentlyAddedRatings = ratings.RecentlyAdded;
             MovieRatings = ratings.Movies;

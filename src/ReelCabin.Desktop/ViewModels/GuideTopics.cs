@@ -160,7 +160,7 @@ public static class GuideTopics
         [
             new("IMDb ratings", ["Add an OMDb key, or a TMDB key and the IMDb pack."]),
             new("TMDB ratings", ["Add a TMDB key."]),
-            new("IMDb or TMDB, with both set up", ["In Settings > Title cards, turn on IMDb ratings or TMDB ratings."]),
+            new("IMDb or TMDB, with both set up", ["Turn on IMDb ratings or TMDB ratings: in Settings > Ratings for title pages, search and the episode graph, in Settings > Title cards for cards."]),
             new("Ratings on Home, Movies or Shows", ["In Settings > Title cards, under Show ratings in, turn on Continue watching, Recently added, Movies or Shows."]),
             new("An episode's rating", ["See Fix episode ratings."]),
         ],
@@ -222,7 +222,7 @@ public static class GuideTopics
                 new("Find a title",
                 [
                     "Search title: narrows the page by name.",
-                    "Filters: genre, actor, director or creator, decade, rating, length, language, unwatched.",
+                    "Filters: watched state, genre, actor, director or creator, decade, rating, length, language, and a vote count range (From, To) once titles have IMDb or TMDB votes.",
                     "Show hidden (in Filters): adds the titles you hid to the page.",
                     "Sort menu: name, year, date added or Custom. In Custom, drag a poster to a new place.",
                 ]),
@@ -422,8 +422,12 @@ public static class GuideTopics
                 new("Missing ratings", [], Table: MissingRatingsTable),
                 new("In Settings",
                 [
-                    "Show TMDB first (Title cards, appears while both ratings are on): puts TMDB's rating before IMDb's on cards.",
-                    "Episode graph ratings (Title cards): choose a source. Auto follows the order on cards and fills gaps from the other source.",
+                    "IMDb ratings, TMDB ratings (Ratings, with both set up): which ratings title pages, search and the episode graph show. Cards have their own switches under Title cards > Ratings on cards.",
+                    "Icon (Ratings, beside each source): marks that source's ratings with its logo.",
+                    "Colour icons (Ratings, appears while an icon is on): draws the IMDb and TMDB logos in their brand colours, on cards too.",
+                    "Show TMDB first (Ratings, appears while both ratings are on): puts TMDB's rating before IMDb's, on cards too.",
+                    "Show vote counts (Ratings): adds the number of votes to ratings on title pages and in search.",
+                    "Episode graph ratings (Ratings): choose a source. Auto follows the order on cards and fills gaps from the other source.",
                     "IMDb pack (API keys): Download gets IMDb's ratings, Update gets newer ones. Removing the pack keeps ratings saved in the library.",
                 ]),
             ],

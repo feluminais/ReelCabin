@@ -184,6 +184,9 @@ public sealed record UiSizes(
         resources["ContentWidth"] = Math.Round(960 * TextScale);
         resources["TitlePageWidth"] = Math.Round(1160 * TextScale);
         resources["SharingWideWidth"] = Math.Round(1180 * TextScale);
+        resources["FilterPanelWidth"] = Math.Round(340 * TextScale);
+        resources["FilterPanelMaxHeight"] = Math.Round(640 * TextScale);
+        resources["FlyoutMaxWidth"] = Math.Round(456 * TextScale);
         resources["SearchPillMaxWidth"] = Math.Min(520, Math.Round(420 * TextScale));
         // The same for the size the guide opens at, and its sidebar.
         resources["GuideWidth"] = Math.Round(780 * TextScale);

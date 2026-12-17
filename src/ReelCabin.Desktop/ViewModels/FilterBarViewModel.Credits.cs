@@ -43,7 +43,7 @@ public sealed partial class FilterBarViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VoteError))]
-    public partial string? MinimumVotesText { get; set; } = "20";
+    public partial string? MinimumVotesText { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VoteError))]
@@ -62,6 +62,21 @@ public sealed partial class FilterBarViewModel
 
     public string? VoteError => MinimumVotes < 0 || MaximumVotes < 0 ? "Enter a whole vote count."
         : MinimumVotes > MaximumVotes ? "The minimum exceeds the maximum." : null;
+
+    /// <summary>
+    /// A title's vote count lies in the range, or no range is set. A title without a count from the chosen source is
+    /// judged by the other source's: TMDB's lists carry no IMDb counts, so a missing one taken for zero would hide
+    /// most online titles. A title with no count at all is left out while a range is set.
+    /// </summary>
+    internal bool VotesMatch(int imdbVotes, int tmdbVotes)
+    {
+        if (!HasVoteRange || VoteError is not null) return true;
+
+        var votes = ActiveVoteSource == RatingSource.Imdb
+            ? imdbVotes > 0 ? imdbVotes : tmdbVotes
+            : tmdbVotes > 0 ? tmdbVotes : imdbVotes;
+        return votes > 0 && votes >= MinimumVotes && votes <= MaximumVotes;
+    }
 
     [ObservableProperty]
     public partial bool MainOnly { get; set; }

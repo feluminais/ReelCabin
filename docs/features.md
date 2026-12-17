@@ -17,7 +17,8 @@
   a movie's cast, or in at least a third of a show's episodes) and **Secondary character**. When a show's length isn't
   known, 10 episodes or more count as main and 1 or 2 as secondary. A part whose size can't be told shows under neither.
 - **Movies**, **Shows** and **Saved** filter by name, and under **Filters** by genre, actor, director or
-  creator, decade, rating, length and language. Movies and shows can be narrowed to unwatched ones.
+  creator, decade, rating, length and language. Movies and shows can also be narrowed by watched state and by a
+  range of IMDb or TMDB votes.
 - A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got. Under it,
   each episode of a season has a picture, its description and where you stopped. In your own library, an
   episode TMDB has no picture for shows a frame of its file, when Windows can play the format. **Settings > Anti-spoiler** turns the pictures off.
@@ -91,11 +92,13 @@ leads on cards and in search. On a title's page, clicking a rating opens the tit
 Choose **IMDb** (via OMDb), **TMDB** or **IMDb pack** to colour the graph using one source.
 Switching needs no new requests. Search results show an IMDb rating only for titles ReelCabin already has stored.
 
-**Hiding ratings.** **Settings > Title cards**, under **Show ratings in**, has a switch for the cards of
-**Continue watching**, **Recently added**, **Movies** and **Shows**. With both keys it also has **TMDB ratings** and **IMDb ratings**, which cover every place a
-rating appears: turn one off to see only the other, or both to see none. **TMDB icon** and **IMDb icon** take the
-label off that source's ratings and leave the number. The rating filter and the Saved page's rating sort keep working
-while ratings are hidden.
+**Hiding ratings.** Cards and the rest of the app each have their own switches. **Settings > Title cards**, under
+**Ratings on cards**, has **TMDB ratings** and **IMDb ratings** (with both keys), **TMDB icon** and **IMDb icon**, which
+take the label off that source's ratings and leave the number, and **Show vote counts**. Under **Show ratings in** it
+has a switch for the cards of **Continue watching**, **Recently added**, **Movies** and **Shows**. **Settings > Ratings**
+has the same source, icon and vote count switches for title pages, search and the episode graph, plus **Show TMDB
+first** and **Colour icons**, which apply to cards too. Turn one source off to see only the other, or both to see
+none. The rating filter and the Saved page's rating sort keep working while ratings are hidden.
 
 **Adding an OMDb key to a TMDB library.** Titles stored before the OMDb key have no IMDb rating yet. Saving the key asks
 whether to fetch them, with the number of requests and how long that takes: one request per title and one per stored

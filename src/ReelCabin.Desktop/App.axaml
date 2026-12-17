@@ -68,6 +68,7 @@
             <StreamGeometry x:Key="IconSettingsKeys">M7.2 7 A3.2 3.2 0 1 0 7.2 13.4 A3.2 3.2 0 1 0 7.2 7 Z M10.4 10.2 H16.8 V12.8 M14.2 10.2 V12.4</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsEditedRatings">M12.2 4.2 L15.2 7.2 L7.8 14.6 H4.8 V11.6 Z M10.5 5.9 L13.5 8.9 M11.5 15.8 H16.5</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsTitleCards">M5.5 3 H14.5 Q15.2 3 15.2 3.7 V13 Q15.2 13.7 14.5 13.7 H5.5 Q4.8 13.7 4.8 13 V3.7 Q4.8 3 5.5 3 Z M5.2 15.8 H13.5 M5.2 17.8 H10.5</StreamGeometry>
+            <StreamGeometry x:Key="IconSettingsRatings">M10.0 3.7 L11.7 8.3 L16.6 8.5 L12.8 11.5 L14.1 16.2 L10.0 13.5 L5.9 16.2 L7.2 11.5 L3.4 8.5 L8.3 8.3 Z</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsPerformance">M4.2 14.2 A6.8 6.8 0 1 1 15.8 14.2 M10 12 L13.4 8.2 M9.4 12 A0.8 0.8 0 1 0 10.6 12</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsAccount">M10 4 A2.8 2.8 0 1 0 10 9.6 A2.8 2.8 0 1 0 10 4 Z M4.5 16.2 C4.5 12.8 6.9 11.6 10 11.6 C13.1 11.6 15.5 12.8 15.5 16.2</StreamGeometry>
             <StreamGeometry x:Key="IconSettingsShortcuts">M3.7 5 H16.3 Q17 5 17 5.7 V14.3 Q17 15 16.3 15 H3.7 Q3 15 3 14.3 V5.7 Q3 5 3.7 5 Z M6 8.2 H6.2 M8.6 8.2 H8.8 M11.2 8.2 H11.4 M13.8 8.2 H14 M6.8 11.8 H13.2</StreamGeometry>
@@ -217,6 +218,9 @@
             <x:Double x:Key="ContentWidth">960</x:Double>
             <x:Double x:Key="TitlePageWidth">1160</x:Double>
             <x:Double x:Key="SharingWideWidth">1180</x:Double>
+            <x:Double x:Key="FilterPanelWidth">340</x:Double>
+            <x:Double x:Key="FilterPanelMaxHeight">640</x:Double>
+            <x:Double x:Key="FlyoutMaxWidth">456</x:Double>
             <x:Double x:Key="SearchPillMaxWidth">420</x:Double>
             <x:Double x:Key="GuideWidth">780</x:Double>
             <x:Double x:Key="GuideHeight">590</x:Double>
@@ -1360,9 +1364,11 @@
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
         </Style>
 
+        <!-- Fluent caps a flyout at 456 px. The cap grows with the text, or a panel sized for the text is cut. -->
         <Style Selector="FlyoutPresenter">
             <Setter Property="Background" Value="{DynamicResource MenuSurfaceBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="MaxWidth" Value="{DynamicResource FlyoutMaxWidth}" />
         </Style>
 
         <Style Selector="CheckBox">

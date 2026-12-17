@@ -39,13 +39,14 @@
             </StackPanel>
             <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
-                    <ScrollViewer MaxHeight="640" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="Panel" Width="340" Spacing="12" Margin="2" x:DataType="vm:FilterBarViewModel">
+                    <ScrollViewer MaxHeight="{DynamicResource FilterPanelMaxHeight}" HorizontalScrollBarVisibility="Disabled">
+                    <!-- The size grows with the text, so the watch-state switch keeps fitting on one line and every row shows. -->
+                    <StackPanel x:Name="Panel" Width="{DynamicResource FilterPanelWidth}" Spacing="12" Margin="2" x:DataType="vm:FilterBarViewModel">
                         <StackPanel Spacing="10" IsVisible="{Binding ShowStatePart}">
-                            <ItemsControl ItemsSource="{Binding SeenOptions}" IsVisible="{Binding ShowSeen}">
+                            <ItemsControl x:Name="SeenSwitch" ItemsSource="{Binding SeenOptions}" IsVisible="{Binding ShowSeen}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="6" />
+                                        <WrapPanel ItemSpacing="6" LineSpacing="6" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>

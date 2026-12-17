@@ -492,7 +492,7 @@
 
                         <Border x:Name="RuleBeforeTitleCards" Classes="rule" />
 
-                        <!-- Title card appearance, rating sources and visibility share the preview. -->
+                        <!-- Title card appearance and the ratings cards show share the preview. -->
                         <StackPanel x:Name="TitleCardsSection" Spacing="14" IsVisible="{Binding ShowTitleCardsSection}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsTitleCards}" />
@@ -511,21 +511,24 @@
                                                 Content="Reset" Command="{Binding ResetTileSizeCommand}"
                                                 IsEnabled="{Binding CanResetTileSize}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
+                                    <StackPanel Spacing="8">
                                         <ToggleSwitch x:Name="ScrollTextSwitch" IsChecked="{Binding ScrollLongText}" OnContent="{Binding ScrollLabel}"
                                                       OffContent="{Binding ScrollLabel}" AutomationProperties.Name="{Binding ScrollLabel}"
                                                       IsEnabled="{Binding CanScrollLongText}" />
                                         <ToggleSwitch x:Name="SeriesEpisodeCountsSwitch" IsChecked="{Binding ShowSeriesEpisodeCounts}"
                                                       OnContent="{Binding ShowSeriesEpisodeCountsLabel}" OffContent="{Binding ShowSeriesEpisodeCountsLabel}"
                                                       AutomationProperties.Name="{Binding ShowSeriesEpisodeCountsLabel}" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
+                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Ratings on cards" />
                                         <Grid IsVisible="{Binding ShowImdbRatingRow}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" SharedSizeGroup="RatingSourceCol" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <ToggleSwitch x:Name="ImdbRatingsOnSwitch" Grid.Column="0" Margin="0,0,20,0"
-                                                          IsChecked="{Binding ImdbRatingsOn}" OnContent="IMDb ratings"
-                                                          OffContent="IMDb ratings" AutomationProperties.Name="IMDb ratings"
+                                            <ToggleSwitch x:Name="CardImdbRatingsSwitch" Grid.Column="0" Margin="0,0,20,0"
+                                                          IsChecked="{Binding CardImdbOn}" OnContent="IMDb ratings"
+                                                          OffContent="IMDb ratings" AutomationProperties.Name="IMDb ratings on cards"
                                                           IsVisible="{Binding ShowRatingSource}" />
                                             <ToggleSwitch x:Name="ImdbIconSwitch" Grid.Column="1" IsChecked="{Binding ImdbIconOn}"
                                                           OnContent="{Binding ImdbIconLabel}" OffContent="{Binding ImdbIconLabel}"
@@ -537,23 +540,17 @@
                                                 <ColumnDefinition Width="Auto" SharedSizeGroup="RatingSourceCol" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <ToggleSwitch x:Name="TmdbRatingsSwitch" Grid.Column="0" Margin="0,0,20,0"
-                                                          IsChecked="{Binding TmdbRatingsOn}" OnContent="TMDB ratings"
-                                                          OffContent="TMDB ratings" AutomationProperties.Name="TMDB ratings"
+                                            <ToggleSwitch x:Name="CardTmdbRatingsSwitch" Grid.Column="0" Margin="0,0,20,0"
+                                                          IsChecked="{Binding CardTmdbOn}" OnContent="TMDB ratings"
+                                                          OffContent="TMDB ratings" AutomationProperties.Name="TMDB ratings on cards"
                                                           IsVisible="{Binding ShowRatingSource}" />
                                             <ToggleSwitch x:Name="TmdbIconSwitch" Grid.Column="1" IsChecked="{Binding TmdbIconOn}"
                                                           OnContent="{Binding TmdbIconLabel}" OffContent="{Binding TmdbIconLabel}"
                                                           AutomationProperties.Name="TMDB icon"
                                                           IsVisible="{Binding ShowTmdbIconSwitch}" />
                                         </Grid>
-                                        <ToggleSwitch x:Name="TmdbRatingsFirstSwitch" IsChecked="{Binding TmdbRatingsFirst}" OnContent="Show TMDB first"
-                                                      OffContent="Show TMDB first" AutomationProperties.Name="Show TMDB first"
-                                                      IsVisible="{Binding ShowRatingOrder}" />
-                                        <ToggleSwitch x:Name="ColoredIconsSwitch" IsChecked="{Binding ColoredIconsOn}" OnContent="Colour icons"
-                                                      OffContent="Colour icons" AutomationProperties.Name="Colour icons"
-                                                      IsVisible="{Binding ShowColoredIconsSwitch}" />
                                         <ToggleSwitch x:Name="VoteCountsSwitch" IsChecked="{Binding ShowVoteCounts}" OnContent="Show vote counts"
-                                                      OffContent="Show vote counts" AutomationProperties.Name="Show vote counts" />
+                                                      OffContent="Show vote counts" AutomationProperties.Name="Show vote counts on cards" />
                                     </StackPanel>
                                     <StackPanel Spacing="8">
                                         <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="{Binding RatingPlacesTitle}" />
@@ -565,18 +562,6 @@
                                                       OffContent="Movies" AutomationProperties.Name="Movies" />
                                         <ToggleSwitch x:Name="ShowsRatingsSwitch" IsChecked="{Binding ShowsRatings}" OnContent="Shows"
                                                       OffContent="Shows" AutomationProperties.Name="Shows" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                                        <SelectableTextBlock IsTabStop="False" Text="Episode graph ratings" VerticalAlignment="Center" />
-                                        <ComboBox x:Name="GridSourceBox" HorizontalAlignment="Left" Width="180"
-                                                  ItemsSource="{Binding GridOptions}" SelectedItem="{Binding SelectedGrid}"
-                                                  AutomationProperties.Name="Episode graph ratings">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:GridOption">
-                                                    <TextBlock Text="{Binding Label}" />
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
                                     </StackPanel>
                                 </StackPanel>
 
@@ -653,6 +638,68 @@
                                     </Border>
                                 </Panel>
                             </Grid>
+                        </StackPanel>
+
+                        <Border x:Name="RuleBeforeRatings" Classes="rule" />
+
+                        <!-- Ratings outside cards. The order and the icons' colours apply on cards too. -->
+                        <StackPanel x:Name="RatingsSection" Spacing="14" HorizontalAlignment="Left" IsVisible="{Binding ShowRatingsSection}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsRatings}" />
+                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Ratings" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
+                                                 Text="For title pages, search and the episode graph. Show TMDB first and Colour icons apply to cards too." />
+                            <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
+                                <Grid IsVisible="{Binding ShowPageImdbRatingRow}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="PageRatingSourceCol" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ToggleSwitch x:Name="ImdbRatingsOnSwitch" Grid.Column="0" Margin="0,0,20,0"
+                                                  IsChecked="{Binding ImdbRatingsOn}" OnContent="IMDb ratings"
+                                                  OffContent="IMDb ratings" AutomationProperties.Name="IMDb ratings"
+                                                  IsVisible="{Binding ShowRatingSource}" />
+                                    <ToggleSwitch x:Name="PageImdbIconSwitch" Grid.Column="1" IsChecked="{Binding PageImdbIconOn}"
+                                                  OnContent="{Binding ImdbIconLabel}" OffContent="{Binding ImdbIconLabel}"
+                                                  AutomationProperties.Name="IMDb icon outside cards"
+                                                  IsVisible="{Binding ShowPageImdbIconSwitch}" />
+                                </Grid>
+                                <Grid IsVisible="{Binding ShowPageTmdbRatingRow}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="PageRatingSourceCol" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ToggleSwitch x:Name="TmdbRatingsSwitch" Grid.Column="0" Margin="0,0,20,0"
+                                                  IsChecked="{Binding TmdbRatingsOn}" OnContent="TMDB ratings"
+                                                  OffContent="TMDB ratings" AutomationProperties.Name="TMDB ratings"
+                                                  IsVisible="{Binding ShowRatingSource}" />
+                                    <ToggleSwitch x:Name="PageTmdbIconSwitch" Grid.Column="1" IsChecked="{Binding PageTmdbIconOn}"
+                                                  OnContent="{Binding TmdbIconLabel}" OffContent="{Binding TmdbIconLabel}"
+                                                  AutomationProperties.Name="TMDB icon outside cards"
+                                                  IsVisible="{Binding ShowPageTmdbIconSwitch}" />
+                                </Grid>
+                                <ToggleSwitch x:Name="TmdbRatingsFirstSwitch" IsChecked="{Binding TmdbRatingsFirst}" OnContent="Show TMDB first"
+                                              OffContent="Show TMDB first" AutomationProperties.Name="Show TMDB first"
+                                              IsVisible="{Binding ShowRatingOrder}" />
+                                <ToggleSwitch x:Name="PageVoteCountsSwitch" IsChecked="{Binding PageVoteCounts}" OnContent="Show vote counts"
+                                              OffContent="Show vote counts" AutomationProperties.Name="Show vote counts" />
+                                <ToggleSwitch x:Name="ColoredIconsSwitch" IsChecked="{Binding ColoredIconsOn}" OnContent="Colour icons"
+                                              OffContent="Colour icons" AutomationProperties.Name="Colour icons"
+                                              IsVisible="{Binding ShowColoredIconsSwitch}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                                <SelectableTextBlock IsTabStop="False" Text="Episode graph ratings" VerticalAlignment="Center" />
+                                <ComboBox x:Name="GridSourceBox" HorizontalAlignment="Left" Width="180"
+                                          ItemsSource="{Binding GridOptions}" SelectedItem="{Binding SelectedGrid}"
+                                          AutomationProperties.Name="Episode graph ratings">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:GridOption">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
                         </StackPanel>
 
                         <Border x:Name="RuleBeforeAntiSpoiler" Classes="rule" />
@@ -889,12 +936,20 @@
 
                         <Border x:Name="RuleBeforeShortcuts" Classes="rule" />
 
+                        <!-- A long list read once in a while: folded until opened or found by the search box. -->
                         <StackPanel x:Name="ShortcutsSection" Spacing="14" IsVisible="{Binding ShowShortcutsSection}">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsShortcuts}" />
-                                <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Shortcuts" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <ItemsControl ItemsSource="{Binding ShortcutGroups}">
+                            <Button x:Name="ShortcutsHeading" Classes="headingLink" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left" Command="{Binding ToggleShortcutsCommand}"
+                                    AutomationProperties.Name="Shortcuts">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsShortcuts}" />
+                                    <TextBlock Classes="rowTitle" Text="Shortcuts" VerticalAlignment="Center" />
+                                    <Viewbox Classes="headingChevron">
+                                        <Path Classes="headingChevron" Classes.open="{Binding ShowsShortcuts}" RenderTransformOrigin="50%,50%" />
+                                    </Viewbox>
+                                </StackPanel>
+                            </Button>
+                            <ItemsControl x:Name="ShortcutsBody" ItemsSource="{Binding ShortcutGroups}" IsVisible="{Binding ShowsShortcuts}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel Spacing="18" />
