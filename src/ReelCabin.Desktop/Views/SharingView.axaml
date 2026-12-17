@@ -69,8 +69,12 @@
             <Setter Property="Padding" Value="32,0,0,0" />
             <Setter Property="Margin" Value="0" />
         </Style>
+        <!-- Set in styles, not on the element: a value set there would win over the wide one. -->
+        <Style Selector="ScrollViewer#ActivityList">
+            <Setter Property="MaxHeight" Value="240" />
+        </Style>
         <Style Selector=":is(UserControl).wide ScrollViewer#ActivityList">
-            <Setter Property="MaxHeight" Value="420" />
+            <Setter Property="MaxHeight" Value="600" />
         </Style>
     </UserControl.Styles>
 
@@ -437,7 +441,7 @@
                                Foreground="{DynamicResource ErrorTextBrush}" />
                     <TextBlock Classes="muted" Text="Nothing yet" IsVisible="{Binding HasNoActivity}" />
                     <!-- The log can hold 50 recent lines: it scrolls in a box instead of pushing the rest of the page down. -->
-                    <ScrollViewer x:Name="ActivityList" MaxHeight="240" HorizontalScrollBarVisibility="Disabled"
+                    <ScrollViewer x:Name="ActivityList" HorizontalScrollBarVisibility="Disabled"
                                   IsVisible="{Binding HasActivity}">
                         <controls:SharingLogText Items="{Binding Activity}"
                                                  TimestampForeground="{DynamicResource MutedTextBrush}"

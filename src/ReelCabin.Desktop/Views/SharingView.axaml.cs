@@ -34,7 +34,8 @@ public partial class SharingView : UserControl
             Classes.Set("wide", wide);
             if (wide)
             {
-                SectionsGrid.ColumnDefinitions = ColumnDefinitions.Parse("7*,5*");
+                // Equal halves: the log's lines are as long as the people rows, and a narrower log wraps every one.
+                SectionsGrid.ColumnDefinitions = ColumnDefinitions.Parse("*,*");
                 SectionsGrid.ColumnSpacing = 36;
                 Grid.SetColumn(SecondaryHost, 1);
                 Grid.SetRow(SecondaryHost, 0);

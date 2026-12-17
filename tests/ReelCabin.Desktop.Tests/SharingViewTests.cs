@@ -262,6 +262,30 @@ public sealed class SharingViewTests
     }
 
     [AvaloniaFact]
+    public async Task WideWindow_SplitsTheSectionsInHalves_AndGivesTheLogMoreHeight()
+    {
+        await using var world = new SharingWorld();
+        world.OpenDatabase();
+        var log = world.Services.GetRequiredService<SharingLog>();
+        var anna = world.Accounts.AddPerson("Anna", null);
+        for (var i = 0; i < 50; i++) log.Add(SharingEvent.SignedIn, anna.Id, $"Device {i}");
+        var page = SharingViewModelTests.Build(world);
+        page.Opened();
+        await Ui.WaitUntil(() => page.IsLoaded);
+        var window = new Window { Width = 2000, Height = 1200, Content = new SharingView { DataContext = page } };
+        window.Show();
+        Settle(window);
+
+        var grid = window.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "SectionsGrid");
+        Assert.Equal(2, grid.ColumnDefinitions.Count);
+        Assert.Equal(grid.ColumnDefinitions[0].ActualWidth, grid.ColumnDefinitions[1].ActualWidth, 1);
+        var scroll = window.GetVisualDescendants().OfType<ScrollViewer>().Single(c => c.Name == "ActivityList");
+        Assert.True(scroll.Bounds.Height > 241, $"The log is {scroll.Bounds.Height} high.");
+        Assert.True(scroll.Bounds.Height <= 600.5);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task ActivityLog_SelectsAcrossMultipleLinesIncludingTimestamps()
     {
         var rows = new List<SharingActivityRow>
