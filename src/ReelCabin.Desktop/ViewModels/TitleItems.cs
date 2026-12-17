@@ -446,17 +446,16 @@ public sealed partial class EpisodeItem : EditableItem
     public string WatchedText => IsWatched ? "Mark unwatched" : "Mark watched";
 
     /// <summary>
-    /// What the episode's right-click menu offers for its file, in three groups: playing, watched state, then the file
-    /// itself. "Reset progress" forgets both the watched flag and the place the file was left at. Unwatching alone keeps
-    /// a place that isn't the end. File Explorer is offered for a file on this PC.
+    /// What the episode's right-click menu offers for playing its file, in two groups: playing, then watched state.
+    /// "Reset progress" forgets both the watched flag and the place the file was left at. Unwatching alone keeps a place
+    /// that isn't the end.
     /// </summary>
     public IReadOnlyList<MenuEntry> PlaybackMenu()
     {
         if (FileId is null) return [];
 
-        var play = new List<MenuEntry>(3);
+        var play = new List<MenuEntry>(5);
         var watched = new List<MenuEntry>(2);
-        var file = new List<MenuEntry>(3);
         if (CanPlay)
         {
             var resumes = !IsWatched && PositionS > 0;
@@ -468,7 +467,7 @@ public sealed partial class EpisodeItem : EditableItem
             if (_page.CanStartRooms) play.Add(new("Watch together", () => _page.StartRoomAsync(FileId.Value)));
             if (_page.Players.Any(p => p.SupportsTrackPreferences))
             {
-                file.Add(new("Set audio & subtitles…", () => _page.EditFileTracksAsync(FileId.Value))
+                play.Add(new("Set audio & subtitles…", () => _page.EditFileTracksAsync(FileId.Value))
                 {
                     Badge = _page.HasEditedTracks ? "edited" : null,
                 });
@@ -477,14 +476,18 @@ public sealed partial class EpisodeItem : EditableItem
 
         if (!IsWatched) watched.Add(new("Mark watched", ToggleWatchedAsync));
         if (IsWatched || PositionS > 0) watched.Add(new("Reset progress", ResetProgressAsync));
-        if (_page.FilesHere)
-        {
-            var id = FileId.Value;
-            if (!Missing) file.Add(new("Media info", () => _page.ShowFileMediaInfoAsync(id, Name)));
-            file.Add(new(TitleServices.RevealEntry, () => _page.RevealFileAsync(id)));
-        }
+        return MenuEntry.Grouped(play, watched);
+    }
 
-        return MenuEntry.Grouped(play, watched, file);
+    /// <summary>Media info and File Explorer, for a file on this PC.</summary>
+    public IReadOnlyList<MenuEntry> FileMenu()
+    {
+        if (FileId is not { } id || !_page.FilesHere) return [];
+
+        var file = new List<MenuEntry>(2);
+        if (!Missing) file.Add(new("Media info", () => _page.ShowFileMediaInfoAsync(id, Name)));
+        file.Add(new(TitleServices.RevealEntry, () => _page.RevealFileAsync(id)));
+        return file;
     }
 
     /// <summary>The row's menu has something in it.</summary>

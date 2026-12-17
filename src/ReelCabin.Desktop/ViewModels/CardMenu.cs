@@ -95,8 +95,8 @@ public sealed class CardMenu
         _s.RefreshEditedTracksAsync());
 
     /// <summary>
-    /// The menu of one title card, in groups: opening and playing, watched state, the file, edits, collections, then what
-    /// hides or removes the title.
+    /// The menu of one title card, most used first: opening and playing, watched state, collections, edits, the file,
+    /// then what hides or removes the title.
     /// </summary>
     public IReadOnlyList<MenuEntry> ForCard(PosterCardViewModel card, ICardPage page)
     {
@@ -119,7 +119,7 @@ public sealed class CardMenu
                 play.Add(new MenuEntry("Play from start", () => PlayAsync(card, fromStart: true)));
             if (Players.Any(p => p.SupportsTrackPreferences))
             {
-                file.Add(new MenuEntry("Set audio & subtitles…", () => _s.EditTitleTracksAsync(card.TitleId, card.Name, card.FileId))
+                play.Add(new MenuEntry("Set audio & subtitles…", () => _s.EditTitleTracksAsync(card.TitleId, card.Name, card.FileId))
                 {
                     Badge = _s.HasEditedTracks(card.TitleId) ? "edited" : null,
                 });
@@ -152,9 +152,9 @@ public sealed class CardMenu
         return MenuEntry.Grouped(
             play,
             [.. WatchedEntries(cards, page, one: true), .. ResetEntries(cards, page)],
-            file,
-            edits,
             CollectionEntries(cards, page),
+            edits,
+            file,
             remove);
     }
 

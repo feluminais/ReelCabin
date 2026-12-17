@@ -447,6 +447,9 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
 
     internal Func<int, int, IReadOnlyList<MenuEntry>>? EpisodeMenu { get; set; }
 
+    /// <summary>Media info and File Explorer for an episode's file. The menu puts them after the ratings.</summary>
+    internal Func<int, int, IReadOnlyList<MenuEntry>>? EpisodeFileMenu { get; set; }
+
     /// <summary>Each episode's ratings for its row under the graph: those the switches in Settings show.</summary>
     internal IReadOnlyDictionary<int, IReadOnlyList<RatingPick>> RatingsForSeason(int season) =>
         Seasons.FirstOrDefault(s => s.Number == season) is { } details

@@ -472,19 +472,21 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     /// <summary>The "⋯" menu has something in it: the owner's edits, or the entries a viewer may use too.</summary>
     public bool ShowMore => CanEdit || CanReveal || CanMarkEpisodesWatched || CanMarkEpisodesUnwatched || CanResetProgress || CanChooseTracks;
 
-    // The "⋯" menu in four groups, a line between two that both show: watched state, the file, edits, and what hides or
-    // removes the title.
+    // The "⋯" menu in five groups, most used first, a line between two that both show: audio and subtitles, watched
+    // state, edits, the file, and what hides or removes the title. Edits come with the remove group (both need CanEdit).
     private bool HasWatchedGroup => CanMarkEpisodesWatched || CanMarkEpisodesUnwatched || CanResetProgress;
 
-    private bool HasFileGroup => CanChooseTracks || CanShowMediaInfo || CanReveal;
+    private bool HasFileGroup => CanShowMediaInfo || CanReveal;
 
     private bool HasRemoveGroup => CanEdit || ShowRemoveMissing;
 
+    public bool ShowTracksSeparator => CanChooseTracks && (HasWatchedGroup || HasFileGroup || HasRemoveGroup);
+
     public bool ShowWatchedSeparator => HasWatchedGroup && (HasFileGroup || HasRemoveGroup);
 
-    public bool ShowFileSeparator => HasFileGroup && HasRemoveGroup;
-
     public bool ShowEditSeparator => CanEdit;
+
+    public bool ShowFileSeparator => HasFileGroup && HasRemoveGroup;
 
     /// <summary>A short message under the buttons ("Connect to the internet to fix this match").</summary>
     [ObservableProperty]
@@ -658,6 +660,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     private void RaiseMenuSeparatorsChanged()
     {
+        OnPropertyChanged(nameof(ShowTracksSeparator));
         OnPropertyChanged(nameof(ShowWatchedSeparator));
         OnPropertyChanged(nameof(ShowFileSeparator));
     }
@@ -695,7 +698,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
                 ratings: ratings, hub: _s.Hub, showName: d.Name)
             {
                 Mode = identity != 0 && ratings.ShowsAnySource ? graph?.Mode ?? GraphMode.Progress : GraphMode.Progress,
-                EpisodeMenu = EpisodeMenu,
+                EpisodeMenu = (season, episode) => EpisodeAt(season, episode)?.PlaybackMenu() ?? [],
+                EpisodeFileMenu = (season, episode) => EpisodeAt(season, episode)?.FileMenu() ?? [],
                 LibraryTitleId = _titleId,
                 RatingEdits = _s.EpisodeRatings,
                 AskRating = _s.Dialogs.AskName,
@@ -739,8 +743,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         if (episode is { } number && target.Episodes.FirstOrDefault(e => e.Number == number) is { } item) ScrollRequested?.Invoke(item);
     }
 
-    private IReadOnlyList<MenuEntry> EpisodeMenu(int season, int episode) =>
-        Seasons.FirstOrDefault(s => s.Number == season)?.Episodes.FirstOrDefault(e => e.Number == episode)?.PlaybackMenu() ?? [];
+    private EpisodeItem? EpisodeAt(int season, int episode) =>
+        Seasons.FirstOrDefault(s => s.Number == season)?.Episodes.FirstOrDefault(e => e.Number == episode);
 
     /// <summary>The poster's right-click menu: look at it and save it, and Change poster for a library title this app can edit.</summary>
     public IReadOnlyList<MenuEntry> PosterMenu()

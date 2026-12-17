@@ -86,7 +86,8 @@ public partial class EpisodeGraphView : UserControl
     private IReadOnlyList<MenuEntry> MenuFor(int season, int episode)
     {
         if (_model is not { } model) return [];
-        return MenuEntry.Grouped(model.EpisodeMenu?.Invoke(season, episode) ?? [], model.RatingMenu(season, episode));
+        return MenuEntry.Grouped(model.EpisodeMenu?.Invoke(season, episode) ?? [], model.RatingMenu(season, episode),
+            model.EpisodeFileMenu?.Invoke(season, episode) ?? []);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

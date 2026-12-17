@@ -19,6 +19,15 @@ internal static class MoreMenu
         return flyout.Items.OfType<MenuItem>().Where(i => i.IsVisible).ToList();
     }
 
+    /// <summary>Opens the button's menu and returns the headers it shows, with "-" for each line between groups.</summary>
+    public static List<string?> Lines(Button more)
+    {
+        Open(more);
+        var flyout = (MenuFlyout)(more.Flyout ?? FlyoutBase.GetAttachedFlyout(more))!;
+        return flyout.Items.OfType<Control>().Where(c => c.IsVisible)
+            .Select(c => c is Separator ? "-" : (c as MenuItem)?.Header as string).ToList();
+    }
+
     /// <summary>With the focus on the button, opens its menu and presses Enter on one entry.</summary>
     public static void Choose(Window window, Button more, string header)
     {

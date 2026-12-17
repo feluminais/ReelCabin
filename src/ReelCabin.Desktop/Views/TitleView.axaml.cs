@@ -101,12 +101,13 @@ public partial class TitleView : UserControl
         FlyoutBase.ShowAttachedFlyout(more);
     }
 
-    // Playing, watched state and the file, an episode's ratings, the edits to its name and match, then what hides or
-    // removes the row.
+    // Most used first: playing and watched state, an episode's ratings, the edits to its name and match, the file, then
+    // what hides or removes the row.
     private IReadOnlyList<MenuEntry> EntriesOf(EpisodeItem item) => MenuEntry.Grouped(
         item.PlaybackMenu(),
         item.Code is not null ? _page?.Graph?.RatingMenu(item.SeasonNumber, item.Number) ?? [] : [], // an episode's row, not a part's
         [.. item.EditMenu(), .. item.MatchMenu()],
+        item.FileMenu(),
         [.. item.HideMenu(), .. item.RowMenu()]);
 
     // The poster's menu. A title with nothing to offer there opens none.
