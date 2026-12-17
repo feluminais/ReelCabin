@@ -26,4 +26,19 @@ public sealed record MenuEntry(string Header, Func<Task>? Run = null)
     public string? Badge { get; init; }
 
     public static MenuEntry Separator { get; } = new("") { IsSeparator = true };
+
+    /// <summary>The groups in order, a separator between two that both have entries.</summary>
+    public static IReadOnlyList<MenuEntry> Grouped(params IEnumerable<IEnumerable<MenuEntry>> groups)
+    {
+        var entries = new List<MenuEntry>();
+        foreach (var group in groups)
+        {
+            var items = group.ToList();
+            if (items.Count == 0) continue;
+            if (entries.Count > 0) entries.Add(Separator);
+            entries.AddRange(items);
+        }
+
+        return entries;
+    }
 }

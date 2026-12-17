@@ -84,14 +84,15 @@ public sealed class WatchlistViewModel : CardPageViewModel
     }
 
     protected override IReadOnlyList<MenuEntry> SelectionEntries(IReadOnlyList<PosterCardViewModel> cards) =>
-    [
-        .. _menu?.CollectionEntries(cards, this) ?? [],
-        new MenuEntry(RemoveEntry, async () =>
-        {
-            foreach (var entry in cards.Select(c => (WatchlistEntry)c.Source).ToList()) await RemoveAsync(entry);
-            await AfterEditAsync([.. cards]);
-        }),
-    ];
+        MenuEntry.Grouped(
+            _menu?.CollectionEntries(cards, this) ?? [],
+            [
+                new MenuEntry(RemoveEntry, async () =>
+                {
+                    foreach (var entry in cards.Select(c => (WatchlistEntry)c.Source).ToList()) await RemoveAsync(entry);
+                    await AfterEditAsync([.. cards]);
+                }),
+            ]);
 
     // Thread pool.
     private (IReadOnlyList<PosterCardViewModel> Cards, FilterOptions Options) Load(
@@ -116,17 +117,16 @@ public sealed class WatchlistViewModel : CardPageViewModel
         // Inside a selection of several, the menu acts on all of them.
         card.Menu = () => Selection.Count > 1 && Selection.Contains(card)
             ? SelectionEntries(Selection.Selected())
-            :
-            [
-                new MenuEntry("Open", () =>
-                {
-                    Open(entry);
-                    return Task.CompletedTask;
-                }),
-                MenuEntry.Separator,
-                .. _menu?.CollectionEntries([card], this) ?? [],
-                new MenuEntry(RemoveEntry, () => RemoveAsync(entry)),
-            ];
+            : MenuEntry.Grouped(
+                [
+                    new MenuEntry("Open", () =>
+                    {
+                        Open(entry);
+                        return Task.CompletedTask;
+                    }),
+                ],
+                _menu?.CollectionEntries([card], this) ?? [],
+                [new MenuEntry(RemoveEntry, () => RemoveAsync(entry))]);
         return card;
     }
 

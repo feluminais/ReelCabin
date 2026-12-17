@@ -464,7 +464,7 @@ public class CardGestureTests
             Settle(window);
 
             var menu = OpenMenu(Host<CollectionTile>(view, "Favourites"));
-            Assert.Equal(["Open", "-", "Rename", "Customization", "Delete collection"], Headers(menu));
+            Assert.Equal(["Open", "-", "Rename", "Customization", "-", "Delete collection"], Headers(menu));
             var customization = menu.Items.OfType<MenuItem>().Single(i => (string?)i.Header == "Customization");
             customization.IsSelected = true;
             Press(window, PhysicalKey.ArrowRight);
@@ -1171,7 +1171,7 @@ public class CardGestureTests
         Click(window, Poster(view, "Film 001"), RawInputModifiers.Control);
 
         Assert.Equal(
-            ["Add to collection", "Mark watched", "Hide", "Delete from disk", "Cancel"], BarButtons(bar).Select(BarName));
+            ["Mark watched", "Add to collection", "Hide", "Delete from disk", "Cancel"], BarButtons(bar).Select(BarName));
         Assert.All(BarButtons(bar), b => Assert.IsType<Avalonia.Controls.Shapes.Path>(b.Content));
         Assert.All(BarButtons(bar), b => Assert.Equal(BarName(b), ToolTip.GetTip(b)));
         Assert.Equal("1 selected", bar.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "CountText").Text);

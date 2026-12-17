@@ -1300,13 +1300,13 @@ public class TitleViewModelTests
         await episode.ToggleWatchedCommand.ExecuteAsync(null);
 
         Assert.Equal((false, 1390.0), (episode.IsWatched, episode.PositionS));
-        Assert.Equal(["Resume", "Play from start", "Mark watched", "Reset progress", "Media info", "Open in File Explorer"], episode.PlaybackMenu().Headers());
+        Assert.Equal(["Resume", "Play from start", "-", "Mark watched", "Reset progress", "-", "Media info", "Open in File Explorer"], episode.PlaybackMenu().Headers());
 
         await episode.PlaybackMenu().Choose("Reset progress");
 
         Assert.Equal("reset:24", _library.Edits[^1]);
         Assert.Equal((false, 0.0), (episode.IsWatched, episode.PositionS));
-        Assert.Equal(["Play", "Mark watched", "Media info", "Open in File Explorer"], episode.PlaybackMenu().Headers());
+        Assert.Equal(["Play", "-", "Mark watched", "-", "Media info", "Open in File Explorer"], episode.PlaybackMenu().Headers());
     }
 
     [AvaloniaFact]
@@ -1318,7 +1318,7 @@ public class TitleViewModelTests
         var episode = page.Seasons[0].Episodes[1]; // E05, file 25
 
         Assert.Equal("Play", episode.PlayText);
-        Assert.Equal(["Play", "Set audio & subtitles…", "Mark watched", "Media info", "Open in File Explorer"], episode.PlaybackMenu().Headers());
+        Assert.Equal(["Play", "-", "Mark watched", "-", "Set audio & subtitles…", "Media info", "Open in File Explorer"], episode.PlaybackMenu().Headers());
         var split = Assert.IsType<MenuEntry>(episode.PlaybackMenu().Entry("Play").Split);
         Assert.Equal("Play in", split.Header);
         var players = split.Submenu!();
@@ -1337,7 +1337,7 @@ public class TitleViewModelTests
         AddShow();
         var page = await Loaded(2);
         var episode = page.Seasons[0].Episodes[2]; // E06, watched
-        Assert.Equal(["Play", "Reset progress", "Media info", "Open in File Explorer"], episode.PlaybackMenu().Headers());
+        Assert.Equal(["Play", "-", "Reset progress", "-", "Media info", "Open in File Explorer"], episode.PlaybackMenu().Headers());
 
         await episode.PlaybackMenu().Choose("Reset progress");
 
@@ -1901,7 +1901,7 @@ public class TitleViewModelTests
         Assert.DoesNotContain("Not in library", texts);
         var more = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MoreButton");
         Assert.Equal(
-            ["Media info", "Mark every episode watched", "Mark every episode unwatched", "Reset progress", "Open in File Explorer", "Rename", "Fix match", "Hide", "Not a movie or show", "Delete from disk"],
+            ["Mark every episode watched", "Mark every episode unwatched", "Reset progress", "Media info", "Open in File Explorer", "Rename", "Fix match", "Not a movie or show", "Hide", "Delete from disk"],
             MoreMenu.Open(more).Select(i => i.Header as string));
         window.Close();
     }

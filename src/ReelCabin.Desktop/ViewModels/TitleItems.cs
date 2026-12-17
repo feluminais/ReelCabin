@@ -446,49 +446,51 @@ public sealed partial class EpisodeItem : EditableItem
     public string WatchedText => IsWatched ? "Mark unwatched" : "Mark watched";
 
     /// <summary>
-    /// What the episode's right-click menu offers for playing and progress. "Reset progress" forgets both the watched flag
-    /// and the place the file was left at. Unwatching alone keeps a place that isn't the end. Last, File Explorer, for
-    /// a file on this PC.
+    /// What the episode's right-click menu offers for its file, in three groups: playing, watched state, then the file
+    /// itself. "Reset progress" forgets both the watched flag and the place the file was left at. Unwatching alone keeps
+    /// a place that isn't the end. File Explorer is offered for a file on this PC.
     /// </summary>
     public IReadOnlyList<MenuEntry> PlaybackMenu()
     {
         if (FileId is null) return [];
 
-        var entries = new List<MenuEntry>(5);
+        var play = new List<MenuEntry>(3);
+        var watched = new List<MenuEntry>(2);
+        var file = new List<MenuEntry>(3);
         if (CanPlay)
         {
             var resumes = !IsWatched && PositionS > 0;
-            var play = resumes ? "Resume" : "Play";
-            var playIn = PlayerChoice.Menu(_page.Players, play + " in", player => _page.PlayFileAsync(FileId.Value, player)).FirstOrDefault();
-            entries.Add(new(play, PlayAsync) { Split = playIn });
+            var header = resumes ? "Resume" : "Play";
+            var playIn = PlayerChoice.Menu(_page.Players, header + " in", player => _page.PlayFileAsync(FileId.Value, player)).FirstOrDefault();
+            play.Add(new(header, PlayAsync) { Split = playIn });
             if (resumes)
-                entries.Add(new("Play from start", () => _page.PlayFileAsync(FileId.Value, fromStart: true)));
+                play.Add(new("Play from start", () => _page.PlayFileAsync(FileId.Value, fromStart: true)));
+            if (_page.CanStartRooms) play.Add(new("Watch together", () => _page.StartRoomAsync(FileId.Value)));
             if (_page.Players.Any(p => p.SupportsTrackPreferences))
             {
-                entries.Add(new("Set audio & subtitles…", () => _page.EditFileTracksAsync(FileId.Value))
+                file.Add(new("Set audio & subtitles…", () => _page.EditFileTracksAsync(FileId.Value))
                 {
                     Badge = _page.HasEditedTracks ? "edited" : null,
                 });
             }
-            if (_page.CanStartRooms) entries.Add(new("Watch together", () => _page.StartRoomAsync(FileId.Value)));
         }
 
-        if (!IsWatched) entries.Add(new("Mark watched", ToggleWatchedAsync));
-        if (IsWatched || PositionS > 0) entries.Add(new("Reset progress", ResetProgressAsync));
+        if (!IsWatched) watched.Add(new("Mark watched", ToggleWatchedAsync));
+        if (IsWatched || PositionS > 0) watched.Add(new("Reset progress", ResetProgressAsync));
         if (_page.FilesHere)
         {
-            var file = FileId.Value;
-            if (!Missing) entries.Add(new("Media info", () => _page.ShowFileMediaInfoAsync(file, Name)));
-            entries.Add(new(TitleServices.RevealEntry, () => _page.RevealFileAsync(file)));
+            var id = FileId.Value;
+            if (!Missing) file.Add(new("Media info", () => _page.ShowFileMediaInfoAsync(id, Name)));
+            file.Add(new(TitleServices.RevealEntry, () => _page.RevealFileAsync(id)));
         }
 
-        return entries;
+        return MenuEntry.Grouped(play, watched, file);
     }
 
     /// <summary>The row's menu has something in it.</summary>
     public bool HasMenu => CanEdit || FileId is not null;
 
-    /// <summary>Rename and Hide, on a PC that may edit.</summary>
+    /// <summary>Rename, on a PC that may edit.</summary>
     public IReadOnlyList<MenuEntry> EditMenu() => !CanEdit ? [] :
     [
         new("Rename", () =>
@@ -496,8 +498,10 @@ public sealed partial class EpisodeItem : EditableItem
             BeginRenameCommand.Execute(null);
             return Task.CompletedTask;
         }),
-        new(HideText, () => ToggleHiddenCommand.ExecuteAsync(null)),
     ];
+
+    /// <summary>Hide or Show, on a PC that may edit. It goes with what removes the row.</summary>
+    public IReadOnlyList<MenuEntry> HideMenu() => !CanEdit ? [] : [new(HideText, () => ToggleHiddenCommand.ExecuteAsync(null))];
 
     /// <summary>The file is missing from a folder that could be read, so it can leave the library.</summary>
     public bool CanRemove { get; private set; }

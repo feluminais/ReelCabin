@@ -94,11 +94,14 @@ public sealed class CardMenu
         _playersQuery.RunAsync(_s.Players, found => Players = found),
         _s.RefreshEditedTracksAsync());
 
-    /// <summary>The menu of one title card.</summary>
+    /// <summary>
+    /// The menu of one title card, in groups: opening and playing, watched state, the file, edits, collections, then what
+    /// hides or removes the title.
+    /// </summary>
     public IReadOnlyList<MenuEntry> ForCard(PosterCardViewModel card, ICardPage page)
     {
         IReadOnlyList<PosterCardViewModel> cards = [card];
-        var entries = new List<MenuEntry>
+        var play = new List<MenuEntry>
         {
             new("Open", () =>
             {
@@ -106,77 +109,68 @@ public sealed class CardMenu
                 return Task.CompletedTask;
             }),
         };
+        var file = new List<MenuEntry>();
         if (card.State.CanPlay)
         {
-            var play = card.State.Resumes ? "Resume" : "Play";
-            var playIn = PlayerChoice.Menu(Players, play + " in", player => PlayAsync(card, player)).FirstOrDefault();
-            entries.Add(new MenuEntry(play, () => PlayAsync(card)) { Split = playIn });
+            var header = card.State.Resumes ? "Resume" : "Play";
+            var playIn = PlayerChoice.Menu(Players, header + " in", player => PlayAsync(card, player)).FirstOrDefault();
+            play.Add(new MenuEntry(header, () => PlayAsync(card)) { Split = playIn });
             if (card.State.Resumes)
-                entries.Add(new MenuEntry("Play from start", () => PlayAsync(card, fromStart: true)));
+                play.Add(new MenuEntry("Play from start", () => PlayAsync(card, fromStart: true)));
             if (Players.Any(p => p.SupportsTrackPreferences))
             {
-                entries.Add(new MenuEntry("Set audio & subtitles…", () => _s.EditTitleTracksAsync(card.TitleId, card.Name, card.FileId))
+                file.Add(new MenuEntry("Set audio & subtitles…", () => _s.EditTitleTracksAsync(card.TitleId, card.Name, card.FileId))
                 {
                     Badge = _s.HasEditedTracks(card.TitleId) ? "edited" : null,
                 });
             }
         }
 
-        entries.AddRange(WatchedEntries(cards, page, one: true));
-        entries.AddRange(ResetEntries(cards, page));
-
         if (_s.FilesHere && (card.FileId is not null || card.State.OnDisk))
-            entries.Add(new MenuEntry("Media info", () => _s.ShowMediaInfoAsync(card.TitleId, card.Name, card.FileId)));
+            file.Add(new MenuEntry("Media info", () => _s.ShowMediaInfoAsync(card.TitleId, card.Name, card.FileId)));
 
         // A Continue watching card stands for its file. Any other for every file of the title.
         if (_s.FilesHere && (card.FileId is not null || card.State.OnDisk || card.State.CanRemoveMissing))
-            entries.Add(new MenuEntry(TitleServices.RevealEntry, () => _s.RevealAsync(library =>
-                card.FileId is { } file ? [file] : library.FileIdsOf(card.TitleId))));
+            file.Add(new MenuEntry(TitleServices.RevealEntry, () => _s.RevealAsync(library =>
+                card.FileId is { } id ? [id] : library.FileIdsOf(card.TitleId))));
 
-        if (CanEdit)
-        {
-            entries.Add(MenuEntry.Separator);
-            entries.Add(new MenuEntry("Rename", () => RenameAsync(card, page)));
-            entries.Add(new MenuEntry("Change poster", () => ChangePosterAsync(card, page)));
-            entries.Add(new MenuEntry("Fix match", () => FixMatchAsync(card, page)));
-            entries.Add(MenuEntry.Separator);
-            entries.AddRange(CollectionEntries(cards, page));
-            entries.AddRange(HideEntries(cards, page));
-        }
-        else if (CanCollect)
-        {
-            entries.Add(MenuEntry.Separator);
-            entries.AddRange(CollectionEntries(cards, page));
-        }
+        List<MenuEntry> edits = CanEdit
+            ?
+            [
+                new MenuEntry("Rename", () => RenameAsync(card, page)),
+                new MenuEntry("Change poster", () => ChangePosterAsync(card, page)),
+                new MenuEntry("Fix match", () => FixMatchAsync(card, page)),
+            ]
+            : [];
 
         var remove = new List<MenuEntry>();
+        if (CanEdit) remove.AddRange(HideEntries(cards, page));
         // A viewer may take a card off their own list too.
         if (card.CanRemove) remove.Add(new MenuEntry(RemoveFromRecent, () => DismissRecentAsync(card, page)));
-
         if (CanEdit) remove.AddRange(DeleteEntries(cards, page));
-        if (remove.Count > 0)
-        {
-            entries.Add(MenuEntry.Separator);
-            entries.AddRange(remove);
-        }
 
-        return entries;
+        return MenuEntry.Grouped(
+            play,
+            [.. WatchedEntries(cards, page, one: true), .. ResetEntries(cards, page)],
+            file,
+            edits,
+            CollectionEntries(cards, page),
+            remove);
     }
 
-    /// <summary>What can be done with several title cards at once: the selection bar, and the menu inside a selection.</summary>
+    /// <summary>
+    /// What can be done with several title cards at once: the selection bar, which leaves the separators out, and the
+    /// menu inside a selection.
+    /// </summary>
     public IReadOnlyList<MenuEntry> ForSelection(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
     {
         if (cards.Count == 0) return [];
         if (!CanEdit) return [.. CollectionEntries(cards, page)];
 
-        return
-        [
-            .. CollectionEntries(cards, page),
-            .. WatchedEntries(cards, page, one: false),
-            .. ResetEntries(cards, page),
-            .. HideEntries(cards, page),
-            .. DeleteEntries(cards, page),
-        ];
+        return MenuEntry.Grouped(
+            [.. WatchedEntries(cards, page, one: false), .. ResetEntries(cards, page)],
+            CollectionEntries(cards, page),
+            [.. HideEntries(cards, page), .. DeleteEntries(cards, page)]);
     }
 
     /// <summary>The menu of a collection's tile.</summary>
@@ -210,6 +204,7 @@ public sealed class CardMenu
             entries.Add(new("Customization") { Submenu = () => customization });
         }
 
+        entries.Add(MenuEntry.Separator);
         entries.Add(new("Delete collection", () => DeleteCollectionAsync(tile.Id, tile.Name, [tile], page)) { IsDanger = true });
         return entries;
     }

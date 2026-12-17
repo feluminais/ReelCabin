@@ -308,7 +308,7 @@ public class CollectionsPageTests
         var page = await _world.Collections();
         var menu = page.Items[0].MenuEntries();
 
-        Assert.Equal(["Open", "-", "Rename", "Customization", "Delete collection"], menu.Headers());
+        Assert.Equal(["Open", "-", "Rename", "Customization", "-", "Delete collection"], menu.Headers());
         Assert.Equal(["Choose photo", "Choose poster from collection", "Folder color"], menu.Entry("Customization").Submenu!().Headers());
         await menu.Choose("Open");
         Assert.True(page.IsOpen);
@@ -416,7 +416,7 @@ public class CollectionsPageTests
         page.Selection.Toggle(page.Card("Prometheus"));
 
         Assert.Equal(
-            ["Add to collection", CollectionsViewModel.RemoveEntry, "Mark watched", "Hide", "Delete from disk"],
+            ["Mark watched", "-", "Add to collection", CollectionsViewModel.RemoveEntry, "-", "Hide", "Delete from disk"],
             page.Selection.Actions.Headers());
     }
 

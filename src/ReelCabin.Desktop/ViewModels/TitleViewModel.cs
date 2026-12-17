@@ -456,6 +456,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     [ObservableProperty]
     public partial bool ShowRemoveMissing { get; private set; }
 
+    partial void OnShowRemoveMissingChanged(bool value) => RaiseMenuSeparatorsChanged();
+
     /// <summary>The show has an episode that isn't watched, so "Mark every episode watched" would change something.</summary>
     public bool CanMarkEpisodesWatched => _kind == TitleKind.Show && _files.Any(f => !f.Watched);
 
@@ -470,12 +472,19 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     /// <summary>The "⋯" menu has something in it: the owner's edits, or the entries a viewer may use too.</summary>
     public bool ShowMore => CanEdit || CanReveal || CanMarkEpisodesWatched || CanMarkEpisodesUnwatched || CanResetProgress || CanChooseTracks;
 
-    /// <summary>The line between the watched entries and what follows, when the menu holds both.</summary>
-    public bool ShowEpisodeMarksSeparator =>
-        (CanEdit || CanReveal) && (CanMarkEpisodesWatched || CanMarkEpisodesUnwatched || CanResetProgress);
+    // The "⋯" menu in four groups, a line between two that both show: watched state, the file, edits, and what hides or
+    // removes the title.
+    private bool HasWatchedGroup => CanMarkEpisodesWatched || CanMarkEpisodesUnwatched || CanResetProgress;
 
-    /// <summary>The line between "Open in File Explorer" and the edits.</summary>
-    public bool ShowRevealSeparator => CanEdit && CanReveal;
+    private bool HasFileGroup => CanChooseTracks || CanShowMediaInfo || CanReveal;
+
+    private bool HasRemoveGroup => CanEdit || ShowRemoveMissing;
+
+    public bool ShowWatchedSeparator => HasWatchedGroup && (HasFileGroup || HasRemoveGroup);
+
+    public bool ShowFileSeparator => HasFileGroup && HasRemoveGroup;
+
+    public bool ShowEditSeparator => CanEdit;
 
     /// <summary>A short message under the buttons ("Connect to the internet to fix this match").</summary>
     [ObservableProperty]
@@ -644,8 +653,13 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         OnPropertyChanged(nameof(CanResetProgress));
         OnPropertyChanged(nameof(CanReveal));
         OnPropertyChanged(nameof(ShowMore));
-        OnPropertyChanged(nameof(ShowEpisodeMarksSeparator));
-        OnPropertyChanged(nameof(ShowRevealSeparator));
+        RaiseMenuSeparatorsChanged();
+    }
+
+    private void RaiseMenuSeparatorsChanged()
+    {
+        OnPropertyChanged(nameof(ShowWatchedSeparator));
+        OnPropertyChanged(nameof(ShowFileSeparator));
     }
 
     // The season the page lists: the one the viewer picked, else the one holding the episode Play starts, else the first
@@ -1259,7 +1273,9 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     {
         OnPropertyChanged(nameof(CanWatchTogether));
         OnPropertyChanged(nameof(CanChooseTracks));
+        OnPropertyChanged(nameof(CanShowMediaInfo));
         OnPropertyChanged(nameof(ShowMore));
+        RaiseMenuSeparatorsChanged();
         WatchTogetherCommand.NotifyCanExecuteChanged();
     }
 

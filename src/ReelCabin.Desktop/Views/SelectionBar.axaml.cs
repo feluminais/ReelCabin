@@ -61,7 +61,8 @@ public partial class SelectionBar : UserControl
     // The buttons go between the count and Cancel, in the order of the actions. The same words keep the same button.
     private void Build()
     {
-        var actions = _selection?.Actions ?? [];
+        // The menu's separators group its lines. The bar's buttons need none.
+        var actions = (_selection?.Actions ?? []).Where(a => !a.IsSeparator).ToList();
         var kept = _buttons.ToDictionary(Header, StringComparer.Ordinal);
         foreach (var gone in _buttons.Where(b => actions.All(a => a.Header != Header(b))))
             Bar.Children.Remove(gone);

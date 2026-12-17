@@ -333,11 +333,8 @@
                                                 IsVisible="{Binding ShowMore}" ToolTip.Tip="More actions" AutomationProperties.Name="More actions">
                                             <Path Classes="iconFill" Data="{StaticResource IconMoreDots}" />
                                             <Button.Flyout>
+                                                <!-- Watched state, the file, edits, then what hides or removes the title. -->
                                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                                    <MenuItem Header="{Binding TracksMenuHeader}" Command="{Binding ChooseTracksCommand}"
-                                                              IsVisible="{Binding CanChooseTracks}" />
-                                                    <MenuItem Header="Media info" Command="{Binding ShowMediaInfoCommand}"
-                                                              IsVisible="{Binding CanShowMediaInfo}" />
                                                     <!-- A show's episodes, all at once: the one place that does it. A viewer gets these two and no edit. -->
                                                     <MenuItem Header="Mark every episode watched" Command="{Binding MarkEpisodesWatchedCommand}"
                                                               IsVisible="{Binding CanMarkEpisodesWatched}" />
@@ -345,15 +342,19 @@
                                                               IsVisible="{Binding CanMarkEpisodesUnwatched}" />
                                                     <MenuItem Header="Reset progress" Command="{Binding ResetTitleProgressCommand}"
                                                               IsVisible="{Binding CanResetProgress}" />
-                                                    <Separator IsVisible="{Binding ShowEpisodeMarksSeparator}" />
+                                                    <Separator IsVisible="{Binding ShowWatchedSeparator}" />
+                                                    <MenuItem Header="{Binding TracksMenuHeader}" Command="{Binding ChooseTracksCommand}"
+                                                              IsVisible="{Binding CanChooseTracks}" />
+                                                    <MenuItem Header="Media info" Command="{Binding ShowMediaInfoCommand}"
+                                                              IsVisible="{Binding CanShowMediaInfo}" />
                                                     <MenuItem Header="Open in File Explorer" Command="{Binding RevealFilesCommand}"
                                                               IsVisible="{Binding CanReveal}" />
-                                                    <Separator IsVisible="{Binding ShowRevealSeparator}" />
+                                                    <Separator IsVisible="{Binding ShowFileSeparator}" />
                                                     <MenuItem Header="Rename" Command="{Binding Header.BeginRenameCommand}" IsVisible="{Binding CanEdit}" />
                                                     <MenuItem Header="Fix match" Command="{Binding FixMatchCommand}" IsVisible="{Binding CanEdit}" />
-                                                    <MenuItem Header="{Binding HideText}" Command="{Binding ToggleHiddenCommand}" IsVisible="{Binding CanEdit}" />
                                                     <MenuItem Header="Not a movie or show" Command="{Binding NotMediaCommand}" IsVisible="{Binding CanEdit}" />
-                                                    <Separator IsVisible="{Binding CanEdit}" />
+                                                    <Separator IsVisible="{Binding ShowEditSeparator}" />
+                                                    <MenuItem Header="{Binding HideText}" Command="{Binding ToggleHiddenCommand}" IsVisible="{Binding CanEdit}" />
                                                     <MenuItem Classes="danger" Header="Delete from disk" Command="{Binding DeleteCommand}"
                                                               IsVisible="{Binding CanEdit}" />
                                                     <MenuItem Classes="danger" Header="Remove from library" Command="{Binding RemoveMissingCommand}"

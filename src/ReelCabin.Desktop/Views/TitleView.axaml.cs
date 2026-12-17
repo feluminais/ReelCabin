@@ -101,26 +101,13 @@ public partial class TitleView : UserControl
         FlyoutBase.ShowAttachedFlyout(more);
     }
 
-    private List<MenuEntry> EntriesOf(EpisodeItem item)
-    {
-        // Playing and progress, an episode's ratings, the file's match, its name and place in the list, then what can be done about a missing file.
-        IReadOnlyList<MenuEntry>[] groups =
-        [
-            item.PlaybackMenu(),
-            item.Code is not null ? _page?.Graph?.RatingMenu(item.SeasonNumber, item.Number) ?? [] : [], // an episode's row, not a part's
-            item.MatchMenu(),
-            item.EditMenu(),
-            item.RowMenu(),
-        ];
-        var entries = new List<MenuEntry>();
-        foreach (var group in groups.Where(g => g.Count > 0))
-        {
-            if (entries.Count > 0) entries.Add(MenuEntry.Separator);
-            entries.AddRange(group);
-        }
-
-        return entries;
-    }
+    // Playing, watched state and the file, an episode's ratings, the edits to its name and match, then what hides or
+    // removes the row.
+    private IReadOnlyList<MenuEntry> EntriesOf(EpisodeItem item) => MenuEntry.Grouped(
+        item.PlaybackMenu(),
+        item.Code is not null ? _page?.Graph?.RatingMenu(item.SeasonNumber, item.Number) ?? [] : [], // an episode's row, not a part's
+        [.. item.EditMenu(), .. item.MatchMenu()],
+        [.. item.HideMenu(), .. item.RowMenu()]);
 
     // The poster's menu. A title with nothing to offer there opens none.
     private void OnPosterContextRequested(object? sender, ContextRequestedEventArgs e)
