@@ -1,5 +1,6 @@
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Parsing;
+using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Identification;
 
@@ -28,6 +29,23 @@ public sealed record EpisodeContext
 
     /// <summary>The show's season names and alternative orders. Asked only when the file's numbers do not fit.</summary>
     public Func<Task<ShowNumbering?>>? Numbering { get; init; }
+
+    /// <summary>
+    /// A stored file's folders and length, and the other files of its show folder (read only when a double file's end
+    /// has to be told).
+    /// </summary>
+    internal static EpisodeContext Of(MediaFileRow file, double? durationS, FileStore files) => new()
+    {
+        Folders = FoldersOf(file.RelPath),
+        DurationS = durationS,
+        Neighbors = file.Parsed.ShowFolder is { Length: > 0 } showFolder
+            ? () => [.. files.Below(file.FolderId, showFolder).Where(f => f.Id != file.Id).Select(f => f.Parsed)]
+            : null,
+    };
+
+    /// <summary>The context with the show the file is looked up in.</summary>
+    internal EpisodeContext ForShow(string name, int? year, Func<Task<ShowNumbering?>> numbering) =>
+        this with { ShowName = name, ShowYear = year, Numbering = numbering };
 
     /// <summary>The folders of a library-relative path, outermost first, without the file name.</summary>
     public static IReadOnlyList<string> FoldersOf(string relPath)

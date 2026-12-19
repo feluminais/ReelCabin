@@ -175,17 +175,8 @@ public sealed partial class LocalLibrary
         }
     }
 
-    private EpisodeContext ContextFor(MediaFileRow file, TitleDetails show, CancellationToken ct) => new()
-    {
-        Folders = EpisodeContext.FoldersOf(file.RelPath),
-        DurationS = file.DurationS,
-        Neighbors = file.Parsed.ShowFolder is { Length: > 0 } showFolder
-            ? () => [.. _files.Below(file.FolderId, showFolder).Where(f => f.Id != file.Id).Select(f => f.Parsed)]
-            : null,
-        ShowName = show.Name,
-        ShowYear = show.Year,
-        Numbering = () => _provider.GetNumberingAsync(show.TmdbId, ct),
-    };
+    private EpisodeContext ContextFor(MediaFileRow file, TitleDetails show, CancellationToken ct) =>
+        EpisodeContext.Of(file, file.DurationS, _files).ForShow(show.Name, show.Year, () => _provider.GetNumberingAsync(show.TmdbId, ct));
 
     // The resolver gives no answer both for a number TMDB lacks and for readings that disagree.
     private static string WhyUnread(ParsedMedia parsed, Dictionary<int, SeasonDetails?> seasons) =>

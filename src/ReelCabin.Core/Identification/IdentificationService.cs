@@ -485,19 +485,6 @@ public sealed class IdentificationService : IDisposable
         return true;
     }
 
-    /// <summary>
-    /// The file's folders, its length and the other files of its show folder (read only when a double file's end has
-    /// to be told), for the episode lookup.
-    /// </summary>
-    private EpisodeContext ContextOf(MediaFileRow file, double? duration) => new()
-    {
-        Folders = EpisodeContext.FoldersOf(file.RelPath),
-        DurationS = duration,
-        Neighbors = file.Parsed.ShowFolder is { Length: > 0 } showFolder
-            ? () => [.. _files.Below(file.FolderId, showFolder).Where(f => f.Id != file.Id).Select(f => f.Parsed)]
-            : null,
-    };
-
     /// <summary>Identifies one file. Returns why the run must stop, or null.</summary>
     private async Task<MetadataProblem?> IdentifyAsync(MediaFileRow file, Run run, CancellationToken ct)
     {
@@ -526,7 +513,7 @@ public sealed class IdentificationService : IDisposable
             }
         }
 
-        var context = ContextOf(file, duration);
+        var context = EpisodeContext.Of(file, duration, _files);
         var outcome = await TryOvaSpecialAsync(file, run, ct).ConfigureAwait(false)
                       ?? await TryRuleAsync(file, run, context, ct).ConfigureAwait(false)
                       ?? await TryShowFolderFilmAsync(file, run, ct).ConfigureAwait(false)
@@ -678,12 +665,7 @@ public sealed class IdentificationService : IDisposable
         try
         {
             var fetched = new List<SeasonDetails>();
-            context = context with
-            {
-                ShowName = show.Name,
-                ShowYear = show.Year,
-                Numbering = () => run.Provider.GetNumberingAsync(show.TmdbId.Value, ct),
-            };
+            context = context.ForShow(show.Name, show.Year, () => run.Provider.GetNumberingAsync(show.TmdbId.Value, ct));
             var match = await ResolveRuleEpisodesAsync(show, parsed, preferStored: true, fetched, run, context, ct).ConfigureAwait(false);
 
             // The file's own season came from storage and may be stale (a new episode, or a name TMDB has filled in

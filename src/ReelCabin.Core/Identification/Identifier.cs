@@ -352,12 +352,7 @@ public sealed class Identifier(IMetadataProvider provider)
                 ? await provider.GetSeasonAsync(show.TmdbId, number, ct).ConfigureAwait(false)
                 : null;
 
-        context = context with
-        {
-            ShowName = show.Name,
-            ShowYear = show.Year,
-            Numbering = () => provider.GetNumberingAsync(show.TmdbId, ct),
-        };
+        context = context.ForShow(show.Name, show.Year, () => provider.GetNumberingAsync(show.TmdbId, ct));
         return await EpisodeResolver.ResolveAsync(parsed, Season, () => Task.FromResult(show.SeasonNumbers), context)
             .ConfigureAwait(false);
     }
