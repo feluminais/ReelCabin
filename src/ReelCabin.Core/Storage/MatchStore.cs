@@ -9,6 +9,12 @@ namespace ReelCabin.Core.Storage;
 /// <summary>A show folder and parsed title whose episodes belong to one title.</summary>
 public sealed record MatchRule(int FolderId, string ShowFolder, string ParsedTitle);
 
+/// <summary>A file's match as stored: its title, how it was made, and its episode links (ids, ascending).</summary>
+public sealed record CurrentMatch(int TitleId, string Source, double Confidence, string Status, IReadOnlyList<int> EpisodeIds, int? Part);
+
+/// <summary>A confirmed correction: the file's new title and episodes, and the match the viewer saw before it.</summary>
+public sealed record RepairWrite(int FileId, CurrentMatch Seen, int TitleId, IReadOnlyList<int> EpisodeIds, int? Part);
+
 /// <summary>
 /// Which title and episodes each file is, the review candidates for files nobody could place, and the
 /// match rules. Every method that changes a file runs in one transaction.
@@ -625,6 +631,58 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
             CollectionStore.Follow(connection, transaction, from, newTitleId);
             TitleOrderStore.Follow(connection, transaction, from, newTitleId);
         }
+    }
+
+    /// <summary>The file's title, how it was matched and its episode links, or null when it is linked to no title.</summary>
+    public CurrentMatch? MatchOf(int fileId)
+    {
+        using var connection = db.Open();
+        using var transaction = connection.BeginTransaction();
+        return MatchOf(connection, transaction, fileId);
+    }
+
+    private static CurrentMatch? MatchOf(SqliteConnection connection, SqliteTransaction transaction, int fileId)
+    {
+        var link = connection.QuerySingleOrDefault<(long TitleId, string Source, double Confidence)?>(
+            "SELECT title_id, source, confidence FROM file_titles WHERE file_id = @fileId ORDER BY title_id LIMIT 1",
+            new { fileId }, transaction);
+        if (link is not { } found) return null;
+
+        var episodes = EpisodesOf(connection, transaction, fileId);
+        var status = connection.ExecuteScalar<string>("SELECT status FROM files WHERE id = @fileId", new { fileId }, transaction) ?? "";
+        return new CurrentMatch(
+            (int)found.TitleId, found.Source, found.Confidence, status,
+            [.. episodes.Select(e => (int)e.Episode).Order()], episodes.Select(e => (int?)e.Part).FirstOrDefault());
+    }
+
+    /// <summary>
+    /// Writes confirmed episode corrections in one transaction. Each file is read again first: one whose title, source,
+    /// episodes or status differ from what the viewer saw is left as it is and returned. A correction keeps the file's
+    /// source and confidence, and a file that moves to another title becomes the viewer's own match. Watch marks
+    /// follow the file (<see cref="WatchHistory.FollowFile"/>), and its progress stays with it.
+    /// </summary>
+    public IReadOnlyList<int> ApplyRepairs(IReadOnlyList<RepairWrite> writes)
+    {
+        using var connection = db.Open();
+        using var transaction = BeginWrite(connection);
+        var changed = new List<int>();
+        foreach (var write in writes)
+        {
+            var now = MatchOf(connection, transaction, write.FileId);
+            if (now is null || now.TitleId != write.Seen.TitleId || now.Source != write.Seen.Source || now.Status != "matched"
+                || !now.EpisodeIds.SequenceEqual(write.Seen.EpisodeIds) || now.Part != write.Seen.Part)
+            {
+                changed.Add(write.FileId);
+                continue;
+            }
+
+            var source = write.TitleId == now.TitleId ? now.Source : UserSource;
+            var confidence = write.TitleId == now.TitleId ? now.Confidence : 1.0;
+            WriteMatch(connection, transaction, write.FileId, write.TitleId, write.EpisodeIds, write.Part, confidence, source);
+        }
+
+        transaction.Commit();
+        return changed;
     }
 
     /// <summary>Takes the write lock up front, so the user-link check and the write cannot be split by another writer.</summary>

@@ -26,7 +26,7 @@ internal static partial class AlternativeOrders
 
     public enum Verdict { None, Found, Ambiguous }
 
-    public sealed record Result(Verdict Verdict, IReadOnlyList<EpisodeDetails> Episodes)
+    public sealed record Result(Verdict Verdict, IReadOnlyList<EpisodeDetails> Episodes, string? Reason = null)
     {
         public static Result None { get; } = new(Verdict.None, []);
         public static Result Ambiguous { get; } = new(Verdict.Ambiguous, []);
@@ -111,17 +111,25 @@ internal static partial class AlternativeOrders
             if (support == Support.Direct) return Result.None;
 
             var aired = year is { } y && episodes.All(e => e.AirDate is { } at && Math.Abs(at.Year - y) <= 1);
-            return mapped || aired ? Found(episodes) : Result.None;
+            if (!mapped && !aired) return Result.None;
+            return Found(episodes, mapped
+                ? $"Part {part}: the show's episode groups and air dates agree"
+                : "Numbered past the season's end, and listed in one of the show's episode groups");
         }
 
         var inRun = year is { } fileYear && Run(targetSeason) is { } targetRun && Within(targetRun, fileYear)
                     && (own is null || Run(own) is not { } ownRun || !Within(ownRun, fileYear));
         var clues = 1 + (inRun ? 1 : 0) + (mapped ? 1 : 0);
-        return clues >= 2 ? Found(episodes) : Result.None;
+        if (clues < 2) return Result.None;
+
+        var why = new List<string> { "the folder or title names it" };
+        if (inRun) why.Add($"{year} falls in its run");
+        if (mapped) why.Add($"part {part} by episode groups and air dates");
+        return Found(episodes, $"Season {target}: {string.Join(", ", why)}");
     }
 
-    private static Result Found(List<EpisodeDetails> episodes) =>
-        new(Verdict.Found, [.. episodes.OrderBy(e => e.Season).ThenBy(e => e.Number)]);
+    private static Result Found(List<EpisodeDetails> episodes, string reason) =>
+        new(Verdict.Found, [.. episodes.OrderBy(e => e.Season).ThenBy(e => e.Number)], reason);
 
     /// <summary>
     /// Every episode the number can be in the season: itself when the season has it (and it lies in the named part),

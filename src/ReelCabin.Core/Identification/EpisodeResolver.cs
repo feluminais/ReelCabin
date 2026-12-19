@@ -12,6 +12,9 @@ namespace ReelCabin.Core.Identification;
 /// </param>
 public sealed record EpisodeMatch(IReadOnlyList<EpisodeDetails> Episodes, int? Part = null)
 {
+    /// <summary>Why the file holds other episodes than its numbers say, for a person checking it. Null when nothing needs saying.</summary>
+    public string? Reason { get; init; }
+
     public static EpisodeMatch None { get; } = new([]);
 }
 
@@ -85,15 +88,15 @@ public static class EpisodeResolver
         var number = parsed.Season ?? 1;
         var own = await season(number).ConfigureAwait(false);
 
-        if (!HasTitles(parsed) && await OtherOrderAsync().ConfigureAwait(false) is { } placed)
-            return placed.Verdict == AlternativeOrders.Verdict.Found ? new EpisodeMatch(placed.Episodes) : null;
+        if (!HasTitles(parsed) && await OtherOrderAsync().ConfigureAwait(false) is { } placed) return Placed(placed);
 
         var match = await ByNameAsync().ConfigureAwait(false);
         if (!HasTitles(parsed) || match is { Episodes.Count: > 0 }) return match;
 
-        return await OtherOrderAsync().ConfigureAwait(false) is { } fallback
-            ? fallback.Verdict == AlternativeOrders.Verdict.Found ? new EpisodeMatch(fallback.Episodes) : null
-            : match;
+        return await OtherOrderAsync().ConfigureAwait(false) is { } fallback ? Placed(fallback) : match;
+
+        static EpisodeMatch? Placed(AlternativeOrders.Result result) =>
+            result.Verdict == AlternativeOrders.Verdict.Found ? new EpisodeMatch(result.Episodes) { Reason = result.Reason } : null;
 
         // The show's other numberings, when the file's numbers give a reason to look. Null when they decide nothing.
         async Task<AlternativeOrders.Result?> OtherOrderAsync()
@@ -131,7 +134,12 @@ public static class EpisodeResolver
                     : await ElsewhereAsync(specials).ConfigureAwait(false);
             }
 
-            if (byTitle || !TitleDisagrees(parsed, episodes)) return new EpisodeMatch(episodes);
+            if (byTitle || !TitleDisagrees(parsed, episodes))
+            {
+                var merged = byTitle && episodes.Count < parsed.Episodes.Distinct().Count()
+                             && episodes.All(e => e.Season == own.Season && parsed.Episodes.Contains(e.Number));
+                return new EpisodeMatch(episodes) { Reason = merged ? MergedReason : null };
+            }
 
             // The title names another episode: that one, or none rather than the wrong one at the number.
             return await ElsewhereAsync(specials).ConfigureAwait(false) ?? EpisodeMatch.None;
@@ -471,6 +479,8 @@ public static class EpisodeResolver
 
         static bool Near(double minutes, int runtime) => Math.Abs(minutes - runtime) <= runtime * MergedRuntimeTolerance;
     }
+
+    internal const string MergedReason = "TMDB lists this story as one episode";
 
     /// <summary>The share either way a file's length may differ from TMDB's runtime and still fit it.</summary>
     private const double MergedRuntimeTolerance = 0.2;

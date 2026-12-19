@@ -49,6 +49,19 @@ public interface IOwnerLibrary : ICollectionLibrary
     Task<IReadOnlyList<int>> ApplyFolderMatchAsync(FolderMatchProposal proposal, CancellationToken ct);
 
     /// <summary>
+    /// What reading the show's matched files again would change (see <see cref="EpisodeRepairProposal"/>), with the
+    /// files of its folders that are on a film and are one of its episodes. Nothing is stored. Throws
+    /// <see cref="MetadataUnavailableException"/> when TMDB cannot answer.
+    /// </summary>
+    Task<EpisodeRepairProposal> ProposeEpisodeRepairsAsync(int titleId, CancellationToken ct);
+
+    /// <summary>
+    /// Stores the rows of a proposal the viewer ticked. A file changed since the preview is left as it is. Watch marks
+    /// follow the files and their progress stays with them.
+    /// </summary>
+    Task<EpisodeRepairOutcome> ApplyEpisodeRepairsAsync(EpisodeRepairProposal proposal, IReadOnlyCollection<int> fileIds, CancellationToken ct);
+
+    /// <summary>
     /// Links the file to an episode chosen by the user, on the episode's show: as the whole episode (one more version
     /// when the episode has a file already), or as part <paramref name="part"/> of it, counted from 1. The choice
     /// stays through later scans.

@@ -753,17 +753,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         }
 
         var own = parsed.Season ?? 1;
-        var context = new EpisodeContext
-        {
-            Folders = EpisodeContext.FoldersOf(file.RelPath),
-            DurationS = file.DurationS,
-            Neighbors = parsed.ShowFolder is { Length: > 0 } showFolder
-                ? () => [.. _files.Below(file.FolderId, showFolder).Where(f => f.Id != file.Id).Select(f => f.Parsed)]
-                : null,
-            ShowName = show.Name,
-            ShowYear = show.Year,
-            Numbering = () => _provider.GetNumberingAsync(show.TmdbId, ct),
-        };
+        var context = ContextFor(file, show, ct);
         var resolved = await EpisodeResolver.ResolveAsync(parsed, Season, () => Task.FromResult(show.SeasonNumbers), context)
                            .ConfigureAwait(false)
                        ?? new EpisodeMatch(
