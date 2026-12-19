@@ -485,6 +485,19 @@ public sealed class IdentificationService : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// The file's folders, its length and the other files of its show folder (read only when a double file's end has
+    /// to be told), for the episode lookup.
+    /// </summary>
+    private EpisodeContext ContextOf(MediaFileRow file, double? duration) => new()
+    {
+        Folders = EpisodeContext.FoldersOf(file.RelPath),
+        DurationS = duration,
+        Neighbors = file.Parsed.ShowFolder is { Length: > 0 } showFolder
+            ? () => [.. _files.Below(file.FolderId, showFolder).Where(f => f.Id != file.Id).Select(f => f.Parsed)]
+            : null,
+    };
+
     /// <summary>Identifies one file. Returns why the run must stop, or null.</summary>
     private async Task<MetadataProblem?> IdentifyAsync(MediaFileRow file, Run run, CancellationToken ct)
     {
@@ -513,10 +526,11 @@ public sealed class IdentificationService : IDisposable
             }
         }
 
+        var context = ContextOf(file, duration);
         var outcome = await TryOvaSpecialAsync(file, run, ct).ConfigureAwait(false)
-                      ?? await TryRuleAsync(file, run, ct).ConfigureAwait(false)
+                      ?? await TryRuleAsync(file, run, context, ct).ConfigureAwait(false)
                       ?? await TryShowFolderFilmAsync(file, run, ct).ConfigureAwait(false)
-                      ?? new Outcome(await run.Identifier.IdentifyAsync(file.Parsed, fullPath, duration, tags, ct).ConfigureAwait(false));
+                      ?? new Outcome(await run.Identifier.IdentifyAsync(file.Parsed, fullPath, duration, tags, ct, context).ConfigureAwait(false));
         var result = outcome.Result;
         if (_standIn() is { Reason: UnavailableReason.RateLimited } standIn) run.StandingInFor = standIn;
 
@@ -654,7 +668,7 @@ public sealed class IdentificationService : IDisposable
     /// An episode inside a show folder that has a rule for its parsed title goes to the rule's show without
     /// asking TMDB which show it is. Movies and loose files never use rules.
     /// </summary>
-    private async Task<Outcome?> TryRuleAsync(MediaFileRow file, Run run, CancellationToken ct)
+    private async Task<Outcome?> TryRuleAsync(MediaFileRow file, Run run, EpisodeContext context, CancellationToken ct)
     {
         var parsed = file.Parsed;
         if (parsed.Kind != MediaKind.Episode || string.IsNullOrEmpty(parsed.ShowFolder)) return null;
@@ -664,14 +678,20 @@ public sealed class IdentificationService : IDisposable
         try
         {
             var fetched = new List<SeasonDetails>();
-            var match = await ResolveRuleEpisodesAsync(show, parsed, preferStored: true, fetched, run, ct).ConfigureAwait(false);
+            context = context with
+            {
+                ShowName = show.Name,
+                ShowYear = show.Year,
+                Numbering = () => run.Provider.GetNumberingAsync(show.TmdbId.Value, ct),
+            };
+            var match = await ResolveRuleEpisodesAsync(show, parsed, preferStored: true, fetched, run, context, ct).ConfigureAwait(false);
 
             // The file's own season came from storage and may be stale (a new episode, or a name TMDB has filled in
             // since): ask TMDB once more when it gave no episode. Other seasons the lookup fetched say nothing about that.
             var number = parsed.Season ?? 1;
             if (match is not { Episodes.Count: > 0 } && fetched.All(s => s.Season != number))
             {
-                match = await ResolveRuleEpisodesAsync(show, parsed, preferStored: false, fetched, run, ct).ConfigureAwait(false);
+                match = await ResolveRuleEpisodesAsync(show, parsed, preferStored: false, fetched, run, context, ct).ConfigureAwait(false);
             }
 
             if (match is null)
@@ -812,11 +832,13 @@ public sealed class IdentificationService : IDisposable
     /// to be looked up in the other seasons.
     /// </summary>
     private Task<EpisodeMatch?> ResolveRuleEpisodesAsync(
-        TitleRow show, ParsedMedia parsed, bool preferStored, List<SeasonDetails> fetched, Run run, CancellationToken ct) =>
+        TitleRow show, ParsedMedia parsed, bool preferStored, List<SeasonDetails> fetched, Run run, EpisodeContext context,
+        CancellationToken ct) =>
         EpisodeResolver.ResolveAsync(
             parsed,
             number => RuleSeasonAsync(show, number, preferStored, fetched, run, ct),
-            () => RuleSeasonNumbersAsync(show, run, ct));
+            () => RuleSeasonNumbersAsync(show, run, ct),
+            context);
 
     private static async Task<IReadOnlyList<int>> RuleSeasonNumbersAsync(TitleRow show, Run run, CancellationToken ct)
     {
@@ -923,6 +945,7 @@ public sealed class IdentificationService : IDisposable
 
         private readonly Dictionary<(int, TitleKind), Task<TitleDetails>> _titles = [];
         private readonly Dictionary<(int, int), Task<SeasonDetails>> _seasons = [];
+        private readonly Dictionary<int, Task<ShowNumbering?>> _numbering = [];
         private readonly Dictionary<(string, int?, TitleKind), Task<IReadOnlyList<SearchCandidate>>> _searches = [];
 
         public Task<IReadOnlyList<SearchCandidate>> SearchAsync(string title, int? year, TitleKind kind, CancellationToken ct) =>
@@ -939,6 +962,9 @@ public sealed class IdentificationService : IDisposable
 
         public Task<SeasonDetails> GetSeasonAsync(int showTmdbId, int season, CancellationToken ct) =>
             Cached(_seasons, (showTmdbId, season), () => inner.GetSeasonAsync(showTmdbId, season, ct));
+
+        public Task<ShowNumbering?> GetNumberingAsync(int showTmdbId, CancellationToken ct) =>
+            Cached(_numbering, showTmdbId, () => inner.GetNumberingAsync(showTmdbId, ct));
 
         private async Task<T> Counted<T>(Func<Task<T>> ask)
         {

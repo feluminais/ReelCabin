@@ -18,7 +18,10 @@ public sealed class SchemaV26Tests : IDisposable
     }
 
     /// <summary>Takes the tables of a new library back to what version 25 had.</summary>
-    internal static void DowngradeToV25(SqliteConnection connection) => connection.Execute(
+    internal static void DowngradeToV25(SqliteConnection connection)
+    {
+        SchemaV27Tests.DowngradeToV26(connection);
+        connection.Execute(
         """
         DROP INDEX ix_collections_user;
         ALTER TABLE collections DROP COLUMN color;
@@ -28,6 +31,7 @@ public sealed class SchemaV26Tests : IDisposable
         ALTER TABLE collections DROP COLUMN name_revision;
         PRAGMA user_version = 25;
         """);
+    }
 
     [Fact]
     public void SchemaV26_Upgrade_GivesTheCollectionsToTheOwner_WithTheirTitles()
@@ -46,7 +50,7 @@ public sealed class SchemaV26Tests : IDisposable
         SqliteConnection.ClearAllPools();
 
         var upgraded = new LibraryDatabase(DbPath);
-        using (var connection = upgraded.Open()) Assert.Equal(26, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        using (var connection = upgraded.Open()) Assert.Equal(27, connection.ExecuteScalar<int>("PRAGMA user_version"));
         var collections = new CollectionStore(upgraded);
         Assert.Equal([new CollectionRow(3, "Crime", 2, "/customposter1.png", Revision: 1)], collections.All());
         Assert.Equal([new CollectionMember(3, 7, 1)], collections.Members());

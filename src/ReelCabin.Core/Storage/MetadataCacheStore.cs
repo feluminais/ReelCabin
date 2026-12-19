@@ -113,6 +113,26 @@ public sealed class MetadataCacheStore(LibraryDatabase db, TimeProvider? timePro
         transaction.Commit();
     }
 
+    /// <summary>The show's stored numbering and when it was fetched, or null.</summary>
+    public (ShowNumbering Numbering, DateTimeOffset FetchedAt)? GetNumbering(int showTmdbId)
+    {
+        using var connection = db.Open();
+        var row = connection.QuerySingleOrDefault<Row>(
+            "SELECT json, fetched_at AS FetchedAt FROM numbering_cache WHERE tmdb_id = @showTmdbId", new { showTmdbId });
+        return row is null ? null : (JsonSerializer.Deserialize<ShowNumbering>(row.Json, Json)!, ParseTime(row.FetchedAt));
+    }
+
+    public void PutNumbering(int showTmdbId, ShowNumbering numbering, DateTimeOffset fetchedAt)
+    {
+        using var connection = db.Open();
+        connection.Execute(
+            """
+            INSERT INTO numbering_cache(tmdb_id, json, fetched_at) VALUES (@showTmdbId, @json, @fetchedAt)
+            ON CONFLICT(tmdb_id) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at
+            """,
+            new { showTmdbId, json = JsonSerializer.Serialize(numbering, Json), fetchedAt = FileStore.FormatTime(fetchedAt) });
+    }
+
     /// <summary>The cached season numbers of a show, ascending.</summary>
     public IReadOnlyList<int> CachedSeasonNumbers(CacheScope scope, int showTmdbId)
     {

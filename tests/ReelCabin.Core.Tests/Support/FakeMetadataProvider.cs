@@ -158,6 +158,20 @@ public sealed class FakeMetadataProvider : IMetadataProvider
             : throw new MetadataUnavailableException(UnavailableReason.ServerError, "TMDB answered 404.");
     }
 
+    /// <summary>The shows whose numbering was asked for, in order.</summary>
+    public List<int> NumberingFetches { get; } = [];
+
+    /// <summary>Each show's season names and alternative orders. A show without one answers null.</summary>
+    public Dictionary<int, ShowNumbering> Numberings { get; } = [];
+
+    public Task<ShowNumbering?> GetNumberingAsync(int showTmdbId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        ThrowIfUnavailable();
+        NumberingFetches.Add(showTmdbId);
+        return Task.FromResult(Numberings.GetValueOrDefault(showTmdbId));
+    }
+
     public Task<SeasonDetails> GetSeasonWithOmdbScoresAsync(int showTmdbId, int season, CancellationToken ct)
     {
         OmdbScoreFetches.Add((showTmdbId, season));

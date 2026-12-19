@@ -248,6 +248,14 @@ CREATE TABLE season_cache (
     PRIMARY KEY (scope, tmdb_id, season)
 );
 
+-- A show's season names in every language and its alternative episode orders (ShowNumbering), read only for files
+-- numbered differently from the show's seasons. tmdb_id is the show's TMDB id.
+CREATE TABLE numbering_cache (
+    tmdb_id    INTEGER PRIMARY KEY,
+    json       TEXT    NOT NULL,
+    fetched_at TEXT    NOT NULL
+);
+
 -- An episode rating the user typed in place of a source's own. show_id is the show's TMDB id.
 CREATE TABLE episode_ratings (
     show_id INTEGER NOT NULL,

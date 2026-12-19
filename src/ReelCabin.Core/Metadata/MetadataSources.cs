@@ -122,6 +122,10 @@ public sealed class MetadataSources(
 
     public Task<string?> GetEpisodeOverviewAsync(string episodeImdbId, CancellationToken ct) => omdb.GetEpisodeOverviewAsync(episodeImdbId, ct);
 
+    /// <summary>TMDB's, for a show it knows. OMDb has no alternative orders.</summary>
+    public Task<ShowNumbering?> GetNumberingAsync(int showTmdbId, CancellationToken ct) =>
+        ImdbKeys.IsImdbKey(showTmdbId) || !hasTmdbKey() ? Task.FromResult<ShowNumbering?>(null) : tmdb.GetNumberingAsync(showTmdbId, ct);
+
     /// <summary>The titles found, each under the key the app already holds it by, when it does.</summary>
     private async Task<IReadOnlyList<SearchCandidate>> HeldKeysAsync(IReadOnlyList<SearchCandidate> found, CancellationToken ct)
     {

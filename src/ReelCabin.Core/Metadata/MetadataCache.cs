@@ -354,6 +354,31 @@ public sealed class MetadataCache(
 
     public Task<string?> GetEpisodeOverviewAsync(string episodeImdbId, CancellationToken ct) => inner.GetEpisodeOverviewAsync(episodeImdbId, ct);
 
+    /// <summary>How long a show's stored numbering is used before it is asked for again.</summary>
+    public static readonly TimeSpan NumberingLifetime = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// The stored numbering while it is younger than <see cref="NumberingLifetime"/>, else the source's. When the source
+    /// cannot answer, an older copy is served.
+    /// </summary>
+    public async Task<ShowNumbering?> GetNumberingAsync(int showTmdbId, CancellationToken ct)
+    {
+        var stored = store.GetNumbering(showTmdbId);
+        var now = _clock.GetUtcNow();
+        if (stored is { } fresh && now - fresh.FetchedAt < NumberingLifetime) return fresh.Numbering;
+
+        try
+        {
+            var numbering = await inner.GetNumberingAsync(showTmdbId, ct).ConfigureAwait(false);
+            if (numbering is not null) store.PutNumbering(showTmdbId, numbering, now);
+            return numbering ?? stored?.Numbering;
+        }
+        catch (MetadataUnavailableException) when (stored is not null)
+        {
+            return stored.Value.Numbering;
+        }
+    }
+
     /// <summary>
     /// Fetches one season again whatever the cache says and returns what the sources answered now. The cache keeps the
     /// IMDb score it had for an episode this answer leaves out, so the stored season can hold a score the result lacks.
