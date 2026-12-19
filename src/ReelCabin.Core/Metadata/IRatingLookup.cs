@@ -10,6 +10,12 @@ public interface IRatingLookup
     // Some shows use continuous episode numbers across TMDB seasons and a single season in the pack.
     IReadOnlyDictionary<int, ImdbRating>? AbsoluteRatings(string showImdbId, SeasonDetails details) => null;
 
+    /// <summary>
+    /// The season rated by placing its episodes on IMDb's by title across the show. Null from a source that can't, or when
+    /// no title matches.
+    /// </summary>
+    SeasonDetails? PlaceSeason(string showImdbId, SeasonDetails details) => null;
+
     Task<ImdbRating?> GetTitleAsync(string imdbId, CancellationToken ct);
 
     /// <summary>The ratings of one season's episodes, by episode number. An episode with no rating is left out.</summary>

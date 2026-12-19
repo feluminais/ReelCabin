@@ -199,14 +199,17 @@ public sealed class MetadataCache(
         var scope = ScopeOf(showTmdbId, TitleKind.Show);
         if (store.GetSeason(scope, showTmdbId, season) is not { } entry) return null;
         var id = store.GetTitle(scope, showTmdbId, TitleKind.Show)?.Details.ImdbId;
-        return RatingProjection.Apply(WithAbsoluteRatings(entry.Details, id, showTmdbId), source()) with { ShowImdbId = id };
+        return RatingProjection.Apply(WithPackRatings(entry.Details, id, showTmdbId), source()) with { ShowImdbId = id };
     }
 
-    private SeasonDetails WithAbsoluteRatings(SeasonDetails season, string? id, int showTmdbId)
+    // The pack's scores for a season it can place by title, or numbers that continue across seasons. The same season
+    // when it can do neither.
+    private SeasonDetails WithPackRatings(SeasonDetails season, string? id, int showTmdbId)
     {
         if (!ImdbOn || id is null || season.AnsweredBy(TitleSource.Omdb, showTmdbId)
             || season.Episodes.All(e => e.ImdbFromFile)) return season;
-        return ratings!.AbsoluteRatings(id, season) is { } found ? WithImdb(season, found) : season;
+        if (ratings!.PlaceSeason(id, season) is { } placed) return placed;
+        return ratings.AbsoluteRatings(id, season) is { } found ? WithImdb(season, found) : season;
     }
 
     /// <summary>
@@ -277,7 +280,7 @@ public sealed class MetadataCache(
         catch (MetadataUnavailableException e) when (entry is not null)
         {
             LogStored(showTmdbId, TitleKind.Show, title?.Details.Name, e);
-            return RatingProjection.Apply(WithAbsoluteRatings(entry.Details, title?.Details.ImdbId, showTmdbId), source()) with
+            return RatingProjection.Apply(WithPackRatings(entry.Details, title?.Details.ImdbId, showTmdbId), source()) with
             {
                 RatingsIssue = SeasonRatingsIssue.RefreshFailed,
                 ShowImdbId = title?.Details.ImdbId,
@@ -469,10 +472,19 @@ public sealed class MetadataCache(
             {
                 if (store.GetSeason(CacheScope.Library, details.TmdbId, season) is not { } entry) continue;
 
-                var found = data.AbsoluteRatings(imdbId, entry.Details) ?? data.Season(imdbId, season);
-                if (found.Count == 0) continue;
+                SeasonDetails merged;
+                if (data.Rate(imdbId, entry.Details) is { } placed)
+                {
+                    merged = placed;
+                }
+                else
+                {
+                    var found = data.AbsoluteRatings(imdbId, entry.Details) ?? data.Season(imdbId, season);
+                    if (found.Count == 0) continue;
 
-                var merged = WithImdb(entry.Details, found);
+                    merged = WithImdb(entry.Details, found);
+                }
+
                 if (merged.Episodes.SequenceEqual(entry.Details.Episodes)) continue;
 
                 store.PutSeason(CacheScope.Library, details.TmdbId, merged, entry.FetchedAt, now);
@@ -637,7 +649,7 @@ public sealed class MetadataCache(
             return (WithImdb(details, found: null, old?.Details), _clock.GetUtcNow(), details);
 
         details = ImdbNumbering.Carry(details, old?.Details);
-        var rated = WithAbsoluteRatings(details, show?.ImdbId, showTmdbId);
+        var rated = WithPackRatings(details, show?.ImdbId, showTmdbId);
         if (!ReferenceEquals(rated, details)) return (WithImdb(rated, null, old?.Details), _clock.GetUtcNow(), rated);
 
         var (found, issue) = await LookUpSeasonAsync(show, season, ct).ConfigureAwait(false);
@@ -656,11 +668,14 @@ public sealed class MetadataCache(
         {
             Episodes = season.Episodes.Select(e =>
             {
-                var old = before?.GetValueOrDefault(e.Number) is { } earlier && SameEpisode(e, earlier) && earlier.ImdbNumber == e.ImdbNumber
+                // An episode IMDb has no place for keeps no score from before.
+                var old = e.ImdbEpisode != 0 && before?.GetValueOrDefault(e.Number) is { } earlier && SameEpisode(e, earlier)
+                    && earlier.ImdbNumber == e.ImdbNumber && earlier.ImdbSeason == e.ImdbSeason
                     ? earlier
                     : null;
                 var rated = e;
-                if (found?.TryGetValue(e.ImdbNumber, out var rating) == true)
+                // A season's scores are IMDb's season of the same number, which an episode IMDb files elsewhere is not in.
+                if (e.ImdbSeason is null && found?.TryGetValue(e.ImdbNumber, out var rating) == true)
                     rated = WithOmdbBeside(e with { ImdbRating = rating.Value, ImdbVotes = rating.Votes, ImdbFrom = rating.From }, e.OmdbScore);
                 else if (e.ImdbRating is null && old is { ImdbRating: not null })
                     rated = e with { ImdbRating = old.ImdbRating, ImdbVotes = old.ImdbVotes, ImdbFrom = old.ImdbFrom };
@@ -681,7 +696,7 @@ public sealed class MetadataCache(
         OmdbAsked = true,
         Episodes = season.Episodes.Select(e =>
         {
-            if (!found.TryGetValue(e.ImdbNumber, out var rating)) return e;
+            if (e.ImdbSeason is not null || !found.TryGetValue(e.ImdbNumber, out var rating)) return e;
 
             return e.ImdbFromFile
                 ? e with { OmdbRating = rating.Value, OmdbVotes = rating.Votes }
@@ -718,7 +733,7 @@ public sealed class MetadataCache(
         IReadOnlyDictionary<int, ImdbRating>? found;
         SeasonDetails placed;
         // Repair cached misses immediately, even if the normal retry is days away.
-        var rated = WithAbsoluteRatings(entry.Details, imdbId, showTmdbId);
+        var rated = WithPackRatings(entry.Details, imdbId, showTmdbId);
         if (!ReferenceEquals(rated, entry.Details))
         {
             if (rated.Episodes.SequenceEqual(entry.Details.Episodes)) return entry;

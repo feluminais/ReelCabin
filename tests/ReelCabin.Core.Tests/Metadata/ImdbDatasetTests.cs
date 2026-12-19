@@ -16,10 +16,15 @@ internal static class ImdbFiles
 {
     public const string RatingsHeader = "tconst\taverageRating\tnumVotes";
     public const string EpisodesHeader = "tconst\tparentTconst\tseasonNumber\tepisodeNumber";
+    public const string BasicsHeader = "tconst\ttitleType\tprimaryTitle\toriginalTitle\tisAdult\tstartYear\tendYear\truntimeMinutes\tgenres";
 
     public static MemoryStream Ratings(params string[] rows) => Gzip(RatingsHeader, rows);
 
     public static MemoryStream Episodes(params string[] rows) => Gzip(EpisodesHeader, rows);
+
+    /// <summary>An episode's row of title.basics: its number, title and year.</summary>
+    public static MemoryStream Basics(params (string Id, string Title, int Year)[] rows) =>
+        Gzip(BasicsHeader, [.. rows.Select(r => $"{r.Id}\ttvEpisode\t{r.Title}\t{r.Title}\t0\t{r.Year}\t\\N\t22\tComedy")]);
 
     public static MemoryStream Gzip(string header, params string[] rows)
     {
@@ -76,6 +81,58 @@ public sealed class ImdbDatasetTests : IDisposable
         Assert.Null(_data.AbsoluteRatings("tt0388629", SeasonRestart()));
 
         static SeasonDetails SeasonRestart() => new(2, [new EpisodeDetails(2, 1, "First", 24, null)]);
+    }
+
+    [Fact]
+    public void EpisodeTitles_PlaceASeasonIMDbFilesElsewhere()
+    {
+        // Futurama: TMDB's season 6 is IMDb's season 7.
+        _data.Import(
+            ImdbFiles.Ratings("tt1630889\t7.8\t2883", "tt1630890\t7.1\t2607", "tt0000009\t7.9\t1062"),
+            ImdbFiles.Episodes("tt1630889\ttt0149460\t7\t1", "tt1630890\ttt0149460\t7\t2", "tt0000009\ttt0149460\t6\t2"),
+            Day, ct: TestContext.Current.CancellationToken,
+            basics: () => ImdbFiles.Basics(("tt1630889", "Rebirth", 2010), ("tt1630890", "In-A-Gadda-Da-Leela", 2010),
+                ("tt0000009", "Bender's Big Score: Part 2", 2008), ("tt0000010", "Unrated", 2010)));
+        var season = new SeasonDetails(6,
+            [new EpisodeDetails(6, 1, "Rebirth", 22, new DateOnly(2010, 6, 24)), new EpisodeDetails(6, 2, "In-A-Gadda-Da-Leela", 22, new DateOnly(2010, 6, 24))]);
+
+        var rated = _data.Rate("tt0149460", season)!;
+
+        Assert.Equal([7.8, 7.1], rated.Episodes.Select(e => e.ImdbRating));
+        Assert.All(rated.Episodes, e => Assert.Equal(7, e.ImdbSeason));
+    }
+
+    [Fact]
+    public void APackLoadedWithoutTitles_IsLeftToNumbers()
+    {
+        ImportSample();
+
+        Assert.Null(_data.Rate("tt3032476", new SeasonDetails(2, [new EpisodeDetails(2, 6, "Bali Ha'i", 47, null)])));
+    }
+
+    [Fact]
+    public void APackFromBeforeTitles_GetsTheColumns_AndKeepsItsRatings()
+    {
+        var path = Path.Combine(_dir, "old.db");
+        using (var old = new SqliteConnection($"Data Source={path}"))
+        {
+            old.Open();
+            using var command = old.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE titles (id INTEGER PRIMARY KEY, rating REAL NOT NULL, votes INTEGER NOT NULL);
+                CREATE TABLE episodes (show INTEGER NOT NULL, season INTEGER NOT NULL, episode INTEGER NOT NULL, rating REAL NOT NULL,
+                    votes INTEGER NOT NULL, PRIMARY KEY (show, season, episode)) WITHOUT ROWID;
+                CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                INSERT INTO episodes VALUES (3032476, 2, 6, 8.4, 21000);
+                INSERT INTO meta VALUES ('data_date', '2026-12-01T06:00:00.0000000+00:00'), ('titles', '1'), ('episodes', '1');
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        var data = new ImdbDataset(path);
+
+        Assert.Equal(8.4, data.Season("tt3032476", 2)[6].Value);
+        Assert.Null(data.Rate("tt3032476", new SeasonDetails(2, [new EpisodeDetails(2, 6, "Bali Ha'i", 47, null)])));
     }
 
     [Fact]
@@ -320,9 +377,12 @@ public sealed class ImdbDataUpdaterTests : IDisposable
             () => _settings.Load().HasImdbRatings);
         var hub = new ActivityHub(_clock);
         _refresher = new MetadataRefresher(_cache, _titles, new Connectivity(_ => Task.FromResult(true), _clock, hub), hub, _clock);
-        _answer = url => url == ImdbDataUpdater.RatingsUrl
-            ? File(ImdbFiles.Ratings("tt0113277\t8.3\t750000", "tt3032476\t9.0\t700000", "tt4477554\t8.4\t21000"))
-            : File(ImdbFiles.Episodes("tt4477554\ttt3032476\t2\t6"));
+        _answer = url => url switch
+        {
+            ImdbDataUpdater.RatingsUrl => File(ImdbFiles.Ratings("tt0113277\t8.3\t750000", "tt3032476\t9.0\t700000", "tt4477554\t8.4\t21000")),
+            ImdbDataUpdater.EpisodesUrl => File(ImdbFiles.Episodes("tt4477554\ttt3032476\t2\t6")),
+            _ => File(ImdbFiles.Basics(("tt4477554", "Bali Ha'i", 2016))),
+        };
     }
 
     public void Dispose()
@@ -403,7 +463,8 @@ public sealed class ImdbDataUpdaterTests : IDisposable
 
         var info = await updater.UpdateAsync(new Collect(steps), Ct);
 
-        Assert.Equal([ImdbDataUpdater.RatingsUrl, ImdbDataUpdater.EpisodesUrl], _asked);
+        Assert.Equal([ImdbDataUpdater.RatingsUrl, ImdbDataUpdater.EpisodesUrl, ImdbDataUpdater.BasicsUrl], _asked);
+        Assert.Equal(1.0, steps[^1]);
         Assert.Equal(new ImdbDatasetInfo(Published, Titles: 2, Episodes: 1), info);
         Assert.True(_settings.Load().ImdbData);
         Assert.Equal(RatingSource.Imdb, _settings.Load().LeadRating);

@@ -25,9 +25,13 @@ public sealed class ImdbDataViewModelTests : IDisposable
 
     public ImdbDataViewModelTests()
     {
-        _answer = url => url == ImdbDataUpdater.RatingsUrl
-            ? File("tconst\taverageRating\tnumVotes", "tt0113277\t8.3\t750000", "tt4477554\t8.4\t21000")
-            : File("tconst\tparentTconst\tseasonNumber\tepisodeNumber", "tt4477554\ttt3032476\t2\t6");
+        _answer = url => url switch
+        {
+            ImdbDataUpdater.RatingsUrl => File("tconst\taverageRating\tnumVotes", "tt0113277\t8.3\t750000", "tt4477554\t8.4\t21000"),
+            ImdbDataUpdater.EpisodesUrl => File("tconst\tparentTconst\tseasonNumber\tepisodeNumber", "tt4477554\ttt3032476\t2\t6"),
+            _ => File("tconst\ttitleType\tprimaryTitle\toriginalTitle\tisAdult\tstartYear\tendYear\truntimeMinutes\tgenres",
+                "tt4477554\ttvEpisode\tBali Ha'i\tBali Ha'i\t0\t2016\t\\N\t47\tCrime"),
+        };
         _stack = new ShellStack(services => services.AddSingleton(_ => new HttpClient(new Imdb(this))));
         _stack.Settings.Update(s => s with { TmdbKey = "tmdb" });
     }
@@ -74,7 +78,7 @@ public sealed class ImdbDataViewModelTests : IDisposable
         await file.DownloadCommand.ExecuteAsync(null);
         Ui.Flush();
 
-        Assert.Equal([ImdbDataUpdater.RatingsUrl, ImdbDataUpdater.EpisodesUrl], _asked);
+        Assert.Equal([ImdbDataUpdater.RatingsUrl, ImdbDataUpdater.EpisodesUrl, ImdbDataUpdater.BasicsUrl], _asked);
         Assert.Equal("Data from 1 Dec 2026. Ratings for 1 titles and 1 episodes.", file.Status);
         Assert.Equal(("Update", true, false), (file.ActionLabel, file.CanRemove, file.IsBusy));
         Assert.Null(file.Problem);

@@ -6,9 +6,9 @@ namespace ReelCabin.Core.Metadata.Imdb;
 public readonly record struct ImdbDownloadProgress(double? Fraction);
 
 /// <summary>
-/// Downloads IMDb's two rating files from IMDb's own server, loads them into <see cref="ImdbDataset"/> and gives the
-/// library's stored titles and seasons the ratings in them. Each PC fetches its own copy: IMDb allows the files for
-/// personal use and not to be passed on.
+/// Downloads IMDb's rating, episode and title files from IMDb's own server, loads them into <see cref="ImdbDataset"/>
+/// and gives the library's stored titles and seasons the ratings in them. Each PC fetches its own copy: IMDb allows the
+/// files for personal use and not to be passed on.
 /// </summary>
 public sealed class ImdbDataUpdater(
     HttpClient http,
@@ -20,6 +20,10 @@ public sealed class ImdbDataUpdater(
 {
     public const string RatingsUrl = "https://datasets.imdbws.com/title.ratings.tsv.gz";
     public const string EpisodesUrl = "https://datasets.imdbws.com/title.episode.tsv.gz";
+    public const string BasicsUrl = "https://datasets.imdbws.com/title.basics.tsv.gz";
+
+    // The share of the progress bar the episode file takes. The basics file, about four times longer, takes the rest.
+    private const double EpisodesShare = 0.2;
 
     private readonly SemaphoreSlim _one = new(1, 1);
 
@@ -27,7 +31,7 @@ public sealed class ImdbDataUpdater(
     public event Action? RatingsChanged;
 
     /// <summary>
-    /// Fetches both files and replaces what is loaded. A failure or a cancel leaves the earlier data in place.
+    /// Fetches the files and replaces what is loaded. A failure or a cancel leaves the earlier data in place.
     /// </summary>
     /// <exception cref="HttpRequestException">IMDb's server could not be reached or refused.</exception>
     /// <exception cref="InvalidDataException">What came is not the files IMDb publishes.</exception>
@@ -52,19 +56,35 @@ public sealed class ImdbDataUpdater(
             var length = episodesReply.Content.Headers.ContentLength;
             await using var episodes = await episodesReply.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
 
-            var read = new Progress(progress, length);
+            var read = new Progress(progress, length, 0, EpisodesShare);
+            var basicsRead = new Progress(progress, null, EpisodesShare, 1 - EpisodesShare);
+            HttpResponseMessage? basicsReply = null;
             ImdbDatasetInfo info;
             try
             {
-                info = await Task.Run(() => data.Import(ratings, episodes, dataDate, read, ct), ct).ConfigureAwait(false);
+                // The titles file is asked for once the episode file is read, so its connection never sits idle.
+                info = await Task.Run(() => data.Import(ratings, episodes, dataDate, read, ct, OpenBasics, basicsRead), ct).ConfigureAwait(false);
             }
             catch (IOException e) when (!ct.IsCancellationRequested)
             {
                 throw new HttpRequestException("The download from IMDb broke off.", e);
             }
+            finally
+            {
+                basicsReply?.Dispose();
+            }
 
             Use();
             return info;
+
+            // On the import's thread pool thread, which no other work waits on.
+            Stream OpenBasics()
+            {
+                basicsReply = http.GetAsync(BasicsUrl, HttpCompletionOption.ResponseHeadersRead, ct).GetAwaiter().GetResult();
+                basicsReply.EnsureSuccessStatusCode();
+                basicsRead.Length = basicsReply.Content.Headers.ContentLength;
+                return basicsReply.Content.ReadAsStream(ct);
+            }
         }
         finally
         {
@@ -111,9 +131,12 @@ public sealed class ImdbDataUpdater(
         RatingsChanged?.Invoke();
     }
 
-    private sealed class Progress(IProgress<ImdbDownloadProgress>? to, long? length) : IProgress<long>
+    // One file's bytes as its share of the whole download, which starts at from.
+    private sealed class Progress(IProgress<ImdbDownloadProgress>? to, long? length, double from, double share) : IProgress<long>
     {
+        public long? Length { get; set; } = length;
+
         public void Report(long value) =>
-            to?.Report(new ImdbDownloadProgress(length is > 0 ? Math.Clamp((double)value / length.Value, 0, 1) : null));
+            to?.Report(new ImdbDownloadProgress(Length is > 0 ? from + share * Math.Clamp((double)value / Length.Value, 0, 1) : null));
     }
 }

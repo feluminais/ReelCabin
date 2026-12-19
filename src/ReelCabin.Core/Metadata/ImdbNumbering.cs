@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Text;
-
 namespace ReelCabin.Core.Metadata;
 
 /// <summary>One of IMDb's episodes in a season, as OMDb lists it.</summary>
@@ -32,17 +29,20 @@ public static class ImdbNumbering
         };
     }
 
-    /// <summary>The places <paramref name="previous"/> found, for the episodes that are still the same.</summary>
+    /// <summary>
+    /// The places <paramref name="previous"/> found, for the episodes that are still the same. An episode IMDb had no
+    /// place for is looked for again, since IMDb may have added it.
+    /// </summary>
     public static SeasonDetails Carry(SeasonDetails season, SeasonDetails? previous)
     {
-        var before = previous?.Episodes.Where(e => e.ImdbEpisode is not null).GroupBy(e => e.Number).ToDictionary(g => g.Key, g => g.First());
+        var before = previous?.Episodes.Where(e => e.ImdbEpisode is > 0).GroupBy(e => e.Number).ToDictionary(g => g.Key, g => g.First());
         if (before is not { Count: > 0 }) return season;
 
         return season with
         {
             Episodes = [.. season.Episodes.Select(e =>
                 e.ImdbEpisode is null && before.GetValueOrDefault(e.Number) is { } old && old.Name == e.Name && old.AirDate == e.AirDate
-                    ? e with { ImdbEpisode = old.ImdbEpisode }
+                    ? e with { ImdbEpisode = old.ImdbEpisode, ImdbSeason = old.ImdbSeason }
                     : e)],
         };
     }
@@ -69,15 +69,5 @@ public static class ImdbNumbering
 
     private static bool IsAired(EpisodeDetails episode, DateOnly today) => episode.AirDate is not { } aired || aired <= today;
 
-    // Letters and digits only, lowercased and without accents: "Squid's Visit" and TMDB's "Squid�s Visit" agree.
-    private static string Key(string title)
-    {
-        var key = new StringBuilder(title.Length);
-        foreach (var c in title.Normalize(NormalizationForm.FormD))
-        {
-            if (char.IsLetterOrDigit(c)) key.Append(char.ToLower(c, CultureInfo.InvariantCulture));
-        }
-
-        return key.ToString();
-    }
+    private static string Key(string title) => Imdb.ImdbSeriesMatch.Key(title);
 }

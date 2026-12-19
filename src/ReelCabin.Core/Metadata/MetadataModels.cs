@@ -278,6 +278,10 @@ public sealed record EpisodeDetails(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? ImdbEpisode { get; init; }
 
+    /// <summary>IMDb's season for this episode where it is not TMDB's, as Bleach's one TMDB season over IMDb's sixteen.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ImdbSeason { get; init; }
+
     /// <summary>The episode number IMDb's ratings are keyed by: <see cref="ImdbEpisode"/>, else TMDB's own.</summary>
     [JsonIgnore]
     public int ImdbNumber => ImdbEpisode ?? Number;

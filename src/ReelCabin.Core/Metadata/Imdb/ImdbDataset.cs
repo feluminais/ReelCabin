@@ -11,9 +11,10 @@ public sealed record ImdbDatasetInfo(DateTimeOffset DataDate, int Titles, int Ep
 
 /// <summary>
 /// IMDb's ratings on this PC, read from the files IMDb publishes for personal and non-commercial use
-/// (<c>title.ratings.tsv.gz</c> and <c>title.episode.tsv.gz</c>). Kept in a database of its own, so it can be loaded
-/// again or removed without touching the library. Only what has a rating is kept: a title by its IMDb number, an
-/// episode by its show's number, season and episode. Asking it costs no request and it has no limit.
+/// (<c>title.ratings.tsv.gz</c>, <c>title.episode.tsv.gz</c> and <c>title.basics.tsv.gz</c>). Kept in a database of its
+/// own, so it can be loaded again or removed without touching the library. Only what has a rating is kept: a title by
+/// its IMDb number, an episode by its show's number, season and episode with its title and year. Asking it costs no
+/// request and it has no limit.
 /// </summary>
 public sealed class ImdbDataset : IRatingLookup
 {
@@ -117,19 +118,57 @@ public sealed class ImdbDataset : IRatingLookup
         return found;
     }
 
+    /// <summary>
+    /// The season with each episode placed on IMDb's by title across the whole show, and rated from there (see
+    /// <see cref="ImdbSeriesMatch"/>). Null when the data holds no episode titles for the show or none matches the
+    /// season, and IMDb's numbers are then taken as TMDB's.
+    /// </summary>
+    public SeasonDetails? Rate(string showImdbId, SeasonDetails details)
+    {
+        if (details.Episodes.Count == 0 || !IsLoaded || Number(showImdbId) is not { } show) return null;
+
+        var series = SeriesEpisodes(show);
+        return series.All(e => e.Title is null) || ImdbSeriesMatch.Place(details, series) is not { } placed ? null : ImdbSeriesMatch.Apply(details, placed);
+    }
+
+    // The show's rated episodes. A pack loaded before titles were kept has no titles.
+    private List<ImdbSeriesEpisode> SeriesEpisodes(int show)
+    {
+        var found = new List<ImdbSeriesEpisode>();
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT season, episode, title, year, rating, votes FROM episodes WHERE show = $show";
+        command.Parameters.AddWithValue("$show", show);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            found.Add(new ImdbSeriesEpisode(
+                reader.GetInt32(0), reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetInt32(3),
+                new ImdbRating(reader.GetDouble(4), reader.GetInt32(5)) { From = ImdbOrigin.File }));
+        }
+
+        return found;
+    }
+
     Task<ImdbRating?> IRatingLookup.GetTitleAsync(string imdbId, CancellationToken ct) => Task.FromResult(Title(imdbId));
 
     Task<IReadOnlyDictionary<int, ImdbRating>> IRatingLookup.GetSeasonAsync(string showImdbId, int season, CancellationToken ct) =>
         Task.FromResult(Season(showImdbId, season));
 
     /// <summary>
-    /// Replaces what is loaded with the two files, in one step: a failure or a cancel part-way leaves the earlier data
-    /// as it was. Both streams are the gzipped files as IMDb serves them.
+    /// Replaces what is loaded with the files, in one step: a failure or a cancel part-way leaves the earlier data as it
+    /// was. The streams are the gzipped files as IMDb serves them.
     /// </summary>
-    /// <param name="episodesRead">Told how many bytes of the episode file were read so far. It is the long one.</param>
+    /// <param name="episodesRead">Told how many bytes of the episode file were read so far.</param>
+    /// <param name="basics">
+    /// Opens <c>title.basics.tsv.gz</c>, which gives the episodes their titles, once the episode file is read. Without it
+    /// episodes are kept by number alone.
+    /// </param>
+    /// <param name="basicsRead">Told how many bytes of the basics file were read so far. It is the longest.</param>
     /// <exception cref="InvalidDataException">A file is not what IMDb publishes under that name.</exception>
     public ImdbDatasetInfo Import(
-        Stream ratingsGz, Stream episodesGz, DateTimeOffset dataDate, IProgress<long>? episodesRead = null, CancellationToken ct = default)
+        Stream ratingsGz, Stream episodesGz, DateTimeOffset dataDate, IProgress<long>? episodesRead = null, CancellationToken ct = default,
+        Func<Stream>? basics = null, IProgress<long>? basicsRead = null)
     {
         var ratings = ReadRatings(ratingsGz, ct);
 
@@ -137,8 +176,14 @@ public sealed class ImdbDataset : IRatingLookup
         using var transaction = connection.BeginTransaction();
         Run(connection, transaction, "DELETE FROM titles; DELETE FROM episodes; DELETE FROM meta;");
 
-        var episodes = WriteEpisodes(connection, transaction, episodesGz, ratings, episodesRead, ct);
+        var (episodes, kept) = WriteEpisodes(connection, transaction, episodesGz, ratings, episodesRead, ct);
         WriteTitles(connection, transaction, ratings, ct);
+        if (basics is not null)
+        {
+            using var basicsGz = basics();
+            WriteEpisodeTitles(connection, transaction, basicsGz, kept, basicsRead, ct);
+        }
+
         var info = new ImdbDatasetInfo(dataDate, ratings.Count, episodes);
         SetMeta(connection, transaction, DateKey, dataDate.ToString("O", CultureInfo.InvariantCulture));
         SetMeta(connection, transaction, TitlesKey, info.Titles.ToString(CultureInfo.InvariantCulture));
@@ -216,8 +261,8 @@ public sealed class ImdbDataset : IRatingLookup
 
     // title.episode: tconst, parentTconst, seasonNumber, episodeNumber, with \N for a number IMDb does not know. An
     // episode that is written leaves the ratings, so what stays in them is the titles. Two episodes filed under one
-    // number: the one with more votes is kept.
-    private static int WriteEpisodes(
+    // number: the one with more votes is kept. Returns the count and the place of each episode kept, by its number.
+    private static (int Count, Dictionary<int, (int Show, int Season, int Episode)> Kept) WriteEpisodes(
         SqliteConnection connection, SqliteTransaction transaction, Stream gz, Dictionary<int, (double Rating, int Votes)> ratings,
         IProgress<long>? read, CancellationToken ct)
     {
@@ -239,6 +284,7 @@ public sealed class ImdbDataset : IRatingLookup
         using var reader = Lines(counted);
         RequireHeader(reader, "tconst\tparentTconst\tseasonNumber\tepisodeNumber", "title.episode");
         long lines = 0;
+        var winners = new Dictionary<(int Show, int Season, int Episode), (int Id, int Votes)>();
         while (reader.ReadLine() is { } line)
         {
             if ((++lines & 0xFFFF) == 0)
@@ -262,13 +308,62 @@ public sealed class ImdbDataset : IRatingLookup
             rating.Value = found.Rating;
             votes.Value = found.Votes;
             command.ExecuteNonQuery();
+
+            var place = (parent, seasonNumber, episodeNumber);
+            if (!winners.TryGetValue(place, out var held) || found.Votes > held.Votes) winners[place] = (id, found.Votes);
         }
 
         read?.Report(counted.Count);
         using var count = connection.CreateCommand();
         count.Transaction = transaction;
         count.CommandText = "SELECT COUNT(*) FROM episodes";
-        return Convert.ToInt32(count.ExecuteScalar(), CultureInfo.InvariantCulture);
+        var kept = winners.ToDictionary(w => w.Value.Id, w => w.Key);
+        return (Convert.ToInt32(count.ExecuteScalar(), CultureInfo.InvariantCulture), kept);
+    }
+
+    // title.basics: tconst, titleType, primaryTitle, originalTitle, isAdult, startYear, ... Only the kept episodes'
+    // rows are read past the first column.
+    private static void WriteEpisodeTitles(
+        SqliteConnection connection, SqliteTransaction transaction, Stream gz, Dictionary<int, (int Show, int Season, int Episode)> kept,
+        IProgress<long>? read, CancellationToken ct)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE episodes SET title = $title, year = $year WHERE show = $show AND season = $season AND episode = $episode";
+        var title = command.Parameters.Add("$title", SqliteType.Text);
+        var year = command.Parameters.Add("$year", SqliteType.Integer);
+        var show = command.Parameters.Add("$show", SqliteType.Integer);
+        var season = command.Parameters.Add("$season", SqliteType.Integer);
+        var episode = command.Parameters.Add("$episode", SqliteType.Integer);
+
+        var counted = new CountingStream(gz);
+        using var reader = Lines(counted);
+        RequireHeader(reader, "tconst\ttitleType\tprimaryTitle\toriginalTitle\tisAdult\tstartYear\tendYear\truntimeMinutes\tgenres", "title.basics");
+        long lines = 0;
+        while (reader.ReadLine() is { } line)
+        {
+            if ((++lines & 0xFFFF) == 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                read?.Report(counted.Count);
+            }
+
+            var span = line.AsSpan();
+            var tab = span.IndexOf('\t');
+            if (tab < 0 || Number(span[..tab]) is not { } id || !kept.TryGetValue(id, out var place)) continue;
+
+            var parts = line.Split('\t');
+            if (parts.Length < 6 || parts[2].Length == 0) continue;
+
+            title.Value = parts[2];
+            year.Value = int.TryParse(parts[5], NumberStyles.None, CultureInfo.InvariantCulture, out var started) ? started : DBNull.Value;
+            show.Value = place.Show;
+            season.Value = place.Season;
+            episode.Value = place.Episode;
+            command.ExecuteNonQuery();
+        }
+
+        read?.Report(counted.Count);
     }
 
     private static void WriteTitles(
@@ -351,12 +446,27 @@ public sealed class ImdbDataset : IRatingLookup
                 episode INTEGER NOT NULL,
                 rating  REAL    NOT NULL,
                 votes   INTEGER NOT NULL,
+                title   TEXT,
+                year    INTEGER,
                 PRIMARY KEY (show, season, episode)
             ) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """);
+        AddTitleColumns(connection);
         Volatile.Write(ref _created, true);
         return connection;
+    }
+
+    // A pack loaded before episode titles were kept gets the columns empty, and the next download fills them.
+    private static void AddTitleColumns(SqliteConnection connection)
+    {
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('episodes') WHERE name = 'title'";
+            if (Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) > 0) return;
+        }
+
+        Run(connection, null, "ALTER TABLE episodes ADD COLUMN title TEXT; ALTER TABLE episodes ADD COLUMN year INTEGER;");
     }
 
     private static void SetMeta(SqliteConnection connection, SqliteTransaction transaction, string key, string value)

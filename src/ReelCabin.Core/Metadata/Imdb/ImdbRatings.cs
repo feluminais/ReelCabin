@@ -10,6 +10,8 @@ public sealed class ImdbRatings(ImdbDataset data, IRatingLookup omdb, Func<bool>
     public IReadOnlyDictionary<int, ImdbRating>? AbsoluteRatings(string showImdbId, SeasonDetails details) =>
         data.AbsoluteRatings(showImdbId, details);
 
+    public SeasonDetails? PlaceSeason(string showImdbId, SeasonDetails details) => data.Rate(showImdbId, details);
+
     public async Task<ImdbRating?> GetTitleAsync(string imdbId, CancellationToken ct)
     {
         if (data.Title(imdbId) is { } local) return local;

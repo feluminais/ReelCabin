@@ -172,7 +172,10 @@ public sealed partial class EditedRatingsViewModel(
                 var stored = metadata.StoredSeason(show.Key, season.Key);
                 var imdbId = stored?.ShowImdbId ?? title?.ImdbId;
                 var fromOmdb = on.Omdb ? answers?.GetSeason(show.Key, season.Key, TitleSource.Omdb, SourceAnswerStore.Lifetime) : null;
-                var fromPack = on.Pack && imdbId is not null ? pack?.Season(imdbId, season.Key) : null;
+                var packSeasons = new Dictionary<int, IReadOnlyDictionary<int, ImdbRating>?>();
+                IReadOnlyDictionary<int, ImdbRating>? FromPack(int imdbSeason) =>
+                    packSeasons.TryGetValue(imdbSeason, out var known) ? known
+                    : packSeasons[imdbSeason] = on.Pack && imdbId is not null ? pack?.Season(imdbId, imdbSeason) : null;
                 return season.Select(edit =>
                 {
                     var number = edit.Episode.Episode;
@@ -180,10 +183,11 @@ public sealed partial class EditedRatingsViewModel(
                     var imdbNumber = episode?.ImdbNumber ?? number; // IMDb's own number where it numbers the season differently
                     var scores = new List<SourceScore>(3);
                     if (on.Tmdb) scores.Add(new("TMDB", episode?.TmdbValue is > 0 and var tmdb ? tmdb : null));
+                    var elsewhere = episode?.ImdbSeason; // IMDb files it in another season, which OMDb's reply for this one doesn't hold
                     if (on.Omdb && omdb is not null)
-                        scores.Add(new("OMDb", fromOmdb?.GetValueOrDefault(imdbNumber) is > 0 and var fromApi ? fromApi : null));
+                        scores.Add(new("OMDb", elsewhere is null && fromOmdb?.GetValueOrDefault(imdbNumber) is > 0 and var fromApi ? fromApi : null));
                     if (on.Pack && pack is not null)
-                        scores.Add(new("IMDb pack", fromPack?.GetValueOrDefault(imdbNumber)?.Value is > 0 and var fromFile ? fromFile : null));
+                        scores.Add(new("IMDb pack", FromPack(elsewhere ?? season.Key)?.GetValueOrDefault(imdbNumber)?.Value is > 0 and var fromFile ? fromFile : null));
                     return new EditedRatingRow(edit, name, episode?.Name, ScoreOf(stored, edit.Episode), scores);
                 });
             });
