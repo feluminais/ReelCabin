@@ -20,18 +20,19 @@ public sealed record CollectionRow(int Id, string Name, int Position = 0, string
 /// </summary>
 public sealed class CollectionChangedException() : Exception("The change was not saved because the collection was changed elsewhere. Try again.");
 
-/// <summary>A library title in a collection.</summary>
-/// <param name="Position">Its place in the collection, counted together with the watchlist titles. Equal places go by name.</param>
-public sealed record CollectionMember(int CollectionId, int TitleId, int Position = 0);
-
-/// <summary>A watchlist title in a collection, by its TMDB id: it has no library title while its files are not here.</summary>
-public sealed record CollectionSavedMember(int CollectionId, int TmdbId, TitleKind Kind, int Position = 0);
+/// <summary>A title in a collection: a library title, a saved one or an archived one.</summary>
+/// <param name="Position">Its place in the collection. Equal places go by name.</param>
+/// <param name="Key">The title's source key (TMDB's, or an IMDb number). Null for a provisional title.</param>
+/// <param name="InLibrary">The title has a file and is not archived.</param>
+public sealed record CollectionMember(
+    int CollectionId, int TitleId, int Position = 0, int? Key = null, TitleKind Kind = TitleKind.Movie, bool InLibrary = false);
 
 /// <summary>
 /// Collections: named groups of titles that exist only in the database. A title can be in several, and a collection
-/// can be empty. A collection holds library titles and watchlist titles. The two are kept apart because a watchlist
-/// title has no library row. A title id that no longer exists is skipped. Each collection, and each title in one, has
-/// a place: what is added goes last, and a reorder rewrites the places of what it names.
+/// can be empty. A collection holds library titles, saved titles and archived ones, all by their <c>titles</c> row. A
+/// title id that no longer exists is skipped. Taking a title out of its last collection deletes it when nothing else
+/// keeps it (<see cref="TitleStore.DeleteUnkept"/>). Each collection, and each title in one, has a place: what is added
+/// goes last, and a reorder rewrites the places of what it names.
 /// <para>
 /// A store holds one account's collections and treats another's as unknown. One account can have several devices, so an
 /// edit can name the revision it was made on, and is refused with <see cref="CollectionChangedException"/> when it would
@@ -65,17 +66,16 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
     public IReadOnlyList<CollectionMember> Members()
     {
         using var connection = db.Open();
-        return connection.Query<MemberRow>($"SELECT collection_id AS CollectionId, title_id AS TitleId, position FROM collection_titles WHERE {Own}", new { userId })
-            .Select(r => new CollectionMember((int)r.CollectionId, (int)r.TitleId, (int)r.Position))
-            .ToList();
-    }
-
-    public IReadOnlyList<CollectionSavedMember> Saved()
-    {
-        using var connection = db.Open();
-        return connection.Query<SavedRow>($"SELECT collection_id AS CollectionId, kind, tmdb_id AS TmdbId, position FROM collection_saved WHERE {Own}", new { userId })
-            .Select(r => new CollectionSavedMember(
-                (int)r.CollectionId, (int)r.TmdbId, r.Kind == "show" ? TitleKind.Show : TitleKind.Movie, (int)r.Position))
+        return connection.Query<MemberRow>(
+                $"""
+                SELECT c.collection_id AS CollectionId, c.title_id AS TitleId, c.position, t.tmdb_id AS TmdbId, t.kind,
+                       t.archived_at IS NULL AND EXISTS (SELECT 1 FROM file_titles f WHERE f.title_id = t.id) AS InLibrary
+                FROM collection_titles c JOIN titles t ON t.id = c.title_id
+                WHERE c.{Own}
+                """,
+                new { userId })
+            .Select(r => new CollectionMember(
+                (int)r.CollectionId, (int)r.TitleId, (int)r.Position, (int?)r.TmdbId, TitleStore.ParseKind(r.Kind), r.InLibrary))
             .ToList();
     }
 
@@ -119,7 +119,7 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         transaction.Commit();
     }
 
-    /// <summary>Removes the collection. Its titles stay.</summary>
+    /// <summary>Removes the collection. Its titles stay, unless nothing else keeps them.</summary>
     /// <returns>The picture its tile showed, which nothing shows any more. Null when it had none.</returns>
     /// <exception cref="CollectionChangedException">Its name or titles changed after <paramref name="revision"/>.</exception>
     public string? Delete(int id, int? revision = null)
@@ -130,7 +130,9 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
             return null;
         if (revision is { } seen && now != seen) throw new CollectionChangedException();
 
+        var titleIds = connection.Query<int>("SELECT title_id FROM collection_titles WHERE collection_id = @id", new { id }, transaction).ToList();
         var poster = connection.ExecuteScalar<string?>("DELETE FROM collections WHERE id = @id RETURNING poster_path", new { id }, transaction);
+        TitleStore.DeleteUnkept(connection, transaction, titleIds);
         transaction.Commit();
         return poster;
     }
@@ -174,7 +176,7 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         transaction.Commit();
     }
 
-    /// <summary>Takes the titles out of the collection, also where one is in it as a watchlist title.</summary>
+    /// <summary>Takes the titles out of the collection.</summary>
     /// <exception cref="ArgumentException">There is no such collection.</exception>
     /// <exception cref="CollectionChangedException">It was renamed after <paramref name="revision"/>.</exception>
     public void Remove(int id, IReadOnlyCollection<int> titleIds, int? revision = null)
@@ -187,20 +189,15 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         foreach (var titleId in titleIds)
         {
             removed += connection.Execute(
-                """
-                DELETE FROM collection_titles WHERE collection_id = @id AND title_id = @titleId;
-                DELETE FROM collection_saved
-                WHERE collection_id = @id
-                  AND EXISTS (SELECT 1 FROM titles t WHERE t.id = @titleId AND t.kind = collection_saved.kind AND t.tmdb_id = collection_saved.tmdb_id);
-                """,
-                new { id, titleId }, transaction);
+                "DELETE FROM collection_titles WHERE collection_id = @id AND title_id = @titleId", new { id, titleId }, transaction);
         }
 
         if (removed > 0) Bump(connection, transaction, id);
+        TitleStore.DeleteUnkept(connection, transaction, titleIds);
         transaction.Commit();
     }
 
-    /// <summary>Adds a watchlist title to the collection.</summary>
+    /// <summary>Adds a saved title, by its source key, to the collection. One with no <c>titles</c> row is skipped.</summary>
     /// <exception cref="ArgumentException">There is no such collection.</exception>
     public void AddSaved(int id, int tmdbId, TitleKind kind)
     {
@@ -208,7 +205,7 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         using var transaction = connection.BeginTransaction(deferred: false);
         Require(connection, transaction, id);
         var added = connection.Execute(
-            $"INSERT OR IGNORE INTO collection_saved(collection_id, kind, tmdb_id, position) VALUES (@id, @kind, @tmdbId, {NextPlace})",
+            $"INSERT OR IGNORE INTO collection_titles(collection_id, title_id, position) SELECT @id, id, {NextPlace} FROM titles WHERE {ByKey}",
             new { id, kind = TitleStore.KindText(kind), tmdbId }, transaction);
         if (added > 0) Bump(connection, transaction, id);
         transaction.Commit();
@@ -219,10 +216,13 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         using var connection = db.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
         Require(connection, transaction, id);
+        if (connection.ExecuteScalar<int?>($"SELECT id FROM titles WHERE {ByKey}", new { kind = TitleStore.KindText(kind), tmdbId }, transaction)
+            is not { } titleId) return;
+
         var removed = connection.Execute(
-            "DELETE FROM collection_saved WHERE collection_id = @id AND kind = @kind AND tmdb_id = @tmdbId",
-            new { id, kind = TitleStore.KindText(kind), tmdbId }, transaction);
+            "DELETE FROM collection_titles WHERE collection_id = @id AND title_id = @titleId", new { id, titleId }, transaction);
         if (removed > 0) Bump(connection, transaction, id);
+        TitleStore.DeleteUnkept(connection, transaction, [titleId]);
         transaction.Commit();
     }
 
@@ -239,10 +239,7 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         transaction.Commit();
     }
 
-    /// <summary>
-    /// Puts the collection's library titles in this order, also where one is in it as a watchlist title whose files
-    /// have arrived. A title that is not named keeps its place.
-    /// </summary>
+    /// <summary>Puts the collection's titles in this order. A title that is not named keeps its place.</summary>
     /// <exception cref="ArgumentException">There is no such collection.</exception>
     public void ReorderTitles(int id, IReadOnlyList<int> titleIds)
     {
@@ -252,19 +249,14 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         for (var i = 0; i < titleIds.Count; i++)
         {
             connection.Execute(
-                """
-                UPDATE collection_titles SET position = @place WHERE collection_id = @id AND title_id = @titleId;
-                UPDATE collection_saved SET position = @place
-                WHERE collection_id = @id
-                  AND EXISTS (SELECT 1 FROM titles t WHERE t.id = @titleId AND t.kind = collection_saved.kind AND t.tmdb_id = collection_saved.tmdb_id);
-                """,
+                "UPDATE collection_titles SET position = @place WHERE collection_id = @id AND title_id = @titleId",
                 new { id, titleId = titleIds[i], place = i + 1 }, transaction);
         }
 
         transaction.Commit();
     }
 
-    /// <summary>Puts the collection's watchlist titles in this order. One that is not named keeps its place.</summary>
+    /// <summary>Puts the collection's saved titles, by their source keys, in this order. One that is not named keeps its place.</summary>
     /// <exception cref="ArgumentException">There is no such collection.</exception>
     public void ReorderSaved(int id, IReadOnlyList<(int TmdbId, TitleKind Kind)> saved)
     {
@@ -274,7 +266,7 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         for (var i = 0; i < saved.Count; i++)
         {
             connection.Execute(
-                "UPDATE collection_saved SET position = @place WHERE collection_id = @id AND kind = @kind AND tmdb_id = @tmdbId",
+                $"UPDATE collection_titles SET position = @place WHERE collection_id = @id AND title_id = (SELECT id FROM titles WHERE {ByKey})",
                 new { id, kind = TitleStore.KindText(saved[i].Kind), tmdbId = saved[i].TmdbId, place = i + 1 }, transaction);
         }
 
@@ -283,27 +275,29 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
 
     /// <summary>
     /// A title's files moved to another title (a fixed match, or a file named only after itself being identified).
-    /// When none is left on it, the other title takes its place in each collection it is not in already.
+    /// When none is left on it, the other title takes its place in each collection, and leaves the ones the other title
+    /// is in already.
     /// </summary>
     internal static void Follow(SqliteConnection connection, SqliteTransaction transaction, int fromTitleId, int toTitleId) =>
         connection.Execute(
             """
             UPDATE OR IGNORE collection_titles SET title_id = @toTitleId
             WHERE title_id = @fromTitleId
-              AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = @fromTitleId)
+              AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = @fromTitleId);
+            DELETE FROM collection_titles
+            WHERE title_id = @fromTitleId
+              AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = @fromTitleId);
             """,
             new { fromTitleId, toTitleId }, transaction);
 
-    // The rows of collection_titles and collection_saved that are in this account's collections.
+    // The rows of collection_titles that are in this account's collections.
     private const string Own = "collection_id IN (SELECT id FROM collections WHERE user_id = @userId)";
 
-    // The place after the last one in the collection @id, over both of its tables.
-    private const string NextPlace =
-        """
-        (SELECT 1 + COALESCE(MAX(position), 0) FROM (
-            SELECT position FROM collection_titles WHERE collection_id = @id
-            UNION ALL SELECT position FROM collection_saved WHERE collection_id = @id))
-        """;
+    // The titles row with the source key @tmdbId and kind @kind.
+    private const string ByKey = "kind = @kind AND tmdb_id = @tmdbId";
+
+    // The place after the last one in the collection @id.
+    private const string NextPlace = "(SELECT 1 + COALESCE(MAX(position), 0) FROM collection_titles WHERE collection_id = @id)";
 
     /// <returns>How many titles were not in the collection yet.</returns>
     private static int Put(SqliteConnection connection, SqliteTransaction transaction, int id, IReadOnlyCollection<int> titleIds)
@@ -363,13 +357,8 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         public long CollectionId { get; set; }
         public long TitleId { get; set; }
         public long Position { get; set; }
-    }
-
-    private sealed class SavedRow
-    {
-        public long CollectionId { get; set; }
+        public long? TmdbId { get; set; }
         public string Kind { get; set; } = "";
-        public long TmdbId { get; set; }
-        public long Position { get; set; }
+        public bool InLibrary { get; set; }
     }
 }

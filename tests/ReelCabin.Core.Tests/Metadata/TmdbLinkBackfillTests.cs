@@ -31,7 +31,7 @@ public sealed class TmdbLinkBackfillTests : IDisposable
         _titles = new TitleStore(db);
         _saved = new WatchlistStore(db);
         var assembler = new TitleAssembler([_tmdb, _omdb], new TitleIdStore(db), new SourceAnswerStore(db));
-        _backfill = new TmdbLinkBackfill(assembler, _titles, _saved, (key, kind) => _stored.GetValueOrDefault((key, kind)),
+        _backfill = new TmdbLinkBackfill(assembler, _titles, (key, kind) => _stored.GetValueOrDefault((key, kind)),
             Refresh, () => _tmdbKey, _hub);
     }
 
@@ -54,7 +54,7 @@ public sealed class TmdbLinkBackfillTests : IDisposable
     // A title as OMDb stored it, in the library or on the watchlist.
     private void Held(int key, TitleKind kind, bool saved = false)
     {
-        if (saved) _saved.Add(key, kind);
+        if (saved) _saved.Add(Title(key, kind, TitleSource.Omdb));
         else _titles.Upsert(Title(key, kind, TitleSource.Omdb));
         _stored[(key, kind)] = Title(key, kind, TitleSource.Omdb);
     }

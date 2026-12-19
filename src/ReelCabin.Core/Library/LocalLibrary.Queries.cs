@@ -117,27 +117,21 @@ public sealed partial class LocalLibrary
         if (rows.Count == 0) return [];
 
         var members = _collections.Members().ToLookup(m => m.CollectionId);
-        var savedMembers = _collections.Saved().ToLookup(s => s.CollectionId);
         var snapshot = Snapshot();
         var cards = Sorted(Cards(snapshot, includeHidden && _viewer.SeesHidden), TitleSort.DateAdded).ToList();
-
-        // A watchlist title whose files have arrived is a library title from then on, the way the watchlist marks it.
-        var held = new Dictionary<(int, TitleKind), int>();
-        foreach (var (titleId, title) in snapshot.Titles)
-        {
-            if (title.TmdbId is { } tmdbId && !snapshot.FilesByTitle[titleId].All(f => f.Missing)) held[(tmdbId, title.Kind)] = titleId;
-        }
 
         return rows
             .OrderBy(c => c.Position).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal).ThenBy(c => c.Id)
             .Select(c =>
             {
-                var places = members[c.Id].ToDictionary(m => m.TitleId, m => m.Position);
+                // A library title is its card, left out when this account can't see it. A title not in the library
+                // (saved, or archived) is named by its key, and shows where the caller knows it: the watchlist does.
+                var places = new Dictionary<int, int>();
                 var saved = new List<SavedRef>();
-                foreach (var member in savedMembers[c.Id].OrderBy(m => m.Position))
+                foreach (var member in members[c.Id].OrderBy(m => m.Position))
                 {
-                    if (held.TryGetValue((member.TmdbId, member.Kind), out var titleId)) places.TryAdd(titleId, member.Position);
-                    else saved.Add(new SavedRef(member.TmdbId, member.Kind));
+                    if (member.InLibrary) places[member.TitleId] = member.Position;
+                    else if (member.Key is { } key) saved.Add(new SavedRef(key, member.Kind));
                 }
 
                 // The cards are newest first, and the sort keeps that order among equal places.

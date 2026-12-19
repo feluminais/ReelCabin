@@ -40,7 +40,6 @@ public sealed class SourceSwitchTests : IDisposable
         _db = new LibraryDatabase(Path.Combine(_dir, "library.db"));
         var hub = new ActivityHub(_clock);
         _titles = new TitleStore(_db, _clock);
-        var saved = new WatchlistStore(_db, _clock);
         _connectivity = new Connectivity(_ => Task.FromResult(true), _clock, hub);
 
         var http = new HttpClient(new StubHandler((_, request) => Answer(request.RequestUri!)));
@@ -52,7 +51,7 @@ public sealed class SourceSwitchTests : IDisposable
         _cache = new MetadataCache(_sources, new MetadataCacheStore(_db, _clock),
             (id, kind) => _titles.ByTmdb(id, kind) is not null, () => RatingSource.Tmdb, time: _clock);
         _refresher = new MetadataRefresher(_cache, _titles, _connectivity, hub, _clock);
-        _links = new TmdbLinkBackfill(assembler, _titles, saved, _cache.Stored,
+        _links = new TmdbLinkBackfill(assembler, _titles, _cache.Stored,
             async (key, kind, ct) => (await _refresher.RefreshAsync(key, kind, ct)).State, () => _tmdbKey is not null, hub);
     }
 

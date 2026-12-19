@@ -1,5 +1,6 @@
 using System.Globalization;
 using Dapper;
+using Microsoft.Data.Sqlite;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Parsing;
 using ReelCabin.Core.Settings;
@@ -57,11 +58,17 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
     /// </summary>
     public int Upsert(TitleDetails title)
     {
+        using var connection = db.Open();
+        return Upsert(connection, null, title, _time.GetUtcNow());
+    }
+
+    /// <summary><see cref="Upsert(TitleDetails)"/> inside the caller's transaction.</summary>
+    internal static int Upsert(SqliteConnection connection, SqliteTransaction? transaction, TitleDetails title, DateTimeOffset now)
+    {
         var shown = title.RatingFrom is { } from && title.Rating is { } value
             ? new RatingPick(value, from)
             : RatingProjection.Pick(title.TmdbValue, title.ImdbRating, RatingSource.Tmdb);
 
-        using var connection = db.Open();
         return connection.ExecuteScalar<int>(
             """
             INSERT INTO titles(tmdb_id, kind, name, year, end_year, overview, rating, poster_path, fetched_at, facts,
@@ -85,12 +92,29 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
                 title.Overview,
                 rating = shown?.Value,
                 title.PosterPath,
-                fetchedAt = FileStore.FormatTime(_time.GetUtcNow()),
+                fetchedAt = FileStore.FormatTime(now),
                 facts = FactsJson.Write(title.Facts),
                 tmdbRating = title.TmdbValue,
                 title.ImdbRating,
                 ratingSource = SourceText(shown?.Source),
-            });
+            },
+            transaction);
+    }
+
+    /// <summary>
+    /// The library title with this source key and kind: one with a file row that is not archived. Null when the title
+    /// is not stored, or is kept for another reason (saved, archived, in a collection).
+    /// </summary>
+    public int? LibraryId(int key, TitleKind kind)
+    {
+        using var connection = db.Open();
+        return connection.ExecuteScalar<int?>(
+            """
+            SELECT id FROM titles t
+            WHERE tmdb_id = @key AND kind = @kind AND archived_at IS NULL
+              AND EXISTS (SELECT 1 FROM file_titles f WHERE f.title_id = t.id)
+            """,
+            new { key, kind = KindText(kind) });
     }
 
     /// <summary>The titles keyed by their IMDb number: the ones a source other than TMDB found.</summary>
@@ -314,18 +338,33 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
             .ToList();
     }
 
-    /// <summary>Deletes provisional titles that no file or rule points at any more.</summary>
-    public void DeleteOrphanProvisional()
+    // What keeps a title: a file, the Archive, the watchlist, a collection, a match rule, or watch history of any
+    // account. Watch history keeps it until losing its files archives the title or forgets it on purpose.
+    private const string Unkept =
+        """
+        archived_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = titles.id)
+          AND NOT EXISTS (SELECT 1 FROM watchlist WHERE title_id = titles.id)
+          AND NOT EXISTS (SELECT 1 FROM collection_titles WHERE title_id = titles.id)
+          AND NOT EXISTS (SELECT 1 FROM match_rules WHERE title_id = titles.id)
+          AND NOT EXISTS (SELECT 1 FROM title_watched WHERE title_id = titles.id)
+          AND NOT EXISTS (SELECT 1 FROM episode_watched w JOIN episodes e ON e.id = w.episode_id WHERE e.title_id = titles.id)
+        """;
+
+    /// <summary>
+    /// Deletes the provisional titles nothing keeps any more. Its episodes, order, dismissals and track choices go with
+    /// it. A title with a source key is deleted only by <see cref="DeleteUnkept"/>, for the titles that just lost a
+    /// place: identification stores such a title before it links the file, so a sweep could delete it in between.
+    /// </summary>
+    public void DeleteUnkeptProvisional()
     {
         using var connection = db.Open();
-        connection.Execute(
-            """
-            DELETE FROM titles
-            WHERE tmdb_id IS NULL
-              AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = titles.id)
-              AND NOT EXISTS (SELECT 1 FROM match_rules WHERE title_id = titles.id)
-            """);
+        connection.Execute($"DELETE FROM titles WHERE tmdb_id IS NULL AND {Unkept}");
     }
+
+    /// <summary>Deletes those of the titles that nothing keeps any more, inside the caller's transaction.</summary>
+    internal static void DeleteUnkept(SqliteConnection connection, SqliteTransaction transaction, IEnumerable<int> titleIds) =>
+        connection.Execute($"DELETE FROM titles WHERE id IN @titleIds AND {Unkept}", new { titleIds }, transaction);
 
     internal static string KindText(TitleKind kind) => kind == TitleKind.Show ? "show" : "movie";
 

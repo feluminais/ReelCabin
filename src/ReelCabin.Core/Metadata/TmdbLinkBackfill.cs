@@ -4,8 +4,8 @@ using ReelCabin.Core.Storage;
 namespace ReelCabin.Core.Metadata;
 
 /// <summary>
-/// Once a TMDB key is set, gives the titles another source found TMDB's data: each title of the library and the
-/// watchlist keyed by its IMDb number is looked up on TMDB, and one TMDB has is refreshed, which reads it from TMDB
+/// Once a TMDB key is set, gives the titles another source found TMDB's data: each kept title (the library's, the
+/// watchlist's, the Archive's) keyed by its IMDb number is looked up on TMDB, and one TMDB has is refreshed, which reads it from TMDB
 /// under the key it already has. A title is looked up once while the app runs. One TMDB does not have costs that one
 /// request. Requests are background ones. The run stops when TMDB cannot be asked at all and carries on at the next.
 /// </summary>
@@ -14,7 +14,6 @@ namespace ReelCabin.Core.Metadata;
 public sealed class TmdbLinkBackfill(
     TitleAssembler assembler,
     TitleStore titles,
-    WatchlistStore saved,
     Func<int, TitleKind, TitleDetails?> stored,
     Func<int, TitleKind, CancellationToken, Task<RefreshState>> refresh,
     Func<bool> hasTmdbKey,
@@ -42,7 +41,7 @@ public sealed class TmdbLinkBackfill(
 
         using var background = ApiBudget.BackgroundScope();
         var done = 0;
-        foreach (var (key, kind) in ImdbKeyed())
+        foreach (var (key, kind) in titles.ImdbKeyed())
         {
             ct.ThrowIfCancellationRequested();
             if (_notOnTmdb.Contains((key, kind))) continue;
@@ -75,9 +74,4 @@ public sealed class TmdbLinkBackfill(
 
         return done;
     }
-
-    private IEnumerable<(int Key, TitleKind Kind)> ImdbKeyed() =>
-        titles.ImdbKeyed()
-            .Concat(saved.All().Where(s => ImdbKeys.IsImdbKey(s.TmdbId)).Select(s => (s.TmdbId, s.Kind)))
-            .Distinct();
 }

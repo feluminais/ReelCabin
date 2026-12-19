@@ -62,7 +62,7 @@ public sealed record CardState(
     bool CanRemoveMissing = false);
 
 /// <summary>A collection with the titles of it that the library lists, movies and shows together.</summary>
-/// <param name="Saved">Its watchlist titles whose files are not in the library.</param>
+/// <param name="Saved">Its titles that are not in the library (saved or archived), by their source keys.</param>
 public sealed record CollectionView(int Id, string Name, IReadOnlyList<TitleCard> Titles, IReadOnlyList<SavedRef>? Saved = null)
 {
     public IReadOnlyList<SavedRef> Saved { get; init; } = Saved ?? [];

@@ -127,7 +127,7 @@ public sealed partial class LocalLibrary
             .Select(c => new EpisodeRepairSkipped(c.FileId, c.RelPath, "Changed since the preview")));
         var applied = writes.Select(w => w.FileId).Where(id => !changed.Contains(id)).ToList();
 
-        _titles.DeleteOrphanProvisional();
+        _titles.DeleteUnkeptProvisional();
         if (applied.Count > 0) RaiseChanged();
         return new EpisodeRepairOutcome(applied, skipped);
     }

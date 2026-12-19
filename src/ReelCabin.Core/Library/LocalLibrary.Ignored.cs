@@ -113,7 +113,7 @@ public sealed partial class LocalLibrary
             if (!fileIsGone) return;
 
             _files.Remove([id]);
-            _titles.DeleteOrphanProvisional();
+            _titles.DeleteUnkeptProvisional();
         }
         else if (_scans.TryGetValue(entry.FolderId, out var scan))
         {

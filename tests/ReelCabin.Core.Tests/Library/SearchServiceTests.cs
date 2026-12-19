@@ -1,3 +1,4 @@
+using Dapper;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
@@ -378,10 +379,24 @@ public sealed class SearchServiceTests : IDisposable
         Assert.All(_tmdb.DiscoveryRequests, request => Assert.Equal(42, request.PersonId));
     }
 
+    // Gives the title a file row, which puts it in the library.
+    private void AddFile(int titleId)
+    {
+        using var connection = _db.Open();
+        connection.Execute("INSERT OR IGNORE INTO folders(id, path, added_at) VALUES (1, 'X:\\Media', '2026-01-01')");
+        connection.Execute(
+            """
+            INSERT INTO files(folder_id, rel_path, size, mtime, first_seen, parsed_json) VALUES (1, @name, 1, 1, '2026-01-01', '{}');
+            INSERT INTO file_titles(file_id, title_id, confidence, source) VALUES (last_insert_rowid(), @titleId, 1, 'auto');
+            """,
+            new { titleId, name = $"{titleId}.mkv" });
+    }
+
     [Fact]
     public async Task OnlineHitInLibrary_LinksLocalTitle()
     {
         var localId = _titles.Upsert(Details(438631, "Dune"));
+        AddFile(localId);
         _tmdb.OnSearchAny("dune", Hit(438631, "Dune"), Hit(841, "Dune"), Hit(438631, "Dune", TitleKind.Show));
 
         var results = await _service.SearchAsync("dune", Ct);
@@ -390,6 +405,17 @@ public sealed class SearchServiceTests : IDisposable
         Assert.Equal(localId, results.Online[0].LibraryTitleId);
         Assert.Null(results.Online[1].LibraryTitleId);
         Assert.Null(results.Online[2].LibraryTitleId); // same TMDB id, other kind
+    }
+
+    [Fact]
+    public async Task OnlineHit_KeptOutOfTheLibrary_LinksNoLocalTitle()
+    {
+        new WatchlistStore(_db, _clock).Add(Details(438631, "Dune")); // saved: a title row with no file
+        _tmdb.OnSearchAny("dune", Hit(438631, "Dune"));
+
+        var results = await _service.SearchAsync("dune", Ct);
+
+        Assert.Null(Assert.Single(results.Online).LibraryTitleId);
     }
 
     [Fact]

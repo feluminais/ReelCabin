@@ -91,6 +91,19 @@ public sealed class CollectionTests : IDisposable
 
     private IReadOnlyList<CollectionView> Collections(bool includeHidden = false) => _library.Collections(includeHidden);
 
+    // A title saved to the watchlist: a titles row with no file.
+    private void Save(int tmdbId, TitleKind kind) =>
+        new WatchlistStore(_db, _clock).Add(new TitleDetails(tmdbId, kind, $"Saved {tmdbId}", 2020, null, null, null, null, null, []));
+
+    // A library title whose file row is gone, as Remove from library leaves it.
+    private async Task<int> Gone(string name, int tmdbId)
+    {
+        var id = await Movie(name, tmdbId);
+        using var connection = _db.Open();
+        connection.Execute("DELETE FROM files WHERE id IN (SELECT file_id FROM file_titles WHERE title_id = @id)", new { id });
+        return id;
+    }
+
     private TitleCard Card(int titleId) =>
         _library.Titles(TitleKind.Movie, TitleSort.Name, true).Concat(_library.Titles(TitleKind.Show, TitleSort.Name, true))
             .Single(c => c.TitleId == titleId);
@@ -191,6 +204,8 @@ public sealed class CollectionTests : IDisposable
     public void TheWatchlistTitlesOfACollection_KeepTheirOrder()
     {
         var id = _library.CreateCollection("Set", []);
+        Save(5, TitleKind.Movie);
+        Save(3, TitleKind.Show);
         _library.AddSavedToCollection(id, 5, TitleKind.Movie);
         _library.AddSavedToCollection(id, 3, TitleKind.Show);
         Assert.Equal([new SavedRef(5, TitleKind.Movie), new SavedRef(3, TitleKind.Show)], Collections().Single().Saved);
@@ -246,6 +261,7 @@ public sealed class CollectionTests : IDisposable
     public async Task AWatchlistTitle_IsListedApart_UntilItsFilesAreInTheLibrary()
     {
         var id = _library.CreateCollection("Later", []);
+        Save(77, TitleKind.Movie);
 
         _library.AddSavedToCollection(id, 77, TitleKind.Movie);
         _library.AddSavedToCollection(id, 77, TitleKind.Movie); // again changes nothing
@@ -259,16 +275,19 @@ public sealed class CollectionTests : IDisposable
         var here = Assert.Single(Collections());
         Assert.Equal([arrived], here.Titles.Select(t => t.TitleId));
         Assert.Empty(here.Saved);
+        Assert.Equal(1, Scalar<int>("SELECT COUNT(*) FROM collection_titles")); // one title, saved and then in the library
 
         _library.RemoveFromCollection(id, [arrived]); // out for good, not back to the watchlist's group
         Assert.Equal((0, 0), (Collections()[0].Titles.Count, Collections()[0].Saved.Count));
-        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM collection_saved"));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM collection_titles"));
     }
 
     [Fact]
     public void RemoveSaved_TakesAWatchlistTitleOut()
     {
         var id = _library.CreateCollection("Later", []);
+        Save(77, TitleKind.Movie);
+        Save(77, TitleKind.Show);
         _library.AddSavedToCollection(id, 77, TitleKind.Movie);
         _library.AddSavedToCollection(id, 77, TitleKind.Show);
 
@@ -282,11 +301,11 @@ public sealed class CollectionTests : IDisposable
     {
         var owned = await Movie("Owned", 5);
         var id = _library.CreateCollection("Later", []);
+        Save(5, TitleKind.Movie);
+        Save(77, TitleKind.Movie);
         _library.AddSavedToCollection(id, 5, TitleKind.Movie);
         _library.AddSavedToCollection(id, 77, TitleKind.Movie);
         var watchlist = new WatchlistStore(_db, _clock);
-        watchlist.Add(5, TitleKind.Movie);
-        watchlist.Add(77, TitleKind.Movie);
 
         watchlist.Remove(5, TitleKind.Movie);
         watchlist.Remove(77, TitleKind.Movie);
@@ -294,7 +313,8 @@ public sealed class CollectionTests : IDisposable
         var collection = Assert.Single(Collections());
         Assert.Equal([owned], collection.Titles.Select(t => t.TitleId));
         Assert.Empty(collection.Saved);
-        Assert.Equal(1, Scalar<int>("SELECT COUNT(*) FROM collection_saved"));
+        Assert.Equal(1, Scalar<int>("SELECT COUNT(*) FROM collection_titles"));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM titles WHERE tmdb_id = 77")); // nothing keeps it
     }
 
     [Fact]
@@ -306,10 +326,12 @@ public sealed class CollectionTests : IDisposable
         _library.RenameCollection(id, " Heists ");
         Assert.Equal("Heists", Assert.Single(Collections()).Name);
 
+        Save(77, TitleKind.Movie);
         _library.AddSavedToCollection(id, 77, TitleKind.Movie);
         _library.DeleteCollection(id);
         Assert.Empty(Collections());
-        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM collection_titles") + Scalar<int>("SELECT COUNT(*) FROM collection_saved"));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM collection_titles"));
+        Assert.Equal(1, Scalar<int>("SELECT COUNT(*) FROM titles WHERE tmdb_id = 77")); // still saved
         Assert.NotNull(_library.Title(heat));
         Assert.True(System.IO.File.Exists(_lib.PathOf("Heat.mkv")));
         Assert.Empty(_recycled);
@@ -330,6 +352,7 @@ public sealed class CollectionTests : IDisposable
         }
 
         var id = 0;
+        Save(77, TitleKind.Movie);
         Count(() => id = _library.CreateCollection("One", [heat]));
         Count(() => _library.AddToCollection(id, [alien]));
         Count(() => _library.RenameCollection(id, "Two"));
@@ -590,10 +613,74 @@ public sealed class CollectionTests : IDisposable
         Assert.Equal(provisional, Scalar<int>("SELECT title_id FROM collection_titles"));
 
         _matches.SetMatch(File("b.mkv"), real, [], 1.0, "auto");
-        _titles.DeleteOrphanProvisional();
+        _titles.DeleteUnkeptProvisional();
 
         Assert.Equal((real, collection), (
             Scalar<int>("SELECT title_id FROM collection_titles"), Scalar<int>("SELECT collection_id FROM collection_titles")));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM titles WHERE id = @provisional", new { provisional }));
+    }
+
+    [Fact]
+    public async Task AProvisionalTitle_ReplacedByOneAlreadyInTheCollection_LeavesNoRowBehind()
+    {
+        _lib.File("a.mkv", 4096);
+        await _scanner.ScanAsync(_folder, Ct);
+        var provisional = _titles.UpsertProvisional("Unknown", TitleKind.Movie, null);
+        Assert.True(_matches.SetProvisional(File("a.mkv"), provisional));
+        var real = await Movie("Found", 5);
+        var collection = _library.CreateCollection("Later", [provisional, real]);
+
+        _matches.SetMatch(File("a.mkv"), real, [], 1.0, "auto");
+        _titles.DeleteUnkeptProvisional();
+
+        Assert.Equal(real, Scalar<int>("SELECT title_id FROM collection_titles WHERE collection_id = @collection", new { collection }));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM titles WHERE id = @provisional", new { provisional }));
+    }
+
+    [Fact]
+    public async Task ATitleWithNoFile_StaysWhileACollectionHoldsIt()
+    {
+        var gone = await Gone("Gone", 8);
+        var first = _library.CreateCollection("First", [gone]);
+        var second = _library.CreateCollection("Second", [gone]);
+
+        _library.RemoveFromCollection(first, [gone]);
+        Assert.Equal(1, Scalar<int>("SELECT COUNT(*) FROM titles WHERE id = @gone", new { gone }));
+
+        _library.RemoveFromCollection(second, [gone]);
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM titles WHERE id = @gone", new { gone }));
+    }
+
+    [Fact]
+    public async Task DeletingACollection_DeletesATitleNothingElseKeeps_AndKeepsOneWithWatchHistory()
+    {
+        var gone = await Gone("Gone", 8);
+        var watched = await Gone("Watched", 9);
+        using (var connection = _db.Open())
+        {
+            connection.Execute(
+                "INSERT INTO title_watched(user_id, title_id, watched_at) VALUES (1, @watched, '2026-01-01T00:00:00.0000000Z')", new { watched });
+        }
+
+        _library.DeleteCollection(_library.CreateCollection("Old", [gone, watched]));
+
+        Assert.Equal([watched], new[] { gone, watched }.Where(id => Scalar<int>("SELECT COUNT(*) FROM titles WHERE id = @id", new { id }) == 1));
+    }
+
+    [Fact]
+    public async Task AViewer_SeesNoKeyOfALibraryTitleTheyCannotReach()
+    {
+        var heat = await Movie("Heat", 1);
+        var viewer = _library.ForViewer(new Viewer(Account("Pat"), new HashSet<int>(), OverNetwork: true)); // no folder
+        var collection = viewer.CreateCollection("Mine", []);
+        using (var connection = _db.Open())
+        {
+            connection.Execute("INSERT INTO collection_titles(collection_id, title_id, position) VALUES (@collection, @heat, 1)", new { collection, heat });
+        }
+
+        var seen = Assert.Single(viewer.Collections(includeHidden: false));
+        Assert.Empty(seen.Titles);
+        Assert.Empty(seen.Saved);
     }
 
     // ---- Several titles at once ----

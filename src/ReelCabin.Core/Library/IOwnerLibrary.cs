@@ -141,7 +141,7 @@ public interface IOwnerLibrary : ICollectionLibrary
     /// <summary>Sets the color and blur of the collection's tile. What the look leaves open follows the app's setting.</summary>
     void SetCollectionLook(int collectionId, CollectionLook look);
 
-    /// <summary>Adds a watchlist title, which has no library title yet, to the collection.</summary>
+    /// <summary>Adds a watchlist title whose files are not in the library to the collection.</summary>
     void AddSavedToCollection(int collectionId, int tmdbId, TitleKind kind);
 
     void RemoveSavedFromCollection(int collectionId, int tmdbId, TitleKind kind);

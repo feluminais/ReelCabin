@@ -34,7 +34,7 @@ public sealed class WatchlistTests : IDisposable
         _progress = new ProgressStore(_db, _clock);
         var store = new WatchlistStore(_db, _clock);
         var cache = new MetadataCache(_tmdb, new MetadataCacheStore(_db, _clock),
-            (id, kind) => _titles.ByTmdb(id, kind) is not null || store.Contains(id, kind), () => RatingSource.Tmdb, time: _clock);
+            (id, kind) => _titles.ByTmdb(id, kind) is not null, () => RatingSource.Tmdb, time: _clock);
         _library = new LocalLibrary(_db, cache, timeProvider: _clock);
         _library.Changed += () => _changes++;
         _watchlist = new Watchlist(store, cache, _library, (path, _) =>

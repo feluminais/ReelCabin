@@ -90,7 +90,7 @@ public sealed class Watchlist(
     {
         var details = await cache.GetFactsAsync(tmdbId, kind, ct).ConfigureAwait(false);
         if (store.Find(tmdbId, kind) is { } item && HasLeft(item)) store.Renew(tmdbId, kind);
-        else store.Add(tmdbId, kind);
+        else store.Add(details);
         library.NotifyChanged();
 
         if (details.PosterPath is { } poster && keepImage is not null) await keepImage(poster, ct).ConfigureAwait(false);

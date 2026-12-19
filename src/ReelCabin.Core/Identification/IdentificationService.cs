@@ -366,7 +366,7 @@ public sealed class IdentificationService : IDisposable
         finally
         {
             CarryPlaceholderEdits(edited);
-            _titles.DeleteOrphanProvisional();
+            _titles.DeleteUnkeptProvisional();
             if (run is { Replaced: > 0 }) LogReplaced(run.Replaced);
         }
     }

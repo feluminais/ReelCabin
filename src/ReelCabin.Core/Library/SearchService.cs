@@ -132,7 +132,7 @@ public sealed partial class SearchService(
     /// <summary>The local title of an online hit, left out when the viewer can't reach it so a search doesn't reveal it.</summary>
     private int? ReachableTitleId(SearchCandidate candidate)
     {
-        var id = titles.ByTmdb(candidate.TmdbId, candidate.Kind)?.Id;
+        var id = titles.LibraryId(candidate.TmdbId, candidate.Kind);
         if (id is null || viewer is not { SeesHidden: false }) return id;
 
         ArgumentNullException.ThrowIfNull(access);

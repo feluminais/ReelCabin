@@ -27,6 +27,8 @@ CREATE TABLE files (
 );
 CREATE INDEX ix_files_status ON files(status);
 
+-- Every title the app keeps: in the library (it has a file row), archived, saved, or in a collection. A title nothing
+-- keeps is deleted (TitleStore.DeleteUnkept).
 CREATE TABLE titles (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     tmdb_id     INTEGER,
@@ -45,7 +47,9 @@ CREATE TABLE titles (
     imdb_rating   REAL,
     rating_source TEXT,
     -- A picture found beside or inside the title's files (Metadata.FilePosters), shown when it has no other poster.
-    file_poster   TEXT
+    file_poster   TEXT,
+    -- When the title was moved to the Archive. Null: not archived.
+    archived_at   TEXT
 );
 CREATE UNIQUE INDEX ux_titles_tmdb ON titles(kind, tmdb_id) WHERE tmdb_id IS NOT NULL;
 
@@ -293,8 +297,8 @@ CREATE TABLE collections (
 );
 CREATE INDEX ix_collections_user ON collections(user_id);
 
--- A title can be in several collections. position is its place in the collection, counted together with
--- collection_saved. Equal places go newest first.
+-- A title can be in several collections: a library title, a saved one or an archived one. position is its place in
+-- the collection. Equal places go newest first.
 CREATE TABLE collection_titles (
     collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
     title_id      INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
@@ -302,15 +306,6 @@ CREATE TABLE collection_titles (
     PRIMARY KEY (collection_id, title_id)
 );
 CREATE INDEX ix_collection_titles_title ON collection_titles(title_id);
-
--- Watchlist titles in a collection. They have no titles row while their files are not in the library.
-CREATE TABLE collection_saved (
-    collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
-    kind          TEXT    NOT NULL,
-    tmdb_id       INTEGER NOT NULL,
-    position      INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (collection_id, kind, tmdb_id)
-);
 
 -- The custom order of the Movies and Shows pages: a title's place among the titles of its kind. A title with no row
 -- has not been placed yet and goes before the placed ones, newest first.
@@ -321,10 +316,8 @@ CREATE TABLE title_order (
 
 -- Titles saved for later, in the library or not. Their details are in the 'library' cache scope.
 CREATE TABLE watchlist (
-    kind     TEXT    NOT NULL,
-    tmdb_id  INTEGER NOT NULL,
-    added_at TEXT    NOT NULL,
-    PRIMARY KEY (kind, tmdb_id)
+    title_id INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
+    added_at TEXT    NOT NULL
 );
 
 -- The TMDB id found for a title keyed by its IMDb number (a tmdb_id below zero in the other tables).

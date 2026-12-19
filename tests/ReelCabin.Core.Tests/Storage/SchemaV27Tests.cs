@@ -18,11 +18,15 @@ public sealed class SchemaV27Tests : IDisposable
     }
 
     /// <summary>Takes the tables of a new library back to what version 26 had.</summary>
-    internal static void DowngradeToV26(SqliteConnection connection) => connection.Execute(
+    internal static void DowngradeToV26(SqliteConnection connection)
+    {
+        SchemaV28Tests.DowngradeToV27(connection);
+        connection.Execute(
         """
         DROP TABLE numbering_cache;
         PRAGMA user_version = 26;
         """);
+    }
 
     [Fact]
     public void SchemaV27_Upgrade_AddsAnEmptyNumberingCache_ThatKeepsAShowsNumbering()
@@ -31,7 +35,7 @@ public sealed class SchemaV27Tests : IDisposable
         SqliteConnection.ClearAllPools();
 
         var upgraded = new LibraryDatabase(DbPath);
-        using (var connection = upgraded.Open()) Assert.Equal(27, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        using (var connection = upgraded.Open()) Assert.Equal(28, connection.ExecuteScalar<int>("PRAGMA user_version"));
         var store = new MetadataCacheStore(upgraded);
         Assert.Null(store.GetNumbering(30984));
 

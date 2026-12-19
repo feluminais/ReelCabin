@@ -263,7 +263,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     {
         RequireFile(fileId);
         _matches.SetNotMedia(fileId);
-        _titles.DeleteOrphanProvisional();
+        _titles.DeleteUnkeptProvisional();
         RaiseChanged();
     }
 
@@ -316,7 +316,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var removed = gone.Count == 0 ? 0 : _files.RemoveMissing(gone);
         if (removed > 0)
         {
-            _titles.DeleteOrphanProvisional();
+            _titles.DeleteUnkeptProvisional();
             RaiseChanged();
         }
 
@@ -535,7 +535,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var titleId = _matches.TitleOfEpisode(episodeId)
                       ?? throw new ArgumentException($"There is no episode with id {episodeId}.", nameof(episodeId));
         _matches.SetUserMatch(fileId, titleId, [episodeId], rule: null, part);
-        _titles.DeleteOrphanProvisional();
+        _titles.DeleteUnkeptProvisional();
         RaiseChanged();
     }
 
@@ -585,7 +585,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var rule = withRule && kind == TitleKind.Show ? RuleOf(file) : null;
         _matches.SetUserMatch(fileId, titleId, episodeIds, rule, match.Part);
 
-        _titles.DeleteOrphanProvisional();
+        _titles.DeleteUnkeptProvisional();
         RaiseChanged();
     }
 
@@ -671,7 +671,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
             applied.Add(file.Id);
         }
 
-        _titles.DeleteOrphanProvisional();
+        _titles.DeleteUnkeptProvisional();
         RaiseChanged();
         return applied;
     }
@@ -894,7 +894,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         if (gone.Count > 0)
         {
             _files.Remove(gone);
-            _titles.DeleteOrphanProvisional();
+            _titles.DeleteUnkeptProvisional();
             RaiseChanged();
         }
 

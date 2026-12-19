@@ -50,7 +50,7 @@ public sealed class SchemaV26Tests : IDisposable
         SqliteConnection.ClearAllPools();
 
         var upgraded = new LibraryDatabase(DbPath);
-        using (var connection = upgraded.Open()) Assert.Equal(27, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        using (var connection = upgraded.Open()) Assert.Equal(28, connection.ExecuteScalar<int>("PRAGMA user_version"));
         var collections = new CollectionStore(upgraded);
         Assert.Equal([new CollectionRow(3, "Crime", 2, "/customposter1.png", Revision: 1)], collections.All());
         Assert.Equal([new CollectionMember(3, 7, 1)], collections.Members());

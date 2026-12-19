@@ -151,11 +151,10 @@ public static class Composition
         {
             var settings = sp.GetRequiredService<SettingsStore>();
             var titles = sp.GetRequiredService<TitleStore>();
-            var saved = sp.GetRequiredService<WatchlistStore>();
             return new MetadataCache(
                 sp.GetRequiredService<MetadataSources>(),
                 sp.GetRequiredService<MetadataCacheStore>(),
-                (tmdbId, kind) => titles.ByTmdb(tmdbId, kind) is not null || saved.Contains(tmdbId, kind),
+                (tmdbId, kind) => titles.ByTmdb(tmdbId, kind) is not null, // every title the app keeps, saved ones too
                 () => settings.Load().LeadRating,
                 new ImdbRatings(sp.GetRequiredService<ImdbDataset>(), sp.GetRequiredService<OmdbClient>(), () => settings.Load().HasOmdbKey),
                 sp.GetRequiredService<TimeProvider>(),
@@ -265,7 +264,6 @@ public static class Composition
             return new TmdbLinkBackfill(
                 sp.GetRequiredService<TitleAssembler>(),
                 sp.GetRequiredService<TitleStore>(),
-                sp.GetRequiredService<WatchlistStore>(),
                 cache.Stored,
                 async (key, kind, ct) => (await refresher.RefreshAsync(key, kind, ct).ConfigureAwait(false)).State,
                 () => settings.Load().HasTmdbKey,

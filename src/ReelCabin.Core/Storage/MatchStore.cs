@@ -717,10 +717,14 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         connection.Execute("DELETE FROM review_candidates WHERE file_id = @fileId", new { fileId }, transaction);
     }
 
+    // A file of an archived title brings it back to the library.
     private static void LinkTitle(
         SqliteConnection connection, SqliteTransaction transaction, int fileId, int titleId, double confidence, string source) =>
         connection.Execute(
-            "INSERT INTO file_titles(file_id, title_id, confidence, source) VALUES (@fileId, @titleId, @confidence, @source)",
+            """
+            INSERT INTO file_titles(file_id, title_id, confidence, source) VALUES (@fileId, @titleId, @confidence, @source);
+            UPDATE titles SET archived_at = NULL WHERE id = @titleId AND archived_at IS NOT NULL;
+            """,
             new { fileId, titleId, confidence, source }, transaction);
 
     private static void SetStatus(SqliteConnection connection, SqliteTransaction transaction, int fileId, string status) =>

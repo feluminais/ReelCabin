@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 27;
+    private const int CurrentVersion = 28;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -220,6 +220,7 @@ public sealed class LibraryDatabase
             if (version < 25) MigrateToV25(connection);
             if (version < 26) MigrateToV26(connection);
             if (version < 27) MigrateToV27(connection);
+            if (version < 28) MigrateToV28(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -446,6 +447,59 @@ public sealed class LibraryDatabase
             json       TEXT    NOT NULL,
             fetched_at TEXT    NOT NULL
         );
+        """);
+
+    // To v28: every title the app keeps has a titles row. A saved title gets one from its stored details (one with none
+    // stored was never shown, and goes), and the watchlist and collections point at it. A title with no file that is
+    // in a collection or was watched is archived, and one that nothing keeps is deleted. Same text as Schema.sql.
+    private static void MigrateToV28(SqliteConnection connection) => Execute(connection,
+        """
+        ALTER TABLE titles ADD COLUMN archived_at TEXT;
+
+        INSERT INTO titles(tmdb_id, kind, name, year, end_year, overview, rating, poster_path, fetched_at, facts,
+                           tmdb_rating, imdb_rating, rating_source)
+        SELECT c.tmdb_id, c.kind, json_extract(c.json, '$.name'), json_extract(c.json, '$.year'),
+               json_extract(c.json, '$.endYear'), json_extract(c.json, '$.overview'),
+               COALESCE(json_extract(c.json, '$.rating'), json_extract(c.json, '$.imdbRating')),
+               json_extract(c.json, '$.posterPath'), c.fetched_at, json_extract(c.json, '$.facts'),
+               CASE WHEN json_extract(c.json, '$.ratingFrom') IS NULL THEN json_extract(c.json, '$.rating')
+                    ELSE json_extract(c.json, '$.tmdbRating') END,
+               json_extract(c.json, '$.imdbRating'),
+               COALESCE(lower(json_extract(c.json, '$.ratingFrom')),
+                        CASE WHEN json_extract(c.json, '$.rating') IS NOT NULL THEN 'tmdb'
+                             WHEN json_extract(c.json, '$.imdbRating') IS NOT NULL THEN 'imdb' END)
+        FROM title_cache c
+        WHERE c.scope = 'library' AND json_valid(c.json) AND json_extract(c.json, '$.name') IS NOT NULL
+          AND (EXISTS (SELECT 1 FROM watchlist w WHERE w.kind = c.kind AND w.tmdb_id = c.tmdb_id)
+               OR EXISTS (SELECT 1 FROM collection_saved s WHERE s.kind = c.kind AND s.tmdb_id = c.tmdb_id))
+          AND NOT EXISTS (SELECT 1 FROM titles t WHERE t.kind = c.kind AND t.tmdb_id = c.tmdb_id);
+
+        ALTER TABLE watchlist RENAME TO watchlist_v27;
+        CREATE TABLE watchlist (
+            title_id INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
+            added_at TEXT    NOT NULL
+        );
+        INSERT INTO watchlist(title_id, added_at)
+        SELECT t.id, w.added_at FROM watchlist_v27 w JOIN titles t ON t.kind = w.kind AND t.tmdb_id = w.tmdb_id;
+        DROP TABLE watchlist_v27;
+
+        INSERT OR IGNORE INTO collection_titles(collection_id, title_id, position)
+        SELECT s.collection_id, t.id, s.position FROM collection_saved s JOIN titles t ON t.kind = s.kind AND t.tmdb_id = s.tmdb_id;
+        DROP TABLE collection_saved;
+
+        UPDATE titles SET archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        WHERE NOT EXISTS (SELECT 1 FROM file_titles f WHERE f.title_id = titles.id)
+          AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = titles.id)
+          AND (EXISTS (SELECT 1 FROM collection_titles c WHERE c.title_id = titles.id)
+               OR EXISTS (SELECT 1 FROM title_watched w WHERE w.title_id = titles.id)
+               OR EXISTS (SELECT 1 FROM episode_watched w JOIN episodes e ON e.id = w.episode_id WHERE e.title_id = titles.id));
+
+        DELETE FROM titles
+        WHERE archived_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM file_titles f WHERE f.title_id = titles.id)
+          AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = titles.id)
+          AND NOT EXISTS (SELECT 1 FROM collection_titles c WHERE c.title_id = titles.id)
+          AND NOT EXISTS (SELECT 1 FROM match_rules r WHERE r.title_id = titles.id);
         """);
 
     private static long ReadVersion(SqliteConnection connection)

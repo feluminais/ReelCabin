@@ -51,28 +51,24 @@ public sealed class TitleIdStore(LibraryDatabase db)
     }
 
     /// <summary>
-    /// The titles of the library and the watchlist that are keyed by their IMDb number and have no TMDB id recorded:
-    /// OMDb found them, and TMDB was not asked or does not have them.
+    /// The kept titles (the library's, the watchlist's, the Archive's) that are keyed by their IMDb number and have no
+    /// TMDB id recorded: OMDb found them, and TMDB was not asked or does not have them.
     /// </summary>
     public IReadOnlyList<(int Key, TitleKind Kind, string Name)> Unlinked()
     {
         using var connection = db.Open();
         return connection.Query<(long Key, string Kind, string Name)>(
                 """
-                SELECT held.key, held.kind, held.name FROM (
-                    SELECT tmdb_id AS key, kind, name FROM titles WHERE tmdb_id < 0
-                    UNION
-                    SELECT w.tmdb_id, w.kind, json_extract(c.json, '$.name') FROM watchlist w
-                        JOIN title_cache c ON c.scope = 'library' AND c.kind = w.kind AND c.tmdb_id = w.tmdb_id
-                        WHERE w.tmdb_id < 0) held
-                WHERE NOT EXISTS (SELECT 1 FROM title_ids i WHERE i.kind = held.kind AND i.key = held.key AND i.tmdb_id IS NOT NULL)
+                SELECT t.tmdb_id, t.kind, t.name FROM titles t
+                WHERE t.tmdb_id < 0
+                  AND NOT EXISTS (SELECT 1 FROM title_ids i WHERE i.kind = t.kind AND i.key = t.tmdb_id AND i.tmdb_id IS NOT NULL)
                 """)
             .Select(r => ((int)r.Key, TitleStore.ParseKind(r.Kind), r.Name))
             .ToList();
     }
 
     /// <summary>
-    /// The TMDB keys the library and the watchlist hold titles under, by the key each would have from its IMDb number.
+    /// The TMDB keys the kept titles are held under, by the key each would have from its IMDb number.
     /// Only <paramref name="imdbKeyed"/> are looked for, and one that is held under its IMDb number itself is left out.
     /// </summary>
     public IReadOnlyDictionary<(int TmdbId, TitleKind Kind), int> TmdbKeyed(IReadOnlyCollection<(int Key, TitleKind Kind)> imdbKeyed)
@@ -84,8 +80,7 @@ public sealed class TitleIdStore(LibraryDatabase db)
                      """
                      SELECT c.kind, c.tmdb_id, json_extract(c.json, '$.imdbId') FROM title_cache c
                      WHERE c.scope = 'library' AND c.tmdb_id > 0 AND json_extract(c.json, '$.imdbId') IS NOT NULL
-                       AND (EXISTS (SELECT 1 FROM titles t WHERE t.kind = c.kind AND t.tmdb_id = c.tmdb_id)
-                            OR EXISTS (SELECT 1 FROM watchlist w WHERE w.kind = c.kind AND w.tmdb_id = c.tmdb_id))
+                       AND EXISTS (SELECT 1 FROM titles t WHERE t.kind = c.kind AND t.tmdb_id = c.tmdb_id)
                      """))
         {
             var kind = TitleStore.ParseKind(kindText);
@@ -95,7 +90,7 @@ public sealed class TitleIdStore(LibraryDatabase db)
         if (held.Count == 0) return held;
 
         foreach (var (kindText, key) in connection.Query<(string Kind, long Key)>(
-                     "SELECT kind, tmdb_id FROM titles WHERE tmdb_id < 0 UNION SELECT kind, tmdb_id FROM watchlist WHERE tmdb_id < 0"))
+                     "SELECT kind, tmdb_id FROM titles WHERE tmdb_id < 0"))
         {
             held.Remove(((int)key, TitleStore.ParseKind(kindText)));
         }
