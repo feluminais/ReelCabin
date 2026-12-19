@@ -430,6 +430,14 @@ public sealed class Dialogs
         return await new ConfirmFolderMatchDialog(proposal).ShowDialog<FolderMatchProposal?>(owner);
     }
 
+    /// <summary>Shows what "Check episodes" found. The model with the viewer's ticks once they chose to apply, or null.</summary>
+    public async Task<ConfirmEpisodeRepairViewModel?> ConfirmEpisodeRepairAsync(ConfirmEpisodeRepairViewModel model)
+    {
+        if (ShownOwner() is not { } owner) return null;
+
+        return await new ConfirmEpisodeRepairDialog(model).ShowDialog<ConfirmEpisodeRepairViewModel?>(owner);
+    }
+
     /// <summary>"Did you finish ...?": true for Yes, false for No, null when the user closed it without answering.</summary>
     public async Task<bool?> AskFinishedAsync(string title)
     {

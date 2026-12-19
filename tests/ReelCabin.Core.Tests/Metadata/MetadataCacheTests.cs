@@ -927,4 +927,56 @@ public sealed class MetadataCacheTests : IDisposable
         Assert.False(await _cache.BackfillTmdbVotesAsync(2, TitleKind.Movie, Ct));
         Assert.Single(_tmdb.TitleFetches);
     }
+
+    // ---- numbering ------------------------------------------------------------------------------
+
+    private static ShowNumbering Numbering(string name) => new([new SeasonNames(2, [name])], []);
+
+    [Fact]
+    public async Task Numbering_IsFetchedOnce_AndServedFromStorageForAMonth()
+    {
+        _tmdb.Numberings[7] = Numbering("Arc");
+
+        await _cache.GetNumberingAsync(7, Ct);
+        _clock.Advance(MetadataCache.NumberingLifetime - TimeSpan.FromHours(1));
+        var again = await _cache.GetNumberingAsync(7, Ct);
+
+        Assert.Single(_tmdb.NumberingFetches);
+        Assert.Equal("Arc", again!.Seasons.Single().Names.Single());
+    }
+
+    [Fact]
+    public async Task Numbering_OlderThanAMonth_IsAskedForAgain()
+    {
+        _tmdb.Numberings[7] = Numbering("Arc");
+        await _cache.GetNumberingAsync(7, Ct);
+
+        _tmdb.Numberings[7] = Numbering("Renamed arc");
+        _clock.Advance(MetadataCache.NumberingLifetime + TimeSpan.FromHours(1));
+        var renewed = await _cache.GetNumberingAsync(7, Ct);
+
+        Assert.Equal(2, _tmdb.NumberingFetches.Count);
+        Assert.Equal("Renamed arc", renewed!.Seasons.Single().Names.Single());
+    }
+
+    [Fact]
+    public async Task Numbering_SourceOutOfReach_ServesTheOlderCopy()
+    {
+        _tmdb.Numberings[7] = Numbering("Arc");
+        await _cache.GetNumberingAsync(7, Ct);
+        _clock.Advance(MetadataCache.NumberingLifetime + TimeSpan.FromHours(1));
+
+        _tmdb.Unavailable = UnavailableReason.Offline;
+        var stored = await _cache.GetNumberingAsync(7, Ct);
+
+        Assert.Equal("Arc", stored!.Seasons.Single().Names.Single());
+    }
+
+    [Fact]
+    public async Task Numbering_NeverStoredAndOutOfReach_Throws()
+    {
+        _tmdb.Unavailable = UnavailableReason.Offline;
+
+        await Assert.ThrowsAsync<MetadataUnavailableException>(() => _cache.GetNumberingAsync(7, Ct));
+    }
 }

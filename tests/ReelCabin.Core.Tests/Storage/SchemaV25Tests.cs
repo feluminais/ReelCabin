@@ -34,7 +34,7 @@ public sealed class SchemaV25Tests : IDisposable
         SqliteConnection.ClearAllPools();
 
         using var upgraded = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(26, upgraded.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(27, upgraded.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(expected, upgraded.ExecuteScalar<string>("SELECT name FROM users WHERE id = 1"));
     }
 }

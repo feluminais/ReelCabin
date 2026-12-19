@@ -348,6 +348,7 @@
                                                     <Separator IsVisible="{Binding ShowWatchedSeparator}" />
                                                     <MenuItem Header="Rename" Command="{Binding Header.BeginRenameCommand}" IsVisible="{Binding CanEdit}" />
                                                     <MenuItem Header="Fix match" Command="{Binding FixMatchCommand}" IsVisible="{Binding CanEdit}" />
+                                                    <MenuItem Header="Check episodes" Command="{Binding CheckEpisodesCommand}" IsVisible="{Binding CanCheckEpisodes}" />
                                                     <MenuItem Header="Not a movie or show" Command="{Binding NotMediaCommand}" IsVisible="{Binding CanEdit}" />
                                                     <Separator IsVisible="{Binding ShowEditSeparator}" />
                                                     <MenuItem Header="Media info" Command="{Binding ShowMediaInfoCommand}"

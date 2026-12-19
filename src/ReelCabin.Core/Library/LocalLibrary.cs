@@ -576,7 +576,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var details = await _provider.GetTitleAsync(tmdbId, kind, ct).ConfigureAwait(false);
         var seasons = new List<SeasonDetails>();
         var match = EpisodeMatch.None;
-        if (kind == TitleKind.Show) (match, seasons) = await ResolveEpisodesAsync(parsed, details, ct).ConfigureAwait(false);
+        if (kind == TitleKind.Show) (match, seasons) = await ResolveEpisodesAsync(file, details, ct).ConfigureAwait(false);
 
         var titleId = _titles.Upsert(details);
         foreach (var season in seasons) _titles.UpsertEpisodes(titleId, season);
@@ -624,7 +624,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
         foreach (var candidate in new[] { file }.Concat(around))
         {
-            var (match, _) = await ResolveEpisodesAsync(candidate.Parsed, details, ct, seasons).ConfigureAwait(false);
+            var (match, _) = await ResolveEpisodesAsync(candidate, details, ct, seasons).ConfigureAwait(false);
             if (match.Episodes.Count > 0 || candidate.Id == fileId)
             {
                 matches.Add(new FolderMatchFile(
@@ -733,8 +733,9 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     /// storing are the file's own, the specials and those its episodes are in, not every season looked through.
     /// </summary>
     private async Task<(EpisodeMatch Match, List<SeasonDetails> Seasons)> ResolveEpisodesAsync(
-        ParsedMedia parsed, TitleDetails show, CancellationToken ct, Dictionary<int, SeasonDetails?>? known = null)
+        MediaFileRow file, TitleDetails show, CancellationToken ct, Dictionary<int, SeasonDetails?>? known = null)
     {
+        var parsed = file.Parsed;
         var fetched = new List<SeasonDetails>();
         if (parsed.Episodes.Count == 0 && parsed.EpisodeTitles.Count == 0) return (EpisodeMatch.None, fetched);
 
@@ -752,7 +753,8 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         }
 
         var own = parsed.Season ?? 1;
-        var resolved = await EpisodeResolver.ResolveAsync(parsed, Season, () => Task.FromResult(show.SeasonNumbers))
+        var context = ContextFor(file, show, ct);
+        var resolved = await EpisodeResolver.ResolveAsync(parsed, Season, () => Task.FromResult(show.SeasonNumbers), context)
                            .ConfigureAwait(false)
                        ?? new EpisodeMatch(
                            fetched.FirstOrDefault(s => s.Season == own)?.Episodes

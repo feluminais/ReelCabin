@@ -282,6 +282,72 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
         };
     }
 
+    /// <summary>The most seasons whose names are asked for, and the most episode groups read, for one show.</summary>
+    internal const int MaxNumberingSeasons = 40;
+    internal const int MaxEpisodeGroups = 24;
+
+    /// <summary>
+    /// One request for the show's seasons, aliases and list of episode groups, then one for each regular season's
+    /// translated names and one for each episode group. A group or a season TMDB cannot serve is left out.
+    /// </summary>
+    public async Task<ShowNumbering?> GetNumberingAsync(int showTmdbId, CancellationToken ct)
+    {
+        var id = showTmdbId.ToString(CultureInfo.InvariantCulture);
+        var show = await GetAsync<TmdbNumberingDetails>($"/3/tv/{id}",
+            [new("append_to_response", "alternative_titles,episode_groups")], ct).ConfigureAwait(false);
+
+        var seasons = new List<SeasonNames>();
+        var regular = (show.Seasons ?? []).Where(s => s.SeasonNumber > 0).Take(MaxNumberingSeasons).ToList();
+        foreach (var season in regular)
+        {
+            var names = new List<string>();
+            if (SeasonDetails.CustomSeasonName(season.SeasonNumber, season.Name) is { } own) names.Add(own);
+            try
+            {
+                var translations = await GetAsync<TmdbSeasonTranslations>(
+                    $"/3/tv/{id}/season/{season.SeasonNumber.ToString(CultureInfo.InvariantCulture)}/translations", [], ct)
+                    .ConfigureAwait(false);
+                names.AddRange((translations.Translations ?? [])
+                    .Select(t => t.Data?.Name)
+                    .OfType<string>()
+                    .Where(n => SeasonDetails.CustomSeasonName(season.SeasonNumber, n) is not null));
+            }
+            catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+            {
+                // A season without translations keeps its own name.
+            }
+
+            names.AddRange((show.AlternativeTitles?.Results ?? [])
+                .Where(a => NumberingHints.SeasonOf(a.Type) == season.SeasonNumber)
+                .Select(a => a.Title)
+                .OfType<string>());
+            var distinct = names.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.Ordinal).ToList();
+            if (distinct.Count > 0) seasons.Add(new SeasonNames(season.SeasonNumber, distinct));
+        }
+
+        var orders = new List<EpisodeOrder>();
+        foreach (var group in (show.EpisodeGroups?.Results ?? []).Where(g => !string.IsNullOrEmpty(g.Id)).Take(MaxEpisodeGroups))
+        {
+            try
+            {
+                var detail = await GetAsync<TmdbEpisodeGroup>($"/3/tv/episode_group/{group.Id}", [], ct).ConfigureAwait(false);
+                var parts = (detail.Groups ?? [])
+                    .Select(p => new EpisodeOrderPart(p.Name ?? "", p.Order,
+                        [.. (p.Episodes ?? []).Select(e => new EpisodeKey(e.SeasonNumber, e.EpisodeNumber))]))
+                    .Where(p => p.Episodes.Count > 0)
+                    .OrderBy(p => p.Order)
+                    .ToList();
+                if (parts.Count > 0) orders.Add(new EpisodeOrder(detail.Name ?? group.Name ?? "", detail.Type, parts));
+            }
+            catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+            {
+                // A group TMDB cannot serve is left out.
+            }
+        }
+
+        return new ShowNumbering(seasons, orders);
+    }
+
     // ---- as one of the title sources: asked with the ids a title is known by ---------------------
 
     TitleSource ITitleSource.Id => TitleSource.Tmdb;

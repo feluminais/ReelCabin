@@ -12,6 +12,9 @@ namespace ReelCabin.Core.Identification;
 /// </param>
 public sealed record EpisodeMatch(IReadOnlyList<EpisodeDetails> Episodes, int? Part = null)
 {
+    /// <summary>Why the file holds other episodes than its numbers say, for a person checking it. Null when nothing needs saying.</summary>
+    public string? Reason { get; init; }
+
     public static EpisodeMatch None { get; } = new([]);
 }
 
@@ -36,6 +39,11 @@ public static class EpisodeResolver
         @"^(?<whole>.*?\S)[\s.,:;\-–—]+(?:\(\s*(?<n>[^)\s]+)\s*\)|(?:part|episode|chapter|pt|ep)\.?\s*#?\s*(?<n>\w+)|(?<n>[ivx]+|\d+))\s*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    // A file's "Story. Part 1 & Part 2", "Story Parts 1 and 2": the story and the first and last part.
+    private static readonly Regex StoryPartsName = new(
+        @"^(?<story>.*?\S)[\s.,:;\-–—]*\bparts?\s*(?<a>\w+)\s*(?:&|and|-|–)\s*(?:part\s*)?(?<b>\w+)\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     // What TMDB calls an episode before it knows the name.
     private static readonly Regex Placeholder = new(
         @"^\s*(?:episode\s*#?\s*\d+|tba|tbd)?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -51,7 +59,7 @@ public static class EpisodeResolver
     /// then the parsed episode numbers. Returns the episodes ordered by number, or null when nothing fits.
     /// </summary>
     public static IReadOnlyList<EpisodeDetails>? Resolve(ParsedMedia parsed, SeasonDetails season, SeasonDetails? specials) =>
-        ResolveInSeason(WithoutShowName(parsed), season, specials).Episodes;
+        ResolveInSeason(WithoutShowName(parsed), season, specials, EpisodeContext.None).Episodes;
 
     /// <summary>
     /// <see cref="Resolve"/>, then the whole show when the title names an episode the season does not hold at
@@ -65,45 +73,91 @@ public static class EpisodeResolver
     /// <paramref name="season"/> returns null for a season the show does not have.
     /// <paramref name="seasonNumbers"/> is asked only when the other seasons are needed.
     /// </summary>
+    /// <remarks>
+    /// With a <paramref name="context"/>, a file whose numbers do not fit (see <see cref="AlternativeOrders"/>) is also
+    /// looked up in the show's other numberings: first for a file without an episode title, and only when the title
+    /// found nothing for one with a title. Two different answers there send the file to review (null). A lookup that
+    /// fails leaves the file to its plain numbers.
+    /// </remarks>
     public static async Task<EpisodeMatch?> ResolveAsync(
-        ParsedMedia parsed, Func<int, Task<SeasonDetails?>> season, Func<Task<IReadOnlyList<int>>> seasonNumbers)
+        ParsedMedia parsed, Func<int, Task<SeasonDetails?>> season, Func<Task<IReadOnlyList<int>>> seasonNumbers,
+        EpisodeContext? context = null)
     {
+        context ??= EpisodeContext.None;
         parsed = WithoutShowName(parsed);
         var number = parsed.Season ?? 1;
         var own = await season(number).ConfigureAwait(false);
 
-        // Season 0 is read only to match an episode title, so a file without one never needs it.
-        var specials = number != 0 && HasTitles(parsed) ? await season(0).ConfigureAwait(false) : null;
+        if (!HasTitles(parsed) && await OtherOrderAsync().ConfigureAwait(false) is { } placed) return Placed(placed);
 
-        if (own is null) return await ElsewhereAsync().ConfigureAwait(false);
+        var match = await ByNameAsync().ConfigureAwait(false);
+        if (!HasTitles(parsed) || match is { Episodes.Count: > 0 }) return match;
 
-        var (episodes, byTitle) = ResolveInSeason(parsed, own, specials);
-        if (episodes is null)
+        return await OtherOrderAsync().ConfigureAwait(false) is { } fallback ? Placed(fallback) : match;
+
+        static EpisodeMatch? Placed(AlternativeOrders.Result result) =>
+            result.Verdict == AlternativeOrders.Verdict.Found ? new EpisodeMatch(result.Episodes) { Reason = result.Reason } : null;
+
+        // The show's other numberings, when the file's numbers give a reason to look. Null when they decide nothing.
+        async Task<AlternativeOrders.Result?> OtherOrderAsync()
         {
-            // Numbers TMDB has, with a title that ties or fits nothing: no sign of a different numbering.
-            return parsed.Episodes.All(n => own.Episodes.Any(e => e.Number == n))
-                ? null
-                : await ElsewhereAsync().ConfigureAwait(false);
+            if (context.Numbering is null || !AlternativeOrders.Triggered(parsed, own, context)) return null;
+
+            ShowNumbering? numbering;
+            try
+            {
+                numbering = await context.Numbering().ConfigureAwait(false);
+            }
+            catch (MetadataUnavailableException)
+            {
+                return null;
+            }
+
+            if (numbering is null) return null;
+            var result = await AlternativeOrders.ResolveAsync(parsed, own, season, numbering, context).ConfigureAwait(false);
+            return result.Verdict == AlternativeOrders.Verdict.None ? null : result;
         }
 
-        if (byTitle || !TitleDisagrees(parsed, episodes)) return new EpisodeMatch(episodes);
+        async Task<EpisodeMatch?> ByNameAsync()
+        {
+            // Season 0 is read only to match an episode title, so a file without one never needs it.
+            var specials = number != 0 && HasTitles(parsed) ? await season(0).ConfigureAwait(false) : null;
 
-        // The title names another episode: that one, or none rather than the wrong one at the number.
-        return await ElsewhereAsync().ConfigureAwait(false) ?? EpisodeMatch.None;
+            if (own is null) return await ElsewhereAsync(specials).ConfigureAwait(false);
+
+            var (episodes, byTitle) = ResolveInSeason(parsed, own, specials, context);
+            if (episodes is null)
+            {
+                // Numbers TMDB has, with a title that ties or fits nothing: no sign of a different numbering.
+                return parsed.Episodes.All(n => own.Episodes.Any(e => e.Number == n))
+                    ? null
+                    : await ElsewhereAsync(specials).ConfigureAwait(false);
+            }
+
+            if (byTitle || !TitleDisagrees(parsed, episodes))
+            {
+                var merged = byTitle && episodes.Count < parsed.Episodes.Distinct().Count()
+                             && episodes.All(e => e.Season == own.Season && parsed.Episodes.Contains(e.Number));
+                return new EpisodeMatch(episodes) { Reason = merged ? MergedReason : null };
+            }
+
+            // The title names another episode: that one, or none rather than the wrong one at the number.
+            return await ElsewhereAsync(specials).ConfigureAwait(false) ?? EpisodeMatch.None;
+        }
 
         // The title in the whole show: as it is, else segment by segment, else as one part of a story.
-        async Task<EpisodeMatch?> ElsewhereAsync()
+        async Task<EpisodeMatch?> ElsewhereAsync(SeasonDetails? specials)
         {
             if (!HasTitles(parsed)) return null;
 
-            var others = await OthersAsync().ConfigureAwait(false);
+            var others = await OthersAsync(specials).ConfigureAwait(false);
             return (ResolveAcrossSeasons(parsed, others) ?? ResolveSegments(parsed, own, others)) is { } found
                 ? new EpisodeMatch(found)
                 : ResolvePart(parsed, own is null ? others : [own, .. others]);
         }
 
         // Every season but the file's own: the specials, then the rest in TMDB's order.
-        async Task<List<SeasonDetails>> OthersAsync()
+        async Task<List<SeasonDetails>> OthersAsync(SeasonDetails? specials)
         {
             var others = new List<SeasonDetails>();
             if (specials is not null) others.Add(specials);
@@ -345,10 +399,24 @@ public static class EpisodeResolver
     /// </summary>
     private static List<EpisodeDetails> SegmentMatches(string segment, IEnumerable<SeasonDetails> seasons)
     {
-        if (!IsOneWord(segment)) return CloseMatches(segment, seasons);
+        if (!IsOneWord(segment))
+        {
+            var close = CloseMatches(segment, seasons);
+            return close.Count > 0 ? close : Containing(segment, seasons);
+        }
 
         var name = TitleNormalizer.Normalize(segment);
         return [.. seasons.SelectMany(s => s.Episodes).Where(e => TitleNormalizer.Normalize(e.Name) == name)];
+    }
+
+    /// <summary>
+    /// Episodes whose name holds the segment word for word: a release that drops the show's name from a segment
+    /// ("vs.The Patty Gadget" for "SpongeBob vs. The Patty Gadget").
+    /// </summary>
+    private static List<EpisodeDetails> Containing(string segment, IEnumerable<SeasonDetails> seasons)
+    {
+        var words = $" {TitleNormalizer.Normalize(segment)} ";
+        return [.. seasons.SelectMany(s => s.Episodes).Where(e => $" {TitleNormalizer.Normalize(e.Name)} ".Contains(words, StringComparison.Ordinal))];
     }
 
     private static bool IsOneWord(string title)
@@ -363,7 +431,7 @@ public static class EpisodeResolver
     /// ByTitle tells which of the two decided.
     /// </summary>
     private static (IReadOnlyList<EpisodeDetails>? Episodes, bool ByTitle) ResolveInSeason(
-        ParsedMedia parsed, SeasonDetails season, SeasonDetails? specials)
+        ParsedMedia parsed, SeasonDetails season, SeasonDetails? specials, EpisodeContext context)
     {
         SeasonDetails[] pools = specials is null ? [season] : [season, specials];
 
@@ -372,9 +440,59 @@ public static class EpisodeResolver
 
         if (byTitle.Episodes is null) return (ResolveByNumbers(parsed, season), false);
 
-        return KeepsWholeRange(byTitle.Episodes, parsed, season)
+        return KeepsWholeRange(byTitle.Episodes, parsed, season) && !MergedRange(byTitle.Episodes, parsed, season, context)
             ? (ResolveByNumbers(parsed, season), true)
             : (byTitle.Episodes, true);
+    }
+
+    /// <summary>
+    /// A double file ("S04E01E02 Fun Run") whose title names one episode that TMDB lists merged, as one long entry
+    /// for the whole story: the file holds that entry alone, not the next one too. True only when the title names
+    /// a merged story (the entry runs well past the season's usual length, or the title says "Part 1 &amp; Part 2" of an
+    /// entry TMDB does not split) and something confirms where it ends: another file of the folder names each left-out
+    /// episode, or the file's length fits the entry and not the whole range. A real two-episode file keeps both.
+    /// </summary>
+    private static bool MergedRange(
+        IReadOnlyList<EpisodeDetails> matched, ParsedMedia parsed, SeasonDetails season, EpisodeContext context)
+    {
+        var left = season.Episodes.Where(e => parsed.Episodes.Contains(e.Number) && !matched.Contains(e)).ToList();
+        if (left.Count == 0) return false;
+
+        var titles = Titles(parsed);
+        var merged = matched.Any(e => IsLong(e, season)) || titles.Any(t => StoryParts(t) is not null);
+        if (!merged) return false;
+
+        if (context.DurationS is > 0 and var seconds)
+        {
+            var minutes = seconds / 60;
+            var entry = matched.Sum(e => e.RuntimeMin ?? 0);
+            var whole = entry + left.Sum(e => e.RuntimeMin ?? 0);
+            if (entry > 0 && Near(minutes, entry) && !Near(minutes, whole)) return true;
+        }
+
+        if (context.Neighbors?.Invoke() is not { Count: > 0 } neighbors) return false;
+        var named = neighbors
+            .Where(n => n != parsed && (n.Season ?? 1) == season.Season)
+            .SelectMany(n => Titles(WithoutShowName(n)))
+            .ToList();
+        return left.All(e => named.Any(t => Agrees(t, e.Name)));
+
+        static bool Near(double minutes, int runtime) => Math.Abs(minutes - runtime) <= runtime * MergedRuntimeTolerance;
+    }
+
+    internal const string MergedReason = "TMDB lists this story as one episode";
+
+    /// <summary>The share either way a file's length may differ from TMDB's runtime and still fit it.</summary>
+    private const double MergedRuntimeTolerance = 0.2;
+
+    /// <summary>How much longer than the season's usual episode a merged entry runs.</summary>
+    private const double MergedLengthFactor = 1.6;
+
+    private static bool IsLong(EpisodeDetails episode, SeasonDetails season)
+    {
+        var runtimes = season.Episodes.Select(e => e.RuntimeMin).OfType<int>().Where(r => r > 0).Order().ToList();
+        return episode.RuntimeMin is > 0 and var runtime && runtimes.Count >= 3
+               && runtime >= runtimes[runtimes.Count / 2] * MergedLengthFactor;
     }
 
     /// <summary>
@@ -405,17 +523,45 @@ public static class EpisodeResolver
         return new TitleResult(Ordered(matched), false);
     }
 
+    /// <summary>
+    /// The story and part range of a title that names several parts of one story ("The Delivery. Part 1 &amp; Part 2"),
+    /// or null.
+    /// </summary>
+    internal static (string Story, int First, int Last)? StoryParts(string title) =>
+        StoryPartsName.Match(title) is { Success: true } m
+        && ParseNumber(m.Groups["a"].Value) is { } first && ParseNumber(m.Groups["b"].Value) is { } last && last > first
+            ? (m.Groups["story"].Value, first, last)
+            : null;
+
     private static TitleResult ResolveTitle(string title, IReadOnlyList<int> parsedNumbers, SeasonDetails[] pools)
     {
+        // Several parts of one story: TMDB's own parts of it, else the story as one entry. The segments of the title are
+        // left to the steps below.
+        if (StoryParts(title) is { } story)
+        {
+            var parts = pools
+                .SelectMany(p => p.Episodes)
+                .Select(e => (Episode: e, Name: NumberOf(e.Name)))
+                .Where(x => x.Name.Number is { } n && n >= story.First && n <= story.Last
+                            && TitleSimilarity.Score(story.Story, x.Name.Whole) >= ScoringWeights.EpisodeTitleThreshold)
+                .Select(x => x.Episode)
+                .ToList();
+            if (parts.Count == story.Last - story.First + 1) return new TitleResult(Ordered(parts), false);
+
+            var entry = PickBest(story.Story, parsedNumbers, pools, []);
+            if (entry.Ambiguous) return TitleResult.Tie;
+            if (entry.Episode is not null) return new TitleResult([entry.Episode], false);
+        }
+
         var whole = PickBest(title, parsedNumbers, pools, []);
         if (whole.Ambiguous) return TitleResult.Tie;
         if (whole.Episode is not null) return new TitleResult([whole.Episode], false);
 
-        var parts = title.Split(SegmentSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (parts.Length < 2) return TitleResult.None;
+        var segments = title.Split(SegmentSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (segments.Length < 2) return TitleResult.None;
 
         var used = new List<EpisodeDetails>();
-        foreach (var part in parts)
+        foreach (var part in segments)
         {
             var pick = PickBest(part, parsedNumbers, pools, used, exact: IsOneWord(part));
             if (pick.Episode is null) return pick.Ambiguous ? TitleResult.Tie : TitleResult.None;

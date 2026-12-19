@@ -9,6 +9,7 @@ using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Party;
+using ReelCabin.Core.Storage;
 using ReelCabin.Desktop.Controls;
 using ReelCabin.Desktop.Tests.Support;
 using ReelCabin.Desktop.ViewModels;
@@ -824,6 +825,82 @@ public class TitleViewModelTests
         Assert.Equal([new MatchQuestion("Klaus", TitleKind.Movie, "Klaus.2019.mkv")], _t.MatchesAsked);
         Assert.Contains("fix:10:12:Show", _library.Edits);
         Assert.Equal(1, _t.Identified); // identification runs for the siblings the fix requeued
+    }
+
+    [AvaloniaFact]
+    public async Task FixMatch_ToAFilm_AsksFirst_WhenTheFilesAreNamedLikeEpisodes()
+    {
+        AddShow();
+        _library.FilePathsById[24] = @"D:\Shows\Show\Show.S01E01.mkv";
+        _t.MatchAnswer = new MatchAnswer(new SearchCandidate(12, TitleKind.Movie, "Show: The Film", null, 2001, 5, 6.0, null, null));
+        _t.ConfirmAnswer = false;
+        var page = await Loaded(2);
+
+        await page.FixMatchCommand.ExecuteAsync(null);
+
+        Assert.Equal("Match episodes to a film?", Assert.Single(_t.Confirmations).Question);
+        Assert.Empty(_library.Edits);
+    }
+
+    private static EpisodeRepair Repair(int fileId, RepairKind kind) => new(
+        fileId, $@"Dark\S01E0{fileId % 10}.mkv", kind == RepairKind.Correction ? "auto" : "user", "S01E05",
+        [new EpisodeNumber(1, 4)], "S01E04 \u00b7 Alone", null, kind, "The season and episode numbers in the name")
+    {
+        Seen = new CurrentMatch(2, "auto", 1.0, "matched", [205], null),
+    };
+
+    [AvaloniaFact]
+    public async Task CheckEpisodes_AppliesTheTickedCorrections_AndLeavesTheViewersOwnMatchesUnticked()
+    {
+        AddShow();
+        _library.Repairs = id => new EpisodeRepairProposal(id, "Dark", [Repair(24, RepairKind.Correction), Repair(25, RepairKind.Override)], [], 3);
+        ConfirmEpisodeRepairViewModel? shown = null;
+        _t.RepairAnswer = model => shown = model;
+        var page = await Loaded(2);
+
+        Assert.True(page.CanCheckEpisodes);
+        await page.CheckEpisodesCommand.ExecuteAsync(null);
+
+        Assert.Equal([true, false], shown!.Changes.Select(r => r.Include));
+        Assert.Equal("Fix 1 file", shown.ApplyText);
+        Assert.Contains("applyrepair:2:24", _library.Edits);
+        Assert.Empty(_t.Confirmations);
+        Assert.Null(page.Notice);
+    }
+
+    [AvaloniaFact]
+    public async Task CheckEpisodes_AsksBeforeChangingAMatchTheViewerMade()
+    {
+        AddShow();
+        _library.Repairs = id => new EpisodeRepairProposal(id, "Dark", [Repair(25, RepairKind.Override)], [], 0);
+        _t.RepairAnswer = model =>
+        {
+            model.Changes[0].Include = true;
+            return model;
+        };
+        _t.ConfirmAnswer = false;
+        var page = await Loaded(2);
+
+        await page.CheckEpisodesCommand.ExecuteAsync(null);
+
+        Assert.Equal("Change 1 match you made?", Assert.Single(_t.Confirmations).Question);
+        Assert.DoesNotContain(_library.Edits, e => e.StartsWith("applyrepair", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public async Task CheckEpisodes_WithNothingToChange_SaysSo_AndCancelChangesNothing()
+    {
+        AddShow();
+        var messages = new List<string>();
+        _t.Dialogs = CardDialogs.None with { Message = m => { messages.Add(m); return Task.CompletedTask; } };
+        var page = await Loaded(2);
+
+        await page.CheckEpisodesCommand.ExecuteAsync(null);
+        Assert.Equal(["Every file is on the right episode."], messages);
+
+        _library.Repairs = id => new EpisodeRepairProposal(id, "Dark", [Repair(24, RepairKind.Correction)], [], 0);
+        await page.CheckEpisodesCommand.ExecuteAsync(null);
+        Assert.DoesNotContain(_library.Edits, e => e.StartsWith("applyrepair", StringComparison.Ordinal));
     }
 
     [AvaloniaFact]
@@ -1902,7 +1979,7 @@ public class TitleViewModelTests
         Assert.DoesNotContain("Not in library", texts);
         var more = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MoreButton");
         Assert.Equal(
-            ["Mark every episode watched", "Mark every episode unwatched", "Reset progress", "-", "Rename", "Fix match",
+            ["Mark every episode watched", "Mark every episode unwatched", "Reset progress", "-", "Rename", "Fix match", "Check episodes",
                 "Not a movie or show", "-", "Media info", "Open in File Explorer", "-", "Hide", "Delete from disk"],
             MoreMenu.Lines(more));
         window.Close();

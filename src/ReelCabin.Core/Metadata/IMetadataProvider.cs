@@ -54,6 +54,12 @@ public interface IMetadataProvider
     Task<SeasonDetails> GetSeasonWithOmdbScoresAsync(int showTmdbId, int season, CancellationToken ct) =>
         GetSeasonWithOverviewsAsync(showTmdbId, season, ct);
 
+    /// <summary>
+    /// The show's season names in every language and its alternative episode orders, for a file numbered differently
+    /// from the show's seasons. Null from a source that has none.
+    /// </summary>
+    Task<ShowNumbering?> GetNumberingAsync(int showTmdbId, CancellationToken ct) => Task.FromResult<ShowNumbering?>(null);
+
     /// <summary>An episode's description by the episode's own IMDb id. Null from a source that has none.</summary>
     Task<string?> GetEpisodeOverviewAsync(string episodeImdbId, CancellationToken ct) => Task.FromResult<string?>(null);
 

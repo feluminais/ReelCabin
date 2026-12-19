@@ -189,3 +189,66 @@ internal sealed class TmdbEpisode
     [JsonPropertyName("vote_count")] public int VoteCount { get; set; }
     [JsonPropertyName("still_path")] public string? StillPath { get; set; }
 }
+
+/// <summary><c>/tv/{id}?append_to_response=alternative_titles,episode_groups</c>, the parts the numbering lookup reads.</summary>
+internal sealed class TmdbNumberingDetails
+{
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("seasons")] public List<TmdbSeasonSummary>? Seasons { get; set; }
+    [JsonPropertyName("alternative_titles")] public TmdbAlternativeTitles? AlternativeTitles { get; set; }
+    [JsonPropertyName("episode_groups")] public TmdbEpisodeGroupList? EpisodeGroups { get; set; }
+}
+
+internal sealed class TmdbAlternativeTitles
+{
+    [JsonPropertyName("results")] public List<TmdbAlternativeTitle>? Results { get; set; }
+}
+
+internal sealed class TmdbAlternativeTitle
+{
+    [JsonPropertyName("title")] public string? Title { get; set; }
+
+    /// <summary>Free text: "", "Romaji", "second series", "s02"...</summary>
+    [JsonPropertyName("type")] public string? Type { get; set; }
+}
+
+internal sealed class TmdbEpisodeGroupList
+{
+    [JsonPropertyName("results")] public List<TmdbEpisodeGroupSummary>? Results { get; set; }
+}
+
+internal sealed class TmdbEpisodeGroupSummary
+{
+    [JsonPropertyName("id")] public string? Id { get; set; }
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("type")] public int Type { get; set; }
+}
+
+internal sealed class TmdbEpisodeGroup
+{
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("type")] public int Type { get; set; }
+    [JsonPropertyName("groups")] public List<TmdbEpisodeGroupPart>? Groups { get; set; }
+}
+
+internal sealed class TmdbEpisodeGroupPart
+{
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("order")] public int Order { get; set; }
+    [JsonPropertyName("episodes")] public List<TmdbEpisode>? Episodes { get; set; }
+}
+
+internal sealed class TmdbSeasonTranslations
+{
+    [JsonPropertyName("translations")] public List<TmdbSeasonTranslation>? Translations { get; set; }
+}
+
+internal sealed class TmdbSeasonTranslation
+{
+    [JsonPropertyName("data")] public TmdbNamedData? Data { get; set; }
+}
+
+internal sealed class TmdbNamedData
+{
+    [JsonPropertyName("name")] public string? Name { get; set; }
+}

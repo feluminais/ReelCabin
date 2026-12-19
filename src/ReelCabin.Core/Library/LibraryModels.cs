@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Parsing;
 using ReelCabin.Core.Settings;
+using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Library;
 
@@ -343,3 +344,54 @@ public static class LibraryIds
 
     internal static (int TitleId, int Season) SplitSeason(int id) => (id / SeasonsPerTitle, id % SeasonsPerTitle);
 }
+
+/// <summary>How a repair row changes a file, which decides whether it is ticked by default.</summary>
+public enum RepairKind
+{
+    /// <summary>An automatic match the resolver now reads differently: ticked by default.</summary>
+    Correction,
+
+    /// <summary>A match the viewer chose (Fix match, a folder rule): changed only when ticked on its own.</summary>
+    Override,
+
+    /// <summary>A file of the show's folder that is on a film and is one of the show's episodes or specials.</summary>
+    Move,
+}
+
+/// <summary>One file whose stored episodes differ from what the episode resolver reads now.</summary>
+/// <param name="Source">How the current match was made: "auto", "rule", "user" or "folder".</param>
+/// <param name="CurrentLabel">The current title and episodes, such as "S04E01-E02" or a film's name.</param>
+/// <param name="Proposed">The episodes the file would hold, in the repair's show.</param>
+/// <param name="Reason">What the proposal rests on, in a few words.</param>
+public sealed record EpisodeRepair(
+    int FileId,
+    string RelPath,
+    string Source,
+    string CurrentLabel,
+    IReadOnlyList<EpisodeNumber> Proposed,
+    string ProposedLabel,
+    int? Part,
+    RepairKind Kind,
+    string Reason)
+{
+    /// <summary>The match as the scan read it. Applying skips the file when it has changed since.</summary>
+    public required CurrentMatch Seen { get; init; }
+}
+
+/// <summary>A file of the show left as it is, with the reason.</summary>
+public sealed record EpisodeRepairSkipped(int FileId, string RelPath, string Reason);
+
+/// <summary>
+/// What reading a show's files again would change: the files whose episodes differ, the ones that cannot be read
+/// with certainty, and how many already hold the episodes the resolver finds. Nothing is stored.
+/// </summary>
+public sealed record EpisodeRepairProposal(
+    int TitleId,
+    string ShowName,
+    IReadOnlyList<EpisodeRepair> Changes,
+    IReadOnlyList<EpisodeRepairSkipped> Skipped,
+    int Unchanged);
+
+/// <param name="Applied">The files that now hold their proposed episodes.</param>
+/// <param name="Skipped">The files left as they were, with the reason (such as a change since the preview).</param>
+public sealed record EpisodeRepairOutcome(IReadOnlyList<int> Applied, IReadOnlyList<EpisodeRepairSkipped> Skipped);

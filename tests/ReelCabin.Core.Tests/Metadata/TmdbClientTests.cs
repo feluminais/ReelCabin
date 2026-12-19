@@ -863,4 +863,49 @@ public class TmdbClientTests
         Assert.Equal(KeyCheckStatus.Rejected, (await Build(new StubHandler((_, _) => Json("""{"status_code":7}""", HttpStatusCode.Unauthorized))).Client.VerifyKeyAsync(V3Key, Ct)).Status);
         Assert.Equal(KeyCheckStatus.Offline, (await Build(new StubHandler((_, _) => throw new HttpRequestException("offline"))).Client.VerifyKeyAsync(V3Key, Ct)).Status);
     }
+
+    // --- numbering -------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Numbering_ReadsSeasonNamesAliasesAndGroups_AndSkipsWhatTmdbCannotServe()
+    {
+        var paths = new List<string>();
+        var handler = new StubHandler((_, request) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            paths.Add(path);
+            return path switch
+            {
+                "/3/tv/30984" => Json("""
+                    {"name":"Bleach","seasons":[{"season_number":0,"name":"Specials"},{"season_number":1,"name":"Bleach"},
+                      {"season_number":2,"name":"Thousand-Year Blood War"}],
+                     "alternative_titles":{"results":[{"title":"Bleach Sennen Kessen Hen","type":""},
+                      {"title":"Burīchi: Sennen Kessen-hen","type":"second series hepburn romazination"}]},
+                     "episode_groups":{"results":[{"id":"g1","name":"Hulu","type":4},{"id":"g2","name":"Gone","type":1}]}}
+                    """),
+                "/3/tv/30984/season/1/translations" => Json("""{"translations":[{"data":{"name":"Season 1"}}]}"""),
+                "/3/tv/30984/season/2/translations" => Json("""
+                    {"translations":[{"data":{"name":"Тисячолітня кривава війна"}},{"data":{"name":""}}]}
+                    """),
+                "/3/tv/episode_group/g1" => Json("""
+                    {"name":"Hulu","type":4,"groups":[
+                      {"name":"The Separation","order":2,"episodes":[{"season_number":2,"episode_number":14}]},
+                      {"name":"The Blood Warfare","order":1,"episodes":[{"season_number":2,"episode_number":1}]},
+                      {"name":"Empty","order":3,"episodes":[]}]}
+                    """),
+                _ => Json("""{"status_code":34}""", HttpStatusCode.NotFound),
+            };
+        });
+
+        var numbering = await Build(handler).Client.GetNumberingAsync(30984, Ct);
+
+        Assert.Equal(["Bleach"], numbering!.Seasons.Single(s => s.Season == 1).Names);
+        Assert.Equal(["Thousand-Year Blood War", "Тисячолітня кривава війна", "Burīchi: Sennen Kessen-hen"],
+            numbering.Seasons.Single(s => s.Season == 2).Names);
+        var order = Assert.Single(numbering.Orders);
+        Assert.Equal(4, order.Type);
+        Assert.Equal(["The Blood Warfare", "The Separation"], order.Parts.Select(p => p.Name));
+        Assert.Equal(new EpisodeKey(2, 14), order.Parts[1].Episodes.Single());
+        Assert.DoesNotContain("/3/tv/30984/season/0/translations", paths);
+    }
 }

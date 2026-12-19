@@ -1,6 +1,7 @@
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Parsing;
 
 namespace ReelCabin.Desktop.ViewModels;
 
@@ -13,7 +14,23 @@ internal static class MatchMover
         var paths = await Task.Run(() => services.Edits.FilePaths(fileIds));
         var file = paths.Count == 0 ? null : Path.GetFileName(paths[0]);
         if (paths.Count > 1) file = $"{file} and {Plural.Of(paths.Count - 1, "more file")}";
-        return await services.Dialogs.ChooseMatch(new MatchQuestion(name, kind, file, Automatic: automatic));
+        var answer = await services.Dialogs.ChooseMatch(new MatchQuestion(name, kind, file, Automatic: automatic));
+        return answer is { Pick.Kind: TitleKind.Movie } && !await FilmFitsAsync(services, paths) ? null : answer;
+    }
+
+    /// <summary>
+    /// A film holds no episodes: files named like episodes ("S01E02") are put on one only after a question. True when
+    /// none is named so, or the viewer went ahead.
+    /// </summary>
+    private static async Task<bool> FilmFitsAsync(TitleServices services, IReadOnlyList<string> paths)
+    {
+        var episodes = paths.Count(p => PathParser.Parse(p, []) is { Kind: MediaKind.Episode, Episodes.Count: > 0 });
+        return episodes == 0 || await services.Confirm(new ConfirmPrompt(
+            "Match episodes to a film?",
+            episodes == paths.Count
+                ? "The files are named like episodes and won't appear under any show."
+                : $"{episodes} of {paths.Count} files are named like episodes and won't appear under any show.",
+            "Match to film"));
     }
 
     /// <summary>

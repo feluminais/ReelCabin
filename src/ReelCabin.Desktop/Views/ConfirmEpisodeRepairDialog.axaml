@@ -1,0 +1,52 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+        x:Class="ReelCabin.Desktop.Views.ConfirmEpisodeRepairDialog"
+        x:DataType="vm:ConfirmEpisodeRepairViewModel"
+        Title="Check episodes"
+        Width="680" MaxHeight="680" SizeToContent="Height" CanResize="False"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="24,4,24,24">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button x:Name="CancelButton" Content="Cancel" MinWidth="88" HorizontalContentAlignment="Center" IsCancel="True" />
+            <Button x:Name="ApplyButton" Content="{Binding ApplyText}" MinWidth="88" HorizontalContentAlignment="Center" Classes="accent"
+                    IsDefault="True" IsEnabled="{Binding CanApply}" IsVisible="{Binding HasChanges}" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="10">
+            <TextBlock Text="{Binding Heading}" FontSize="{DynamicResource DialogTitleFontSize}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Intro}" TextWrapping="Wrap"
+                       IsVisible="{Binding Intro, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <ScrollViewer Margin="0,12,0,0" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{Binding ChangesTitle}" FontWeight="SemiBold" IsVisible="{Binding HasChanges}" />
+                <TextBlock Classes="muted" Text="{Binding PickNote}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}"
+                           IsVisible="{Binding PickNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <ItemsControl ItemsSource="{Binding Changes}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EpisodeRepairRow">
+                            <CheckBox IsChecked="{Binding Include}" Margin="0,0,0,6">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Path}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}" />
+                                    <TextBlock Text="{Binding Change}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}" />
+                                    <TextBlock Classes="muted" Text="{Binding Note}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}" />
+                                </StackPanel>
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding SkippedTitle}" FontWeight="SemiBold" IsVisible="{Binding HasSkipped}" />
+                <ItemsControl ItemsSource="{Binding Skipped}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EpisodeRepairLeft">
+                            <StackPanel Margin="0,0,0,6">
+                                <SelectableTextBlock Text="{Binding Path}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}" IsTabStop="False" />
+                                <TextBlock Classes="muted" Text="{Binding Note}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

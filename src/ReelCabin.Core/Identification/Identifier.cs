@@ -39,20 +39,22 @@ public sealed class Identifier(IMetadataProvider provider)
     /// <param name="durationS">Probed length of the file, when known.</param>
     /// <param name="tags">What the file's own tags say, when read. Their ids are certain like an nfo's. Their title is
     /// searched only when the file's name found no match, and is kept only when it finds one.</param>
+    /// <param name="context">The file's folders and neighbours for the episode lookup. See <see cref="EpisodeContext"/>.</param>
     public async Task<IdentificationResult> IdentifyAsync(
-        ParsedMedia parsed, string fullPath, double? durationS, FileTags? tags, CancellationToken ct)
+        ParsedMedia parsed, string fullPath, double? durationS, FileTags? tags, CancellationToken ct, EpisodeContext? context = null)
     {
+        context ??= EpisodeContext.None;
         try
         {
             if (await FindHardIdTitleAsync(parsed, fullPath, tags, ct).ConfigureAwait(false) is { } title)
             {
-                return await ResolveAsync(parsed, title, 1.0, "id_tag", [], ct).ConfigureAwait(false);
+                return await ResolveAsync(parsed, title, 1.0, "id_tag", [], context, ct).ConfigureAwait(false);
             }
 
-            var result = await SearchAndDecideAsync(parsed, durationS, ct).ConfigureAwait(false);
+            var result = await SearchAndDecideAsync(parsed, durationS, context, ct).ConfigureAwait(false);
             if (result.Status != IdentificationStatus.Matched && TagHints.Parse(parsed, tags) is { } hinted)
             {
-                var fromTags = await SearchAndDecideAsync(hinted, durationS, ct).ConfigureAwait(false);
+                var fromTags = await SearchAndDecideAsync(hinted, durationS, context, ct).ConfigureAwait(false);
                 if (fromTags.Status == IdentificationStatus.Matched) return fromTags;
             }
 
@@ -177,7 +179,8 @@ public sealed class Identifier(IMetadataProvider provider)
 
     // ---- Search ----
 
-    private async Task<IdentificationResult> SearchAndDecideAsync(ParsedMedia parsed, double? durationS, CancellationToken ct)
+    private async Task<IdentificationResult> SearchAndDecideAsync(
+        ParsedMedia parsed, double? durationS, EpisodeContext context, CancellationToken ct)
     {
         var kinds = parsed.Kind switch
         {
@@ -211,7 +214,7 @@ public sealed class Identifier(IMetadataProvider provider)
             if (ranked.Count > 0 && ranked[0].Score >= ScoringWeights.AcceptThreshold) break;
         }
 
-        return await DecideAsync(parsed, state, ct).ConfigureAwait(false);
+        return await DecideAsync(parsed, state, context, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -260,7 +263,8 @@ public sealed class Identifier(IMetadataProvider provider)
         }
     }
 
-    private async Task<IdentificationResult> DecideAsync(ParsedMedia parsed, SearchState state, CancellationToken ct)
+    private async Task<IdentificationResult> DecideAsync(
+        ParsedMedia parsed, SearchState state, EpisodeContext context, CancellationToken ct)
     {
         var ranked = state.Ranked();
         var top = ranked.Take(ReviewCandidateCount).Select(e => e.Candidate).ToList();
@@ -280,7 +284,7 @@ public sealed class Identifier(IMetadataProvider provider)
             title = await provider.GetTitleAsync(key.TmdbId, key.Kind, ct).ConfigureAwait(false);
         }
 
-        return await ResolveAsync(parsed, title, best.Score, "auto", top, ct).ConfigureAwait(false);
+        return await ResolveAsync(parsed, title, best.Score, "auto", top, context, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -317,14 +321,14 @@ public sealed class Identifier(IMetadataProvider provider)
 
     private async Task<IdentificationResult> ResolveAsync(
         ParsedMedia parsed, TitleDetails title, double confidence, string source,
-        IReadOnlyList<SearchCandidate> candidates, CancellationToken ct)
+        IReadOnlyList<SearchCandidate> candidates, EpisodeContext context, CancellationToken ct)
     {
         if (title.Kind == TitleKind.Movie)
         {
             return new IdentificationResult(IdentificationStatus.Matched, title, [], confidence, candidates, source);
         }
 
-        var match = await ResolveEpisodesAsync(parsed, title, ct).ConfigureAwait(false);
+        var match = await ResolveEpisodesAsync(parsed, title, context, ct).ConfigureAwait(false);
         if (match is null)
         {
             return Review(confidence, candidates.Count > 0 ? candidates : [ToCandidate(title)]);
@@ -339,7 +343,8 @@ public sealed class Identifier(IMetadataProvider provider)
     /// <see cref="EpisodeResolver.ResolveAsync"/>). The run's cache fetches each season once, however many
     /// files ask.
     /// </summary>
-    private async Task<EpisodeMatch?> ResolveEpisodesAsync(ParsedMedia parsed, TitleDetails show, CancellationToken ct)
+    private async Task<EpisodeMatch?> ResolveEpisodesAsync(
+        ParsedMedia parsed, TitleDetails show, EpisodeContext context, CancellationToken ct)
     {
         // A season the show does not list is never fetched. With no list at all, only season 0 is skipped.
         async Task<SeasonDetails?> Season(int number) =>
@@ -347,7 +352,8 @@ public sealed class Identifier(IMetadataProvider provider)
                 ? await provider.GetSeasonAsync(show.TmdbId, number, ct).ConfigureAwait(false)
                 : null;
 
-        return await EpisodeResolver.ResolveAsync(parsed, Season, () => Task.FromResult(show.SeasonNumbers))
+        context = context.ForShow(show.Name, show.Year, () => provider.GetNumberingAsync(show.TmdbId, ct));
+        return await EpisodeResolver.ResolveAsync(parsed, Season, () => Task.FromResult(show.SeasonNumbers), context)
             .ConfigureAwait(false);
     }
 
