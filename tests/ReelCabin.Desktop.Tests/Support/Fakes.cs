@@ -397,6 +397,9 @@ internal sealed class Titles
         return Task.FromResult(MatchAnswer);
     }
 
+    /// <summary>What "Check episodes" answers, given its model. By default the window is cancelled.</summary>
+    public Func<ConfirmEpisodeRepairViewModel, ConfirmEpisodeRepairViewModel?> RepairAnswer { get; set; } = _ => null;
+
     public int Identified { get; private set; }
 
     /// <summary>What an identification run does and how long it takes.</summary>
@@ -435,6 +438,7 @@ internal sealed class Titles
         Time = Clock,
         Players = () => Players.ToList(),
         Confirm = prompt => { Confirmations.Add(prompt); return Task.FromResult(ConfirmAnswer); },
+        ConfirmEpisodeRepair = model => Task.FromResult(RepairAnswer(model)),
         Party = Party,
         Ratings = Ratings,
         Dialogs = Dialogs,

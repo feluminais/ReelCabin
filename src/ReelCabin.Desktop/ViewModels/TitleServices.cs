@@ -32,6 +32,13 @@ public sealed record TitleServices(
     /// </summary>
     public Func<FolderMatchProposal, Task<FolderMatchProposal?>> ConfirmFolderMatch { get; init; } = _ => Task.FromResult<FolderMatchProposal?>(null);
 
+    /// <summary>
+    /// Shows what "Check episodes" found on a show. Answers with the model, its rows ticked as the viewer chose, or
+    /// null for nothing. With no window to ask in, nothing is confirmed.
+    /// </summary>
+    public Func<ConfirmEpisodeRepairViewModel, Task<ConfirmEpisodeRepairViewModel?>> ConfirmEpisodeRepair { get; init; } =
+        _ => Task.FromResult<ConfirmEpisodeRepairViewModel?>(null);
+
     /// <summary>Every player a file can be opened in, for "Play in". Slow, like <see cref="PlayerName"/>.</summary>
     public Func<IReadOnlyList<PlayerChoice>> Players { get; init; } = () => [];
 

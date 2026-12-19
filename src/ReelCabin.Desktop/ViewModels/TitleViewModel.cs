@@ -284,6 +284,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         UpdatedAt = updatedAt;
         OnPropertyChanged(nameof(ShowUpdated));
         OnPropertyChanged(nameof(CanRefresh));
+        OnPropertyChanged(nameof(CanCheckEpisodes));
         OnPropertyChanged(nameof(UpdatedText));
         StartTicking();
         _ = SyncWatchlistAsync();
@@ -1381,6 +1382,84 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         if (stays) await RefreshAfterMetadataChangeAsync();
         else if (target is { } id) _nav.Replace(id);
         else _nav.Back();
+    }
+
+    // ---- Check episodes ----
+
+    /// <summary>A show identified with TMDB offers "Check episodes" to its owner.</summary>
+    public bool CanCheckEpisodes => CanEdit && _kind == TitleKind.Show && _refreshTmdbId is not null;
+
+    /// <summary>
+    /// Reads the show's files again and shows what would change. The rows the viewer ticks are stored, after a
+    /// question when one replaces their own match. Nothing changes until then.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private async Task CheckEpisodesAsync()
+    {
+        Notice = null;
+        if (ConnectionProblem() is { } problem)
+        {
+            Notice = problem;
+            return;
+        }
+
+        EpisodeRepairProposal proposal;
+        try
+        {
+            Notice = "Checking episodes\u2026";
+            proposal = await Task.Run(() => _s.Edits.ProposeEpisodeRepairsAsync(_titleId, CancellationToken.None));
+            Notice = null;
+        }
+        catch (MetadataUnavailableException e)
+        {
+            Notice = MatchProblems.Of(e.Problem);
+            return;
+        }
+        catch (Exception e)
+        {
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't check the episodes: {e.Message}");
+            Notice = $"Couldn't check the episodes: {e.Message}";
+            return;
+        }
+
+        if (proposal.Changes.Count == 0 && proposal.Skipped.Count == 0)
+        {
+            await _s.Dialogs.Message("Every file is on the right episode.");
+            return;
+        }
+
+        if (await _s.ConfirmEpisodeRepair(new ConfirmEpisodeRepairViewModel(proposal)) is not { } chosen) return;
+
+        var ticked = chosen.Ticked();
+        if (ticked.Count == 0) return;
+        if (chosen.TickedOverrides > 0 && !await _s.Confirm(new ConfirmPrompt(
+                $"Change {Plural.Of(chosen.TickedOverrides, "match")} you made?",
+                "Files you matched yourself or that were on a film move to the episodes shown.",
+                "Change")))
+        {
+            return;
+        }
+
+        try
+        {
+            var outcome = await Task.Run(() => _s.Edits.ApplyEpisodeRepairsAsync(proposal, ticked, CancellationToken.None));
+            Notice = outcome.Skipped.Count == 0
+                ? null
+                : $"Fixed {Plural.Of(outcome.Applied.Count, "file")}. Skipped {Plural.Of(outcome.Skipped.Count, "file")} that changed since the check.";
+        }
+        catch (MetadataUnavailableException e)
+        {
+            Notice = MatchProblems.Of(e.Problem);
+            return;
+        }
+        catch (Exception e)
+        {
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't fix the episodes: {e.Message}");
+            Notice = $"Couldn't fix the episodes: {e.Message}";
+            return;
+        }
+
+        await RefreshAfterMetadataChangeAsync();
     }
 
     // ---- One file ----

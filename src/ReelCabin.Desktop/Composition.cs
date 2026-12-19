@@ -553,6 +553,7 @@ public static class Composition
                 sp.GetRequiredService<ShellParts>().IdentifyPending)
             {
                 ConfirmFolderMatch = dialogs.ConfirmFolderMatchAsync,
+                ConfirmEpisodeRepair = dialogs.ConfirmEpisodeRepairAsync,
                 Capabilities = sp.GetRequiredService<AppCapabilities>(),
                 Players = () =>
                 {

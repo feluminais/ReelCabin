@@ -305,6 +305,21 @@ internal sealed class FakeLibrary : IOwnerLibrary
         return Task.FromResult<IReadOnlyList<int>>([.. proposal.Matches.Select(m => m.FileId)]);
     }
 
+    /// <summary>What <see cref="ProposeEpisodeRepairsAsync"/> answers, by title. By default nothing to change.</summary>
+    public Func<int, EpisodeRepairProposal>? Repairs { get; set; }
+
+    public Task<EpisodeRepairProposal> ProposeEpisodeRepairsAsync(int titleId, CancellationToken ct)
+    {
+        lock (Edits) Edits.Add($"proposerepair:{titleId}");
+        return Task.FromResult(Repairs?.Invoke(titleId) ?? new EpisodeRepairProposal(titleId, "Show", [], [], 0));
+    }
+
+    public Task<EpisodeRepairOutcome> ApplyEpisodeRepairsAsync(EpisodeRepairProposal proposal, IReadOnlyCollection<int> fileIds, CancellationToken ct)
+    {
+        lock (Edits) Edits.Add($"applyrepair:{proposal.TitleId}:{string.Join(",", fileIds.Order())}");
+        return Task.FromResult(new EpisodeRepairOutcome([.. fileIds], []));
+    }
+
     /// <summary>Logs "forgetfiles:3,4" and answers with those files.</summary>
     public IReadOnlyList<int> ForgetFileMatches(IReadOnlyCollection<int> fileIds)
     {
