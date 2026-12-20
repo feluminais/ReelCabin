@@ -34,7 +34,7 @@ public sealed class GuidePictureView : UserControl
             };
     }
 
-    // One season's episodes as the graph draws them: rated cells in their band's colour, a blank one with no rating,
+    // One season's episodes as the graph draws them: rated cells in their rating's colour, a blank one with no rating,
     // and one with the pencil of a score entered by hand.
     private static StackPanel EpisodeGraph()
     {
@@ -43,10 +43,9 @@ public sealed class GuidePictureView : UserControl
         for (var i = 0; i < episodes.Length; i++)
         {
             var (rating, edited) = episodes[i];
-            var band = RatingBands.Of(rating);
-            var ink = RatingBands.DarkText(band) ? Brushes.Black : Brushes.White;
+            var ink = RatingColors.DarkText(rating) ? Brushes.Black : Brushes.White;
             var cell = new Grid { Width = 40, Height = 28 };
-            cell.Children.Add(new Border { Background = RatingBands.Fill(band), CornerRadius = new CornerRadius(5) });
+            cell.Children.Add(new Border { Background = RatingColors.Fill(rating), CornerRadius = new CornerRadius(5) });
             if (rating is { } value)
                 cell.Children.Add(new TextBlock
                 {

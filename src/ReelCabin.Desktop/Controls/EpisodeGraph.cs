@@ -285,9 +285,8 @@ public sealed class EpisodeGraph : Control
 
     private void DrawRatingCellCore(DrawingContext context, GraphEpisode episode, Rect rect)
     {
-        var band = RatingBands.Of(episode.RoundedRating);
-        context.DrawRectangle(RatingBands.Fill(band), null, rect, 5, 5);
-        var dark = RatingBands.DarkText(band);
+        context.DrawRectangle(RatingColors.Fill(episode.RoundedRating), null, rect, 5, 5);
+        var dark = RatingColors.DarkText(episode.RoundedRating);
         DrawText(context, CellText(episode.RatingText, dark ? Ink.Black : Ink.White), rect.X, rect.Y, rect.Width, rect.Height);
         if (episode.IsFallback)
         {

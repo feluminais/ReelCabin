@@ -202,20 +202,33 @@ public class EpisodeGraphTests
     }
 
     [Theory]
-    [InlineData(null, RatingBand.Unrated)]
-    [InlineData(9.7, RatingBand.Absolute)]
-    [InlineData(9.6, RatingBand.Awesome)]
-    [InlineData(9.0, RatingBand.Awesome)]
-    [InlineData(8.9, RatingBand.Great)]
-    [InlineData(8.0, RatingBand.Great)]
-    [InlineData(7.9, RatingBand.Good)]
-    [InlineData(7.0, RatingBand.Good)]
-    [InlineData(6.9, RatingBand.Average)]
-    [InlineData(6.0, RatingBand.Average)]
-    [InlineData(5.9, RatingBand.Bad)]
-    [InlineData(4.0, RatingBand.Bad)]
-    [InlineData(3.9, RatingBand.Garbage)]
-    public void RatingBands_SplitAtTheirLowestRating(double? rating, RatingBand band) => Assert.Equal(band, RatingBands.Of(rating));
+    [InlineData(3.0, "#6B3FA0")]
+    [InlineData(5.0, "#E5483B")]
+    [InlineData(6.5, "#F29B1D")]
+    [InlineData(7.5, "#F4CF40")]
+    [InlineData(8.5, "#2BB567")]
+    [InlineData(9.85, "#1E96F0")]
+    [InlineData(1.0, "#6B3FA0")]
+    [InlineData(10.0, "#1E96F0")]
+    public void RatingColors_HitEachBandAtItsMiddle(double rating, string color) =>
+        Assert.Equal(Color.Parse(color), RatingColors.At(rating));
+
+    [Fact]
+    public void RatingColors_StepATenthByALittle()
+    {
+        // 7.9 and 8.0 used to fall either side of a yellow/green split.
+        var (a, b) = (RatingColors.At(7.9), RatingColors.At(8.0));
+        Assert.True(Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) < 40);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(7.5, true)]
+    [InlineData(8.5, true)]
+    [InlineData(5.0, false)]
+    [InlineData(9.35, false)]
+    [InlineData(9.85, false)]
+    public void RatingColors_PickReadableText(double? rating, bool dark) => Assert.Equal(dark, RatingColors.DarkText(rating));
 
     [Fact]
     public void Episode_ColoursByTheNumberItShows()
@@ -223,7 +236,7 @@ public class EpisodeGraphTests
         var episode = new GraphEpisode(1, 1, "A", 9.66, 10, null, null); // shown as 9.7
 
         Assert.Equal("9.7", episode.RatingText);
-        Assert.Equal(RatingBand.Absolute, RatingBands.Of(episode.RoundedRating));
+        Assert.Equal(9.7, episode.RoundedRating);
         Assert.Equal("?", new GraphEpisode(1, 1, "A", null, 0, null, null).RatingText);
         Assert.Equal("Season 3 Episode 5", new GraphEpisode(3, 5, "A", 8.2, 1387, null, null).Subtitle);
         Assert.Equal("1,387 votes", new GraphEpisode(3, 5, "A", 8.2, 1387, null, null).Facts);
