@@ -594,7 +594,7 @@ public sealed class CardMenu
             string? problem;
             if (answer.Pick is { } choice)
             {
-                (moved, problem) = await MatchMover.MoveAsync(_s.Edits, _s.Hub, files, choice);
+                (moved, problem) = await MatchMover.MoveAsync(_s.Edits, _s.Hub, files, choice, showOnly: answer.ShowOnly);
             }
             else
             {

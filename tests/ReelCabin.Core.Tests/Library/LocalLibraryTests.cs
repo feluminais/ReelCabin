@@ -977,6 +977,50 @@ public sealed class LocalLibraryTests : IDisposable
         Assert.Null(_library.Title(wrong));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LeaveUnmatched_PreservesTheKnownShowWithoutAnEpisode(bool byRule)
+    {
+        const string rel = @"Mystery\Mystery.S01E99.mkv";
+        _lib.File(rel, 4096);
+        await Scan();
+        TeachTwoShows();
+        var show = ShowTitle("Mystery", 615, 3);
+        if (byRule) _matches.AddRule(_folder.Id, "Mystery", "Mystery", show);
+        await Identify();
+        _library.NotifyChanged();
+
+        var item = Assert.Single(_library.NeedsReview());
+        Assert.Equal("Mystery", item.KnownShow);
+        Assert.Equal(show, item.ReviewTitleId);
+        Assert.Equal([item.FileId], _library.LeaveUnmatched(item.FileId));
+        await Scan();
+        await Identify();
+        _library.NotifyChanged();
+        Assert.Empty(_library.NeedsReview());
+        Assert.Equal(show, _library.TitleOfFile(item.FileId));
+        Assert.Single(_library.Title(show)!.Files);
+        Assert.Equal("user", Source(rel));
+    }
+
+    [Fact]
+    public async Task KeepSeparate_AndKeepUnderShow_DoNotGuessAnEpisode()
+    {
+        const string rel = @"Mystery\Mystery.S01E01.mkv";
+        _lib.File(rel, 4096);
+        await Scan();
+        var file = Row(rel).Id;
+        var show = ShowTitle("Mystery", 615, 3);
+        _matches.SetReview(file, [], show);
+        Assert.Equal([file], _library.LeaveUnmatched(file, separate: true));
+        Assert.NotEqual(show, _library.TitleOfFile(file));
+        await _library.KeepUnderShowAsync(file, 615, Ct);
+        Assert.Equal(show, _library.TitleOfFile(file));
+        Assert.Single(_library.Title(show)!.Files);
+        Assert.Null(_matches.FindRule(_folder.Id, "Mystery", "Mystery"));
+    }
+
     [Fact]
     public async Task LeaveUnmatched_KeepsAMovieInTheLibrary_OffReview_ThroughRescans()
     {
@@ -1008,7 +1052,7 @@ public sealed class LocalLibraryTests : IDisposable
     }
 
     [Fact]
-    public async Task LeaveUnmatched_ForAnEpisode_TakesItsShowFolderAlong_AndFixMatchBringsItBack()
+    public async Task LeaveUnmatched_OnlyIncludesConfirmedReviewFilesOnTheSameShow_AndFixMatchBringsItBack()
     {
         var rels = new List<string> { @"Mystery\Season 1\Mystery.S01E01.mkv", @"Mystery\Season 1\Mystery.S01E02.mkv", @"Other\Other.S01E01.mkv" };
         foreach (var rel in rels) _lib.File(rel, 4096);
@@ -1017,24 +1061,28 @@ public sealed class LocalLibraryTests : IDisposable
         _library.NotifyChanged();
         Assert.All(rels, rel => Assert.Equal("review", Row(rel).Status));
 
-        Assert.Equal([Row(rels[0]).Id, Row(rels[1]).Id], _library.LeaveUnmatched(Row(rels[0]).Id));
+        var first = Row(rels[0]).Id;
+        var second = Row(rels[1]).Id;
+        Assert.Equal([first], _library.LeaveUnmatched(first));
+        Assert.Equal("review", Row(rels[1]).Status);
+        var show = _library.TitleOfFile(first);
+        Assert.Null(_matches.FindRule(_folder.Id, "Mystery", "Mystery"));
+        Assert.Equal(show, _library.NeedsReview().Single(r => r.FileId == second).ReviewTitleId);
 
-        Assert.Equal([Row(rels[2]).Id], _library.NeedsReview().Select(r => r.FileId));
-
-        rels.Add(@"Mystery\Season 1\Mystery.S01E03.mkv"); // arrives later, even without an internet connection
+        // Older versions saved this rule when leaving a show unmatched.
+        _matches.AddRule(_folder.Id, "Mystery", "Mystery", show!.Value);
+        rels.Add(@"Mystery\Season 1\Mystery.S01E03.mkv");
         _lib.File(rels[^1], 4096);
         await Scan();
-        TeachTwoShows();
-        _tmdb.Unavailable = UnavailableReason.Offline;
         await Identify();
-        _tmdb.Unavailable = null;
         _library.NotifyChanged();
 
-        var show = _library.TitleOfFile(Row(rels[0]).Id);
-        Assert.Equal(show, _library.TitleOfFile(Row(rels[^1]).Id));
-        Assert.Equal("matched", Row(rels[^1]).Status);
+        var third = Row(rels[3]).Id;
+        Assert.Equal("review", Row(rels[3]).Status);
+        Assert.Equal([second, third], _library.LeaveUnmatched(second, [first, third, Row(rels[2]).Id]));
         Assert.Equal([Row(rels[2]).Id], _library.NeedsReview().Select(r => r.FileId));
 
+        TeachTwoShows();
         foreach (var rel in (string[])[rels[0], rels[1], rels[3]]) await _library.FixMatchAsync(Row(rel).Id, 777, TitleKind.Show, Ct);
 
         var real = _titles.ByTmdb(777, TitleKind.Show)!.Id;

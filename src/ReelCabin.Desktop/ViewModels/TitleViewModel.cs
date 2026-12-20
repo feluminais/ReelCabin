@@ -1310,16 +1310,16 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         var fileIds = await AllFilesAsync();
         if (fileIds.Count == 0 || await MatchMover.AskAsync(_s, fileIds, Header.Name, _kind, _pickedByHand) is not { } answer) return;
 
-        if (answer.Pick is { } choice) await PickMatchAsync(fileIds, choice);
+        if (answer.Pick is { } choice) await PickMatchAsync(fileIds, choice, answer.ShowOnly);
         else await MatchAutomaticallyAsync();
     }
 
     private string? ConnectionProblem() => MatchProblems.Of(_s.Hub.Current);
 
     // Every file of the title is moved to the pick.
-    private async Task PickMatchAsync(IReadOnlyList<int> fileIds, SearchCandidate choice)
+    private async Task PickMatchAsync(IReadOnlyList<int> fileIds, SearchCandidate choice, bool showOnly)
     {
-        var (moved, problem) = await MatchMover.MoveAsync(_s.Edits, _s.Hub, fileIds, choice);
+        var (moved, problem) = await MatchMover.MoveAsync(_s.Edits, _s.Hub, fileIds, choice, showOnly: showOnly);
         if (problem is not null)
         {
             Notice = problem;
@@ -1512,9 +1512,9 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             return;
         }
 
-        if (await MatchMover.AskAsync(_s, [fileId], name, _kind, automatic: false) is not { Pick: { } choice }) return;
+        if (await MatchMover.AskAsync(_s, [fileId], name, _kind, automatic: false) is not { Pick: { } choice } answer) return;
 
-        var (moved, failure) = await MatchMover.MoveAsync(_s.Edits, _s.Hub, [fileId], choice, alone: true);
+        var (moved, failure) = await MatchMover.MoveAsync(_s.Edits, _s.Hub, [fileId], choice, alone: true, showOnly: answer.ShowOnly);
         Notice = failure;
         if (moved > 0) await ShowFixedMatchAsync(choice);
     }

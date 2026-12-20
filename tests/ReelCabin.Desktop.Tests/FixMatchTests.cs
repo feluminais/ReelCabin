@@ -35,6 +35,18 @@ public class FixMatchTests
         return picker;
     }
 
+    [AvaloniaFact]
+    public async Task KeepUnderShow_SelectsTheShowWithoutRequestingEpisodeMatching()
+    {
+        _search.Candidates.Add(Show(5, "Mystery", 2001));
+        var picker = await Found(Picker("Mystery", TitleKind.Show));
+        Assert.True(picker.CanKeepUnderShow);
+        picker.KeepUnderShowCommand.Execute(null);
+        var answer = Assert.Single(_answers);
+        Assert.True(answer!.ShowOnly);
+        Assert.Equal(5, answer.Pick!.TmdbId);
+    }
+
     // ---- The search ----
 
     [AvaloniaFact]

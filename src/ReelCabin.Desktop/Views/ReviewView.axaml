@@ -82,6 +82,9 @@
                                             <DockPanel Margin="0,0,0,6">
                                                 <Button DockPanel.Dock="Right" Content="Use this" Classes="small" VerticalAlignment="Center"
                                                         Command="{Binding PickCommand}" />
+                                                <Button DockPanel.Dock="Right" Content="Keep under this show" Classes="small plain" VerticalAlignment="Center"
+                                                        IsVisible="{Binding CanKeepUnderShow}" Command="{Binding KeepUnderShowCommand}"
+                                                        ToolTip.Tip="Keep in Other files without assigning episodes" />
                                                 <Border DockPanel.Dock="Left" Width="40" Height="60" CornerRadius="6" ClipToBounds="True" Margin="0,0,12,0">
                                                     <controls:PosterImage LocalPath="{Binding PosterLocalPath}" Title="{Binding Name}" DecodeWidth="80" />
                                                 </Border>
@@ -94,7 +97,7 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                <WrapPanel>
                                     <Button Classes="subtleSearch" Command="{Binding SearchCommand}"
                                             AutomationProperties.Name="Search titles">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -103,9 +106,11 @@
                                         </StackPanel>
                                     </Button>
                                     <Button Content="Leave unmatched" Classes="small plain" Command="{Binding LeaveUnmatchedCommand}"
-                                            ToolTip.Tip="Keeps it in the library under its file name" />
+                                            ToolTip.Tip="{Binding LeaveHint}" />
+                                    <Button Content="Keep separate" Classes="small plain" IsVisible="{Binding HasKnownShow}"
+                                            Command="{Binding KeepSeparateCommand}" ToolTip.Tip="Remove this file from the show and keep it under its file name" />
                                     <Button Content="Not a movie or show" Classes="small plain" Command="{Binding NotMediaCommand}" />
-                                </StackPanel>
+                                </WrapPanel>
 
                                 <TextBlock Classes="muted" Text="{Binding Notice}" IsVisible="{Binding HasNotice}" />
                             </StackPanel>

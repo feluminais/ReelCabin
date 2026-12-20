@@ -1,7 +1,10 @@
 using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media.Imaging;
+using ReelCabin.Desktop.Sizing;
 using Avalonia.VisualTree;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Identification;
@@ -217,11 +220,70 @@ public class ReviewViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task LeaveUnmatched_RemembersOnlyThisShowForTenMinutes_AndCancelDoesNothing()
+    {
+        for (var i = 1; i <= 6; i++)
+            _library.Review.Add(EpisodeFile(i, $"Episode {i}", "Mystery", 1, i, "Mystery") with { ReviewTitleId = i <= 4 ? 8 : 9 });
+
+        var prompts = 0;
+        var page = new ReviewViewModel(_t.Services() with
+        {
+            ConfirmUnmatched = (_, _) => Task.FromResult<UnmatchedChoice?>(++prompts == 1 ? new(false, true) : null),
+        });
+        await page.RefreshAsync();
+        await page.Groups[0].Rows[0].LeaveUnmatchedCommand.ExecuteAsync(null);
+        _t.Clock.Advance(TimeSpan.FromMinutes(9));
+        await page.Groups[0].Rows[0].LeaveUnmatchedCommand.ExecuteAsync(null);
+        Assert.Equal(1, prompts);
+        await page.Groups[0].Rows[2].LeaveUnmatchedCommand.ExecuteAsync(null);
+        Assert.Equal(2, prompts);
+        _t.Clock.Advance(TimeSpan.FromMinutes(1));
+        await page.Groups[0].Rows[0].LeaveUnmatchedCommand.ExecuteAsync(null);
+        Assert.Equal(3, prompts);
+        Assert.Equal([3, 4, 5, 6], _library.Review.Select(r => r.FileId));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(100)]
+    [InlineData(150)]
+    public void LeaveUnmatched_DialogDefaultsToOneFile(int uiSize)
+    {
+        const string name = "Бліч Тисячолітня кривава війна 3";
+        var dialog = new ConfirmUnmatchedDialog(EpisodeFile(1, $@"{name}\{name} - 01.mkv", name, 3, 1, name), 14);
+        UiSizes.For(new AppSettings { UiSizePercent = uiSize }, 1920, animations: false).Apply(dialog.Resources, 1);
+        dialog.Show();
+        try
+        {
+            Ui.Flush();
+            Assert.True(dialog.FindControl<Button>("OwnButton")!.IsDefault);
+            Assert.False(dialog.FindControl<CheckBox>("Remember")!.IsChecked);
+            Assert.Equal("All 14 files", dialog.FindControl<Button>("AllButton")!.Content);
+            if (Environment.GetEnvironmentVariable("REELCABIN_FRAMES") is { } frames)
+            {
+                using var frame = Assert.IsAssignableFrom<Bitmap>(dialog.CaptureRenderedFrame());
+                frame.Save(Path.Combine(frames, $"unmatched-{uiSize}.png"), PngBitmapEncoderOptions.Default);
+            }
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task LeaveUnmatched_ForAnEpisode_CountsTheFilesThatWentAlong()
     {
         for (var i = 1; i <= 3; i++) _library.Review.Add(EpisodeFile(i, $@"Mystery\Mystery.S01E0{i}.mkv", "Mystery", 1, i, "Mystery"));
-        _library.LeftAlong = [2, 3];
-        var page = await Loaded();
+        for (var i = 0; i < 3; i++) _library.Review[i] = _library.Review[i] with { ReviewTitleId = 8 };
+        var page = new ReviewViewModel(_t.Services() with
+        {
+            ConfirmUnmatched = (_, count) =>
+            {
+                Assert.Equal(3, count);
+                return Task.FromResult<UnmatchedChoice?>(new(true, false));
+            },
+        });
+        await page.RefreshAsync();
 
         await page.Groups[0].Rows[0].LeaveUnmatchedCommand.ExecuteAsync(null);
 

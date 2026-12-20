@@ -422,6 +422,12 @@ public sealed class Dialogs
         return await new ConfirmDeleteDialog(preview).ShowDialog<bool>(owner);
     }
 
+    public async Task<UnmatchedChoice?> ConfirmUnmatchedAsync(ReviewItem item, int count)
+    {
+        if (ShownOwner() is not { } owner) return null;
+        return await new ConfirmUnmatchedDialog(item, count).ShowDialog<UnmatchedChoice?>(owner);
+    }
+
     /// <summary>Shows what a folder match would do. What the user chose to apply, or null.</summary>
     public async Task<FolderMatchProposal?> ConfirmFolderMatchAsync(FolderMatchProposal proposal)
     {

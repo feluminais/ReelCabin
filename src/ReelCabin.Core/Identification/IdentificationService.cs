@@ -257,15 +257,19 @@ public sealed class IdentificationService : IDisposable
 
     private sealed class Run
     {
-        public Run(IMetadataProvider provider)
+        public Run(IMetadataProvider provider, TitleStore titles)
         {
             Provider = new CachingProvider(provider);
-            Identifier = new Identifier(Provider);
+            var names = new LocalShowNames(titles);
+            Identifier = new Identifier(Provider) { LocalShows = names.Find };
+            Names = names;
         }
 
         public CachingProvider Provider { get; }
 
         public Identifier Identifier { get; }
+
+        public LocalShowNames Names { get; }
 
         public Dictionary<ProvisionalKey, int> Provisional { get; } = [];
 
@@ -339,7 +343,7 @@ public sealed class IdentificationService : IDisposable
                         continue;
                     }
 
-                    if (RestoreUserMatch(file, run) || JoinUnmatched(file, run)) continue;
+                    if (RestoreUserMatch(file, run)) continue;
 
                     if (stop is not null) MarkUnreachable(file, run);
                     else stop = await IdentifyAsync(file, run, ct).ConfigureAwait(false);
@@ -416,7 +420,7 @@ public sealed class IdentificationService : IDisposable
 
     private Run NewRun()
     {
-        var run = new Run(_provider);
+        var run = new Run(_provider, _titles);
         foreach (var link in _titles.ProvisionalLinks())
         {
             run.Provisional[KeyOf(link.Parsed.Title, link.Kind, link.FolderId, link.Parsed.ShowFolder)] = link.TitleId;
@@ -532,7 +536,9 @@ public sealed class IdentificationService : IDisposable
                 run.WaitsForLimit = WaitForLimit(limit, ResumeAfterLimit);
                 return null;
             case IdentificationStatus.NeedsReview:
-                _matches.SetReview(file.Id, result.Candidates, ProvisionalFor(file, run));
+                var reviewTitle = outcome.TitleId ?? (result.Title is { Kind: TitleKind.Show } known
+                    ? _titles.Upsert(known) : ProvisionalFor(file, run));
+                _matches.SetReview(file.Id, result.Candidates, reviewTitle);
                 break;
             case IdentificationStatus.Failed:
                 if (ServiceStoppedAnswering(file, run)) return StopNotAnswering(run, result.Problem);
@@ -680,7 +686,7 @@ public sealed class IdentificationService : IDisposable
             {
                 var candidate = new SearchCandidate(
                     show.TmdbId!.Value, TitleKind.Show, show.Name, null, show.Year, 0, show.Rating, show.PosterPath, show.Overview);
-                return new Outcome(new IdentificationResult(IdentificationStatus.NeedsReview, null, [], 1.0, [candidate], "rule"));
+                return new Outcome(new IdentificationResult(IdentificationStatus.NeedsReview, DetailsOf(show), [], 1.0, [candidate], "rule"), show.Id);
             }
 
             // Other seasons read only to look a title up are not stored unless the file landed in one.
@@ -693,22 +699,6 @@ public sealed class IdentificationService : IDisposable
         {
             return new Outcome(Identifier.Unavailable(e));
         }
-    }
-
-    /// <summary>
-    /// An episode of a show folder that was left without a match joins the folder's other files on their placeholder
-    /// title: nothing is asked about it.
-    /// </summary>
-    private bool JoinUnmatched(MediaFileRow file, Run run)
-    {
-        if (file.Parsed is not { Kind: MediaKind.Episode, ShowFolder.Length: > 0 } parsed) return false;
-        if (_matches.FindRule(file.FolderId, parsed.ShowFolder, parsed.Title) is not { } titleId) return false;
-
-        if (_titles.Get(titleId) is not { TmdbId: null } || !_matches.SetMatch(file.Id, titleId, [], 1.0, "rule")) return false;
-
-        run.Waiting--;
-        _hub.SetPendingIdentification(run.Waiting);
-        return true;
     }
 
     /// <summary>
@@ -862,6 +852,9 @@ public sealed class IdentificationService : IDisposable
 
         if (title.Kind == TitleKind.Show)
         {
+            if (run.Provider.ReadNumbering(title.TmdbId) is { } numbering)
+                run.Names.Add(title.TmdbId, title.Name, numbering.Seasons);
+
             var seasons = outcome.FetchedSeasons;
             if (seasons is null)
             {
@@ -944,6 +937,9 @@ public sealed class IdentificationService : IDisposable
 
         public Task<SeasonDetails> GetSeasonAsync(int showTmdbId, int season, CancellationToken ct) =>
             Cached(_seasons, (showTmdbId, season), () => inner.GetSeasonAsync(showTmdbId, season, ct));
+
+        public ShowNumbering? ReadNumbering(int id) =>
+            _numbering.GetValueOrDefault(id) is { IsCompletedSuccessfully: true } task ? task.Result : null;
 
         public Task<ShowNumbering?> GetNumberingAsync(int showTmdbId, CancellationToken ct) =>
             Cached(_numbering, showTmdbId, () => inner.GetNumberingAsync(showTmdbId, ct));

@@ -201,13 +201,13 @@ public class NumberingFixtureTests(ITestOutputHelper output)
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private sealed record Fixture(
+    internal sealed record Fixture(
         string Name, int Year, IReadOnlyList<SeasonDetails> Seasons, ShowNumbering Numbering, List<FixtureFile> Files);
 
-    private sealed record FixtureFile(
+    internal sealed record FixtureFile(
         string Path, double? DurationS, string Status, string? Stored, IReadOnlyList<string> StoredEpisodes, IReadOnlyList<string>? Expected);
 
-    private static Fixture Load(string show)
+    internal static Fixture Load(string show)
     {
         var path = System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "numbering", show + ".json");
         var raw = JsonSerializer.Deserialize<RawShow>(File.ReadAllText(path), Json)!;

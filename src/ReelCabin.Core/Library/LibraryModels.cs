@@ -242,7 +242,9 @@ public sealed record FileView(
 public sealed record ReviewCandidate(int TmdbId, TitleKind Kind, string Name, int? Year);
 
 /// <param name="Candidates">The best TMDB matches found for the file, best first.</param>
-/// <param name="ShowFolder">Relative path of the show root folder for an episode inside one. Null otherwise. A pick for one file covers the others of that folder.</param>
+/// <param name="ShowFolder">Relative path of the show root folder for an episode inside one. Null otherwise.</param>
+/// <param name="ReviewTitleId">The show or provisional title holding the file during review.</param>
+/// <param name="KnownShow">The identified show to keep when leaving the episode unmatched.</param>
 public sealed record ReviewItem(
     int FileId,
     string FileName,
@@ -254,7 +256,9 @@ public sealed record ReviewItem(
     IReadOnlyList<int> Episodes,
     bool Missing,
     IReadOnlyList<ReviewCandidate> Candidates,
-    string? ShowFolder = null);
+    string? ShowFolder = null,
+    int? ReviewTitleId = null,
+    string? KnownShow = null);
 
 public sealed record EpisodeNumber(int Season, int Number);
 

@@ -29,6 +29,11 @@ public sealed partial class ReviewCandidateViewModel : ObservableObject
 
     public string Name => Candidate.Name;
 
+    public bool CanKeepUnderShow => Candidate.Kind == TitleKind.Show && _row.Item.KnownShow is null;
+
+    [RelayCommand]
+    private Task KeepUnderShowAsync() => _page.KeepUnderShowAsync(_row, Candidate.TmdbId, Candidate.Name);
+
     internal (int TmdbId, TitleKind Kind) Key => (Candidate.TmdbId, Candidate.Kind);
 
     /// <summary>"1995 · Movie · 8.3": year and kind from the library, the rating once TMDB has told.</summary>
@@ -87,6 +92,14 @@ public sealed partial class ReviewRowViewModel : ObservableObject
     /// <summary>The path inside the library folder.</summary>
     public string Path => Item.RelPath;
 
+    public bool HasKnownShow => Item.KnownShow is not null;
+
+    public string LeaveHint => Item.KnownShow is { } show
+        ? $"Keep in Other files under {show}" : "Keep in the library under the file name";
+
+    [RelayCommand]
+    private Task KeepSeparateAsync() => _page.LeaveUnmatchedAsync(this, separate: true);
+
     /// <summary>"Mystery S01E02", or "Heat (1995)": what the file name says it is.</summary>
     public string Summary { get; }
 
@@ -103,7 +116,8 @@ public sealed partial class ReviewRowViewModel : ObservableObject
 
     /// <summary>Whether a refreshed list can keep this row for the new record.</summary>
     internal bool Matches(ReviewItem item) =>
-        Item.FileId == item.FileId && Item.RelPath == item.RelPath && Item.ParsedTitle == item.ParsedTitle
+        Item.FileId == item.FileId && Item.ReviewTitleId == item.ReviewTitleId && Item.KnownShow == item.KnownShow
+        && Item.RelPath == item.RelPath && Item.ParsedTitle == item.ParsedTitle
         && Item.Candidates.Take(CandidateLimit).SequenceEqual(item.Candidates.Take(CandidateLimit));
 
     [RelayCommand]
@@ -332,10 +346,36 @@ public sealed partial class ReviewViewModel : PageViewModel
 
         var item = row.Item;
         var question = new MatchQuestion(item.ParsedTitle, item.Kind == MediaKind.Movie ? TitleKind.Movie : TitleKind.Show, item.RelPath, item.Year);
-        if (await _s.Dialogs.ChooseMatch(question) is not { Pick: { } choice }) return;
+        if (await _s.Dialogs.ChooseMatch(question) is not { Pick: { } choice } answer) return;
+        if (answer.ShowOnly)
+        {
+            await KeepUnderShowAsync(row, choice.TmdbId, choice.Name);
+            return;
+        }
 
         // A refresh while the window was open may have replaced the row.
         await PickAsync(_rows.GetValueOrDefault(row.FileId, row), choice.TmdbId, choice.Kind);
+    }
+
+    internal async Task KeepUnderShowAsync(ReviewRowViewModel row, int tmdbId, string name)
+    {
+        if (_picking) return;
+        _picking = true;
+        try
+        {
+            await Task.Run(() => _s.Edits.KeepUnderShowAsync(row.FileId, tmdbId, CancellationToken.None));
+            Notice.Show($"Kept in Other files under {name}.", () => UndoPickAsync([row.FileId]));
+            await RefreshAsync();
+        }
+        catch (Exception e)
+        {
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't keep the file under {name}: {e.Message}");
+            row.Notice = "Couldn't save the match.";
+        }
+        finally
+        {
+            _picking = false;
+        }
     }
 
     // ---- Pick ----
@@ -424,15 +464,36 @@ public sealed partial class ReviewViewModel : PageViewModel
 
     // ---- Leave unmatched ----
 
-    // The other waiting episodes of the show folder go along, so the notice counts them.
-    internal async Task LeaveUnmatchedAsync(ReviewRowViewModel row)
+    internal async Task LeaveUnmatchedAsync(ReviewRowViewModel row, bool separate = false)
     {
         Hint = null;
         row.Notice = null;
+        if (_picking) return;
+        _picking = true;
+        var item = row.Item;
         IReadOnlyList<int> files;
         try
         {
-            files = await Task.Run(() => _s.Edits.LeaveUnmatched(row.FileId));
+            int[] include = [];
+            if (!separate && item.Kind == MediaKind.Episode && item.ReviewTitleId is { } show)
+            {
+                var others = _rows.Values.Where(r => r.FileId != row.FileId && r.Item.Kind == MediaKind.Episode
+                    && r.Item.ReviewTitleId == show).Select(r => r.FileId).ToArray();
+                if (others.Length > 0)
+                {
+                    if (!_s.UnmatchedChoices.TryGetValue(show, out var saved)
+                        || _s.Time.GetElapsedTime(saved.Since) >= TimeSpan.FromMinutes(10))
+                    {
+                        if (await _s.ConfirmUnmatched(item, others.Length + 1) is not { } choice) return;
+                        saved = (choice.All, _s.Time.GetTimestamp());
+                        if (choice.Remember) _s.UnmatchedChoices[show] = saved;
+                    }
+
+                    if (saved.All) include = others;
+                }
+            }
+
+            files = await Task.Run(() => _s.Edits.LeaveUnmatched(row.FileId, include, separate));
         }
         catch (Exception e)
         {
@@ -440,12 +501,28 @@ public sealed partial class ReviewViewModel : PageViewModel
             row.Notice = "Couldn't leave it unmatched.";
             return;
         }
+        finally
+        {
+            _picking = false;
+        }
 
-        var item = row.Item;
+        if (files.Count == 0)
+        {
+            await RefreshAsync();
+            return;
+        }
+
         var what = files.Count > 1 ? Plural.Of(files.Count, "file")
             : string.IsNullOrWhiteSpace(item.ParsedTitle) ? item.FileName
             : item.ParsedTitle;
-        Notice.Show($"Kept {what} in {(item.Kind == MediaKind.Episode ? "Shows" : "Movies")} without a match.", () => UndoPickAsync(files));
+        var message = !separate && item.KnownShow is { } known
+            ? $"Kept {Plural.Of(files.Count, "file")} in Other files under {known}."
+            : $"Kept {what} in {(item.Kind == MediaKind.Episode ? "Shows" : "Movies")} without a match.";
+        Notice.Show(message, () =>
+        {
+            if (item.ReviewTitleId is { } id) _s.UnmatchedChoices.Remove(id);
+            return UndoPickAsync(files);
+        });
         await RefreshAsync();
     }
 

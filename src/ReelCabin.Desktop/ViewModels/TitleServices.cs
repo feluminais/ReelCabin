@@ -10,6 +10,8 @@ using ReelCabin.Desktop.Controls;
 
 namespace ReelCabin.Desktop.ViewModels;
 
+public sealed record UnmatchedChoice(bool All, bool Remember);
+
 /// <summary>What a title page and a card's menu need from the rest of the app. Every dialog and every call into the shell is a seam, so a test needs no window.</summary>
 /// <param name="PlayerName">The player the Play button names, or null when none is installed or chosen. Slow and it logs: a page asks once.</param>
 /// <param name="ConfirmDelete">Shows the files that would go to the Recycle Bin. True when the viewer confirmed.</param>
@@ -26,6 +28,10 @@ public sealed record TitleServices(
     Func<string, Task<bool>> ConfirmNotMedia,
     Func<Task> IdentifyPending)
 {
+    public Func<ReviewItem, int, Task<UnmatchedChoice?>> ConfirmUnmatched { get; init; } = (_, _) => Task.FromResult<UnmatchedChoice?>(null);
+
+    internal Dictionary<int, (bool All, long Since)> UnmatchedChoices { get; } = [];
+
     /// <summary>
     /// Shows what a show chosen for one waiting file would do to the files around it. Answers with what the viewer
     /// chose to apply, or null for nothing. With no window to ask in, nothing is confirmed.

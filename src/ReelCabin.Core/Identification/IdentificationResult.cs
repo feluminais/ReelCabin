@@ -9,7 +9,7 @@ namespace ReelCabin.Core.Identification;
 public enum IdentificationStatus { Matched, NeedsReview, Offline, NoKey, KeyRejected, Limited, Failed }
 
 /// <summary>What the identifier decided for one file.</summary>
-/// <param name="Title">The movie or show. Set only when <see cref="Status"/> is Matched.</param>
+/// <param name="Title">The movie or show. A known show stays attached when its episode needs review.</param>
 /// <param name="Episodes">The episodes the file holds, ordered by number. Empty for movies, unmatched files and a show file whose title names no episode TMDB has.</param>
 /// <param name="Confidence">1 for an id match, the winning score for a scored match, the best score for a review, 0 otherwise.</param>
 /// <param name="Candidates">The top five candidates by score, best first. Empty for a match found by id.</param>

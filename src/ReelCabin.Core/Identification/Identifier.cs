@@ -12,6 +12,8 @@ namespace ReelCabin.Core.Identification;
 /// </summary>
 public sealed class Identifier(IMetadataProvider provider)
 {
+    internal Func<ParsedMedia, IReadOnlyList<(int Id, int Season)>>? LocalShows { get; init; }
+
     private const int ReviewCandidateCount = 5;
     private const int NfoParentLevels = 2;
     private const double MarginTolerance = 1e-9;
@@ -51,8 +53,27 @@ public sealed class Identifier(IMetadataProvider provider)
                 return await ResolveAsync(parsed, title, 1.0, "id_tag", [], context, ct).ConfigureAwait(false);
             }
 
+            if (parsed.Kind == MediaKind.Episode && LocalShows?.Invoke(parsed) is { Count: > 0 } local)
+            {
+                var candidates = new List<SearchCandidate>();
+                foreach (var id in local.Select(m => m.Id).Distinct().Take(ReviewCandidateCount))
+                {
+                    if (await TryGetTitleAsync(id, TitleKind.Show, ct).ConfigureAwait(false) is not { } show) continue;
+                    candidates.Add(ToCandidate(show));
+                    if (local.Count != 1) continue;
+
+                    var resolved = await ResolveAsync(parsed, show, 1, "auto", candidates, context, ct).ConfigureAwait(false);
+                    // An ordinary S01E01 fallback cannot override an explicitly named later season.
+                    return resolved.Episodes.Any(e => e.Season != local[0].Season)
+                        ? Review(1, candidates) with { Title = show }
+                        : resolved;
+                }
+
+                if (candidates.Count > 0) return Review(0, candidates);
+            }
+
             var result = await SearchAndDecideAsync(parsed, durationS, context, ct).ConfigureAwait(false);
-            if (result.Status != IdentificationStatus.Matched && TagHints.Parse(parsed, tags) is { } hinted)
+            if (result.Title is null && TagHints.Parse(parsed, tags) is { } hinted)
             {
                 var fromTags = await SearchAndDecideAsync(hinted, durationS, context, ct).ConfigureAwait(false);
                 if (fromTags.Status == IdentificationStatus.Matched) return fromTags;
@@ -331,7 +352,7 @@ public sealed class Identifier(IMetadataProvider provider)
         var match = await ResolveEpisodesAsync(parsed, title, context, ct).ConfigureAwait(false);
         if (match is null)
         {
-            return Review(confidence, candidates.Count > 0 ? candidates : [ToCandidate(title)]);
+            return Review(confidence, candidates.Count > 0 ? candidates : [ToCandidate(title)]) with { Title = title };
         }
 
         return new IdentificationResult(

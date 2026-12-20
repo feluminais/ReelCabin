@@ -308,7 +308,9 @@ public sealed partial class LocalLibrary
             .OrderBy(f => f.RelPath, StringComparer.OrdinalIgnoreCase)
             .Select(f => new ReviewItem(
                 f.Id, Path.GetFileName(f.RelPath), f.RelPath, f.Parsed.Title, f.Parsed.Year, f.Parsed.Kind, f.Parsed.Season,
-                f.Parsed.Episodes, f.Missing, candidates.GetValueOrDefault(f.Id) ?? [], f.Parsed.ShowFolder))
+                f.Parsed.Episodes, f.Missing, candidates.GetValueOrDefault(f.Id) ?? [], f.Parsed.ShowFolder, visible[f.Id].TitleId,
+                visible[f.Id].TitleId is { } id && snapshot.Titles.GetValueOrDefault(id) is { Kind: TitleKind.Show, TmdbId: not null } show
+                    ? show.Name : null))
             .ToList();
     }
 

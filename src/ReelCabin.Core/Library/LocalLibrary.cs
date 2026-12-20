@@ -267,9 +267,11 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         RaiseChanged();
     }
 
-    public IReadOnlyList<int> LeaveUnmatched(int fileId)
+    public IReadOnlyList<int> LeaveUnmatched(int fileId, IReadOnlyCollection<int>? include = null, bool separate = false)
     {
-        var left = _matches.KeepPlaceholder(fileId, RuleOf(RequireFile(fileId)));
+        var file = RequireFile(fileId);
+        var name = string.IsNullOrWhiteSpace(file.Parsed.Title) ? Path.GetFileNameWithoutExtension(file.RelPath) : file.Parsed.Title;
+        var left = _matches.KeepReviewTitle(fileId, include, separate && file.Parsed.Kind == MediaKind.Episode ? name : null);
         if (left.Count > 0) RaiseChanged();
         return left;
     }
@@ -526,6 +528,16 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
     public Task FixFileMatchAsync(int fileId, int tmdbId, TitleKind kind, CancellationToken ct) =>
         FixMatchAsync(fileId, tmdbId, kind, withRule: false, ct);
+
+    public async Task KeepUnderShowAsync(int fileId, int tmdbId, CancellationToken ct)
+    {
+        RequireFile(fileId);
+        var titleId = _titles.ByTmdb(tmdbId, TitleKind.Show)?.Id
+            ?? _titles.Upsert(await _provider.GetTitleAsync(tmdbId, TitleKind.Show, ct).ConfigureAwait(false));
+        _matches.SetUserMatch(fileId, titleId, [], null);
+        _titles.DeleteUnkeptProvisional();
+        RaiseChanged();
+    }
 
     public void SetEpisode(int fileId, int episodeId, int? part)
     {

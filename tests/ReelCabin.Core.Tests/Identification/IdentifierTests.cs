@@ -332,7 +332,7 @@ public class IdentifierTests : IDisposable
         var result = await Identify(Episode("Brassic", 2019, 1, 9));
 
         Assert.Equal(IdentificationStatus.NeedsReview, result.Status);
-        Assert.Null(result.Title);
+        Assert.Equal(91239, result.Title?.TmdbId);
         Assert.Empty(result.Episodes);
         Assert.Equal(91239, result.Candidates[0].TmdbId);
     }

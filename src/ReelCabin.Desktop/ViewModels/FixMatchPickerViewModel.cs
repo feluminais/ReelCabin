@@ -122,7 +122,7 @@ public sealed partial class MatchChoice : ObservableObject
 }
 
 /// <summary>What "Fix match" was answered with: a title, or no pick for matching automatically.</summary>
-public sealed record MatchAnswer(SearchCandidate? Pick)
+public sealed record MatchAnswer(SearchCandidate? Pick, bool ShowOnly = false)
 {
     /// <summary>Takes back the earlier pick and searches again.</summary>
     public static MatchAnswer Automatic { get; } = new((SearchCandidate?)null);
@@ -189,7 +189,16 @@ public sealed partial class FixMatchPickerViewModel : ObservableObject
     /// <summary>The row Enter and "Use this" take. Null while there are no results.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PickSelectedCommand))]
+    [NotifyPropertyChangedFor(nameof(CanKeepUnderShow))]
     public partial MatchChoice? Selected { get; private set; }
+
+    public bool CanKeepUnderShow => Selected?.Candidate.Kind == TitleKind.Show;
+
+    [RelayCommand]
+    private void KeepUnderShow()
+    {
+        if (Selected is { Candidate.Kind: TitleKind.Show } choice) Answer(new MatchAnswer(choice.Candidate, ShowOnly: true));
+    }
 
     /// <summary>Why there is nothing to pick ("No matches", "Offline", ...). Null while there are results.</summary>
     [ObservableProperty]

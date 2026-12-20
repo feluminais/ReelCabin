@@ -83,6 +83,69 @@ public sealed class IdentificationServiceTests : IDisposable
     private static SeasonDetails Season(int season, params string[] names) =>
         new(season, names.Select((name, i) => new EpisodeDetails(season, i + 1, name, 45, null)).ToList());
 
+    [Fact]
+    public async Task TranslatedPart_MatchesFromTheLibraryBeforeTitleSearch()
+    {
+        var fixture = NumberingFixtureTests.Load("bleach");
+        var part = fixture.Files.Where(f => f.Path.Normalize().Contains("війна 3 - ", StringComparison.Ordinal)).ToList();
+        Assert.Equal(14, part.Count);
+        const string seed = @"Bleach\Bleach.S01E01.mkv";
+        _lib.File(seed);
+        foreach (var file in part) _lib.File(file.Path);
+        await Scan();
+
+        var details = ShowTitle(30984, fixture.Name, fixture.Year, 1, 2);
+        _tmdb.OnTitle(details);
+        foreach (var season in fixture.Seasons) _tmdb.OnSeason(30984, season);
+        _tmdb.Numberings[30984] = fixture.Numbering;
+        new MetadataCacheStore(_db).PutNumbering(30984, fixture.Numbering, _clock.GetUtcNow());
+        var show = _titles.Upsert(details);
+        _matches.SetMatch(Row(seed).Id, show, [], 1, "auto");
+        await Run();
+
+        foreach (var file in part)
+        {
+            var id = Row(file.Path).Id;
+            Assert.Equal("Bleach", LinkedTitleName(id));
+            Assert.Equal(Assert.Single(file.Expected!), Scalar<string>(
+                "SELECT e.season || 'x' || e.number FROM file_episodes fe JOIN episodes e ON e.id = fe.episode_id WHERE fe.file_id = @id",
+                new { id }));
+        }
+
+        Assert.Empty(_tmdb.Searches);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task TranslatedSeason_RequiresOneShow_AndNeverGuessesSeasonOne(int count)
+    {
+        const string rel = @"Les Voyageurs Le retour 3\Les Voyageurs Le retour 3 - 01.mkv";
+        _lib.File(rel);
+        // A bare "- 01" is an episode only beside siblings numbered the same way.
+        _lib.File(@"Les Voyageurs Le retour 3\Les Voyageurs Le retour 3 - 02.mkv");
+        _lib.File(@"Les Voyageurs Le retour 3\Les Voyageurs Le retour 3 - 03.mkv");
+        for (var id = 1; id <= count; id++) _lib.File($"Seed{id}.S01E01.mkv");
+        await Scan();
+        for (var id = 1; id <= count; id++)
+        {
+            var details = ShowTitle(id, $"Travellers {id}", 2010, 1, 2);
+            _tmdb.OnTitle(details).OnSeason(id, Season(1, "First")).OnSeason(id, Season(2, "Return"));
+            var numbering = new ShowNumbering([new(1, ["Les Voyageurs"]), new(2, ["Le retour"])], []);
+            new MetadataCacheStore(_db).PutNumbering(id, numbering, _clock.GetUtcNow());
+            _tmdb.Numberings[id] = numbering;
+            _matches.SetMatch(Row($"Seed{id}.S01E01.mkv").Id, _titles.Upsert(details), [], 1, "auto");
+        }
+
+        await Run();
+        var file = Row(rel);
+        Assert.Equal("review", file.Status);
+        Assert.Equal(MediaKind.Episode, file.Parsed.Kind);
+        Assert.Equal("Les Voyageurs Le retour 3", file.Parsed.Title);
+        Assert.Equal(count == 1, LinkedTitleName(file.Id) == "Travellers 1");
+        Assert.Equal(count, Scalar<int>("SELECT COUNT(*) FROM review_candidates WHERE file_id = @id", new { id = file.Id }));
+    }
+
     private void KnowLost()
     {
         _tmdb.OnSearch("Lost", null, TitleKind.Show, ShowHit(4607, "Lost", 2004))

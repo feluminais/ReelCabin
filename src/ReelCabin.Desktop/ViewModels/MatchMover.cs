@@ -38,9 +38,10 @@ internal static class MatchMover
     /// run. What already moved stays moved, and the problem says how many did.
     /// </summary>
     /// <param name="alone">The files move on their own: nothing is remembered for the other files of their show folder.</param>
+    /// <param name="showOnly">Keep the files under the selected show without guessing episode numbers.</param>
     /// <returns>How many files moved, and why not all of them. A null problem means all did.</returns>
     public static async Task<(int Moved, string? Problem)> MoveAsync(
-        IOwnerLibrary library, ActivityHub hub, IReadOnlyList<int> fileIds, SearchCandidate choice, bool alone = false)
+        IOwnerLibrary library, ActivityHub hub, IReadOnlyList<int> fileIds, SearchCandidate choice, bool alone = false, bool showOnly = false)
     {
         var moved = 0;
         string? problem = null;
@@ -50,7 +51,8 @@ internal static class MatchMover
             {
                 foreach (var fileId in fileIds)
                 {
-                    if (alone) await library.FixFileMatchAsync(fileId, choice.TmdbId, choice.Kind, CancellationToken.None);
+                    if (showOnly) await library.KeepUnderShowAsync(fileId, choice.TmdbId, CancellationToken.None);
+                    else if (alone) await library.FixFileMatchAsync(fileId, choice.TmdbId, choice.Kind, CancellationToken.None);
                     else await library.FixMatchAsync(fileId, choice.TmdbId, choice.Kind, CancellationToken.None);
                     moved++;
                 }

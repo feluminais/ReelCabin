@@ -550,6 +550,7 @@ public static class Composition
                     detail: "It leaves the library until you add it back on the Folders page."),
                 sp.GetRequiredService<ShellParts>().IdentifyPending)
             {
+                ConfirmUnmatched = dialogs.ConfirmUnmatchedAsync,
                 ConfirmFolderMatch = dialogs.ConfirmFolderMatchAsync,
                 ConfirmEpisodeRepair = dialogs.ConfirmEpisodeRepairAsync,
                 Capabilities = sp.GetRequiredService<AppCapabilities>(),

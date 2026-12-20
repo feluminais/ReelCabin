@@ -43,6 +43,27 @@ public sealed record ProvisionalLink(int TitleId, TitleKind Kind, int FolderId, 
 /// <summary>Titles (movies and shows) and their episodes.</summary>
 public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = null)
 {
+    internal sealed class LocalSeasonName
+    {
+        public int TmdbId { get; set; }
+        public string Name { get; set; } = "";
+        public int Season { get; set; }
+        public string Translation { get; set; } = "";
+    }
+
+    // Read only names, without deserializing the episode orders of every library show.
+    internal IReadOnlyList<LocalSeasonName> SeasonNamesInLibrary()
+    {
+        using var connection = db.Open();
+        return connection.Query<LocalSeasonName>(
+            """
+            SELECT t.tmdb_id AS TmdbId, t.name AS Name, json_extract(s.value, '$.season') AS Season, n.value AS Translation
+            FROM titles t JOIN numbering_cache c ON c.tmdb_id = t.tmdb_id
+            JOIN json_each(c.json, '$.seasons') s JOIN json_each(s.value, '$.names') n
+            WHERE t.kind = 'show' AND EXISTS (SELECT 1 FROM file_titles ft WHERE ft.title_id = t.id)
+            """).ToList();
+    }
+
     private const string Select =
         "SELECT id, tmdb_id AS TmdbId, kind, name, year, end_year AS EndYear, overview, rating, " +
         "poster_path AS PosterPath, fetched_at AS FetchedAt, tmdb_rating AS TmdbRating, imdb_rating AS ImdbRating, " +

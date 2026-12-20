@@ -390,7 +390,9 @@ public static class GuideTopics
                 ], Numbered: true),
                 new("Leave unmatched",
                 [
-                    "On a row in Needs review: takes the file off the list and keeps it in Movies or Shows under its file name. For an episode, this includes the other waiting episodes of its show folder, and ones added there later.",
+                    "In Needs review, Leave unmatched keeps a file under Other files on its show. Choose Keep separate to remove it from the show. Files without a known title stay in Movies or Shows under their file name.",
+                    "Choose Keep under this show on a suggestion or in Fix match to skip episode matching. To assign an episode later, right-click the file and choose Set episode.",
+                    "In the Leave unmatched dialog, tick Don't ask again for this show to give the show's other files the same answer for a while.",
                     "The file isn't identified again. To match it later, use Fix match on its page or card.",
                 ]),
                 new("Not a movie or show",

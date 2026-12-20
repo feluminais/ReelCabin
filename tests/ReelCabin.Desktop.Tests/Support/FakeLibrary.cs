@@ -285,6 +285,8 @@ internal sealed class FakeLibrary : IOwnerLibrary
     public NamedParts PartsNamedLike(int fileId) => NamedParts;
 
     /// <summary>The same move, logged as "fixfile".</summary>
+    public Task KeepUnderShowAsync(int fileId, int tmdbId, CancellationToken ct) => MoveAsync("showonly", fileId, tmdbId, TitleKind.Show);
+
     public Task FixFileMatchAsync(int fileId, int tmdbId, TitleKind kind, CancellationToken ct) => MoveAsync("fixfile", fileId, tmdbId, kind);
 
     /// <summary>What <see cref="ProposeFolderMatchAsync"/> answers. By default a proposal for the chosen file alone.</summary>
@@ -386,12 +388,9 @@ internal sealed class FakeLibrary : IOwnerLibrary
         lock (Review) Review.RemoveAll(r => r.FileId == fileId);
     }
 
-    /// <summary>The files <see cref="LeaveUnmatched"/> takes along with the one asked for.</summary>
-    public int[] LeftAlong { get; set; } = [];
-
-    public IReadOnlyList<int> LeaveUnmatched(int fileId)
+    public IReadOnlyList<int> LeaveUnmatched(int fileId, IReadOnlyCollection<int>? include = null, bool separate = false)
     {
-        int[] left = [fileId, .. LeftAlong];
+        int[] left = [fileId, .. include ?? []];
         lock (Edits) Edits.Add($"unmatched:{fileId}");
         lock (Review) Review.RemoveAll(r => left.Contains(r.FileId));
         return left;

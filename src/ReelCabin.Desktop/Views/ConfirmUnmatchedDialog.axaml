@@ -1,0 +1,20 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ReelCabin.Desktop.Views.ConfirmUnmatchedDialog"
+        Title="Leave unmatched" Width="560" SizeToContent="Height" CanResize="False"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="24,4,24,24" Spacing="12">
+        <TextBlock Text="Which files should stay unmatched?" TextWrapping="Wrap"
+                   FontSize="{DynamicResource DialogTitleFontSize}" FontWeight="SemiBold" />
+        <TextBlock x:Name="FileName" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="Explanation" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis" />
+        <CheckBox x:Name="Remember">
+            <TextBlock Text="Don't ask again for this show" TextWrapping="Wrap" />
+        </CheckBox>
+        <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Margin="4" />
+            <Button x:Name="AllButton" Margin="4" />
+            <Button x:Name="OwnButton" Content="This file only" Classes="accent" IsDefault="True" Margin="4" />
+        </WrapPanel>
+    </StackPanel>
+</Window>

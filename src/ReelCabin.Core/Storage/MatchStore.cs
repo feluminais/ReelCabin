@@ -105,33 +105,40 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     }
 
     /// <summary>
-    /// The user's choice to leave a file without a match: it stays on its placeholder title, as a match made by hand, so
-    /// no identification touches it. An episode takes the other waiting files of the placeholder along, since they have
-    /// the same show name in the same show folder. With <paramref name="rule"/>, files added there later follow.
+    /// The user's choice to leave a file without a match: it stays on its current title, as a match made by hand, so
+    /// no identification touches it. Only include confirmed review files on this same title.
     /// </summary>
-    /// <returns>The files left so. Empty when the file is on no placeholder.</returns>
-    public IReadOnlyList<int> KeepPlaceholder(int fileId, MatchRule? rule)
+    public IReadOnlyList<int> KeepReviewTitle(int fileId, IReadOnlyCollection<int>? include, string? separateName)
     {
         using var connection = db.Open();
         using var transaction = BeginWrite(connection);
-        if (PlaceholderOf(connection, transaction, fileId) is not { } placeholder) return [];
+        if (connection.ExecuteScalar<int?>("SELECT title_id FROM file_titles WHERE file_id = @fileId",
+                new { fileId }, transaction) is not { } current) return [];
 
         var files = connection.Query<long>(
                 """
                 SELECT f.id FROM files f
                 JOIN file_titles ft ON ft.file_id = f.id
                 JOIN titles t ON t.id = ft.title_id
-                WHERE ft.title_id = @placeholder
-                  AND (f.id = @fileId OR (t.kind = 'show' AND f.status IN ('review', 'offline', 'pending')))
+                WHERE ft.title_id = @current AND f.status = 'review' AND f.missing = 0
+                  AND (f.id = @fileId OR (t.kind = 'show' AND f.id IN @include))
                 ORDER BY f.id
                 """,
-                new { placeholder, fileId }, transaction)
+                new { current, fileId, include = include ?? [] }, transaction)
             .Select(id => (int)id).ToList();
+        if (!files.Contains(fileId)) return [];
+        if (separateName is not null)
+        {
+            var separate = connection.ExecuteScalar<int>(
+                "INSERT INTO titles(kind, name) VALUES ('show', @separateName) RETURNING id", new { separateName }, transaction);
+            WriteMatch(connection, transaction, fileId, separate, [], null, 1, UserSource);
+            transaction.Commit();
+            return [fileId];
+        }
+
         connection.Execute("UPDATE file_titles SET source = 'user', confidence = 1.0 WHERE file_id IN @files", new { files }, transaction);
         connection.Execute("DELETE FROM review_candidates WHERE file_id IN @files", new { files }, transaction);
         connection.Execute("UPDATE files SET status = 'matched' WHERE id IN @files", new { files }, transaction);
-        if (rule is not null)
-            StoreRule(connection, transaction, rule.FolderId, rule.ShowFolder, TitleNormalizer.Normalize(rule.ParsedTitle), placeholder);
 
         transaction.Commit();
         return files;
@@ -433,8 +440,8 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     }
 
     /// <summary>
-    /// Stores the best five candidates (replacing earlier ones) and marks the file "review". With a
-    /// provisional title the file keeps that title until the user decides. The candidates arrive best
+    /// Stores the best five candidates (replacing earlier ones) and marks the file "review". The file keeps its
+    /// known show or a provisional title until the user decides. The candidates arrive best
     /// first. The stored score is that rank (1.0 for the best, 0.1 less for each place after it).
     /// Skipped (false) for a file with a user match or one marked "not a movie or show".
     /// </summary>

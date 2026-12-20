@@ -104,10 +104,13 @@ public interface IOwnerLibrary : ICollectionLibrary
 
     /// <summary>
     /// Leaves a file that needs review without a match: it leaves the review list and stays in the library under its
-    /// file name, until a match is picked for it or <see cref="ForgetMatch"/> sends it back to identification. An
-    /// episode takes the other waiting episodes of its show folder along. Returns the files left so.
+    /// known show or file name, until a match is picked for it or <see cref="ForgetMatch"/> sends it back to identification.
+    /// Only explicitly included files still in review on the same show go along. Returns the files left so.
     /// </summary>
-    IReadOnlyList<int> LeaveUnmatched(int fileId);
+    IReadOnlyList<int> LeaveUnmatched(int fileId, IReadOnlyCollection<int>? include = null, bool separate = false);
+
+    /// <summary>Attach a file to a show without assigning episodes or creating a folder rule.</summary>
+    Task KeepUnderShowAsync(int fileId, int tmdbId, CancellationToken ct);
 
     /// <summary>Takes back <see cref="MarkNotMedia"/>: the file waits for identification like a new one.</summary>
     void RestoreNotMedia(int fileId);
