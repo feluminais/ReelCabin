@@ -1153,9 +1153,10 @@
             <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
             <Setter Property="RenderTransform" Value="translateY(2.625px)" />
         </Style>
-        <!-- A heading that opens its part in place points down while open. -->
+        <!-- A heading that opens its part in place points down while open.
+             Avalonia applies the operations in order, so rotate first: rotating after the shift would turn the shift sideways. -->
         <Style Selector="Path.headingChevron.open">
-            <Setter Property="RenderTransform" Value="translateY(2.625px) rotate(90deg)" />
+            <Setter Property="RenderTransform" Value="rotate(90deg) translateY(2.625px)" />
         </Style>
         <Style Selector="Button.headingLink:pointerover Path.headingChevron">
             <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
