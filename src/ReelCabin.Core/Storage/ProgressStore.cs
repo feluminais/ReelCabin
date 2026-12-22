@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Serialization;
 using ReelCabin.Core.Playback;
 using Dapper;
@@ -424,6 +423,6 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
             (int)FileId, PositionS, DurationS, Watched != 0,
             LastPlayed is null
                 ? DateTime.MinValue
-                : DateTime.Parse(LastPlayed, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+                : FileStore.ParseTime(LastPlayed));
     }
 }

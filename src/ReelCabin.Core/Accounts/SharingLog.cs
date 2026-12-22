@@ -1,4 +1,3 @@
-using System.Globalization;
 using Dapper;
 using ReelCabin.Core.Storage;
 
@@ -77,7 +76,7 @@ public sealed class SharingLog(LibraryDatabase db, TimeProvider? time = null)
             // A kind this version doesn't know (written by a newer one) is skipped instead of failing the whole read.
             if (!Enum.TryParse<SharingEvent>(r.Kind, out var kind) || !Enum.IsDefined(kind)) continue;
             entries.Add(new SharingLogEntry(
-                r.Id, DateTime.Parse(r.At, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                r.Id, FileStore.ParseTime(r.At),
                 r.UserId is { } id ? (int)id : null, kind, r.Detail));
         }
 

@@ -375,7 +375,7 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
 
         public TitleRow ToRow() => new(
             (int)Id, (int?)TmdbId, ParseKind(Kind), Name, (int?)Year, (int?)EndYear, Overview, Rating, PosterPath,
-            FetchedAt is null ? null : DateTime.Parse(FetchedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            FetchedAt is null ? null : FileStore.ParseTime(FetchedAt),
             TmdbRating: TmdbRating, ImdbRating: ImdbRating, RatingFrom: ParseSource(RatingSource));
     }
 
