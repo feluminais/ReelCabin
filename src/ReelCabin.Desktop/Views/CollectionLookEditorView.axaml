@@ -37,7 +37,7 @@
         </Style>
     </UserControl.Styles>
     <StackPanel Spacing="8">
-        <TextBlock Text="Folder color" />
+        <TextBlock Text="Folder colour" />
         <ItemsControl x:Name="SwatchList" ItemsSource="{Binding Swatches}" Margin="-6,0,0,0" MaxWidth="290" HorizontalAlignment="Left">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>

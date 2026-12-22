@@ -67,14 +67,14 @@ public class TitleViewModelTests
         var page = await Loaded(1);
 
         var entries = page.PosterMenu();
-        Assert.Equal(["View full size", "Save poster…", "Change poster"], entries.Select(e => e.Header));
+        Assert.Equal(["View full size", "Save poster", "Change poster"], entries.Select(e => e.Header));
         await entries.Choose("Change poster");
         Assert.Contains("poster:1:", _library.Edits);
 
         _t.Search.Details = new TitleDetails(949, TitleKind.Movie, "Heat", 1995, null, "x", 7.9, "/h.jpg", 170, []);
         var online = _t.OnlinePage(949, TitleKind.Movie);
         await online.RefreshAsync();
-        Assert.Equal(["View full size", "Save poster…"], online.PosterMenu().Select(e => e.Header));
+        Assert.Equal(["View full size", "Save poster"], online.PosterMenu().Select(e => e.Header));
     }
 
     [AvaloniaFact]
@@ -101,12 +101,12 @@ public class TitleViewModelTests
             };
             var page = await Loaded(1);
 
-            await page.PosterMenu().Choose("Save poster…");
+            await page.PosterMenu().Choose("Save poster");
             Assert.Equal(["Who Me (1999).jpg"], suggested);
             Assert.Equal("original", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
 
             here = false; // offline: the one on this PC
-            await page.PosterMenu().Choose("Save poster…");
+            await page.PosterMenu().Choose("Save poster");
             Assert.Equal("small", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         }
         finally
@@ -177,7 +177,7 @@ public class TitleViewModelTests
         Ui.Flush();
 
         Assert.True(poster.ContextMenu!.IsOpen);
-        Assert.Equal(["View full size", "Save poster…", "Change poster"], poster.ContextMenu.Items.OfType<MenuItem>().Select(i => i.Header as string));
+        Assert.Equal(["View full size", "Save poster", "Change poster"], poster.ContextMenu.Items.OfType<MenuItem>().Select(i => i.Header as string));
         window.Close();
     }
 
@@ -1396,7 +1396,7 @@ public class TitleViewModelTests
         var episode = page.Seasons[0].Episodes[1]; // E05, file 25
 
         Assert.Equal("Play", episode.PlayText);
-        Assert.Equal(["Play", "Set audio & subtitles…", "-", "Mark watched"], episode.PlaybackMenu().Headers());
+        Assert.Equal(["Play", "Set audio & subtitles", "-", "Mark watched"], episode.PlaybackMenu().Headers());
         var split = Assert.IsType<MenuEntry>(episode.PlaybackMenu().Entry("Play").Split);
         Assert.Equal("Play in", split.Header);
         var players = split.Submenu!();

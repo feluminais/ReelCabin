@@ -119,7 +119,7 @@ public sealed class CardMenu
                 play.Add(new MenuEntry("Play from start", () => PlayAsync(card, fromStart: true)));
             if (Players.Any(p => p.SupportsTrackPreferences))
             {
-                play.Add(new MenuEntry("Set audio & subtitles…", () => _s.EditTitleTracksAsync(card.TitleId, card.Name, card.FileId))
+                play.Add(new MenuEntry("Set audio & subtitles", () => _s.EditTitleTracksAsync(card.TitleId, card.Name, card.FileId))
                 {
                     Badge = _s.HasEditedTracks(card.TitleId) ? "edited" : null,
                 });
@@ -200,7 +200,7 @@ public sealed class CardMenu
             if (tile.HasPhoto)
                 customization.Add(new("Remove photo", () => EditAsync(
                     "remove the collection's photo", library => library.SetCollectionImage(tile.Id, null), [tile], page)));
-            customization.Add(new("Folder color", () => EditCollectionLookAsync(tile, page)));
+            customization.Add(new("Folder colour", () => EditCollectionLookAsync(tile, page)));
             entries.Add(new("Customization") { Submenu = () => customization });
         }
 
@@ -242,7 +242,7 @@ public sealed class CardMenu
         var model = new CollectionLookViewModel(tile, _s.CollectionLooks.App);
         if (!await Dialogs.EditCollectionLook(model) || model.Editor.Look.Color == tile.Look.Color) return;
 
-        await EditAsync("change the folder's color", library => library.SetCollectionLook(tile.Id, model.Editor.Look), [tile], page);
+        await EditAsync("change the folder's colour", library => library.SetCollectionLook(tile.Id, model.Editor.Look), [tile], page);
     }
 
     public async Task RenameCollectionAsync(int id, string name, IReadOnlyList<PosterItemViewModel> items, ICardPage page)

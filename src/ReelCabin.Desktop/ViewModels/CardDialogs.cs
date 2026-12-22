@@ -38,7 +38,7 @@ public sealed record CardDialogs(
     /// <summary>"Choose poster from collection". The task ends when it has closed.</summary>
     public Func<CollectionPosterPickerViewModel, Task> ChooseCollectionPoster { get; init; } = _ => Task.CompletedTask;
 
-    /// <summary>"Folder color" for a collection. True when the viewer saved it.</summary>
+    /// <summary>"Folder colour" for a collection. True when the viewer saved it.</summary>
     public Func<CollectionLookViewModel, Task<bool>> EditCollectionLook { get; init; } = _ => Task.FromResult(false);
 
     /// <summary>Shows a poster large.</summary>

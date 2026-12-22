@@ -4,7 +4,7 @@ ReelCabin organises the movies and shows in your folders. It adds posters and ra
 and lets you share your library with family on Windows or Android.
 
 <p align="center">
-  <img src="docs/screenshots/overview.webp" alt="ReelCabin Home, a show's page, Movies, Collections, and Watchlist with search open" width="860">
+  <img src="docs/screenshots/overview.webp" alt="ReelCabin Home, a show's page, Movies, Collections, and Saved with search open" width="860">
 </p>
 
 ## Why ReelCabin

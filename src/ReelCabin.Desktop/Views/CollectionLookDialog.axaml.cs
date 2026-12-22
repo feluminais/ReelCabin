@@ -4,7 +4,7 @@ using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Views;
 
-/// <summary>"Folder color" previews the chosen colour on a copy of the collection tile. Closes with true on Save.</summary>
+/// <summary>"Folder colour" previews the chosen colour on a copy of the collection tile. Closes with true on Save.</summary>
 public partial class CollectionLookDialog : Window
 {
     public CollectionLookDialog()

@@ -202,7 +202,7 @@ private fun LazyListScope.genreRows(results: SearchResults.Hits, onOpen: (String
 /** The titles the library doesn't have, or where they will be while the server still looks, or that it couldn't. */
 private fun LazyListScope.onlineRows(results: SearchResults.Hits, images: ImageLoader, onOpen: (SearchCandidate) -> Unit) {
     if (results.online.isEmpty() && !results.lookingOnline && !results.onlineFailed) return
-    heading(R.string.online_not_in_library, first = results.hits.isEmpty() && results.people.isEmpty() && results.genres.isEmpty())
+    heading(R.string.online_heading, first = results.hits.isEmpty() && results.people.isEmpty() && results.genres.isEmpty())
     if (results.online.isEmpty()) {
         item(key = NOTE, contentType = NOTE) { OnlineNote(looking = results.lookingOnline, Modifier.padding(horizontal = 16.dp)) }
     }

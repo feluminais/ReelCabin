@@ -281,10 +281,10 @@ public static class GuideTopics
                     "On Movies or Shows, drag a title onto a collection's name in the strip that appears. Selected titles go together.",
                     "In the Custom sort, drag a poster to a new place.",
                 ]),
-                new("Folder color and photo",
+                new("Folder colour and photo",
                 [
                     "Right-click a collection and open Customization. Choose photo takes a picture file. Choose poster from collection appears when a title in the collection has a poster.",
-                    "Folder color sets the color for this folder. Use default goes back to the color under Settings > Title cards > Collection tiles.",
+                    "Folder colour: choose the colour of this collection's tile. Choose Use default to go back to the colour under Settings > Title cards > Collection tiles.",
                 ]),
                 new("Notes",
                 [
@@ -349,7 +349,7 @@ public static class GuideTopics
                 new(null,
                 [
                     "An id tag in the file or folder name: [tmdbid-123] or [imdbid-tt0123456].",
-                    "An nfo file with a TMDB or IMDb id: the video's own .nfo, or movie.nfo or tvshow.nfo in its folder or up to two folders above.",
+                    "An nfo file with a TMDB or IMDb id: a movie's own .nfo, or movie.nfo or tvshow.nfo in its folder or up to two folders above.",
                     "A TMDB or IMDb id stored inside the video file.",
                     "The title and year in the name, searched online. A result that clearly beats the others is matched; otherwise the file waits in Needs review.",
                     "The title stored inside the file, or its show, season and episode, searched the same way when the name gives no match. A title with a website address in it is skipped.",

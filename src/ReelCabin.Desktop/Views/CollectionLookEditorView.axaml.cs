@@ -5,7 +5,7 @@ using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Views;
 
-/// <summary>Folder colour swatches for Settings and the Folder color dialog.</summary>
+/// <summary>Folder colour swatches for Settings and the Folder colour dialog.</summary>
 public partial class CollectionLookEditorView : UserControl
 {
     public CollectionLookEditorView()

@@ -70,7 +70,7 @@
           IsTabStop="False" PointerPressed="OnRootPressed">
         <Border Width="{DynamicResource GuideSidebarWidth}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
             <ScrollViewer x:Name="GuideContents" HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding Groups}" Margin="8,12,8,12">
+                <ItemsControl ItemsSource="{Binding Groups}" Margin="8,12,12,12">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:GuideGroup">
                             <StackPanel Margin="0,0,0,14">

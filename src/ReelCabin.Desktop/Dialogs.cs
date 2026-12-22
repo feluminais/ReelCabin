@@ -325,7 +325,7 @@ public sealed class Dialogs
         if (ShownOwner() is { } owner) await new CollectionPosterDialog(picker).ShowDialog(owner);
     }
 
-    /// <summary>Shows "Folder color". True when the user pressed Save.</summary>
+    /// <summary>Shows "Folder colour". True when the user pressed Save.</summary>
     public async Task<bool> EditCollectionLookAsync(CollectionLookViewModel look) =>
         ShownOwner() is { } owner && await new CollectionLookDialog(look).ShowDialog<bool>(owner);
 

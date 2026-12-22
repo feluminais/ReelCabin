@@ -14,7 +14,7 @@ through ReelCabin on both sides.
 
 1. Turn sharing on. It listens on port `47880` over HTTPS, and on UDP `47880` for devices looking for it. It refuses
    what arrives over a network Windows calls Public. The first time, Windows asks to let ReelCabin add a firewall rule
-   for Private networks; choose **Yes**. When the firewall blocks ReelCabin, or lets it in on Public networks too, the
+   for Private networks. Choose **Yes**. When the firewall blocks ReelCabin, or lets it in on Public networks too, the
    Sharing page says so and offers **Allow** or **Private only**. **Open firewall settings**, under **Connection**,
    opens Windows' list of allowed apps.
 2. Choose **Add person** and pick the folders they may see.
@@ -103,7 +103,7 @@ They paste it into **Paste the invite** on the phone, tap **Continue** and choos
 
 With the phone next to this PC, tap **Scan QR code** instead and point the phone at the code in the invite dialog. The
 phone goes straight on to the password. The code works once: when a device has used it, the dialog says so and the
-code goes. The scanner comes from Google Play services; on a phone without them, paste the invite.
+code goes. The scanner comes from Google Play services. On a phone without them, paste the invite.
 
 ### On the phone
 
@@ -118,7 +118,7 @@ code goes. The scanner comes from Google Play services; on a phone without them,
   VLC, mpv-android, MX Player, Just Player and Next Player tell the app where you stopped. With any other player the
   app asks "Did you finish?".
 - **Download** on a movie or episode, or **Download season** on a show, saves a copy on the phone when the person's
-  **Can download** switch is on. Turning **Can download** off blocks new downloads; copies already saved stay on the
+  **Can download** switch is on. Turning **Can download** off blocks new downloads. Copies already saved stay on the
   phone. **Downloads** plays those files with no connection, and the progress reaches this PC
   the next time the phone connects. Signing out on the phone asks first, then deletes the downloads.
 - [Watch together](#watch-together) works in the built-in player: **Join** on Home, or **Watch together** on a file
@@ -179,7 +179,7 @@ their own, so a 36 GB remux of a 2 h 20 min movie needs about 34 Mbit/s of uploa
 | 6-digit codes | Valid for 10 minutes and 3 tries, and only from your own network. The code itself is never sent (J-PAKE). |
 | Passwords | At least 10 characters, stored as salted PBKDF2 hashes. A new one is refused if it's a common password, a common word or the account's name with only digits and symbols around it, a short block repeated, or a run such as `1234567890`. 5 wrong tries lock a name for 15 minutes, and 20 lock an address for an hour. The Sharing page shows addresses with wrong passwords. |
 | Devices | Each has its own token, which you can sign out. A device unused for 90 days is signed out, and changing a password signs out the other devices. |
-| Phones | The token is kept encrypted under a key in the phone's Android keystore. Another player on the phone gets a local address with a random path; the token and this PC's address stay inside the app. |
+| Phones | The token is kept encrypted under a key in the phone's Android keystore. Another player on the phone gets a local address with a random path. The token and this PC's address stay inside the app. |
 | Your files | People see the folders you choose and can't change or delete files. Folder paths and your API keys stay on your PC. Hidden titles and files behind links that lead outside a folder are left out. |
 | Discovery | Answers only your own network, and gives the library's name only while a code is showing. |
 | Public networks | Connections and discovery over a network Windows calls Public are refused, unless **Connection > Allow connections on Public networks** is on. If Windows won't say what a network is, ReelCabin accepts the connection and the Sharing page says so. |

@@ -467,7 +467,7 @@ public sealed partial class EpisodeItem : EditableItem
             if (_page.CanStartRooms) play.Add(new("Watch together", () => _page.StartRoomAsync(FileId.Value)));
             if (_page.Players.Any(p => p.SupportsTrackPreferences))
             {
-                play.Add(new("Set audio & subtitles…", () => _page.EditFileTracksAsync(FileId.Value))
+                play.Add(new("Set audio & subtitles", () => _page.EditFileTracksAsync(FileId.Value))
                 {
                     Badge = _page.HasEditedTracks ? "edited" : null,
                 });

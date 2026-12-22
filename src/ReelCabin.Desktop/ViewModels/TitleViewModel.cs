@@ -758,7 +758,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         {
             entries.Add(new MenuEntry("View full size", () => _s.Dialogs.ViewPoster(new PosterPicture(
                 PosterLocalPath, ct => _s.Posters.LoadOriginalAsync(path, ct), () => SavePosterAsync(path)))));
-            entries.Add(new MenuEntry("Save poster…", async () =>
+            entries.Add(new MenuEntry("Save poster", async () =>
             {
                 if (await SavePosterAsync(path) is { } problem) await _s.Dialogs.Message(problem);
             }));
@@ -1205,7 +1205,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     public bool HasEditedTracks => _titleId is { } id && _s.HasEditedTracks(id);
 
-    public string TracksMenuHeader => HasEditedTracks ? "Set audio & subtitles… (edited)" : "Set audio & subtitles…";
+    public string TracksMenuHeader => HasEditedTracks ? "Set audio & subtitles (edited)" : "Set audio & subtitles";
 
     public bool CanShowMediaInfo => _s.FilesHere && _playFileId is not null;
 

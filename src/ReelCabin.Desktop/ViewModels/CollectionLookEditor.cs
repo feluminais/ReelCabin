@@ -23,7 +23,7 @@ public sealed partial class FolderSwatch(string name, string? code) : Observable
 }
 
 /// <summary>
-/// The colour of a folder tile, for the app (Settings) or for a collection (its Folder color dialog).
+/// The colour of a folder tile, for the app (Settings) or for a collection (its Folder colour dialog).
 /// </summary>
 public sealed partial class CollectionLookEditor : ObservableObject
 {
@@ -147,7 +147,7 @@ public sealed partial class CollectionLookEditor : ObservableObject
     }
 }
 
-/// <summary>"Folder color" for one collection, with a live preview of its tile.</summary>
+/// <summary>"Folder colour" for one collection, with a live preview of its tile.</summary>
 public sealed class CollectionLookViewModel
 {
     public CollectionLookViewModel(CollectionTileViewModel tile, CollectionLook app)

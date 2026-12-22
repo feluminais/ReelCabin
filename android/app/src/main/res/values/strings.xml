@@ -66,7 +66,7 @@
     <string name="connect_step_new_invite">Ask for a new invite.</string>
     <string name="connect_invite_dead">This invite no longer works</string>
     <string name="connect_locked">Too many tries</string>
-    <string name="connect_locked_step">Wait 15 minutes.</string>
+    <string name="connect_locked_step">Wait up to an hour.</string>
     <string name="connect_busy">The server is busy</string>
     <string name="connect_busy_step">Try again in a moment.</string>
     <string name="connect_disabled">This account is disabled</string>
@@ -129,6 +129,7 @@
     <string name="browse_nothing">Nothing found</string>
     <string name="online_movie">Movie</string>
     <string name="online_show">Show</string>
+    <string name="online_heading">Online</string>
     <string name="online_not_in_library">Not in library</string>
 
     <!-- Library: a card's long-press menu -->

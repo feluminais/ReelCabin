@@ -307,7 +307,7 @@ public sealed class ConnectViewModelTests
 
         await SubmitPassword(connect, Password);
 
-        Assert.Equal("Too many tries. Wait 15 minutes.", connect.Message);
+        Assert.Equal("Too many tries. Wait up to an hour.", connect.Message);
         Assert.False(connect.CanRetry);
     }
 

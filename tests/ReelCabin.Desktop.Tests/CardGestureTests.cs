@@ -470,7 +470,7 @@ public class CardGestureTests
             Press(window, PhysicalKey.ArrowRight);
 
             Assert.True(customization.IsSubMenuOpen);
-            Assert.Equal(["Choose photo", "Folder color"], customization.Items.OfType<MenuItem>().Select(i => i.Header));
+            Assert.Equal(["Choose photo", "Folder colour"], customization.Items.OfType<MenuItem>().Select(i => i.Header));
             var folderColor = customization.Items.OfType<MenuItem>().Last();
             Assert.True(Middle(folderColor, window).X > Middle(customization, window).X);
             menu.Close();
@@ -701,13 +701,13 @@ public class CardGestureTests
 
         StartDrag(window, Poster(view, "Film 002"));
         var names = Overlay(view, "DropStrip").GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
-        Assert.Equal(["Drop on a collection to add", "Remove from this collection", "New collection", "Later"], names);
+        Assert.Equal(["Drop on a collection to add", "Remove from collection", "New collection", "Later"], names);
         DropAt(window, Middle(StripEntry(view, "Later"), window));
         await Ui.WaitUntil(() => _world.Library.Edits.Contains("add:2:2"));
         Assert.DoesNotContain(_world.Library.Edits, e => e.StartsWith("remove:", StringComparison.Ordinal));
 
         StartDrag(window, Poster(view, "Film 001"));
-        DropAt(window, Middle(StripEntry(view, "Remove from this collection"), window));
+        DropAt(window, Middle(StripEntry(view, "Remove from collection"), window));
         await Ui.WaitUntil(() => _world.Library.Edits.Contains("remove:1:1"));
         Assert.Empty(_world.Opened);
         window.Close();

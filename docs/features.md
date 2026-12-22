@@ -35,7 +35,7 @@
 - Two ratings always show whole on a card. On small tiles they drop the star and shrink the source tags, or go one under
   the other.
 - A name or episode line too long for its card scrolls slowly, resting at each end. **Settings > Title cards >
-  Scroll long text** turns that off, as does switching off Windows' animation effects; then the line is cut short and
+  Scroll long text** turns that off, as does switching off Windows' animation effects. The line is then cut short, and
   pointing at a name shows all of it.
 - To act on several titles at once, `Ctrl+click` one or hold the mouse button on it. Further clicks add and remove
   titles, `Shift+click` takes a range, `Ctrl+A` takes everything shown and `Escape` ends the selection.
@@ -74,8 +74,8 @@ when you switch back. Titles you never moved go newest first, and a title you ad
 **Movies** and **Shows** have a **Custom** sort too. It starts in the order the titles were added, newest first, and
 dragging a title there moves it. A title added later goes to the top.
 
-**Settings > Title cards > Collection tiles** sets the default folder color. To change one folder, right-click it and
-open **Customization > Folder color**. In the same submenu, **Choose photo** opens an image file, and **Choose poster
+**Settings > Title cards > Collection tiles** sets the default folder colour. To change one folder, right-click it and
+open **Customization > Folder colour**. In the same submenu, **Choose photo** opens an image file, and **Choose poster
 from collection** copies a poster from a title in the collection.
 
 Collections live in ReelCabin's database, so no file is moved or renamed, and deleting a collection keeps its titles.

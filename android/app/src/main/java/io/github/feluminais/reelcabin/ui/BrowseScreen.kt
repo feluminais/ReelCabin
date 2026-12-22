@@ -138,7 +138,7 @@ private fun BrowseGrid(
         }
         if (state.online.isNotEmpty() || state.lookingOnline || state.onlineFailed) {
             wide(KEY_ONLINE) {
-                Heading(stringResource(R.string.online_not_in_library), rule = target is BrowseTarget.Person || state.library.isNotEmpty())
+                Heading(stringResource(R.string.online_heading), rule = target is BrowseTarget.Person || state.library.isNotEmpty())
             }
         }
         if (state.online.isEmpty() && (state.lookingOnline || state.onlineFailed)) {

@@ -112,7 +112,7 @@ public sealed class CollectionLookTests : IDisposable
             return false;
         };
 
-        await customization.Choose("Folder color");
+        await customization.Choose("Folder colour");
         Assert.Equal(Color.Parse("#1F8A8C"), onSample);
         Assert.Null(tile.Tint); // cancelled: the page's tile never changed
         Assert.Equal(edits, _world.Library.Edits.Count);
@@ -122,7 +122,7 @@ public sealed class CollectionLookTests : IDisposable
             look.Editor.Choose(look.Editor.Swatches.Single(s => s.Name == "Teal"));
             return true;
         };
-        await customization.Choose("Folder color");
+        await customization.Choose("Folder colour");
         Assert.Contains("collectionlook:1:#1F8A8C:-", _world.Library.Edits);
         Assert.Equal(Color.Parse("#1F8A8C"), Tile(page, 1).Tint);
 
@@ -134,11 +134,11 @@ public sealed class CollectionLookTests : IDisposable
             Assert.False(look.Editor.CanReset);
             return true;
         };
-        await customization.Choose("Folder color");
+        await customization.Choose("Folder colour");
         Assert.Contains("collectionlook:1:-:-", _world.Library.Edits);
         edits = _world.Library.Edits.Count;
         _world.OnEditCollectionLook = _ => true;
-        await customization.Choose("Folder color");
+        await customization.Choose("Folder colour");
         Assert.Equal(edits, _world.Library.Edits.Count);
     }
 

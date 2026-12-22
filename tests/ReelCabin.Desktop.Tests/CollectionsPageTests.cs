@@ -309,7 +309,7 @@ public class CollectionsPageTests
         var menu = page.Items[0].MenuEntries();
 
         Assert.Equal(["Open", "-", "Rename", "Customization", "-", "Delete collection"], menu.Headers());
-        Assert.Equal(["Choose photo", "Choose poster from collection", "Folder color"], menu.Entry("Customization").Submenu!().Headers());
+        Assert.Equal(["Choose photo", "Choose poster from collection", "Folder colour"], menu.Entry("Customization").Submenu!().Headers());
         await menu.Choose("Open");
         Assert.True(page.IsOpen);
     }
@@ -329,7 +329,7 @@ public class CollectionsPageTests
         Assert.True(tile.HasPhoto);
         Assert.Empty(tile.Previews);
         var customization = tile.MenuEntries().Entry("Customization").Submenu!();
-        Assert.Equal(["Choose photo", "Choose poster from collection", "Remove photo", "Folder color"], customization.Headers());
+        Assert.Equal(["Choose photo", "Choose poster from collection", "Remove photo", "Folder colour"], customization.Headers());
 
         await customization.Choose("Remove photo");
 

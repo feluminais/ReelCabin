@@ -605,7 +605,7 @@ public sealed class RemoteUiTests : IDisposable
         { "this PC behind", "Update ReelCabin on this PC." },
         { "server behind", "Update ReelCabin on the owner's PC." },
         { "invite dead", "This invite no longer works. Ask for a new one." },
-        { "locked", "Too many tries. Wait 15 minutes." },
+        { "locked", "Too many tries. Wait up to an hour." },
         { "file missing", "File missing" },
         { "nothing shared", "Nothing is shared with you yet." },
     };

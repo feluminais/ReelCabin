@@ -331,7 +331,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
     public IReadOnlyList<DropTarget> DropTargets(IReadOnlyList<PosterItemViewModel> carried) => _openId is { } id
         ?
         [
-            new DropTarget(id, "Remove from this collection", Removes: true),
+            new DropTarget(id, RemoveEntry, Removes: true),
             new DropTarget(null, "New collection"),
             .. DropTarget.For(_menu.Collections.Where(c => c.Id != id), carried),
         ]

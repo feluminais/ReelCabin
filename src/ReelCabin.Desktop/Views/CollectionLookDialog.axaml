@@ -4,7 +4,7 @@
         xmlns:views="using:ReelCabin.Desktop.Views"
         x:Class="ReelCabin.Desktop.Views.CollectionLookDialog"
         x:DataType="vm:CollectionLookViewModel"
-        Title="Folder color"
+        Title="Folder colour"
         Width="560" SizeToContent="Height" CanResize="False"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <StackPanel Margin="24,4,24,24" Spacing="20">

@@ -421,7 +421,7 @@
                     <Grid ColumnDefinitions="*,Auto,Auto">
                         <Button x:Name="SearchButton" Classes="searchPill" MaxWidth="{DynamicResource SearchPillMaxWidth}" Margin="24,0"
                                 Command="{Binding OpenSearchCommand}"
-                                ToolTip.Tip="Search movies, shows, actors, directors, genres, decades, or > for commands (Ctrl+F)"
+                                ToolTip.Tip="Search movies, shows, actors, directors, genres or decades. Type &gt; (the greater-than sign) at the start to list commands."
                                 chrome:WindowDecorationProperties.ElementRole="User">
                             <DockPanel>
                                 <Border DockPanel.Dock="Right" Classes="kbd" VerticalAlignment="Center">

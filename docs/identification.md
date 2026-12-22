@@ -60,7 +60,7 @@ of new copies that replaced missing files.
 - **Not a movie or show** is listed per folder on the Folders page, where **Add back** sends the file back to
   identification.
 - **Remove from library**, on a card or a title page, forgets files that are missing, with their watch progress. It is
-  offered only while the folder itself can be read; for an unplugged or moved folder use **Locate…** on the Folders
+  offered only while the folder itself can be read. For an unplugged or moved folder use **Locate…** on the Folders
   page, which is always available and keeps everything.
 - **Show** on a title, season or episode also shows the files below it that were hidden one by one, such as files
   that carried a hide over from an unidentified title.

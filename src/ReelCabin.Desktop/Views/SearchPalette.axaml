@@ -82,7 +82,7 @@
                                        FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" Margin="6,0,2,0" />
                             <TextBox x:Name="Input" Grid.Column="1" Classes="bare" Text="{Binding Query}"
                                      FontSize="{DynamicResource BodyFontSize}" PlaceholderText="{Binding Placeholder}"
-                                     ToolTip.Tip="Search movies, shows, actors, directors, genres or decades. Start with &gt; (greater-than sign) for commands. Type @director, @year or @years to filter." />
+                                     ToolTip.Tip="Search movies, shows, actors, directors, genres or decades. Type &gt; (the greater-than sign) at the start to list commands. Type @director, @year or @years to filter." />
                             <Button x:Name="ClearButton" Grid.Column="2" Classes="icon clearFind" Focusable="False" VerticalAlignment="Center"
                                     IsVisible="{Binding CanClear}" Command="{Binding ResetCommand}"
                                     ToolTip.Tip="Clear search" AutomationProperties.Name="Clear search">
