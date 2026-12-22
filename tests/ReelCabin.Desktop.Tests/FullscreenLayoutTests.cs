@@ -64,6 +64,32 @@ public sealed class FullscreenLayoutTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void Settings_WithTheOutlineAtTheEdge_KeepsTheHeadingOverTheColumn()
+    {
+        var hub = new ActivityHub();
+        var store = new SettingsStore(_settingsPath);
+        var vm = new SettingsViewModel(store, new PlayerDetector(_ => false, () => [], hub), hub, () => Task.FromResult<string?>(null), _ => { });
+        var view = new SettingsView { DataContext = vm };
+        var window = new Window { Width = 1060, Height = 760, Content = view };
+        UiSizes.For(new AppSettings(), 1280, animations: false).Apply(window.Resources, 1);
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            window.UpdateLayout();
+
+            Assert.DoesNotContain("docked", view.FindControl<Border>("OutlineRail")!.Classes);
+            var headerLeft = view.FindControl<Grid>("HeaderGrid")!.TranslatePoint(default, window)!.Value.X;
+            var sectionsLeft = view.FindControl<StackPanel>("SectionsPanel")!.TranslatePoint(default, window)!.Value.X;
+            Assert.InRange(Math.Abs(headerLeft - sectionsLeft), 0, 2);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Sharing_OnWideWindow_UsesCenteredTwoColumnLayout()
     {
         await using var world = new SharingWorld();

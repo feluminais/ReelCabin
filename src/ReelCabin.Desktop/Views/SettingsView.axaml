@@ -253,7 +253,7 @@
                              Foreground="{DynamicResource ErrorTextBrush}" />
 
         <!-- Pinned heading + bare inline filter and optional reset link, aligned to the centered settings column. -->
-        <Grid x:Name="HeaderGrid" DockPanel.Dock="Top" Margin="0,0,0,16" MaxWidth="{DynamicResource SettingsWidth}">
+        <Grid x:Name="HeaderGrid" DockPanel.Dock="Top" Margin="0,0,44,16" MaxWidth="{DynamicResource SettingsWidth}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="0" />

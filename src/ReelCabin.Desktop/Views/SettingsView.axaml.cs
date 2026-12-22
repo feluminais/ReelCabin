@@ -181,7 +181,7 @@ public partial class SettingsView : UserControl
             var reserve = new GridLength(DockedOutlineGap + railWidth);
             HeaderGrid.MaxWidth = unitWidth;
             BodyGrid.MaxWidth = unitWidth;
-            BodyGrid.Margin = new Thickness(0, 0, 0, 16);
+            HeaderGrid.Margin = BodyGrid.Margin = new Thickness(0, 0, 0, 16);
             HeaderGrid.ColumnDefinitions[1].Width = reserve;
             BodyGrid.ColumnDefinitions[1].Width = reserve;
 
@@ -197,7 +197,7 @@ public partial class SettingsView : UserControl
             var zero = new GridLength(0);
             HeaderGrid.MaxWidth = settingsWidth;
             BodyGrid.MaxWidth = settingsWidth;
-            BodyGrid.Margin = new Thickness(0, 0, 44, 16);
+            HeaderGrid.Margin = BodyGrid.Margin = new Thickness(0, 0, 44, 16);
             HeaderGrid.ColumnDefinitions[1].Width = zero;
             BodyGrid.ColumnDefinitions[1].Width = zero;
 
