@@ -1,5 +1,6 @@
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Desktop.Tests.Support;
 
@@ -33,9 +34,21 @@ internal sealed class FakeWatchlist : IWatchlist
         return Task.CompletedTask;
     }
 
-    public void Remove(int tmdbId, TitleKind kind)
+    public RemovedSave? Remove(int tmdbId, TitleKind kind)
     {
-        lock (Listed) Listed.RemoveAll(e => e.TmdbId == tmdbId && e.Kind == kind);
+        lock (Listed)
+        {
+            if (Listed.FirstOrDefault(e => e.TmdbId == tmdbId && e.Kind == kind) is not { } entry) return null;
+
+            Listed.Remove(entry);
+            return new RemovedSave(new TitleDetails(tmdbId, kind, entry.Name, entry.Year, null, null, null, null, null, []), new RemovedPlaces(entry.Added, []));
+        }
+    }
+
+    public void Restore(RemovedSave removed)
+    {
+        var (details, places) = removed;
+        lock (Listed) Listed.Add(Entry(details.TmdbId, details.Name, details.Kind, details.Year) with { Added = places.Added });
     }
 
     public TitleDetails? Saved(int tmdbId, TitleKind kind) => null;

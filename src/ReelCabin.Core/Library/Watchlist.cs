@@ -25,6 +25,9 @@ public sealed record WatchlistEntry(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int TmdbVotes = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0);
 
+/// <summary>A title taken off the watchlist, with all it takes to put it back as it was.</summary>
+public sealed record RemovedSave(TitleDetails Details, RemovedPlaces Places);
+
 /// <summary>
 /// The owner's watchlist, shown as Saved. A saved title leaves the list by the rule in <see cref="SavedRemovalSettings"/>.
 /// Everything read here comes from the database, so the list works offline. An edit raises the library's
@@ -45,7 +48,11 @@ public interface IWatchlist
     /// <exception cref="MetadataUnavailableException">The details could not be fetched. Nothing is saved.</exception>
     Task AddAsync(int tmdbId, TitleKind kind, CancellationToken ct);
 
-    void Remove(int tmdbId, TitleKind kind);
+    /// <returns>What <see cref="Restore"/> puts back. Null when there is nothing to.</returns>
+    RemovedSave? Remove(int tmdbId, TitleKind kind);
+
+    /// <summary>Undoes a removal, offline too.</summary>
+    void Restore(RemovedSave removed);
 
     /// <summary>The stored details of a saved title. Null when it is not on the list.</summary>
     TitleDetails? Saved(int tmdbId, TitleKind kind);
@@ -108,9 +115,17 @@ public sealed class Watchlist(
         }
     }
 
-    public void Remove(int tmdbId, TitleKind kind)
+    public RemovedSave? Remove(int tmdbId, TitleKind kind)
     {
-        store.Remove(tmdbId, kind);
+        var details = cache.Stored(tmdbId, kind); // first: once removed, the title is no longer looked for among the kept ones
+        var places = store.Remove(tmdbId, kind);
+        library.NotifyChanged();
+        return details is not null && places is not null ? new RemovedSave(details, places) : null;
+    }
+
+    public void Restore(RemovedSave removed)
+    {
+        store.Restore(removed.Details, removed.Places);
         library.NotifyChanged();
     }
 

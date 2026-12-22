@@ -103,6 +103,26 @@ public class WatchlistViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task RemovingFromSaved_CanBeUndone_ForEveryTitleTaken()
+    {
+        _watchlist.Listed.Add(FakeWatchlist.Entry(1, "Heat"));
+        _watchlist.Listed.Add(FakeWatchlist.Entry(2, "Coco"));
+        var before = _watchlist.Entries();
+        var services = Services();
+        var page = new WatchlistViewModel(_watchlist, _hub, Posters.None(), _opened.Add, (_, _) => { }, menu: new CardMenu(services, () => { }));
+        await page.RefreshAsync();
+        foreach (var card in page.Items.OfType<PosterCardViewModel>().ToList()) page.Selection.Toggle(card);
+
+        await page.Items[0].MenuEntries().Single(e => e.Header == WatchlistViewModel.RemoveEntry).Run!();
+        Assert.Empty(_watchlist.Entries());
+        Assert.Equal("2 titles removed from Saved", services.Notice.Text);
+
+        await services.Notice.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal(before.Select(e => (e.TmdbId, e.Added)), _watchlist.Entries().OrderBy(e => e.TmdbId).Select(e => (e.TmdbId, e.Added)));
+    }
+
+    [AvaloniaFact]
     public async Task Browse_APerson_ListsTheLibraryApart_ThenTheWatchlist_ThenTmdb_WithoutRepeats()
     {
         var facts = new TitleFacts([], [new PersonRef(5, "Ann")], []);

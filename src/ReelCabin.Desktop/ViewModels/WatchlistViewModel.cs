@@ -89,7 +89,7 @@ public sealed class WatchlistViewModel : CardPageViewModel
             [
                 new MenuEntry(RemoveEntry, async () =>
                 {
-                    foreach (var entry in cards.Select(c => (WatchlistEntry)c.Source).ToList()) await RemoveAsync(entry);
+                    await RemoveAsync(cards);
                     await AfterEditAsync([.. cards]);
                 }),
             ]);
@@ -112,7 +112,7 @@ public sealed class WatchlistViewModel : CardPageViewModel
 
     private PosterCardViewModel Card(WatchlistEntry entry)
     {
-        var card = PosterCardViewModel.For(entry, _posters, _ => Open(entry), removed => _ = RemoveAsync(entry))
+        var card = PosterCardViewModel.For(entry, _posters, _ => Open(entry), removed => _ = RemoveAsync([removed]))
             .Limit(_ratings?.Current ?? RatingVisibility.All, RatingPlace.Cards);
         // Inside a selection of several, the menu acts on all of them.
         card.Menu = () => Selection.Count > 1 && Selection.Contains(card)
@@ -126,7 +126,7 @@ public sealed class WatchlistViewModel : CardPageViewModel
                     }),
                 ],
                 _menu?.CollectionEntries([card], this) ?? [],
-                [new MenuEntry(RemoveEntry, () => RemoveAsync(entry))]);
+                [new MenuEntry(RemoveEntry, () => RemoveAsync([card]))]);
         return card;
     }
 
@@ -137,8 +137,26 @@ public sealed class WatchlistViewModel : CardPageViewModel
     }
 
     // The library's change event reloads the page.
-    private Task RemoveAsync(WatchlistEntry entry) =>
-        BackgroundWrite.RunAsync(_hub, "remove it from Saved", () => _watchlist.Remove(entry.TmdbId, entry.Kind));
+    private Task RemoveAsync(IReadOnlyList<PosterCardViewModel> cards) => RemoveAsync(_watchlist, _hub, _menu?.Notice, cards);
+
+    /// <summary>Takes the cards' saved titles off the watchlist, with an Undo for those that went.</summary>
+    internal static async Task RemoveAsync(
+        IWatchlist watchlist, ActivityHub hub, UndoNoticeViewModel? notice, IReadOnlyList<PosterCardViewModel> cards)
+    {
+        var entries = cards.Select(c => c.Source).OfType<WatchlistEntry>().ToList();
+        var removed = new List<RemovedSave>();
+        await BackgroundWrite.RunAsync(hub, "remove it from Saved", () =>
+        {
+            foreach (var entry in entries)
+            {
+                if (watchlist.Remove(entry.TmdbId, entry.Kind) is { } save) removed.Add(save);
+            }
+        });
+        if (removed.Count == 0) return;
+
+        notice?.Show($"{CardMenu.Named(cards)} removed from Saved", () =>
+            BackgroundWrite.RunAsync(hub, "put it back in Saved", () => removed.ForEach(watchlist.Restore)));
+    }
 
     private void ApplyFilter()
     {

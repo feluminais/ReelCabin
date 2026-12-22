@@ -6,6 +6,9 @@ namespace ReelCabin.Core.Storage;
 /// <summary>A watchlist row: which TMDB title was saved, and when (UTC).</summary>
 public sealed record SavedTitle(int TmdbId, TitleKind Kind, DateTime Added);
 
+/// <summary>What <see cref="WatchlistStore.Remove"/> took away: when the title was saved, and its places in collections.</summary>
+public sealed record RemovedPlaces(DateTime Added, IReadOnlyList<(int CollectionId, int Position)> Collections);
+
 /// <summary>
 /// Which titles are on the watchlist. A saved title has a <c>titles</c> row like any title the app keeps. Its full
 /// details are in the metadata cache.
@@ -66,22 +69,44 @@ public sealed class WatchlistStore(LibraryDatabase db, TimeProvider? timeProvide
     /// Takes the title off the watchlist. One that is not in the library or the Archive leaves its collections too: they
     /// knew it only as a watchlist title. The title is then deleted if nothing else keeps it.
     /// </summary>
-    public void Remove(int tmdbId, TitleKind kind)
+    /// <returns>What <see cref="Restore"/> puts back. Null when the title was not on the watchlist.</returns>
+    public RemovedPlaces? Remove(int tmdbId, TitleKind kind)
     {
         using var connection = db.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
-        if (connection.ExecuteScalar<int?>(TitleOf, new { kind = TitleStore.KindText(kind), tmdbId }, transaction) is not { } titleId) return;
+        if (connection.ExecuteScalar<int?>(TitleOf, new { kind = TitleStore.KindText(kind), tmdbId }, transaction) is not { } titleId) return null;
 
-        connection.Execute(
+        var added = connection.ExecuteScalar<string?>("DELETE FROM watchlist WHERE title_id = @titleId RETURNING added_at", new { titleId }, transaction);
+        var collections = connection.Query<(long CollectionId, long Position)>(
             """
-            DELETE FROM watchlist WHERE title_id = @titleId;
             DELETE FROM collection_titles
             WHERE title_id = @titleId
               AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = @titleId)
-              AND (SELECT archived_at FROM titles WHERE id = @titleId) IS NULL;
+              AND (SELECT archived_at FROM titles WHERE id = @titleId) IS NULL
+            RETURNING collection_id, position
             """,
-            new { titleId }, transaction);
+            new { titleId }, transaction).Select(c => ((int)c.CollectionId, (int)c.Position)).ToList();
         TitleStore.DeleteUnkept(connection, transaction, [titleId]);
+        transaction.Commit();
+        return added is null ? null : new RemovedPlaces(FileStore.ParseTime(added), collections);
+    }
+
+    /// <summary>Puts a removed title back with its first date, and into the collections it left that are still there.</summary>
+    public void Restore(TitleDetails details, RemovedPlaces places)
+    {
+        using var connection = db.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        var titleId = TitleStore.Upsert(connection, transaction, details, _time.GetUtcNow());
+        connection.Execute(
+            "INSERT OR IGNORE INTO watchlist(title_id, added_at) VALUES (@titleId, @at)",
+            new { titleId, at = FileStore.FormatTime(new DateTimeOffset(places.Added, TimeSpan.Zero)) }, transaction);
+        foreach (var (collectionId, position) in places.Collections)
+        {
+            connection.Execute(
+                "INSERT OR IGNORE INTO collection_titles(collection_id, title_id, position) SELECT id, @titleId, @position FROM collections WHERE id = @collectionId",
+                new { collectionId, titleId, position }, transaction);
+        }
+
         transaction.Commit();
     }
 

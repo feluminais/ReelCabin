@@ -375,8 +375,8 @@ public sealed class CardMenu
             library => SetMembership(library, collectionId, cards, member, revision), cards, page);
     }
 
-    /// <summary>The message after a title is put into a collection or taken out.</summary>
-    public UndoNoticeViewModel Notice { get; } = new();
+    /// <summary>The message after a change, with its Undo.</summary>
+    public UndoNoticeViewModel Notice => _s.Notice;
 
     /// <summary>The edit itself: library titles by their id, watchlist titles, which only the owner has, by their TMDB id.</summary>
     private static void SetMembership(
@@ -697,7 +697,7 @@ public sealed class CardMenu
 
     private static List<int> IdsOf(IReadOnlyList<PosterCardViewModel> cards) => cards.Select(c => c.TitleId).Distinct().ToList();
 
-    private static string Named(IReadOnlyList<PosterCardViewModel> cards) => cards.Count == 1 ? Shorten(cards[0].Name) : $"{cards.Count} titles";
+    internal static string Named(IReadOnlyList<PosterCardViewModel> cards) => cards.Count == 1 ? Shorten(cards[0].Name) : $"{cards.Count} titles";
 
     private static string Shorten(string name) => name.Length <= MaxMenuName ? name : name[..(MaxMenuName - 1)].TrimEnd() + "…";
 }

@@ -216,6 +216,32 @@ public sealed class WatchlistTests : IDisposable
     }
 
     [Fact]
+    public async Task Restore_PutsItBackWithItsDateAndCollections_Offline()
+    {
+        await _watchlist.AddAsync(1, TitleKind.Movie, Ct);
+        var before = Assert.Single(_watchlist.Entries());
+        var (kept, deleted) = (_library.CreateCollection("Kept", []), _library.CreateCollection("Deleted", []));
+        _library.AddSavedToCollection(kept, 1, TitleKind.Movie);
+        _library.AddSavedToCollection(deleted, 1, TitleKind.Movie);
+
+        var removed = _watchlist.Remove(1, TitleKind.Movie);
+        Assert.Null(_watchlist.Remove(1, TitleKind.Movie));
+        _library.DeleteCollection(deleted);
+        _clock.Advance(TimeSpan.FromDays(1));
+        _tmdb.Unavailable = UnavailableReason.Offline;
+        _watchlist.Restore(removed!);
+
+        Assert.Equal(before, Assert.Single(_watchlist.Entries()));
+        Assert.Equal([kept], Ids("SELECT collection_id FROM collection_titles"));
+
+        int[] Ids(string sql)
+        {
+            using var connection = _db.Open();
+            return connection.Query<int>(sql).ToArray();
+        }
+    }
+
+    [Fact]
     public async Task Search_OpensASavedTitleOffline()
     {
         await _watchlist.AddAsync(2, TitleKind.Show, Ct);

@@ -23,6 +23,7 @@ public sealed class EditedRatingsViewModelTests : IDisposable
     private readonly EpisodeRatingStore _edits;
     private readonly MetadataCache _cache;
     private readonly ActivityHub _hub = new();
+    private readonly UndoNoticeViewModel _notice = new();
     private readonly EditedRatingsViewModel _vm;
 
     public EditedRatingsViewModelTests()
@@ -31,7 +32,7 @@ public sealed class EditedRatingsViewModelTests : IDisposable
         _cache = new MetadataCache(_provider, _stack.Services.GetRequiredService<MetadataCacheStore>(), (_, _) => true,
             () => RatingSource.Imdb, _provider, imdbWanted: () => true);
         _vm = new EditedRatingsViewModel(_edits, _cache, _hub, () => new GridSources(Tmdb: true, Omdb: true, Pack: false),
-            omdb: _provider, answers: new SourceAnswerStore(_stack.Services.GetRequiredService<LibraryDatabase>()));
+            omdb: _provider, answers: new SourceAnswerStore(_stack.Services.GetRequiredService<LibraryDatabase>()), notice: _notice);
     }
 
     public void Dispose() => _stack.Dispose();
@@ -198,6 +199,22 @@ public sealed class EditedRatingsViewModelTests : IDisposable
         Assert.Empty(_edits.ForShow(Show));
         Assert.Empty(_vm.Rows);
         Assert.Equal("Game of Thrones S01E02 has no IMDb rating now.", _vm.Status);
+    }
+
+    [AvaloniaFact]
+    public async Task UndoingAReset_PutsTheEditBack()
+    {
+        await StoreShow();
+        _edits.Set(Show, Imdb(1, 1), 9.5);
+        await _vm.LoadAsync();
+        await _vm.ResetCommand.ExecuteAsync(Row(1, 1));
+        Assert.Equal("Game of Thrones S01E01 edit removed", _notice.Text);
+
+        await _notice.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal(9.5, _edits.ForShow(Show)[Imdb(1, 1)]);
+        Assert.Equal("9.5", Row(1, 1).Draft);
+        Assert.Null(_vm.Status);
     }
 
     [AvaloniaFact]

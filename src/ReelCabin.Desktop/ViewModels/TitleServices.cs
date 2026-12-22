@@ -67,6 +67,9 @@ public sealed record TitleServices(
     /// </summary>
     public Func<int, int, Task<bool>>? FillSeasons { get; init; }
 
+    /// <summary>The window's message with an Undo, which every page shares.</summary>
+    public UndoNoticeViewModel Notice { get; init; } = new();
+
     /// <summary>The owner's watchlist. Null for a viewer, whose pages offer none.</summary>
     public IWatchlist? Watchlist { get; init; }
 

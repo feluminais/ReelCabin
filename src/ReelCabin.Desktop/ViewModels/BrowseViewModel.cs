@@ -401,11 +401,8 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         [
             OpenEntry(entry.TmdbId, entry.Kind),
             MenuEntry.Separator,
-            new MenuEntry(WatchlistViewModel.RemoveEntry, () => ChangeWatchlistAsync(list =>
-            {
-                list.Remove(entry.TmdbId, entry.Kind);
-                return Task.CompletedTask;
-            })),
+            new MenuEntry(WatchlistViewModel.RemoveEntry,
+                () => _s.Watchlist is { } watchlist ? WatchlistViewModel.RemoveAsync(watchlist, _s.Hub, _s.Notice, [card]) : Task.CompletedTask),
         ];
         return card;
     }

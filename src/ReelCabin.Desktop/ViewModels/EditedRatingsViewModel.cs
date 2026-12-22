@@ -25,7 +25,8 @@ public sealed partial class EditedRatingsViewModel(
     Func<GridSources>? sources = null,
     ImdbDataset? pack = null,
     IRatingLookup? omdb = null,
-    SourceAnswerStore? answers = null) : ObservableObject
+    SourceAnswerStore? answers = null,
+    UndoNoticeViewModel? notice = null) : ObservableObject
 {
     /// <summary>How long OMDb's answer for a season is used before OMDb is asked again.</summary>
     public static readonly TimeSpan OmdbAnswerAge = TimeSpan.FromDays(7);
@@ -339,6 +340,7 @@ public sealed partial class EditedRatingsViewModel(
                 Status = row.ResetTo is null
                     ? $"{row.Show} {row.EpisodeCode} has no {row.Provider} rating now."
                     : $"{row.Show} {row.EpisodeCode} now shows the {row.Provider} rating.";
+                notice?.Show($"{row.Show} {row.EpisodeCode} edit removed", () => RestoreAsync(row.Edit));
             }
             else
             {
@@ -354,6 +356,21 @@ public sealed partial class EditedRatingsViewModel(
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private async Task RestoreAsync(EditedEpisodeRating edit)
+    {
+        try
+        {
+            await Task.Run(() => store.Set(edit.ShowId, edit.Episode, edit.Rating));
+            Rows = await Task.Run(ReadRows);
+            Status = null;
+        }
+        catch (Exception e)
+        {
+            Status = "Couldn't save the rating.";
+            hub.Log(ActivityLevel.Error, Status, e.Message);
         }
     }
 }

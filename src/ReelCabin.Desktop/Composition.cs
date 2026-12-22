@@ -473,7 +473,7 @@ public static class Composition
                 sp.GetService<EpisodeRatingStore>() is { } edits && sp.GetService<MetadataCache>() is { } metadata
                     ? new EditedRatingsViewModel(edits, metadata, sp.GetRequiredService<ActivityHub>(),
                         () => sp.GetRequiredService<RatingSwitches>().Sources, sp.GetService<ImdbDataset>(),
-                        sp.GetService<OmdbClient>(), sp.GetService<SourceAnswerStore>())
+                        sp.GetService<OmdbClient>(), sp.GetService<SourceAnswerStore>(), sp.GetRequiredService<UndoNoticeViewModel>())
                     : null,
                 sp.GetService<AppHost>() is { } host ? host.RetryKeys : null,
                 capabilities.Connection is null ? FollowChecks.ThisPc : null,
@@ -485,6 +485,7 @@ public static class Composition
                 sp.GetRequiredService<TimeProvider>());
         });
         services.AddSingleton<GuideViewModel>();
+        services.AddSingleton(sp => new UndoNoticeViewModel(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp =>
         {
             var switches = new RatingSwitches(sp.GetRequiredService<SettingsStore>());
@@ -541,6 +542,7 @@ public static class Composition
                 sp.GetRequiredService<ShellParts>().IdentifyPending)
             {
                 ConfirmUnmatched = dialogs.ConfirmUnmatchedAsync,
+                Notice = sp.GetRequiredService<UndoNoticeViewModel>(),
                 ConfirmFolderMatch = dialogs.ConfirmFolderMatchAsync,
                 ConfirmEpisodeRepair = dialogs.ConfirmEpisodeRepairAsync,
                 Capabilities = sp.GetRequiredService<AppCapabilities>(),
