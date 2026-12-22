@@ -4,7 +4,7 @@ ReelCabin organises the movies and shows in your folders. It adds posters and ra
 and lets you share your library with family on Windows or Android.
 
 <p align="center">
-  <img src="docs/screenshots/overview.webp" alt="ReelCabin Home, a show's page, Movies, Collections, and Saved with search open" width="860">
+  <img src="docs/screenshots/overview.webp" alt="ReelCabin Home, the Stranger Things page, Movies, Collections, and search results for star" width="860">
 </p>
 
 ## Why ReelCabin
@@ -33,7 +33,7 @@ To watch someone else's library, choose **Join a shared library** when you open 
 ## Identify
 
 <p align="center">
-  <img src="docs/screenshots/identify.webp" alt="Needs review shows candidate titles and actions for Metropolis.mkv and Plan 9 from Outer Space" width="860">
+  <img src="docs/screenshots/identify.webp" alt="Needs review lists three possible matches each for Dune.mkv and Nosferatu.mkv" width="860">
 </p>
 
 ReelCabin matches your files to movies and shows automatically. If it's unsure, open **Needs review** to pick the right
@@ -43,7 +43,7 @@ title, preview the file with **Play**, or leave it unmatched.
 ## Playback and progress
 
 <p align="center">
-  <img src="docs/screenshots/episodes.webp" alt="A show's episode grid, coloured by watch progress on the left and by ratings on the right" width="860">
+  <img src="docs/screenshots/episodes.webp" alt="Episode grids for Stranger Things, coloured by watch progress on the left and by ratings on the right" width="860">
 </p>
 
 ReelCabin resumes where you stopped in nine supported players: MPC-HC, MPC-BE, mpv, mpv.net, VLC, PotPlayer, Kodi,
@@ -58,7 +58,7 @@ Press **Ctrl+F** to find titles, people, genres or decades (`90s`) in your libra
 ## Share
 
 <p align="center">
-  <img src="docs/screenshots/sharing.webp" alt="Sharing page with invited viewers and the sharing log" width="860">
+  <img src="docs/screenshots/sharing.webp" alt="Sharing page with two invited people, one of them watching Stranger Things now, and the sharing log" width="860">
 </p>
 
 Turn on sharing in ReelCabin and choose which folders each person can see. Viewers use ReelCabin on Windows or
@@ -79,12 +79,45 @@ progress when you reconnect.
 
 ## Customise
 
-<p align="center">
-  <img src="docs/screenshots/settings.webp" alt="Display settings with the six themes and UI size controls" width="860">
-</p>
+Choose a theme to see it. **Default** follows the light or dark mode in Windows.
 
-Choose a theme, resize text and posters, or pick which ratings appear. You can also change posters, group titles into
-collections with custom folder colours or photos, and drag them into your own order. [Library and display features](docs/features.md)
+<details name="themes" open>
+<summary><picture><img src="docs/screenshots/swatch-light.svg" alt="" width="34" height="18"></picture> <b>Light</b></summary>
+<p align="center">
+  <img src="docs/screenshots/theme-light.webp" alt="ReelCabin Home in the Light theme" width="860">
+</p>
+</details>
+
+<details name="themes">
+<summary><picture><img src="docs/screenshots/swatch-dark.svg" alt="" width="34" height="18"></picture> <b>Dark</b></summary>
+<p align="center">
+  <img src="docs/screenshots/theme-dark.webp" alt="ReelCabin Home in the Dark theme" width="860">
+</p>
+</details>
+
+<details name="themes">
+<summary><picture><img src="docs/screenshots/swatch-star-platinum.svg" alt="" width="34" height="18"></picture> <b>Star Platinum</b></summary>
+<p align="center">
+  <img src="docs/screenshots/theme-star-platinum.webp" alt="ReelCabin Home in the Star Platinum theme" width="860">
+</p>
+</details>
+
+<details name="themes">
+<summary><picture><img src="docs/screenshots/swatch-purple-haze.svg" alt="" width="34" height="18"></picture> <b>Purple Haze</b></summary>
+<p align="center">
+  <img src="docs/screenshots/theme-purple-haze.webp" alt="ReelCabin Home in the Purple Haze theme" width="860">
+</p>
+</details>
+
+<details name="themes">
+<summary><picture><img src="docs/screenshots/swatch-hierophant-green.svg" alt="" width="34" height="18"></picture> <b>Hierophant Green</b></summary>
+<p align="center">
+  <img src="docs/screenshots/theme-hierophant-green.webp" alt="ReelCabin Home in the Hierophant Green theme" width="860">
+</p>
+</details>
+
+You can also resize text and posters, pick which ratings appear, and change posters. Group titles into collections with
+custom folder colours or photos, and drag them into your own order. [Library and display features](docs/features.md)
 
 To turn off scroll animations, use **Disable smooth scrolling** under **Settings > Performance > Low-spec mode**.
 Keyboard shortcuts are listed under **Settings > Shortcuts**.
@@ -109,7 +142,18 @@ use, change and share it, but a modified version you distribute must come with i
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata and images come from
 [The Movie Database](https://www.themoviedb.org). IMDb ratings, and titles when there is no TMDB key, come from IMDb through
-[OMDb](https://www.omdbapi.com). Screenshots show public-domain and Creative Commons movies, and shows with public-domain episodes.
+[OMDb](https://www.omdbapi.com).
+
+The posters and title logos in the screenshots come from [Wikimedia Commons](https://commons.wikimedia.org), resized to
+fit. The posters for [Big Buck Bunny](https://commons.wikimedia.org/wiki/File:Big_buck_bunny_poster_big.jpg),
+[Sintel](https://commons.wikimedia.org/wiki/File:Sintel_poster.jpg) and
+[Tears of Steel](https://commons.wikimedia.org/wiki/File:Tos-poster.png) are by the Blender Foundation, under
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Those for
+[Spring](https://commons.wikimedia.org/wiki/File:Spring2019AlphaPosterBlender.jpg), by the Blender Foundation, and
+[Cosmos Laundromat](https://commons.wikimedia.org/wiki/File:CosmosLaundromatPoster.jpg), by Andy Goralczyk and the
+Blender Foundation, are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Commons marks the rest as public
+domain. Some of the small posters in **Needs review** and search were drawn for the screenshots. Movie and show names and
+logos belong to their owners.
 
 The Hierophant Green theme uses the colours of [Gruvbox](https://github.com/morhetz/gruvbox) by Pavel Pertsev, under the MIT
 licence. The Gruvbox name belongs to that project.
