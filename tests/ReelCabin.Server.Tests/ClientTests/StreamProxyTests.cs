@@ -501,6 +501,28 @@ public sealed class StreamProxyTests
         Assert.Equal((FileId, ApiErrorCode.FileMissing), await world.Failed);
     }
 
+    // As long as the old one, so only the version tells them apart.
+    [Fact]
+    public async Task UpstreamCut_TheFileWasReplaced_RaisesFileMissing()
+    {
+        await using var world = await Fake.StartAsync((context, request) =>
+        {
+            if (request > 1)
+            {
+                return Results.Bytes(new byte[Film.Length], "video/x-matroska", enableRangeProcessing: true,
+                    entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue("\"new\"")).ExecuteAsync(context);
+            }
+
+            context.Response.Headers.ETag = "\"old\"";
+            return SendThenCutAsync(context, 20_000);
+        });
+
+        using var response = await world.PlayAsync(world.Url(), "bytes=0-");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => response.Content.ReadAsByteArrayAsync(Ct).WaitAsync(Within, Ct));
+        Assert.Equal((FileId, ApiErrorCode.FileMissing), await world.Failed);
+    }
+
     [Fact]
     public async Task UpstreamCut_ReRequestIsCutToo_GivesUp()
     {

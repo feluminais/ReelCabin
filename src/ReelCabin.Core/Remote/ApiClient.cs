@@ -176,16 +176,21 @@ public sealed class ApiClient(
     /// </summary>
     /// <param name="fileId">The file.</param>
     /// <param name="range">The player's Range header. One that makes no sense is left out, as a server would ignore it.</param>
+    /// <param name="version">
+    /// The ETag of an earlier answer. The range is then answered only from that version of the file. A file replaced
+    /// since comes back whole, as 200.
+    /// </param>
     /// <param name="ct">Stops the wait for the headers.</param>
     /// <returns>The caller disposes it. A range past the end comes back as 416, which is for the player to read.</returns>
     /// <inheritdoc cref="Get{T}"/>
-    public Task<HttpResponseMessage> OpenStreamAsync(int fileId, string? range, CancellationToken ct)
+    public Task<HttpResponseMessage> OpenStreamAsync(int fileId, string? range, EntityTagHeaderValue? version, CancellationToken ct)
     {
         return ExchangeAsync(
             root =>
             {
                 var request = Request(HttpMethod.Get, FormattableString.Invariant($"{root}files/{fileId}/stream"));
                 if (RangeHeaderValue.TryParse(range, out var parsed)) request.Headers.Range = parsed;
+                if (version is not null) request.Headers.IfRange = new RangeConditionHeaderValue(version);
                 return request;
             },
             HttpCompletionOption.ResponseHeadersRead,

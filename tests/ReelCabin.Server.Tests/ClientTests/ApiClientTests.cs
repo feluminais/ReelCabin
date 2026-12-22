@@ -641,7 +641,7 @@ public sealed class ApiClientTests
         var file = await live.AddFileAsync(4096);
         using var client = live.Client();
 
-        using var response = await client.OpenStreamAsync(file, "bytes=100-199", Ct);
+        using var response = await client.OpenStreamAsync(file, "bytes=100-199", null, Ct);
 
         Assert.Equal(HttpStatusCode.PartialContent, response.StatusCode);
         Assert.Equal(100, (await response.Content.ReadAsByteArrayAsync(Ct)).Length);
@@ -654,7 +654,7 @@ public sealed class ApiClientTests
         var file = await live.AddFileAsync(4096);
         using var client = live.Client();
 
-        using var response = await client.OpenStreamAsync(file, "bytes=9999-", Ct);
+        using var response = await client.OpenStreamAsync(file, "bytes=9999-", null, Ct);
 
         Assert.Equal(HttpStatusCode.RequestedRangeNotSatisfiable, response.StatusCode);
     }
@@ -665,7 +665,7 @@ public sealed class ApiClientTests
         await using var live = await Live.StartAsync();
         using var client = live.Client();
 
-        var thrown = await Assert.ThrowsAsync<ApiException>(() => client.OpenStreamAsync(999999, null, Ct));
+        var thrown = await Assert.ThrowsAsync<ApiException>(() => client.OpenStreamAsync(999999, null, null, Ct));
 
         Assert.Equal(ApiErrorCode.NotFound, thrown.Code);
     }
@@ -676,14 +676,14 @@ public sealed class ApiClientTests
         await using var live = await Live.StartAsync();
         var file = await live.AddFileAsync(64 * 1024 * 1024);
         using var client = live.Client();
-        using var response = await client.OpenStreamAsync(file, null, Ct);
+        using var response = await client.OpenStreamAsync(file, null, null, Ct);
         await using var body = await response.Content.ReadAsStreamAsync(Ct);
         await body.ReadExactlyAsync(new byte[64 * 1024], Ct);
 
         live.Fixture.Streams.Stop(live.Fixture.Streams.Current.Single().Id);
 
         await Assert.ThrowsAnyAsync<IOException>(() => body.CopyToAsync(Stream.Null, Ct).WaitAsync(Within, Ct));
-        var thrown = await Assert.ThrowsAsync<ApiException>(() => client.OpenStreamAsync(file, "bytes=0-0", Ct));
+        var thrown = await Assert.ThrowsAsync<ApiException>(() => client.OpenStreamAsync(file, "bytes=0-0", null, Ct));
         Assert.Equal(ApiErrorCode.StreamStopped, thrown.Code);
     }
 
@@ -701,7 +701,7 @@ public sealed class ApiClientTests
         var clock = new FakeTimeProvider();
         using var client = NewClient(api, FingerprintOf(fixture), clock);
 
-        using var response = await client.OpenStreamAsync(1, null, Ct);
+        using var response = await client.OpenStreamAsync(1, null, null, Ct);
         await using var body = await response.Content.ReadAsStreamAsync(Ct);
         await body.ReadExactlyAsync(new byte[5], Ct);
         clock.Advance(TimeSpan.FromHours(1));
@@ -725,7 +725,7 @@ public sealed class ApiClientTests
         var reports = new List<ConnectionEvent>();
         using var client = new ApiClient(Endpoint(FingerprintOf(fixture), api.Address), () => Token, reports.Add, clock);
 
-        var pending = client.OpenStreamAsync(1, null, Ct);
+        var pending = client.OpenStreamAsync(1, null, null, Ct);
         await arrived.Task.WaitAsync(Within, Ct);
 
         clock.Advance(TimeSpan.FromSeconds(29.9));
@@ -1400,7 +1400,7 @@ public sealed class ApiClientTests
         client.Send(HttpMethod.Put, "files/1/progress", new { position = 1 });
         await client.GetAsync<PingReply>("ping", Ct);
         await client.SendAsync(HttpMethod.Put, "files/1/watched", null, Ct);
-        (await client.OpenStreamAsync(1, null, Ct)).Dispose();
+        (await client.OpenStreamAsync(1, null, null, Ct)).Dispose();
         await client.EventsAsync(Ct).ToListAsync(Ct);
 
         Assert.Equal(6, api.Urls.Count);

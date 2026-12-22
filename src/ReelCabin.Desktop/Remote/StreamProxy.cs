@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -260,7 +261,7 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
         {
             context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
         }
-        else if (await OpenAsync(url, fileId, context.Request.Headers.Range.ToString(), context.RequestAborted) is { } upstream)
+        else if (await OpenAsync(url, fileId, context.Request.Headers.Range.ToString(), null, context.RequestAborted) is { } upstream)
         {
             await RelayAsync(context, url, fileId, upstream, stopping);
         }
@@ -273,7 +274,7 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
     /// <summary>The stream route is GET only, and one byte of the file gives its length and type.</summary>
     private async Task AnswerHeadAsync(HttpContext context, string url, int fileId)
     {
-        using var upstream = await OpenAsync(url, fileId, "bytes=0-0", context.RequestAborted);
+        using var upstream = await OpenAsync(url, fileId, "bytes=0-0", null, context.RequestAborted);
         if (upstream is null)
         {
             context.Response.StatusCode = StatusCodes.Status502BadGateway;
@@ -287,11 +288,11 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
     }
 
     /// <returns>The answer, or null when there is none: a failure, already raised, or <paramref name="ct"/> ending the wait.</returns>
-    private async Task<HttpResponseMessage?> OpenAsync(string url, int fileId, string range, CancellationToken ct)
+    private async Task<HttpResponseMessage?> OpenAsync(string url, int fileId, string range, EntityTagHeaderValue? version, CancellationToken ct)
     {
         try
         {
-            return await api.OpenStreamAsync(fileId, range, ct);
+            return await api.OpenStreamAsync(fileId, range, version, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -325,6 +326,7 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
             var player = context.RequestAborted;
             var promised = first.Content.Headers.ContentRange;
             var start = promised?.From ?? 0;
+            var version = first.Headers.ETag;
             var last = promised?.To ?? first.Content.Headers.ContentLength - 1;
             var buffer = new byte[BufferBytes];
             var sent = 0L;
@@ -348,7 +350,7 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
                 // gives up here goes on to report the file as finished unless the failure is raised. The client's limit
                 // on headers ends the wait.
                 var at = start + sent;
-                var next = await OpenAsync(url, fileId, string.Create(CultureInfo.InvariantCulture, $"bytes={at}-{last}"), stopping);
+                var next = await OpenAsync(url, fileId, string.Create(CultureInfo.InvariantCulture, $"bytes={at}-{last}"), version, stopping);
                 if (next is null)
                 {
                     context.Abort();

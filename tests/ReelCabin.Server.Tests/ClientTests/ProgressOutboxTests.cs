@@ -406,7 +406,7 @@ public sealed class ProgressOutboxTests
             var live = await LiveServer.StartAsync(Ct);
             var (file, _) = await live.AddFilmAsync("Heat (1995).mkv", 4096);
             var world = new RealWorld(live, file, new FakeTimeProvider(viewerClock));
-            using (await world.Client.OpenStreamAsync(file, "bytes=0-0", Ct))
+            using (await world.Client.OpenStreamAsync(file, "bytes=0-0", null, Ct))
             {
                 // The session stays after the response, until it has been quiet for 30 s.
             }
