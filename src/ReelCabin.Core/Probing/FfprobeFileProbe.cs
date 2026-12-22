@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -13,15 +11,10 @@ namespace ReelCabin.Core.Probing;
 /// <param name="ffprobePath">Configured ffprobe location. Null or blank looks "ffprobe" up on PATH.</param>
 public sealed partial class FfprobeFileProbe(Func<string?> ffprobePath, ActivityHub hub) : IFileProbe
 {
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
-
     /// <summary>A larger cover is left alone: a poster is far smaller, and its text dump would take memory for nothing.</summary>
     public const int MaxCoverBytes = 8 * 1024 * 1024;
 
     private const string MissingMessage = "Durations unavailable: ffprobe not found";
-
-    // A file with dozens of tracks gives tens of kilobytes. More than this is not ffprobe's answer about a video.
-    private const int MaxProbeChars = 4 * 1024 * 1024;
 
     // ffprobe's dump spends 68 characters on every 16 bytes.
     private const int MaxCoverChars = (MaxCoverBytes / 16 * 68) + 4096;
@@ -33,7 +26,7 @@ public sealed partial class FfprobeFileProbe(Func<string?> ffprobePath, Activity
 
     public async Task<FileProbe?> ProbeAsync(string path, CancellationToken ct)
     {
-        var json = await RunAsync(["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path], MaxProbeChars, ct)
+        var json = await RunAsync(["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path], FfprobeCommand.MaxDetailsChars, ct)
             .ConfigureAwait(false);
         return json is null ? null : new FileProbe(ParseDuration(json), ParseTags(json));
     }
@@ -188,68 +181,12 @@ public sealed partial class FfprobeFileProbe(Func<string?> ffprobePath, Activity
         return bytes.Count > 0 ? [.. bytes] : null;
     }
 
-    private async Task<string?> RunAsync(IReadOnlyList<string> args, int maxChars, CancellationToken ct)
+    private Task<string?> RunAsync(IReadOnlyList<string> args, int maxChars, CancellationToken ct) =>
+        FfprobeCommand.RunAsync(ffprobePath(), args, maxChars, LogMissingOnce, ct);
+
+    private void LogMissingOnce()
     {
-        var info = FfprobeCommand.StartInfo(ffprobePath(), args);
-        Process process;
-        try
-        {
-            process = Process.Start(info) ?? throw new Win32Exception();
-        }
-        catch (Exception ex) when (ex is Win32Exception or FileNotFoundException or DirectoryNotFoundException)
-        {
-            if (Interlocked.Exchange(ref _missingLogged, 1) == 0)
-            {
-                hub.Log(ActivityLevel.Warning, MissingMessage);
-            }
-
-            return null;
-        }
-
-        using (process)
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(Timeout);
-            try
-            {
-                var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
-                var output = await ReadUpToAsync(process.StandardOutput, maxChars, timeout.Token).ConfigureAwait(false);
-                if (output is null)
-                {
-                    Kill(process);
-                    return null;
-                }
-
-                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-                await stderr.ConfigureAwait(false);
-                return process.ExitCode == 0 ? output : null;
-            }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-            {
-                Kill(process);
-                return null;
-            }
-            catch (OperationCanceledException)
-            {
-                Kill(process);
-                throw;
-            }
-        }
-    }
-
-    // Null once the text grows past the limit.
-    private static async Task<string?> ReadUpToAsync(StreamReader reader, int maxChars, CancellationToken ct)
-    {
-        var text = new StringBuilder();
-        var buffer = new char[81920];
-        int read;
-        while ((read = await reader.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false)) > 0)
-        {
-            if (text.Length + read > maxChars) return null;
-            text.Append(buffer, 0, read);
-        }
-
-        return text.ToString();
+        if (Interlocked.Exchange(ref _missingLogged, 1) == 0) hub.Log(ActivityLevel.Warning, MissingMessage);
     }
 
     private static string? Tag(JsonElement tags, params string[] keys)
@@ -380,18 +317,6 @@ public sealed partial class FfprobeFileProbe(Func<string?> ffprobePath, Activity
 
         var total = hours * 3600.0 + minutes * 60.0 + seconds;
         return double.IsFinite(total) && total > 0 ? total : null;
-    }
-
-    private static void Kill(Process process)
-    {
-        try
-        {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
-        {
-            // Already gone.
-        }
     }
 
     // IMDb ids have seven or eight digits today. A link to the title page holds one too.

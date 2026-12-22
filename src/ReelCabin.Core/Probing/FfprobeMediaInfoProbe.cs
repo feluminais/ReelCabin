@@ -1,6 +1,4 @@
 using System.Collections.Frozen;
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using ReelCabin.Core.Library;
@@ -14,8 +12,6 @@ namespace ReelCabin.Core.Probing;
 /// </summary>
 public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInfoProbe
 {
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
-
     private static readonly Lazy<FrozenDictionary<string, string>> ThreeToTwo = new(BuildThreeToTwo);
 
     public async Task<MediaFileInfo?> ProbeAsync(string path, CancellationToken ct)
@@ -32,7 +28,9 @@ public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInf
         }
 
         var extras = FileExtras.Beside(path);
-        var json = await RunFfprobeAsync(path, ct).ConfigureAwait(false);
+        var json = await FfprobeCommand.RunAsync(
+            ffprobePath(), ["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path],
+            FfprobeCommand.MaxDetailsChars, onMissing: null, ct).ConfigureAwait(false);
         return Parse(path, sizeBytes, json, extras);
     }
 
@@ -192,46 +190,6 @@ public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInf
         return (language, title, forced);
     }
 
-    private async Task<string?> RunFfprobeAsync(string path, CancellationToken ct)
-    {
-        var info = FfprobeCommand.StartInfo(
-            ffprobePath(), ["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path]);
-        Process process;
-        try
-        {
-            process = Process.Start(info) ?? throw new Win32Exception();
-        }
-        catch (Exception ex) when (ex is Win32Exception or FileNotFoundException or DirectoryNotFoundException)
-        {
-            return null;
-        }
-
-        using (process)
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(Timeout);
-            try
-            {
-                var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
-                var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
-                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-                var json = await stdout.ConfigureAwait(false);
-                await stderr.ConfigureAwait(false);
-                return process.ExitCode == 0 ? json : null;
-            }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-            {
-                Kill(process);
-                return null;
-            }
-            catch (OperationCanceledException)
-            {
-                Kill(process);
-                throw;
-            }
-        }
-    }
-
     private static string? FormatName(JsonElement format, string extension)
     {
         var ext = FormatFromExtension(extension);
@@ -371,16 +329,5 @@ public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInf
                 map.TryAdd(culture.ThreeLetterISOLanguageName, culture.TwoLetterISOLanguageName);
         }
         return map.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
-    }
-
-    private static void Kill(Process process)
-    {
-        try
-        {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
-        {
-        }
     }
 }
