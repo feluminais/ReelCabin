@@ -62,6 +62,35 @@ public class AppearanceTests
         }
     }
 
+    [Fact]
+    public void RatingCells_ReadAt45To1_AtEveryTenth()
+    {
+        foreach (var rating in Enumerable.Range(0, 101).Select(i => i / 10.0))
+        {
+            var ratio = Contrast(RatingColors.DarkText(rating) ? Colors.Black : Colors.White, RatingColors.At(rating));
+            Assert.True(ratio >= 4.5, $"{rating:0.0} is {ratio:0.00}:1");
+        }
+    }
+
+    // The title page's Play button: its resting wash, then the fill that slides in over it (TitleView.axaml).
+    [AvaloniaTheory]
+    [InlineData(0.34)] // hovered
+    [InlineData(0.46)] // pressed
+    public void PlayLabel_ReadsAt45To1_OverItsFill_OnEveryTheme(double opacity)
+    {
+        foreach (var variant in Every)
+        {
+            var rest = Over(Colour("PageBrush", variant), Colour("AccentBrush", variant), 0.11);
+            var ratio = Contrast(Colour("AccentTextBrush", variant), Over(rest, Colour("PlayFillBrush", variant), opacity));
+            Assert.True(ratio >= 4.5, $"{variant.Key}: the Play label is {ratio:0.00}:1");
+        }
+
+        static Color Over(Color below, Color above, double opacity) => Color.FromRgb(
+            Mix(below.R, above.R, opacity), Mix(below.G, above.G, opacity), Mix(below.B, above.B, opacity));
+
+        static byte Mix(byte from, byte to, double t) => (byte)Math.Round(from + (to - from) * t);
+    }
+
     [AvaloniaFact]
     public void RowEdgeButton_DoesNotShrinkWhenPressed()
     {

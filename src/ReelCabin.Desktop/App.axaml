@@ -246,6 +246,7 @@
                     <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#FBEBCB" />
                     <SolidColorBrush x:Key="ErrorTextBrush" Color="#B3261E" />
                     <SolidColorBrush x:Key="AccentBrush" Color="#165EB5" />
+                    <SolidColorBrush x:Key="PlayFillBrush" Color="#3B82D6" />
                     <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
                     <StaticResource x:Key="SelectedTextBrush" ResourceKey="OnAccentBrush" />
                     <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="AccentBrush" />
@@ -336,6 +337,7 @@
                     <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#33290F" />
                     <SolidColorBrush x:Key="ErrorTextBrush" Color="#FFA496" />
                     <SolidColorBrush x:Key="AccentBrush" Color="#196BC8" />
+                    <SolidColorBrush x:Key="PlayFillBrush" Color="#1765BD" />
                     <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
                     <StaticResource x:Key="SelectedTextBrush" ResourceKey="OnAccentBrush" />
                     <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="AccentBrush" />
@@ -425,6 +427,7 @@
                     <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#33290F" />
                     <SolidColorBrush x:Key="ErrorTextBrush" Color="#FF8F80" />
                     <SolidColorBrush x:Key="AccentBrush" Color="#9B3DFF" />
+                    <SolidColorBrush x:Key="PlayFillBrush" Color="#9B3DFF" />
                     <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
                     <StaticResource x:Key="SelectedTextBrush" ResourceKey="OnAccentBrush" />
                     <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="AccentBrush" />
@@ -514,6 +517,7 @@
                     <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#33290F" />
                     <SolidColorBrush x:Key="ErrorTextBrush" Color="#FF9A3C" />
                     <SolidColorBrush x:Key="AccentBrush" Color="#8EC07C" />
+                    <SolidColorBrush x:Key="PlayFillBrush" Color="#37694B" />
                     <SolidColorBrush x:Key="OnAccentBrush" Color="#1D2021" />
                     <SolidColorBrush x:Key="SelectedTextBrush" Color="#EBDBB2" />
                     <SolidColorBrush x:Key="LinkTextBrush" Color="#8EC07C" />
@@ -615,6 +619,7 @@
                     <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#33290F" />
                     <SolidColorBrush x:Key="ErrorTextBrush" Color="#FF7B72" />
                     <SolidColorBrush x:Key="AccentBrush" Color="#4A5EE8" />
+                    <SolidColorBrush x:Key="PlayFillBrush" Color="#4A5EE8" />
                     <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
                     <StaticResource x:Key="SelectedTextBrush" ResourceKey="OnAccentBrush" />
                     <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="AccentBrush" />

@@ -467,7 +467,7 @@ private fun ScrubOverlay(scrub: ScrubState?, chapter: Chapter?, modifier: Modifi
                 Text(
                     name,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.secondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

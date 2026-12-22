@@ -287,12 +287,12 @@
                                         <Border CornerRadius="6" ClipToBounds="True">
                                             <Panel>
                                                 <Border Classes="playWash" IsHitTestVisible="False" />
-                                                <Border Classes="playSlideFull" Background="{DynamicResource AccentBrush}"
+                                                <Border Classes="playSlideFull" Background="{DynamicResource PlayFillBrush}"
                                                         IsVisible="{Binding !HasPlayProgress}" IsHitTestVisible="False" />
                                                 <ProgressBar Classes="playSlideFill" VerticalAlignment="Stretch" MinWidth="0" MinHeight="0"
                                                              Minimum="0" Maximum="1" Value="{Binding PlayProgress}"
                                                              IsVisible="{Binding HasPlayProgress}" IsHitTestVisible="False"
-                                                             Background="Transparent" Foreground="{DynamicResource AccentBrush}" />
+                                                             Background="Transparent" Foreground="{DynamicResource PlayFillBrush}" />
                                                 <Grid ColumnDefinitions="Auto,Auto" HorizontalAlignment="Center" Margin="10,0">
                                                     <Panel Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
                                                         <Path Classes="iconFill" Data="{StaticResource IconPlay}"

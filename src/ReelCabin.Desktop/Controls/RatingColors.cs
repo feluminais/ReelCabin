@@ -23,9 +23,12 @@ public static class RatingColors
 
     private static readonly IBrush UnratedFill = new ImmutableSolidColorBrush(Color.Parse("#C9C6C0"));
 
+    // Black and white text read equally well on a fill of this luminance. Lighter fills take black.
+    private const double EvenLuminance = 0.179;
+
     // One brush per tenth from 0.0 to 10.0: ratings are coloured as they are drawn, to one decimal.
     private static readonly IBrush[] Fills = Enumerable.Range(0, 101).Select(i => (IBrush)new ImmutableSolidColorBrush(At(i / 10.0))).ToArray();
-    private static readonly bool[] Darks = Enumerable.Range(0, 101).Select(i => Luminance(At(i / 10.0)) > 0.3).ToArray();
+    private static readonly bool[] Darks = Enumerable.Range(0, 101).Select(i => Luminance(At(i / 10.0)) > EvenLuminance).ToArray();
 
     /// <summary>The fill of a rating, taken as it is drawn (one decimal). Null is unrated.</summary>
     public static IBrush Fill(double? rating) => rating is { } value ? Fills[Index(value)] : UnratedFill;

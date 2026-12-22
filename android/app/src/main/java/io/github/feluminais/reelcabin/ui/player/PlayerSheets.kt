@@ -455,7 +455,7 @@ private fun PartyMemberRow(person: PartyPerson) {
             Text(
                 stringResource(R.string.player_party_host),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.secondary,
             )
         }
         if (stateLabel != null) {

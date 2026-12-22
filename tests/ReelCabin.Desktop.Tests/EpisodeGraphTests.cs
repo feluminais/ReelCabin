@@ -225,9 +225,10 @@ public class EpisodeGraphTests
     [InlineData(null, true)]
     [InlineData(7.5, true)]
     [InlineData(8.5, true)]
-    [InlineData(5.0, false)]
+    [InlineData(5.0, true)]
+    [InlineData(4.0, false)]
     [InlineData(9.35, false)]
-    [InlineData(9.85, false)]
+    [InlineData(9.85, true)]
     public void RatingColors_PickReadableText(double? rating, bool dark) => Assert.Equal(dark, RatingColors.DarkText(rating));
 
     [Fact]

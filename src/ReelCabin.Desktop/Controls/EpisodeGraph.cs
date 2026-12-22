@@ -77,6 +77,7 @@ public sealed class EpisodeGraph : Control
     private IBrush _labelBrush = Brushes.Gray;
     private IBrush _outlineBrush = Brushes.White;
     private IBrush _accent = Brushes.Teal;
+    private IBrush _accentText = Brushes.Teal;
     private IBrush _onAccent = Brushes.White;
     private IBrush _surface = Brushes.Gray;
     private IBrush _divider = Brushes.Gray;
@@ -369,7 +370,7 @@ public sealed class EpisodeGraph : Control
             Ink.OnAccent => _onAccent,
             Ink.Muted => _labelBrush,
             Ink.Warning => _warningText,
-            Ink.Accent => _accent,
+            Ink.Accent => _accentText,
             _ => _text,
         };
         return _cellText[(text, ink)] = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, CellFace, _layout.Metrics.CellFontSize, brush);
@@ -380,7 +381,7 @@ public sealed class EpisodeGraph : Control
         if (_labels.TryGetValue((text, selected), out var cached)) return cached;
 
         return _labels[(text, selected)] = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            selected ? CellFace : LabelFace, 12, selected ? _accent : _labelBrush);
+            selected ? CellFace : LabelFace, 12, selected ? _accentText : _labelBrush);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -395,6 +396,7 @@ public sealed class EpisodeGraph : Control
         _outlineBrush = FindBrush("SystemControlForegroundBaseHighBrush") ?? Brushes.White;
         _text = _outlineBrush;
         _accent = FindBrush("AccentBrush") ?? Brushes.Teal;
+        _accentText = FindBrush("AccentTextBrush") ?? _accent;
         _onAccent = FindBrush("OnAccentBrush") ?? Brushes.White;
         _surface = FindBrush("PanelBrush") ?? Brushes.Gray;
         _divider = FindBrush("DividerBrush") ?? Brushes.Gray;
