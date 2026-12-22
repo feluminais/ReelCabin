@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Playback;
 using ReelCabin.Core.Players;
@@ -34,11 +35,12 @@ public sealed class SettingsViewModelTests : IDisposable
 
     private PlayerDetector Detector => new(path => _existingFiles.Contains(path), () => _installed, _hub);
 
-    private SettingsViewModel Create(SettingsStore? store = null, TimeProvider? timeProvider = null) => new(
+    private SettingsViewModel Create(SettingsStore? store = null, TimeProvider? timeProvider = null, UndoNoticeViewModel? notice = null) => new(
         store ?? Store, Detector, _hub,
         browsePlayer: () => Task.FromResult(_browsed),
         openUrl: _opened.Add,
-        timeProvider: timeProvider);
+        timeProvider: timeProvider,
+        notice: notice);
 
     private static async Task LoadAsync(SettingsViewModel vm)
     {
@@ -523,7 +525,7 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void EditingTheOmdbKey_ClearsItsStatus()
+    public void EditingTheOmdbKey_ReplacesItsStatus()
     {
         var vm = Create();
         vm.OmdbKey = "abc";
@@ -531,7 +533,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         vm.OmdbKey = "abcd";
 
-        Assert.Equal("", vm.OmdbKeyStatus);
+        Assert.Equal("Not saved", vm.OmdbKeyStatus);
     }
 
     [Fact]
@@ -577,14 +579,14 @@ public sealed class SettingsViewModelTests : IDisposable
     public void Display_ShowsTheSavedSizes_WithoutSavingThem()
     {
         var store = Store;
-        store.Save(new AppSettings { UiSizePercent = 130, PosterSize = PosterSize.Large, GrowWithWindow = false });
+        store.Save(new AppSettings { UiSizePercent = 130, PosterSizePercent = 125, GrowWithWindow = false });
         var changes = 0;
         store.Changed += _ => changes++;
 
         var vm = Create(store);
 
         Assert.Equal(130, vm.SelectedUiSize?.Percent);
-        Assert.Equal(PosterSize.Large, vm.SelectedPosterSize?.Size);
+        Assert.Equal(125, vm.TileSizePercent);
         Assert.False(vm.GrowWithWindow);
         Assert.Equal(0, changes);
     }
@@ -617,13 +619,13 @@ public sealed class SettingsViewModelTests : IDisposable
         var vm = Create();
 
         vm.SelectedUiSize = vm.UiSizeOptions.Single(o => o.Percent == 115);
-        vm.SelectedPosterSize = vm.PosterSizeOptions.Single(o => o.Size == PosterSize.Small);
+        vm.TileSizePercent = 80;
         vm.GrowWithWindow = false;
         vm.FollowOtherPlayers = false;
 
         var saved = Store.Load();
         Assert.Equal(115, saved.UiSizePercent);
-        Assert.Equal(PosterSize.Small, saved.PosterSize);
+        Assert.Equal(80, saved.PosterSizePercent);
         Assert.False(saved.GrowWithWindow);
         Assert.False(saved.FollowOtherPlayers);
     }
@@ -1050,7 +1052,7 @@ public sealed class SettingsViewModelTests : IDisposable
             vm.AwakeWhileOpen = !vm.AwakeWhileOpen;
             vm.CheckForUpdates = !vm.CheckForUpdates;
             vm.SelectedUiSize = vm.UiSizeOptions.First(o => o != vm.SelectedUiSize);
-            vm.SelectedPosterSize = vm.PosterSizeOptions.First(o => o != vm.SelectedPosterSize);
+            vm.TileSizePercent = 80;
         }
 
         Assert.Equal(before, Shown(vm));
@@ -1065,7 +1067,7 @@ public sealed class SettingsViewModelTests : IDisposable
             vm.ShowsRatings, vm.TmdbIconOn, vm.ImdbIconOn, vm.FollowOtherPlayers, vm.GrowWithWindow, vm.ScrollLongText,
             vm.LowSpecOn, vm.StillMotion, vm.DisableSmoothScrolling, vm.LightPosters, vm.CheckForUpdates,
             vm.AwakeWhileStreaming, vm.AwakeWhileSharing, vm.AwakeWhilePlaying, vm.AwakeWhileOpen,
-            vm.SelectedUiSize!, vm.SelectedPosterSize!,
+            vm.SelectedUiSize!, vm.TileSizePercent,
         ];
     }
 
@@ -1172,7 +1174,7 @@ public sealed class SettingsViewModelTests : IDisposable
     public void TileSize_ShowsSliderAndLivePreview_SavesPercentAndResets()
     {
         var store = Store;
-        store.Save(new AppSettings { PosterSize = PosterSize.Large });
+        store.Save(new AppSettings { PosterSizePercent = 125 });
         var vm = Create(store);
         Assert.Equal(125, vm.TileSizePercent);
         Assert.Equal("125%", vm.TileSizeLabel);
@@ -1349,6 +1351,69 @@ public sealed class SettingsViewModelTests : IDisposable
             OmdbKey = "keep-omdb",
             Ratings = new RatingVisibility { Tmdb = false, Imdb = true, CardTmdb = false, CardImdb = true },
         }, reloaded);
+    }
+
+    [Fact]
+    public async Task UndoingAReset_PutsEveryChoiceBack()
+    {
+        var store = Store;
+        store.Save(new AppSettings
+        {
+            TmdbKey = "tmdb",
+            ThemeId = Appearance.StarPlatinumId,
+            PosterSizePercent = 120,
+            CollectionTiles = new CollectionLook { Color = "#3A7D44" },
+            PlaybackTracks = new PlaybackTracks("uk", PlaybackTracks.Off),
+            VlcWebPort = 9000,
+            VlcWebPassword = "secret",
+            DefaultPlayerId = PlayerDetector.CustomId,
+            CustomPlayerPath = @"C:\Tools\player.exe",
+        });
+        var before = store.Load();
+        var notice = new UndoNoticeViewModel();
+        var vm = Create(store, notice: notice);
+
+        vm.ResetToDefaultsCommand.Execute(null);
+        Assert.Null(store.Load().VlcWebPassword);
+        Assert.Equal("Settings reset", notice.Text);
+
+        await notice.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal(before, store.Load());
+        Assert.Equal(Appearance.StarPlatinumId, vm.SelectedTheme!.Id);
+        Assert.Equal(120, vm.TileSizePercent);
+        Assert.Equal("uk", vm.TrackPreferences.Audio!.Code);
+        Assert.Equal(("9000", "secret"), (vm.VlcPort, vm.VlcPassword));
+        Assert.True(vm.CanResetToDefaults);
+    }
+
+    [Fact]
+    public void AKeyBoxThatDiffersFromTheSavedKey_SaysNotSaved()
+    {
+        var store = Store;
+        store.Save(new AppSettings { TmdbKey = "tmdb", OmdbKey = "omdb" });
+        var vm = Create(store);
+        Assert.Equal(("", ""), (vm.KeyStatus, vm.OmdbKeyStatus));
+
+        vm.TmdbKey = "tmdb2";
+        vm.OmdbKey = "";
+        Assert.Equal(("Not saved", "Not saved"), (vm.KeyStatus, vm.OmdbKeyStatus));
+
+        vm.TmdbKey = "tmdb ";
+        vm.OmdbKey = "omdb";
+        Assert.Equal(("", ""), (vm.KeyStatus, vm.OmdbKeyStatus));
+    }
+
+    [Fact]
+    public void TypingAKey_KeepsTheOutline()
+    {
+        var vm = Create();
+        var outline = vm.VisibleOutlineItems;
+
+        vm.TmdbKey = "a";
+        vm.MpcPort = "1357";
+
+        Assert.Same(outline, vm.VisibleOutlineItems);
     }
 
     [Theory]
@@ -1852,7 +1917,6 @@ public sealed class SettingsViewModelTests : IDisposable
         vm.FilterQuery = "card";
         vm.PreviewAsShow = true;
         vm.ShowsOtherPlayersDetails = true;
-        vm.ShowsTileSize = true;
         vm.ShowsKeys = true;
         vm.ShowKey = true;
         vm.SetActiveOutlineSection(SettingsSectionId.TitleCards);
@@ -1866,7 +1930,6 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal("card", vm.FilterQuery);
         Assert.True(vm.PreviewAsShow);
         Assert.True(vm.ShowsOtherPlayersDetails);
-        Assert.True(vm.ShowsTileSize);
         Assert.True(vm.ShowsKeys);
         Assert.True(vm.ShowKey);
         Assert.Equal(SettingsSectionId.TitleCards, vm.ActiveOutlineSection);
@@ -1884,7 +1947,6 @@ public sealed class SettingsViewModelTests : IDisposable
         vm.FilterQuery = "card";
         vm.PreviewAsShow = true;
         vm.ShowsOtherPlayersDetails = true;
-        vm.ShowsTileSize = true;
         vm.ShowsKeys = true;
         vm.ShowKey = true;
         vm.SetActiveOutlineSection(SettingsSectionId.TitleCards);
@@ -1898,7 +1960,6 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal("", vm.FilterQuery);
         Assert.False(vm.PreviewAsShow);
         Assert.False(vm.ShowsOtherPlayersDetails);
-        Assert.False(vm.ShowsTileSize);
         Assert.False(vm.ShowsKeys);
         Assert.False(vm.ShowKey);
         Assert.Equal(SettingsSectionId.Display, vm.ActiveOutlineSection);

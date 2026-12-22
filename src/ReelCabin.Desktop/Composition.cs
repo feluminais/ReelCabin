@@ -482,10 +482,11 @@ public static class Composition
                     : null,
                 capabilities.Connection is null ? sp.GetRequiredService<TmdbClient>().VerifyKeyAsync : null,
                 capabilities.Connection is null ? sp.GetRequiredService<OmdbClient>().VerifyKeyAsync : null,
-                sp.GetRequiredService<TimeProvider>());
+                sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<UndoNoticeViewModel>());
         });
-        services.AddSingleton<GuideViewModel>();
         services.AddSingleton(sp => new UndoNoticeViewModel(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<GuideViewModel>();
         services.AddSingleton(sp =>
         {
             var switches = new RatingSwitches(sp.GetRequiredService<SettingsStore>());
@@ -541,8 +542,8 @@ public static class Composition
                     detail: "It leaves the library until you add it back on the Folders page."),
                 sp.GetRequiredService<ShellParts>().IdentifyPending)
             {
-                ConfirmUnmatched = dialogs.ConfirmUnmatchedAsync,
                 Notice = sp.GetRequiredService<UndoNoticeViewModel>(),
+                ConfirmUnmatched = dialogs.ConfirmUnmatchedAsync,
                 ConfirmFolderMatch = dialogs.ConfirmFolderMatchAsync,
                 ConfirmEpisodeRepair = dialogs.ConfirmEpisodeRepairAsync,
                 Capabilities = sp.GetRequiredService<AppCapabilities>(),

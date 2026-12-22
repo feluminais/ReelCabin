@@ -617,8 +617,7 @@
                             </Grid>
 
                             <!-- Collection tiles: the look of every collection that has none of its own, on a sample folder. -->
-                            <Grid x:Name="CollectionTilesPart" ColumnDefinitions="*,Auto" ColumnSpacing="28" Margin="0,10,0,0"
-                                  IsVisible="{Binding ShowsCollectionTiles}">
+                            <Grid x:Name="CollectionTilesPart" ColumnDefinitions="*,Auto" ColumnSpacing="28" Margin="0,10,0,0">
                                 <StackPanel Spacing="12" HorizontalAlignment="Left" VerticalAlignment="Top">
                                     <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Collection tiles" />
                                     <views:CollectionLookEditorView DataContext="{Binding CollectionTiles}" />
@@ -868,10 +867,13 @@
                                         <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
                                                              Text="Adds IMDb ratings. Without a TMDB key, titles, posters and episodes come from OMDb." />
                                     </StackPanel>
-                                    <TextBox x:Name="OmdbKeyBox" Text="{Binding OmdbKey}" PasswordChar="&#x2022;"
+                                    <TextBox x:Name="OmdbKeyBox" Text="{Binding OmdbKey}" PasswordChar="{Binding OmdbKeyMask}"
                                              PlaceholderText="Paste your OMDb key" AutomationProperties.Name="OMDb key">
                                         <TextBox.InnerRightContent>
-                                            <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveOmdbKeyCommand}" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <ToggleButton Classes="inField" Content="{Binding RevealOmdbKeyText}" IsChecked="{Binding RevealOmdbKey}" />
+                                                <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveOmdbKeyCommand}" />
+                                            </StackPanel>
                                         </TextBox.InnerRightContent>
                                     </TextBox>
                                     <StackPanel Orientation="Horizontal" Spacing="16">

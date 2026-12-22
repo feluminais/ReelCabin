@@ -67,12 +67,12 @@ public sealed partial class SettingsViewModel
         ScrollOffset = 0;
         FilterQuery = "";
         PreviewAsShow = false;
-        ShowsTileSize = false;
         ShowsOtherPlayersDetails = false;
         ShowsEditedRatings = false;
         ShowsShortcuts = false;
         ShowsKeys = !_savedKeys.Tmdb && !_savedKeys.Omdb;
         ShowKey = false;
+        RevealOmdbKey = false;
         var first = VisibleOutlineItems.FirstOrDefault()?.Id ?? SettingsSectionId.Display;
         SetActiveOutlineSection(first);
     }
@@ -303,12 +303,14 @@ public sealed partial class SettingsViewModel
     private void OnNavigationInputChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_refreshingNavigation) return;
+        // Typed text that no section is shown or counted as changed by.
+        if (e.PropertyName is nameof(TmdbKey) or nameof(KeyStatus) or nameof(OmdbKey) or nameof(OmdbKeyStatus)) return;
         if (e.PropertyName is nameof(FilterQuery) or nameof(ModifiedCount) or nameof(CanResetToDefaults)
             or nameof(HasVisibleSections) or nameof(ShowNoMatches) or nameof(HasFilterQuery)
             or nameof(ShowDisplaySection) or nameof(ShowPlaybackSection) or nameof(ShowTitleCardsSection) or nameof(ShowRatingsSection) or nameof(ShowAntiSpoilerSection)
             or nameof(ShowSavedSection) or nameof(ShowAccountSection) or nameof(ShowKeysSection) or nameof(ShowEditedRatingsSection)
             or nameof(ShowPerformanceSection) or nameof(ShowShortcutsSection) or nameof(ShowAboutSection)
-            or nameof(ShowsTileSize) or nameof(ShowsEditedRatings) or nameof(ShowsShortcuts) or nameof(ShowsKeys) or nameof(ShowsOtherPlayersDetails)
+            or nameof(ShowsEditedRatings) or nameof(ShowsShortcuts) or nameof(ShowsKeys) or nameof(ShowsOtherPlayersDetails)
             or nameof(OtherPlayersSummary) or nameof(VisibleOutlineItems)
             or nameof(PreviewAsShow) or nameof(IsPreviewMovie) or nameof(IsPreviewShow)
             or nameof(PreviewCardTitle) or nameof(PreviewCardSubtitle) or nameof(PreviewCardRatings) or nameof(HasPreviewRatings))
@@ -344,7 +346,7 @@ public sealed partial class SettingsViewModel
         || RecentlyAddedRatings != Defaults.Ratings.RecentlyAdded
         || MovieRatings != Defaults.Ratings.Movies
         || ShowsRatings != Defaults.Ratings.Shows
-        || (ShowsCollectionTiles && CollectionTiles.CanReset)
+        || CollectionTiles.CanReset
         || (ShowRatingSource && (CardTmdbOn, CardImdbOn) != DefaultRatingSources(_savedKeys.Tmdb, _imdbRatings));
 
     private bool IsRatingsModified()
@@ -432,7 +434,9 @@ public sealed partial class SettingsViewModel
 
             ModifiedCount = modified;
             HasVisibleSections = anyVisible;
-            VisibleOutlineItems = OutlineItems.Where(i => i.IsVisible).ToList();
+            // The same list keeps its buttons, and with them the focus.
+            var visible = OutlineItems.Where(i => i.IsVisible).ToList();
+            if (!visible.SequenceEqual(VisibleOutlineItems)) VisibleOutlineItems = visible;
 
             if (!activeStillVisible && firstVisible is { } first)
                 SetActiveOutlineSection(first);

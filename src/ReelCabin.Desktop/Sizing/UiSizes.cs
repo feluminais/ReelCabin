@@ -25,12 +25,7 @@ public sealed record UiSizes(
     public const int MaxPosterSizePercent = 135;
 
     public static int EffectivePosterSizePercent(AppSettings settings) =>
-        Math.Clamp(settings.PosterSizePercent ?? settings.PosterSize switch
-        {
-            PosterSize.Small => 80,
-            PosterSize.Large => 125,
-            _ => 100,
-        }, MinPosterSizePercent, MaxPosterSizePercent);
+        Math.Clamp(settings.PosterSizePercent ?? 100, MinPosterSizePercent, MaxPosterSizePercent);
 
     // Each step makes text 12% and posters 15% larger: posters carry a wide window, text only has to stay readable
     // from further away.

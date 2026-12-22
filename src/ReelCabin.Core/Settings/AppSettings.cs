@@ -131,10 +131,7 @@ public sealed record AppSettings
     /// <summary>The size of text and controls, in percent of the default, on top of Windows' own display scaling.</summary>
     public int UiSizePercent { get; init; } = 100;
 
-    /// <summary>The size of the poster cards in the grids and Home rows.</summary>
-    public PosterSize PosterSize { get; init; } = PosterSize.Medium;
-
-    /// <summary>Poster tile size in percent of the default (100%). Null falls back to <see cref="PosterSize"/>.</summary>
+    /// <summary>The size of the poster cards in the grids and Home rows, in percent of the default. Null is 100.</summary>
     public int? PosterSizePercent { get; init; }
 
     /// <summary>How the Continue watching page lays out its titles.</summary>
@@ -343,12 +340,4 @@ public enum ListLook
 {
     List,
     Tiles,
-}
-
-[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<PosterSize>))]
-public enum PosterSize
-{
-    Small,
-    Medium,
-    Large,
 }

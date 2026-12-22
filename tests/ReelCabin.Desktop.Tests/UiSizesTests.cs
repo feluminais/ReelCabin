@@ -25,7 +25,7 @@ public class UiSizesTests
     {
         var baseline = UiSizes.For(new AppSettings(), 1200);
         var biggerText = UiSizes.For(new AppSettings { UiSizePercent = 130 }, 1200);
-        var smallerPosters = UiSizes.For(new AppSettings { PosterSize = PosterSize.Small }, 1200);
+        var smallerPosters = UiSizes.For(new AppSettings { PosterSizePercent = 80 }, 1200);
 
         Assert.True(biggerText.TextScale > baseline.TextScale);
         Assert.Equal(baseline.PosterWidth, biggerText.PosterWidth);
@@ -38,7 +38,7 @@ public class UiSizesTests
     {
         var resources = new ResourceDictionary();
 
-        UiSizes.For(new AppSettings { PosterSize = PosterSize.Large }, 1920).Apply(resources, renderScaling: 1.5);
+        UiSizes.For(new AppSettings { PosterSizePercent = 125 }, 1920).Apply(resources, renderScaling: 1.5);
 
         // 286 px wide (176 x 1.25 x 1.3) at 150% is 429 pixels, rounded up to 440.
         Assert.Equal(440, resources["PosterDecodeWidth"]);
@@ -87,7 +87,7 @@ public class UiSizesTests
     [Fact]
     public void PosterSizePercent_OverridesEnum_AndClamps()
     {
-        var custom = UiSizes.For(new AppSettings { PosterSize = PosterSize.Small, PosterSizePercent = 120 }, 1200);
+        var custom = UiSizes.For(new AppSettings { PosterSizePercent = 120 }, 1200);
         var clampedLow = UiSizes.For(new AppSettings { PosterSizePercent = 10 }, 1200);
         var clampedHigh = UiSizes.For(new AppSettings { PosterSizePercent = 300 }, 1200);
 

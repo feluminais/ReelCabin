@@ -45,7 +45,10 @@ public sealed partial class SettingsViewModel : PageViewModel
     private const string UnreadableMessage = "Settings weren't saved because they couldn't be read. Restart ReelCabin and try again.";
     private const string NotSavedMessage = "Couldn't save that change. See the status panel.";
 
+    private readonly UndoNoticeViewModel _notice;
     private bool _applying;
+    private string _savedTmdbKey;
+    private string _savedOmdbKey;
     private CollectionLook _savedCollectionTiles;
     private bool _readFailed;
     private int _tmdbEdits;
@@ -66,9 +69,11 @@ public sealed partial class SettingsViewModel : PageViewModel
         ImdbDataViewModel? imdbData = null,
         Func<string, CancellationToken, Task<KeyCheckResult>>? verifyTmdbKey = null,
         Func<string, CancellationToken, Task<KeyCheckResult>>? verifyOmdbKey = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        UndoNoticeViewModel? notice = null)
         : base("Settings")
     {
+        _notice = notice ?? new UndoNoticeViewModel(timeProvider);
         _time = timeProvider ?? TimeProvider.System;
         ImdbData = imdbData;
         if (imdbData is not null) imdbData.Changed += ReadSavedKeys;
@@ -94,60 +99,11 @@ public sealed partial class SettingsViewModel : PageViewModel
         _savedCollectionTiles = saved.CollectionTiles ?? new();
         CollectionTiles = new CollectionLookEditor(_savedCollectionTiles);
         CollectionTiles.Settled += SaveCollectionTiles;
-        TmdbKey = saved.TmdbKey ?? "";
-        OmdbKey = saved.OmdbKey ?? "";
+        (_savedTmdbKey, _savedOmdbKey) = (saved.TmdbKey ?? "", saved.OmdbKey ?? "");
+        (TmdbKey, OmdbKey) = (_savedTmdbKey, _savedOmdbKey);
         _savedKeys = (saved.HasTmdbKey, saved.HasOmdbKey);
         _imdbRatings = saved.HasImdbRatings;
-        _applying = true; // showing the saved choices must not save them again
-        try
-        {
-            TmdbRatingsFirst = saved.RatingSource == RatingSource.Tmdb;
-            TmdbRatingsOn = saved.Ratings.Tmdb;
-            ImdbRatingsOn = saved.Ratings.Imdb;
-            CardTmdbOn = saved.Ratings.CardsShowTmdb;
-            CardImdbOn = saved.Ratings.CardsShowImdb;
-            PageTmdbIconOn = saved.Ratings.PagesShowTmdbIcon;
-            PageImdbIconOn = saved.Ratings.PagesShowImdbIcon;
-            PageVoteCounts = saved.Ratings.PagesShowVoteCounts;
-            ContinueWatchingRatings = saved.Ratings.ContinueWatching;
-            RecentlyAddedRatings = saved.Ratings.RecentlyAdded;
-            MovieRatings = saved.Ratings.Movies;
-            ShowsRatings = saved.Ratings.Shows;
-            TmdbIconOn = saved.Ratings.TmdbIcon;
-            ImdbIconOn = saved.Ratings.ImdbIcon;
-            ColoredIconsOn = saved.Ratings.ColoredIcons;
-            ShowVoteCounts = saved.Ratings.ShowVoteCounts;
-            SelectedGrid = GridOptions.First(o => o.Value == saved.GridRatings);
-            FollowOtherPlayers = saved.FollowOtherPlayers;
-            MpcPort = saved.MpcWebPort.ToString(CultureInfo.InvariantCulture);
-            VlcPort = saved.VlcWebPort.ToString(CultureInfo.InvariantCulture);
-            VlcPassword = saved.VlcWebPassword ?? "";
-            SelectedUiSize = UiSizeOptions.FirstOrDefault(o => o.Percent == saved.UiSizePercent)
-                ?? UiSizeOptions.First(o => o.Percent == 100);
-            SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Id == saved.ThemeId) ?? ThemeOptions[0];
-            SelectedPosterSize = PosterSizeOptions.First(o => o.Size == saved.PosterSize);
-            TileSizePercent = Sizing.UiSizes.EffectivePosterSizePercent(saved);
-            GrowWithWindow = saved.GrowWithWindow;
-            ScrollLongText = saved.ScrollLongText;
-            ShowSeriesEpisodeCounts = saved.ShowSeriesEpisodeCounts;
-            ShowCastEpisodeCount = saved.ShowCastEpisodeCount;
-            ShowEpisodeFrames = saved.ShowEpisodeFrames;
-            SelectedMovieRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Movies);
-            SelectedShowRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Shows);
-            LowSpecOn = saved.LowSpec.On;
-            StillMotion = saved.LowSpec.StillMotion;
-            DisableSmoothScrolling = saved.LowSpec.DisableSmoothScrolling;
-            LightPosters = saved.LowSpec.LightPosters;
-            AwakeWhileStreaming = saved.KeepAwake.Streaming;
-            AwakeWhileSharing = saved.KeepAwake.Sharing;
-            AwakeWhilePlaying = saved.KeepAwake.Playback;
-            AwakeWhileOpen = saved.KeepAwake.AppOpen;
-            CheckForUpdates = saved.CheckForUpdates;
-        }
-        finally
-        {
-            _applying = false;
-        }
+        ShowChoices(saved);
 
         InitNavigation();
         SkipsQuestions = saved.SkipsQuestions;
@@ -211,7 +167,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// </summary>
     public char KeyMask => ShowKey ? default : '•';
 
-    /// <summary>"Saved", "Key removed" or why saving failed. Empty while the user edits.</summary>
+    private const string NotSavedYet = "Not saved";
+
+    /// <summary>"Saved", "Key removed" or why saving failed. While the box differs from the saved key, "Not saved".</summary>
     [ObservableProperty]
     public partial string KeyStatus { get; private set; } = "";
 
@@ -220,7 +178,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnTmdbKeyChanged(string value)
     {
         _tmdbEdits++;
-        KeyStatus = "";
+        KeyStatus = TmdbAuth.NormalizeKey(value) == _savedTmdbKey ? "" : NotSavedYet;
     }
 
     [RelayCommand]
@@ -520,7 +478,17 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty]
     public partial string OmdbKey { get; set; } = "";
 
-    /// <summary>"Saved", "Key removed" or why saving failed. Empty while the user edits.</summary>
+    /// <summary>The key is shown as dots until this is on.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OmdbKeyMask), nameof(RevealOmdbKeyText))]
+    public partial bool RevealOmdbKey { get; set; }
+
+    public string RevealOmdbKeyText => RevealOmdbKey ? "Hide" : "Show";
+
+    /// <summary>As <see cref="KeyMask"/>.</summary>
+    public char OmdbKeyMask => RevealOmdbKey ? default : '•';
+
+    /// <summary>As <see cref="KeyStatus"/>.</summary>
     [ObservableProperty]
     public partial string OmdbKeyStatus { get; private set; } = "";
 
@@ -529,7 +497,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnOmdbKeyChanged(string value)
     {
         _omdbEdits++;
-        OmdbKeyStatus = "";
+        OmdbKeyStatus = OmdbClient.NormalizeKey(value) == _savedOmdbKey ? "" : NotSavedYet;
     }
 
     [RelayCommand]
@@ -584,6 +552,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         try
         {
             var current = _settings.Load();
+            (_savedTmdbKey, _savedOmdbKey) = (current.TmdbKey ?? "", current.OmdbKey ?? "");
             _savedKeys = (current.HasTmdbKey, current.HasOmdbKey);
             _imdbRatings = current.HasImdbRatings;
         }
@@ -911,18 +880,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         if (option is not null) SelectedTheme = option;
     }
 
-    public IReadOnlyList<PosterSizeOption> PosterSizeOptions { get; } =
-    [
-        new(PosterSize.Small, "Small"),
-        new(PosterSize.Medium, "Medium"),
-        new(PosterSize.Large, "Large"),
-    ];
-
     [ObservableProperty]
     public partial UiSizeOption? SelectedUiSize { get; set; }
-
-    [ObservableProperty]
-    public partial PosterSizeOption? SelectedPosterSize { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TileSizeLabel))]
@@ -932,12 +891,6 @@ public sealed partial class SettingsViewModel : PageViewModel
     public string TileSizeLabel => $"{Math.Round(TileSizePercent).ToString("0", CultureInfo.InvariantCulture)}%";
 
     public bool CanResetTileSize => Math.Abs(TileSizePercent - 100) >= 1;
-
-    [ObservableProperty]
-    public partial bool ShowsTileSize { get; set; }
-
-    [RelayCommand]
-    private void ToggleTileSize() => ShowsTileSize = !ShowsTileSize;
 
     [RelayCommand]
     private void ResetTileSize() => TileSizePercent = 100;
@@ -957,11 +910,6 @@ public sealed partial class SettingsViewModel : PageViewModel
         if (option is not null) SelectedUiSize = option;
     }
 
-    partial void OnSelectedPosterSizeChanged(PosterSizeOption? oldValue, PosterSizeOption? newValue)
-    {
-        if (newValue is not null) SaveChoice(s => s with { PosterSize = newValue.Size, PosterSizePercent = null }, v => SelectedPosterSize = v, newValue, oldValue);
-    }
-
     partial void OnTileSizePercentChanged(double oldValue, double newValue)
     {
         var percent = Math.Clamp((int)Math.Round(newValue), Sizing.UiSizes.MinPosterSizePercent, Sizing.UiSizes.MaxPosterSizePercent);
@@ -972,9 +920,6 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>The default folder colour. Each collection can have its own.</summary>
     public CollectionLookEditor CollectionTiles { get; }
-
-    /// <summary>A viewer's PC has no collections.</summary>
-    public bool ShowsCollectionTiles => ShowsOwnerParts;
 
     [RelayCommand]
     private void ResetCollectionTiles() => CollectionTiles.Reset();
@@ -1176,104 +1121,130 @@ public sealed partial class SettingsViewModel : PageViewModel
         : hasTmdb ? (Tmdb: true, Imdb: false)
         : (Tmdb: false, Imdb: false);
 
+    /// <summary>Puts every choice back to its default, with an Undo. The keys, folders and what is shared stay.</summary>
     [RelayCommand]
     private void ResetToDefaults()
     {
-        var defaults = new AppSettings();
-        RatingVisibility? resetRatings = null;
+        AppSettings? before = null;
+        var reset = ReplaceChoices(s =>
+        {
+            before = s;
+            var (tmdb, imdb) = DefaultRatingSources(s.HasTmdbKey, s.HasImdbRatings);
+            return Defaults with { Ratings = Defaults.Ratings with { Tmdb = tmdb, Imdb = imdb, CardTmdb = tmdb, CardImdb = imdb } };
+        });
+        if (!reset || before is not { } old) return;
+
+        _notice.Show("Settings reset", () =>
+        {
+            ReplaceChoices(_ => old);
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>Saves the choices of the settings <paramref name="from"/> gives and shows them. Everything else saved stays.</summary>
+    private bool ReplaceChoices(Func<AppSettings, AppSettings> from)
+    {
+        AppSettings? now = null;
         if (!Update(s =>
         {
-            var (tmdb, imdb) = DefaultRatingSources(s.HasTmdbKey, s.HasImdbRatings);
-            resetRatings = defaults.Ratings with { Tmdb = tmdb, Imdb = imdb, CardTmdb = tmdb, CardImdb = imdb };
-            return s with
+            var choices = from(s);
+            return now = s with
             {
-                ThemeId = defaults.ThemeId,
-                UiSizePercent = defaults.UiSizePercent,
-                GrowWithWindow = defaults.GrowWithWindow,
-                PosterSize = defaults.PosterSize,
-                PosterSizePercent = defaults.PosterSizePercent,
-                ScrollLongText = defaults.ScrollLongText,
-                ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts,
-                CollectionTiles = defaults.CollectionTiles,
-                ShowCastEpisodeCount = defaults.ShowCastEpisodeCount,
-                ShowEpisodeFrames = defaults.ShowEpisodeFrames,
-                Saved = defaults.Saved,
-                RatingSource = defaults.RatingSource,
-                GridRatings = defaults.GridRatings,
-                Ratings = resetRatings,
-                LowSpec = defaults.LowSpec,
-                KeepAwake = defaults.KeepAwake,
-                CheckForUpdates = defaults.CheckForUpdates,
-                PlaybackTracks = defaults.PlaybackTracks,
-                FollowOtherPlayers = defaults.FollowOtherPlayers,
-                MpcWebPort = defaults.MpcWebPort,
-                VlcWebPort = defaults.VlcWebPort,
-                VlcWebPassword = defaults.VlcWebPassword,
-                DefaultPlayerId = defaults.DefaultPlayerId,
-                CustomPlayerPath = defaults.CustomPlayerPath,
+                ThemeId = choices.ThemeId,
+                UiSizePercent = choices.UiSizePercent,
+                GrowWithWindow = choices.GrowWithWindow,
+                PosterSizePercent = choices.PosterSizePercent,
+                ScrollLongText = choices.ScrollLongText,
+                ShowSeriesEpisodeCounts = choices.ShowSeriesEpisodeCounts,
+                CollectionTiles = choices.CollectionTiles,
+                ShowCastEpisodeCount = choices.ShowCastEpisodeCount,
+                ShowEpisodeFrames = choices.ShowEpisodeFrames,
+                Saved = choices.Saved,
+                RatingSource = choices.RatingSource,
+                GridRatings = choices.GridRatings,
+                Ratings = choices.Ratings,
+                LowSpec = choices.LowSpec,
+                KeepAwake = choices.KeepAwake,
+                CheckForUpdates = choices.CheckForUpdates,
+                PlaybackTracks = choices.PlaybackTracks,
+                FollowOtherPlayers = choices.FollowOtherPlayers,
+                MpcWebPort = choices.MpcWebPort,
+                VlcWebPort = choices.VlcWebPort,
+                VlcWebPassword = choices.VlcWebPassword,
+                DefaultPlayerId = choices.DefaultPlayerId,
+                CustomPlayerPath = choices.CustomPlayerPath,
             };
-        }))
-            return;
+        }) || now is not { } saved)
+        {
+            SaveProblem = _readFailed ? UnreadableMessage : NotSavedMessage;
+            return false;
+        }
 
-        var ratings = resetRatings ?? defaults.Ratings;
+        ShowChoices(saved);
+        FollowStatus = "";
+        RefreshNavigation();
+        if (Players.Count > 0) _ = LoadPlayersAsync();
+        return true;
+    }
+
+    // Showing the saved choices must not save them again.
+    private void ShowChoices(AppSettings saved)
+    {
         _applying = true;
         try
         {
-            SelectedTheme = ThemeOptions[0];
-            SelectedUiSize = UiSizeOptions.First(o => o.Percent == defaults.UiSizePercent);
-            GrowWithWindow = defaults.GrowWithWindow;
-            SelectedPosterSize = PosterSizeOptions.First(o => o.Size == defaults.PosterSize);
-            TileSizePercent = Sizing.UiSizes.EffectivePosterSizePercent(defaults);
-            ScrollLongText = defaults.ScrollLongText;
-            _savedCollectionTiles = defaults.CollectionTiles;
-            CollectionTiles.Show(defaults.CollectionTiles);
-            ShowSeriesEpisodeCounts = defaults.ShowSeriesEpisodeCounts;
-            ShowCastEpisodeCount = defaults.ShowCastEpisodeCount;
-            ShowEpisodeFrames = defaults.ShowEpisodeFrames;
-            SelectedMovieRemoval = SavedRemovalOptions.First(o => o.Value == defaults.Saved.Movies);
-            SelectedShowRemoval = SavedRemovalOptions.First(o => o.Value == defaults.Saved.Shows);
-            TmdbRatingsFirst = defaults.RatingSource == RatingSource.Tmdb;
-            TmdbRatingsOn = ratings.Tmdb;
-            ImdbRatingsOn = ratings.Imdb;
-            CardTmdbOn = ratings.CardsShowTmdb;
-            CardImdbOn = ratings.CardsShowImdb;
-            PageTmdbIconOn = ratings.PagesShowTmdbIcon;
-            PageImdbIconOn = ratings.PagesShowImdbIcon;
-            PageVoteCounts = ratings.PagesShowVoteCounts;
-            ContinueWatchingRatings = ratings.ContinueWatching;
-            RecentlyAddedRatings = ratings.RecentlyAdded;
-            MovieRatings = ratings.Movies;
-            ShowsRatings = ratings.Shows;
-            TmdbIconOn = ratings.TmdbIcon;
-            ImdbIconOn = ratings.ImdbIcon;
-            ColoredIconsOn = ratings.ColoredIcons;
-            ShowVoteCounts = ratings.ShowVoteCounts;
-            SelectedGrid = GridOptions.First(o => o.Value == defaults.GridRatings);
-            TrackPreferences.Audio = TrackPreferences.AudioOptions[0];
-            TrackPreferences.Subtitles = TrackPreferences.SubtitleOptions[0];
-            SelectedPlayer = null;
-            FollowOtherPlayers = defaults.FollowOtherPlayers;
-            MpcPort = defaults.MpcWebPort.ToString(CultureInfo.InvariantCulture);
-            VlcPort = defaults.VlcWebPort.ToString(CultureInfo.InvariantCulture);
-            VlcPassword = defaults.VlcWebPassword ?? "";
-            FollowStatus = "";
-            LowSpecOn = defaults.LowSpec.On;
-            StillMotion = defaults.LowSpec.StillMotion;
-            DisableSmoothScrolling = defaults.LowSpec.DisableSmoothScrolling;
-            LightPosters = defaults.LowSpec.LightPosters;
-            AwakeWhileStreaming = defaults.KeepAwake.Streaming;
-            AwakeWhileSharing = defaults.KeepAwake.Sharing;
-            AwakeWhilePlaying = defaults.KeepAwake.Playback;
-            AwakeWhileOpen = defaults.KeepAwake.AppOpen;
-            CheckForUpdates = defaults.CheckForUpdates;
+            TmdbRatingsFirst = saved.RatingSource == RatingSource.Tmdb;
+            TmdbRatingsOn = saved.Ratings.Tmdb;
+            ImdbRatingsOn = saved.Ratings.Imdb;
+            CardTmdbOn = saved.Ratings.CardsShowTmdb;
+            CardImdbOn = saved.Ratings.CardsShowImdb;
+            PageTmdbIconOn = saved.Ratings.PagesShowTmdbIcon;
+            PageImdbIconOn = saved.Ratings.PagesShowImdbIcon;
+            PageVoteCounts = saved.Ratings.PagesShowVoteCounts;
+            ContinueWatchingRatings = saved.Ratings.ContinueWatching;
+            RecentlyAddedRatings = saved.Ratings.RecentlyAdded;
+            MovieRatings = saved.Ratings.Movies;
+            ShowsRatings = saved.Ratings.Shows;
+            TmdbIconOn = saved.Ratings.TmdbIcon;
+            ImdbIconOn = saved.Ratings.ImdbIcon;
+            ColoredIconsOn = saved.Ratings.ColoredIcons;
+            ShowVoteCounts = saved.Ratings.ShowVoteCounts;
+            SelectedGrid = GridOptions.First(o => o.Value == saved.GridRatings);
+            FollowOtherPlayers = saved.FollowOtherPlayers;
+            MpcPort = saved.MpcWebPort.ToString(CultureInfo.InvariantCulture);
+            VlcPort = saved.VlcWebPort.ToString(CultureInfo.InvariantCulture);
+            VlcPassword = saved.VlcWebPassword ?? "";
+            SelectedUiSize = UiSizeOptions.FirstOrDefault(o => o.Percent == saved.UiSizePercent)
+                ?? UiSizeOptions.First(o => o.Percent == 100);
+            SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Id == saved.ThemeId) ?? ThemeOptions[0];
+            TileSizePercent = Sizing.UiSizes.EffectivePosterSizePercent(saved);
+            GrowWithWindow = saved.GrowWithWindow;
+            ScrollLongText = saved.ScrollLongText;
+            ShowSeriesEpisodeCounts = saved.ShowSeriesEpisodeCounts;
+            ShowCastEpisodeCount = saved.ShowCastEpisodeCount;
+            ShowEpisodeFrames = saved.ShowEpisodeFrames;
+            SelectedMovieRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Movies);
+            SelectedShowRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Shows);
+            LowSpecOn = saved.LowSpec.On;
+            StillMotion = saved.LowSpec.StillMotion;
+            DisableSmoothScrolling = saved.LowSpec.DisableSmoothScrolling;
+            LightPosters = saved.LowSpec.LightPosters;
+            AwakeWhileStreaming = saved.KeepAwake.Streaming;
+            AwakeWhileSharing = saved.KeepAwake.Sharing;
+            AwakeWhilePlaying = saved.KeepAwake.Playback;
+            AwakeWhileOpen = saved.KeepAwake.AppOpen;
+            CheckForUpdates = saved.CheckForUpdates;
+            _savedCollectionTiles = saved.CollectionTiles ?? new();
+            CollectionTiles.Show(_savedCollectionTiles);
+            var tracks = saved.PlaybackTracks ?? new();
+            TrackPreferences.Audio = TrackPreferences.AudioOptions.FirstOrDefault(o => o.Code == tracks.AudioLanguage) ?? TrackPreferences.AudioOptions[0];
+            TrackPreferences.Subtitles = TrackPreferences.SubtitleOptions.FirstOrDefault(o => o.Code == tracks.Subtitles) ?? TrackPreferences.SubtitleOptions[0];
+            SelectedPlayer = null; // found again by LoadPlayersAsync
         }
         finally
         {
             _applying = false;
         }
-
-        RefreshNavigation();
-        if (Players.Count > 0) _ = LoadPlayersAsync();
     }
 
     // ---- Saving ----
@@ -1403,8 +1374,6 @@ public sealed partial class ThemeOption : ObservableObject
         _ => "Default",
     };
 }
-
-public sealed record PosterSizeOption(PosterSize Size, string Label);
 
 /// <summary>A source the episode graph can colour its cells with.</summary>
 public sealed record GridOption(GridRatings Value, string Label);
