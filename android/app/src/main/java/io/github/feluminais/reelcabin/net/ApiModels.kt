@@ -222,6 +222,7 @@ public enum class UnavailableReason(public val wire: Int) {
     KeyRejected(2),
     ServerError(3),
     RateLimited(4),
+    NotFound(5),
     Unknown(-1),
     ;
 

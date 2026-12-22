@@ -94,7 +94,7 @@ public sealed class Identifier(IMetadataProvider provider)
             UnavailableReason.NoKey => IdentificationStatus.NoKey,
             UnavailableReason.KeyRejected => IdentificationStatus.KeyRejected,
             UnavailableReason.RateLimited => IdentificationStatus.Limited,
-            UnavailableReason.ServerError => IdentificationStatus.Failed,
+            UnavailableReason.ServerError or UnavailableReason.NotFound => IdentificationStatus.Failed,
             _ => IdentificationStatus.Offline,
         },
         null, [], 0, [], "none", e.Problem);
@@ -102,10 +102,9 @@ public sealed class Identifier(IMetadataProvider provider)
     // ---- Hard ids ----
 
     /// <summary>
-    /// The title a name tag, nfo id or id tag inside the file points to, in that order. An id TMDB answers with a
-    /// server error for (a stale or wrong id gives a 404) is skipped, so the next source or the normal search decides
-    /// instead. So is an id of a service that has no key: the search runs on the key that is set, and says so itself
-    /// when none is.
+    /// The title a name tag, nfo id or id tag inside the file points to, in that order. An id TMDB has no entry for
+    /// (stale or wrong) is skipped, so the next source or the normal search decides instead. So is an id of a service
+    /// that has no key: the search runs on the key that is set, and says so itself when none is.
     /// </summary>
     private async Task<TitleDetails?> FindHardIdTitleAsync(ParsedMedia parsed, string fullPath, FileTags? tags, CancellationToken ct)
     {
@@ -143,7 +142,7 @@ public sealed class Identifier(IMetadataProvider provider)
                 ? await TryGetTitleAsync(found.TmdbId, found.Kind, ct).ConfigureAwait(false)
                 : null;
         }
-        catch (MetadataUnavailableException e) when (e.Reason is UnavailableReason.ServerError or UnavailableReason.NoKey)
+        catch (MetadataUnavailableException e) when (e.Reason is UnavailableReason.NotFound or UnavailableReason.NoKey)
         {
             return null;
         }
@@ -155,7 +154,7 @@ public sealed class Identifier(IMetadataProvider provider)
         {
             return await provider.GetTitleAsync(tmdbId, kind, ct).ConfigureAwait(false);
         }
-        catch (MetadataUnavailableException e) when (e.Reason is UnavailableReason.ServerError or UnavailableReason.NoKey)
+        catch (MetadataUnavailableException e) when (e.Reason is UnavailableReason.NotFound or UnavailableReason.NoKey)
         {
             return null;
         }

@@ -850,7 +850,7 @@ public class TmdbClientTests
 
         var missing = Build(new StubHandler((_, _) => Json("""{"success":false,"status_code":34,"status_message":"The resource you requested could not be found."}""", HttpStatusCode.NotFound)));
         var ex404 = await Unavailable(() => missing.Client.GetTitleAsync(999, TitleKind.Movie, Ct));
-        Assert.Equal(UnavailableReason.ServerError, ex404.Reason);
+        Assert.Equal(UnavailableReason.NotFound, ex404.Reason);
         Assert.Empty(missing.Hub.Recent); // a single missing resource must not add a global error banner
     }
 

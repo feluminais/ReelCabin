@@ -93,7 +93,7 @@ public sealed class SeasonsBackfill(MetadataCache cache, TitleStore titles, Acti
                 titles.UpsertEpisodes(titleId, season);
                 added = true;
             }
-            catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+            catch (MetadataUnavailableException e) when (e.IsAboutOneEntry)
             {
                 // This one season, for instance because the source dropped it. The others can still be fetched. One
                 // line per season, so a show page that asks each time it opens does not add another.

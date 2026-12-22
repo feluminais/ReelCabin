@@ -86,5 +86,5 @@ public sealed class FakeTitleSource(TitleSource id) : ITitleSource
     private int? OwnId(TitleIds ids) => id == TitleSource.Omdb ? ImdbKeys.FromImdb(ids.ImdbId) : ids.TmdbId;
 
     private MetadataUnavailableException NoSuch(string what) =>
-        new(UnavailableReason.ServerError, $"{id} has no such {what}.");
+        new(UnavailableReason.NotFound, $"{id} has no such {what}.");
 }

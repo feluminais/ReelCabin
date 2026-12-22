@@ -89,5 +89,5 @@ public sealed class TitleAssembler(IReadOnlyList<ITitleSource> sources, TitleIdS
     private ITitleSource SourceOf(TitleIds title) =>
         sources.FirstOrDefault(s => s.IsOn && s.Knows(title))
         ?? sources.FirstOrDefault(s => s.Knows(title))
-        ?? throw new MetadataUnavailableException(UnavailableReason.ServerError, "No source has this title.");
+        ?? throw new MetadataUnavailableException(UnavailableReason.NotFound, "No source has this title.");
 }

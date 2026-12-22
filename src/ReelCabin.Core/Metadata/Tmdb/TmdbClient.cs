@@ -312,7 +312,7 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
                     .OfType<string>()
                     .Where(n => SeasonDetails.CustomSeasonName(season.SeasonNumber, n) is not null));
             }
-            catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+            catch (MetadataUnavailableException e) when (e.IsAboutOneEntry)
             {
                 // A season without translations keeps its own name.
             }
@@ -339,7 +339,7 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
                     .ToList();
                 if (parts.Count > 0) orders.Add(new EpisodeOrder(detail.Name ?? group.Name ?? "", detail.Type, parts));
             }
-            catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+            catch (MetadataUnavailableException e) when (e.IsAboutOneEntry)
             {
                 // A group TMDB cannot serve is left out.
             }
@@ -511,7 +511,7 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
                 }
 
                 if (response.StatusCode == HttpStatusCode.NotFound || error?.StatusCode == 34)
-                    throw new MetadataUnavailableException(UnavailableReason.ServerError, "TMDB had no entry for this request.", service: ApiService.Tmdb);
+                    throw new MetadataUnavailableException(UnavailableReason.NotFound, "TMDB had no entry for this request.", service: ApiService.Tmdb);
 
                 var message = (int)response.StatusCode >= 500
                     ? "TMDB is temporarily unavailable."

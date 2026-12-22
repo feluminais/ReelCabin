@@ -729,10 +729,11 @@ public sealed class IdentificationService : IDisposable
                     ? OvaSpecials.Assign(file.Id, groups, specials)
                     : null;
         }
-        catch (MetadataUnavailableException)
+        catch (MetadataUnavailableException e)
         {
-            // The search that follows meets the same problem and reports it.
-            return null;
+            // An error about the specials alone would let the search take the file for something else. The search that
+            // follows meets any other problem too, and reports it.
+            return e.Reason == UnavailableReason.ServerError ? new Outcome(Identifier.Unavailable(e)) : null;
         }
     }
 
@@ -791,10 +792,11 @@ public sealed class IdentificationService : IDisposable
                     ? EpisodeResolver.ResolveFilm(parsed, show.Name, specials)
                     : null;
         }
-        catch (MetadataUnavailableException)
+        catch (MetadataUnavailableException e)
         {
-            // The search that follows meets the same problem and reports it.
-            return null;
+            // An error about the specials alone would let the search take the file for something else. The search that
+            // follows meets any other problem too, and reports it.
+            return e.Reason == UnavailableReason.ServerError ? new Outcome(Identifier.Unavailable(e)) : null;
         }
     }
 
@@ -818,7 +820,7 @@ public sealed class IdentificationService : IDisposable
         {
             return (await run.Provider.GetTitleAsync(show.TmdbId!.Value, TitleKind.Show, ct).ConfigureAwait(false)).SeasonNumbers;
         }
-        catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+        catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.NotFound)
         {
             return [];
         }
@@ -835,7 +837,7 @@ public sealed class IdentificationService : IDisposable
             fetched.Add(details);
             return details;
         }
-        catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+        catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.NotFound)
         {
             return null;
         }
@@ -915,7 +917,7 @@ public sealed class IdentificationService : IDisposable
         /// <summary>How many requests failed with a server error since the last one that was answered.</summary>
         public int FailedInARow { get; private set; }
 
-        /// <summary>How many requests were answered.</summary>
+        /// <summary>How many requests were answered, "no such title" included.</summary>
         public int Answered { get; private set; }
 
         private readonly Dictionary<(int, TitleKind), Task<TitleDetails>> _titles = [];
@@ -953,6 +955,12 @@ public sealed class IdentificationService : IDisposable
                 Answered++;
                 return answer;
             }
+            catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.NotFound)
+            {
+                FailedInARow = 0;
+                Answered++;
+                throw;
+            }
             catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
             {
                 FailedInARow++;
@@ -973,7 +981,7 @@ public sealed class IdentificationService : IDisposable
             {
                 return await task.ConfigureAwait(false);
             }
-            catch (Exception e) when (e is not MetadataUnavailableException { Reason: UnavailableReason.ServerError })
+            catch (Exception e) when (e is not MetadataUnavailableException { IsAboutOneEntry: true })
             {
                 cache.Remove(key);
                 throw;

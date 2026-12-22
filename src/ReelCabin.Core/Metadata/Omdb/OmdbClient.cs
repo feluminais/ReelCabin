@@ -118,7 +118,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
     {
         var imdbId = ImdbIdOf(tmdbId);
         var title = await GetAsync<OmdbTitle>([("i", imdbId), ("plot", "short")], t => t.Response, t => t.Error, ct).ConfigureAwait(false)
-                    ?? throw new MetadataUnavailableException(UnavailableReason.ServerError, "OMDb has no such title.", service: ApiService.Omdb);
+                    ?? throw new MetadataUnavailableException(UnavailableReason.NotFound, "OMDb has no such title.", service: ApiService.Omdb);
 
         return Details(tmdbId, KindOf(title.Type) ?? kind, title);
     }
@@ -127,7 +127,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
     public async Task<SeasonDetails> GetSeasonAsync(int showTmdbId, int season, CancellationToken ct)
     {
         var dto = await GetSeasonDtoAsync(ImdbIdOf(showTmdbId), season, ct).ConfigureAwait(false)
-                  ?? throw new MetadataUnavailableException(UnavailableReason.ServerError, "OMDb has no such season.", service: ApiService.Omdb);
+                  ?? throw new MetadataUnavailableException(UnavailableReason.NotFound, "OMDb has no such season.", service: ApiService.Omdb);
 
         var episodes = new List<EpisodeDetails>();
         foreach (var e in dto.Episodes ?? [])

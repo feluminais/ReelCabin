@@ -76,8 +76,9 @@ public static class EpisodeResolver
     /// <remarks>
     /// With a <paramref name="context"/>, a file whose numbers do not fit (see <see cref="AlternativeOrders"/>) is also
     /// looked up in the show's other numberings: first for a file without an episode title, and only when the title
-    /// found nothing for one with a title. Two different answers there send the file to review (null). A lookup that
-    /// fails leaves the file to its plain numbers.
+    /// found nothing for one with a title. Two different answers there send the file to review (null). A show
+    /// without other numberings, or one no key can ask about, leaves the file to its plain numbers. Any other failure is
+    /// thrown: the plain numbers are known not to fit, so they would be a guess.
     /// </remarks>
     public static async Task<EpisodeMatch?> ResolveAsync(
         ParsedMedia parsed, Func<int, Task<SeasonDetails?>> season, Func<Task<IReadOnlyList<int>>> seasonNumbers,
@@ -108,7 +109,7 @@ public static class EpisodeResolver
             {
                 numbering = await context.Numbering().ConfigureAwait(false);
             }
-            catch (MetadataUnavailableException)
+            catch (MetadataUnavailableException e) when (e.Reason is UnavailableReason.NotFound or UnavailableReason.NoKey)
             {
                 return null;
             }
@@ -168,9 +169,9 @@ public static class EpisodeResolver
                 {
                     if (await season(other).ConfigureAwait(false) is { } details) others.Add(details);
                 }
-                catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+                catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.NotFound)
                 {
-                    // A season TMDB lists but cannot serve is left out.
+                    // A season TMDB lists but does not have is left out.
                 }
             }
 

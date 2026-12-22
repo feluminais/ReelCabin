@@ -46,6 +46,12 @@ public sealed class FakeMetadataProvider : IMetadataProvider
     /// <summary>Titles, and their seasons, that fail with the given exception while every other call answers.</summary>
     public Dictionary<int, MetadataUnavailableException> FailingTitles { get; } = [];
 
+    /// <summary>Seasons that fail with a server error while every other call answers.</summary>
+    public HashSet<(int Show, int Season)> FailingSeasons { get; } = [];
+
+    /// <summary>When set, asking for a show's numbering fails with this reason while every other call answers.</summary>
+    public UnavailableReason? NumberingUnavailable { get; set; }
+
     public FakeMetadataProvider OnSearch(string title, int? year, TitleKind kind, params SearchCandidate[] results)
     {
         _searches[(title.ToLowerInvariant(), year, kind)] = results;
@@ -144,7 +150,7 @@ public sealed class FakeMetadataProvider : IMetadataProvider
         TitleFetches.Add((tmdbId, kind));
         return _titles.TryGetValue((tmdbId, kind), out var hit)
             ? Task.FromResult(hit)
-            : throw new MetadataUnavailableException(UnavailableReason.ServerError, "TMDB answered 404.");
+            : throw new MetadataUnavailableException(UnavailableReason.NotFound, "TMDB answered 404.");
     }
 
     public Task<SeasonDetails> GetSeasonAsync(int showTmdbId, int season, CancellationToken ct)
@@ -153,9 +159,11 @@ public sealed class FakeMetadataProvider : IMetadataProvider
         ThrowIfUnavailable();
         if (FailingTitles.TryGetValue(showTmdbId, out var failure)) throw failure;
         SeasonFetches.Add((showTmdbId, season));
+        if (FailingSeasons.Contains((showTmdbId, season)))
+            throw new MetadataUnavailableException(UnavailableReason.ServerError, "TMDB answered 503.", service: Service);
         return _seasons.TryGetValue((showTmdbId, season), out var hit)
             ? Task.FromResult(hit)
-            : throw new MetadataUnavailableException(UnavailableReason.ServerError, "TMDB answered 404.");
+            : throw new MetadataUnavailableException(UnavailableReason.NotFound, "TMDB answered 404.");
     }
 
     /// <summary>The shows whose numbering was asked for, in order.</summary>
@@ -169,6 +177,7 @@ public sealed class FakeMetadataProvider : IMetadataProvider
         ct.ThrowIfCancellationRequested();
         ThrowIfUnavailable();
         NumberingFetches.Add(showTmdbId);
+        if (NumberingUnavailable is { } reason) throw new MetadataUnavailableException(reason, retryAt: RetryAt, service: Service);
         return Task.FromResult(Numberings.GetValueOrDefault(showTmdbId));
     }
 

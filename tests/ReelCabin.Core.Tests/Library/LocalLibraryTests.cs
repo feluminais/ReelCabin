@@ -1206,6 +1206,44 @@ public sealed class LocalLibraryTests : IDisposable
         Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM match_rules"));
     }
 
+    // TMDB answers for the show and then stops: an outage says nothing about which episodes there are.
+    [Theory]
+    [InlineData(4, null)]
+    [InlineData(5, null)]
+    [InlineData(null, UnavailableReason.ServerError)]
+    [InlineData(null, UnavailableReason.RateLimited)]
+    public async Task FixMatch_WhenTmdbStopsAnsweringAboutTheEpisodes_ThrowsAndStoresNothing(int? failingSeason, UnavailableReason? failingOrders)
+    {
+        const string rel = @"Futurama\Season 04\S04E13 Bend Her.mkv";
+        _lib.File(rel, 4096);
+        await Scan();
+        _tmdb.OnTitle(new TitleDetails(615, TitleKind.Show, "Futurama", 1999, null, null, 8.4, null, 22, [4, 5]))
+            .OnSeason(615, new SeasonDetails(4, [new EpisodeDetails(4, 1, "Roswell That Ends Well", 22, null)]))
+            .OnSeason(615, new SeasonDetails(5, [new EpisodeDetails(5, 1, "Crimes of the Hot", 22, null)]));
+        if (failingSeason is { } season) _tmdb.FailingSeasons.Add((615, season));
+        _tmdb.NumberingUnavailable = failingOrders;
+
+        await Assert.ThrowsAsync<MetadataUnavailableException>(() => _library.FixMatchAsync(Row(rel).Id, 615, TitleKind.Show, Ct));
+
+        Assert.Equal("pending", Row(rel).Status);
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM titles"));
+    }
+
+    [Fact]
+    public async Task FixMatch_ASeasonTmdbDoesNotHave_MatchesTheShowWithoutEpisodes()
+    {
+        const string rel = @"Futurama\Season 09\S09E01.mkv";
+        _lib.File(rel, 4096);
+        await Scan();
+        _tmdb.OnTitle(new TitleDetails(615, TitleKind.Show, "Futurama", 1999, null, null, 8.4, null, 22, [4]))
+            .OnSeason(615, new SeasonDetails(4, [new EpisodeDetails(4, 1, "Roswell That Ends Well", 22, null)]));
+
+        await _library.FixMatchAsync(Row(rel).Id, 615, TitleKind.Show, Ct);
+
+        Assert.Equal("matched", Row(rel).Status);
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM file_episodes"));
+    }
+
     [Theory]
     [InlineData(@"Futurama\Season 04\S04E01 Kif Gets Knocked Up a Notch.mkv", "5x2 Kif Gets Knocked Up a Notch")]
     [InlineData(@"Futurama\Season 04\S04E13 Bend Her.mkv", "5x3 Bend Her")]

@@ -61,7 +61,7 @@ public sealed class TmdbLinkBackfill(
                 if (state == RefreshState.Updated) done++;
                 else if (state is RefreshState.Offline or RefreshState.NoKey or RefreshState.KeyRejected or RefreshState.Limited) break;
             }
-            catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+            catch (MetadataUnavailableException e) when (e.IsAboutOneEntry)
             {
                 // This one title. The others can still be looked up.
                 hub.Log(ActivityLevel.Warning, "Couldn't look up a title on TMDB.", e.Message);

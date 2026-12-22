@@ -502,6 +502,45 @@ public sealed class IdentificationServiceTests : IDisposable
         Assert.Empty(_tmdb.Searches);
     }
 
+    // The numbers don't fit the show, so the plain ones would be a guess until its other numberings can be read.
+    [Theory]
+    [InlineData(UnavailableReason.Offline, "offline")]
+    [InlineData(UnavailableReason.RateLimited, "offline")]
+    [InlineData(UnavailableReason.ServerError, "review")]
+    public async Task OtherNumberingsThatCannotBeRead_LeaveTheFileUnmatched(UnavailableReason reason, string status)
+    {
+        // Nothing brings the run back while the test looks: no timer fires and the network stays down.
+        using var service = new IdentificationService(_db, _tmdb, _probe, _connectivity, _settings, _hub, new HeldClock());
+        _networkUp = false;
+        KnowLost();
+        _tmdb.NumberingUnavailable = reason;
+        _lib.File(@"Lost\Lost.S01E07.mkv");
+        await Scan();
+
+        await service.RunPendingAsync(Ct);
+
+        Assert.Equal([4607], _tmdb.NumberingFetches);
+        Assert.Equal(status, Row(@"Lost\Lost.S01E07.mkv").Status);
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM titles WHERE tmdb_id IS NOT NULL"));
+    }
+
+    [Fact]
+    public async Task IdsTmdbDoesNotHave_AreAnswers_AndNeverStopTheRun()
+    {
+        KnowHeat();
+        string[] stale = ["Alien (1979) {tmdb-1}.mkv", "Brazil (1985) {tmdb-2}.mkv", "Casino (1995) {tmdb-3}.mkv", "Ronin (1998) {tmdb-4}.mkv",
+            "Twins (1988) {tmdb-5}.mkv", "Up (2009) {tmdb-6}.mkv"];
+        foreach (var file in stale) _lib.File(file);
+        _lib.File("Zodiac (2007) {tmdb-949}.mkv");
+        await Scan();
+
+        await Run();
+
+        Assert.All(stale, file => Assert.Equal("review", Row(file).Status));
+        Assert.Equal("matched", Row("Zodiac (2007) {tmdb-949}.mkv").Status);
+        Assert.Null(_hub.Current.IdentificationPause);
+    }
+
     [Fact]
     public async Task ServerErrorsInARow_StopTheRun_NamingTheService_WithATimedResume_AndWithoutGoingOffline()
     {

@@ -783,7 +783,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         {
             return await _provider.GetSeasonAsync(tmdbId, season, ct).ConfigureAwait(false);
         }
-        catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+        catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.NotFound)
         {
             return null;
         }

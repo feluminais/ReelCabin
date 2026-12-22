@@ -10,7 +10,7 @@ public static class ProblemText
 {
     public static string Name(ApiService service) => service == ApiService.Omdb ? "OMDb" : "TMDB";
 
-    /// <summary>"TMDB request limit reached", "No TMDB key", "OMDb rejected the key", "TMDB isn't answering" or "Offline".</summary>
+    /// <summary>"TMDB request limit reached", "No TMDB key", "OMDb rejected the key", "TMDB isn't answering", "Not found on TMDB" or "Offline".</summary>
     public static string Title(MetadataProblem problem)
     {
         var service = problem.Service is { } known ? Name(known) : null;
@@ -20,6 +20,7 @@ public static class ProblemText
             UnavailableReason.NoKey => $"No {service ?? "TMDB or OMDb"} key",
             UnavailableReason.KeyRejected => service is null ? "Key rejected" : $"{service} rejected the key",
             UnavailableReason.Offline => "Offline",
+            UnavailableReason.NotFound => service is null ? "Not found" : $"Not found on {service}",
             _ => $"{service ?? "The service"} isn't answering",
         };
     }
@@ -33,6 +34,7 @@ public static class ProblemText
         UnavailableReason.NoKey => ownKeys ? "Add one in Settings." : null,
         UnavailableReason.KeyRejected => ownKeys ? "Check it in Settings." : null,
         UnavailableReason.Offline => "Connect to the internet.",
+        UnavailableReason.NotFound => null,
         _ => "Try again later.",
     };
 

@@ -434,7 +434,7 @@ public sealed class MetadataCache(
                     var (details, imdbAt, _) = await PrepareSeasonAsync(tmdbId, number, title, null, ct).ConfigureAwait(false);
                     seasons.Add((details, imdbAt));
                 }
-                catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+                catch (MetadataUnavailableException e) when (e.IsAboutOneEntry)
                 {
                     // Left for a later refresh, so one season the source rejects does not fail the title.
                 }
@@ -601,17 +601,15 @@ public sealed class MetadataCache(
     // A title gets a line of its own only when the source answered with an error for it. A used-up allowance, a
     // rejected or missing key and a dead connection hold for every title: the client, or the job that waits, reports
     // each of those once.
-    private static bool IsAboutTitle(MetadataUnavailableException e) => e.Reason == UnavailableReason.ServerError;
-
     private void LogStored(int tmdbId, TitleKind kind, string? name, MetadataUnavailableException e)
     {
-        if (IsAboutTitle(e))
+        if (e.IsAboutOneEntry)
             hub?.Log(ActivityLevel.Warning, $"Showing stored details for {name ?? "a title"}.", e.Message, StoredKey(tmdbId, kind));
     }
 
     private void LogImdb(string imdbId, string? name, MetadataUnavailableException e)
     {
-        if (IsAboutTitle(e))
+        if (e.IsAboutOneEntry)
             hub?.Log(ActivityLevel.Warning, $"Couldn't load IMDb ratings for {name ?? imdbId}.", e.Message, ImdbKey(imdbId));
     }
 

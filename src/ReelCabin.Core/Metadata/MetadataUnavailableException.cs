@@ -1,6 +1,19 @@
 namespace ReelCabin.Core.Metadata;
 
-public enum UnavailableReason { Offline, NoKey, KeyRejected, ServerError, RateLimited }
+/// <remarks>The numbers are part of the sharing API, so a new reason goes last.</remarks>
+public enum UnavailableReason
+{
+    Offline,
+    NoKey,
+    KeyRejected,
+
+    /// <summary>The source answered with an error, or with something unreadable. Asking again later may work.</summary>
+    ServerError,
+    RateLimited,
+
+    /// <summary>The source answered that it has no such title, season or episode group.</summary>
+    NotFound,
+}
 
 /// <summary>Why a metadata source could not answer, for whoever has to say so or wait for it to end.</summary>
 /// <param name="Service">The source that could not answer. Null when either would have done (no key at all) or it is unknown.</param>
@@ -26,6 +39,9 @@ public sealed class MetadataUnavailableException(
     public ApiService? Service { get; } = service;
 
     public MetadataProblem Problem => new(Reason, Service, RetryAt);
+
+    /// <summary>True when the failure may be this one title's or season's: the source can still be asked about others.</summary>
+    public bool IsAboutOneEntry => Reason is UnavailableReason.ServerError or UnavailableReason.NotFound;
 }
 
 public enum KeyCheckStatus { Valid, InvalidFormat, Rejected, Suspended, Offline, Error }

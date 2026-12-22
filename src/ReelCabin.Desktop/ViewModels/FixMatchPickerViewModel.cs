@@ -344,7 +344,7 @@ public sealed partial class FixMatchPickerViewModel : ObservableObject
 
                 if (answer.Value is { } details) choice.Apply(details);
                 // Only an error about this one title leaves the others worth asking about.
-                _unreachable = answer is { Value: null, Problem.Reason: not UnavailableReason.ServerError };
+                _unreachable = answer is { Value: null, Problem.Reason: not (UnavailableReason.ServerError or UnavailableReason.NotFound) };
                 choice.DetailsAsked = !_unreachable;
             }
         }

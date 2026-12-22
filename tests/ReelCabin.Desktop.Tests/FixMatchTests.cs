@@ -96,6 +96,7 @@ public class FixMatchTests
     [InlineData(UnavailableReason.NoKey, "Add a TMDB or OMDb key in Settings")]
     [InlineData(UnavailableReason.KeyRejected, "TMDB rejected the key. Check it in Settings.")]
     [InlineData(UnavailableReason.ServerError, "TMDB isn't answering. Try again later.")]
+    [InlineData(UnavailableReason.NotFound, "Not found on TMDB")]
     [InlineData(UnavailableReason.RateLimited, "TMDB request limit reached. Try again later.")]
     public async Task ExplainsWhyThereAreNoResults(UnavailableReason reason, string message)
     {
@@ -199,6 +200,7 @@ public class FixMatchTests
     [InlineData(UnavailableReason.RateLimited, 1)]
     [InlineData(UnavailableReason.Offline, 1)]
     [InlineData(UnavailableReason.ServerError, 2)] // about one title, so the next is still asked
+    [InlineData(UnavailableReason.NotFound, 2)]
     public async Task DetailsStop_WhenTheSourceCannotAnswer(UnavailableReason reason, int asked)
     {
         _search.Candidates.AddRange([Movie(1, "Heat", 1995), Movie(2, "Heat", 1986)]);
