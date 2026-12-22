@@ -37,13 +37,11 @@ public sealed class AppHost(
     PlayerWatcher players,
     FolderRecheck recheck,
     SharingController sharing,
-    FactsBackfill facts,
     SeasonsBackfill seasons,
     TmdbLinkBackfill links,
     ImdbBackfill? imdb = null,
     UpdateChecker? updates = null,
     ImdbDataUpdater? imdbData = null,
-    VotesBackfill? votes = null,
     FilePosters? filePosters = null,
     KeepAwake? awake = null)
 {
@@ -60,7 +58,9 @@ public sealed class AppHost(
     private readonly Dictionary<int, string> _failedScans = [];
     private string? _lastKey;
     private string? _lastOmdbKey;
+    private readonly object _backfillGate = new();
     private Task _startup = Task.CompletedTask;
+    private Task _backfill = Task.CompletedTask;
     private int _lastPending;
     private int _lastSource;
     private int _lastService;
@@ -121,6 +121,9 @@ public sealed class AppHost(
         await players.DisposeAsync().ConfigureAwait(false);
         await playback.DisposeAsync().ConfigureAwait(false);
         await _startup.ConfigureAwait(false); // never throws: RunStartupAsync catches everything
+        Task backfill;
+        lock (_backfillGate) backfill = _backfill;
+        await backfill.ConfigureAwait(false); // never throws either
         if (_recheckTimer is { } timer) await timer.DisposeAsync().ConfigureAwait(false); // after startup, which creates it
         await sharing.StopForExitAsync().ConfigureAwait(false); // after startup, which may be resuming it
         watcher.Dispose();
@@ -360,7 +363,7 @@ public sealed class AppHost(
         await identification.RunPendingAsync(ct).ConfigureAwait(false);
         library.NotifyChanged();
         imdb?.FillMissing(); // the run may have stored titles while OMDb's allowance was used up
-        _ = BackfillAsync(_stopping.Token); // the caller waits for identification only
+        lock (_backfillGate) _backfill = Task.WhenAll(_backfill, BackfillAsync(_stopping.Token)); // the caller waits for identification only
     }
 
     // Titles OMDb found get TMDB's data once there is a TMDB key. Never throws: some callers don't watch the task.
@@ -380,15 +383,12 @@ public sealed class AppHost(
         }
     }
 
-    // Titles with no poster get one found with their files, and shows get the seasons they have no files of, first
-    // because both are what the owner sees, then titles stored without genres and cast get them. Never throws: some
-    // callers don't watch the task.
+    // Titles with no poster get one found with their files, and shows get the seasons they have no files of. Never
+    // throws: some callers don't watch the task.
     private async Task BackfillAsync(CancellationToken ct)
     {
         if (filePosters is not null) await BackfillOneAsync(filePosters.RunAsync, "Couldn't read posters from the video files", ct).ConfigureAwait(false);
         await BackfillOneAsync(seasons.RunAsync, "Couldn't load show seasons", ct).ConfigureAwait(false);
-        await BackfillOneAsync(facts.RunAsync, "Couldn't fetch genres and cast", ct).ConfigureAwait(false);
-        if (votes is not null) await BackfillOneAsync(votes.RunAsync, "Couldn't fetch TMDB vote counts", ct).ConfigureAwait(false);
     }
 
     private async Task BackfillOneAsync(Func<CancellationToken, Task<int>> run, string failure, CancellationToken ct)

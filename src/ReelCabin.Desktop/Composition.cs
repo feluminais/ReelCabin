@@ -233,16 +233,6 @@ public static class Composition
             sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ApiBudget>()));
 
-        services.AddSingleton(sp => new FactsBackfill(
-            sp.GetRequiredService<MetadataCache>(),
-            sp.GetRequiredService<TitleStore>(),
-            sp.GetRequiredService<ActivityHub>()));
-
-        services.AddSingleton(sp => new VotesBackfill(
-            sp.GetRequiredService<MetadataCache>(),
-            sp.GetRequiredService<TitleStore>(),
-            sp.GetRequiredService<ActivityHub>()));
-
         services.AddSingleton(sp => new FilePosters(
             new FilePosterStore(sp.GetRequiredService<LibraryDatabase>()),
             sp.GetRequiredService<FileStore>(),

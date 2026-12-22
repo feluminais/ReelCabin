@@ -907,27 +907,6 @@ public sealed class MetadataCacheTests : IDisposable
         Assert.Equal((7.0, RatingSource.Tmdb, 8.1), (title.Rating, title.RatingFrom, title.ImdbRating));
     }
 
-    [Fact]
-    public async Task BackfillTmdbVotes_RefetchesMissingVotes_PreservingImdbWithoutCallingOmdb()
-    {
-        InLibrary(2);
-        var cached = Movie(2) with { TmdbVotes = 0, ImdbRating = 8.3, ImdbVotes = 554_000 };
-        _store.PutTitle(CacheScope.Library, cached, _clock.GetUtcNow(), _clock.GetUtcNow());
-        _tmdb.OnTitle(Movie(2) with { TmdbVotes = 2_700, ImdbRating = null, ImdbVotes = 0 });
-
-        var updated = await _cache.BackfillTmdbVotesAsync(2, TitleKind.Movie, Ct);
-
-        Assert.True(updated);
-        Assert.Single(_tmdb.TitleFetches);
-        Assert.Empty(_imdb.TitleCalls);
-        var back = _store.GetTitle(CacheScope.Library, 2, TitleKind.Movie)!.Details;
-        Assert.Equal(2_700, back.TmdbVotes);
-        Assert.Equal((8.3, 554_000), (back.ImdbRating, back.ImdbVotes));
-
-        Assert.False(await _cache.BackfillTmdbVotesAsync(2, TitleKind.Movie, Ct));
-        Assert.Single(_tmdb.TitleFetches);
-    }
-
     // ---- numbering ------------------------------------------------------------------------------
 
     private static ShowNumbering Numbering(string name) => new([new SeasonNames(2, [name])], []);

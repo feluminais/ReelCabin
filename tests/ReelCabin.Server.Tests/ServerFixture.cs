@@ -234,9 +234,9 @@ public sealed class ServerFixture : IAsyncDisposable
 
     // These write behind the library's back, as a scan does. The app tells the library after one. Here only the kept part
     // is dropped, so tests that count library-changed events see none they did not cause.
-    public int Movie(string name, int tmdbId)
+    public int Movie(string name, int tmdbId, TitleFacts? facts = null)
     {
-        var id = Titles.Upsert(new TitleDetails(tmdbId, TitleKind.Movie, name, 2020, null, $"About {name}.", 7.0, "/poster.jpg", 100, []));
+        var id = Titles.Upsert(new TitleDetails(tmdbId, TitleKind.Movie, name, 2020, null, $"About {name}.", 7.0, "/poster.jpg", 100, [], Facts: facts));
         Owner.ForgetSnapshot();
         return id;
     }

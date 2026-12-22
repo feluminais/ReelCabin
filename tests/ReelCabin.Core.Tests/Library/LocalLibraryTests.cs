@@ -215,7 +215,7 @@ public sealed class LocalLibraryTests : IDisposable
     public async Task HomeCards_CarryThePublishedShowTotalWithOnlyOneEpisodeOnDisk()
     {
         var show = ShowTitle("Lost", 4607, 2);
-        _titles.SetFacts(4607, TitleKind.Show, new TitleFacts([], [], [], EpisodeCount: 121));
+        _titles.Upsert(new TitleDetails(4607, TitleKind.Show, "Lost", 2004, null, null, 8.5, null, 45, [1], Facts: new TitleFacts([], [], [], EpisodeCount: 121)));
         var episode = await Linked(@"Lost\Lost.S01E01.mkv", show, (1, 1));
         Played(episode, 300, 2700, false, 9);
 

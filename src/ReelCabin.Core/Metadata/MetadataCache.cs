@@ -229,36 +229,6 @@ public sealed class MetadataCache(
         return RatingProjection.Apply(details with { FetchedAt = now }, source());
     }
 
-    /// <summary>
-    /// Refetches a library title that is missing its TMDB vote count and stores the updated details in the cache.
-    /// Keeps any existing IMDb rating without spending an OMDb request.
-    /// </summary>
-    /// <exception cref="MetadataUnavailableException">A fetch was needed and the source could not answer.</exception>
-    public async Task<bool> BackfillTmdbVotesAsync(int tmdbId, TitleKind kind, CancellationToken ct)
-    {
-        var scope = ScopeOf(tmdbId, kind);
-        var entry = store.GetTitle(scope, tmdbId, kind);
-        if (entry?.Details.TmdbVotes > 0) return false;
-
-        TitleDetails details;
-        DateTimeOffset? imdbAt;
-        if (entry is not null)
-        {
-            details = await inner.GetTitleAsync(tmdbId, kind, ct).ConfigureAwait(false);
-            if (!details.AnsweredBy(TitleSource.Omdb))
-                details = details with { ImdbRating = entry.Details.ImdbRating, ImdbVotes = entry.Details.ImdbVotes };
-            imdbAt = entry.ImdbFetchedAt;
-        }
-        else
-        {
-            (details, imdbAt) = await PrepareTitleAsync(tmdbId, kind, null, ct).ConfigureAwait(false);
-        }
-
-        var now = _clock.GetUtcNow();
-        store.PutTitle(scope, RatingProjection.Raw(details), now, imdbAt);
-        return details.TmdbVotes > 0;
-    }
-
     public async Task<SeasonDetails> GetSeasonAsync(int showTmdbId, int season, CancellationToken ct)
     {
         var scope = ScopeOf(showTmdbId, TitleKind.Show);

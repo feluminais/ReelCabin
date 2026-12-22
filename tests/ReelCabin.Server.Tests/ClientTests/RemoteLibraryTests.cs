@@ -626,11 +626,8 @@ public sealed class RemoteLibraryTests
     public async Task ViewerFacets_IncludeOnlyReachableCollectionFacts()
     {
         await using var world = await World.StartAsync();
-        world.Fixture.Titles.SetFacts(101, TitleKind.Movie,
-            new TitleFacts(["Crime"], [new PersonRef(1, "Al Pacino")], []));
-        world.Fixture.Titles.SetFacts(102, TitleKind.Movie,
-            new TitleFacts(["Secret genre"], [new PersonRef(2, "Secret Actor")], []));
-        world.Fixture.Owner.ForgetSnapshot();
+        world.Fixture.Movie("Heat", 101, new TitleFacts(["Crime"], [new PersonRef(1, "Al Pacino")], []));
+        world.Fixture.Movie("Up", 102, new TitleFacts(["Secret genre"], [new PersonRef(2, "Secret Actor")], []));
         world.Fixture.Owner.SetHidden(TargetKind.Title, world.Up, true);
         var facets = new LocalFacetSearch(world.Library, null);
 

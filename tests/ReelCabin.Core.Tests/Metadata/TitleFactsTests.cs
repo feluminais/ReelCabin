@@ -16,19 +16,13 @@ public sealed class TitleFactsTests : IDisposable
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "reelcabin-facts-" + Guid.NewGuid().ToString("N"));
     private readonly FakeClock _clock = new();
-    private readonly FakeMetadataProvider _tmdb = new();
     private readonly TitleStore _titles;
-    private readonly MetadataCache _cache;
-    private readonly FactsBackfill _backfill;
 
     public TitleFactsTests()
     {
         Directory.CreateDirectory(_dir);
         var db = new LibraryDatabase(Path.Combine(_dir, "library.db"));
         _titles = new TitleStore(db, _clock);
-        _cache = new MetadataCache(_tmdb, new MetadataCacheStore(db, _clock),
-            (id, kind) => _titles.ByTmdb(id, kind) is not null, () => RatingSource.Tmdb, time: _clock);
-        _backfill = new FactsBackfill(_cache, _titles, new ActivityHub(_clock));
     }
 
     public void Dispose()
@@ -82,59 +76,6 @@ public sealed class TitleFactsTests : IDisposable
         Assert.Equal([new PersonRef(9, "Cris")], facts.Directors);
         Assert.Equal([new PersonRef(3, "Lee")], facts.Cast);
         Assert.Equal(45, facts.RuntimeMin);
-    }
-
-    [Fact]
-    public async Task Backfill_FetchesWhatIsMissing_AndKeepsIt()
-    {
-        _titles.Upsert(Movie(1, null));
-        _tmdb.OnTitle(Movie(1, Drama));
-
-        Assert.Equal(1, await _backfill.RunAsync(Ct));
-        Assert.Equal(Drama, _titles.Facts(1, TitleKind.Movie));
-        Assert.Equal(0, await _backfill.RunAsync(Ct));
-        Assert.Single(_tmdb.TitleFetches);
-    }
-
-    [Fact]
-    public async Task ACopyCachedBeforeFacts_IsFetchedAgain()
-    {
-        _titles.Upsert(Movie(1, null));
-        _tmdb.OnTitle(Movie(1, null));
-        await _cache.GetTitleAsync(1, TitleKind.Movie, Ct);
-        _tmdb.OnTitle(Movie(1, Drama));
-
-        Assert.Equal(1, await _backfill.RunAsync(Ct));
-        Assert.Equal(Drama, _titles.Facts(1, TitleKind.Movie));
-    }
-
-    [Fact]
-    public async Task Backfill_SkipsATitleTheSourceNoLongerHas()
-    {
-        _titles.Upsert(Movie(1, null));
-        _titles.Upsert(Movie(2, null));
-        _tmdb.OnTitle(Movie(2, Drama));
-
-        Assert.Equal(1, await _backfill.RunAsync(Ct));
-        Assert.Equal([(1, TitleKind.Movie)], _titles.WithoutFacts());
-
-        // A later run doesn't ask about it again.
-        Assert.Equal(0, await _backfill.RunAsync(Ct));
-        Assert.Single(_tmdb.TitleFetches, f => f == (1, TitleKind.Movie));
-    }
-
-    [Theory]
-    [InlineData(UnavailableReason.Offline)]
-    [InlineData(UnavailableReason.RateLimited)]
-    [InlineData(UnavailableReason.NoKey)]
-    public async Task Backfill_StopsWhenTheSourceCannotBeAsked(UnavailableReason reason)
-    {
-        _titles.Upsert(Movie(1, null));
-        _titles.Upsert(Movie(2, null));
-        _tmdb.Unavailable = reason;
-
-        Assert.Equal(0, await _backfill.RunAsync(Ct));
-        Assert.Equal(2, _titles.WithoutFacts().Count);
     }
 
     [Fact]
