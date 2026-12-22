@@ -179,6 +179,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
                 Graph?.Stop();
             }
 
+            _specialsAsked = false;
             await RefreshAfterMetadataChangeAsync();
         }
         catch (Exception e)
@@ -958,7 +959,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     private bool _specialsAsked;
     private IReadOnlyList<EpisodeDetails>? _specials; // null until the source answered
 
-    // Once, the first time the specials are listed.
+    // Once, the first time the specials are listed, and again after a refresh.
     private async Task LoadSpecialsAsync()
     {
         if (_refreshTmdbId is not { } tmdbId) return;
