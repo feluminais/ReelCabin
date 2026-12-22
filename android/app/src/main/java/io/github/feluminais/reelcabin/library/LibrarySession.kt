@@ -25,9 +25,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -119,6 +122,9 @@ public class LibrarySession(
         main = Dispatchers.Main,
     )
 
+    // Only that progress was sent matters, and one signal covers any number of sends.
+    private val progressSent = Channel<Unit>(Channel.CONFLATED)
+
     // Made when a poster is first shown.
     private val loader = lazy { images(api) }
     public val images: ImageLoader by loader
@@ -133,11 +139,13 @@ public class LibrarySession(
             signOut.progress.first { it == SignOutProgress.SignedOut }
             watching.cancel()
         }
+        scope.launch { progress.run(monitor.state, onFlushed = { progressSent.trySend(Unit) }) }
         scope.launch {
-            progress.run(monitor.state, onFlushed = {
+            progressSent.receiveAsFlow().collectLatest {
+                library.awaitNoPlayer()
                 refreshDownloadedTitles()
                 library.notifyChanged()
-            })
+            }
         }
         scope.launch { followDownloads() }
         scope.launch {

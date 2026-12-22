@@ -29,8 +29,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
@@ -82,9 +87,16 @@ public class LibraryRepository(
     /** The library changed on the server, or the connection came back after missing whatever changed meanwhile. */
     public val changed: SharedFlow<Unit> = _changed.asSharedFlow()
 
+    // How many players are open. Two overlap while one episode hands over to the next.
+    private val players = MutableStateFlow(0)
+
     init {
         scope.launch {
-            monitor.events.collect { if (it == LIBRARY_CHANGED) _changed.tryEmit(Unit) }
+            // The place saved every 10 s of playing comes back as a change. No page shows while a player covers them.
+            monitor.events.filter { it == LIBRARY_CHANGED }.collectLatest {
+                awaitNoPlayer()
+                _changed.tryEmit(Unit)
+            }
         }
         scope.launch {
             var down = false
@@ -117,6 +129,20 @@ public class LibraryRepository(
     /** The server couldn't be reached last time. What the phone keeps is all there is for now. */
     public val unreachable: Boolean
         get() = monitor.state.value == ConnectionState.Unreachable
+
+    /** A player covers the pages, so changes wait. Every call needs one of [playerClosed]. */
+    public fun playerOpened() {
+        players.update { it + 1 }
+    }
+
+    public fun playerClosed() {
+        players.update { it - 1 }
+    }
+
+    /** Returns once no player covers the pages. */
+    public suspend fun awaitNoPlayer() {
+        players.first { it == 0 }
+    }
 
     /** Tells every open screen to reload from the server (or cache). */
     public fun notifyChanged() {

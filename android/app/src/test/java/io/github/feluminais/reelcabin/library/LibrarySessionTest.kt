@@ -21,6 +21,7 @@ import io.github.feluminais.reelcabin.net.ServerEndpoint
 import io.github.feluminais.reelcabin.net.TestCertificate
 import io.github.feluminais.reelcabin.net.address
 import io.github.feluminais.reelcabin.net.httpsServer
+import io.github.feluminais.reelcabin.net.notFound
 import io.github.feluminais.reelcabin.net.openEvents
 import io.github.feluminais.reelcabin.net.ping
 import kotlinx.coroutines.Dispatchers
@@ -175,6 +176,35 @@ class LibrarySessionTest {
         assertEquals(tried + 1, routes.count(PROGRESS))
         assertNull(again.progress.waiting(FILE_ID))
         again.close()
+    }
+
+    // A film saves its place every 10 s. What follows a send waits for the player to close and then happens once.
+    @Test
+    fun ProgressSentDuringAFilm_ReadsTheDownloadedTitlesOnceThePlayerCloses() = runTest(main) {
+        val account = Account(connections, tokens, main)
+        val endpoint = ServerEndpoint("Anna's PC", listOf(server.address), TestCertificate.fingerprint)
+        account.save(Joined(endpoint, TestLibrary.TOKEN, "Anna"), "Pixel 9")
+        val saved = checkNotNull((account.saved() as Outcome.Ok).value)
+        routes.on("ping") { ping() }
+            .on("events") { openEvents() }
+            .on(PROGRESS) { MockResponse().setResponseCode(NO_CONTENT) }
+        val film = download(fileId = FILE_ID, state = DownloadState.Paused, doneBytes = 300)
+        val title = "titles/${film.titleId}"
+        routes.on(title) { notFound() }
+        val session = session(saved, account, repository(FakeDownloadDb(film), folder.newFolder("downloads")))
+        session.monitor.state.first { it == ConnectionState.Connected }
+        eventually { session.downloads.all.value.isNotEmpty() }
+
+        session.library.playerOpened()
+        for (position in listOf(600.0, 610.0)) {
+            session.progress.save(FILE_ID, position, 6000.0)
+            eventually { session.progress.waiting(FILE_ID) == null }
+        }
+        assertEquals(0, routes.count(title))
+
+        session.library.playerClosed()
+        eventually { routes.count(title) == 1 }
+        session.close()
     }
 
     @Test

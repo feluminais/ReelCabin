@@ -1,5 +1,9 @@
 package io.github.feluminais.reelcabin.player
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.feluminais.reelcabin.TestViewModels
 import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.downloads.DownloadState
@@ -26,8 +30,10 @@ import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
 import io.github.feluminais.reelcabin.party.PartySeat
 import io.github.feluminais.reelcabin.party.PartyStart
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,6 +95,19 @@ class PlayerViewModelTest {
         assertEquals(600.0, opened.startS)
         assertEquals(streams.handedOut.single(), opened.url)
         assertEquals(false, opened.paused)
+    }
+
+    @Test
+    fun TheLibrarysChangesWait_WhileThePlayerIsOpen() = runTest(main) {
+        val world = world(saved = null)
+        val store = ViewModelStore()
+        ViewModelProvider.create(store, viewModelFactory { initializer { world.viewModel() } })[PlayerViewModel::class]
+        val uncovered = async(start = CoroutineStart.UNDISPATCHED) { world.test.library.awaitNoPlayer() }
+        assertFalse(uncovered.isCompleted)
+
+        store.clear()
+
+        uncovered.await()
     }
 
     @Test

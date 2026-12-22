@@ -122,6 +122,7 @@ public class PlayerViewModel(
     private val followed: Boolean get() = party?.followed?.value === player
 
     init {
+        library.playerOpened()
         party?.attach(fileId, player)
         viewModelScope.launch { streams.failures.collect { (url, code) -> if (url == video) onStreamFailed(code) } }
         viewModelScope.launch { start() }
@@ -235,6 +236,7 @@ public class PlayerViewModel(
         party?.detach(player)
         player.close()
         urls.forEach(streams::release)
+        library.playerClosed()
     }
 
     // A session that lets the player go while it is out of sight leaves it waiting for the viewer.

@@ -16,16 +16,19 @@ import io.github.feluminais.reelcabin.net.ping
 import io.github.feluminais.reelcabin.net.testApi
 import io.github.feluminais.reelcabin.net.unauthorized
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class LibraryRepositoryTest {
     private val servers = mutableListOf<MockWebServer>()
@@ -123,6 +126,27 @@ class LibraryRepositoryTest {
 
         backgroundScope.launch { monitor.run() }
 
+        changed.await()
+    }
+
+    // The place a film saves every 10 s comes back as a change, and the pages under the player would all reload for it.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun LibraryChanged_WaitsUntilThePlayerIsClosed() = runTest {
+        routes.on("ping") { ping() }.on("events") { openEvents("event: library-changed\ndata: \n\n") }
+        val (library, monitor) = connected()
+        library.playerOpened()
+        library.playerOpened()
+        val heard = async(start = CoroutineStart.UNDISPATCHED) { monitor.events.first() }
+        val changed = async(start = CoroutineStart.UNDISPATCHED) { library.changed.first() }
+
+        backgroundScope.launch { monitor.run() }
+        heard.await()
+        library.playerClosed()
+        runCurrent()
+        assertFalse(changed.isCompleted)
+
+        library.playerClosed()
         changed.await()
     }
 
