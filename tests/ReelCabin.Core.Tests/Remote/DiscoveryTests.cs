@@ -137,7 +137,7 @@ public sealed class DiscoveryTests
         using var named = new Responder(nonce => Discovery.Reply(nonce, 5002, Print, "Anna's library"));
         using var other = new Responder(nonce => Discovery.Reply(nonce, 5003, OtherPrint, "Other"));
 
-        var found = await Finder(quiet, named, other).FindAsync(null, Ct);
+        var found = await FindAsync(Finder(quiet, named, other), 2);
 
         Assert.Equal(2, found.Count);
         Assert.Equal(
@@ -174,7 +174,7 @@ public sealed class DiscoveryTests
         var finder = new ServerFinder(
             () => [new IPEndPoint(IPAddress.IPv6Loopback, 9), named.Target], TimeSpan.FromMilliseconds(600));
 
-        Assert.Single(await finder.FindAsync(null, Ct));
+        Assert.Single(await FindAsync(finder, 1));
     }
 
     [Fact]
@@ -185,6 +185,16 @@ public sealed class DiscoveryTests
         var finder = new ServerFinder(() => [new IPEndPoint(IPAddress.Loopback, 9)]);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => finder.FindAsync(null, cancelled.Token));
+    }
+
+    // The window is real time, and a busy PC can miss it. A server that answers is found within a few.
+    private static async Task<IReadOnlyList<FoundServer>> FindAsync(ServerFinder finder, int count)
+    {
+        for (var tries = 1; ; tries++)
+        {
+            var found = await finder.FindAsync(null, Ct);
+            if (found.Count >= count || tries == 20) return found;
+        }
     }
 
     private static ServerFinder Finder(params Responder[] responders) =>

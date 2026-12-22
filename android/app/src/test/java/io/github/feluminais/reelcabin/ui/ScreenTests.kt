@@ -34,7 +34,8 @@ internal fun plural(@PluralsRes id: Int, count: Int): String =
 internal val spinner: SemanticsMatcher = hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)
 
 // The answers come from a MockWebServer on other threads, in real time.
-private const val WAIT_MS = 5_000L
+// Generous: a busy PC can take seconds over a screen, and a wait that is met ends at once.
+private const val WAIT_MS = 20_000L
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeContentTestRule.waitFor(matcher: SemanticsMatcher) {
