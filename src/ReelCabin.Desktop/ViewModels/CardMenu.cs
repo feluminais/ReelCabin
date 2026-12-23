@@ -40,7 +40,7 @@ public sealed record CollectionName(int Id, string Name)
 /// are offered. A viewer of a shared library gets no entry that edits it, only their own progress and collections. One
 /// serves every page of cards.
 /// </summary>
-public sealed class CardMenu
+public sealed partial class CardMenu
 {
     public const string RemoveFromRecent = "Remove from Recently added";
 
@@ -139,9 +139,9 @@ public sealed class CardMenu
             [
                 new MenuEntry("Rename", () => RenameAsync(card, page)),
                 new MenuEntry("Change poster", () => ChangePosterAsync(card, page)),
-                new MenuEntry("Fix match", () => FixMatchAsync(card, page)),
             ]
             : [];
+        if (CanEdit && HasFile(card)) edits.Add(new MenuEntry("Fix match", () => FixMatchAsync(card, page)));
 
         var remove = new List<MenuEntry>();
         if (CanEdit) remove.AddRange(HideEntries(cards, page));
@@ -470,18 +470,24 @@ public sealed class CardMenu
     private static bool CanShow(PosterCardViewModel card) =>
         card.State.HiddenByEdit || (card.IsHidden && card.State.HiddenFiles);
 
+    // An archived title is not in the library to be removed from it. "Remove from Archive" is what it has.
+    private static bool CanRemoveMissing(PosterCardViewModel card) => card.Archive is null && card.State.CanRemoveMissing;
+
+    // What takes titles out of the library, the most careful first.
     private IEnumerable<MenuEntry> DeleteEntries(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
     {
+        foreach (var entry in ArchiveEntries(cards, page)) yield return entry;
         if (cards.Any(c => c.State.OnDisk))
             yield return new MenuEntry("Delete from disk", () => DeleteAsync(cards, page)) { IsDanger = true };
-        if (cards.Any(c => c.State.CanRemoveMissing))
+        if (cards.Any(CanRemoveMissing))
             yield return new MenuEntry(MissingFiles.Remove, () => RemoveMissingAsync(cards, page)) { IsDanger = true };
+        foreach (var entry in ForgetEntries(cards, page)) yield return entry;
     }
 
     // The titles whose files are all gone leave the library. Nothing goes without the answer.
     private async Task RemoveMissingAsync(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
     {
-        var gone = cards.Where(c => c.State.CanRemoveMissing).DistinctBy(c => c.TitleId).ToList();
+        var gone = cards.Where(CanRemoveMissing).DistinctBy(c => c.TitleId).ToList();
         if (gone.Count == 0) return;
 
         int removed;

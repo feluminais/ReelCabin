@@ -302,9 +302,9 @@ public partial class MainWindowViewModelTests : IDisposable
 
         _library.RaiseChanged();
         Flush();
-        // Seven queries read the library and fail: the review count, the collections, Home, Folders, and the first
-        // loads of Movies, Shows and Collections.
-        await Ui.WaitUntil(() => _hub.Recent.Count(e => e.Level == ActivityLevel.Error) == 7, Within);
+        // Eight queries read the library and fail: the review count, the collections, Home, Folders, and the first
+        // loads of Movies, Shows, Collections and the Archive.
+        await Ui.WaitUntil(() => _hub.Recent.Count(e => e.Level == ActivityLevel.Error) == 8, Within);
 
         var error = _hub.Recent.First(e => e.Level == ActivityLevel.Error);
         Assert.Contains("database is locked", error.Message);
@@ -511,11 +511,27 @@ public partial class MainWindowViewModelTests : IDisposable
         Assert.Equal(["Web", "Guide"], new ActivityPanelViewModel(_hub, _ => { }).Entries[0].Links.Select(l => l.Label));
     }
 
+    [AvaloniaFact]
+    public void TheArchive_IsUnderCollections_AndAnActivityLineOpensIt()
+    {
+        var vm = Create();
+        Assert.Equal(["Collections", "Archive"], vm.NavItems.Select(i => i.Label).SkipWhile(l => l != "Collections").Take(2));
+
+        _hub.Log(ActivityLevel.Info, "5 titles moved to Archive.", links: [new ActivityTarget.Archive().Link("Open Archive")]);
+        Flush();
+        vm.Activity.Entries[0].Links[0].Command.Execute(null);
+        Ui.Arrive(vm);
+
+        Assert.IsType<ArchiveViewModel>(vm.CurrentPage);
+        Assert.Equal(["Archive"], vm.NavItems.Where(i => i.IsSelected).Select(i => i.Label));
+    }
+
     [Theory]
     [InlineData("title:12")]
     [InlineData("show:60059")]
     [InlineData("show:-3032476")]
     [InlineData("guide:EpisodeRatings")]
+    [InlineData("archive")]
     [InlineData("https://www.imdb.com/title/tt3032476/episodes?season=2")]
     public void ActivityTarget_ReadsBackTheTextItWrites(string text) => Assert.Equal(text, ActivityTarget.Parse(text)!.Text);
 

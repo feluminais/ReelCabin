@@ -83,6 +83,20 @@ Each person watching your shared library has collections of their own, on their 
 If a collection was renamed or deleted on another device first, a change to it isn't saved: the app says so and shows the
 collection as it is now.
 
+## Archive
+
+**Archive** in the sidebar keeps the titles that left your library, along with what you watched. A title goes there when
+its files are deleted. **Move to Archive**, on a card or a title's page, moves one that still has its files and leaves
+them on the disk. The other pages stop listing it, but its collections keep it, marked **Archived**, and `Ctrl+F` finds it
+under **Archive**.
+
+An archived show's card says how many of its aired episodes you watched. You can sort the page by date archived, name or
+year, and filter it like **Movies** and **Shows**.
+
+A new file for the title brings it back by itself, with its watch history. **Back to library** does the same for a title
+that still has its files. For one without files, **Remove from Archive** deletes the title and its watch history, unless
+it is in **Saved** or in a collection. People watching your shared library don't see the Archive.
+
 ## Ratings and fresh data
 
 **IMDb and TMDB ratings.** Every rating carries a small TMDB or IMDb label, and cards show it under the title. A

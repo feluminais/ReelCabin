@@ -108,21 +108,21 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
     public void SetWatched(int userId, int fileId, bool watched) => SetWatched(userId, [fileId], watched);
 
     /// <summary>
-    /// All of them or none, so a failure can't leave half a show marked. <paramref name="showIds"/> are shows whose own
-    /// mark is set or cleared in the same step (see <see cref="SetShowWatched"/>).
+    /// All of them or none, so a failure can't leave half a show marked. <paramref name="titleIds"/> are the titles whose
+    /// own mark is set or cleared in the same step: shows (see <see cref="SetShowWatched"/>), and movies with no file.
     /// </summary>
-    public void SetWatched(int userId, IReadOnlyCollection<int> fileIds, bool watched, IReadOnlyCollection<int>? showIds = null)
+    public void SetWatched(int userId, IReadOnlyCollection<int> fileIds, bool watched, IReadOnlyCollection<int>? titleIds = null)
     {
         using var connection = db.Open();
         using var transaction = connection.BeginTransaction();
         var now = Now();
-        if (showIds is { Count: > 0 })
+        if (titleIds is { Count: > 0 })
         {
-            // A show already marked keeps the time of its mark.
+            // A title already marked keeps the time of its mark.
             var sql = watched
                 ? "INSERT INTO title_watched(user_id, title_id, watched_at) VALUES (@userId, @titleId, @now) ON CONFLICT DO NOTHING"
                 : "DELETE FROM title_watched WHERE user_id = @userId AND title_id = @titleId";
-            connection.Execute(sql, showIds.Select(titleId => new { userId, titleId, now }), transaction);
+            connection.Execute(sql, titleIds.Select(titleId => new { userId, titleId, now }), transaction);
         }
 
         // Made here and now, so the mark is the newest there is.

@@ -1980,7 +1980,7 @@ public class TitleViewModelTests
         var more = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MoreButton");
         Assert.Equal(
             ["Mark every episode watched", "Mark every episode unwatched", "Reset progress", "-", "Rename", "Fix match", "Check episodes",
-                "Not a movie or show", "-", "Media info", "Open in File Explorer", "-", "Hide", "Delete from disk"],
+                "Not a movie or show", "-", "Media info", "Open in File Explorer", "-", "Hide", "Move to Archive", "Delete from disk"],
             MoreMenu.Lines(more));
         window.Close();
     }

@@ -34,6 +34,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public const string ShowsPage = "Shows";
     public const string WatchlistPage = "Watchlist";
     public const string CollectionsPage = "Collections";
+    public const string ArchivePage = "Archive";
     public const string ReviewPage = "Review";
     public const string FoldersPage = "Folders";
     public const string SharingPage = "Sharing";
@@ -125,7 +126,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             () => IsSearchOpen = false,
             _capabilities,
             facets,
-            titles.Ratings);
+            titles.Ratings,
+            titles.Owner);
 
         _pages = new Dictionary<string, PageViewModel>
         {
@@ -140,6 +142,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
             _pages[CollectionsPage] = new CollectionsViewModel(
                 collections, titles.Watchlist, hub, posters, OpenTitle, OpenOnlineTitle, _cards, titles.Ratings, titles.CollectionLooks, _capabilities);
             sidebar.Add(new NavItem(CollectionsPage, "Collections"));
+        }
+
+        if (_capabilities.CanEditLibrary && titles.Owner is { } owner)
+        {
+            _pages[ArchivePage] = new ArchiveViewModel(owner, hub, posters, OpenTitle, _cards, titles.Ratings);
+            sidebar.Add(new NavItem(ArchivePage, "Archive"));
         }
 
         if (_capabilities.CanEditLibrary && titles.Watchlist is { } watchlist)
@@ -341,6 +349,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 break;
             case ActivityTarget.OnlineShow show when open?.ShowsOnlineTitle(show.TmdbId, TitleKind.Show) != true:
                 OpenOnlineTitle(show.TmdbId, TitleKind.Show);
+                break;
+            case ActivityTarget.Archive:
+                Navigate(ArchivePage);
                 break;
             case ActivityTarget.Guide page:
                 Guide?.OpenAt(page.Page);

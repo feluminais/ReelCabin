@@ -249,6 +249,13 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var snapshot = Snapshot();
         if (!snapshot.Titles.ContainsKey(titleId)) return 0;
 
+        if (ChangesOwnMark(snapshot, titleId, watched))
+        {
+            _progress.SetWatched(_viewer.UserId, [], watched, [titleId]);
+            NotifyProgressChanged();
+            return 0;
+        }
+
         var named = fileIds.ToHashSet();
         var files = snapshot.FilesByTitle[titleId].Where(f => named.Contains(f.Id)).ToList();
         var changing = files.Where(f => f.Watched != watched).Select(f => f.Id)
@@ -260,6 +267,11 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         NotifyProgressChanged();
         return changing.Count;
     }
+
+    // A movie is marked through its files. One with none, as in the Archive, has only the mark itself.
+    private static bool ChangesOwnMark(LibrarySnapshot snapshot, int titleId, bool watched) =>
+        snapshot.Titles[titleId].Kind == TitleKind.Movie && snapshot.FilesByTitle[titleId].Count == 0
+        && snapshot.WatchedMovies.Contains(titleId) != watched;
 
     // A movie watched on a copy that is gone keeps its mark with no watched file here. Unwatching one of its files is
     // what takes the mark back, so one of the given files goes along.
@@ -353,16 +365,17 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var snapshot = Snapshot();
         var titles = titleIds.Distinct().Where(snapshot.Titles.ContainsKey).ToLookup(id => snapshot.Titles[id].Kind);
 
-        // A show gets its own mark, which leaves its episodes as they are. A movie is its files.
-        var shows = titles[TitleKind.Show].Where(id => snapshot.MarkedShows.ContainsKey(id) != watched).ToList();
+        // A show gets its own mark, which leaves its episodes as they are. A movie is its files, if it has any.
+        var marked = titles[TitleKind.Show].Where(id => snapshot.MarkedShows.ContainsKey(id) != watched)
+            .Concat(titles[TitleKind.Movie].Where(id => ChangesOwnMark(snapshot, id, watched))).ToList();
         var named = titles[TitleKind.Movie].SelectMany(id => snapshot.FilesByTitle[id])
             .Concat(fileIds.Where(snapshot.FilesById.ContainsKey).Select(id => snapshot.FilesById[id]));
         var changing = named.Where(f => f.Watched != watched).Select(f => f.Id)
             .Concat(watched ? [] : titles[TitleKind.Movie].SelectMany(id => MarkedMovieFile(snapshot, id, snapshot.FilesByTitle[id])))
             .Distinct().ToList();
-        if (changing.Count == 0 && shows.Count == 0) return;
+        if (changing.Count == 0 && marked.Count == 0) return;
 
-        _progress.SetWatched(_viewer.UserId, changing, watched, shows);
+        _progress.SetWatched(_viewer.UserId, changing, watched, marked);
         NotifyProgressChanged();
     }
 

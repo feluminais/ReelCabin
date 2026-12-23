@@ -160,7 +160,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         var tiles = _tiles;
         return _query.RunAsync(() => Load(known, tiles), data =>
         {
-            _known = PosterCards.Index(data.Titles.Concat(data.Wanted));
+            _known = PosterCards.Index(data.Titles.Concat(data.Wanted).Concat(data.Kept));
             _tiles = data.Collections.ToDictionary(c => c.Tile.Id, c => c.Tile);
             _collections = data.Collections;
             foreach (var collection in data.Collections) collection.Tile.Wear(collection.Look, _looks.App);
@@ -385,9 +385,14 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
             .OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         var wanted = PosterCards.Build(entries, known, WantedCardOf);
 
+        // Titles that left the library stay in their collections: archived ones, and ones only the collection keeps.
+        var stored = _library.Collections(includeHidden: false);
         var cards = PosterCards.Index(titles);
+        var kept = PosterCards.Build(
+            stored.SelectMany(c => c.Titles).DistinctBy(t => t.TitleId).Where(t => !cards.ContainsKey($"t{t.TitleId}")).ToList(), known, KeptCardOf);
+        foreach (var card in kept) cards.Add(card.Key, card);
         var wantedBy = entries.Zip(wanted).ToDictionary(pair => new SavedRef(pair.First.TmdbId, pair.First.Kind));
-        var collections = _library.Collections(includeHidden: false)
+        var collections = stored
             .Select(collection =>
             {
                 var inside = collection.Titles.Select(t => cards.GetValueOrDefault($"t{t.TitleId}")).OfType<PosterCardViewModel>().ToList();
@@ -399,15 +404,20 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
                 return new Loaded(tile, inside, saved.Select(p => p.Second).ToList(), collection.Look);
             })
             .ToList();
-        return new Data(collections, titles, wanted);
+        return new Data(collections, titles, wanted, kept);
     }
 
     private IReadOnlyList<PosterCardViewModel> TitlesOf(int id) =>
         _collections.FirstOrDefault(c => c.Tile.Id == id) is { } collection ? [.. collection.Titles, .. collection.Saved] : [];
 
-    private PosterCardViewModel TitleCardOf(TitleCard title)
+    private PosterCardViewModel TitleCardOf(TitleCard title) => TitleCardOf(title, null);
+
+    private PosterCardViewModel KeptCardOf(TitleCard title) =>
+        TitleCardOf(title, title.Archive is null ? TitleViewModel.NotInLibraryTag : ArchiveActions.Archived);
+
+    private PosterCardViewModel TitleCardOf(TitleCard title, string? note)
     {
-        var card = PosterCardViewModel.For(title, _posters, Click, waiting: _hub.Current.IdentificationPause)
+        var card = PosterCardViewModel.For(title, _posters, Click, waiting: _hub.Current.IdentificationPause, note: note)
             .Limit(_ratings?.Current ?? RatingVisibility.All, RatingPlace.Cards);
         card.Menu = () => MenuOf(card);
         return card;
@@ -529,6 +539,8 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
 
     /// <param name="Titles">Every library title, by name.</param>
     /// <param name="Wanted">Every watchlist title whose files are not in the library, by name.</param>
+    /// <param name="Kept">The titles in collections that are not in the library: archived, or kept by the collection alone.</param>
     private sealed record Data(
-        IReadOnlyList<Loaded> Collections, IReadOnlyList<PosterCardViewModel> Titles, IReadOnlyList<PosterCardViewModel> Wanted);
+        IReadOnlyList<Loaded> Collections, IReadOnlyList<PosterCardViewModel> Titles, IReadOnlyList<PosterCardViewModel> Wanted,
+        IReadOnlyList<PosterCardViewModel> Kept);
 }

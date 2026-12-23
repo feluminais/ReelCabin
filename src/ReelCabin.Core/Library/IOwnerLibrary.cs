@@ -141,6 +141,12 @@ public interface IOwnerLibrary : ICollectionLibrary
     /// <summary>The archived titles, newest first.</summary>
     IReadOnlyList<ArchivedTitle> Archived(bool includeHidden);
 
+    /// <summary>The archived titles whose name matches, found and ordered as <see cref="ILibrary.SearchLocal"/> does. Hidden ones are left out.</summary>
+    IReadOnlyList<TitleCard> SearchArchive(string query, int limit);
+
+    /// <summary>The archived title with this source key and kind. Null when there is none.</summary>
+    int? ArchivedId(int key, TitleKind kind);
+
     /// <summary>Archives the titles. Their files stay on disk, and their watch history is kept.</summary>
     void MoveToArchive(IReadOnlyCollection<int> titleIds);
 
@@ -153,6 +159,9 @@ public interface IOwnerLibrary : ICollectionLibrary
     /// </summary>
     /// <returns>How many titles left the Archive.</returns>
     int RemoveFromArchive(IReadOnlyCollection<int> titleIds);
+
+    /// <summary>What <see cref="RemoveFromArchive"/> would do to the titles. Asks the disk, and changes nothing.</summary>
+    AfterFiles AfterRemovingFromArchive(IReadOnlyCollection<int> titleIds);
 
     // ---- Several titles at once: each call is one change, and all of it or none of it lands in the database. ----
 

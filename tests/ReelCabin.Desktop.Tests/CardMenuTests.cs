@@ -43,7 +43,7 @@ public class CardMenuTests
         var (_, card) = await One(State());
 
         Assert.Equal(
-            ["Open", "Play", "-", "Mark watched", "-", "Add to collection", "-", "Rename", "Change poster", "Fix match", "-", "Media info", "Open in File Explorer", "-", "Hide", "Delete from disk"],
+            ["Open", "Play", "-", "Mark watched", "-", "Add to collection", "-", "Rename", "Change poster", "Fix match", "-", "Media info", "Open in File Explorer", "-", "Hide", "Move to Archive", "Delete from disk"],
             card.MenuEntries().Headers());
         Assert.True(card.MenuEntries().Entry("Delete from disk").IsDanger);
     }
@@ -66,7 +66,7 @@ public class CardMenuTests
 
         var headers = card.MenuEntries().Headers();
 
-        Assert.Equal(["Open", "-", "Mark unwatched", "Reset progress", "-", "Add to collection", "-", "Rename", "Change poster", "Fix match", "-", "Hide"], headers);
+        Assert.Equal(["Open", "-", "Mark unwatched", "Reset progress", "-", "Add to collection", "-", "Rename", "Change poster", "Fix match", "-", "Hide", "Move to Archive"], headers);
     }
 
     private async Task<PosterCardViewModel> OneShow(CardState state)
@@ -184,7 +184,7 @@ public class CardMenuTests
         var card = home.ContinueWatching[0];
 
         Assert.Equal(
-            ["Open", "Resume", "Play from start", "-", "Mark episode watched", "Reset episode progress", "Reset show progress", "-", "Add to collection", "-", "Rename", "Change poster", "Fix match", "-", "Media info", "Open in File Explorer", "-", "Hide", "Delete from disk"],
+            ["Open", "Resume", "Play from start", "-", "Mark episode watched", "Reset episode progress", "Reset show progress", "-", "Add to collection", "-", "Rename", "Change poster", "Fix match", "-", "Media info", "Open in File Explorer", "-", "Hide", "Move to Archive", "Delete from disk"],
             card.MenuEntries().Headers());
 
         await card.MenuEntries().Choose("Mark episode watched");
@@ -288,7 +288,7 @@ public class CardMenuTests
         var inside = grid.Card("Film 002").MenuEntries();
         var outside = grid.Card("Film 003").MenuEntries();
 
-        Assert.Equal(["Mark watched", "-", "Add to collection", "-", "Hide", "Delete from disk"], inside.Headers());
+        Assert.Equal(["Mark watched", "-", "Add to collection", "-", "Hide", "Move to Archive", "Delete from disk"], inside.Headers());
         Assert.Equal(inside.Headers(), grid.Selection.Actions.Headers());
         Assert.Contains("Rename", outside.Headers()); // a card outside the selection speaks for itself
         Assert.Equal(2, grid.Selection.Count); // and leaves the selection as it was

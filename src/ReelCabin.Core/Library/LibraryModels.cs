@@ -18,6 +18,7 @@ namespace ReelCabin.Core.Library;
 /// <param name="State">What can be done with the title from its card.</param>
 /// <param name="Rating">The rating shown first. <see cref="RatingFrom"/> says whose it is.</param>
 /// <param name="Archive">Null for a title that is not archived. The Archive is the owner's, so no viewer is sent it.</param>
+/// <param name="NoFile">The library has no file for it, not even a missing one: only the Archive or a collection keeps it.</param>
 public sealed record TitleCard(
     int TitleId,
     TitleKind Kind,
@@ -40,7 +41,8 @@ public sealed record TitleCard(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int TmdbVotes = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LeftUnmatched = false,
-    [property: JsonIgnore] ArchiveState? Archive = null);
+    [property: JsonIgnore] ArchiveState? Archive = null,
+    [property: JsonIgnore] bool NoFile = false);
 
 /// <summary>What the Archive holds of a title.</summary>
 /// <param name="Since">When it was archived, in UTC.</param>

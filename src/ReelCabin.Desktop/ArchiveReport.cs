@@ -34,7 +34,8 @@ internal sealed class ArchiveReport(ActivityHub hub)
         var moved = reason != ArchiveReason.FileFound ? "moved to Archive"
             : count == 1 ? "is back in the library"
             : "are back in the library";
-        Log($"{Plural.Of(count, noun)} {moved}. {Why(reason, count == 1)}");
+        ActivityLink[] links = reason == ArchiveReason.FileFound ? [] : [new ActivityTarget.Archive().Link("Open Archive")];
+        Log($"{Plural.Of(count, noun)} {moved}. {Why(reason, count == 1)}", links);
     }
 
     private void Log(string message, params ActivityLink[] links) =>

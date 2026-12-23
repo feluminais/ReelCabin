@@ -128,6 +128,20 @@ internal sealed class ArchiveStore(LibraryDatabase db, TimeProvider? timeProvide
         return (left.Count, new Departure(files, [], posters));
     }
 
+    /// <summary>What <see cref="Forget"/> would do to the titles.</summary>
+    public AfterFiles AfterForgetting(IReadOnlyCollection<int> titleIds, IReadOnlyCollection<int> goneFileIds)
+    {
+        using var connection = db.Open();
+        return new AfterFiles(0, connection.ExecuteScalar<int>(
+            $"""
+            SELECT COUNT(*) FROM titles
+            WHERE id IN {Listed} AND archived_at IS NOT NULL AND {TitleStore.Unlisted}
+              AND NOT EXISTS (
+                SELECT 1 FROM file_titles WHERE title_id = titles.id AND file_id NOT IN (SELECT value FROM json_each(@gone)))
+            """,
+            new { ids = Json(titleIds), gone = Json(goneFileIds) }));
+    }
+
     /// <summary>The titles by id, with the names they show. One that is not stored is left out.</summary>
     public IReadOnlyList<MovedTitle> Named(IReadOnlyCollection<int> titleIds)
     {

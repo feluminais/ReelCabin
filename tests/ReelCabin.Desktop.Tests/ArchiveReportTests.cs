@@ -37,7 +37,13 @@ public class ArchiveReportTests
     [InlineData(ArchiveReason.FilesDeleted, "5 titles moved to Archive. Their files were deleted.")]
     [InlineData(ArchiveReason.FolderRemoved, "5 titles moved to Archive. Their folder was removed.")]
     [InlineData(ArchiveReason.FileFound, "5 titles are back in the library. Files for them were found.")]
-    public void MoreTitles_ShareOneLine(ArchiveReason reason, string expected) => Assert.Equal([expected], Lines(reason, Titles(5)));
+    public void MoreTitles_ShareOneLine_WithALinkToTheArchiveTheyAreIn(ArchiveReason reason, string expected)
+    {
+        Assert.Equal([expected], Lines(reason, Titles(5)));
+
+        var links = Assert.Single(_hub.Recent).Links ?? [];
+        Assert.Equal(reason == ArchiveReason.FileFound ? [] : [new ActivityLink("Open Archive", "archive")], links);
+    }
 
     [Fact]
     public void AHiddenTitle_IsCountedAndNotNamed() => Assert.Equal(

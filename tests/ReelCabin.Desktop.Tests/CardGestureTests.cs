@@ -1171,7 +1171,7 @@ public class CardGestureTests
         Click(window, Poster(view, "Film 001"), RawInputModifiers.Control);
 
         Assert.Equal(
-            ["Mark watched", "Add to collection", "Hide", "Delete from disk", "Cancel"], BarButtons(bar).Select(BarName));
+            ["Mark watched", "Add to collection", "Hide", "Move to Archive", "Delete from disk", "Cancel"], BarButtons(bar).Select(BarName));
         Assert.All(BarButtons(bar), b => Assert.IsType<Avalonia.Controls.Shapes.Path>(b.Content));
         Assert.All(BarButtons(bar), b => Assert.Equal(BarName(b), ToolTip.GetTip(b)));
         Assert.Equal("1 selected", bar.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "CountText").Text);
@@ -1221,7 +1221,7 @@ public class CardGestureTests
 
         var bar = view.GetVisualDescendants().OfType<SelectionBar>().Single();
         var buttons = BarButtons(bar);
-        Assert.Equal(8, buttons.Length);
+        Assert.Equal(9, buttons.Length);
         Assert.All(buttons, b =>
         {
             var left = b.TranslatePoint(new Point(0, 0), bar)!.Value.X;

@@ -379,7 +379,10 @@ public sealed partial class LocalLibrary
         var files = snapshot.FilesByTitle[title.Id];
         var movieWatched = title.Kind == TitleKind.Movie && snapshot.WatchedMovies.Contains(title.Id);
         return new CardState(
-            next is not null, resumes, movieWatched || files.Any(f => f.Watched),
+            next is not null, resumes,
+            movieWatched || (files.Count > 0
+                ? files.Any(f => f.Watched)
+                : VisibleAired(snapshot, title.Id).Any(e => snapshot.WatchedEpisodes.Contains(e.Id))),
             movieWatched || (files.Count > 0 && files.All(f => f.Watched)),
             files.Any(f => !f.Missing),
             snapshot.IsHidden(TargetKind.Title, title.Id), snapshot.MarkedShows.ContainsKey(title.Id),
@@ -494,7 +497,8 @@ public sealed partial class LocalLibrary
                 snapshot.MarkedShows.ContainsKey(titleId) || IsTitleWatched(snapshot, title, files),
                 title.TmdbId, StateOf(snapshot, title, next, next is { InProgress: true }, unread),
                 title.RatingFrom, title.TmdbRating, title.ImdbRating, title.TmdbVotes, title.ImdbVotes,
-                title.TmdbId is null && files.Count > 0 && files.All(f => f.PickedByHand), ArchiveOf(title, files, unread));
+                title.TmdbId is null && files.Count > 0 && files.All(f => f.PickedByHand), ArchiveOf(title, files, unread),
+                files.Count == 0);
         }
     }
 
@@ -530,12 +534,14 @@ public sealed partial class LocalLibrary
     /// starting some word of the name. Only when nothing matches that way does a typo-tolerant comparison run, so the
     /// common search never pays for it. The visible titles are kept in memory until something changes.
     /// </summary>
-    public IReadOnlyList<TitleCard> SearchLocal(string query, int limit)
+    public IReadOnlyList<TitleCard> SearchLocal(string query, int limit) => Search(query, limit, archived: false);
+
+    private IReadOnlyList<TitleCard> Search(string query, int limit, bool archived)
     {
         var normalized = TitleNormalizer.Normalize(query ?? "");
         if (normalized.Length == 0 || limit <= 0) return [];
 
-        var index = SearchIndex();
+        var index = SearchIndex().Where(e => e.Card.Archive is not null == archived);
         var typed = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
         var hits = new List<(int Rank, double Score, SearchEntry Entry)>();
@@ -619,7 +625,7 @@ public sealed partial class LocalLibrary
         }
 
         var snapshot = Snapshot();
-        var built = Cards(snapshot, includeHidden: false)
+        var built = Cards(snapshot, includeHidden: false, listed: t => snapshot.IsListed(t) || t.ArchivedAt is not null)
             .Select(card =>
             {
                 var tmdbName = snapshot.Titles[card.TitleId].Name;

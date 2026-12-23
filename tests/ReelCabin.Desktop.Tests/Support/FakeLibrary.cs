@@ -265,6 +265,7 @@ internal sealed class FakeLibrary : IOwnerLibrary
 
     public void SetTitleWatched(int titleId, IReadOnlyCollection<int> fileIds, bool watched)
     {
+        if (fileIds.Count == 0) Log($"titlewatched:{titleId}:{watched}");
         foreach (var fileId in fileIds) SetWatched(fileId, watched);
     }
 
@@ -441,6 +442,14 @@ internal sealed class FakeLibrary : IOwnerLibrary
         lock (ArchivedTitles) return ArchivedTitles.Where(t => includeHidden || !t.Card.Hidden).ToList();
     }
 
+    public IReadOnlyList<TitleCard> SearchArchive(string query, int limit) => Archived(includeHidden: false)
+        .Select(t => t.Card).Where(c => c.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).Take(limit).ToList();
+
+    public int? ArchivedId(int key, TitleKind kind) =>
+        Archived(includeHidden: true).FirstOrDefault(t => t.Card.TmdbId == key && t.Card.Kind == kind)?.Card.TitleId;
+
+    public AfterFiles AfterRemovingFromArchive(IReadOnlyCollection<int> titleIds) => After;
+
     /// <summary>Logs "archive:3" and moves the cards from <see cref="TitleCards"/> to <see cref="ArchivedTitles"/>.</summary>
     public void MoveToArchive(IReadOnlyCollection<int> titleIds)
     {
@@ -521,7 +530,7 @@ internal sealed class FakeLibrary : IOwnerLibrary
         lock (CollectionRows)
         {
             return CollectionRows
-                .Select(c => new CollectionView(c.Id, c.Name, TitleCards
+                .Select(c => new CollectionView(c.Id, c.Name, TitleCards.Concat(ArchivedTitles.Select(t => t.Card))
                     .Where(t => c.TitleIds.Contains(t.TitleId) && (includeHidden || !t.Hidden))
                     .OrderBy(t => Array.IndexOf(c.TitleIds, t.TitleId)).ToList(), SavedRows.GetValueOrDefault(c.Id)?.ToList())
                 {

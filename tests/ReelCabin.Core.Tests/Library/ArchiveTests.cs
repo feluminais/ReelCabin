@@ -156,7 +156,7 @@ public sealed class ArchiveTests : IDisposable
         Assert.Null(_files.Get(file));
         var archived = Assert.Single(_library.Archived(includeHidden: false));
         Assert.True(archived.Card.Watched);
-        Assert.False(archived.Card.Archive!.CanReturn);
+        Assert.Equal((true, false), (archived.Card.NoFile, archived.Card.Archive!.CanReturn));
         var move = Assert.Single(_moves);
         Assert.Equal(ArchiveReason.FilesDeleted, move.Reason);
         Assert.Equal([new MovedTitle(dune, "Dune", false)], move.Titles);
@@ -553,6 +553,7 @@ public sealed class ArchiveTests : IDisposable
         Assert.Equal(file, _library.NextEpisodeFileId(dune));
         Assert.NotNull(_library.Title(dune)!.Archive);
         var card = Assert.Single(_library.Archived(false)).Card;
+        Assert.False(card.NoFile);
         Assert.Equal((true, true), (card.State!.OnDisk, card.Archive!.CanReturn));
         Assert.Empty(_moves);
 
@@ -654,6 +655,46 @@ public sealed class ArchiveTests : IDisposable
     }
 
     [Fact]
+    public async Task RemoveFromArchive_SaysBeforehandWhichHistoryGoes()
+    {
+        var (gone, file) = await WatchedMovie();
+        var kept = Movie("Alien", 348);
+        await FileOf(kept, @"Alien (1979)\Alien.mkv");
+        var held = Movie("Ronin", 8195);
+        await FileOf(held, @"Ronin (1998)\Ronin.mkv");
+        _collections.Create("Space", [kept]);
+        _lib.Delete(@"Dune (2021)\Dune.mkv");
+        _lib.Delete(@"Alien (1979)\Alien.mkv");
+        await Pass();
+        _library.MoveToArchive([held]);
+
+        // One goes for good, one stays in its collection, and one has its file.
+        Assert.Equal(new AfterFiles(0, Forgotten: 1), _library.AfterRemovingFromArchive([gone, kept, held]));
+        Assert.Equal(new AfterFiles(0, Forgotten: 0), _library.AfterRemovingFromArchive([kept]));
+        Assert.True(IsArchived(gone));
+    }
+
+    [Fact]
+    public async Task Search_FindsArchivedTitles_ApartFromTheLibrarys()
+    {
+        await WatchedMovie();
+        var (archived, hidden) = (Movie("Heat Wave", 2), Movie("Heatstroke", 3));
+        await FileOf(archived, @"Heat Wave (2020)\Heat Wave.mkv");
+        await FileOf(hidden, @"Heatstroke (2020)\Heatstroke.mkv");
+        Assert.Empty(_library.SearchArchive("heat", 10));
+
+        _library.MoveToArchive([archived, hidden]);
+        _library.SetTitlesHidden([hidden], true);
+
+        Assert.Equal(["Heat"], _library.SearchLocal("heat", 10).Select(t => t.Name));
+        Assert.Equal(["Heat Wave"], _library.SearchArchive("heat", 10).Select(t => t.Name));
+        Assert.Equal(["Heat Wave"], _library.SearchArchive("haet wave", 10).Select(t => t.Name)); // mistyped
+        Assert.Equal((archived, null, null),
+            (_library.ArchivedId(2, TitleKind.Movie), _library.ArchivedId(2, TitleKind.Show), _library.ArchivedId(949, TitleKind.Movie)));
+        Assert.Empty(_library.ForViewer(new Viewer(1, null, OverNetwork: true)).SearchLocal("heat wave", 10));
+    }
+
+    [Fact]
     public async Task RemoveFromArchive_LeavesATitleInItsCollection()
     {
         var (dune, _) = await WatchedMovie();
@@ -668,6 +709,27 @@ public sealed class ArchiveTests : IDisposable
     }
 
     [Fact]
+    public async Task MovieWithNoFile_CanBeMarkedWatchedAndUnwatched()
+    {
+        var (dune, _) = await WatchedMovie();
+        await _library.DeleteFromDiskAsync(_library.PreviewDelete(dune));
+
+        _library.SetTitleWatched(dune, [], false);
+        Assert.False(_library.Title(dune)!.Watched);
+        _library.MarkWatched([dune], [], true);
+        Assert.True(Assert.Single(_library.Archived(false)).Card.State!.AllWatched);
+        _library.MarkWatched([dune], [], false);
+        Assert.False(_library.Title(dune)!.Watched);
+        _library.SetTitleWatched(dune, [], true);
+
+        // A new file is watched with it, and unwatching that takes the mark back.
+        var file = await FileOf(dune, @"Dune (2021)\Dune.2160p.mkv");
+        Assert.True(_library.Title(dune)!.Watched);
+        _library.SetTitleWatched(dune, [file], false);
+        Assert.False(_library.Title(dune)!.Watched);
+    }
+
+    [Fact]
     public async Task ArchivedShow_CountsTheEpisodesWatched()
     {
         var show = Show("Lost", 4607, 3);
@@ -677,7 +739,8 @@ public sealed class ArchiveTests : IDisposable
         await _library.DeleteFromDiskAsync(_library.PreviewDelete(show));
 
         var archived = Assert.Single(_library.Archived(false));
-        Assert.Equal((1, 3, false), (archived.WatchedEpisodes, archived.AiredEpisodes, archived.Card.Watched));
+        Assert.Equal((1, 3, false, true),
+            (archived.WatchedEpisodes, archived.AiredEpisodes, archived.Card.Watched, archived.Card.State!.AnyWatched));
         var title = _library.Title(show)!;
         Assert.Equal((false, false), (title.Missing, title.Archive!.CanReturn));
         Assert.Equal([true, false, false], title.Seasons.Single().Episodes.Select(e => e.Watched));

@@ -142,6 +142,14 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
             new { key, kind = KindText(kind) });
     }
 
+    /// <summary>The archived title with this source key and kind. Null when there is none.</summary>
+    public int? ArchivedId(int key, TitleKind kind)
+    {
+        using var connection = db.Open();
+        return connection.ExecuteScalar<int?>(
+            "SELECT id FROM titles WHERE tmdb_id = @key AND kind = @kind AND archived_at IS NOT NULL", new { key, kind = KindText(kind) });
+    }
+
     /// <summary>The titles keyed by their IMDb number: the ones a source other than TMDB found.</summary>
     public IReadOnlyList<(int Key, TitleKind Kind)> ImdbKeyed()
     {

@@ -55,11 +55,24 @@ public sealed partial class LocalLibrary
 
     public int RemoveFromArchive(IReadOnlyCollection<int> titleIds)
     {
-        var snapshot = Snapshot();
-        var archived = titleIds.Where(id => snapshot.Titles.GetValueOrDefault(id) is { ArchivedAt: not null }).ToList();
-        var (titles, departure) = _archive.Forget(archived, GoneAmong(snapshot, archived.SelectMany(id => snapshot.FilesByTitle[id])));
+        var (archived, gone) = ArchivedAmong(titleIds);
+        var (titles, departure) = _archive.Forget(archived, gone);
         Settle(departure, ArchiveReason.FilesDeleted);
         return titles;
+    }
+
+    public AfterFiles AfterRemovingFromArchive(IReadOnlyCollection<int> titleIds)
+    {
+        var (archived, gone) = ArchivedAmong(titleIds);
+        return _archive.AfterForgetting(archived, gone);
+    }
+
+    // Those of the titles that are archived, and their files that are gone.
+    private (List<int> Titles, List<int> GoneFiles) ArchivedAmong(IReadOnlyCollection<int> titleIds)
+    {
+        var snapshot = Snapshot();
+        var archived = titleIds.Where(id => snapshot.Titles.GetValueOrDefault(id) is { ArchivedAt: not null }).ToList();
+        return (archived, GoneAmong(snapshot, archived.SelectMany(id => snapshot.FilesByTitle[id])));
     }
 
     /// <summary>Takes a library folder out of the app. Its titles with no file elsewhere are archived, or forgotten with the setting off.</summary>
@@ -177,4 +190,8 @@ public sealed partial class LocalLibrary
             })
             .ToList();
     }
+
+    public int? ArchivedId(int key, TitleKind kind) => _titles.ArchivedId(key, kind);
+
+    public IReadOnlyList<TitleCard> SearchArchive(string query, int limit) => Search(query, limit, archived: true);
 }
