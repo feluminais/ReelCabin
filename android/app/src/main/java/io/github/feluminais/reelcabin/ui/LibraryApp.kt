@@ -485,13 +485,17 @@ private fun NavGraphBuilder.collectionPages(navController: NavHostController, se
         val state by shared.collections.state.collectAsStateWithLifecycle()
         val titles: GridViewModel = viewModel(factory = GridViewModel.factory(session.library, MediaKind.Movie, MediaKind.Show))
         val all by titles.state.collectAsStateWithLifecycle()
+        val connected = shared.collectionEdits.value.connected
         AddTitlesScreen(
-            state.list?.firstOrNull { it.id == id },
+            id,
+            state,
             all,
             session.images,
-            shared.collectionEdits.value.connected,
-            onToggle = { shared.collections.onToggle(id, it) },
-            onRetry = titles::onRetry,
+            onToggle = if (connected) ({ shared.collections.onToggle(id, it) }) else null,
+            onRetry = {
+                shared.collections.onRetry()
+                titles.onRetry()
+            },
             onBack = { navController.navigateUp() },
         )
     }

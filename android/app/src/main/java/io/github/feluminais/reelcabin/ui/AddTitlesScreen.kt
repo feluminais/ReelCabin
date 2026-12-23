@@ -1,6 +1,7 @@
 package io.github.feluminais.reelcabin.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -31,8 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import io.github.feluminais.reelcabin.R
+import io.github.feluminais.reelcabin.library.CollectionsState
 import io.github.feluminais.reelcabin.library.GridState
-import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.ui.library.BackButton
 import io.github.feluminais.reelcabin.ui.library.CardGrid
@@ -47,23 +48,24 @@ import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
 import io.github.feluminais.reelcabin.ui.theme.reelCabinFieldColors
 
 /**
- * Every library title by name, with a tick on those in [collection]. A tap adds one or takes it out at once, so Done
- * only leads back.
+ * Every library title by name, with a tick on those in the collection. A tap adds one or takes it out at once, so Done
+ * only leads back. [onToggle] is null while there is no connection to keep a change.
  */
 @OptIn(ExperimentalMaterial3Api::class) // TopAppBar is still marked experimental in Material 3 1.4.
 @Composable
 public fun AddTitlesScreen(
-    collection: CollectionView?,
+    collectionId: Int,
+    collections: CollectionsState,
     state: GridState,
     images: ImageLoader,
-    connected: Boolean,
-    onToggle: (TitleCard) -> Unit,
+    onToggle: ((TitleCard) -> Unit)?,
     onRetry: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var find by rememberSaveable { mutableStateOf("") }
     val shown = remember(state.titles, find) { state.titles.filter { it.name.contains(find.trim(), ignoreCase = true) } }
+    val collection = collections.list?.firstOrNull { it.id == collectionId }
     val inside = remember(collection) { collection?.titles.orEmpty().mapTo(mutableSetOf()) { it.titleId } }
     Scaffold(
         modifier,
@@ -89,32 +91,45 @@ public fun AddTitlesScreen(
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .imePadding()
-            when {
-                collection == null -> PageMessage(stringResource(R.string.collection_gone), page)
-                state.failed -> PageMessage(stringResource(R.string.library_load_failed), page, onRetry)
-                state.isEmpty -> PageMessage(stringResource(R.string.library_nothing_shared), page)
-                state.loading && state.titles.isEmpty() -> PageLoading(page)
-                shown.isEmpty() -> PageMessage(stringResource(R.string.library_no_matches), page)
-                else -> CardGrid(padding, Modifier.imePadding()) {
-                    wide(KEY_HINT) {
-                        Text(
-                            stringResource(if (connected) R.string.add_titles_hint else R.string.card_not_connected),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    items(shown, key = { it.titleId }, contentType = { CARD }) { card ->
-                        PosterCard(
-                            name = card.name,
-                            detail = yearsText(card.year, card.endYear),
-                            posterPath = card.posterPath,
-                            images = images,
-                            onClick = if (connected) ({ onToggle(card) }) else null,
-                            picked = card.titleId in inside,
-                        )
-                    }
+            LoadedCollections(collections, onRetry, page) {
+                when {
+                    collection == null -> PageMessage(stringResource(R.string.collection_gone), page)
+                    state.failed -> PageMessage(stringResource(R.string.library_load_failed), page, onRetry)
+                    state.isEmpty -> PageMessage(stringResource(R.string.library_nothing_shared), page)
+                    state.loading && state.titles.isEmpty() -> PageLoading(page)
+                    shown.isEmpty() -> PageMessage(stringResource(R.string.library_no_matches), page)
+                    else -> Choices(shown, inside, images, padding, onToggle)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Choices(
+    titles: List<TitleCard>,
+    inside: Set<Int>,
+    images: ImageLoader,
+    padding: PaddingValues,
+    onToggle: ((TitleCard) -> Unit)?,
+) {
+    CardGrid(padding, Modifier.imePadding()) {
+        wide(KEY_HINT) {
+            Text(
+                stringResource(if (onToggle != null) R.string.add_titles_hint else R.string.card_not_connected),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        items(titles, key = { it.titleId }, contentType = { CARD }) { card ->
+            PosterCard(
+                name = card.name,
+                detail = yearsText(card.year, card.endYear),
+                posterPath = card.posterPath,
+                images = images,
+                onClick = onToggle?.let { { it(card) } },
+                picked = card.titleId in inside,
+            )
         }
     }
 }

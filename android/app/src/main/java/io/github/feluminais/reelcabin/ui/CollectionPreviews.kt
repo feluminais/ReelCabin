@@ -131,10 +131,10 @@ internal fun CollectionsColorsPreview() {
 private fun AddTitles() {
     ReelCabinTheme {
         AddTitlesScreen(
-            previewCollections[1],
+            previewCollections[1].id,
+            CollectionsState(previewCollections, loading = false),
             GridState(previewCards, loading = false),
             previewImages(),
-            connected = true,
             onToggle = {},
             onRetry = {},
             onBack = {},

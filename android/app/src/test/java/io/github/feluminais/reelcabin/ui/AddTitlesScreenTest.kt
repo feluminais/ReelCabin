@@ -1,5 +1,8 @@
 package io.github.feluminais.reelcabin.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -9,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import io.github.feluminais.reelcabin.R
+import io.github.feluminais.reelcabin.library.CollectionsState
 import io.github.feluminais.reelcabin.library.GridState
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
 import org.junit.Rule
@@ -25,6 +29,7 @@ class AddTitlesScreenTest {
 
     private val noir = previewCollection(1, "Noir", previewCards.take(1))
     private var toggled = emptyList<String>()
+    private var retries = 0
 
     @Test
     fun ATap_TellsWhichTitle_AndMembersAreTicked() {
@@ -56,16 +61,31 @@ class AddTitlesScreenTest {
         compose.onNodeWithText("Dune").assertHasNoClickAction()
     }
 
-    private fun show(connected: Boolean = true) {
+    @Test
+    fun OnlyAListWithoutTheCollection_SaysItIsGone() {
+        var collections by mutableStateOf(CollectionsState())
+        show(collections = { collections })
+        compose.onNodeWithText(text(R.string.collection_gone)).assertDoesNotExist()
+
+        collections = CollectionsState(loading = false, failed = true)
+        compose.onNodeWithText(text(R.string.library_load_failed)).assertExists()
+        compose.onNodeWithText(text(R.string.library_retry)).performClick()
+        assertEquals(1, retries)
+
+        collections = CollectionsState(emptyList(), loading = false)
+        compose.onNodeWithText(text(R.string.collection_gone)).assertExists()
+    }
+
+    private fun show(connected: Boolean = true, collections: () -> CollectionsState = { CollectionsState(listOf(noir), loading = false) }) {
         compose.setContent {
             ReelCabinTheme {
                 AddTitlesScreen(
-                    noir,
+                    noir.id,
+                    collections(),
                     GridState(previewCards, loading = false),
                     previewImages(),
-                    connected,
-                    onToggle = { toggled = toggled + it.name },
-                    onRetry = {},
+                    onToggle = if (connected) ({ toggled = toggled + it.name }) else null,
+                    onRetry = { retries++ },
                     onBack = {},
                 )
             }

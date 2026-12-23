@@ -64,7 +64,7 @@ public fun CollectionsScreen(
 ) {
     val reorder = rememberReorderMode(state, edits, state.list.orEmpty().size)
     CollectionScaffold(stringResource(R.string.collections), onBack, modifier, reorder) { padding ->
-        Loaded(state, onRetry, Modifier.padding(padding)) { collections ->
+        LoadedCollections(state, onRetry, Modifier.padding(padding)) { collections ->
             if (reorder.on) {
                 ReorderGrid(collections, { it.id }, padding, edits.order.onReorder) { collection, placed ->
                     CollectionTile(collection, images, onClick = null, placed)
@@ -106,7 +106,7 @@ public fun CollectionScreen(
         reorder,
         actions = { shown?.let { MoreButton(edits.actionsFor(it)) } },
     ) { padding ->
-        Loaded(state, onRetry, Modifier.padding(padding)) {
+        LoadedCollections(state, onRetry, Modifier.padding(padding)) {
             when {
                 shown == null -> PageMessage(stringResource(R.string.collection_gone), Modifier.padding(padding))
                 reorder.on -> ReorderGrid(
@@ -201,7 +201,7 @@ private fun Titles(
 
 /** The state's collections when there are some to show, else why there are none. */
 @Composable
-private fun Loaded(
+internal fun LoadedCollections(
     state: CollectionsState,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
