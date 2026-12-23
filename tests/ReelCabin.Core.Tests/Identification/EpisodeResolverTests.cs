@@ -34,6 +34,31 @@ public class EpisodeResolverTests
             () => Task.FromResult<IReadOnlyList<int>>([.. byNumber.Keys.Order()]));
     }
 
+    private static Task<EpisodeMatch?> UnlistedAsync(ParsedMedia parsed) => EpisodeResolver.ResolveAsync(
+        parsed,
+        number => Task.FromResult<SeasonDetails?>(new SeasonDetails(number, []) { From = TitleSource.Wikidata }),
+        () => Task.FromResult<IReadOnlyList<int>>([]));
+
+    [Fact]
+    public async Task ASeasonItsSourceDoesNotList_TakesTheFilesOwnNumbers()
+    {
+        var match = await UnlistedAsync(Parsed(2, [5, 6]));
+
+        Assert.Equal([(2, 5), (2, 6)], Keys(match!.Episodes));
+        Assert.All(match.Episodes, e => Assert.Equal("", e.Name));
+    }
+
+    [Fact]
+    public async Task ASeasonItsSourceDoesNotList_TakesTheFilesTitleAsTheEpisodesName()
+    {
+        var match = await UnlistedAsync(Parsed(null, [3], "Bit by a Dead Bee"));
+
+        Assert.Equal((1, 3, "Bit by a Dead Bee"), match!.Episodes.Select(e => (e.Season, e.Number, e.Name)).Single());
+    }
+
+    [Fact]
+    public async Task ASeasonItsSourceDoesNotList_NeedsANumber() => Assert.Null(await UnlistedAsync(Parsed(1, [], "Pilot")));
+
     [Theory]
     [InlineData(null)]
     [InlineData("Second")]

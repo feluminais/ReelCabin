@@ -61,30 +61,32 @@ public static class FieldCatalog
     private const TitleSource Tmdb = TitleSource.Tmdb;
     private const TitleSource Omdb = TitleSource.Omdb;
     private const TitleSource Both = TitleSource.Tmdb | TitleSource.Omdb;
+    private const TitleSource TmdbOrWiki = TitleSource.Tmdb | TitleSource.Wikidata;
+    private const TitleSource Every = TitleSource.Tmdb | TitleSource.Omdb | TitleSource.Wikidata;
 
     public static IReadOnlyList<TitleField> All { get; } =
     [
         new(TitleFields.Tagline, Tmdb, Tmdb),
-        new(TitleFields.Description, Both, Both, OnPage: true),
-        new(TitleFields.Genres, Both, Both, OnPage: true, Filter: true),
-        new(TitleFields.Runtime, Both, Both, OnPage: true, Filter: true),
+        new(TitleFields.Description, Every, Every, OnPage: true),
+        new(TitleFields.Genres, Every, Every, OnPage: true, Filter: true),
+        new(TitleFields.Runtime, Every, Every, OnPage: true, Filter: true),
         new(TitleFields.AgeRating, Both, Both, OnPage: true, Filter: true),
-        new(TitleFields.Director, Both, Both, OnPage: true, Filter: true),
-        new(TitleFields.Writers, Both, Tmdb, Filter: true), // OMDb names a show's creators as its writers
-        new(TitleFields.Cast, Both, Both, OnPage: true, Filter: true),
-        new(TitleFields.Countries, Both, Both, OnPage: true, Filter: true),
-        new(TitleFields.Language, Both, Both, Filter: true),
-        new(TitleFields.ReleaseDate, Both, Both),
+        new(TitleFields.Director, Every, Every, OnPage: true, Filter: true),
+        new(TitleFields.Writers, Every, Tmdb, Filter: true), // OMDb names a show's creators as its writers
+        new(TitleFields.Cast, Every, Every, OnPage: true, Filter: true),
+        new(TitleFields.Countries, Every, Every, OnPage: true, Filter: true),
+        new(TitleFields.Language, Every, Every, Filter: true),
+        new(TitleFields.ReleaseDate, Every, Every),
         new(TitleFields.Status, TitleSource.None, Tmdb, Filter: true),
-        new(TitleFields.Episodes, TitleSource.None, Both),
-        new(TitleFields.Studios, Both, Tmdb, Filter: true),
-        new(TitleFields.Collection, Tmdb, TitleSource.None, Filter: true),
+        new(TitleFields.Episodes, TitleSource.None, Every),
+        new(TitleFields.Studios, Every, TmdbOrWiki, Filter: true),
+        new(TitleFields.Collection, TmdbOrWiki, TitleSource.None, Filter: true),
         new(TitleFields.Keywords, Tmdb, Tmdb, Filter: true),
         new(TitleFields.CriticScores, Omdb, Omdb),
         new(TitleFields.Awards, Omdb, Omdb),
         new(TitleFields.BoxOffice, Both, TitleSource.None),
         new(TitleFields.Trailer, Tmdb, Tmdb),
-        new(TitleFields.Links, Both, Both),
+        new(TitleFields.Links, Every, Every),
     ];
 
     /// <summary>What the title page shows until someone chooses.</summary>

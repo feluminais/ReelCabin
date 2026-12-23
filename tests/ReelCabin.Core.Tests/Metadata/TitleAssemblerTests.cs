@@ -12,6 +12,7 @@ public sealed class TitleAssemblerTests : IDisposable
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "reelcabin-assembler-" + Guid.NewGuid().ToString("N"));
     private readonly FakeTitleSource _tmdb = new(TitleSource.Tmdb);
     private readonly FakeTitleSource _omdb = new(TitleSource.Omdb);
+    private readonly FakeTitleSource _wikidata = new(TitleSource.Wikidata) { IsOn = false };
     private readonly FakeClock _clock = new();
     private readonly TitleIdStore _ids;
     private readonly SourceAnswerStore _answers;
@@ -32,7 +33,7 @@ public sealed class TitleAssemblerTests : IDisposable
 
     private TitleFields _wanted;
 
-    private TitleAssembler Assembler => new([_tmdb, _omdb], _ids, _answers, _ => _wanted);
+    private TitleAssembler Assembler => new([_tmdb, _omdb, _wikidata], _ids, _answers, _ => _wanted);
 
     // Nothing to fill: a description, a poster, a genre and an actor.
     private static TitleDetails Complete(int id, TitleSource from = TitleSource.Tmdb) =>
@@ -57,6 +58,45 @@ public sealed class TitleAssemblerTests : IDisposable
         Assert.Equal("tt0944947", title.ImdbId);
         Assert.Equal(1399, _ids.Get(-944947, TitleKind.Show).TmdbId);
         Assert.Empty(_omdb.TitleAsks);
+    }
+
+    [Fact]
+    public async Task ATitleWithOnlyAPosterMissing_DoesNotAskWikidata()
+    {
+        _wikidata.IsOn = true;
+        _omdb.OnTitle(Got(-944947, TitleSource.Omdb) with { PosterPath = null });
+        _tmdb.IsOn = false;
+
+        await Assembler.GetTitleAsync(-944947, TitleKind.Show, Ct);
+
+        Assert.Empty(_wikidata.TitleAsks);
+    }
+
+    [Fact]
+    public async Task AMissingDescription_ComesFromWikipedia_WithItsAddress()
+    {
+        _wikidata.IsOn = true;
+        _tmdb.IsOn = false;
+        _omdb.OnTitle(Got(-944947, TitleSource.Omdb) with { Overview = null });
+        _wikidata.OnTitle(Got(-944947, TitleSource.Wikidata) with { Overview = "An American series.", OverviewUrl = "https://en.wikipedia.org/wiki/Game_of_Thrones" });
+
+        var title = await Assembler.GetTitleAsync(-944947, TitleKind.Show, Ct);
+
+        Assert.Equal(("An American series.", "https://en.wikipedia.org/wiki/Game_of_Thrones"), (title.Overview, title.OverviewUrl));
+        Assert.True(title.AnsweredBy(TitleSource.Omdb));
+    }
+
+    [Fact]
+    public async Task ATitleOnlyWikidataAnswered_LacksWhatAnyOtherSourceHas()
+    {
+        (_tmdb.IsOn, _omdb.IsOn, _wikidata.IsOn) = (false, false, true);
+        _wikidata.OnTitle(Got(-944947, TitleSource.Wikidata) with { PosterPath = null });
+        var stored = await Assembler.GetTitleAsync(-944947, TitleKind.Show, Ct);
+        Assert.False(Assembler.Lacks(stored));
+
+        _omdb.IsOn = true;
+
+        Assert.True(Assembler.Lacks(stored));
     }
 
     [Fact]

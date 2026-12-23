@@ -922,6 +922,14 @@
 
                                     <views:ImdbDataPanel x:Name="ImdbDataPanel" DataContext="{Binding ImdbData}" IsVisible="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ShowImdbData}" />
                                     <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding SourceOrder}" IsVisible="{Binding HasSourceOrder}" />
+
+                                    <StackPanel x:Name="WikidataPart" Spacing="4" IsVisible="{Binding ShowWikidata}">
+                                        <ToggleSwitch x:Name="WikidataSwitch" IsChecked="{Binding Wikidata}" OnContent="Wikidata and Wikipedia"
+                                                      OffContent="Wikidata and Wikipedia" AutomationProperties.Name="Wikidata and Wikipedia" />
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding WikidataAdds}" />
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
+                                                             Text="Needs no key. Has no posters, ratings or episode names." />
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </StackPanel>

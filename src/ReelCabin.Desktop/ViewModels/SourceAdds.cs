@@ -12,23 +12,32 @@ public static class SourceAdds
     // What they give besides the fields of a title.
     private static readonly (string Name, TitleSource From)[] Besides =
     [
-        ("titles", Keys), ("posters", Keys), ("episodes", Keys),
+        ("titles", Keys | TitleSource.Wikidata), ("posters", Keys), ("episodes", Keys),
         ("TMDB ratings", TitleSource.Tmdb), ("full cast", TitleSource.Tmdb), ("episode pictures", TitleSource.Tmdb),
         ("online filters", TitleSource.Tmdb),
         (ImdbRatings, TitleSource.Omdb),
     ];
 
-    /// <summary>"Adds awards", or "Would add awards" while the source is off.</summary>
-    public static string Line(TitleSource source, AppSettings saved)
+    /// <summary>
+    /// "Adds awards", or "Would add awards" while the source is off. Null when the others give everything it does, which
+    /// leaves it the gaps in single titles.
+    /// </summary>
+    public static string? Line(TitleSource source, AppSettings saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
 
         var others = saved.SourcesOn & ~source;
-        // Alone, "titles" stands for the fields every key brings.
+        // It brings less than a key does, so alone it says what comes with its titles.
+        if (source == TitleSource.Wikidata && others == TitleSource.None) return Said(source, saved, ["titles", "cast", "descriptions"]);
+
+        // Alone, a key's "titles" stands for the fields every key brings.
         var known = others == TitleSource.None ? Fields(Keys & ~source) : Given(others);
-        var adds = Given(source).Except(known).Where(name => name != ImdbRatings || !saved.ImdbData);
-        return (saved.SourcesOn.HasFlag(source) ? "Adds " : "Would add ") + string.Join(", ", adds);
+        var adds = Given(source).Except(known).Where(name => name != ImdbRatings || !saved.ImdbData).ToList();
+        return adds.Count == 0 ? null : Said(source, saved, adds);
     }
+
+    private static string Said(TitleSource source, AppSettings saved, IEnumerable<string> adds) =>
+        (saved.SourcesOn.HasFlag(source) ? "Adds " : "Would add ") + string.Join(", ", adds);
 
     private static IEnumerable<string> Given(TitleSource sources) =>
         Besides.Where(b => (b.From & sources) != TitleSource.None).Select(b => b.Name).Concat(Fields(sources));

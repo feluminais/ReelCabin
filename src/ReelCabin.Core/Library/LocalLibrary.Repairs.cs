@@ -109,7 +109,9 @@ public sealed partial class LocalLibrary
 
         foreach (var number in chosen.SelectMany(c => c.Proposed).Select(e => e.Season).Distinct())
         {
-            if (await TryGetSeasonAsync(tmdbId, number, ct).ConfigureAwait(false) is { } season) _titles.UpsertEpisodes(show.Id, season);
+            if (await TryGetSeasonAsync(tmdbId, number, ct).ConfigureAwait(false) is not { } season) continue;
+
+            _titles.StoreSeason(show.Id, season, chosen.SelectMany(c => c.Proposed).Select(e => new EpisodeDetails(e.Season, e.Number, "", null, null)));
         }
 
         var skipped = new List<EpisodeRepairSkipped>();

@@ -4,11 +4,12 @@ namespace ReelCabin.Core.Metadata;
 public static class TitleMerge
 {
     /// <summary>
-    /// The title lacks a description, a poster, its genres or its cast. A missing runtime or director is no gap: the
-    /// sources leave those out too often to spend a request on.
+    /// The title lacks a description, a poster, its genres or its cast, and <paramref name="source"/> may have it: Wikidata
+    /// has no posters. A missing runtime or director is no gap: the sources leave those out too often to spend a request on.
     /// </summary>
-    public static bool HasGaps(TitleDetails title) =>
-        title.Overview is null || title.PosterPath is null || title.Facts is not { Genres.Count: > 0, Cast.Count: > 0 };
+    public static bool HasGaps(TitleDetails title, TitleSource source) =>
+        title.Overview is null || (title.PosterPath is null && source != TitleSource.Wikidata)
+        || title.Facts is not { Genres.Count: > 0, Cast.Count: > 0 };
 
     /// <summary>
     /// <paramref name="title"/> with what it lacks taken from <paramref name="other"/>. Its key, kind, name, years,
@@ -20,6 +21,7 @@ public static class TitleMerge
         return title with
         {
             Overview = title.Overview ?? other.Overview,
+            OverviewUrl = title.Overview is null ? other.OverviewUrl : title.OverviewUrl,
             PosterPath = title.PosterPath ?? other.PosterPath,
             RuntimeMin = title.RuntimeMin ?? other.RuntimeMin,
             ImdbId = title.ImdbId ?? other.ImdbId,

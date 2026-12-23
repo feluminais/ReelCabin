@@ -102,6 +102,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         (_savedTmdbKey, _savedOmdbKey) = (saved.TmdbKey ?? "", saved.OmdbKey ?? "");
         (TmdbKey, OmdbKey) = (_savedTmdbKey, _savedOmdbKey);
         _savedKeys = (saved.HasTmdbKey, saved.HasOmdbKey);
+        _findsTitles = saved.CanFindTitles;
         _imdbRatings = saved.HasImdbRatings;
         ShowSources(saved);
         TitlePage = new TitlePageFieldsViewModel(SaveTitlePage, ShowsOwnerParts);
@@ -162,8 +163,38 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty]
     public partial string OmdbAdds { get; private set; } = "";
 
-    private void ShowSources(AppSettings saved) =>
-        (TmdbAdds, OmdbAdds) = (SourceAdds.Line(TitleSource.Tmdb, saved), SourceAdds.Line(TitleSource.Omdb, saved));
+    /// <summary>As <see cref="TmdbAdds"/>, for Wikidata with Wikipedia.</summary>
+    [ObservableProperty]
+    public partial string WikidataAdds { get; private set; } = "";
+
+    /// <summary>Titles are looked up at Wikidata and Wikipedia. Nothing is sent there while this is off.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowWikidata))]
+    public partial bool Wikidata { get; set; }
+
+    partial void OnWikidataChanged(bool value) => SaveChoice(s => s with { Wikidata = value }, v => Wikidata = v, value, !value, ReadSavedKeys);
+
+    /// <summary>Off, it is only offered while it has something the other sources don't.</summary>
+    public bool ShowWikidata => ShowsOwnerParts && (Wikidata || _wikidataHasMore);
+
+    private bool _wikidataHasMore;
+
+    /// <summary>The key guide's third way in: only while no key is saved.</summary>
+    public bool OffersNoKey => _savedKeys is (false, false);
+
+    [RelayCommand]
+    private void StartWithoutKey() => Wikidata = true;
+
+    private void ShowSources(AppSettings saved)
+    {
+        (TmdbAdds, OmdbAdds) = (SourceAdds.Line(TitleSource.Tmdb, saved) ?? "", SourceAdds.Line(TitleSource.Omdb, saved) ?? "");
+        var more = SourceAdds.Line(TitleSource.Wikidata, saved);
+        _wikidataHasMore = more is not null;
+        WikidataAdds = more ?? "Fills gaps in titles from the other sources";
+        Show(v => Wikidata = v, saved.Wikidata);
+        OnPropertyChanged(nameof(ShowWikidata));
+        OnPropertyChanged(nameof(OffersNoKey));
+    }
 
     // ---- TMDB key ----
 
@@ -258,8 +289,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public bool CanOpenKeyGuide => ShowsOwnerParts && _openKeyGuide is not null;
 
-    /// <summary>The guide's closing button: skipping while no key is saved, done once one is.</summary>
-    public string KeyGuideCloseText => _savedKeys is (false, false) ? "Skip for now" : "Done";
+    /// <summary>The guide's closing button: skipping while nothing finds titles, done once something does.</summary>
+    public string KeyGuideCloseText => _findsTitles ? "Done" : "Skip for now";
 
     [RelayCommand]
     private void OpenKeyGuide() => _openKeyGuide?.Invoke();
@@ -285,6 +316,9 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     // Whether a TMDB and an OMDb key are saved. What was typed and not saved yet doesn't count.
     private (bool Tmdb, bool Omdb) _savedKeys;
+
+    // A key is saved, or Wikidata is on.
+    private bool _findsTitles;
 
     // IMDb ratings are at hand: by OMDb key, from IMDb's file, or both.
     private bool _imdbRatings;
@@ -573,6 +607,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             var current = _settings.Load();
             (_savedTmdbKey, _savedOmdbKey) = (current.TmdbKey ?? "", current.OmdbKey ?? "");
             _savedKeys = (current.HasTmdbKey, current.HasOmdbKey);
+            _findsTitles = current.CanFindTitles;
             _imdbRatings = current.HasImdbRatings;
             ShowSources(current);
             TitlePage.Show(current);

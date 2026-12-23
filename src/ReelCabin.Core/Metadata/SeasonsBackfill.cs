@@ -65,9 +65,10 @@ public sealed class SeasonsBackfill : IDisposable
     {
         if (_cache.Stored(key, TitleKind.Show) is not { } show) return (false, null);
 
+        // One the library holds and the cache doesn't has only the episodes of its files, by the numbers in their names.
         var held = _titles.StoredSeasons(titleId);
         var added = false;
-        foreach (var number in show.SeasonNumbers.Where(n => n > 0 && !held.Contains(n)))
+        foreach (var number in show.SeasonNumbers.Where(n => n > 0 && (!held.Contains(n) || _cache.StoredSeason(key, n) is null)))
         {
             ct.ThrowIfCancellationRequested();
             try

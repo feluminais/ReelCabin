@@ -1485,14 +1485,37 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal("Would add IMDb ratings, Rotten Tomatoes and Metacritic, awards", vm.OmdbAdds);
     }
 
+    [AvaloniaFact]
+    public void Wikidata_IsSavedWhenSwitched_AndOfferedOnlyWhileItHasSomethingToAdd()
+    {
+        var store = Store;
+        var vm = Create(store);
+        Assert.True(vm.ShowWikidata);
+        Assert.False(store.Load().Wikidata);
+
+        vm.Wikidata = true;
+        Assert.True(store.Load().Wikidata);
+        Assert.Equal("Adds titles, cast, descriptions", vm.WikidataAdds);
+
+        vm.TmdbKey = "tmdb";
+        vm.SaveKeyCommand.Execute(null);
+        Assert.True(vm.ShowWikidata); // on, so it can be switched off
+        Assert.Equal("Fills gaps in titles from the other sources", vm.WikidataAdds);
+
+        vm.Wikidata = false;
+        Assert.False(store.Load().Wikidata);
+        Assert.False(vm.ShowWikidata);
+    }
+
     [AvaloniaTheory]
     [InlineData("none", null, null)]
     [InlineData("tmdb", "tmdb", null)]
     [InlineData("both", "tmdb", "omdb")]
+    [InlineData("wikidata", null, null)]
     public void TheSources_AreListedWithWhatEachAdds(string name, string? tmdb, string? omdb)
     {
         var store = Store;
-        store.Save(new AppSettings { TmdbKey = tmdb, OmdbKey = omdb });
+        store.Save(new AppSettings { TmdbKey = tmdb, OmdbKey = omdb, Wikidata = name == "wikidata" });
         var vm = Create(store);
         vm.ShowsKeys = true;
         var view = new SettingsView { DataContext = vm };

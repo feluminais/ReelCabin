@@ -71,7 +71,7 @@ public sealed partial class SettingsViewModel
         ShowsOtherPlayersDetails = false;
         ShowsEditedRatings = false;
         ShowsShortcuts = false;
-        ShowsKeys = !_savedKeys.Tmdb && !_savedKeys.Omdb;
+        ShowsKeys = !_findsTitles;
         ShowKey = false;
         RevealOmdbKey = false;
         var first = VisibleOutlineItems.FirstOrDefault()?.Id ?? SettingsSectionId.Display;
@@ -244,7 +244,7 @@ public sealed partial class SettingsViewModel
     private void InitNavigation()
     {
         // Open Sources automatically when nothing is configured yet. Fold once set up.
-        ShowsKeys = !_savedKeys.Tmdb && !_savedKeys.Omdb;
+        ShowsKeys = !_findsTitles;
 
         _sectionSpecs =
         [
@@ -286,7 +286,7 @@ public sealed partial class SettingsViewModel
                 () => ShowAccount,
                 () => false),
             new(SettingsSectionId.Keys, "Sources",
-                "sources api keys omdb key tmdb key imdb pack ratings file download database",
+                "sources api keys omdb key tmdb key imdb pack ratings file download database wikidata wikipedia no key",
                 () => ShowOmdbKey || ShowTmdbKey || ShowImdbData,
                 () => false),
             new(SettingsSectionId.EditedRatings, "Edited ratings",

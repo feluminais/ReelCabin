@@ -146,6 +146,30 @@ public sealed class IdentificationServiceTests : IDisposable
         Assert.Equal(count, Scalar<int>("SELECT COUNT(*) FROM review_candidates WHERE file_id = @id", new { id = file.Id }));
     }
 
+    [Fact]
+    public async Task WithoutAKey_FilesWait_AndMatchByTheirNumbersOnceWikidataIsOn()
+    {
+        _settings.Save(new AppSettings());
+        _lib.File(@"Lost\Lost.S01E02.Walkabout.mkv");
+        _lib.File(@"Lost\Lost.S01E05.mkv");
+        _tmdb.OnSearch("Lost", null, TitleKind.Show, ShowHit(-411008, "Lost", 2004))
+            .OnTitle(ShowTitle(-411008, "Lost", 2004) with { From = TitleSource.Wikidata, PosterPath = null })
+            .OnSeason(-411008, new SeasonDetails(1, []) { From = TitleSource.Wikidata });
+        _tmdb.Unavailable = UnavailableReason.NoKey;
+        await Scan();
+        await Run();
+        Assert.Equal("Lost", Row(@"Lost\Lost.S01E05.mkv").Parsed.Title);
+        Assert.NotEqual("matched", Row(@"Lost\Lost.S01E05.mkv").Status);
+
+        _tmdb.Unavailable = null;
+        _settings.Update(s => s with { Wikidata = true });
+        await Run();
+
+        Assert.All([@"Lost\Lost.S01E02.Walkabout.mkv", @"Lost\Lost.S01E05.mkv"], path => Assert.Equal("matched", Row(path).Status));
+        using var connection = _db.Open();
+        Assert.Equal(["2 Walkabout", "5 "], connection.Query<string>("SELECT number || ' ' || coalesce(name, '') FROM episodes ORDER BY number"));
+    }
+
     private void KnowLost()
     {
         _tmdb.OnSearch("Lost", null, TitleKind.Show, ShowHit(4607, "Lost", 2004))

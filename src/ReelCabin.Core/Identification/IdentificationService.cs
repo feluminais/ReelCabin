@@ -53,7 +53,7 @@ public sealed class IdentificationService : IDisposable
     private bool _started;
     private bool _disposed;
     private MetadataProblem? _keyBlock;
-    private (string?, string?) _blockedKeys;
+    private (string? Tmdb, string? Omdb, bool Wikidata) _blockedKeys;
     private readonly Func<MetadataProblem?> _standIn;
     private readonly TimeProvider _time;
     private ITimer? _resumeTimer;
@@ -445,9 +445,8 @@ public sealed class IdentificationService : IDisposable
         return _connectivity.IsOnline ? null : new MetadataProblem(UnavailableReason.Offline, ServiceInUse(settings));
     }
 
-    // The service titles are found with, as MetadataSources picks it. Null when neither has a key.
-    private static ApiService? ServiceInUse(AppSettings settings) =>
-        settings.HasTmdbKey ? ApiService.Tmdb : settings.HasOmdbKey ? ApiService.Omdb : null;
+    // The service titles are found with, as MetadataSources picks it. Null when none is on.
+    private static ApiService? ServiceInUse(AppSettings settings) => settings.TitleService;
 
     /// <summary>
     /// Publishes why the files left over wait, as the status bar's state and as one log entry that follows it, or
@@ -561,7 +560,7 @@ public sealed class IdentificationService : IDisposable
     // A key is missing for the service this one title belongs to (a TMDB title in a library found with OMDb's key, or
     // the other way round) while the key titles are found with is set: the other files can still be asked about.
     private bool IsAboutFile(MetadataProblem? problem) =>
-        problem is { Service: not null } && _settings.Load().TitleKey is not null;
+        problem is { Service: not null } && _settings.Load().CanFindTitles;
 
     /// <summary>
     /// Counts a server error for a file. True once <see cref="MaxFailuresInARow"/> requests failed with no answer in
@@ -872,7 +871,7 @@ public sealed class IdentificationService : IDisposable
 
             foreach (var season in seasons)
             {
-                if (run.StoredSeasons.Add((titleId, season.Season))) _titles.UpsertEpisodes(titleId, season);
+                if (run.StoredSeasons.Add((titleId, season.Season)) || season.IsUnlisted) _titles.StoreSeason(titleId, season, result.Episodes);
             }
 
             episodeIds.AddRange(_titles.EpisodeIds(titleId, result.Episodes.Select(e => (e.Season, e.Number))));
@@ -898,8 +897,8 @@ public sealed class IdentificationService : IDisposable
     private static ProvisionalKey KeyOf(string title, TitleKind kind, int folderId, string? showFolder) =>
         new(TitleNormalizer.Normalize(title), kind, folderId, showFolder ?? "");
 
-    private static (string? Tmdb, string? Omdb) KeysOf(AppSettings settings) =>
-        (NormalizeKey(settings.TmdbKey), NormalizeKey(settings.OmdbKey));
+    private static (string? Tmdb, string? Omdb, bool Wikidata) KeysOf(AppSettings settings) =>
+        (NormalizeKey(settings.TmdbKey), NormalizeKey(settings.OmdbKey), settings.Wikidata);
 
     private static string? NormalizeKey(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim();
 

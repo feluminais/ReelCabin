@@ -88,6 +88,7 @@ public static class EpisodeResolver
         parsed = WithoutShowName(parsed);
         var number = parsed.Season ?? 1;
         var own = await season(number).ConfigureAwait(false);
+        if (own is { IsUnlisted: true }) return parsed.Episodes.Count == 0 ? null : new EpisodeMatch(AsNumbered(parsed));
 
         if (!HasTitles(parsed) && await OtherOrderAsync().ConfigureAwait(false) is { } placed) return Placed(placed);
 
@@ -177,6 +178,20 @@ public static class EpisodeResolver
 
             return others;
         }
+    }
+
+    /// <summary>
+    /// The episodes as the file's name gives them, for a show whose source lists none to check them against
+    /// (<see cref="SeasonDetails.IsUnlisted"/>). A title in the name is the episode's when there is one for each number.
+    /// </summary>
+    public static IReadOnlyList<EpisodeDetails> AsNumbered(ParsedMedia parsed)
+    {
+        parsed = WithoutShowName(parsed);
+        var numbers = parsed.Episodes.Distinct().ToList();
+        var titles = Titles(parsed);
+        return numbers
+            .Select((number, i) => new EpisodeDetails(parsed.Season ?? 1, number, titles.Count == numbers.Count ? titles[i] : "", null, null))
+            .OrderBy(e => e.Number).ToList();
     }
 
     /// <summary>

@@ -36,6 +36,9 @@ public sealed class ApiFixturesTests
     // Android's tests want a class for every file in the folder, so what only the desktop app reads is one folder further in.
     private static readonly HashSet<Type> DesktopOnly = [typeof(TitleExtras), typeof(StudioRef)];
 
+    // Names Android has no use for, and reads as Unknown. The source of a title is never sent as Wikidata.
+    private static readonly HashSet<Enum> NotInFixtures = [ApiService.Wikimedia, TitleSource.Wikidata];
+
     private static readonly CardState Card = new(true, true, true, false, true, false, true, true, true);
 
     private static readonly TitleFacts Facts = new(["Crime", "Drama"], [new PersonRef(1158, "Al Pacino")], [new PersonRef(10, "Michael Mann")], "en", 170);
@@ -198,7 +201,8 @@ public sealed class ApiFixturesTests
         if (!type.IsEnum) return JsonSerializer.SerializeToNode(samples[type], type, ApiJson.Options)!;
 
         var names = new JsonObject();
-        foreach (var value in Enum.GetValues(type)) names[value.ToString()!] = JsonSerializer.SerializeToNode(value, type, ApiJson.Options);
+        foreach (var value in Enum.GetValues(type).Cast<Enum>().Where(value => !NotInFixtures.Contains(value)))
+            names[value.ToString()] = JsonSerializer.SerializeToNode(value, type, ApiJson.Options);
         return names;
     }
 

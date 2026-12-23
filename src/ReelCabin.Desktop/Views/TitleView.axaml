@@ -474,6 +474,9 @@
 
                                 <TextBlock Text="{Binding Overview}" TextWrapping="Wrap" MaxWidth="{DynamicResource ReadingWidth}" HorizontalAlignment="Left"
                                            IsVisible="{Binding Overview, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <!-- Its licence asks for the source beside the text. -->
+                                <Button x:Name="ArticleLink" Classes="textLink" Content="Wikipedia, CC BY-SA 4.0" Command="{Binding Facts.OpenArticle}"
+                                        FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Left" IsVisible="{Binding Facts.HasArticle}" />
 
                                 <Grid IsVisible="{Binding Facts.HasRows}">
                                     <Grid.ColumnDefinitions>

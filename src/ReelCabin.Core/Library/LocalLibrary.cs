@@ -591,7 +591,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         if (kind == TitleKind.Show) (match, seasons) = await ResolveEpisodesAsync(file, details, ct).ConfigureAwait(false);
 
         var titleId = _titles.Upsert(details);
-        foreach (var season in seasons) _titles.UpsertEpisodes(titleId, season);
+        foreach (var season in seasons) _titles.StoreSeason(titleId, season, match.Episodes);
         var episodeIds = _titles.EpisodeIds(titleId, match.Episodes.Select(e => (e.Season, e.Number)));
 
         var rule = withRule && kind == TitleKind.Show ? RuleOf(file) : null;
@@ -670,13 +670,15 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         }
 
         var titleId = _titles.Upsert(details);
-        foreach (var season in seasons) _titles.UpsertEpisodes(titleId, season);
+        foreach (var season in seasons.Where(s => !s.IsUnlisted)) _titles.UpsertEpisodes(titleId, season);
 
         var applied = new List<int>();
         foreach (var entry in proposal.Matches)
         {
             var file = entry.FileId == chosen.Id ? chosen : _files.Get(entry.FileId);
             if (file is null || file.Missing || (file.Id != chosen.Id && !IsWaiting(file))) continue;
+
+            foreach (var season in seasons.Where(s => s.IsUnlisted)) _titles.StoreSeason(titleId, season, EpisodeResolver.AsNumbered(file.Parsed));
 
             var episodeIds = _titles.EpisodeIds(titleId, entry.Episodes.Select(e => (e.Season, e.Number)));
             _matches.SetUserMatch(file.Id, titleId, episodeIds, file.Id == chosen.Id && proposal.Remember ? RuleOf(chosen) : null, entry.Part);

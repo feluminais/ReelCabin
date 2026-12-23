@@ -18,6 +18,9 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
     /// <summary>More than anyone looks through. A popular film has a few hundred.</summary>
     private const int MaxPosters = 60;
 
+    internal const int RequestsPerSecond = 20;
+    internal static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(2);
+
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
     private readonly HttpClient _http;
@@ -37,7 +40,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
         _keyAccessor = keyAccessor;
         _hub = hub;
         _budget = budget;
-        _queue = new RequestQueue(timeProvider);
+        _queue = new RequestQueue(ApiService.Tmdb, RequestsPerSecond, RetryAfter, timeProvider);
         _log = new ServiceLog(hub, ApiService.Tmdb, timeProvider);
     }
 

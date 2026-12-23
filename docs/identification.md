@@ -8,8 +8,10 @@ ReelCabin reads the whole path, folder names included, and handles release noise
    `S01E01`, `S01E01-E02`, `1x02` and season folders are read. A bare episode number counts when the folder is one season.
 3. TMDB is searched, retrying with shorter titles and without the year when nothing fits. While TMDB's request limit is
    used up, OMDb is searched when it has a key. A file OMDb can't place waits for TMDB and doesn't go to Needs review.
+   With no key, Wikidata is searched if you [chose to start without one](api-keys.md#without-a-key).
 4. Candidates are scored on title similarity, year, type and popularity, and checked against the episode list, episode titles
-   and the file's duration (read with the `ffprobe` that comes with ReelCabin).
+   and the file's duration (read with the `ffprobe` that comes with ReelCabin). Wikidata has no episode lists, so there the
+   season and number in the file's name decide. A file without a season counts as season 1.
 5. A confident match is accepted. Anything else goes to **Needs review** with candidates and a title search, and your choice is
    remembered for the other episodes of the same show folder.
 

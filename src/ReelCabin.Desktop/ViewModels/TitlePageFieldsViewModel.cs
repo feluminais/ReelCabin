@@ -110,8 +110,9 @@ public sealed partial class TitlePageFieldsViewModel(
     private static TitleFields Chosen(IEnumerable<TitlePageField> fields) =>
         fields.Where(f => f.IsOn).Aggregate(TitleFields.None, (set, f) => set | f.Field);
 
+    // The keys that would bring it. Wikidata is no better way to a field a key gives.
     private static string NeedsOf(TitleFields field, TitleKind kind) =>
-        FieldCatalog.All.First(f => f.Field == field).Sources(kind) switch
+        (FieldCatalog.All.First(f => f.Field == field).Sources(kind) & ~TitleSource.Wikidata) switch
         {
             TitleSource.Tmdb => "Needs a TMDB key",
             TitleSource.Omdb => "Needs an OMDb key",

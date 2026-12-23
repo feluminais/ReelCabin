@@ -66,7 +66,7 @@ public sealed class AppHost(
     private int _lastSource;
     private int _lastService;
     private MetadataProblem? _lastPause;
-    private (bool Tmdb, bool Omdb, TitleFields Movies, TitleFields Shows) _lastFields;
+    private (TitleSource Sources, TitleFields Movies, TitleFields Shows) _lastFields;
     private ITimer? _recheckTimer;
 
     /// <summary>The background startup. Completes when the first scans, identification and refresh are done.</summary>
@@ -295,7 +295,7 @@ public sealed class AppHost(
         var current = settings.Load();
         lock (_keyGate)
         {
-            hub.SetKeyState(current.TitleKey is null ? KeyState.Missing : KeyState.Ok);
+            hub.SetKeyState(current.CanFindTitles ? KeyState.Ok : KeyState.Missing);
             hub.SetRatingsKeyState(KeyState.Ok);
         }
 
@@ -399,8 +399,8 @@ public sealed class AppHost(
 
     private const string FieldsFailure = "Couldn't load title details";
 
-    private static (bool Tmdb, bool Omdb, TitleFields Movies, TitleFields Shows) FieldsInUse(AppSettings current) =>
-        (current.HasTmdbKey, current.HasOmdbKey, current.WantedFields(TitleKind.Movie), current.WantedFields(TitleKind.Show));
+    private static (TitleSource Sources, TitleFields Movies, TitleFields Shows) FieldsInUse(AppSettings current) =>
+        (current.SourcesOn, current.WantedFields(TitleKind.Movie), current.WantedFields(TitleKind.Show));
 
     // A source that was switched on, or a field only one source has, can add to the titles already stored.
     private void SyncFields(AppSettings current)
@@ -417,8 +417,10 @@ public sealed class AppHost(
         lock (_backfillGate) _backfill = Task.WhenAll(_backfill, BackfillOneAsync(RunAgainAsync, FieldsFailure, _stopping.Token));
 
         // A run already going has passed titles by the settings as they were, so another follows it.
+        // The seasons come after: a show read again can have some its last source had no list of.
         async Task<int> RunAgainAsync(CancellationToken ct) =>
-            await fields.RunAsync(ct).ConfigureAwait(false) + await fields.RunAsync(ct).ConfigureAwait(false);
+            await fields.RunAsync(ct).ConfigureAwait(false) + await fields.RunAsync(ct).ConfigureAwait(false)
+            + await seasons.RunAsync(ct).ConfigureAwait(false);
     }
 
     private async Task BackfillOneAsync(Func<CancellationToken, Task<int>> run, string failure, CancellationToken ct)
@@ -579,9 +581,8 @@ public sealed class AppHost(
         if (Interlocked.Exchange(ref _lastService, service) != service) connectivity.CheckSoon();
     }
 
-    /// <summary>The service titles are found with: OMDb when only it has a key, TMDB otherwise.</summary>
-    public static ApiService ServiceInUse(AppSettings current) =>
-        current is { HasTmdbKey: false, HasOmdbKey: true } ? ApiService.Omdb : ApiService.Tmdb;
+    /// <summary>The service titles are found with. TMDB while none is set up.</summary>
+    public static ApiService ServiceInUse(AppSettings current) => current.TitleService ?? ApiService.Tmdb;
 
     // The rating the library shows first follows the keys and the choice. It is read from the cache, so nothing is fetched.
     private void SyncRatingSource(RatingSource source)
@@ -616,7 +617,7 @@ public sealed class AppHost(
     }
 
     // A new key is assumed to work until TMDB says otherwise. TmdbClient reports Rejected on its first 401. Titles can
-    // come from OMDb instead, so a missing TMDB key is only a problem when there is no OMDb key either.
+    // come from OMDb or Wikidata instead, so a missing TMDB key is only a problem when neither is on.
     // True when the TMDB key is new.
     private bool SyncKeyState(AppSettings current)
     {
@@ -624,7 +625,7 @@ public sealed class AppHost(
         lock (_keyGate)
         {
             var added = key is not null && key != _lastKey;
-            if (key is null) hub.SetKeyState(current.HasOmdbKey ? KeyState.Ok : KeyState.Missing);
+            if (key is null) hub.SetKeyState(current.CanFindTitles ? KeyState.Ok : KeyState.Missing);
             else if (added || hub.Current.KeyState == KeyState.Missing) hub.SetKeyState(KeyState.Ok);
             _lastKey = key;
             return added;

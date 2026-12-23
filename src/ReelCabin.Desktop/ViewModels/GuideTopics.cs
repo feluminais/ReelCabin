@@ -133,7 +133,7 @@ public static class GuideTopics
     [
         new("Getting started",
         [
-            new(GuidePage.Keys, "API keys", "Add a TMDB or OMDb API key."),
+            new(GuidePage.Keys, "API keys", "Add a TMDB or OMDb API key, or start without one."),
             new(GuidePage.Folders, "Add folders", "Choose the folders that hold your media."),
         ]),
     ]);
@@ -158,7 +158,7 @@ public static class GuideTopics
     public static GuideTable MissingRatingsTable { get; } = new(
         ["Not showing", "Fix"],
         [
-            new("IMDb ratings", ["Add an OMDb key, or a TMDB key and the IMDb pack."]),
+            new("IMDb ratings", ["Add an OMDb key or the IMDb pack."]),
             new("TMDB ratings", ["Add a TMDB key."]),
             new("IMDb or TMDB, with both set up", ["Turn on IMDb ratings or TMDB ratings: in Settings > Ratings for title pages, search and the episode graph, in Settings > Title cards for cards."]),
             new("Ratings on Home, Movies or Shows", ["In Settings > Title cards, under Show ratings in, turn on Continue watching, Recently added, Movies or Shows."]),
@@ -248,7 +248,7 @@ public static class GuideTopics
                     "Episode list (below the graph): click an episode's picture or Play to watch it. The eye marks it watched. More actions (⋯) opens the episode's menu.",
                     "In your own library, an episode with no picture from TMDB shows a frame of its file, when Windows can play the format.",
                     "Show episode frames on a show's page (Settings > Anti-spoiler): turn it off to hide the pictures in the episode list.",
-                    "Refresh: fetches the title again from TMDB or OMDb.",
+                    "Refresh: fetches the title again from its source.",
                     "Ratings: click one to open the title on IMDb or TMDB in your browser.",
                     "Genres, names, studios, networks, countries and keywords: click one to list its titles.",
                     "Movies, Shows (Settings > Title page): choose what each kind of page lists, such as writers, studios, keywords or a link to the trailer.",
@@ -259,7 +259,7 @@ public static class GuideTopics
                 ]),
                 new("Posters from the files",
                 [
-                    "A title with no poster from TMDB or OMDb shows the first of these: <file name>-poster.jpg or <file name>.jpg beside a movie, then poster.jpg, folder.jpg, cover.jpg, movie.jpg or show.jpg in the movie's or show's own folder, then the cover stored inside the video file. A movie's folder picture is used only when no other title is in the folder, a show's only when no other show is.",
+                    "A title whose source has no poster shows the first of these: <file name>-poster.jpg or <file name>.jpg beside a movie, then poster.jpg, folder.jpg, cover.jpg, movie.jpg or show.jpg in the movie's or show's own folder, then the cover stored inside the video file. A movie's folder picture is used only when no other title is in the folder, a show's only when no other show is.",
                     ".jpeg, .png and .webp pictures work too.",
                 ]),
             ],
@@ -342,7 +342,7 @@ public static class GuideTopics
                 ]),
                 new("Notes",
                 [
-                    "Online results need a TMDB or OMDb key.",
+                    "Online results need a TMDB or OMDb key, or Wikidata and Wikipedia turned on in Settings > Sources. Wikidata finds whole words only: batman, not batm.",
                 ]),
             ],
             new("Open search", SearchTarget)),
@@ -372,7 +372,8 @@ public static class GuideTopics
                     [14, 14])),
                 new("Notes",
                 [
-                    "With no TMDB or OMDb key, files wait until one is added.",
+                    "Files wait until you add a TMDB or OMDb key, or turn on Wikidata and Wikipedia in Settings > Sources.",
+                    "With Wikidata, an episode goes by the season and number in its file's name. A key added later brings the episode names.",
                     "With both keys, OMDb finds titles while TMDB's request limit is reached or its key is rejected.",
                     "Tags also work as tmdb-123 or imdbid=tt0123456, in (), [] or {}.",
                 ]),
@@ -417,7 +418,7 @@ public static class GuideTopics
                     "Fix match on a show's page or card applies to the other episodes of its show folders, including ones added later.",
                     "In the Fix match window, the search also takes a year after the title (Heat 1995). Press the Up or Down arrow key to select a title, then Enter to use it.",
                     "Match automatically, in the Fix match window: drops your pick and identifies the files again.",
-                    "Fixing a match needs the internet and a TMDB or OMDb key.",
+                    "Fixing a match needs the internet, and a source of titles in Settings > Sources.",
                 ]),
             ],
             new("Open Needs review", MainWindowViewModel.ReviewPage)),
@@ -434,6 +435,7 @@ public static class GuideTopics
                     "Show TMDB first (Ratings, appears while both ratings are on): puts TMDB's rating before IMDb's, on cards too.",
                     "Show vote counts (Ratings): adds the number of votes to ratings on title pages and in search.",
                     "Episode graph ratings (Ratings): choose a source. Auto follows the order on cards and fills gaps from the other source.",
+                    "Wikidata and Wikipedia (Sources): finds titles, cast and descriptions without a key.",
                     "IMDb pack (Sources): Download to get IMDb's ratings. Update to get newer ones. Ratings saved in the library stay when you remove the pack.",
                 ]),
             ],

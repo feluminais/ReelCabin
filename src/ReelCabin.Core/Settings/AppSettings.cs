@@ -19,6 +19,12 @@ public sealed record AppSettings
     /// </summary>
     public string? OmdbKey { get; init; }
 
+    /// <summary>
+    /// Titles may be looked up at Wikidata and Wikipedia, which need no key. Off until someone chooses to start without
+    /// one: nothing is sent there before.
+    /// </summary>
+    public bool Wikidata { get; init; }
+
     [JsonIgnore]
     public bool HasTmdbKey => !string.IsNullOrWhiteSpace(TmdbKey);
 
@@ -38,11 +44,16 @@ public sealed record AppSettings
     /// <summary>The sources that can be asked for a title.</summary>
     [JsonIgnore]
     public TitleSource SourcesOn =>
-        (HasTmdbKey ? TitleSource.Tmdb : TitleSource.None) | (HasOmdbKey ? TitleSource.Omdb : TitleSource.None);
+        (HasTmdbKey ? TitleSource.Tmdb : TitleSource.None) | (HasOmdbKey ? TitleSource.Omdb : TitleSource.None)
+        | (Wikidata ? TitleSource.Wikidata : TitleSource.None);
 
-    /// <summary>The key titles are found with: TMDB's when it is set, else OMDb's. Null when neither is.</summary>
+    /// <summary>The service titles are found with: TMDB or OMDb by the key that is set, else Wikidata while it is on. Null when none is.</summary>
     [JsonIgnore]
-    public string? TitleKey => HasTmdbKey ? TmdbKey!.Trim() : HasOmdbKey ? OmdbKey!.Trim() : null;
+    public ApiService? TitleService =>
+        HasTmdbKey ? ApiService.Tmdb : HasOmdbKey ? ApiService.Omdb : Wikidata ? ApiService.Wikimedia : null;
+
+    [JsonIgnore]
+    public bool CanFindTitles => TitleService is not null;
 
     /// <summary>Which ratings are shown. <see cref="VisibleRatings"/> is what applies.</summary>
     public RatingVisibility Ratings { get; init; } = new();
@@ -69,7 +80,7 @@ public sealed record AppSettings
 
     /// <summary>
     /// The rating shown first on cards, which the library also sorts and filters by: with both sources the only one
-    /// switched on for cards, else the chosen one. IMDb's with only an OMDb key, TMDB's otherwise.
+    /// switched on for cards, else the chosen one. IMDb's without a TMDB key, TMDB's otherwise.
     /// </summary>
     [JsonIgnore]
     public RatingSource LeadRating => Lead(Ratings.CardsShowTmdb, Ratings.CardsShowImdb);
@@ -80,7 +91,7 @@ public sealed record AppSettings
 
     private RatingSource Lead(bool tmdb, bool imdb) => HasTmdbKey && HasImdbRatings
             ? tmdb == imdb ? RatingSource : imdb ? RatingSource.Imdb : RatingSource.Tmdb
-        : HasOmdbKey ? RatingSource.Imdb
+        : HasOmdbKey || (Wikidata && ImdbData) ? RatingSource.Imdb
         : RatingSource.Tmdb;
 
     /// <summary>Whose ratings colour the cells of the episode graph.</summary>
@@ -95,7 +106,7 @@ public sealed record AppSettings
     /// <summary>A question or reminder was told not to come back.</summary>
     [JsonIgnore]
     public bool SkipsQuestions =>
-        SkippedQuestions != SkippableQuestions.None || Sharing.CloseWindow != CloseWhileSharing.Ask || (KeyReminderOff && TitleKey is null);
+        SkippedQuestions != SkippableQuestions.None || Sharing.CloseWindow != CloseWhileSharing.Ask || (KeyReminderOff && !CanFindTitles);
 
     /// <summary>The same settings with every such question and reminder back.</summary>
     public AppSettings AskAgain() => this with

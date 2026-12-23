@@ -20,11 +20,13 @@ public static class Countries
         ["PS"] = "Palestine",
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
-    // What OMDb calls a country where Windows has another name for it.
+    // What OMDb and Wikidata call a country where Windows has another name for it.
     private static readonly (string Name, string Code)[] OtherNames =
     [
         ("USA", "US"), ("UK", "GB"), ("West Germany", "DE"), ("Czech Republic", "CZ"), ("Turkey", "TR"), ("Russia", "RU"),
         ("South Korea", "KR"), ("Macao", "MO"), ("Federal Republic of Yugoslavia", "YU"),
+        ("People's Republic of China", "CN"), ("Kingdom of the Netherlands", "NL"), ("German Democratic Republic", "XG"), ("British Hong Kong", "HK"),
+        ("Socialist Federal Republic of Yugoslavia", "YU"), ("State of Palestine", "PS"), ("Republic of Ireland", "IE"),
     ];
 
     private static readonly Lazy<FrozenDictionary<string, string>> Codes = new(BuildCodes);

@@ -4,10 +4,10 @@ using Dapper;
 
 namespace ReelCabin.Core.Metadata;
 
-public enum ApiService { Tmdb, Omdb }
+public enum ApiService { Tmdb, Omdb, Wikimedia }
 
 /// <summary>
-/// How many requests the app lets itself send to each metadata service: a rolling hour for both, and for OMDb (whose
+/// How many requests the app lets itself send to each metadata service: a rolling hour for each, and for OMDb (whose
 /// free key allows 1,000 a day) a rolling 24 hours as well. Every request is a row in <c>api_usage</c>, so a restart
 /// does not start the count over. A request the person asked for may use the whole allowance. One made in a
 /// <see cref="BackgroundScope"/> (an identification run) stops at <see cref="BackgroundShare"/> of each limit, the
@@ -18,6 +18,7 @@ public sealed class ApiBudget(LibraryDatabase db, TimeProvider? timeProvider = n
     public const int OmdbPerDay = 900;
     public const int OmdbPerHour = 150;
     public const int TmdbPerHour = 2000;
+    public const int WikimediaPerHour = 6000;
     public const double BackgroundShare = 0.8;
 
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
@@ -95,11 +96,21 @@ public sealed class ApiBudget(LibraryDatabase db, TimeProvider? timeProvider = n
 
     private static int Allowance(int limit) => IsBackground ? (int)(limit * BackgroundShare) : limit;
 
-    private static int HourlyLimit(ApiService service) => service == ApiService.Omdb ? OmdbPerHour : TmdbPerHour;
+    private static int HourlyLimit(ApiService service) => service switch
+    {
+        ApiService.Omdb => OmdbPerHour,
+        ApiService.Wikimedia => WikimediaPerHour,
+        _ => TmdbPerHour,
+    };
 
     private static int? DailyLimit(ApiService service) => service == ApiService.Omdb ? OmdbPerDay : null;
 
-    private static string Name(ApiService service) => service == ApiService.Omdb ? "omdb" : "tmdb";
+    internal static string Name(ApiService service) => service switch
+    {
+        ApiService.Omdb => "omdb",
+        ApiService.Wikimedia => "wikimedia",
+        _ => "tmdb",
+    };
 
     private static string Format(DateTimeOffset time) => time.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
 

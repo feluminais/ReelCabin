@@ -233,6 +233,25 @@ public sealed class TitleFactsBlockTests
     }
 
     [Fact]
+    public void ADescriptionFromWikipedia_OpensItsArticle_WhileTheDescriptionShows()
+    {
+        var opened = new List<(string, string)>();
+        var block = new TitleFactsBlock(null, openSite: (site, url) => opened.Add((site, url))) { Fields = TitleFields.Description };
+        block.ShowFacts(949, TitleKind.Movie, Facts(2));
+        block.ShowDetails(949, TitleKind.Movie, Details("R"));
+        Assert.False(block.HasArticle);
+
+        var details = Details("R") with { OverviewUrl = "https://en.wikipedia.org/wiki/Heat_(1995_film)" };
+        block.ShowDetails(949, TitleKind.Movie, details);
+        block.OpenArticle!.Execute(null);
+        Assert.Equal([("Wikipedia", "https://en.wikipedia.org/wiki/Heat_(1995_film)")], opened);
+
+        block.Fields = TitleFields.AgeRating;
+        block.ShowDetails(949, TitleKind.Movie, details);
+        Assert.False(block.HasArticle);
+    }
+
+    [Fact]
     public void TheDetails_FillInWhatTheLibraryLeftOut_AndStayThroughARefresh()
     {
         _block.Fields = TitleFields.AgeRating | TitleFields.Tagline | TitleFields.Cast;

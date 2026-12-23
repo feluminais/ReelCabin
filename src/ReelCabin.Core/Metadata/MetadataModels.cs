@@ -14,7 +14,7 @@ public sealed record ImdbRating(double Value, int Votes)
     public ImdbOrigin From { get; init; }
 }
 
-/// <param name="TmdbId">The title's id: TMDB's, or for a title found through OMDb its IMDb number as a negative (see <see cref="ImdbKeys"/>).</param>
+/// <param name="TmdbId">The title's id: TMDB's, or for a title found without TMDB its IMDb number as a negative (see <see cref="ImdbKeys"/>).</param>
 /// <param name="Rating">The rating shown first. <see cref="RatingFrom"/> says whose it is.</param>
 /// <param name="ImdbRating">The IMDb rating of a title already known to the cache. Null when it has none.</param>
 /// <param name="TmdbRating">TMDB's rating, once the cache has chosen which one leads. Before that it is <see cref="Rating"/>.</param>
@@ -71,7 +71,7 @@ public sealed record SearchCandidate(
 public sealed record PersonRef(int Id, string Name);
 
 /// <summary>An actor of a title, as its source lists them.</summary>
-/// <param name="Id">TMDB's id of the person. From OMDb, a negative id made from the name.</param>
+/// <param name="Id">TMDB's id of the person. From another source, a negative id made from the name.</param>
 /// <param name="Role">The character. For a show, the one played in the most episodes. Null when the source gives none.</param>
 /// <param name="Episodes">For a show, how many episodes the actor is in.</param>
 /// <param name="ProfilePath">TMDB's photo of the person, for the image cache.</param>
@@ -181,7 +181,7 @@ public sealed record TitleExtras
     public string? Website { get; init; }
 }
 
-/// <param name="TmdbId">The title's id: TMDB's, or for a title found through OMDb its IMDb number as a negative (see <see cref="ImdbKeys"/>).</param>
+/// <param name="TmdbId">The title's id: TMDB's, or for a title found without TMDB its IMDb number as a negative (see <see cref="ImdbKeys"/>).</param>
 /// <param name="Rating">
 /// Straight from a source, TMDB's rating (null from OMDb). Handed out by the cache, the rating shown first, and
 /// <see cref="RatingFrom"/> says whose it is.
@@ -230,6 +230,10 @@ public sealed record TitleDetails(
     /// <summary>What only the title's page shows. Null for details stored before it was collected.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TitleExtras? Extras { get; init; }
+
+    /// <summary>The Wikipedia article <see cref="Overview"/> is from. Null for a description from another source.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OverviewUrl { get; init; }
 
     /// <summary>
     /// Why a source that could have added something did not answer just now. Never stored: a copy read later is only
@@ -307,6 +311,10 @@ public sealed record SeasonDetails(int Season, IReadOnlyList<EpisodeDetails> Epi
     /// <summary>The source that answered. <see cref="AnsweredBy"/> reads it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public TitleSource From { get; init; }
+
+    /// <summary>The source lists no episodes, so the season says nothing about which ones there are.</summary>
+    [JsonIgnore]
+    public bool IsUnlisted => From == TitleSource.Wikidata;
 
     /// <summary>OMDb was asked for the scores it has beside the IMDb pack's, since the season last came from its source.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

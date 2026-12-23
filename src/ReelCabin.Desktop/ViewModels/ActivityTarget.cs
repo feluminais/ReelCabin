@@ -19,7 +19,7 @@ public abstract record ActivityTarget
     /// <summary>The page of a title in the library, by its library id.</summary>
     public sealed record LibraryTitle(int TitleId) : ActivityTarget;
 
-    /// <summary>The page of a show that is not in the library, by its TMDB id (below zero for one found through OMDb).</summary>
+    /// <summary>The page of a show that is not in the library, by its TMDB id (below zero for one found without TMDB).</summary>
     public sealed record OnlineShow(int TmdbId) : ActivityTarget;
 
     public sealed record Guide(GuidePage Page) : ActivityTarget;

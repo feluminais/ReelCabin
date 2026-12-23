@@ -7,7 +7,7 @@ using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Core.Storage;
 
-/// <param name="TmdbId">Null for a provisional title made from a file name. Below zero for one found through OMDb.</param>
+/// <param name="TmdbId">Null for a provisional title made from a file name. Below zero for one found without TMDB.</param>
 /// <param name="Rating">The rating shown first. <see cref="RatingFrom"/> says whose it is.</param>
 /// <param name="FetchedAt">When the details came from the source, in UTC. Null for a provisional title.</param>
 public sealed record TitleRow(
@@ -184,6 +184,35 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
         return connection.ExecuteScalar<int>(
             "INSERT INTO titles(tmdb_id, kind, name, year) VALUES (NULL, @kind, @name, @year) RETURNING id",
             new { kind = KindText(kind), name, year });
+    }
+
+    /// <summary>
+    /// Stores the season for files matched to <paramref name="matched"/>: every episode its source lists, or the matched
+    /// ones themselves when it lists none (<see cref="SeasonDetails.IsUnlisted"/>). One of those that is already stored
+    /// keeps what it has, and takes the name when it has none.
+    /// </summary>
+    public void StoreSeason(int titleId, SeasonDetails season, IEnumerable<EpisodeDetails> matched)
+    {
+        if (!season.IsUnlisted)
+        {
+            UpsertEpisodes(titleId, season);
+            return;
+        }
+
+        using var connection = db.Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var e in matched.Where(e => e.Season == season.Season))
+        {
+            connection.Execute(
+                """
+                INSERT INTO episodes(title_id, season, number, name) VALUES (@titleId, @Season, @Number, @Name)
+                ON CONFLICT(title_id, season, number) DO UPDATE SET name = excluded.name WHERE coalesce(episodes.name, '') = ''
+                """,
+                new { titleId, e.Season, e.Number, e.Name },
+                transaction);
+        }
+
+        transaction.Commit();
     }
 
     /// <summary>Stores every episode of the season, refreshing the ones already there.</summary>

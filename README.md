@@ -26,7 +26,8 @@ To watch someone else's library, choose **Join a shared library** when you open 
 [Connection steps](docs/sharing.md)
 
 1. For your own files, open ReelCabin and choose **Add folder**.
-2. Enter a free [TMDB or OMDb key](docs/api-keys.md) in the **API keys** guide that opens, or choose **Add key** on **Home**.
+2. Enter a free [TMDB or OMDb key](docs/api-keys.md) in the **API keys** guide that opens, or choose **Start without a key**
+   there. **Add key** on **Home** opens it again.
 3. Choose **Add folder** again and select the folders that contain your movies and shows.
 4. ReelCabin picks an installed player. You can change it in **Settings**.
 
@@ -109,7 +110,9 @@ use, change and share it, but a modified version you distribute must come with i
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata and images come from
 [The Movie Database](https://www.themoviedb.org). IMDb ratings, and titles when there is no TMDB key, come from IMDb through
-[OMDb](https://www.omdbapi.com). Screenshots show public-domain and Creative Commons movies, and shows with public-domain episodes.
+[OMDb](https://www.omdbapi.com). Without a key, titles come from [Wikidata](https://www.wikidata.org) (CC0) and
+descriptions from [Wikipedia](https://www.wikipedia.org) (CC BY-SA 4.0). Screenshots show public-domain and Creative Commons
+movies, and shows with public-domain episodes.
 
 The Hierophant Green theme uses the colours of [Gruvbox](https://github.com/morhetz/gruvbox) by Pavel Pertsev, under the MIT
 licence. The Gruvbox name belongs to that project.

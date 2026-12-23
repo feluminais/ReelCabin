@@ -573,7 +573,7 @@ public class TmdbClientTests
         Assert.Equal(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb, ex.RetryAt), next.Problem);
         Assert.Equal(4, handler.Calls);
 
-        rig.Clock.Advance(RequestQueue.DefaultRetryAfter);
+        rig.Clock.Advance(TmdbClient.RetryAfter);
         await Unavailable(() => rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct));
         Assert.Equal(8, handler.Calls);
     }

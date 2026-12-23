@@ -255,6 +255,8 @@ public sealed class MetadataCache(
         try
         {
             var (details, imdbAt, _) = await PrepareSeasonAsync(showTmdbId, season, title?.Details, entry, ct).ConfigureAwait(false);
+            if (details.IsUnlisted) return entry is null ? details : RatingProjection.Apply(entry.Details, source()); // keeps a list that is stored
+
             store.PutSeason(scope, showTmdbId, details, _clock.GetUtcNow(), imdbAt);
             hub?.Resolve(StoredKey(showTmdbId, TitleKind.Show));
             return RatingProjection.Apply(details, source()) with { ShowImdbId = title?.Details.ImdbId };
@@ -425,6 +427,7 @@ public sealed class MetadataCache(
 
         var now = _clock.GetUtcNow();
         store.PutTitle(scope, RatingProjection.Raw(title), now, titleImdbAt);
+        seasons.RemoveAll(s => s.Details.IsUnlisted);
         foreach (var (details, imdbAt) in seasons) store.PutSeason(scope, tmdbId, details, now, imdbAt);
         hub?.Resolve(StoredKey(tmdbId, kind));
 

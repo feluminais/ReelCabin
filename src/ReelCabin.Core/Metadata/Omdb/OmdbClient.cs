@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
@@ -22,7 +21,6 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
     private static readonly char[] YearDashes = ['–', '-', '—'];
-    private static readonly Lazy<FrozenDictionary<string, string>> LanguageCodes = new(BuildLanguageCodes);
 
     private readonly HttpClient _http;
     private readonly Func<string?> _keyAccessor;
@@ -482,35 +480,11 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         .Distinct(StringComparer.OrdinalIgnoreCase);
 
     private static List<PersonRef> People(string? list) =>
-        Names(list).Take(TitleFacts.MaxCast).Select(name => new PersonRef(PersonId(name), name)).ToList();
-
-    /// <summary>OMDb has no people ids. A negative id made from the name keeps a person the same across titles and apart from TMDB's.</summary>
-    internal static int PersonId(string name)
-    {
-        var hash = 2166136261u;
-        foreach (var c in name.ToUpperInvariant())
-        {
-            hash ^= c;
-            hash *= 16777619u;
-        }
-
-        return -(int)(hash & 0x3FFFFFFF) - 1;
-    }
+        Names(list).Take(TitleFacts.MaxCast).Select(name => new PersonRef(PersonIds.FromName(name), name)).ToList();
 
     // The first language OMDb lists ("English, Spanish") as an ISO 639-1 code, as TMDB gives it.
     private static string? LanguageOf(string? list) =>
-        Names(list).FirstOrDefault() is { } first && LanguageCodes.Value.TryGetValue(first, out var code) ? code : null;
-
-    private static FrozenDictionary<string, string> BuildLanguageCodes()
-    {
-        var codes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var culture in CultureInfo.GetCultures(CultureTypes.NeutralCultures))
-        {
-            if (culture.TwoLetterISOLanguageName.Length == 2) codes.TryAdd(culture.EnglishName, culture.TwoLetterISOLanguageName);
-        }
-
-        return codes.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
-    }
+        Names(list).FirstOrDefault() is { } first ? Languages.Code(first) : null;
 
     /// <summary>"N/A" is OMDb's word for no rating. It is "no rating", not a zero.</summary>
     private static ImdbRating? RatingOf(string? rating, string? votes)

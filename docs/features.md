@@ -6,10 +6,10 @@
   page through Continue watching, `A` and `D` through Recently added.
 - The window opens sized to show five titles in each Home row at your UI and tile sizes, or fewer on a small screen. Once
   you resize or maximise it, it opens the way you left it.
-- `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the description and
-  rating of a show outside your library. Type `>` for commands such as *Rescan library*. With nothing typed it lists your
-  last 20 searches. A search stays in the box for 5 minutes after you close it. Movies and shows are listed with their
-  posters.
+- `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the
+  description and rating of a show outside your library. Without a TMDB key it searches OMDb, or Wikidata when that is
+  turned on. Type `>` for commands such as *Rescan library*. With nothing typed it lists your last 20 searches. A
+  search stays in the box for 5 minutes after you close it. Movies and shows are listed with their posters.
 - `Ctrl+F` also finds genres, actors, directors, decades ("90s"), movie series, studios, networks, countries and keywords
   among your titles and your saved ones, and picking one lists what has it. A person found online lists their movies and
   shows. Filters set on one of these pages stay on for the next one opened within 30 minutes of leaving it.
@@ -111,11 +111,15 @@ none. The rating filter and the Saved page's rating sort keep working while rati
 whether to fetch them, with the number of requests and how long that takes: one request per title and one per stored
 season, in the background and within the limits below. It carries on after a restart until every title has one.
 
-**Switching keys.** Titles and their stored data stay when keys change. A title found through OMDb (stored under its IMDb
-id) gets TMDB's poster, cast and episode descriptions once a TMDB key is added.
+**Switching keys.** Titles and their stored data stay when keys change. A title found through OMDb or Wikidata (stored
+under its IMDb id) gets TMDB's poster, cast and episode descriptions once a TMDB key is added. An OMDb key gives a title
+from Wikidata its poster, rating and episodes.
 
 **With both keys.** TMDB is asked first. OMDb is asked for a title only when TMDB left out its description,
 poster, genres or cast, or when something only OMDb has is shown: Rotten Tomatoes, Metacritic and awards.
+
+**Without a key.** [Wikidata and Wikipedia](api-keys.md#without-a-key) give titles, cast and descriptions once you choose
+them. A description from Wikipedia links to its article.
 
 **What is kept and when it is checked.**
 
@@ -132,10 +136,10 @@ poster, genres or cast, or when something only OMDb has is shown: Rotten Tomatoe
 **Refresh** button. It fetches the whole show or movie again: description, ratings, episodes, and whether a show is still
 airing. It works once a minute per title. A viewer on a shared library sees the time but cannot refresh.
 
-**Request limits.** ReelCabin counts its requests and keeps them under 900 a day and 150 an hour for OMDb (its free key
-allows 1,000 a day) and 2,000 an hour for TMDB. The counts survive a restart. Over a limit it shows what it has stored and
-says when requests are possible again. With both keys, OMDb answers searches while TMDB's limit is used up or its key is
-rejected, and TMDB takes over again by itself.
+**Request limits.** ReelCabin counts its requests and keeps them under 900 a day and 150 an hour for OMDb (its free
+key allows 1,000 a day), 2,000 an hour for TMDB, and 6,000 an hour for Wikidata and Wikipedia together. The counts
+survive a restart. Over a limit it shows what it has stored and says when requests are possible again. With both keys,
+OMDb answers searches while TMDB's limit is used up or its key is rejected, and TMDB takes over again by itself.
 
 ## Library
 

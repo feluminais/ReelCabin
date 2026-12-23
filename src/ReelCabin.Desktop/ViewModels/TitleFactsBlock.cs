@@ -67,6 +67,13 @@ public sealed partial class TitleFactsBlock(
 
     public bool HasTagline => Tagline is not null;
 
+    /// <summary>Opens the article the description is from. Null when it is from another source, or the page has no description.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasArticle))]
+    public partial IRelayCommand? OpenArticle { get; private set; }
+
+    public bool HasArticle => OpenArticle is not null;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasGenres), nameof(HasAny))]
     public partial IReadOnlyList<FactLink> Genres { get; private set; } = [];
@@ -158,6 +165,9 @@ public sealed partial class TitleFactsBlock(
     private void RebuildRows()
     {
         Tagline = Fields.HasFlag(TitleFields.Tagline) ? _details?.Extras?.Tagline : null;
+        OpenArticle = Fields.HasFlag(TitleFields.Description) && openSite is not null && _details?.OverviewUrl is { } article
+            ? new RelayCommand(() => openSite("Wikipedia", article))
+            : null;
         Rows = _rows.Of(new FactSource(_kind, _key?.TmdbId, _facts, _details), Fields);
     }
 

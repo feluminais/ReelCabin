@@ -89,6 +89,41 @@ public sealed class FactRowsLayoutTests : IDisposable
         }
     }
 
+    [AvaloniaFact]
+    public async Task ADescriptionFromWikipedia_SaysSoUnderIt()
+    {
+        _hub.SetOnline(true);
+        _hub.SetKeyState(KeyState.Ok);
+        var facts = Facts with { Keywords = null, AgeRating = null };
+        _library.Details[1] = FakeLibrary.Movie(1, "The Dark Knight") with
+        {
+            TmdbId = -468569, Facts = facts, Overview = "The Dark Knight is a 2008 superhero film directed by Christopher Nolan.",
+        };
+        var page = new Titles(_library, _hub).Page(1);
+        await page.RefreshAsync();
+        page.Facts.ShowDetails(-468569, TitleKind.Movie, Movie with
+        {
+            TmdbId = -468569, Facts = facts, From = TitleSource.Wikidata, OverviewUrl = "https://en.wikipedia.org/wiki/The_Dark_Knight",
+        });
+
+        var window = new Window { Width = 1100, Height = 800, Content = new TitleView { DataContext = page } };
+        window.Show();
+        try
+        {
+            Settle(window);
+            Frames.Save(window, "title-wikipedia");
+
+            var link = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ArticleLink");
+            var description = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible && t.Text == page.Overview);
+            Assert.True(link.IsEffectivelyVisible);
+            Assert.True(In(link, window).Top >= In(description, window).Bottom);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(null, null)]
     [InlineData("a", null)]

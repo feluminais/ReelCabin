@@ -10,6 +10,7 @@ using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Metadata.Imdb;
 using ReelCabin.Core.Metadata.Omdb;
+using ReelCabin.Core.Metadata.Wikidata;
 using ReelCabin.Core.Metadata.Tmdb;
 using ReelCabin.Core.Party;
 using ReelCabin.Core.Playback;
@@ -122,14 +123,25 @@ public static class Composition
                 sp.GetRequiredService<TimeProvider>());
         });
 
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new WikidataClient(
+                sp.GetRequiredService<HttpClient>(),
+                () => settings.Load().Wikidata,
+                sp.GetRequiredService<ActivityHub>(),
+                sp.GetRequiredService<ApiBudget>(),
+                sp.GetRequiredService<TimeProvider>());
+        });
+
         services.AddSingleton(_ => new ImdbDataset(paths.ImdbData));
 
-        // The sources a title is read from: TMDB, then OMDb. The first that is on and knows the title answers, and the
-        // other fills what that answer lacks.
+        // The sources a title is read from: TMDB, OMDb, then Wikidata. The first that is on and knows the title answers, and
+        // the others fill what that answer lacks.
         services.AddSingleton<TitleIdStore>();
         services.AddSingleton(sp => new SourceAnswerStore(sp.GetRequiredService<LibraryDatabase>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new TitleAssembler(
-            [sp.GetRequiredService<TmdbClient>(), sp.GetRequiredService<OmdbClient>()],
+            [sp.GetRequiredService<TmdbClient>(), sp.GetRequiredService<OmdbClient>(), sp.GetRequiredService<WikidataClient>()],
             sp.GetRequiredService<TitleIdStore>(),
             sp.GetRequiredService<SourceAnswerStore>(),
             kind => sp.GetRequiredService<SettingsStore>().Load().WantedFields(kind)));
@@ -143,7 +155,9 @@ public static class Composition
                 () => settings.Load().HasTmdbKey,
                 () => settings.Load().HasOmdbKey,
                 sp.GetRequiredService<TitleAssembler>(),
-                sp.GetRequiredService<TitleIdStore>());
+                sp.GetRequiredService<TitleIdStore>(),
+                sp.GetRequiredService<WikidataClient>(),
+                () => settings.Load().Wikidata);
         });
 
         // What the app reads titles through: stored answers first, then the sources that are on. IMDb ratings are added

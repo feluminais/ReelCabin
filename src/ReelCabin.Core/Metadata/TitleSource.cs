@@ -13,6 +13,9 @@ public enum TitleSource
     None = 0,
     Tmdb = 1,
     Omdb = 2,
+
+    /// <summary>With Wikipedia's descriptions.</summary>
+    Wikidata = 4,
 }
 
 internal static class TitleSources

@@ -371,6 +371,22 @@ public sealed class LibraryEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, badKind.Status);
     }
 
+    [Fact]
+    public async Task Online_DoesNotNameWikidata_WhichAnOlderViewerCannotRead()
+    {
+        await using var world = await World.CreateAsync();
+        world.Fixture.Provider.Titles[(-903747, TitleKind.Show)] = new TitleDetails(-903747, TitleKind.Show, "Breaking Bad", 2008, 2013,
+            "About.", null, null, null, [], From: TitleSource.Omdb | TitleSource.Wikidata) { OverviewUrl = "https://en.wikipedia.org/wiki/Breaking_Bad" };
+        world.Fixture.Provider.Seasons[(-903747, 1)] = new SeasonDetails(1, []) { From = TitleSource.Wikidata };
+
+        var title = await world.SendAsync("GET", "/api/v1/online/tv/-903747");
+        var season = await world.SendAsync("GET", "/api/v1/online/tv/-903747/seasons/1");
+
+        Assert.DoesNotContain("Wikidata", title.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wikidata", season.Body, StringComparison.Ordinal);
+        Assert.Contains("en.wikipedia.org/wiki/Breaking_Bad", title.Body, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("..")]
     [InlineData("%2e%2e")]

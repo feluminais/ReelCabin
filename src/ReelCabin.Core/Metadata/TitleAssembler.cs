@@ -44,7 +44,7 @@ public sealed class TitleAssembler(
         var asked = first.Id;
         foreach (var source in After(first))
         {
-            if (!source.IsOn || !source.Knows(withImdbId) || (!TitleMerge.HasGaps(title) && !Adds(source.Id, asked, kind))) continue;
+            if (!source.IsOn || !source.Knows(withImdbId) || (!TitleMerge.HasGaps(title, source.Id) && !Adds(source.Id, asked, kind))) continue;
 
             asked |= source.Id;
             try
@@ -70,8 +70,11 @@ public sealed class TitleAssembler(
         var reachable = sources.Where(s => s.IsOn && s.Knows(known)).ToList();
         if (stored.Extras is null) return reachable.Count > 0;
 
-        // A source ahead of the one that answered is the link job's, which gives the title that source's data.
+        // Wikidata alone answers only while nothing else can: any other source has a poster and more.
         var answered = stored.From.Or(stored.TmdbId);
+        if (answered == TitleSource.Wikidata) return reachable.Exists(s => s.Id != TitleSource.Wikidata);
+
+        // Any other source ahead of the one that answered is the link job's, which gives the title that source's data.
         return sources.FirstOrDefault(s => stored.AnsweredBy(s.Id)) is { } first
                && After(first).Any(s => reachable.Contains(s) && !stored.AnsweredBy(s.Id) && Adds(s.Id, answered, stored.Kind));
     }

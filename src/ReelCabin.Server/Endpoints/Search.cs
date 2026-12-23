@@ -95,7 +95,7 @@ internal static class Search
             var answer = cast == true
                 ? await search.GetDetailsWithCastAsync(tmdbId, titleKind, context.RequestAborted)
                 : await search.GetOnlineDetailsAsync(tmdbId, titleKind, context.RequestAborted);
-            return answer.Value is { } details ? ApiResults.Ok(details) : ApiResults.NoAnswer(answer.Problem);
+            return answer.Value is { } details ? ApiResults.Ok(details with { From = Sent(details.From) }) : ApiResults.NoAnswer(answer.Problem);
         });
 
         // omdb=true asks for IMDb's scores as OMDb's API has them beside the IMDb pack's.
@@ -106,7 +106,7 @@ internal static class Search
             // Past its OMDb share the season comes without OMDb's scores. The IMDb pack's still show.
             var withOmdb = omdb == true && omdbHour.TryTake(UserOf(context));
             var answer = await SearchFor(context, shared).GetOnlineSeasonAsync(tmdbId, season, withOmdb, context.RequestAborted);
-            return answer.Value is { } details ? ApiResults.Ok(details) : ApiResults.NoAnswer(answer.Problem);
+            return answer.Value is { } details ? ApiResults.Ok(details with { From = Sent(details.From) }) : ApiResults.NoAnswer(answer.Problem);
         });
 
         api.MapGet("images/{width:int}/{name}", async (HttpContext context, int width, string name) =>
@@ -139,6 +139,9 @@ internal static class Search
     {
         public bool TryTake(int userId) => minute.TryTake(userId) && hour.TryTake(userId);
     }
+
+    // A viewer's PC from before Wikidata was a source can't read its name.
+    private static TitleSource Sent(TitleSource from) => from & ~TitleSource.Wikidata;
 
     private static string? Value(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 

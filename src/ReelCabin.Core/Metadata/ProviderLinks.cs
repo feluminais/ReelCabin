@@ -22,7 +22,7 @@ public static class ProviderLinks
     /// The page listing one season's episodes with their ratings. Null when the show has no page there (a show read
     /// from OMDb has none on TMDB) or its IMDb id is not known.
     /// </summary>
-    /// <param name="showId">The show's id: TMDB's, or below zero for a show found through OMDb (see <see cref="ImdbKeys"/>).</param>
+    /// <param name="showId">The show's id: TMDB's, or below zero for a show found without TMDB (see <see cref="ImdbKeys"/>).</param>
     public static string? EpisodeList(RatingSource source, int showId, string? showImdbId, int season)
     {
         if (source == RatingSource.Tmdb)

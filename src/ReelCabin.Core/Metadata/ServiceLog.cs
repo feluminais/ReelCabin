@@ -11,7 +11,7 @@ internal sealed class ServiceLog(ActivityHub hub, ApiService service, TimeProvid
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly string _name = ProblemText.Name(service);
-    private readonly string _prefix = service == ApiService.Omdb ? "omdb" : "tmdb";
+    private readonly string _prefix = ApiBudget.Name(service);
 
     /// <summary>
     /// The allowance is used up. Only a request the person asked for is reported: background work that waits for the

@@ -1,0 +1,269 @@
+{
+ "entities": {
+  "Q5393345": {
+   "type": "item",
+   "id": "Q5393345",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Vincent Hanna"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Vincent Hanna"
+    }
+   }
+  },
+  "Q270097": {
+   "type": "item",
+   "id": "Q270097",
+   "labels": {
+    "mul": {
+     "language": "mul",
+     "value": "Michael Mann"
+    },
+    "en": {
+     "language": "en",
+     "value": "Michael Mann"
+    }
+   }
+  },
+  "Q271050": {
+   "type": "item",
+   "id": "Q271050",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Anna Gunn"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Anna Gunn"
+    }
+   }
+  },
+  "Q6586283": {
+   "type": "item",
+   "id": "Q6586283",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Skyler White"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Skyler White"
+    }
+   }
+  },
+  "Q302491": {
+   "type": "item",
+   "id": "Q302491",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Aaron Paul"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Aaron Paul"
+    }
+   }
+  },
+  "Q6186746": {
+   "type": "item",
+   "id": "Q6186746",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Jesse Pinkman"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Jesse Pinkman"
+    }
+   }
+  },
+  "Q113485322": {
+   "type": "item",
+   "id": "Q113485322",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "crime drama film"
+    }
+   }
+  },
+  "Q188473": {
+   "type": "item",
+   "id": "Q188473",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "action film"
+    }
+   }
+  },
+  "Q652256": {
+   "type": "item",
+   "id": "Q652256",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "epic film"
+    }
+   }
+  },
+  "Q19367312": {
+   "type": "item",
+   "id": "Q19367312",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "crime thriller film"
+    }
+   }
+  },
+  "Q9335577": {
+   "type": "item",
+   "id": "Q9335577",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "crime television series"
+    }
+   }
+  },
+  "Q1366112": {
+   "type": "item",
+   "id": "Q1366112",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "drama television series"
+    }
+   }
+  },
+  "Q30": {
+   "type": "item",
+   "id": "Q30",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "United States"
+    }
+   }
+  },
+  "Q1860": {
+   "type": "item",
+   "id": "Q1860",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "English"
+    }
+   }
+  },
+  "Q7976": {
+   "type": "item",
+   "id": "Q7976",
+   "labels": {
+    "mul": {
+     "language": "mul",
+     "value": "American English"
+    },
+    "en": {
+     "language": "en",
+     "value": "American English"
+    }
+   }
+  },
+  "Q466459": {
+   "type": "item",
+   "id": "Q466459",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Regency Enterprises"
+    }
+   }
+  },
+  "Q294660": {
+   "type": "item",
+   "id": "Q294660",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "AMC"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "AMC"
+    }
+   }
+  },
+  "Q36949": {
+   "type": "item",
+   "id": "Q36949",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Robert De Niro"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Robert De Niro"
+    }
+   }
+  },
+  "Q41163": {
+   "type": "item",
+   "id": "Q41163",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Al Pacino"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Al Pacino"
+    }
+   }
+  },
+  "Q4500": {
+   "type": "item",
+   "id": "Q4500",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Vince Gilligan"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Vince Gilligan"
+    }
+   }
+  },
+  "Q11304653": {
+   "type": "item",
+   "id": "Q11304653",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "suspense film"
+    }
+   }
+  },
+  "Q130232": {
+   "type": "item",
+   "id": "Q130232",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "drama film"
+    }
+   }
+  }
+ },
+ "success": 1
+}

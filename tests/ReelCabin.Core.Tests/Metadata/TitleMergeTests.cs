@@ -15,21 +15,21 @@ public sealed class TitleMergeTests
         new(949, TitleKind.Movie, "Heat", 1995, null, overview, 7.9, poster, 170, [], Facts: facts ?? Full, From: TitleSource.Tmdb);
 
     [Fact]
-    public void ACompleteTitle_HasNoGaps() => Assert.False(TitleMerge.HasGaps(Tmdb()));
+    public void ACompleteTitle_HasNoGaps() => Assert.False(TitleMerge.HasGaps(Tmdb(), TitleSource.Omdb));
 
     [Theory]
     [InlineData(null, "/a.jpg")]
     [InlineData("A crew of thieves.", null)]
     public void AMissingDescriptionOrPoster_IsAGap(string? overview, string? poster) =>
-        Assert.True(TitleMerge.HasGaps(Tmdb(overview, poster)));
+        Assert.True(TitleMerge.HasGaps(Tmdb(overview, poster), TitleSource.Omdb));
 
     [Fact]
     public void NoGenresOrNoCast_IsAGap_NoDirectorIsNot()
     {
-        Assert.True(TitleMerge.HasGaps(Tmdb(facts: Full with { Genres = [] })));
-        Assert.True(TitleMerge.HasGaps(Tmdb(facts: Full with { Cast = [] })));
-        Assert.True(TitleMerge.HasGaps(Tmdb() with { Facts = null }));
-        Assert.False(TitleMerge.HasGaps(Tmdb(facts: Full with { Directors = [], RuntimeMin = null })));
+        Assert.True(TitleMerge.HasGaps(Tmdb(facts: Full with { Genres = [] }), TitleSource.Omdb));
+        Assert.True(TitleMerge.HasGaps(Tmdb(facts: Full with { Cast = [] }), TitleSource.Omdb));
+        Assert.True(TitleMerge.HasGaps(Tmdb() with { Facts = null }, TitleSource.Omdb));
+        Assert.False(TitleMerge.HasGaps(Tmdb(facts: Full with { Directors = [], RuntimeMin = null }), TitleSource.Omdb));
     }
 
     [Fact]

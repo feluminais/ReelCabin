@@ -3,7 +3,7 @@ using ReelCabin.Core.Metadata;
 namespace ReelCabin.Core.Tests.Support;
 
 /// <summary>
-/// In-memory <see cref="ITitleSource"/> standing in for TMDB or OMDb: it knows titles by the id the real one does, and
+/// In-memory <see cref="ITitleSource"/> standing in for TMDB, OMDb or Wikidata: it knows titles by the id the real one does, and
 /// answers the titles and seasons registered under that id. Asked while it is off, it fails as the real one does
 /// without a key. Every call is recorded.
 /// </summary>
@@ -86,7 +86,7 @@ public sealed class FakeTitleSource(TitleSource id) : ITitleSource
         if (Fails is not null) throw Fails;
     }
 
-    private int? OwnId(TitleIds ids) => id == TitleSource.Omdb ? ImdbKeys.FromImdb(ids.ImdbId) : ids.TmdbId;
+    private int? OwnId(TitleIds ids) => id == TitleSource.Tmdb ? ids.TmdbId : ImdbKeys.FromImdb(ids.ImdbId);
 
     private MetadataUnavailableException NoSuch(string what) =>
         new(UnavailableReason.NotFound, $"{id} has no such {what}.");
