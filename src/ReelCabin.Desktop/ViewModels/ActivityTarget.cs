@@ -12,6 +12,7 @@ public abstract record ActivityTarget
     private const string TitlePrefix = "title:";
     private const string ShowPrefix = "show:";
     private const string GuidePrefix = "guide:";
+    private const string ArchiveText = "archive";
 
     /// <summary>A page in the browser.</summary>
     public sealed record Web(string Url) : ActivityTarget;
@@ -19,10 +20,13 @@ public abstract record ActivityTarget
     /// <summary>The page of a title in the library, by its library id.</summary>
     public sealed record LibraryTitle(int TitleId) : ActivityTarget;
 
-    /// <summary>The page of a show that is not in the library, by its TMDB id (below zero for one found through OMDb).</summary>
+    /// <summary>The page of a show that is not in the library, by its TMDB id (below zero for one found without TMDB).</summary>
     public sealed record OnlineShow(int TmdbId) : ActivityTarget;
 
     public sealed record Guide(GuidePage Page) : ActivityTarget;
+
+    /// <summary>The Archive page.</summary>
+    public sealed record Archive : ActivityTarget;
 
     public string Text => this switch
     {
@@ -30,6 +34,7 @@ public abstract record ActivityTarget
         LibraryTitle title => TitlePrefix + title.TitleId.ToString(CultureInfo.InvariantCulture),
         OnlineShow show => ShowPrefix + show.TmdbId.ToString(CultureInfo.InvariantCulture),
         Guide guide => GuidePrefix + guide.Page,
+        Archive => ArchiveText,
         _ => throw new NotSupportedException(GetType().Name),
     };
 
@@ -41,6 +46,7 @@ public abstract record ActivityTarget
         if (text.StartsWith("https://", StringComparison.Ordinal)) return new Web(text);
         if (Number(text, TitlePrefix) is { } title) return new LibraryTitle(title);
         if (Number(text, ShowPrefix) is { } show) return new OnlineShow(show);
+        if (text == ArchiveText) return new Archive();
 
         return text.StartsWith(GuidePrefix, StringComparison.Ordinal)
                && Enum.TryParse<GuidePage>(text[GuidePrefix.Length..], out var page) && Enum.IsDefined(page)

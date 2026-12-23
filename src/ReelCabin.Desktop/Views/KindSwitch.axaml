@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             x:Class="ReelCabin.Desktop.Views.KindSwitch"
+             x:DataType="vm:KindSwitchViewModel">
+    <ItemsControl x:Name="Buttons" ItemsSource="{Binding Options}">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="6" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:KindOption">
+                <Button Classes="modeTab" Classes.active="{Binding IsSelected}" Content="{Binding Label}"
+                        Command="{Binding #Buttons.((vm:KindSwitchViewModel)DataContext).PickCommand}" CommandParameter="{Binding}" />
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

@@ -8,7 +8,12 @@ namespace ReelCabin.Core.Metadata;
 /// </summary>
 public static class ProblemText
 {
-    public static string Name(ApiService service) => service == ApiService.Omdb ? "OMDb" : "TMDB";
+    public static string Name(ApiService service) => service switch
+    {
+        ApiService.Omdb => "OMDb",
+        ApiService.Wikimedia => "Wikidata",
+        _ => "TMDB",
+    };
 
     /// <summary>"TMDB request limit reached", "No TMDB key", "OMDb rejected the key", "TMDB isn't answering", "Not found on TMDB" or "Offline".</summary>
     public static string Title(MetadataProblem problem)

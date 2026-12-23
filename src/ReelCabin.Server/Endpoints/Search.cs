@@ -1,3 +1,4 @@
+using System.Globalization;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Remote;
@@ -21,6 +22,9 @@ internal static class Search
     private const int TmdbCallsPerHour = 300;
     private const int OmdbCallsPerHour = 20;
     private const int ImageDownloadsPerHour = 1_000;
+
+    // Each name in a filter can cost a request of its own.
+    private const int MaxTags = 8;
 
     public static void Map(IEndpointRouteBuilder api, SharedLibrary shared, TimeProvider time)
     {
@@ -67,10 +71,17 @@ internal static class Search
             var query = context.Request.Query;
             var filter = new TitleFilter(
                 Text: Value(query["text"]), Genre: Value(query["genre"]), Actor: Value(query["actor"]), Director: Value(query["director"]),
-                Decade: Number(query["decade"]), YearFrom: Number(query["yearFrom"]), YearTo: Number(query["yearTo"]));
-            var answer = await SearchFor(context, shared).DiscoverAsync(filter, Number(query["personId"]),
-                bool.TryParse(query["acting"], out var acting) && acting,
-                bool.TryParse(query["directing"], out var directing) && directing,
+                Decade: Number(query["decade"]), YearFrom: Number(query["yearFrom"]), YearTo: Number(query["yearTo"]),
+                Kind: Named<TitleKind>(query["kind"]), Runtime: Named<RuntimeBand>(query["runtime"]), Language: Value(query["language"]),
+                MinRating: double.TryParse(query["minRating"], NumberStyles.Float, CultureInfo.InvariantCulture, out var min) ? min : null)
+            {
+                Tags = query["tag"].Take(MaxTags).Select(TagOf).OfType<TitleTag>().ToList() is { Count: > 0 } tags ? tags : [],
+            };
+            var answer = await SearchFor(context, shared).DiscoverAsync(
+                new DiscoverQuery(filter, Number(query["personId"]),
+                    bool.TryParse(query["acting"], out var acting) && acting,
+                    bool.TryParse(query["directing"], out var directing) && directing,
+                    Named<DiscoverOrder>(query["order"]) ?? DiscoverOrder.Popular),
                 context.RequestAborted);
             return answer.Value is { } titles ? ApiResults.Ok(titles) : ApiResults.NoAnswer(answer.Problem);
         });
@@ -85,7 +96,7 @@ internal static class Search
             var answer = cast == true
                 ? await search.GetDetailsWithCastAsync(tmdbId, titleKind, context.RequestAborted)
                 : await search.GetOnlineDetailsAsync(tmdbId, titleKind, context.RequestAborted);
-            return answer.Value is { } details ? ApiResults.Ok(details) : ApiResults.NoAnswer(answer.Problem);
+            return answer.Value is { } details ? ApiResults.Ok(details with { From = Sent(details.From) }) : ApiResults.NoAnswer(answer.Problem);
         });
 
         // omdb=true asks for IMDb's scores as OMDb's API has them beside the IMDb pack's.
@@ -96,7 +107,7 @@ internal static class Search
             // Past its OMDb share the season comes without OMDb's scores. The IMDb pack's still show.
             var withOmdb = omdb == true && omdbHour.TryTake(UserOf(context));
             var answer = await SearchFor(context, shared).GetOnlineSeasonAsync(tmdbId, season, withOmdb, context.RequestAborted);
-            return answer.Value is { } details ? ApiResults.Ok(details) : ApiResults.NoAnswer(answer.Problem);
+            return answer.Value is { } details ? ApiResults.Ok(details with { From = Sent(details.From) }) : ApiResults.NoAnswer(answer.Problem);
         });
 
         api.MapGet("images/{width:int}/{name}", async (HttpContext context, int width, string name) =>
@@ -130,10 +141,20 @@ internal static class Search
         public bool TryTake(int userId) => minute.TryTake(userId) && hour.TryTake(userId);
     }
 
+    // A viewer's PC from before Wikidata was a source can't read its name.
+    private static TitleSource Sent(TitleSource from) => from & ~TitleSource.Wikidata;
+
     private static string? Value(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
-    private static int? Number(string? value) => int.TryParse(value, System.Globalization.NumberStyles.None,
-        System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : null;
+    private static int? Number(string? value) =>
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
+
+    private static T? Named<T>(string? value)
+        where T : struct, Enum => Enum.TryParse<T>(value, out var named) && Enum.IsDefined(named) ? named : null;
+
+    // "Keywords:heist"
+    private static TitleTag? TagOf(string? text) =>
+        text?.Split(':', 2) is [var field, var value] && Named<TitleFields>(field) is { } known && value.Length > 0 ? new TitleTag(known, value) : null;
 
     // Built for this viewer: its library and the viewer it filters by must be the same one.
     private static ISearchService SearchFor(HttpContext context, SharedLibrary shared) =>

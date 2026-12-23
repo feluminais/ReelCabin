@@ -1,10 +1,11 @@
 using System.Net.NetworkInformation;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Metadata.Wikidata;
 
 namespace ReelCabin.Core.Metadata;
 
 /// <summary>
-/// Whether the metadata service in use can be reached: TMDB, or OMDb when only it has a key. It starts out online and
+/// Whether the metadata service in use can be reached: TMDB, or without its key OMDb, or without either Wikidata. It starts out online and
 /// goes offline when <see cref="ReportOffline"/> is called, a probe gets no answer or the network drops. While offline
 /// it probes every minute, and whenever Windows reports a network again, until the probe gets an answer.
 /// </summary>
@@ -14,6 +15,7 @@ public sealed class Connectivity : IDisposable
     public static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(10);
     public static readonly Uri ProbeUri = new("https://api.themoviedb.org/3/configuration");
     public static readonly Uri OmdbProbeUri = new("https://www.omdbapi.com/");
+    public static readonly Uri WikidataProbeUri = new("https://www.wikidata.org/w/api.php");
 
     private readonly Func<CancellationToken, Task<bool>> _probe;
     private readonly TimeProvider _time;
@@ -51,7 +53,14 @@ public sealed class Connectivity : IDisposable
         timeout.CancelAfter(ProbeTimeout);
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Head, inUse() == ApiService.Omdb ? OmdbProbeUri : ProbeUri);
+            var service = inUse();
+            using var request = new HttpRequestMessage(HttpMethod.Head, service switch
+            {
+                ApiService.Omdb => OmdbProbeUri,
+                ApiService.Wikimedia => WikidataProbeUri,
+                _ => ProbeUri,
+            });
+            if (service == ApiService.Wikimedia) request.Headers.UserAgent.ParseAdd(WikidataClient.UserAgent);
             using var _ = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             return true;
         }

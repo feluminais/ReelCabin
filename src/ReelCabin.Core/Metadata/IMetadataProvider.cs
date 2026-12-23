@@ -23,7 +23,7 @@ public interface IMetadataProvider
 
     /// <summary>Titles matching a genre, person and/or year filter. Empty from a source without discovery.</summary>
     Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
-        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
+        TitleKind kind, DiscoverQuery query, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<SearchCandidate>>([]);
 
     /// <summary>What a person acted in and directed. Empty from a source that knows no people.</summary>

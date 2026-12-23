@@ -81,12 +81,14 @@ public sealed class ConnectivityTests
     [Theory]
     [InlineData(ApiService.Tmdb, "api.themoviedb.org")]
     [InlineData(ApiService.Omdb, "www.omdbapi.com")]
+    [InlineData(ApiService.Wikimedia, "www.wikidata.org")]
     public async Task TheProbe_AsksTheServiceInUse(ApiService inUse, string host)
     {
         var asked = new List<string>();
         using var http = new HttpClient(new StubHandler((_, request) =>
         {
             asked.Add(request.RequestUri!.Host);
+            Assert.Equal(inUse == ApiService.Wikimedia, request.Headers.UserAgent.Count > 0); // Wikimedia asks for the app's name
             return new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized); // any answer means reachable
         }));
 

@@ -48,8 +48,14 @@ public sealed class SeasonsBackfillTests : IDisposable
         _tmdb.OnTitle(show);
         var id = _titles.Upsert(show);
         await _cache.GetTitleAsync(show.TmdbId, TitleKind.Show, Ct);
-        foreach (var season in held) _titles.UpsertEpisodes(id, season);
+        foreach (var season in held)
+        {
+            _tmdb.OnSeason(show.TmdbId, season);
+            _titles.UpsertEpisodes(id, await _cache.GetSeasonAsync(show.TmdbId, season.Season, Ct));
+        }
+
         _tmdb.TitleFetches.Clear();
+        _tmdb.SeasonFetches.Clear();
         return id;
     }
 
@@ -66,6 +72,17 @@ public sealed class SeasonsBackfillTests : IDisposable
         Assert.Equal(8, _titles.GetSeason(id, 3)!.Episodes.Count);
         Assert.Equal([(1, 2), (1, 3)], _tmdb.SeasonFetches);
         Assert.Empty(_tmdb.TitleFetches);
+    }
+
+    [Fact]
+    public async Task ASeasonKnownOnlyByItsFilesNumbers_GetsItsList_OnceASourceHasOne()
+    {
+        var id = await LibraryShowAsync(Show(5, 1));
+        _titles.StoreSeason(id, new SeasonDetails(1, []) { From = TitleSource.Wikidata }, [new EpisodeDetails(1, 2, "", null, null)]);
+        _tmdb.OnSeason(5, Season(1, 3));
+
+        Assert.Equal(1, await _backfill.RunAsync(Ct));
+        Assert.Equal(["S1E1", "S1E2", "S1E3"], _titles.GetSeason(id, 1)!.Episodes.Select(e => e.Name));
     }
 
     [Fact]

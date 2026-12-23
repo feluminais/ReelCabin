@@ -958,4 +958,38 @@ public sealed class MetadataCacheTests : IDisposable
 
         await Assert.ThrowsAsync<MetadataUnavailableException>(() => _cache.GetNumberingAsync(7, Ct));
     }
+
+    // ---- a TMDB title OMDb only filled ------------------------------------------------------------
+
+    private static TitleDetails Filled(TitleDetails title) =>
+        title with { From = TitleSource.Tmdb | TitleSource.Omdb, ImdbRating = 8.0, ImdbVotes = 100 };
+
+    [Fact]
+    public async Task ATitleOmdbFilled_KeepsTheFilesRating_AndTakesOmdbsWithoutOne()
+    {
+        InLibrary(2);
+        _source = RatingSource.Imdb;
+        _tmdb.OnTitle(Filled(Movie(2)));
+
+        Assert.Equal((8.0, 100), ImdbOf(await _cache.GetTitleAsync(2, TitleKind.Movie, Ct)));
+
+        _imdb.Local = new ImdbRating(8.4, 5000);
+        Assert.Equal((8.4, 5000), ImdbOf((await _cache.RefreshAsync(2, TitleKind.Movie, full: false, Ct)).Details));
+        Assert.Empty(_imdb.TitleCalls);
+
+        static (double?, int) ImdbOf(TitleDetails title) => (title.ImdbRating, title.ImdbVotes);
+    }
+
+    // OMDb sent the show's rating along with its fields. Its seasons still come from TMDB, without IMDb's scores.
+    [Fact]
+    public async Task TheSeasonsOfAShowOmdbFilled_StillMissTheirImdbRatings()
+    {
+        InLibrary(1);
+        _tmdb.OnTitle(Filled(Show(1, ongoing: false))).OnSeason(1, Season(1));
+
+        await _cache.GetTitleAsync(1, TitleKind.Show, Ct);
+        await _cache.GetSeasonAsync(1, 1, Ct);
+
+        Assert.Equal([(1, TitleKind.Show, (int?)1)], _cache.MissingImdb());
+    }
 }

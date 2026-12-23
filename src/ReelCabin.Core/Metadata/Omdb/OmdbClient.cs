@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
@@ -22,7 +21,6 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
     private static readonly char[] YearDashes = ['–', '-', '—'];
-    private static readonly Lazy<FrozenDictionary<string, string>> LanguageCodes = new(BuildLanguageCodes);
 
     private readonly HttpClient _http;
     private readonly Func<string?> _keyAccessor;
@@ -394,10 +392,45 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
             ImdbId: Text(t.ImdbId),
             ImdbRating: rating?.Value,
             ImdbVotes: rating?.Votes ?? 0,
-            Facts: new TitleFacts(Names(t.Genre).ToList(), actors, People(people), LanguageOf(t.Language), runtime),
+            Facts: new TitleFacts(Names(t.Genre).ToList(), actors, People(people), LanguageOf(t.Language), runtime)
+            {
+                // A show's writers are who it credits as the creators, above.
+                Writers = kind == TitleKind.Movie && People(t.Writer) is { Count: > 0 } writers ? writers.Take(TitleFacts.MaxWriters).ToList() : null,
+                Countries = Names(t.Country).Select(Countries.Code).OfType<string>().ToList() is { Count: > 0 } countries ? countries : null,
+                AgeRating = AgeRatings.Known(t.Rated),
+            },
             From: TitleSource.Omdb,
-            Cast: actors.Select(p => new CastMember(p.Id, p.Name)).ToList()); // names only: OMDb gives no roles
+            Cast: actors.Select(p => new CastMember(p.Id, p.Name)).ToList()) // names only: OMDb gives no roles
+        {
+            Extras = new TitleExtras
+            {
+                Released = ReleaseOf(t.Released),
+                RottenTomatoes = ScoreOf(t, "Rotten Tomatoes"),
+                Metacritic = ScoreOf(t, "Metacritic"),
+                Awards = Text(t.Awards),
+                BoxOffice = DollarsOf(t.BoxOffice),
+                Website = WebAddress.Of(Text(t.Website)),
+            },
+        };
     }
+
+    // "87%" or "74/100".
+    private static int? ScoreOf(OmdbTitle t, string source) =>
+        t.Ratings?.Find(r => r.Source == source)?.Value is { } value
+        && int.TryParse(value.AsSpan(0, value.AsSpan().IndexOfAny('%', '/') is var end and > 0 ? end : value.Length),
+            NumberStyles.None, CultureInfo.InvariantCulture, out var score) && score <= 100
+            ? score
+            : null;
+
+    // "$292,587,330".
+    private static long? DollarsOf(string? text) =>
+        Text(text) is ['$', .. var amount] && long.TryParse(amount, NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var dollars)
+        && dollars > 0
+            ? dollars
+            : null;
+
+    private static DateOnly? ReleaseOf(string? text) =>
+        DateOnly.TryParseExact(Text(text), "d MMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
 
     private static TitleKind? KindOf(string? type) => type?.ToUpperInvariant() switch
     {
@@ -446,35 +479,11 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         .Distinct(StringComparer.OrdinalIgnoreCase);
 
     private static List<PersonRef> People(string? list) =>
-        Names(list).Take(TitleFacts.MaxCast).Select(name => new PersonRef(PersonId(name), name)).ToList();
-
-    /// <summary>OMDb has no people ids. A negative id made from the name keeps a person the same across titles and apart from TMDB's.</summary>
-    internal static int PersonId(string name)
-    {
-        var hash = 2166136261u;
-        foreach (var c in name.ToUpperInvariant())
-        {
-            hash ^= c;
-            hash *= 16777619u;
-        }
-
-        return -(int)(hash & 0x3FFFFFFF) - 1;
-    }
+        Names(list).Take(TitleFacts.MaxCast).Select(name => new PersonRef(PersonIds.FromName(name), name)).ToList();
 
     // The first language OMDb lists ("English, Spanish") as an ISO 639-1 code, as TMDB gives it.
     private static string? LanguageOf(string? list) =>
-        Names(list).FirstOrDefault() is { } first && LanguageCodes.Value.TryGetValue(first, out var code) ? code : null;
-
-    private static FrozenDictionary<string, string> BuildLanguageCodes()
-    {
-        var codes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var culture in CultureInfo.GetCultures(CultureTypes.NeutralCultures))
-        {
-            if (culture.TwoLetterISOLanguageName.Length == 2) codes.TryAdd(culture.EnglishName, culture.TwoLetterISOLanguageName);
-        }
-
-        return codes.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
-    }
+        Names(list).FirstOrDefault() is { } first ? Languages.Code(first) : null;
 
     /// <summary>"N/A" is OMDb's word for no rating. It is "no rating", not a zero.</summary>
     private static ImdbRating? RatingOf(string? rating, string? votes)

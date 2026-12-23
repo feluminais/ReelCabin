@@ -599,15 +599,32 @@ public sealed class RemoteLibraryTests
         var search = new RemoteSearchService(world.Client);
         var filter = new TitleFilter(Text: "Heat", Genre: "Crime", Director: "Michael Mann", YearFrom: 1990, YearTo: 1999);
 
-        var found = await search.DiscoverAsync(filter, 42, false, true, Ct);
+        var query = new DiscoverQuery(filter, 42, Directing: true);
+
+        var found = await search.DiscoverAsync(query, Ct);
         var credits = await search.GetPersonCreditsAsync(42, Ct);
 
         Assert.Equal(movie, Assert.Single(found.Value!));
         Assert.Equal([movie with { Role = "Neil", Billing = 1 }, part], credits.Value!.Acting);
         Assert.All(credits.Value.Acting, c => Assert.Equal(PartSize.Main, c.PartSize)); // a viewer filters by it too
         Assert.Equal(2, world.Fixture.Provider.Discoveries.Count);
-        Assert.All(world.Fixture.Provider.Discoveries, request =>
-            Assert.Equal((filter, 42, false, true), (request.Filter, request.PersonId, request.Acting, request.Directing)));
+        Assert.All(world.Fixture.Provider.Discoveries, request => Assert.True(query.Asks(request.Query)));
+    }
+
+    [Fact]
+    public async Task Search_DiscoveryCarriesEveryPartOfTheFilter()
+    {
+        await using var world = await World.StartAsync();
+        var filter = new TitleFilter(Kind: TitleKind.Movie, MinRating: 6.5, Runtime: RuntimeBand.UpTo90, Language: "fr")
+        {
+            Tags = [new(TitleFields.Keywords, "heist: the big one"), new(TitleFields.Countries, "United States")],
+        };
+        var query = new DiscoverQuery(filter, Order: DiscoverOrder.Newest);
+
+        await new RemoteSearchService(world.Client).DiscoverAsync(query, Ct);
+
+        Assert.All(world.Fixture.Provider.Discoveries, request => Assert.True(query.Asks(request.Query)));
+        Assert.NotEmpty(world.Fixture.Provider.Discoveries);
     }
 
     [Fact]

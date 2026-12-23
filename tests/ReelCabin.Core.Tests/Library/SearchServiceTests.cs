@@ -354,14 +354,15 @@ public sealed class SearchServiceTests : IDisposable
         _tmdb.Discoveries[TitleKind.Show] = [show];
         var filter = new TitleFilter(Genre: "Crime", YearFrom: 1990, YearTo: 1999);
 
-        var found = await _service.DiscoverAsync(filter, 5, acting: false, directing: true, Ct);
+        var query = new DiscoverQuery(filter, 5, Directing: true);
+
+        var found = await _service.DiscoverAsync(query, Ct);
         _tmdb.Unavailable = UnavailableReason.Offline;
-        var unavailable = await _service.DiscoverAsync(filter, 5, acting: false, directing: true, Ct);
+        var unavailable = await _service.DiscoverAsync(query, Ct);
 
         Assert.Equal([movie, show], found.Value);
         Assert.Equal(2, _tmdb.DiscoveryRequests.Count);
-        Assert.All(_tmdb.DiscoveryRequests, request => Assert.Equal((filter, 5, false, true),
-            (request.Filter, request.PersonId, request.Acting, request.Directing)));
+        Assert.All(_tmdb.DiscoveryRequests, request => Assert.Equal(query, request.Query));
         Assert.Null(unavailable.Value);
         Assert.Equal(UnavailableReason.Offline, unavailable.Problem?.Reason);
     }
@@ -373,10 +374,20 @@ public sealed class SearchServiceTests : IDisposable
         var movie = Hit(10, "Heat");
         _tmdb.Discoveries[TitleKind.Movie] = [movie];
 
-        var result = await _service.DiscoverAsync(new TitleFilter(Director: "Michael Mann"), null, false, true, Ct);
+        var result = await _service.DiscoverAsync(new DiscoverQuery(new TitleFilter(Genre: "Crime", Director: "Michael Mann")), Ct);
 
         Assert.Equal(movie, Assert.Single(result.Value!));
-        Assert.All(_tmdb.DiscoveryRequests, request => Assert.Equal(42, request.PersonId));
+        Assert.All(_tmdb.DiscoveryRequests, request => Assert.Equal((42, false, true), (request.Query.PersonId, request.Query.Acting, request.Query.Directing)));
+    }
+
+    [Fact]
+    public async Task Discover_TakesANetworksIdFromAShowInTheLibrary()
+    {
+        _library.Add(Card(1, "Breaking Bad", TitleKind.Show) with { Facts = new TitleFacts([], [], []) { Studios = [new StudioRef("AMC", 174)] } });
+
+        await _service.DiscoverAsync(new DiscoverQuery(new TitleFilter { Tags = [new TitleTag(TitleFields.Studios, "AMC")] }), Ct);
+
+        Assert.All(_tmdb.DiscoveryRequests, request => Assert.Equal(174, request.Query.NetworkId));
     }
 
     // Gives the title a file row, which puts it in the library.
@@ -616,7 +627,8 @@ public sealed class SearchServiceTests : IDisposable
         public void RestoreRecent(int titleId) => throw new NotSupportedException();
         public void ResetTitles(IReadOnlyCollection<int> titleIds) => throw new NotSupportedException();
         public IReadOnlyList<TitleCard> RecentlyAdded(int limit, TitleKind? kind = null) => throw new NotSupportedException();
-        public IReadOnlyList<TitleCard> Titles(TitleKind kind, TitleSort sort, bool includeHidden) => throw new NotSupportedException();
+        public IReadOnlyList<TitleCard> Titles(TitleKind kind, TitleSort sort, bool includeHidden) => _cards.Where(c => c.Kind == kind).ToList();
+
         public TitleDetailsView? Title(int titleId) => throw new NotSupportedException();
         public IReadOnlyList<ReviewItem> NeedsReview() => throw new NotSupportedException();
         public int NeedsReviewCount() => throw new NotSupportedException();

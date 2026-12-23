@@ -231,7 +231,12 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         _capabilities = capabilities ?? AppCapabilities.Local;
         _menu = menu;
         _ratings = ratings;
-        Filter = new FilterBarViewModel(showSeen: true, showHiddenSwitch: CanShowHidden, minimumVotes: null);
+        Filter = new FilterBarViewModel(showSeen: true, showHiddenSwitch: CanShowHidden, minimumVotes: null)
+        {
+            FindOnline = actions.Browse is { } browse
+                ? () => browse(BrowseTarget.Online(kind), Filter!.Picks with { DownloadedOnly = false, Seen = null })
+                : null,
+        };
         Filter.Changed += ApplyFilter;
         Filter.PropertyChanged += (_, e) =>
         {

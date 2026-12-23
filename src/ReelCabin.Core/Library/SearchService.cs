@@ -103,24 +103,31 @@ public sealed partial class SearchService(
     [GeneratedRegex(@"^(?<title>.*\S)\s+\(?(?<year>(19|20)\d\d)\)?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
     private static partial Regex TrailingYear();
 
-    public async Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(
-        TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
+    public async Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(DiscoverQuery query, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(query);
         if (!connectivity.IsOnline) return new(null, Offline);
 
         try
         {
-            if (personId is not > 0 && (filter.Actor ?? filter.Director) is { } name)
+            if (query.PersonId is not > 0 && (query.Filter.Actor ?? query.Filter.Director) is { } name)
             {
                 var people = (await provider.SearchEverythingAsync(name, ct).ConfigureAwait(false)).People;
-                personId = people.FirstOrDefault(person => TitleNormalizer.Normalize(person.Name) == TitleNormalizer.Normalize(name))?.Id;
+                var personId = people.FirstOrDefault(person => TitleNormalizer.Normalize(person.Name) == TitleNormalizer.Normalize(name))?.Id;
                 // TMDB lists a person's titles by their id only.
                 if (personId is not > 0) return new([]);
+                query = query with
+                {
+                    PersonId = personId, Acting = query.Acting || query.Filter.Actor is not null, Directing = query.Directing || query.Filter.Director is not null,
+                };
             }
 
+            if (query.NetworkId is null && query.Filter.Tags.FirstOrDefault(tag => tag.Field == TitleFields.Studios) is { } studio)
+                query = query with { NetworkId = NetworkId(studio.Value) };
+
             var byKind = await Task.WhenAll(Enum.GetValues<TitleKind>()
-                .Select(kind => provider.DiscoverAsync(kind, filter, personId, acting, directing, ct))).ConfigureAwait(false);
+                .Select(kind => provider.DiscoverAsync(kind, query, ct))).ConfigureAwait(false);
             return new(byKind.SelectMany(found => found).DistinctBy(c => (c.TmdbId, c.Kind)).ToList());
         }
         catch (MetadataUnavailableException e)
@@ -128,6 +135,9 @@ public sealed partial class SearchService(
             return new(null, Failure(e));
         }
     }
+
+    private int? NetworkId(string name) => library.Titles(TitleKind.Show, TitleSort.Name, includeHidden: false)
+        .SelectMany(show => show.Facts?.Studios ?? []).FirstOrDefault(network => string.Equals(network.Name, name, StringComparison.OrdinalIgnoreCase))?.Id;
 
     /// <summary>The local title of an online hit, left out when the viewer can't reach it so a search doesn't reveal it.</summary>
     private int? ReachableTitleId(SearchCandidate candidate)

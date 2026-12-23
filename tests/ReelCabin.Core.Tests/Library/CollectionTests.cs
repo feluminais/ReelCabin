@@ -732,7 +732,7 @@ public sealed class CollectionTests : IDisposable
 
         _library.SetTitlesHidden([heat, alien], false);
         Assert.Equal(2, _library.Titles(TitleKind.Movie, TitleSort.Name, false).Count);
-        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM overrides"));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM title_overrides"));
     }
 
     [Fact]
@@ -824,7 +824,7 @@ public sealed class CollectionTests : IDisposable
 
         Assert.Equal("/p1.jpg", Card(heat).PosterPath);
         Assert.False(_library.Poster(heat)!.IsChosen);
-        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM overrides"));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM title_overrides"));
     }
 
     [Fact]
@@ -834,7 +834,7 @@ public sealed class CollectionTests : IDisposable
 
         _library.SetPoster(heat, "/p1.jpg");
 
-        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM overrides"));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM title_overrides"));
     }
 
     [Fact]
@@ -851,7 +851,7 @@ public sealed class CollectionTests : IDisposable
         Assert.Equal("/other.jpg", Card(heat).PosterPath);
 
         _library.SetPoster(heat, "/fileposter1.png");
-        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM overrides"));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM title_overrides"));
 
         Execute("UPDATE titles SET poster_path = '/p1.jpg' WHERE id = @heat", new { heat });
         Assert.Equal("/p1.jpg", Card(heat).PosterPath);
@@ -911,7 +911,7 @@ public sealed class CollectionTests : IDisposable
         var heat = await Movie("Heat", 1);
 
         Assert.Throws<ArgumentException>(() => _library.SetPoster(heat, posterPath));
-        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM overrides"));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM title_overrides"));
     }
 
     [Fact]

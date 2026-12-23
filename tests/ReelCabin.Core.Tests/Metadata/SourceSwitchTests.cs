@@ -5,6 +5,7 @@ using ReelCabin.Core.Activity;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Metadata.Omdb;
 using ReelCabin.Core.Metadata.Tmdb;
+using ReelCabin.Core.Metadata.Wikidata;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
 using ReelCabin.Core.Tests.Support;
@@ -33,6 +34,7 @@ public sealed class SourceSwitchTests : IDisposable
     private readonly TmdbLinkBackfill _links;
     private string? _tmdbKey;
     private string? _omdbKey = "omdb-test";
+    private bool _wikidataOn;
 
     public SourceSwitchTests()
     {
@@ -46,8 +48,9 @@ public sealed class SourceSwitchTests : IDisposable
         var tmdb = new TmdbClient(http, () => _tmdbKey, hub, _clock);
         var omdb = new OmdbClient(http, () => _omdbKey, hub);
         var ids = new TitleIdStore(_db);
-        var assembler = new TitleAssembler([tmdb, omdb], ids, new SourceAnswerStore(_db, _clock));
-        _sources = new MetadataSources(tmdb, omdb, () => _tmdbKey is not null, () => _omdbKey is not null, assembler, ids);
+        var wikidata = new WikidataClient(http, () => _wikidataOn, hub, timeProvider: _clock);
+        var assembler = new TitleAssembler([tmdb, omdb, wikidata], ids, new SourceAnswerStore(_db, _clock));
+        _sources = new MetadataSources(tmdb, omdb, () => _tmdbKey is not null, () => _omdbKey is not null, assembler, ids, wikidata, () => _wikidataOn);
         _cache = new MetadataCache(_sources, new MetadataCacheStore(_db, _clock),
             (id, kind) => _titles.ByTmdb(id, kind) is not null, () => RatingSource.Tmdb, time: _clock);
         _refresher = new MetadataRefresher(_cache, _titles, _connectivity, hub, _clock);
@@ -67,6 +70,17 @@ public sealed class SourceSwitchTests : IDisposable
         var query = Uri.UnescapeDataString(uri.Query);
         var body = uri.Host switch
         {
+            "www.wikidata.org" when query.Contains("list=search", StringComparison.Ordinal) => """{"query":{"search":[{"ns":0,"title":"Q23572"}]}}""",
+            "www.wikidata.org" =>
+                """
+                {"entities":{"Q23572":{"type":"item","id":"Q23572","labels":{"en":{"language":"en","value":"Game of Thrones"}},
+                  "claims":{
+                    "P31":[{"mainsnak":{"snaktype":"value","property":"P31","datavalue":{"value":{"id":"Q5398426"},"type":"wikibase-entityid"}},"rank":"normal"}],
+                    "P345":[{"mainsnak":{"snaktype":"value","property":"P345","datavalue":{"value":"tt0944947","type":"string"}},"rank":"normal"}]},
+                  "sitelinks":{"enwiki":{"site":"enwiki","title":"Game of Thrones"}}}}}
+                """,
+            "en.wikipedia.org" =>
+                """{"type":"standard","extract":"Wikipedia's first paragraph.","wikibase_item":"Q23572","content_urls":{"desktop":{"page":"https://en.wikipedia.org/wiki/Game_of_Thrones"}}}""",
             "www.omdbapi.com" when query.Contains("Season=1", StringComparison.Ordinal) =>
                 """
                 {"Title":"Game of Thrones","Season":"1","totalSeasons":"2","Episodes":[
@@ -105,6 +119,44 @@ public sealed class SourceSwitchTests : IDisposable
         return body is null
             ? new HttpResponseMessage(HttpStatusCode.NotFound)
             : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+    }
+
+    [Fact]
+    public async Task WithNoSourceOn_NothingIsAsked()
+    {
+        _omdbKey = null;
+
+        var failure = await Assert.ThrowsAsync<MetadataUnavailableException>(() => _sources.SearchAnyAsync("thrones", Ct));
+
+        Assert.Equal((UnavailableReason.NoKey, null), (failure.Reason, failure.Service));
+        Assert.Empty(_asked);
+    }
+
+    [Fact]
+    public async Task AShowFoundWithoutAKey_GetsTmdbsDataWithATmdbKey_AsOneTitle()
+    {
+        (_omdbKey, _wikidataOn) = (null, true);
+        Assert.Equal(Key, Assert.Single(await _sources.SearchAnyAsync("thrones", Ct)).TmdbId);
+        var id = _titles.Upsert(await _sources.GetTitleAsync(Key, TitleKind.Show, Ct));
+        var fromWikidata = await _cache.GetTitleAsync(Key, TitleKind.Show, Ct);
+        var season = await _cache.GetSeasonAsync(Key, 1, Ct);
+        _titles.StoreSeason(id, season, [new EpisodeDetails(1, 1, "", null, null)]);
+
+        Assert.Equal(("Wikipedia's first paragraph.", "https://en.wikipedia.org/wiki/Game_of_Thrones"), (fromWikidata.Overview, fromWikidata.OverviewUrl));
+        Assert.True(season.IsUnlisted);
+        Assert.Null(_cache.StoredSeason(Key, 1)); // nothing in it to keep
+        Assert.All(_asked, a => Assert.Matches("^(www.wikidata|en.wikipedia).org/", a));
+
+        _tmdbKey = "tmdb-test";
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(1, await _links.RunAsync(Ct));
+        await new SeasonsBackfill(_cache, _titles, new ActivityHub(_clock)).RunAsync(Ct);
+
+        var fromTmdb = _cache.Stored(Key, TitleKind.Show)!;
+        Assert.Equal(("TMDB's overview.", null, "/got.jpg"), (fromTmdb.Overview, fromTmdb.OverviewUrl, fromTmdb.PosterPath));
+        Assert.Equal("Winter Is Coming", _titles.GetSeason(id, 1)!.Episodes.Single().Name);
+        using var connection = _db.Open();
+        Assert.Equal(1, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM titles"));
     }
 
     [Fact]

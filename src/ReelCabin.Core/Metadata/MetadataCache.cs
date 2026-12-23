@@ -21,6 +21,7 @@ public sealed record CacheRefresh(TitleDetails Details, IReadOnlyList<SeasonDeta
 /// <paramref name="source"/>, so switching needs no fetch. IMDb ratings are fetched while <paramref name="imdbWanted"/>
 /// says so (an OMDb key is set). A title cached before that is completed with an IMDb-only request the next time it is
 /// read. A title OMDb answered (<see cref="TitleDetails.AnsweredBy"/>) comes with its IMDb rating and needs no second request.
+/// <paramref name="lacks"/> says that reading a stored title again would add to it (<see cref="TitleAssembler.Lacks"/>).
 /// A stored season in which OMDb left out the score of an episode TMDB has votes for is asked for again when it is
 /// read: a day after the last answer while one of those episodes is new, a week after it otherwise. That is one OMDb
 /// request per such season, made as background work, and none for a while after one failed.
@@ -33,7 +34,8 @@ public sealed class MetadataCache(
     IRatingLookup? ratings = null,
     TimeProvider? time = null,
     Func<bool>? imdbWanted = null,
-    ActivityHub? hub = null) : IMetadataProvider
+    ActivityHub? hub = null,
+    Func<TitleDetails, bool>? lacks = null) : IMetadataProvider
 {
     /// <summary>How long a search-scope entry, and an ongoing show in the library, is good for.</summary>
     public static readonly TimeSpan Daily = TimeSpan.FromHours(24);
@@ -72,8 +74,8 @@ public sealed class MetadataCache(
     public Task<IReadOnlyList<GenreCandidate>> GetGenresAsync(CancellationToken ct) => inner.GetGenresAsync(ct);
 
     public async Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
-        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
-        WithKnownRatings(await inner.DiscoverAsync(kind, filter, personId, acting, directing, ct).ConfigureAwait(false));
+        TitleKind kind, DiscoverQuery query, CancellationToken ct) =>
+        WithKnownRatings(await inner.DiscoverAsync(kind, query, ct).ConfigureAwait(false));
 
     /// <summary>
     /// Kept in memory for a day, so going back to a person's page asks nothing. The ratings are worked out on each read,
@@ -164,27 +166,41 @@ public sealed class MetadataCache(
     }
 
     /// <summary>
-    /// The title with its whole cast. A TMDB title stored before the cast was kept is fetched once more. When that
-    /// fails, the stored copy is served. An OMDb title is not: OMDb's answer has no more names than the stored one.
+    /// The title with everything its page shows. A title stored before some of it was collected (the whole cast, the
+    /// seasons' names, the fields a source that is on now adds) is fetched once more. When that fails, the stored copy
+    /// is served. An OMDb title is not fetched for its cast: OMDb's answer has no more names than the stored one.
     /// </summary>
     public async Task<TitleDetails> GetTitleWithCastAsync(int tmdbId, TitleKind kind, CancellationToken ct)
     {
         var details = await GetTitleAsync(tmdbId, kind, ct).ConfigureAwait(false);
-        var missingSeasonNames = kind == TitleKind.Show && details.SeasonNames is null;
-        if ((details.Cast is not null && !missingSeasonNames) || !details.AnsweredBy(TitleSource.Tmdb)) return details;
+        var older = details.AnsweredBy(TitleSource.Tmdb) && (details.Cast is null || (kind == TitleKind.Show && details.SeasonNames is null));
+        if (!older && !LacksFields(details)) return details;
 
-        var scope = ScopeOf(tmdbId, kind);
         try
         {
-            var (fresh, imdbAt) = await PrepareTitleAsync(tmdbId, kind, store.GetTitle(scope, tmdbId, kind), ct).ConfigureAwait(false);
-            var now = _clock.GetUtcNow();
-            store.PutTitle(scope, RatingProjection.Raw(fresh), now, imdbAt);
-            return RatingProjection.Apply(fresh with { FetchedAt = now }, source());
+            return await FetchTitleAsync(tmdbId, kind, ct).ConfigureAwait(false);
         }
         catch (MetadataUnavailableException)
         {
             return details;
         }
+    }
+
+    /// <summary>Reading this stored title again would add fields to it.</summary>
+    public bool LacksFields(TitleDetails stored) => lacks?.Invoke(stored) == true;
+
+    /// <summary>
+    /// Fetches the title again, whatever the cache says, and stores it. A show's seasons stay as they are, and so does
+    /// an IMDb rating that was looked up already: what is missing is other fields, and the rating can cost a request.
+    /// </summary>
+    /// <exception cref="MetadataUnavailableException">The source could not answer.</exception>
+    public async Task<TitleDetails> FetchTitleAsync(int tmdbId, TitleKind kind, CancellationToken ct)
+    {
+        var scope = ScopeOf(tmdbId, kind);
+        var (fresh, imdbAt) = await PrepareTitleAsync(tmdbId, kind, store.GetTitle(scope, tmdbId, kind), ct, keepRating: true).ConfigureAwait(false);
+        var now = _clock.GetUtcNow();
+        store.PutTitle(scope, RatingProjection.Raw(fresh), now, imdbAt);
+        return RatingProjection.Apply(fresh with { FetchedAt = now }, source());
     }
 
     /// <summary>What is stored for the title, however old, without asking the source. Null if nothing is.</summary>
@@ -220,13 +236,9 @@ public sealed class MetadataCache(
     public async Task<TitleDetails> GetFactsAsync(int tmdbId, TitleKind kind, CancellationToken ct)
     {
         var scope = ScopeOf(tmdbId, kind);
-        var entry = store.GetTitle(scope, tmdbId, kind);
-        if (entry?.Details.Facts is not null) return RatingProjection.Apply(entry.Details, source());
-
-        var (details, imdbAt) = await PrepareTitleAsync(tmdbId, kind, entry, ct).ConfigureAwait(false);
-        var now = _clock.GetUtcNow();
-        store.PutTitle(scope, RatingProjection.Raw(details), now, imdbAt);
-        return RatingProjection.Apply(details with { FetchedAt = now }, source());
+        return store.GetTitle(scope, tmdbId, kind)?.Details is { Facts: not null } stored
+            ? RatingProjection.Apply(stored, source())
+            : await FetchTitleAsync(tmdbId, kind, ct).ConfigureAwait(false);
     }
 
     public async Task<SeasonDetails> GetSeasonAsync(int showTmdbId, int season, CancellationToken ct)
@@ -243,6 +255,8 @@ public sealed class MetadataCache(
         try
         {
             var (details, imdbAt, _) = await PrepareSeasonAsync(showTmdbId, season, title?.Details, entry, ct).ConfigureAwait(false);
+            if (details.IsUnlisted) return entry is null ? details : RatingProjection.Apply(entry.Details, source()); // keeps a list that is stored
+
             store.PutSeason(scope, showTmdbId, details, _clock.GetUtcNow(), imdbAt);
             hub?.Resolve(StoredKey(showTmdbId, TitleKind.Show));
             return RatingProjection.Apply(details, source()) with { ShowImdbId = title?.Details.ImdbId };
@@ -413,6 +427,7 @@ public sealed class MetadataCache(
 
         var now = _clock.GetUtcNow();
         store.PutTitle(scope, RatingProjection.Raw(title), now, titleImdbAt);
+        seasons.RemoveAll(s => s.Details.IsUnlisted);
         foreach (var (details, imdbAt) in seasons) store.PutSeason(scope, tmdbId, details, now, imdbAt);
         hub?.Resolve(StoredKey(tmdbId, kind));
 
@@ -453,7 +468,7 @@ public sealed class MetadataCache(
         foreach (var title in store.AllTitles(CacheScope.Library))
         {
             var details = title.Details;
-            if (details.ImdbId is not { } imdbId || details.AnsweredBy(TitleSource.Omdb)) continue;
+            if (details.ImdbId is not { } imdbId || details.IsOmdbs) continue;
 
             if (data.Title(imdbId) is { } rating && (details.ImdbRating != rating.Value || details.ImdbVotes != rating.Votes))
             {
@@ -499,7 +514,7 @@ public sealed class MetadataCache(
         var missing = new List<(int, TitleKind, int?)>();
         foreach (var title in store.AllTitles(CacheScope.Library))
         {
-            if (title.Details.ImdbId is null || title.Details.AnsweredBy(TitleSource.Omdb)) continue;
+            if (title.Details.ImdbId is null || title.Details.IsOmdbs) continue;
 
             if (title.ImdbFetchedAt is null) missing.Add((title.Details.TmdbId, title.Details.Kind, null));
             if (title.Details.Kind != TitleKind.Show) continue;
@@ -620,13 +635,21 @@ public sealed class MetadataCache(
     }
 
     private async Task<(TitleDetails Details, DateTimeOffset? ImdbAt)> PrepareTitleAsync(
-        int tmdbId, TitleKind kind, CachedTitle? old, CancellationToken ct)
+        int tmdbId, TitleKind kind, CachedTitle? old, CancellationToken ct, bool keepRating = false)
     {
         var details = await inner.GetTitleAsync(tmdbId, kind, ct).ConfigureAwait(false);
-        if (details.AnsweredBy(TitleSource.Omdb)) return (details, _clock.GetUtcNow()); // OMDb sent the IMDb rating with the title
+        if (details.AnsweredBy(TitleSource.Omdb))
+        {
+            // OMDb sent the IMDb rating with the title. For a title it only filled, the file's goes first, as for any other.
+            var local = ImdbOn && !details.IsOmdbs && details.ImdbId is { } id ? ratings!.LocalTitle(id) : null;
+            return (local is null ? details : details with { ImdbRating = local.Value, ImdbVotes = local.Votes }, _clock.GetUtcNow());
+        }
 
-        var (rating, looked) = await LookUpAsync(details.ImdbId, details.Name, ct).ConfigureAwait(false);
-        if (looked) return (details with { ImdbRating = rating?.Value, ImdbVotes = rating?.Votes ?? 0 }, _clock.GetUtcNow());
+        if (!keepRating || old?.ImdbFetchedAt is null)
+        {
+            var (rating, looked) = await LookUpAsync(details.ImdbId, details.Name, ct).ConfigureAwait(false);
+            if (looked) return (details with { ImdbRating = rating?.Value, ImdbVotes = rating?.Votes ?? 0 }, _clock.GetUtcNow());
+        }
 
         // Not looked up now: keep what an earlier lookup found, so a refresh made in TMDB mode does not lose it.
         return old is null
@@ -705,7 +728,7 @@ public sealed class MetadataCache(
     // A fresh title cached before the source became IMDb gets its IMDb rating without asking TMDB again.
     private async Task<CachedTitle> CompleteImdbAsync(CacheScope scope, CachedTitle entry, CancellationToken ct)
     {
-        if (!ImdbOn || entry.ImdbFetchedAt is not null || entry.Details.ImdbId is null || entry.Details.AnsweredBy(TitleSource.Omdb)) return entry;
+        if (!ImdbOn || entry.ImdbFetchedAt is not null || entry.Details.ImdbId is null || entry.Details.IsOmdbs) return entry;
 
         var (rating, looked) = await LookUpAsync(entry.Details.ImdbId, entry.Details.Name, ct).ConfigureAwait(false);
         if (!looked) return entry;

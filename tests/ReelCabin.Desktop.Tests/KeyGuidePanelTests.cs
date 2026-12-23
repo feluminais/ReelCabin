@@ -58,9 +58,31 @@ public sealed class KeyGuidePanelTests : IDisposable
         Find<TextBox>(window, box).Text = " abc ";
         Click(Find<Button>(window, save));
 
-        Assert.Equal("abc", _store.Load().TitleKey);
+        Assert.True(_store.Load() is { TmdbKey: "abc" } or { OmdbKey: "abc" });
         Assert.Equal("Done", footer.Content);
         Assert.True(guide.IsOpen);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void StartWithoutAKey_TurnsWikidataOn_AndTheGuideSaysSo()
+    {
+        var (window, guide) = Shown();
+        Assert.False(_store.Load().Wikidata); // nothing is sent before it is chosen
+        var part = Find<StackPanel>(window, "NoKeyPart");
+        part.BringIntoView();
+        Ui.Flush();
+        Frames.Save(window, "guide-no-key");
+
+        Click(Find<Button>(window, "StartWithoutKeyButton"));
+
+        Assert.True(_store.Load().Wikidata);
+        Assert.True(guide.IsOpen);
+        Assert.False(guide.CanMute);
+        Assert.Equal("Done", Find<Button>(window, "GuideCloseButton").Content);
+        Assert.False(Find<Button>(window, "StartWithoutKeyButton").IsEffectivelyVisible);
+        Frames.Save(window, "guide-no-key-on");
+        Assert.Empty(Overflow.In(part));
         window.Close();
     }
 
@@ -77,7 +99,7 @@ public sealed class KeyGuidePanelTests : IDisposable
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Ui.Flush();
 
-        Assert.Equal("abc", _store.Load().TitleKey);
+        Assert.True(_store.Load() is { TmdbKey: "abc" } or { OmdbKey: "abc" });
         Assert.True(guide.IsOpen);
         window.Close();
     }
@@ -105,7 +127,7 @@ public sealed class KeyGuidePanelTests : IDisposable
         Assert.Equal(1, Grid.GetRow(row));
         var cells = ((Grid)row.Parent!).Children.OfType<TextBlock>().Where(t => Grid.GetRow(t) == 1)
             .OrderBy(Grid.GetColumn).Select(t => t.Text);
-        Assert.Equal(["Ratings", "TMDB", "IMDb", "IMDb"], cells);
+        Assert.Equal(["Ratings", "TMDB", "IMDb", "IMDb", "No"], cells);
         window.Close();
     }
 

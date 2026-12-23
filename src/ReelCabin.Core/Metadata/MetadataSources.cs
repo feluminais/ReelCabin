@@ -9,12 +9,14 @@ namespace ReelCabin.Core.Metadata;
 /// Sends each question to the source that can answer it. Searches go to TMDB while it has a key and to OMDb when only
 /// OMDb has one. With both keys OMDb stands in for a search TMDB turns down (its request limit is used up, or it
 /// rejects the key). TMDB is asked first every time, so it takes over again as soon as it answers.
-/// With neither key nothing is asked, and the failure names no service, since a key for either would do.
+/// With neither key Wikidata is asked while <paramref name="keylessOn"/> says so. Without it nothing is asked, and the
+/// failure names no service, since a key for either would do.
 /// A title or a season is read through <see cref="TitleAssembler"/>. A title one source finds that the app already
 /// holds under the other source's key comes back under that key, so it is the same title everywhere.
 /// </summary>
 public sealed class MetadataSources(
-    IMetadataProvider tmdb, IMetadataProvider omdb, Func<bool> hasTmdbKey, Func<bool> hasOmdbKey, TitleAssembler titles, TitleIdStore ids)
+    IMetadataProvider tmdb, IMetadataProvider omdb, Func<bool> hasTmdbKey, Func<bool> hasOmdbKey, TitleAssembler titles, TitleIdStore ids,
+    IMetadataProvider? keyless = null, Func<bool>? keylessOn = null)
     : IMetadataProvider
 {
     private readonly ConcurrentDictionary<(int Key, TitleKind Kind), bool> _lookedUp = [];
@@ -40,8 +42,10 @@ public sealed class MetadataSources(
         if (!hasTmdbKey())
         {
             _standingIn = null;
-            return hasOmdbKey()
-                ? await ask(omdb).ConfigureAwait(false)
+            if (hasOmdbKey()) return await ask(omdb).ConfigureAwait(false);
+
+            return keyless is not null && keylessOn?.Invoke() == true
+                ? await ask(keyless).ConfigureAwait(false)
                 : throw new MetadataUnavailableException(UnavailableReason.NoKey, "No TMDB or OMDb key is set.");
         }
 
@@ -76,12 +80,12 @@ public sealed class MetadataSources(
         hasTmdbKey() ? tmdb.GetGenresAsync(ct) : Task.FromResult<IReadOnlyList<GenreCandidate>>([]);
 
     public async Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
-        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
+        TitleKind kind, DiscoverQuery query, CancellationToken ct)
     {
         if (!hasTmdbKey())
             throw new MetadataUnavailableException(UnavailableReason.NoKey, "No TMDB key is set.", service: ApiService.Tmdb);
 
-        return Keyed(await tmdb.DiscoverAsync(kind, filter, personId, acting, directing, ct).ConfigureAwait(false), ids.Linked());
+        return Keyed(await tmdb.DiscoverAsync(kind, query, ct).ConfigureAwait(false), ids.Linked());
     }
 
     /// <summary>A person OMDb named has no credits to look up: OMDb knows people only by name.</summary>

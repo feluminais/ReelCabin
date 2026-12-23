@@ -23,8 +23,10 @@ public sealed class RemoteSearchService(ApiClient client) : ISearchService
     internal static string LocalRoute(string query, int limit) =>
         string.Create(CultureInfo.InvariantCulture, $"search/local?q={Uri.EscapeDataString(query)}&limit={limit}");
 
-    internal static string DiscoverRoute(TitleFilter filter, int? personId, bool acting, bool directing)
+    /// <summary>A server older than a part of the filter ignores it and lists the titles that match the others.</summary>
+    internal static string DiscoverRoute(DiscoverQuery asked)
     {
+        var filter = asked.Filter;
         var query = new List<string>();
         void Add(string name, string? value)
         {
@@ -38,11 +40,17 @@ public sealed class RemoteSearchService(ApiClient client) : ISearchService
         if (filter.Decade is { } decade) Add("decade", decade.ToString(CultureInfo.InvariantCulture));
         if (filter.YearFrom is { } from) Add("yearFrom", from.ToString(CultureInfo.InvariantCulture));
         if (filter.YearTo is { } to) Add("yearTo", to.ToString(CultureInfo.InvariantCulture));
-        if (personId is > 0)
+        Add("kind", filter.Kind?.ToString());
+        Add("minRating", filter.MinRating?.ToString(CultureInfo.InvariantCulture));
+        Add("runtime", filter.Runtime?.ToString());
+        Add("language", filter.Language);
+        foreach (var tag in filter.Tags) Add("tag", $"{tag.Field}:{tag.Value}");
+        if (asked.Order != DiscoverOrder.Popular) Add("order", asked.Order.ToString());
+        if (asked.PersonId is { } person and > 0)
         {
-            Add("personId", personId.Value.ToString(CultureInfo.InvariantCulture));
-            Add("acting", acting ? "true" : "false");
-            Add("directing", directing ? "true" : "false");
+            Add("personId", person.ToString(CultureInfo.InvariantCulture));
+            Add("acting", asked.Acting ? "true" : "false");
+            Add("directing", asked.Directing ? "true" : "false");
         }
 
         return $"search/discover?{string.Join('&', query)}";
@@ -67,11 +75,11 @@ public sealed class RemoteSearchService(ApiClient client) : ISearchService
         }
     }
 
-    public async Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(
-        TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
+    public async Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(DiscoverQuery query, CancellationToken ct)
     {
-        var answer = await TryAsync(() => client.GetAsync<List<SearchCandidate>>(
-            DiscoverRoute(filter, personId, acting, directing), ct));
+        ArgumentNullException.ThrowIfNull(query);
+
+        var answer = await TryAsync(() => client.GetAsync<List<SearchCandidate>>(DiscoverRoute(query), ct));
         return new(answer.Value, answer.Problem);
     }
 

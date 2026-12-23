@@ -33,6 +33,9 @@ public sealed record FilterPicks(
     bool DownloadedOnly,
     WatchState? Seen)
 {
+    /// <summary>What is picked under "More filters".</summary>
+    public IReadOnlyList<TitleTag> Tags { get; init; } = [];
+
     public static FilterPicks None { get; } = new(null, null, "", "", null, null, null, null, false, null);
 }
 
@@ -44,11 +47,15 @@ public sealed record FilterOptions(
     IReadOnlyList<FilterChoice> Decades,
     IReadOnlyList<FilterChoice> Languages)
 {
+    /// <summary>The filters under "More filters".</summary>
+    public IReadOnlyList<TagOptions> Tags { get; init; } = [];
+
     public static FilterOptions None { get; } = From([]);
 
     /// <summary>Cheap enough for a few thousand titles, but not for the UI thread.</summary>
-    public static FilterOptions From(IEnumerable<FilterSubject> subjects)
+    public static FilterOptions From(IEnumerable<FilterSubject> titles)
     {
+        var subjects = titles as IReadOnlyCollection<FilterSubject> ?? titles.ToList();
         var genres = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var actors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var directors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -73,7 +80,10 @@ public sealed record FilterOptions(
             Choices("Any", decades.OrderDescending()
                 .Select(d => new FilterChoice(string.Create(CultureInfo.InvariantCulture, $"{d}s"), d))),
             Choices("Any", languages.Select(code => new FilterChoice(TitleFilter.LanguageName(code), code))
-                .OrderBy(c => c.Label, StringComparer.CurrentCultureIgnoreCase)));
+                .OrderBy(c => c.Label, StringComparer.CurrentCultureIgnoreCase)))
+        {
+            Tags = TagOptions.From(subjects),
+        };
     }
 
     private static List<FilterChoice> Choices(string any, IEnumerable<FilterChoice> values) => [new(any, null), .. values];
@@ -223,7 +233,10 @@ public sealed partial class FilterBarViewModel : ObservableObject
         SelectedRuntime?.Value as RuntimeBand?,
         SelectedLanguage?.Value as string,
         DownloadedOnly,
-        Seen);
+        Seen)
+    {
+        Tags = PickedTags,
+    };
 
     /// <summary>How many filters of the panel are on. The text box is not one.</summary>
     public int ActiveCount
@@ -236,7 +249,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
                 filter.Kind, filter.Genre, filter.Actor, filter.Director, filter.Decade, filter.MinRating, filter.Runtime,
                 filter.Language, filter.DownloadedOnly ? true : null, filter.Seen,
             ];
-            return picked.Count(value => value is not null) + (ShowHidden ? 1 : 0)
+            return picked.Count(value => value is not null) + filter.Tags.Count + (ShowHidden ? 1 : 0)
                 + (ShowPartFilters && (MainOnly || SecondaryOnly) ? 1 : 0)
                 + (HasVoteRange ? 1 : 0);
         }
@@ -252,7 +265,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
     public FilterPicks Picks
     {
         get => new(SelectedType, SelectedGenre, Actor, Director, SelectedDecade, SelectedRating, SelectedRuntime, SelectedLanguage,
-            DownloadedOnly, Seen);
+            DownloadedOnly, Seen) { Tags = PickedTags };
         set
         {
             ArgumentNullException.ThrowIfNull(value);
@@ -271,6 +284,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
             SelectedLanguage = value.Language ?? Languages[0];
             DownloadedOnly = value.DownloadedOnly;
             Seen = value.Seen;
+            PickTags(value.Tags);
             _quiet = false;
             Raise();
         }
@@ -301,6 +315,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
             SelectedLanguage = language ?? Languages[0];
             Actor = actor;
             Director = director;
+            OfferTags(options.Tags);
         }
         finally
         {
@@ -312,6 +327,14 @@ public sealed partial class FilterBarViewModel : ObservableObject
 
     [RelayCommand]
     private void PickSeen(SeenOption option) => Seen = option.Value;
+
+    /// <summary>Lists what is online with the same picks. Null on a page that has online titles itself.</summary>
+    public Action? FindOnline { get; init; }
+
+    public bool CanFindOnline => FindOnline is not null;
+
+    [RelayCommand]
+    private void OpenOnline() => FindOnline?.Invoke();
 
     /// <summary>Turns every filter of the panel off. The text stays.</summary>
     [RelayCommand]
@@ -370,7 +393,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
     private static IReadOnlyList<FilterChoice> Keeping(IReadOnlyList<FilterChoice> options, FilterChoice? picked) =>
         picked?.Value is null || options.Contains(picked) ? options : [.. options, picked];
 
-    private static string? Known(IReadOnlyList<string> names, string? typed) =>
+    internal static string? Known(IReadOnlyList<string> names, string? typed) =>
         string.IsNullOrWhiteSpace(typed)
             ? null
             : names.FirstOrDefault(n => string.Equals(n, typed.Trim(), StringComparison.OrdinalIgnoreCase));

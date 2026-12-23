@@ -61,6 +61,18 @@ public sealed class LibraryWatcher : IDisposable
     /// <summary>Raised on a background thread after a folder's rescan finished, with the folder id.</summary>
     public event Action<int>? Rescanned;
 
+    /// <summary>
+    /// No folder is being rescanned, is due a rescan, or has a file another program still writes. While it is false,
+    /// <see cref="Rescanned"/> is raised again later.
+    /// </summary>
+    public bool IsQuiet
+    {
+        get
+        {
+            lock (_gate) return _watches.Values.All(w => !w.Scanning && !w.Due && w.Held.Count == 0);
+        }
+    }
+
     /// <summary>Raised on a background thread after a folder's rescan threw (it is logged too). Not raised when stopping.</summary>
     public event Action<LibraryFolder>? RescanFailed;
 
@@ -235,6 +247,7 @@ public sealed class LibraryWatcher : IDisposable
     // Sets the timer to the end of the quiet period, or to the end of the interval when that is later. Needs _gate.
     private void Arm(Watch watch)
     {
+        watch.Due = true;
         var rest = watch.ScannedAt is { } at ? _interval - _time.GetElapsedTime(at) : TimeSpan.Zero;
         watch.Timer!.Change(rest > _debounce ? rest : _debounce, Timeout.InfiniteTimeSpan);
     }
@@ -250,6 +263,7 @@ public sealed class LibraryWatcher : IDisposable
         if (watch.Closed || watch.Scanning) return;
         watch.Scanning = true;
         watch.Changed = false;
+        watch.Due = false;
         watch.Timer!.Change(Off, Off); // this scan covers what the timer was set for
         watch.HeldTimer!.Change(Off, Off);
         watch.Running = Task.Run(() => RunScan(watch, forFreedFile));
@@ -273,8 +287,6 @@ public sealed class LibraryWatcher : IDisposable
             if (!watch.Closed) Notify(() => RescanFailed?.Invoke(watch.Folder));
         }
 
-        if (result is not null && !watch.Closed) Notify(() => Rescanned?.Invoke(watch.Folder.Id));
-
         lock (_gate)
         {
             watch.Scanning = false;
@@ -288,6 +300,9 @@ public sealed class LibraryWatcher : IDisposable
             // A skipped file nothing waits for is looked at again after the interval.
             if (watch.Changed || skipped.Count > watch.Held.Count) Arm(watch);
         }
+
+        // Last, so whoever hears it and asks IsQuiet isn't told about this scan.
+        if (result is not null) Notify(() => Rescanned?.Invoke(watch.Folder.Id));
     }
 
     // The files to try again. A rescan made for a freed file only keeps waiting for the ones already waited for:
@@ -406,6 +421,9 @@ public sealed class LibraryWatcher : IDisposable
 
         /// <summary>Something changed while the running scan was under way.</summary>
         public bool Changed { get; set; }
+
+        /// <summary>A rescan is planned.</summary>
+        public bool Due { get; set; }
 
         /// <summary>When the last rescan ended, as a timestamp of the watcher's clock. Null before the first.</summary>
         public long? ScannedAt { get; set; }

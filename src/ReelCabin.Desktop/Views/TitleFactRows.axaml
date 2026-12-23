@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             x:Class="ReelCabin.Desktop.Views.TitleFactRows"
+             x:DataType="vm:TitleFactsBlock">
+    <!-- A label and its values per line, the values in one column. The buttons take TitleView's "fact" look. -->
+    <ItemsControl ItemsSource="{Binding Rows}" Grid.IsSharedSizeScope="True">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <StackPanel Spacing="6" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FactRow">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="FactLabel" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Label}" Classes="muted" Margin="0,0,16,0" />
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Values}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel LineSpacing="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FactLink">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="·" Classes="muted" Margin="7,0" IsVisible="{Binding HasNext}" />
+                                    <Panel>
+                                        <Button Classes="fact genre" Command="{Binding Open}" IsVisible="{Binding CanOpen}">
+                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                        </Button>
+                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" IsVisible="{Binding !CanOpen}" />
+                                    </Panel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

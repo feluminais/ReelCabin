@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dapper;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Metadata;
@@ -24,6 +25,9 @@ public sealed record RepairWrite(int FileId, CurrentMatch Seen, int TitleId, IRe
 /// file. It takes over the row's progress, hand match and file-level edits, and the row is deleted, in the
 /// transaction of the match. A row whose folder can't be reached is never touched: its drive may only be unplugged.
 /// </para>
+/// <para>
+/// A file that was not on an archived title before brings that title back to the library (<see cref="TitleReturned"/>).
+/// </para>
 /// </summary>
 public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = null)
 {
@@ -34,6 +38,9 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
 
     private string Now() => FileStore.FormatTime(_time.GetUtcNow());
+
+    /// <summary>Raised with a title that identification took out of the Archive, once the change is stored.</summary>
+    public event Action<int>? TitleReturned;
 
     /// <summary>
     /// Points the file at the title and episodes and marks it matched. Earlier links, provisional ones
@@ -53,8 +60,10 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         using var transaction = BeginWrite(connection);
         if (source != UserSource && UserDecided(connection, transaction, fileId)) return false;
 
-        replaced = WriteMatch(connection, transaction, fileId, titleId, episodeIds, part, confidence, source).Replaced;
+        var written = WriteMatch(connection, transaction, fileId, titleId, episodeIds, part, confidence, source);
+        replaced = written.Replaced;
         transaction.Commit();
+        if (written.Returned) TitleReturned?.Invoke(titleId);
         return true;
     }
 
@@ -300,7 +309,8 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
 
     /// <param name="Placeholder">The provisional title the file was on before, if any.</param>
     /// <param name="Replaced">How many missing files the file took the place of.</param>
-    private readonly record struct Written(int? Placeholder, int Replaced);
+    /// <param name="Returned">The title was archived and is back in the library.</param>
+    private readonly record struct Written(int? Placeholder, int Replaced, bool Returned);
 
     private Written WriteMatch(
         SqliteConnection connection, SqliteTransaction transaction, int fileId, int titleId,
@@ -310,6 +320,7 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         var previous = TitlesOf(connection, transaction, fileId);
         ClearLinks(connection, transaction, fileId);
         LinkTitle(connection, transaction, fileId, titleId, confidence, source);
+        var returned = FollowArchive(connection, transaction, fileId, placeholder, previous, titleId);
         KeepHidden(connection, transaction, fileId, placeholder, titleId);
         KeepCollection(connection, transaction, previous, titleId);
         foreach (var episodeId in episodeIds)
@@ -323,7 +334,8 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         var replaced = TakeOverMissing(connection, transaction, fileId, titleId);
         // After the takeover, so a finish copied from a missing row is marked on the new links.
         WatchHistory.FollowFile(connection, transaction, fileId, Now());
-        return new Written(placeholder, replaced);
+        LeaveArchive(connection, transaction, previous, titleId);
+        return new Written(placeholder, replaced, returned);
     }
 
     /// <summary>
@@ -377,19 +389,44 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
                 args, transaction);
             connection.Execute(
                 """
-                INSERT INTO overrides(target_kind, target_id, display_name, hidden)
-                SELECT 'file', @fileId, display_name, hidden FROM overrides WHERE target_kind = 'file' AND target_id = @oldId
-                ON CONFLICT(target_kind, target_id) DO UPDATE SET
-                    display_name = COALESCE(overrides.display_name, excluded.display_name),
-                    hidden = MAX(overrides.hidden, excluded.hidden)
+                INSERT INTO file_overrides(file_id, display_name, hidden)
+                SELECT @fileId, display_name, hidden FROM file_overrides WHERE file_id = @oldId
+                ON CONFLICT(file_id) DO UPDATE SET
+                    display_name = COALESCE(file_overrides.display_name, excluded.display_name),
+                    hidden = MAX(file_overrides.hidden, excluded.hidden)
                 """,
                 args, transaction);
-            connection.Execute("DELETE FROM overrides WHERE target_kind = 'file' AND target_id = @oldId", args, transaction);
             connection.Execute("DELETE FROM files WHERE id = @oldId", args, transaction);
             replaced++;
         }
 
         return replaced;
+    }
+
+    /// <summary>
+    /// A copy that was matched before one of these files went missing takes the file's place, the way a copy matched after
+    /// it does: a file moved to another drive is copied first and deleted then.
+    /// </summary>
+    public void HandOver(IReadOnlyCollection<int> missingIds)
+    {
+        using var connection = db.Open();
+        using var transaction = BeginWrite(connection);
+        var copies = connection.Query<(long FileId, long TitleId)>(
+            """
+            SELECT DISTINCT f.id, t.id
+            FROM file_titles mine
+            JOIN titles t ON t.id = mine.title_id AND t.tmdb_id IS NOT NULL
+            JOIN file_titles other ON other.title_id = t.id
+            JOIN files f ON f.id = other.file_id AND f.missing = 0
+            WHERE mine.file_id IN (SELECT value FROM json_each(@missing))
+              AND (t.kind = 'movie'
+                   OR EXISTS (SELECT 1 FROM file_episodes a JOIN file_episodes b ON b.episode_id = a.episode_id
+                              WHERE a.file_id = mine.file_id AND b.file_id = f.id))
+            ORDER BY f.id
+            """,
+            new { missing = JsonSerializer.Serialize(missingIds) }, transaction).ToList();
+        foreach (var (fileId, titleId) in copies) TakeOverMissing(connection, transaction, (int)fileId, (int)titleId);
+        transaction.Commit();
     }
 
     private static HashSet<(long Episode, long? Part)> EpisodesOf(SqliteConnection connection, SqliteTransaction transaction, int fileId) =>
@@ -431,11 +468,14 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         var previous = TitlesOf(connection, transaction, fileId);
         ClearLinks(connection, transaction, fileId);
         LinkTitle(connection, transaction, fileId, provisionalTitleId, 0, "auto");
+        var returned = FollowArchive(connection, transaction, fileId, placeholder, previous, provisionalTitleId);
         KeepHidden(connection, transaction, fileId, placeholder, provisionalTitleId);
         KeepCollection(connection, transaction, previous, provisionalTitleId);
         SetStatus(connection, transaction, fileId, "offline");
         WatchHistory.FollowFile(connection, transaction, fileId, Now());
+        LeaveArchive(connection, transaction, previous, provisionalTitleId);
         transaction.Commit();
+        if (returned) TitleReturned?.Invoke(provisionalTitleId);
         return true;
     }
 
@@ -454,7 +494,13 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         var placeholder = PlaceholderOf(connection, transaction, fileId);
         var previous = TitlesOf(connection, transaction, fileId);
         ClearLinks(connection, transaction, fileId);
-        if (provisionalTitleId is { } titleId) LinkTitle(connection, transaction, fileId, titleId, 0, "auto");
+        var returned = false;
+        if (provisionalTitleId is { } titleId)
+        {
+            LinkTitle(connection, transaction, fileId, titleId, 0, "auto");
+            returned = FollowArchive(connection, transaction, fileId, placeholder, previous, titleId);
+        }
+
         KeepHidden(connection, transaction, fileId, placeholder, provisionalTitleId);
         if (provisionalTitleId is { } moved) KeepCollection(connection, transaction, previous, moved);
 
@@ -473,7 +519,9 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
 
         SetStatus(connection, transaction, fileId, "review");
         WatchHistory.FollowFile(connection, transaction, fileId, Now());
+        LeaveArchive(connection, transaction, previous, provisionalTitleId);
         transaction.Commit();
+        if (returned) TitleReturned?.Invoke(provisionalTitleId!.Value);
         return true;
     }
 
@@ -485,9 +533,11 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     {
         using var connection = db.Open();
         using var transaction = BeginWrite(connection);
+        var previous = TitlesOf(connection, transaction, fileId);
         ClearLinks(connection, transaction, fileId);
         SetStatus(connection, transaction, fileId, "not_media");
         WatchHistory.FollowFile(connection, transaction, fileId, Now());
+        LeaveArchive(connection, transaction, previous, null);
         transaction.Commit();
     }
 
@@ -536,10 +586,10 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     /// <summary>
     /// A placeholder (provisional) title the user renamed or chose a poster for is about to go: its files were
     /// identified. When every one of <paramref name="formerFileIds"/> now belongs to one title, that title takes the
-    /// name and the poster, each where it has none of the user's own. Nothing happens while a file is still on the
-    /// placeholder.
+    /// name and the poster, each where it has none of the user's own, and a show's own watched mark. Nothing happens
+    /// while a file is still on the placeholder.
     /// </summary>
-    /// <returns>True when a name or a poster was carried over.</returns>
+    /// <returns>True when a name, a poster or a watched mark was carried over.</returns>
     public bool CarryPlaceholderEdits(int placeholderId, IReadOnlyCollection<int> formerFileIds)
     {
         if (formerFileIds.Count == 0) return false;
@@ -566,33 +616,43 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     /// <summary>
     /// The name and the chosen poster of a placeholder go to the title its files went to, each only where that title
     /// has none. A poster that was carried leaves the placeholder's row, so one picture is never two titles' to delete.
+    /// A show's own watched mark goes along too: no file carries it, and it would keep the empty placeholder.
     /// </summary>
     private static bool CarryEdits(SqliteConnection connection, SqliteTransaction transaction, int placeholderId, int titleId)
     {
+        var marks = connection.Execute(
+            """
+            INSERT OR IGNORE INTO title_watched(user_id, title_id, watched_at, via_file_id)
+            SELECT w.user_id, @titleId, w.watched_at, w.via_file_id
+            FROM title_watched w JOIN titles p ON p.id = w.title_id
+            WHERE w.title_id = @placeholderId AND p.kind = 'show';
+            DELETE FROM title_watched WHERE title_id = @placeholderId AND (SELECT kind FROM titles WHERE id = @placeholderId) = 'show';
+            """,
+            new { placeholderId, titleId }, transaction);
         var from = connection.QuerySingleOrDefault<(string? Name, string? Poster)>(
-            "SELECT display_name, poster_path FROM overrides WHERE target_kind = 'title' AND target_id = @placeholderId",
+            "SELECT display_name, poster_path FROM title_overrides WHERE title_id = @placeholderId",
             new { placeholderId }, transaction);
-        if (from.Name is null && from.Poster is null) return false;
+        if (from.Name is null && from.Poster is null) return marks > 0;
 
         var before = connection.QuerySingleOrDefault<(string? Name, string? Poster)>(
-            "SELECT display_name, poster_path FROM overrides WHERE target_kind = 'title' AND target_id = @titleId",
+            "SELECT display_name, poster_path FROM title_overrides WHERE title_id = @titleId",
             new { titleId }, transaction);
         var name = before.Name is null ? from.Name : null;
         var poster = before.Poster is null ? from.Poster : null;
-        if (name is null && poster is null) return false;
+        if (name is null && poster is null) return marks > 0;
 
         connection.Execute(
             """
-            INSERT INTO overrides(target_kind, target_id, display_name, hidden, poster_path) VALUES ('title', @titleId, @name, 0, @poster)
-            ON CONFLICT(target_kind, target_id) DO UPDATE SET
-                display_name = COALESCE(overrides.display_name, excluded.display_name),
-                poster_path = COALESCE(overrides.poster_path, excluded.poster_path)
+            INSERT INTO title_overrides(title_id, display_name, poster_path) VALUES (@titleId, @name, @poster)
+            ON CONFLICT(title_id) DO UPDATE SET
+                display_name = COALESCE(title_overrides.display_name, excluded.display_name),
+                poster_path = COALESCE(title_overrides.poster_path, excluded.poster_path)
             """,
             new { titleId, name, poster }, transaction);
         if (poster is not null)
         {
             connection.Execute(
-                "UPDATE overrides SET poster_path = NULL WHERE target_kind = 'title' AND target_id = @placeholderId",
+                "UPDATE title_overrides SET poster_path = NULL WHERE title_id = @placeholderId",
                 new { placeholderId }, transaction);
         }
 
@@ -618,10 +678,9 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
 
         connection.Execute(
             """
-            INSERT INTO overrides(target_kind, target_id, display_name, hidden)
-            SELECT 'file', @fileId, NULL, 1
-            WHERE EXISTS (SELECT 1 FROM overrides WHERE target_kind = 'title' AND target_id = @from AND hidden = 1)
-            ON CONFLICT(target_kind, target_id) DO UPDATE SET hidden = 1
+            INSERT INTO file_overrides(file_id, hidden)
+            SELECT @fileId, 1 WHERE EXISTS (SELECT 1 FROM title_overrides WHERE title_id = @from AND hidden = 1)
+            ON CONFLICT(file_id) DO UPDATE SET hidden = 1
             """,
             new { fileId, from }, transaction);
     }
@@ -724,15 +783,46 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         connection.Execute("DELETE FROM review_candidates WHERE file_id = @fileId", new { fileId }, transaction);
     }
 
-    // A file of an archived title brings it back to the library.
     private static void LinkTitle(
         SqliteConnection connection, SqliteTransaction transaction, int fileId, int titleId, double confidence, string source) =>
         connection.Execute(
-            """
-            INSERT INTO file_titles(file_id, title_id, confidence, source) VALUES (@fileId, @titleId, @confidence, @source);
-            UPDATE titles SET archived_at = NULL WHERE id = @titleId AND archived_at IS NOT NULL;
-            """,
+            "INSERT INTO file_titles(file_id, title_id, confidence, source) VALUES (@fileId, @titleId, @confidence, @source)",
             new { fileId, titleId, confidence, source }, transaction);
+
+    /// <summary>
+    /// Settles whether the title the file is on now is archived. One it was on before stays as it is: identifying a file
+    /// again is nothing new. A title that has only files of an archived placeholder is archived with it, since the
+    /// placeholder was only its name until it was known. For any other, the file is new and brings it back.
+    /// </summary>
+    /// <returns>True when the title was archived and is back in the library.</returns>
+    private static bool FollowArchive(
+        SqliteConnection connection, SqliteTransaction transaction, int fileId, int? placeholder, List<int> previous, int titleId)
+    {
+        if (previous.Contains(titleId)) return false;
+
+        var since = connection.ExecuteScalar<string?>("SELECT archived_at FROM titles WHERE id = @placeholder", new { placeholder }, transaction);
+        if (since is null)
+            return connection.Execute(
+                "UPDATE titles SET archived_at = NULL WHERE id = @titleId AND archived_at IS NOT NULL", new { titleId }, transaction) > 0;
+
+        connection.Execute(
+            """
+            UPDATE titles SET archived_at = @since
+            WHERE id = @titleId AND archived_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = @titleId AND file_id <> @fileId)
+            """,
+            new { since, titleId, fileId }, transaction);
+        return false;
+    }
+
+    /// <summary>
+    /// An archived title whose last file turned out to be something else leaves the Archive when that file was all there
+    /// was to it. One with watch history, or saved, or in a collection stays.
+    /// </summary>
+    private static void LeaveArchive(SqliteConnection connection, SqliteTransaction transaction, List<int> previous, int? titleId) =>
+        connection.Execute(
+            $"UPDATE titles SET archived_at = NULL WHERE id IN @left AND archived_at IS NOT NULL AND {TitleStore.Unused}",
+            new { left = previous.Where(id => id != titleId) }, transaction);
 
     private static void SetStatus(SqliteConnection connection, SqliteTransaction transaction, int fileId, string status) =>
         connection.Execute("UPDATE files SET status = @status WHERE id = @fileId", new { fileId, status }, transaction);

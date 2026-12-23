@@ -34,6 +34,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public const string ShowsPage = "Shows";
     public const string WatchlistPage = "Watchlist";
     public const string CollectionsPage = "Collections";
+    public const string ArchivePage = "Archive";
     public const string ReviewPage = "Review";
     public const string FoldersPage = "Folders";
     public const string SharingPage = "Sharing";
@@ -91,7 +92,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Action? openRatingGuide = guide is null ? null : () => guide.OpenAt(GuidePage.EpisodeRatings);
         _titleNavigation = new TitleNavigation(GoBack, () => Navigate(SettingsPage), ReplaceTitle, openRatingGuide, OpenRatingSources, OpenBrowse);
         _cards = new CardMenu(titles, () => Navigate(SettingsPage));
-        _actions = new PageActions(OpenTitle, PlayFile, OpenList, titleId => _ = _cards.PlayTitleAsync(titleId));
+        _actions = new PageActions(OpenTitle, PlayFile, OpenList, titleId => _ = _cards.PlayTitleAsync(titleId), OpenBrowse);
         _home = new HomeViewModel(
             library,
             hub,
@@ -125,7 +126,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             () => IsSearchOpen = false,
             _capabilities,
             facets,
-            titles.Ratings);
+            titles.Ratings,
+            titles.Owner);
 
         _pages = new Dictionary<string, PageViewModel>
         {
@@ -140,6 +142,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
             _pages[CollectionsPage] = new CollectionsViewModel(
                 collections, titles.Watchlist, hub, posters, OpenTitle, OpenOnlineTitle, _cards, titles.Ratings, titles.CollectionLooks, _capabilities);
             sidebar.Add(new NavItem(CollectionsPage, "Collections"));
+        }
+
+        if (_capabilities.CanEditLibrary && titles.Owner is { } owner)
+        {
+            _pages[ArchivePage] = new ArchiveViewModel(owner, hub, posters, OpenTitle, _cards, titles.Ratings);
+            sidebar.Add(new NavItem(ArchivePage, "Archive"));
         }
 
         if (_capabilities.CanEditLibrary && titles.Watchlist is { } watchlist)
@@ -342,6 +350,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
             case ActivityTarget.OnlineShow show when open?.ShowsOnlineTitle(show.TmdbId, TitleKind.Show) != true:
                 OpenOnlineTitle(show.TmdbId, TitleKind.Show);
                 break;
+            case ActivityTarget.Archive:
+                Navigate(ArchivePage);
+                break;
             case ActivityTarget.Guide page:
                 Guide?.OpenAt(page.Page);
                 break;
@@ -349,13 +360,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>Opens the results page of a genre, person or decade picked in the search.</summary>
-    public void OpenBrowse(BrowseTarget target)
+    public void OpenBrowse(BrowseTarget target) => OpenBrowse(target, picks: null);
+
+    private void OpenBrowse(BrowseTarget target, FilterPicks? picks)
     {
         var page = new BrowseViewModel(target, _titles, _cards, OpenTitle, OpenOnlineTitle, GoBack);
         Leave(page);
         CurrentPage = page;
         // Read after the page before this one is left, since that one may be a results page too.
-        if (_keptFilters is { } kept && _time.GetUtcNow() - kept.LeftAt < KeepFiltersFor) page.Filters = kept.Filters;
+        if (picks is not null) page.Filters = page.Filters with { Panel = picks };
+        else if (_keptFilters is { } kept && _time.GetUtcNow() - kept.LeftAt < KeepFiltersFor) page.Filters = kept.Filters;
         Arrive(page);
     }
 

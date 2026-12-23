@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:views="using:ReelCabin.Desktop.Views"
              x:Class="ReelCabin.Desktop.Views.FilterBar"
              x:DataType="vm:FilterBarViewModel">
     <UserControl.DataTemplates>
@@ -39,9 +40,10 @@
             </StackPanel>
             <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
-                    <ScrollViewer MaxHeight="{DynamicResource FilterPanelMaxHeight}" HorizontalScrollBarVisibility="Disabled">
+                    <!-- Reaches into the flyout's own edge, so the scrollbar stands beside the rows and not over them. -->
+                    <ScrollViewer MaxHeight="{DynamicResource FilterPanelMaxHeight}" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0">
                     <!-- The size grows with the text, so the watch-state switch keeps fitting on one line and every row shows. -->
-                    <StackPanel x:Name="Panel" Width="{DynamicResource FilterPanelWidth}" Spacing="12" Margin="2" x:DataType="vm:FilterBarViewModel">
+                    <StackPanel x:Name="Panel" Width="{DynamicResource FilterPanelWidth}" Spacing="12" Margin="2,2,14,2" x:DataType="vm:FilterBarViewModel">
                         <StackPanel Spacing="10" IsVisible="{Binding ShowStatePart}">
                             <ItemsControl x:Name="SeenSwitch" ItemsSource="{Binding SeenOptions}" IsVisible="{Binding ShowSeen}">
                                 <ItemsControl.ItemsPanel>
@@ -84,8 +86,8 @@
                                        TextWrapping="Wrap" IsVisible="{Binding VoteError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         </Grid>
 
-                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16">
-                            <Grid.Styles>
+                        <StackPanel Spacing="12" Grid.IsSharedSizeScope="True">
+                            <StackPanel.Styles>
                                 <Style Selector="TextBlock.any">
                                     <Setter Property="Foreground" Value="{DynamicResource TextControlPlaceholderForeground}" />
                                     <Setter Property="Opacity" Value="0.5" />
@@ -121,39 +123,52 @@
                                     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                     <Setter Property="BorderThickness" Value="0,0,0,1" />
                                 </Style>
-                            </Grid.Styles>
+                            </StackPanel.Styles>
 
-                            <TextBlock Grid.Row="0" Classes="label" Text="Type" IsVisible="{Binding ShowType}" />
-                            <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}"
-                                      IsVisible="{Binding ShowType}" AutomationProperties.Name="Type" />
-                            <TextBlock Grid.Row="1" Classes="label" Text="Genre" />
-                            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Genres}" SelectedItem="{Binding SelectedGenre}"
-                                      AutomationProperties.Name="Genre" />
-                            <TextBlock Grid.Row="2" Classes="label" Text="Actor" />
-                            <AutoCompleteBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding ActorNames}" Text="{Binding Actor, Mode=TwoWay}"
-                                             FilterMode="Contains" MinimumPrefixLength="1" MaxDropDownHeight="240"
-                                             PlaceholderText="Any" AutomationProperties.Name="Actor" />
-                            <TextBlock Grid.Row="3" Classes="label" Text="Director" />
-                            <AutoCompleteBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding DirectorNames}" Text="{Binding Director, Mode=TwoWay}"
-                                             FilterMode="Contains" MinimumPrefixLength="1" MaxDropDownHeight="240"
-                                             PlaceholderText="Any" AutomationProperties.Name="Director or creator" />
-                            <TextBlock Grid.Row="4" Classes="label" Text="Decade" />
-                            <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding Decades}" SelectedItem="{Binding SelectedDecade}"
-                                      AutomationProperties.Name="Decade" />
-                            <TextBlock Grid.Row="5" Classes="label" Text="Rating" />
-                            <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding Ratings}" SelectedItem="{Binding SelectedRating}"
-                                      AutomationProperties.Name="Minimum rating" />
-                            <TextBlock Grid.Row="6" Classes="label" Text="Length" />
-                            <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding Runtimes}" SelectedItem="{Binding SelectedRuntime}"
-                                      AutomationProperties.Name="Length" />
-                            <TextBlock Grid.Row="7" Classes="label" Text="Language" />
-                            <ComboBox Grid.Row="7" Grid.Column="1" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}"
-                                      AutomationProperties.Name="Language" />
-                        </Grid>
+                            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="FilterLabel" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Row="0" Classes="label" Text="Type" IsVisible="{Binding ShowType}" />
+                                <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}"
+                                          IsVisible="{Binding ShowType}" AutomationProperties.Name="Type" />
+                                <TextBlock Grid.Row="1" Classes="label" Text="Genre" />
+                                <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Genres}" SelectedItem="{Binding SelectedGenre}"
+                                          AutomationProperties.Name="Genre" />
+                                <TextBlock Grid.Row="2" Classes="label" Text="Actor" />
+                                <AutoCompleteBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding ActorNames}" Text="{Binding Actor, Mode=TwoWay}"
+                                                 FilterMode="Contains" MinimumPrefixLength="1" MaxDropDownHeight="240"
+                                                 PlaceholderText="Any" AutomationProperties.Name="Actor" />
+                                <TextBlock Grid.Row="3" Classes="label" Text="Director" />
+                                <AutoCompleteBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding DirectorNames}" Text="{Binding Director, Mode=TwoWay}"
+                                                 FilterMode="Contains" MinimumPrefixLength="1" MaxDropDownHeight="240"
+                                                 PlaceholderText="Any" AutomationProperties.Name="Director or creator" />
+                                <TextBlock Grid.Row="4" Classes="label" Text="Decade" />
+                                <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding Decades}" SelectedItem="{Binding SelectedDecade}"
+                                          AutomationProperties.Name="Decade" />
+                                <TextBlock Grid.Row="5" Classes="label" Text="Rating" />
+                                <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding Ratings}" SelectedItem="{Binding SelectedRating}"
+                                          AutomationProperties.Name="Minimum rating" />
+                                <TextBlock Grid.Row="6" Classes="label" Text="Length" />
+                                <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding Runtimes}" SelectedItem="{Binding SelectedRuntime}"
+                                          AutomationProperties.Name="Length" />
+                                <TextBlock Grid.Row="7" Classes="label" Text="Language" />
+                                <ComboBox Grid.Row="7" Grid.Column="1" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}"
+                                          AutomationProperties.Name="Language" />
+                            </Grid>
+                            <Button x:Name="MoreFiltersButton" Classes="textLink" Content="{Binding MoreText}" Command="{Binding ToggleMoreCommand}"
+                                    IsVisible="{Binding HasMore}" HorizontalAlignment="Left" />
+                            <views:TagFilters x:Name="TagRows" IsVisible="{Binding ShowsMore}" />
+                        </StackPanel>
 
                         <Border Classes="rule" />
-                        <Button Classes="plain" Content="Clear" Command="{Binding ClearCommand}" IsEnabled="{Binding HasActive}"
-                                HorizontalAlignment="Right" />
+                        <DockPanel LastChildFill="False">
+                            <Button x:Name="FindOnlineButton" Classes="plain" Content="Find online" Command="{Binding OpenOnlineCommand}"
+                                    IsVisible="{Binding CanFindOnline}" Click="OnFindOnlineClick" />
+                            <Button DockPanel.Dock="Right" Classes="plain" Content="Clear" Command="{Binding ClearCommand}"
+                                    IsEnabled="{Binding HasActive}" />
+                        </DockPanel>
                     </StackPanel>
                     </ScrollViewer>
                 </Flyout>

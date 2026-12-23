@@ -15,21 +15,21 @@ public sealed class TitleMergeTests
         new(949, TitleKind.Movie, "Heat", 1995, null, overview, 7.9, poster, 170, [], Facts: facts ?? Full, From: TitleSource.Tmdb);
 
     [Fact]
-    public void ACompleteTitle_HasNoGaps() => Assert.False(TitleMerge.HasGaps(Tmdb()));
+    public void ACompleteTitle_HasNoGaps() => Assert.False(TitleMerge.HasGaps(Tmdb(), TitleSource.Omdb));
 
     [Theory]
     [InlineData(null, "/a.jpg")]
     [InlineData("A crew of thieves.", null)]
     public void AMissingDescriptionOrPoster_IsAGap(string? overview, string? poster) =>
-        Assert.True(TitleMerge.HasGaps(Tmdb(overview, poster)));
+        Assert.True(TitleMerge.HasGaps(Tmdb(overview, poster), TitleSource.Omdb));
 
     [Fact]
     public void NoGenresOrNoCast_IsAGap_NoDirectorIsNot()
     {
-        Assert.True(TitleMerge.HasGaps(Tmdb(facts: Full with { Genres = [] })));
-        Assert.True(TitleMerge.HasGaps(Tmdb(facts: Full with { Cast = [] })));
-        Assert.True(TitleMerge.HasGaps(Tmdb() with { Facts = null }));
-        Assert.False(TitleMerge.HasGaps(Tmdb(facts: Full with { Directors = [], RuntimeMin = null })));
+        Assert.True(TitleMerge.HasGaps(Tmdb(facts: Full with { Genres = [] }), TitleSource.Omdb));
+        Assert.True(TitleMerge.HasGaps(Tmdb(facts: Full with { Cast = [] }), TitleSource.Omdb));
+        Assert.True(TitleMerge.HasGaps(Tmdb() with { Facts = null }, TitleSource.Omdb));
+        Assert.False(TitleMerge.HasGaps(Tmdb(facts: Full with { Directors = [], RuntimeMin = null }), TitleSource.Omdb));
     }
 
     [Fact]
@@ -74,5 +74,38 @@ public sealed class TitleMergeTests
 
         var kept = TitleMerge.Fill(Tmdb() with { TmdbVotes = 510 }, Tmdb() with { TmdbVotes = 2400 });
         Assert.Equal(510, kept.TmdbVotes);
+    }
+
+    [Fact]
+    public void Fill_TakesEachMissingTagAndExtra_AndKeepsTheTitlesOwn()
+    {
+        var own = Tmdb(facts: Full with { Countries = ["US"], AgeRating = "R" }) with
+        {
+            Extras = new TitleExtras { BoxOffice = 187_000_000, Tagline = "A Los Angeles crime saga" },
+        };
+        var other = Omdb with
+        {
+            Facts = Omdb.Facts! with { Countries = ["DE"], AgeRating = "PG", Writers = [new PersonRef(-3, "Michael Mann")] },
+            Extras = new TitleExtras { BoxOffice = 67_000_000, RottenTomatoes = 84, Awards = "15 nominations" },
+        };
+
+        var filled = TitleMerge.Fill(own, other);
+
+        Assert.Equal(["US"], filled.Facts!.Countries);
+        Assert.Equal(("R", "Michael Mann"), (filled.Facts.AgeRating, filled.Facts.Writers!.Single().Name));
+        Assert.Equal(
+            new TitleExtras { BoxOffice = 187_000_000, Tagline = "A Los Angeles crime saga", RottenTomatoes = 84, Awards = "15 nominations" },
+            filled.Extras);
+    }
+
+    [Fact]
+    public void Facts_AreComparedByEveryTag()
+    {
+        TitleFacts Tagged(string keyword) => Full with { Keywords = [keyword], Writers = [new PersonRef(1, "A")], Studios = [new StudioRef("S", 1)], Countries = ["US"] };
+
+        Assert.Equal(Tagged("heist"), Tagged("heist"));
+        Assert.NotEqual(Tagged("heist"), Tagged("robbery"));
+        Assert.NotEqual(Full, Full with { Status = "Ended" });
+        Assert.NotEqual(Full, Full with { Keywords = ["heist"] });
     }
 }

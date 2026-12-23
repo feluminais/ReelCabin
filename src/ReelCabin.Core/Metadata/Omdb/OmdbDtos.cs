@@ -23,6 +23,25 @@ internal sealed class OmdbTitle
     [JsonPropertyName("imdbID")] public string? ImdbId { get; set; }
     [JsonPropertyName("Type")] public string? Type { get; set; }
     [JsonPropertyName("totalSeasons")] public string? TotalSeasons { get; set; }
+
+    /// <summary>The rating in the United States: "PG-13".</summary>
+    [JsonPropertyName("Rated")] public string? Rated { get; set; }
+
+    /// <summary>"16 Jul 2010".</summary>
+    [JsonPropertyName("Released")] public string? Released { get; set; }
+
+    [JsonPropertyName("Country")] public string? Country { get; set; }
+    [JsonPropertyName("Awards")] public string? Awards { get; set; }
+    [JsonPropertyName("Ratings")] public List<OmdbScore>? Ratings { get; set; }
+    [JsonPropertyName("BoxOffice")] public string? BoxOffice { get; set; }
+    [JsonPropertyName("Website")] public string? Website { get; set; }
+}
+
+/// <summary>"Rotten Tomatoes" and "87%", "Metacritic" and "74/100".</summary>
+internal sealed class OmdbScore
+{
+    [JsonPropertyName("Source")] public string? Source { get; set; }
+    [JsonPropertyName("Value")] public string? Value { get; set; }
 }
 
 internal sealed class OmdbSearch

@@ -91,12 +91,16 @@ public interface ILibrary
     /// <summary>Marks every file of the show in one step, as <see cref="SetWatched"/> would each. The show's own mark stays as it is.</summary>
     void SetShowEpisodesWatched(int titleId, bool watched);
 
-    /// <summary>Marks these files of the title in one step, so a whole title is one change, and all of it or none of it lands.</summary>
+    /// <summary>
+    /// Marks these files of the title in one step, so a whole title is one change, and all of it or none of it lands. A
+    /// movie with no file gets its own mark set or cleared.
+    /// </summary>
     void SetTitleWatched(int titleId, IReadOnlyCollection<int> fileIds, bool watched);
 
     /// <summary>
     /// Marks every file of these movies, and the files named besides, watched or not. A show among the titles gets its
-    /// own mark set or cleared (see <see cref="SetShowWatched"/>) and its episodes are left alone.
+    /// own mark set or cleared (see <see cref="SetShowWatched"/>) and its episodes are left alone. So does a movie with no
+    /// file.
     /// </summary>
     void MarkWatched(IReadOnlyCollection<int> titleIds, IReadOnlyCollection<int> fileIds, bool watched);
 

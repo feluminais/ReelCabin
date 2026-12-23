@@ -8,7 +8,7 @@ namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>
 /// The guide to the whole app: a sidebar of pages and the page chosen. It opens by itself, at the API keys, while no key
-/// is saved, stays until closed, and can be opened again at any time. Only a PC with its own library has one.
+/// is saved and starting without one was not chosen, stays until closed, and can be opened again at any time. Only a PC with its own library has one.
 /// </summary>
 public sealed partial class GuideViewModel : ObservableObject
 {
@@ -42,7 +42,7 @@ public sealed partial class GuideViewModel : ObservableObject
             if (e.PropertyName == nameof(SettingsViewModel.Players) && Current.Page == GuidePage.Players) Show(GuidePage.Players);
         };
         var saved = settings.Load();
-        Show(saved.TitleKey is null ? GuidePage.Keys : GuidePage.Overview);
+        Show(saved.CanFindTitles ? GuidePage.Overview : GuidePage.Keys);
         Apply(saved);
         settings.Changed += OnSettingsChanged;
     }
@@ -144,7 +144,7 @@ public sealed partial class GuideViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsPinned { get; set; }
 
-    /// <summary>No key is saved and the guide still opens by itself, so there is a reminder to stop.</summary>
+    /// <summary>No source of titles is set up and the guide still opens by itself, so there is a reminder to stop.</summary>
     [ObservableProperty]
     public partial bool CanMute { get; private set; }
 
@@ -202,12 +202,11 @@ public sealed partial class GuideViewModel : ObservableObject
         });
     }
 
-    // Only ever opens: a key saved in the guide leaves it open for the second one.
+    // Only ever opens: a choice made in the guide leaves it open for the next one.
     private void Apply(AppSettings saved)
     {
-        var hasKey = saved.TitleKey is not null;
-        if (hasKey) _closed = false;
-        CanMute = !hasKey && !_muted && !saved.KeyReminderOff;
+        if (saved.CanFindTitles) _closed = false;
+        CanMute = !saved.CanFindTitles && !_muted && !saved.KeyReminderOff;
         if (!CanMute || _closed || IsOpen) return;
 
         Show(GuidePage.Keys);

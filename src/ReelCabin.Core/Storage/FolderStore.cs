@@ -34,13 +34,6 @@ public sealed class FolderStore(LibraryDatabase db, TimeProvider? timeProvider =
         connection.Execute("UPDATE folders SET enabled = @enabled WHERE id = @id", new { id, enabled = enabled ? 1 : 0 });
     }
 
-    /// <summary>Forgets the folder and, by cascade, its file rows, progress and matches. Nothing on disk is touched.</summary>
-    public void Remove(int id)
-    {
-        using var connection = db.Open();
-        connection.Execute("DELETE FROM folders WHERE id = @id", new { id });
-    }
-
     /// <summary>Points the folder at a new location (a moved or re-lettered drive). File rows keep their ids.</summary>
     public void Repoint(int id, string newPath)
     {

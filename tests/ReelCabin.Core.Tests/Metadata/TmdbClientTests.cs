@@ -119,7 +119,7 @@ public class TmdbClientTests
 
         var genres = await rig.Client.GetGenresAsync(Ct);
         var results = await rig.Client.DiscoverAsync(TitleKind.Movie,
-            new TitleFilter(Genre: "Comedy", YearFrom: 1995, YearTo: 2004), null, acting: false, directing: false, Ct);
+            new DiscoverQuery(new TitleFilter(Genre: "Comedy", YearFrom: 1995, YearTo: 2004)), Ct);
 
         Assert.Equal(2, genres.Count);
         Assert.Equal("Example", Assert.Single(results).Name);
@@ -145,8 +145,8 @@ public class TmdbClientTests
             };
         }));
 
-        await rig.Client.DiscoverAsync(TitleKind.Show, new TitleFilter(Decade: 1990), null, false, false, Ct);
-        await rig.Client.DiscoverAsync(TitleKind.Show, new TitleFilter(Decade: 1990, YearFrom: 2000), null, false, false, Ct);
+        await rig.Client.DiscoverAsync(TitleKind.Show, new DiscoverQuery(new TitleFilter(Decade: 1990)), Ct);
+        await rig.Client.DiscoverAsync(TitleKind.Show, new DiscoverQuery(new TitleFilter(Decade: 1990, YearFrom: 2000)), Ct);
 
         Assert.Equal("/3/discover/tv", requests[^1].AbsolutePath);
         Assert.Contains("first_air_date.gte=1990-01-01", Uri.UnescapeDataString(requests[^1].Query), StringComparison.Ordinal);
@@ -171,7 +171,7 @@ public class TmdbClientTests
         }));
 
         var results = await rig.Client.DiscoverAsync(TitleKind.Show,
-            new TitleFilter(Text: "Wanted", Director: "Person", YearFrom: 1990, YearTo: 1999), 7, false, true, Ct);
+            new DiscoverQuery(new TitleFilter(Text: "Wanted", Director: "Person", YearFrom: 1990, YearTo: 1999), 7, Directing: true), Ct);
 
         Assert.Equal("Wanted", Assert.Single(results).Name);
         Assert.Equal("/3/person/7/combined_credits", Assert.Single(requests).AbsolutePath);
@@ -573,7 +573,7 @@ public class TmdbClientTests
         Assert.Equal(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb, ex.RetryAt), next.Problem);
         Assert.Equal(4, handler.Calls);
 
-        rig.Clock.Advance(RequestQueue.DefaultRetryAfter);
+        rig.Clock.Advance(TmdbClient.RetryAfter);
         await Unavailable(() => rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct));
         Assert.Equal(8, handler.Calls);
     }

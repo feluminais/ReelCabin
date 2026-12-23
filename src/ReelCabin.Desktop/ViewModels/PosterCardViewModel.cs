@@ -75,6 +75,7 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
         {
             var count = Source switch
             {
+                _ when SaysProgress => null,
                 TitleCard { Kind: TitleKind.Show } card => card.Facts?.EpisodeCount,
                 WatchlistEntry { Kind: TitleKind.Show } saved => saved.Facts?.EpisodeCount ?? _loadedEpisodes,
                 SearchCandidate { Kind: TitleKind.Show } hit => hit.ShowEpisodes ?? _loadedEpisodes,
@@ -160,10 +161,16 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
         {
             Kind = card.Kind,
             IsHidden = card.Hidden,
-            Ratings = card.Offline ? [] : RatingProjection.Of(card.Rating, card.RatingFrom, card.TmdbRating, card.ImdbRating,
-                card.TmdbVotes, card.ImdbVotes),
-            State = card.State ?? new CardState(!card.Missing, false, false, false, !card.Missing, false),
+            Ratings = RatingsOf(card),
+            State = StateOf(card),
         };
+
+    private static IReadOnlyList<RatingPick> RatingsOf(TitleCard card) => card.Offline
+        ? []
+        : RatingProjection.Of(card.Rating, card.RatingFrom, card.TmdbRating, card.ImdbRating, card.TmdbVotes, card.ImdbVotes);
+
+    private static CardState StateOf(TitleCard card) =>
+        card.State ?? new CardState(!card.Missing, false, false, false, !card.Missing, false);
 
     /// <summary>A picture alone, such as a collection's photo: it opens nothing. Without a path it shows the placeholder.</summary>
     public static PosterCardViewModel Picture(string? posterPath, string name, PosterLoader loader) =>

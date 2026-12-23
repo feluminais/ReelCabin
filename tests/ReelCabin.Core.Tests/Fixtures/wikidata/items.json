@@ -1,0 +1,892 @@
+{
+ "entities": {
+  "Q42198": {
+   "type": "item",
+   "id": "Q42198",
+   "labels": {
+    "mul": {
+     "language": "mul",
+     "value": "Heat"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 11424,
+         "id": "Q11424"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P57",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 270097,
+         "id": "Q270097"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P161": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P161",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 36949,
+         "id": "Q36949"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P4633": [
+        {
+         "snaktype": "value",
+         "property": "P4633",
+         "datavalue": {
+          "value": "Neil McCauley",
+          "type": "string"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P161",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 41163,
+         "id": "Q41163"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P453": [
+        {
+         "snaktype": "value",
+         "property": "P453",
+         "datavalue": {
+          "value": {
+           "entity-type": "item",
+           "numeric-id": 5393345,
+           "id": "Q5393345"
+          },
+          "type": "wikibase-entityid"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "P272": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P272",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 466459,
+         "id": "Q466459"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P345",
+       "datavalue": {
+        "value": "tt0113277",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P364": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P364",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1860,
+         "id": "Q1860"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P58": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P58",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 270097,
+         "id": "Q270097"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 652256,
+         "id": "Q652256"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 113485322,
+         "id": "Q113485322"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 188473,
+         "id": "Q188473"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 19367312,
+         "id": "Q19367312"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 130232,
+         "id": "Q130232"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 11304653,
+         "id": "Q11304653"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+1995-01-01T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 9,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+1996-02-29T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P291": [
+        {
+         "snaktype": "value",
+         "property": "P291",
+         "datavalue": {
+          "value": {
+           "entity-type": "item",
+           "numeric-id": 183,
+           "id": "Q183"
+          },
+          "type": "wikibase-entityid"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+1995-12-15T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P291": [
+        {
+         "snaktype": "value",
+         "property": "P291",
+         "datavalue": {
+          "value": {
+           "entity-type": "item",
+           "numeric-id": 30,
+           "id": "Q30"
+          },
+          "type": "wikibase-entityid"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+1996-02-02T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P291": [
+        {
+         "snaktype": "value",
+         "property": "P291",
+         "datavalue": {
+          "value": {
+           "entity-type": "item",
+           "numeric-id": 145,
+           "id": "Q145"
+          },
+          "type": "wikibase-entityid"
+         }
+        },
+        {
+         "snaktype": "value",
+         "property": "P291",
+         "datavalue": {
+          "value": {
+           "entity-type": "item",
+           "numeric-id": 27,
+           "id": "Q27"
+          },
+          "type": "wikibase-entityid"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "P495": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P495",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 30,
+         "id": "Q30"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1476": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "Heat",
+         "language": "en"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P2047": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P2047",
+       "datavalue": {
+        "value": {
+         "amount": "+170",
+         "unit": "http://www.wikidata.org/entity/Q7727"
+        },
+        "type": "quantity"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P4947",
+       "datavalue": {
+        "value": "949",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {
+    "dewiki": {
+     "site": "dewiki",
+     "title": "Heat (1995)",
+     "badges": []
+    },
+    "enwiki": {
+     "site": "enwiki",
+     "title": "Heat (1995 film)",
+     "badges": []
+    },
+    "frwiki": {
+     "site": "frwiki",
+     "title": "Heat (film, 1995)",
+     "badges": []
+    }
+   }
+  },
+  "Q1079": {
+   "type": "item",
+   "id": "Q1079",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Breaking Bad"
+    }
+   },
+   "claims": {
+    "P57": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P57",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 4500,
+         "id": "Q4500"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P170": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P170",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 4500,
+         "id": "Q4500"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P364": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P364",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 7976,
+         "id": "Q7976"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "preferred"
+     }
+    ],
+    "P161": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P161",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 271050,
+         "id": "Q271050"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P453": [
+        {
+         "snaktype": "value",
+         "property": "P453",
+         "datavalue": {
+          "value": {
+           "entity-type": "item",
+           "numeric-id": 6586283,
+           "id": "Q6586283"
+          },
+          "type": "wikibase-entityid"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P161",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 302491,
+         "id": "Q302491"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P453": [
+        {
+         "snaktype": "value",
+         "property": "P453",
+         "datavalue": {
+          "value": {
+           "entity-type": "item",
+           "numeric-id": 6186746,
+           "id": "Q6186746"
+          },
+          "type": "wikibase-entityid"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 5398426,
+         "id": "Q5398426"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P345",
+       "datavalue": {
+        "value": "tt0903747",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P449": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P449",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 294660,
+         "id": "Q294660"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P495": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P495",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 30,
+         "id": "Q30"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 9335577,
+         "id": "Q9335577"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1366112,
+         "id": "Q1366112"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P856": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P856",
+       "datavalue": {
+        "value": "http://www.amctv.com/shows/breaking-bad",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P580": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P580",
+       "datavalue": {
+        "value": {
+         "time": "+2008-01-20T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P582": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P582",
+       "datavalue": {
+        "value": {
+         "time": "+2013-09-29T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1113": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1113",
+       "datavalue": {
+        "value": {
+         "amount": "+62",
+         "unit": "1"
+        },
+        "type": "quantity"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P2437": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P2437",
+       "datavalue": {
+        "value": {
+         "amount": "+5",
+         "unit": "1"
+        },
+        "type": "quantity"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1476": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "Breaking Bad",
+         "language": "en"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P58": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P58",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 4500,
+         "id": "Q4500"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P4983": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P4983",
+       "datavalue": {
+        "value": "1396",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {
+    "dewiki": {
+     "site": "dewiki",
+     "title": "Breaking Bad",
+     "badges": []
+    },
+    "enwiki": {
+     "site": "enwiki",
+     "title": "Breaking Bad",
+     "badges": []
+    },
+    "frwiki": {
+     "site": "frwiki",
+     "title": "Breaking Bad",
+     "badges": []
+    }
+   }
+  }
+ },
+ "success": 1
+}

@@ -6,19 +6,22 @@
   page through Continue watching, `A` and `D` through Recently added.
 - The window opens sized to show five titles in each Home row at your UI and tile sizes, or fewer on a small screen. Once
   you resize or maximise it, it opens the way you left it.
-- `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the description and
-  rating of a show outside your library. Type `>` for commands such as *Rescan library*. With nothing typed it lists your
-  last 20 searches. A search stays in the box for 5 minutes after you close it. Movies and shows are listed with their
-  posters.
-- `Ctrl+F` also finds genres, actors, directors and decades ("90s") among your titles and your saved ones, and picking
-  one lists what has it. A person found online lists their movies and shows. Filters set on one of these pages stay on
-  for the next one opened within 30 minutes of leaving it.
+- `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the
+  description and rating of a show outside your library. Without a TMDB key it searches OMDb, or Wikidata when that is
+  turned on. Type `>` for commands such as *Rescan library*. With nothing typed it lists your last 20 searches. A
+  search stays in the box for 5 minutes after you close it. Movies and shows are listed with their posters.
+- `Ctrl+F` also finds genres, actors, directors, decades ("90s"), movie series, studios, networks, countries and keywords
+  among your titles and your saved ones, and picking one lists what has it. A person found online lists their movies and
+  shows. Filters set on one of these pages stay on for the next one opened within 30 minutes of leaving it.
 - An actor's page filters by **Voice-over** and **On camera**, and by **Main character** (one of the first three names in
   a movie's cast, or in at least a third of a show's episodes) and **Secondary character**. When a show's length isn't
   known, 10 episodes or more count as main and 1 or 2 as secondary. A part whose size can't be told shows under neither.
 - **Movies**, **Shows** and **Saved** filter by name, and under **Filters** by genre, actor, director or
-  creator, decade, rating, length and language. Movies and shows can also be narrowed by watched state and by a
-  range of IMDb or TMDB votes.
+  creator, decade, rating, length and language. **More filters** adds country, age rating, studio or network, writer,
+  movie series, status and keyword. Movies and shows can also be narrowed by watched state and by a range of IMDb or
+  TMDB votes.
+- With a TMDB key, **Find online** under **Filters** lists TMDB's movies or shows with the same filters, up to 60 of them,
+  sorted by popularity, date or rating. TMDB can't filter by movie series, writer or status, or shows by age rating.
 - A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got. Under it,
   each episode of a season has a picture, its description and where you stopped. In your own library, an
   episode TMDB has no picture for shows a frame of its file, when Windows can play the format. **Settings > Anti-spoiler** turns the pictures off.
@@ -26,6 +29,10 @@
 - Right-click a poster (or press the Menu key or `Shift+F10`) to play, mark watched or unwatched, reset progress,
   rename, change the poster, fix a wrong match, hide or delete a title without opening its page. A Recently added
   poster can also be removed from that list.
+- A title's page has its description, length, genres, age rating, directors, countries and cast. **Settings > Title page**
+  chooses what the page of a movie and of a show has. It can also list writers, studios or networks, keywords, awards,
+  box office, Rotten Tomatoes and Metacritic scores, the trailer and links to other sites. Clicking a name, studio,
+  country or keyword lists its titles.
 - On a title's page, right-click the poster to see it large or save the picture to your PC.
 - A new poster can be another one from TMDB or a picture from your PC. The app keeps its own copy of the picture, and
   people watching your shared library see it too.
@@ -86,6 +93,20 @@ Each person watching your shared library has collections of their own, on their 
 If a collection was renamed or deleted on another device first, a change to it isn't saved: the app says so and shows the
 collection as it is now.
 
+## Archive
+
+**Archive** in the sidebar keeps the titles that left your library, along with what you watched. A title goes there when
+its files are deleted. **Move to Archive**, on a card or a title's page, moves one that still has its files and leaves
+them on the disk. The other pages stop listing it, but its collections keep it, marked **Archived**, and `Ctrl+F` finds it
+under **Archive**.
+
+An archived show's card says how many of its aired episodes you watched. You can sort the page by date archived, name or
+year, and filter it like **Movies** and **Shows**.
+
+A new file for the title brings it back by itself, with its watch history. **Back to library** does the same for a title
+that still has its files. For one without files, **Remove from Archive** deletes the title and its watch history, unless
+it is in **Saved** or in a collection. People watching your shared library don't see the Archive.
+
 ## Ratings and fresh data
 
 **IMDb and TMDB ratings.** Every rating carries a small TMDB or IMDb label, and cards show it under the title. A
@@ -107,13 +128,21 @@ none. The rating filter and the Saved page's rating sort keep working while rati
 whether to fetch them, with the number of requests and how long that takes: one request per title and one per stored
 season, in the background and within the limits below. It carries on after a restart until every title has one.
 
-**Switching keys.** Titles and their stored data stay when keys change. Each title keeps the source it was found with: one
-found through TMDB updates through TMDB, and one found through OMDb (stored under its IMDb id) through OMDb.
+**Switching keys.** Titles and their stored data stay when keys change. A title found through OMDb or Wikidata (stored
+under its IMDb id) gets TMDB's poster, cast and episode descriptions once a TMDB key is added. An OMDb key gives a title
+from Wikidata its poster, rating and episodes.
+
+**With both keys.** TMDB is asked first. OMDb is asked for a title only when TMDB left out its description,
+poster, genres or cast, or when something only OMDb has is shown: Rotten Tomatoes, Metacritic and awards.
+
+**Without a key.** [Wikidata and Wikipedia](api-keys.md#without-a-key) give titles, cast and descriptions once you choose
+them. A description from Wikipedia links to its article.
 
 **What is kept and when it is checked.**
 
-- Everything fetched about a title is stored: description, poster, ratings, genres, cast, seasons and episodes. A library
-  from an earlier version gets genres and cast once in the background, one request per title.
+- Everything fetched about a title is stored: description, poster, ratings, genres, keywords, cast, writers, studios,
+  countries, age rating, seasons and episodes. A library from an earlier version gets what it is missing once, in the
+  background, one request per title.
 - A show lists every season TMDB has, including the ones you have no files of. Those are fetched in the background after
   a scan, or as soon as you open the show. A season TMDB has announced without episodes is left out until it lists some.
 - A movie or a finished show is fetched once. An ongoing show is checked at most once a day, and only when you open it.
@@ -124,10 +153,10 @@ found through TMDB updates through TMDB, and one found through OMDb (stored unde
 **Refresh** button. It fetches the whole show or movie again: description, ratings, episodes, and whether a show is still
 airing. It works once a minute per title. A viewer on a shared library sees the time but cannot refresh.
 
-**Request limits.** ReelCabin counts its requests and keeps them under 900 a day and 150 an hour for OMDb (its free key
-allows 1,000 a day) and 2,000 an hour for TMDB. The counts survive a restart. Over a limit it shows what it has stored and
-says when requests are possible again. With both keys, OMDb answers searches while TMDB's limit is used up or its key is
-rejected, and TMDB takes over again by itself.
+**Request limits.** ReelCabin counts its requests and keeps them under 900 a day and 150 an hour for OMDb (its free
+key allows 1,000 a day), 2,000 an hour for TMDB, and 6,000 an hour for Wikidata and Wikipedia together. The counts
+survive a restart. Over a limit it shows what it has stored and says when requests are possible again. With both keys,
+OMDb answers searches while TMDB's limit is used up or its key is rejected, and TMDB takes over again by itself.
 
 ## Library
 
@@ -137,12 +166,15 @@ rejected, and TMDB takes over again by itself.
   finishes. **Rescan library** on the status bar scans at once.
 - If a drive is unplugged or a file moves, the title keeps its progress and edits and recovers when the file returns. A file
   with the same name and size that turns up elsewhere in a library folder is relinked automatically.
+- A title whose files were deleted moves to the Archive with its watch history, and Activity says so. It comes back when a
+  file for it is found. **Settings > Archive** turns that off: the title then stays in the library, marked missing.
 - Each folder on the **Folders** page lists under **Ignored** what it has that is not in the library: folders with no
   video, and files marked **Not a movie or show**. Each can be moved to another folder or deleted there. A delete goes to
   the Recycle Bin or is refused. A move never overwrites, and a move to another drive removes the original once the copy
   is complete.
 - **Delete from disk** is a separate, explicit action, for one title or a selection. It names the files, asks first and
   sends them to the Recycle Bin when Windows allows it (network, removable or oversized files may be deleted permanently).
+  The question also says whether the title moves to the Archive or is deleted with its watch history.
 - The status bar shows what the app is doing, such as scanning, identifying, offline or key missing.
 - The PC stays awake while someone streams or downloads from it. **Settings > Performance**, under **Don't sleep while**,
   turns that off, or also keeps it awake while sharing is on, something is playing, or ReelCabin is open or in the tray.

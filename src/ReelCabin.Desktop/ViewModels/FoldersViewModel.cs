@@ -290,7 +290,7 @@ public sealed partial class FoldersViewModel : PageViewModel
     [RelayCommand]
     private Task RemoveAsync(FolderItem? item) => item is null ? Task.CompletedTask : ActAsync(async () =>
     {
-        if (!await _confirm(RemovePrompt(item.Name))) return FolderOutcome.Done;
+        if (!await _confirm(RemovePrompt(item.Name, _library is IOwnerLibrary { ArchivesDeleted: true }))) return FolderOutcome.Done;
 
         item.IsRemoving = true;
         ToggleEnabledCommand.NotifyCanExecuteChanged();
@@ -306,13 +306,17 @@ public sealed partial class FoldersViewModel : PageViewModel
     });
 
     /// <summary>
-    /// What goes with the folder's rows (FolderStore.Remove cascades): progress, matches and their rules, "not a movie
-    /// or show" marks, what was set on single files, and the viewers' grants. A title's own name, hide, poster and
-    /// collection are kept with the title and come back when the folder is added again.
+    /// What goes with the folder's rows: the place each file was left at, matches and their rules, "not a movie or show"
+    /// marks, what was set on single files, and the viewers' grants. An archived title keeps its watch history, name,
+    /// hide, poster and collections, and comes back with them when the folder is added again.
     /// </summary>
-    internal static ConfirmPrompt RemovePrompt(string name) => new(
+    /// <param name="archives">Titles left with no file are archived. Otherwise they are deleted.</param>
+    internal static ConfirmPrompt RemovePrompt(string name, bool archives) => new(
         $"Remove \"{name}\" from the library?",
-        "Deleted with it: watch progress, fixed matches, remembered picks, \"not a movie or show\" marks, " +
+        (archives
+            ? "Titles with no other files move to the Archive with their watch history. "
+            : "Titles found nowhere else are deleted with their watch history. ") +
+        "Also deleted: resume positions, fixed matches, remembered picks, \"not a movie or show\" marks, " +
         "names and hides set on single files. Viewers lose access. " +
         "If the folder moved, use Locate… instead.",
         "Remove");

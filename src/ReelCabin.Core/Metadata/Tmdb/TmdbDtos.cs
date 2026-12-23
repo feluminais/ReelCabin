@@ -7,6 +7,7 @@ namespace ReelCabin.Core.Metadata.Tmdb;
 internal sealed class TmdbSearchResponse
 {
     [JsonPropertyName("results")] public List<TmdbSearchItem>? Results { get; set; }
+    [JsonPropertyName("total_pages")] public int TotalPages { get; set; }
 }
 
 internal sealed class TmdbGenreResponse
@@ -33,6 +34,7 @@ internal sealed class TmdbSearchItem
     [JsonPropertyName("poster_path")] public string? PosterPath { get; set; }
     [JsonPropertyName("overview")] public string? Overview { get; set; }
     [JsonPropertyName("genre_ids")] public List<int>? GenreIds { get; set; }
+    [JsonPropertyName("original_language")] public string? OriginalLanguage { get; set; }
 
     /// <summary>For a person in /search/multi: "Acting", "Directing", ...</summary>
     [JsonPropertyName("known_for_department")] public string? Department { get; set; }
@@ -92,11 +94,83 @@ internal sealed class TmdbMovieDetails
     [JsonPropertyName("genres")] public List<TmdbNamed>? Genres { get; set; }
     [JsonPropertyName("original_language")] public string? OriginalLanguage { get; set; }
 
-    /// <summary>Only present when the request asked for it with <c>append_to_response=credits</c>.</summary>
+    [JsonPropertyName("tagline")] public string? Tagline { get; set; }
+    [JsonPropertyName("homepage")] public string? Homepage { get; set; }
+    [JsonPropertyName("budget")] public long Budget { get; set; }
+    [JsonPropertyName("revenue")] public long Revenue { get; set; }
+    [JsonPropertyName("belongs_to_collection")] public TmdbNamed? Collection { get; set; }
+    [JsonPropertyName("production_companies")] public List<TmdbNamed>? Companies { get; set; }
+    [JsonPropertyName("production_countries")] public List<TmdbCountry>? ProductionCountries { get; set; }
+    [JsonPropertyName("origin_country")] public List<string>? OriginCountries { get; set; }
+
+    // The parts the request asks for with append_to_response.
     [JsonPropertyName("credits")] public TmdbCredits? Credits { get; set; }
+    [JsonPropertyName("keywords")] public TmdbKeywords? Keywords { get; set; }
+    [JsonPropertyName("release_dates")] public TmdbReleaseDates? ReleaseDates { get; set; }
+    [JsonPropertyName("videos")] public TmdbVideos? Videos { get; set; }
 }
 
-/// <summary>A genre or a person: an id and a name.</summary>
+internal sealed class TmdbCountry
+{
+    [JsonPropertyName("iso_3166_1")] public string? Code { get; set; }
+}
+
+/// <summary>A movie lists them under "keywords", a show under "results".</summary>
+internal sealed class TmdbKeywords
+{
+    [JsonPropertyName("keywords")] public List<TmdbNamed>? OfMovie { get; set; }
+    [JsonPropertyName("results")] public List<TmdbNamed>? OfShow { get; set; }
+}
+
+internal sealed class TmdbReleaseDates
+{
+    [JsonPropertyName("results")] public List<TmdbCountryReleases>? Results { get; set; }
+}
+
+internal sealed class TmdbCountryReleases
+{
+    [JsonPropertyName("iso_3166_1")] public string? Country { get; set; }
+    [JsonPropertyName("release_dates")] public List<TmdbRelease>? Releases { get; set; }
+}
+
+internal sealed class TmdbRelease
+{
+    /// <summary>"PG-13", or empty.</summary>
+    [JsonPropertyName("certification")] public string? Certification { get; set; }
+
+    /// <summary>1 premiere, 2 limited, 3 theatrical, 4 digital, 5 physical, 6 TV.</summary>
+    [JsonPropertyName("type")] public int Type { get; set; }
+}
+
+internal sealed class TmdbContentRatings
+{
+    [JsonPropertyName("results")] public List<TmdbContentRating>? Results { get; set; }
+}
+
+internal sealed class TmdbContentRating
+{
+    [JsonPropertyName("iso_3166_1")] public string? Country { get; set; }
+    [JsonPropertyName("rating")] public string? Rating { get; set; }
+}
+
+internal sealed class TmdbVideos
+{
+    [JsonPropertyName("results")] public List<TmdbVideo>? Results { get; set; }
+}
+
+internal sealed class TmdbVideo
+{
+    /// <summary>"YouTube" or "Vimeo".</summary>
+    [JsonPropertyName("site")] public string? Site { get; set; }
+
+    /// <summary>"Trailer", "Teaser", "Clip", ...</summary>
+    [JsonPropertyName("type")] public string? Type { get; set; }
+
+    [JsonPropertyName("key")] public string? Key { get; set; }
+    [JsonPropertyName("official")] public bool Official { get; set; }
+}
+
+/// <summary>A genre, a person, a keyword, a studio, a network or a collection: an id and a name.</summary>
 internal sealed class TmdbNamed
 {
     [JsonPropertyName("id")] public int Id { get; set; }
@@ -122,6 +196,15 @@ internal sealed class TmdbCredit
     [JsonPropertyName("roles")] public List<TmdbRole>? Roles { get; set; }
 
     [JsonPropertyName("total_episode_count")] public int? TotalEpisodeCount { get; set; }
+
+    /// <summary>A show's <c>aggregate_credits</c>: each job a member of the crew had.</summary>
+    [JsonPropertyName("jobs")] public List<TmdbJob>? Jobs { get; set; }
+}
+
+internal sealed class TmdbJob
+{
+    [JsonPropertyName("job")] public string? Job { get; set; }
+    [JsonPropertyName("episode_count")] public int EpisodeCount { get; set; }
 }
 
 internal sealed class TmdbRole
@@ -162,6 +245,21 @@ internal sealed class TmdbTvDetails
 
     /// <summary>The cast of every season, unlike <c>credits</c>, which is the latest one's.</summary>
     [JsonPropertyName("aggregate_credits")] public TmdbCredits? AggregateCredits { get; set; }
+
+    [JsonPropertyName("tagline")] public string? Tagline { get; set; }
+    [JsonPropertyName("homepage")] public string? Homepage { get; set; }
+
+    /// <summary>"Scripted", "Miniseries", "Documentary", ...</summary>
+    [JsonPropertyName("type")] public string? Type { get; set; }
+
+    [JsonPropertyName("networks")] public List<TmdbNamed>? Networks { get; set; }
+    [JsonPropertyName("production_countries")] public List<TmdbCountry>? ProductionCountries { get; set; }
+    [JsonPropertyName("origin_country")] public List<string>? OriginCountries { get; set; }
+
+    // Asked for with append_to_response, like the two above.
+    [JsonPropertyName("keywords")] public TmdbKeywords? Keywords { get; set; }
+    [JsonPropertyName("content_ratings")] public TmdbContentRatings? ContentRatings { get; set; }
+    [JsonPropertyName("videos")] public TmdbVideos? Videos { get; set; }
 }
 
 internal sealed class TmdbSeasonSummary

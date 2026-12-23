@@ -8,8 +8,10 @@ ReelCabin reads the whole path, folder names included, and handles release noise
    `S01E01`, `S01E01-E02`, `1x02` and season folders are read. A bare episode number counts when the folder is one season.
 3. TMDB is searched, retrying with shorter titles and without the year when nothing fits. While TMDB's request limit is
    used up, OMDb is searched when it has a key. A file OMDb can't place waits for TMDB and doesn't go to Needs review.
+   With no key, Wikidata is searched if you [chose to start without one](api-keys.md#without-a-key).
 4. Candidates are scored on title similarity, year, type and popularity, and checked against the episode list, episode titles
-   and the file's duration (read with the `ffprobe` that comes with ReelCabin).
+   and the file's duration (read with the `ffprobe` that comes with ReelCabin). Wikidata has no episode lists, so there the
+   season and number in the file's name decide. A file without a season counts as season 1.
 5. A confident match is accepted. Anything else goes to **Needs review** with candidates and a title search, and your choice is
    remembered for the other episodes of the same show folder.
 
@@ -24,16 +26,22 @@ New files get a title from their name while offline and are identified when the 
 
 ## When files move or change
 
-Watch progress, a fixed match, hides and the "not a movie or show" mark belong to a file's row in the library, so they
-stay as long as the scanner can tell that a file on disk is the one it already knows.
+A watched mark belongs to the episode or movie and outlives the file. The place a file was left at, a fixed match, hides
+and the "not a movie or show" mark belong to the file's row in the library, so they stay as long as the scanner can tell
+that a file on disk is the one it already knows.
 
 - A file moved inside its library folder is found again by its name and size.
 - A renamed file, or one moved to another library folder, is found by its size and modified time. Whole files are
   never hashed.
 - Either way the file is relinked only when it is the single candidate on both sides. Two lookalikes, or a file that is
   still in its old place (a copy), get a row of their own.
-- A file that is gone is marked missing and its row is kept, so a drive that is unplugged loses nothing. Files of a
-  folder that can't be reached are never matched to files elsewhere.
+- A file that is gone is marked missing. When every folder is scanned and the new files are identified, the rows of the
+  files that were deleted go, and a title left with none moves to the Archive with its watch history. A file with that
+  title that turns up later brings it back.
+- Files of a folder that can't be reached stay marked missing, so a drive that is unplugged loses nothing. The same goes
+  for a folder whose drive letter now belongs to another drive. Such files are never matched to files elsewhere.
+- With **Settings > Archive > Move to Archive when files are deleted** off, deleted files stay in the library as missing
+  too.
 - When a new file is identified as the same movie, or the same episodes of the same show, as a missing one, and the
   missing one's folder can be read, the new file takes over its progress, fixed match and file-level edits, and the old
   row is deleted. Two versions that are both on disk stay two files.
@@ -59,7 +67,8 @@ of new copies that replaced missing files.
   on the title, and its **Match automatically** looks the files up again. The title stays out of Recently added.
 - **Not a movie or show** is listed per folder on the Folders page, where **Add back** sends the file back to
   identification.
-- **Remove from library**, on a card or a title page, forgets files that are missing, with their watch progress. It is
+- **Remove from library**, on a card or a title page, takes missing files out. The title moves to the Archive when none is
+  left, or is deleted with its watch history when the Archive setting is off. The question says which. It is
   offered only while the folder itself can be read. For an unplugged or moved folder use **Locate…** on the Folders
   page, which is always available and keeps everything.
 - **Show** on a title, season or episode also shows the files below it that were hidden one by one, such as files

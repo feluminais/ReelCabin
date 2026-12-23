@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ReelCabin.Core.Library;
+using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Remote;
 
@@ -18,6 +19,12 @@ public sealed record AppSettings
     /// </summary>
     public string? OmdbKey { get; init; }
 
+    /// <summary>
+    /// Titles may be looked up at Wikidata and Wikipedia, which need no key. Off until someone chooses to start without
+    /// one: nothing is sent there before.
+    /// </summary>
+    public bool Wikidata { get; init; }
+
     [JsonIgnore]
     public bool HasTmdbKey => !string.IsNullOrWhiteSpace(TmdbKey);
 
@@ -34,9 +41,19 @@ public sealed record AppSettings
     [JsonIgnore]
     public bool HasImdbRatings => HasOmdbKey || ImdbData;
 
-    /// <summary>The key titles are found with: TMDB's when it is set, else OMDb's. Null when neither is.</summary>
+    /// <summary>The sources that can be asked for a title.</summary>
     [JsonIgnore]
-    public string? TitleKey => HasTmdbKey ? TmdbKey!.Trim() : HasOmdbKey ? OmdbKey!.Trim() : null;
+    public TitleSource SourcesOn =>
+        (HasTmdbKey ? TitleSource.Tmdb : TitleSource.None) | (HasOmdbKey ? TitleSource.Omdb : TitleSource.None)
+        | (Wikidata ? TitleSource.Wikidata : TitleSource.None);
+
+    /// <summary>The service titles are found with: TMDB or OMDb by the key that is set, else Wikidata while it is on. Null when none is.</summary>
+    [JsonIgnore]
+    public ApiService? TitleService =>
+        HasTmdbKey ? ApiService.Tmdb : HasOmdbKey ? ApiService.Omdb : Wikidata ? ApiService.Wikimedia : null;
+
+    [JsonIgnore]
+    public bool CanFindTitles => TitleService is not null;
 
     /// <summary>Which ratings are shown. <see cref="VisibleRatings"/> is what applies.</summary>
     public RatingVisibility Ratings { get; init; } = new();
@@ -63,7 +80,7 @@ public sealed record AppSettings
 
     /// <summary>
     /// The rating shown first on cards, which the library also sorts and filters by: with both sources the only one
-    /// switched on for cards, else the chosen one. IMDb's with only an OMDb key, TMDB's otherwise.
+    /// switched on for cards, else the chosen one. IMDb's without a TMDB key, TMDB's otherwise.
     /// </summary>
     [JsonIgnore]
     public RatingSource LeadRating => Lead(Ratings.CardsShowTmdb, Ratings.CardsShowImdb);
@@ -74,7 +91,7 @@ public sealed record AppSettings
 
     private RatingSource Lead(bool tmdb, bool imdb) => HasTmdbKey && HasImdbRatings
             ? tmdb == imdb ? RatingSource : imdb ? RatingSource.Imdb : RatingSource.Tmdb
-        : HasOmdbKey ? RatingSource.Imdb
+        : HasOmdbKey || (Wikidata && ImdbData) ? RatingSource.Imdb
         : RatingSource.Tmdb;
 
     /// <summary>Whose ratings colour the cells of the episode graph.</summary>
@@ -89,7 +106,7 @@ public sealed record AppSettings
     /// <summary>A question or reminder was told not to come back.</summary>
     [JsonIgnore]
     public bool SkipsQuestions =>
-        SkippedQuestions != SkippableQuestions.None || Sharing.CloseWindow != CloseWhileSharing.Ask || (KeyReminderOff && TitleKey is null);
+        SkippedQuestions != SkippableQuestions.None || Sharing.CloseWindow != CloseWhileSharing.Ask || (KeyReminderOff && !CanFindTitles);
 
     /// <summary>The same settings with every such question and reminder back.</summary>
     public AppSettings AskAgain() => this with
@@ -149,6 +166,12 @@ public sealed record AppSettings
     /// <summary>Text too long for its card scrolls. Off, or with Windows animation effects off, it is cut short.</summary>
     public bool ScrollLongText { get; init; } = true;
 
+    /// <summary>What a title's page shows.</summary>
+    public TitlePageSettings TitlePage { get; init; } = new();
+
+    /// <summary>The fields something uses: the title page shows them, or the library can be filtered by them.</summary>
+    public TitleFields WantedFields(TitleKind kind) => TitlePage.Shown(kind) | FieldCatalog.Filters(kind);
+
     /// <summary>Show how many episodes of a show each actor appears in. Off hides the count to avoid spoilers.</summary>
     public bool ShowCastEpisodeCount { get; init; }
 
@@ -160,6 +183,12 @@ public sealed record AppSettings
 
     /// <summary>When a title leaves Saved (the watchlist) by itself.</summary>
     public SavedRemovalSettings Saved { get; init; } = new();
+
+    /// <summary>
+    /// A title whose last file is deleted, or whose folder is removed, moves to the Archive with its watch history. Off,
+    /// it stays in the library as missing when it was deleted outside the app, and is forgotten when it was deleted in it.
+    /// </summary>
+    public bool ArchiveDeleted { get; init; } = true;
 
     /// <summary>The color and blur of the collections' tiles. A collection can have its own.</summary>
     public CollectionLook CollectionTiles { get; init; } = new();
@@ -215,6 +244,16 @@ public sealed record LowSpecSettings
     /// <summary><see cref="LightPosters"/> applies.</summary>
     [JsonIgnore]
     public bool Light => On && LightPosters;
+}
+
+/// <summary>The fields a title's page shows, for movies and for shows. Null until someone changes them.</summary>
+public sealed record TitlePageSettings
+{
+    public TitleFields? Movies { get; init; }
+
+    public TitleFields? Shows { get; init; }
+
+    public TitleFields Shown(TitleKind kind) => (kind == TitleKind.Movie ? Movies : Shows) ?? FieldCatalog.OnPage(kind);
 }
 
 /// <summary>When a saved title leaves the list by itself, for movies and for shows.</summary>

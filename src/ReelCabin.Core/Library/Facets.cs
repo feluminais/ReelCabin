@@ -4,10 +4,10 @@ using ReelCabin.Core.Metadata;
 
 namespace ReelCabin.Core.Library;
 
-public enum FacetKind { Genre, Actor, Director, Decade }
+public enum FacetKind { Genre, Actor, Director, Decade, Collection, Studio, Country, Keyword }
 
-/// <summary>A genre, person or decade the search found among the titles.</summary>
-/// <param name="Value">The genre or person's name, or the decade as "1990s".</param>
+/// <summary>A genre, person, decade or tag the search found among the titles.</summary>
+/// <param name="Value">The genre, person or tag's name, or the decade as "1990s".</param>
 /// <param name="Count">How many titles have it.</param>
 /// <param name="PersonId">TMDB's id of an actor or director; 0 for the others.</param>
 public sealed record Facet(FacetKind Kind, string Value, int Count, int PersonId = 0)
@@ -21,26 +21,37 @@ public sealed record Facet(FacetKind Kind, string Value, int Count, int PersonId
         FacetKind.Genre => new TitleFilter(Genre: Value),
         FacetKind.Actor => new TitleFilter(Actor: Value),
         FacetKind.Director => new TitleFilter(Director: Value),
-        _ => new TitleFilter(Decade: int.Parse(Value.AsSpan(0, 4), CultureInfo.InvariantCulture)),
+        FacetKind.Decade => new TitleFilter(Decade: int.Parse(Value.AsSpan(0, 4), CultureInfo.InvariantCulture)),
+        _ => new TitleFilter { Tags = [new TitleTag(Facets.Tags.First(t => t.Kind == Kind).Field, Value)] },
     };
 }
 
-/// <summary>Searches genres, people and decades of the library and the watchlist, without the network.</summary>
+/// <summary>Searches genres, people, decades and tags of the library and the watchlist, without the network.</summary>
 public interface IFacetSearch
 {
+    /// <param name="limit">The most to return of each kind.</param>
     IReadOnlyList<Facet> Find(string query, int limit);
 }
 
 public static class Facets
 {
-    // A person's name needs more typed than a genre: two letters start far too many names.
+    // A name needs more typed than a genre: two letters start far too many of them.
     private const int MinGenreLength = 2;
-    private const int MinPersonLength = 3;
+    private const int MinNameLength = 3;
+
+    /// <summary>The tags that are searched. The others are either few enough to pick from the filters, or people.</summary>
+    internal static readonly (FacetKind Kind, TitleFields Field)[] Tags =
+    [
+        (FacetKind.Collection, TitleFields.Collection), (FacetKind.Studio, TitleFields.Studios),
+        (FacetKind.Country, TitleFields.Countries), (FacetKind.Keyword, TitleFields.Keywords),
+    ];
 
     /// <summary>
-    /// The facets the query names: a decade ("1990s", "90s"), or a genre or person with every typed word starting a word
-    /// of it. Whole-name matches come first, then names starting with the query, then the others. More titles win a tie.
+    /// The facets the query names: a decade ("1990s", "90s"), or a genre, person or tag with every typed word starting a
+    /// word of it. Whole-name matches come first, then names starting with the query, then the others. More titles win a
+    /// tie.
     /// </summary>
+    /// <param name="limit">The most to return of each kind, so that many matching keywords leave the people in.</param>
     public static IReadOnlyList<Facet> Find(string query, IEnumerable<FilterSubject> subjects, int limit)
     {
         var typed = TitleNormalizer.Normalize(query ?? "");
@@ -79,14 +90,18 @@ public static class Facets
             if (subject.Facts is not { } facts) continue;
 
             foreach (var genre in facts.Genres) Count(FacetKind.Genre, genre, 0, MinGenreLength);
-            foreach (var person in facts.Cast) Count(FacetKind.Actor, person.Name, person.Id, MinPersonLength, subject.WatchlistOnly);
-            foreach (var person in facts.Directors) Count(FacetKind.Director, person.Name, person.Id, MinPersonLength, subject.WatchlistOnly);
+            foreach (var person in facts.Cast) Count(FacetKind.Actor, person.Name, person.Id, MinNameLength, subject.WatchlistOnly);
+            foreach (var person in facts.Directors) Count(FacetKind.Director, person.Name, person.Id, MinNameLength, subject.WatchlistOnly);
+            foreach (var (kind, field) in Tags)
+            {
+                foreach (var value in TitleTags.Of(facts, field)) Count(kind, value, 0, MinNameLength);
+            }
         }
 
         return found
             .OrderBy(f => f.Value.Rank).ThenByDescending(f => f.Value.Count).ThenBy(f => f.Key.Value, StringComparer.OrdinalIgnoreCase)
             .ThenBy(f => f.Key.Kind)
-            .Take(limit)
+            .GroupBy(f => f.Key.Kind).SelectMany(kind => kind.Take(limit))
             .Select(f => new Facet(f.Key.Kind, f.Key.Value, f.Value.Count, f.Key.PersonId) { WatchlistCount = f.Value.Watchlist })
             .ToList();
     }

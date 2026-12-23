@@ -56,9 +56,11 @@ public interface ISearchService
     Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> SearchTitlesAsync(string query, TitleKind? kind, CancellationToken ct) =>
         Task.FromResult(new OnlineAnswer<IReadOnlyList<SearchCandidate>>(null));
 
-    /// <summary>Finds online titles matching a browse filter. The caller keeps local results when none are available.</summary>
-    Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(
-        TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
+    /// <summary>
+    /// The online titles that match a filter, movies before shows, or why there are none. Empty when TMDB has no way to
+    /// list titles by it.
+    /// </summary>
+    Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(DiscoverQuery query, CancellationToken ct) =>
         Task.FromResult(new OnlineAnswer<IReadOnlyList<SearchCandidate>>(null));
 
     /// <summary>

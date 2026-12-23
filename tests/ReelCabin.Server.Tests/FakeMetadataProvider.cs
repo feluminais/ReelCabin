@@ -8,7 +8,7 @@ public sealed class FakeMetadataProvider : IMetadataProvider
 {
     public List<SearchCandidate> Hits { get; } = [];
 
-    public List<(TitleKind Kind, TitleFilter Filter, int? PersonId, bool Acting, bool Directing)> Discoveries { get; } = [];
+    public List<(TitleKind Kind, DiscoverQuery Query)> Discoveries { get; } = [];
 
     public PersonCredits Credits { get; set; } = new([], []);
 
@@ -31,10 +31,10 @@ public sealed class FakeMetadataProvider : IMetadataProvider
         Failure is null ? Task.FromResult(Credits) : throw Failure;
 
     public Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
-        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
+        TitleKind kind, DiscoverQuery query, CancellationToken ct)
     {
         if (Failure is not null) throw Failure;
-        Discoveries.Add((kind, filter, personId, acting, directing));
+        Discoveries.Add((kind, query));
         return Task.FromResult<IReadOnlyList<SearchCandidate>>(Hits.Where(hit => hit.Kind == kind).ToList());
     }
 

@@ -43,7 +43,8 @@ public sealed class AppHost(
     UpdateChecker? updates = null,
     ImdbDataUpdater? imdbData = null,
     FilePosters? filePosters = null,
-    KeepAwake? awake = null)
+    KeepAwake? awake = null,
+    FieldsBackfill? fields = null)
 {
     // "Rescan library" scans every enabled folder again, and a scan that works clears the failure.
     private const string RescanHint = "Press Rescan library in the status bar to scan it again.";
@@ -51,10 +52,13 @@ public sealed class AppHost(
     // One entry while the check for folders that came back fails. It leaves when a check works.
     private const string RecheckKey = "folder-recheck";
 
+    private const string ArchiveKey = "archive-gone-files";
+
     private readonly CancellationTokenSource _stopping = new();
     private readonly TaskCompletionSource _sharingSettled = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly object _keyGate = new();
     private readonly NoEpisodeReport _noEpisode = new(library, hub);
+    private readonly ArchiveReport _archive = new(hub);
     private readonly Dictionary<int, string> _failedScans = [];
     private string? _lastKey;
     private string? _lastOmdbKey;
@@ -65,7 +69,9 @@ public sealed class AppHost(
     private int _lastSource;
     private int _lastService;
     private MetadataProblem? _lastPause;
+    private (TitleSource Sources, TitleFields Movies, TitleFields Shows) _lastFields;
     private ITimer? _recheckTimer;
+    private volatile bool _goneFilesWait;
 
     /// <summary>The background startup. Completes when the first scans, identification and refresh are done.</summary>
     public Task Startup => _startup;
@@ -82,6 +88,7 @@ public sealed class AppHost(
         SyncRatingsKey(saved);
         _lastSource = (int)saved.LeadRating;
         _lastService = (int)ServiceInUse(saved);
+        _lastFields = FieldsInUse(saved);
         hub.SetOnline(connectivity.IsOnline);
 
         settings.Changed += OnSettingsChanged;
@@ -90,9 +97,12 @@ public sealed class AppHost(
         watcher.RescanFailed += ShowScanFailed; // the watcher logs it
         playback.ProgressChanged += OnProgressChanged;
         library.Changed += OnLibraryChanged;
+        library.TitlesMoved += _archive.Add;
+        identification.TitlesReturned += library.ReportReturned;
         if (imdb is not null) imdb.RatingsChanged += library.NotifyChanged;
         if (imdbData is not null) imdbData.RatingsChanged += library.NotifyChanged;
         seasons.Stored += library.NotifyChanged;
+        if (fields is not null) fields.Stored += library.NotifyChanged;
 
         updates?.Start(); // needs no library
         awake?.Start(playback, sharing);
@@ -113,9 +123,12 @@ public sealed class AppHost(
         watcher.RescanFailed -= ShowScanFailed;
         playback.ProgressChanged -= OnProgressChanged;
         library.Changed -= OnLibraryChanged;
+        library.TitlesMoved -= _archive.Add;
+        identification.TitlesReturned -= library.ReportReturned;
         if (imdb is not null) imdb.RatingsChanged -= library.NotifyChanged;
         if (imdbData is not null) imdbData.RatingsChanged -= library.NotifyChanged;
         seasons.Stored -= library.NotifyChanged;
+        if (fields is not null) fields.Stored -= library.NotifyChanged;
         await _stopping.CancelAsync().ConfigureAwait(false);
 
         await players.DisposeAsync().ConfigureAwait(false);
@@ -159,6 +172,7 @@ public sealed class AppHost(
 
             // A run started by identification.Start() is not tied to ct, so stop waiting for it on close.
             await identification.WhenIdleAsync().WaitAsync(ct).ConfigureAwait(false);
+            ArchiveGoneFiles(); // the last folder's scan may have failed, and only one that worked is followed by a check
             // An ongoing show is checked when it is opened. The ratings shown follow the keys and the choice, from what
             // is already stored.
             imdbData?.Reconcile(); // IMDb's file may have been deleted or copied in while the app was closed
@@ -290,7 +304,7 @@ public sealed class AppHost(
         var current = settings.Load();
         lock (_keyGate)
         {
-            hub.SetKeyState(current.TitleKey is null ? KeyState.Missing : KeyState.Ok);
+            hub.SetKeyState(current.CanFindTitles ? KeyState.Ok : KeyState.Missing);
             hub.SetRatingsKeyState(KeyState.Ok);
         }
 
@@ -362,8 +376,32 @@ public sealed class AppHost(
         await LinkTitlesAsync(ct).ConfigureAwait(false);
         await identification.RunPendingAsync(ct).ConfigureAwait(false);
         library.NotifyChanged();
+        ArchiveGoneFiles();
         imdb?.FillMissing(); // the run may have stored titles while OMDb's allowance was used up
         lock (_backfillGate) _backfill = Task.WhenAll(_backfill, BackfillAsync(_stopping.Token)); // the caller waits for identification only
+    }
+
+    /// <summary>
+    /// What the scans found deleted leaves the library, when no scan or rescan is left that could still find it in another
+    /// folder or bring a new copy of it. The scan that is left is followed by another check. The recheck timer makes the
+    /// one it owes when it fails. Never throws: some callers don't watch the task.
+    /// </summary>
+    private void ArchiveGoneFiles()
+    {
+        if (_stopping.IsCancellationRequested) return;
+
+        _goneFilesWait = hub.Current.FolderScans.Count > 0 || !watcher.IsQuiet;
+        if (_goneFilesWait) return;
+
+        try
+        {
+            library.ArchiveGoneFiles();
+            hub.Resolve(ArchiveKey);
+        }
+        catch (Exception e)
+        {
+            hub.Log(ActivityLevel.Error, $"Couldn't move titles to the Archive: {e.Message}", RescanHint, ArchiveKey);
+        }
     }
 
     // Titles OMDb found get TMDB's data once there is a TMDB key. Never throws: some callers don't watch the task.
@@ -383,12 +421,39 @@ public sealed class AppHost(
         }
     }
 
-    // Titles with no poster get one found with their files, and shows get the seasons they have no files of. Never
-    // throws: some callers don't watch the task.
+    // Titles with no poster get one found with their files, shows get the seasons they have no files of, and titles get
+    // the fields they were stored without. Never throws: some callers don't watch the task.
     private async Task BackfillAsync(CancellationToken ct)
     {
         if (filePosters is not null) await BackfillOneAsync(filePosters.RunAsync, "Couldn't read posters from the video files", ct).ConfigureAwait(false);
         await BackfillOneAsync(seasons.RunAsync, "Couldn't load show seasons", ct).ConfigureAwait(false);
+        if (fields is not null) await BackfillOneAsync(fields.RunAsync, FieldsFailure, ct).ConfigureAwait(false);
+    }
+
+    private const string FieldsFailure = "Couldn't load title details";
+
+    private static (TitleSource Sources, TitleFields Movies, TitleFields Shows) FieldsInUse(AppSettings current) =>
+        (current.SourcesOn, current.WantedFields(TitleKind.Movie), current.WantedFields(TitleKind.Show));
+
+    // A source that was switched on, or a field only one source has, can add to the titles already stored.
+    private void SyncFields(AppSettings current)
+    {
+        var used = FieldsInUse(current);
+        lock (_keyGate)
+        {
+            if (_lastFields == used) return;
+            _lastFields = used;
+        }
+
+        if (fields is null) return;
+
+        lock (_backfillGate) _backfill = Task.WhenAll(_backfill, BackfillOneAsync(RunAgainAsync, FieldsFailure, _stopping.Token));
+
+        // A run already going has passed titles by the settings as they were, so another follows it.
+        // The seasons come after: a show read again can have some its last source had no list of.
+        async Task<int> RunAgainAsync(CancellationToken ct) =>
+            await fields.RunAsync(ct).ConfigureAwait(false) + await fields.RunAsync(ct).ConfigureAwait(false)
+            + await seasons.RunAsync(ct).ConfigureAwait(false);
     }
 
     private async Task BackfillOneAsync(Func<CancellationToken, Task<int>> run, string failure, CancellationToken ct)
@@ -423,6 +488,7 @@ public sealed class AppHost(
         {
             await RecheckFoldersAsync(_stopping.Token).ConfigureAwait(false);
             hub.Resolve(RecheckKey);
+            if (_goneFilesWait) ArchiveGoneFiles();
         }
         catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
         {
@@ -531,7 +597,10 @@ public sealed class AppHost(
         var emptied = previous > 0 && status.PendingIdentification == 0;
         var pauseBefore = Interlocked.Exchange(ref _lastPause, status.IdentificationPause);
         if (emptied || pauseBefore?.Reason != status.IdentificationPause?.Reason) library.NotifyChanged();
-        if (emptied) imdb?.FillMissing();
+        if (!emptied) return;
+
+        imdb?.FillMissing();
+        _goneFilesWait = true; // a run that started by itself is followed by no check
     }
 
     // Off the caller's thread: the library announces a change from wherever it was made, the UI thread included.
@@ -542,15 +611,15 @@ public sealed class AppHost(
         if (SyncKeyState(changed)) _ = LinkTitlesAsync(_stopping.Token);
         SyncRatingsKey(changed);
         SyncRatingSource(changed.LeadRating);
+        SyncFields(changed);
 
         // "Online" is about the service in use: when that changes, the answer may too.
         var service = (int)ServiceInUse(changed);
         if (Interlocked.Exchange(ref _lastService, service) != service) connectivity.CheckSoon();
     }
 
-    /// <summary>The service titles are found with: OMDb when only it has a key, TMDB otherwise.</summary>
-    public static ApiService ServiceInUse(AppSettings current) =>
-        current is { HasTmdbKey: false, HasOmdbKey: true } ? ApiService.Omdb : ApiService.Tmdb;
+    /// <summary>The service titles are found with. TMDB while none is set up.</summary>
+    public static ApiService ServiceInUse(AppSettings current) => current.TitleService ?? ApiService.Tmdb;
 
     // The rating the library shows first follows the keys and the choice. It is read from the cache, so nothing is fetched.
     private void SyncRatingSource(RatingSource source)
@@ -585,7 +654,7 @@ public sealed class AppHost(
     }
 
     // A new key is assumed to work until TMDB says otherwise. TmdbClient reports Rejected on its first 401. Titles can
-    // come from OMDb instead, so a missing TMDB key is only a problem when there is no OMDb key either.
+    // come from OMDb or Wikidata instead, so a missing TMDB key is only a problem when neither is on.
     // True when the TMDB key is new.
     private bool SyncKeyState(AppSettings current)
     {
@@ -593,7 +662,7 @@ public sealed class AppHost(
         lock (_keyGate)
         {
             var added = key is not null && key != _lastKey;
-            if (key is null) hub.SetKeyState(current.HasOmdbKey ? KeyState.Ok : KeyState.Missing);
+            if (key is null) hub.SetKeyState(current.CanFindTitles ? KeyState.Ok : KeyState.Missing);
             else if (added || hub.Current.KeyState == KeyState.Missing) hub.SetKeyState(KeyState.Ok);
             _lastKey = key;
             return added;

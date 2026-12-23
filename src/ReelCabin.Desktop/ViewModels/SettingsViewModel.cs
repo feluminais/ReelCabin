@@ -102,7 +102,14 @@ public sealed partial class SettingsViewModel : PageViewModel
         (_savedTmdbKey, _savedOmdbKey) = (saved.TmdbKey ?? "", saved.OmdbKey ?? "");
         (TmdbKey, OmdbKey) = (_savedTmdbKey, _savedOmdbKey);
         _savedKeys = (saved.HasTmdbKey, saved.HasOmdbKey);
+        _findsTitles = saved.CanFindTitles;
         _imdbRatings = saved.HasImdbRatings;
+        ShowSources(saved);
+        TitlePage = new TitlePageFieldsViewModel(SaveTitlePage, ShowsOwnerParts);
+        TitlePage.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TitlePageFieldsViewModel.IsModified)) RefreshNavigation();
+        };
         ShowChoices(saved);
 
         InitNavigation();
@@ -145,6 +152,49 @@ public sealed partial class SettingsViewModel : PageViewModel
     public AccountViewModel? Account { get; }
 
     public bool ShowAccount => Account is not null;
+
+    // ---- Sources ----
+
+    /// <summary>What a TMDB key adds to the sources that are on, or would.</summary>
+    [ObservableProperty]
+    public partial string TmdbAdds { get; private set; } = "";
+
+    /// <summary>As <see cref="TmdbAdds"/>, for an OMDb key.</summary>
+    [ObservableProperty]
+    public partial string OmdbAdds { get; private set; } = "";
+
+    /// <summary>As <see cref="TmdbAdds"/>, for Wikidata with Wikipedia.</summary>
+    [ObservableProperty]
+    public partial string WikidataAdds { get; private set; } = "";
+
+    /// <summary>Titles are looked up at Wikidata and Wikipedia. Nothing is sent there while this is off.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowWikidata))]
+    public partial bool Wikidata { get; set; }
+
+    partial void OnWikidataChanged(bool value) => SaveChoice(s => s with { Wikidata = value }, v => Wikidata = v, value, !value, ReadSavedKeys);
+
+    /// <summary>Off, it is only offered while it has something the other sources don't.</summary>
+    public bool ShowWikidata => ShowsOwnerParts && (Wikidata || _wikidataHasMore);
+
+    private bool _wikidataHasMore;
+
+    /// <summary>The key guide's third way in: only while no key is saved.</summary>
+    public bool OffersNoKey => _savedKeys is (false, false);
+
+    [RelayCommand]
+    private void StartWithoutKey() => Wikidata = true;
+
+    private void ShowSources(AppSettings saved)
+    {
+        (TmdbAdds, OmdbAdds) = (SourceAdds.Line(TitleSource.Tmdb, saved) ?? "", SourceAdds.Line(TitleSource.Omdb, saved) ?? "");
+        var more = SourceAdds.Line(TitleSource.Wikidata, saved);
+        _wikidataHasMore = more is not null;
+        WikidataAdds = more ?? "Fills gaps in titles from the other sources";
+        Show(v => Wikidata = v, saved.Wikidata);
+        OnPropertyChanged(nameof(ShowWikidata));
+        OnPropertyChanged(nameof(OffersNoKey));
+    }
 
     // ---- TMDB key ----
 
@@ -239,8 +289,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public bool CanOpenKeyGuide => ShowsOwnerParts && _openKeyGuide is not null;
 
-    /// <summary>The guide's closing button: skipping while no key is saved, done once one is.</summary>
-    public string KeyGuideCloseText => _savedKeys is (false, false) ? "Skip for now" : "Done";
+    /// <summary>The guide's closing button: skipping while nothing finds titles, done once something does.</summary>
+    public string KeyGuideCloseText => _findsTitles ? "Done" : "Skip for now";
 
     [RelayCommand]
     private void OpenKeyGuide() => _openKeyGuide?.Invoke();
@@ -266,6 +316,9 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     // Whether a TMDB and an OMDb key are saved. What was typed and not saved yet doesn't count.
     private (bool Tmdb, bool Omdb) _savedKeys;
+
+    // A key is saved, or Wikidata is on.
+    private bool _findsTitles;
 
     // IMDb ratings are at hand: by OMDb key, from IMDb's file, or both.
     private bool _imdbRatings;
@@ -554,7 +607,10 @@ public sealed partial class SettingsViewModel : PageViewModel
             var current = _settings.Load();
             (_savedTmdbKey, _savedOmdbKey) = (current.TmdbKey ?? "", current.OmdbKey ?? "");
             _savedKeys = (current.HasTmdbKey, current.HasOmdbKey);
+            _findsTitles = current.CanFindTitles;
             _imdbRatings = current.HasImdbRatings;
+            ShowSources(current);
+            TitlePage.Show(current);
         }
         catch (SettingsUnreadableException)
         {
@@ -980,6 +1036,16 @@ public sealed partial class SettingsViewModel : PageViewModel
         SaveChoice(s => s with { Saved = s.Saved with { Shows = newValue.Value } }, v => SelectedShowRemoval = v, newValue, oldValue);
     }
 
+    // ---- Archive ----
+
+    public string ArchiveDeletedLabel => "Move to Archive when files are deleted";
+
+    [ObservableProperty]
+    public partial bool ArchiveDeleted { get; set; }
+
+    partial void OnArchiveDeletedChanged(bool value) =>
+        SaveChoice(s => s with { ArchiveDeleted = value }, v => ArchiveDeleted = v, value, !value);
+
     // ---- Anti-spoiler ----
 
     public string AntiSpoilerTitle => "Anti-spoiler";
@@ -1159,7 +1225,9 @@ public sealed partial class SettingsViewModel : PageViewModel
                 CollectionTiles = choices.CollectionTiles,
                 ShowCastEpisodeCount = choices.ShowCastEpisodeCount,
                 ShowEpisodeFrames = choices.ShowEpisodeFrames,
+                TitlePage = choices.TitlePage,
                 Saved = choices.Saved,
+                ArchiveDeleted = choices.ArchiveDeleted,
                 RatingSource = choices.RatingSource,
                 GridRatings = choices.GridRatings,
                 Ratings = choices.Ratings,
@@ -1223,8 +1291,10 @@ public sealed partial class SettingsViewModel : PageViewModel
             ShowSeriesEpisodeCounts = saved.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = saved.ShowCastEpisodeCount;
             ShowEpisodeFrames = saved.ShowEpisodeFrames;
+            TitlePage.Show(saved);
             SelectedMovieRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Movies);
             SelectedShowRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Shows);
+            ArchiveDeleted = saved.ArchiveDeleted;
             LowSpecOn = saved.LowSpec.On;
             StillMotion = saved.LowSpec.StillMotion;
             DisableSmoothScrolling = saved.LowSpec.DisableSmoothScrolling;
@@ -1246,6 +1316,14 @@ public sealed partial class SettingsViewModel : PageViewModel
             _applying = false;
         }
     }
+
+    // ---- Title page ----
+
+    /// <summary>The fields a title's page shows.</summary>
+    public TitlePageFieldsViewModel TitlePage { get; }
+
+    private void SaveTitlePage(Func<TitlePageSettings, TitlePageSettings> change, Action<bool> show, bool tried) =>
+        SaveChoice(s => s with { TitlePage = change(s.TitlePage) }, show, tried, !tried);
 
     // ---- Saving ----
 

@@ -631,6 +631,25 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ArchivingDeletedTitles_IsOnByDefault_Saves_AndResets()
+    {
+        var store = Store;
+        var vm = Create(store);
+        Assert.True(vm.ShowArchiveSection);
+        Assert.True(vm.ArchiveDeleted);
+        var modified = vm.ModifiedCount;
+
+        vm.ArchiveDeleted = false;
+        Assert.False(store.Load().ArchiveDeleted);
+        Assert.False(Create(store).ArchiveDeleted);
+        Assert.Equal(modified + 1, vm.ModifiedCount);
+
+        vm.ResetToDefaultsCommand.Execute(null);
+        Assert.True(store.Load().ArchiveDeleted);
+        Assert.True(vm.ArchiveDeleted);
+    }
+
+    [Fact]
     public void Saved_Removal_DefaultsToNever_SavesEachKind_AndResets()
     {
         var store = Store;
@@ -1473,6 +1492,76 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void SavingAKey_ChangesWhatTheSourcesSayTheyAdd()
+    {
+        var vm = Create(Store);
+        Assert.StartsWith("Would add titles", vm.OmdbAdds, StringComparison.Ordinal);
+
+        vm.TmdbKey = "tmdb";
+        vm.SaveKeyCommand.Execute(null);
+
+        Assert.StartsWith("Adds titles", vm.TmdbAdds, StringComparison.Ordinal);
+        Assert.Equal("Would add IMDb ratings, Rotten Tomatoes and Metacritic, awards", vm.OmdbAdds);
+    }
+
+    [AvaloniaFact]
+    public void Wikidata_IsSavedWhenSwitched_AndOfferedOnlyWhileItHasSomethingToAdd()
+    {
+        var store = Store;
+        var vm = Create(store);
+        Assert.True(vm.ShowWikidata);
+        Assert.False(store.Load().Wikidata);
+
+        vm.Wikidata = true;
+        Assert.True(store.Load().Wikidata);
+        Assert.Equal("Adds titles, cast, descriptions", vm.WikidataAdds);
+
+        vm.TmdbKey = "tmdb";
+        vm.SaveKeyCommand.Execute(null);
+        Assert.True(vm.ShowWikidata); // on, so it can be switched off
+        Assert.Equal("Fills gaps in titles from the other sources", vm.WikidataAdds);
+
+        vm.Wikidata = false;
+        Assert.False(store.Load().Wikidata);
+        Assert.False(vm.ShowWikidata);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("none", null, null)]
+    [InlineData("tmdb", "tmdb", null)]
+    [InlineData("both", "tmdb", "omdb")]
+    [InlineData("wikidata", null, null)]
+    public void TheSources_AreListedWithWhatEachAdds(string name, string? tmdb, string? omdb)
+    {
+        var store = Store;
+        store.Save(new AppSettings { TmdbKey = tmdb, OmdbKey = omdb, Wikidata = name == "wikidata" });
+        var vm = Create(store);
+        vm.ShowsKeys = true;
+        var view = new SettingsView { DataContext = vm };
+        var window = new Window { Width = 1040, Height = 900, Content = view };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            view.FindControl<StackPanel>("KeysSection")!.BringIntoView();
+            Ui.Flush();
+            window.UpdateLayout();
+            Frames.Save(window, $"settings-sources-{name}");
+
+            var body = view.FindControl<StackPanel>("KeysBody")!;
+            Assert.True(body.Children.IndexOf(view.FindControl<StackPanel>("TmdbKeyPart")!) < body.Children.IndexOf(view.FindControl<StackPanel>("OmdbKeyPart")!));
+            var texts = body.GetVisualDescendants().OfType<SelectableTextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+            Assert.Contains(vm.TmdbAdds, texts);
+            Assert.Contains(vm.OmdbAdds, texts);
+            Assert.Empty(Overflow.In(body));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void SettingsView_HasExpectedSectionOrder_ScaledPreviewMark_AndInlineOutline()
     {
         var store = Store;
@@ -1483,9 +1572,11 @@ public sealed class SettingsViewModelTests : IDisposable
                 SettingsSectionId.Display,
                 SettingsSectionId.Playback,
                 SettingsSectionId.TitleCards,
+                SettingsSectionId.TitlePage,
                 SettingsSectionId.Ratings,
                 SettingsSectionId.AntiSpoiler,
                 SettingsSectionId.Saved,
+                SettingsSectionId.Archive,
                 SettingsSectionId.Performance,
                 SettingsSectionId.Account,
                 SettingsSectionId.Keys,
@@ -1514,7 +1605,7 @@ public sealed class SettingsViewModelTests : IDisposable
             var about = view.FindControl<StackPanel>("AboutSection")!;
             var keysHeading = view.FindControl<Button>("KeysHeading")!;
             var headingContent = Assert.IsType<StackPanel>(keysHeading.Content);
-            Assert.Equal("API keys", Assert.Single(headingContent.Children.OfType<TextBlock>()).Text);
+            Assert.Equal("Sources", Assert.Single(headingContent.Children.OfType<TextBlock>()).Text);
             Assert.True(sections.Children.IndexOf(titleCards) < sections.Children.IndexOf(keys));
             Assert.True(sections.Children.IndexOf(keys) < sections.Children.IndexOf(edited));
             Assert.True(sections.Children.IndexOf(edited) < sections.Children.IndexOf(about));
@@ -1522,7 +1613,9 @@ public sealed class SettingsViewModelTests : IDisposable
             Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "CardImdbRatingsSwitch");
             Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "CardTmdbRatingsSwitch");
             var ratings = view.FindControl<StackPanel>("RatingsSection")!;
-            Assert.Equal(sections.Children.IndexOf(titleCards) + 2, sections.Children.IndexOf(ratings)); // the rule between them
+            var titlePage = view.FindControl<TitlePageFieldsPanel>("TitlePageSection")!;
+            Assert.Equal(sections.Children.IndexOf(titleCards) + 2, sections.Children.IndexOf(titlePage)); // the rule between them
+            Assert.Equal(sections.Children.IndexOf(titlePage) + 2, sections.Children.IndexOf(ratings));
             Assert.Contains(ratings.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "ImdbRatingsOnSwitch");
             Assert.Contains(ratings.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "TmdbRatingsSwitch");
             Assert.Contains(ratings.GetVisualDescendants().OfType<ComboBox>(), combo => combo.Name == "GridSourceBox");

@@ -47,13 +47,14 @@ public sealed class IdentificationService : IDisposable
     private readonly MatchStore _matches;
     private readonly OverrideStore _overrides;
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly HashSet<int> _returned = []; // by the run that is going: one runs at a time
     private readonly object _gate = new();
     private Task? _current;
     private bool _again;
     private bool _started;
     private bool _disposed;
     private MetadataProblem? _keyBlock;
-    private (string?, string?) _blockedKeys;
+    private (string? Tmdb, string? Omdb, bool Wikidata) _blockedKeys;
     private readonly Func<MetadataProblem?> _standIn;
     private readonly TimeProvider _time;
     private ITimer? _resumeTimer;
@@ -80,8 +81,12 @@ public sealed class IdentificationService : IDisposable
         _files = new FileStore(db);
         _titles = new TitleStore(db, timeProvider);
         _matches = new MatchStore(db, _time);
+        _matches.TitleReturned += id => _returned.Add(id);
         _overrides = new OverrideStore(db);
     }
+
+    /// <summary>Raised after a run with the archived titles its files brought back to the library.</summary>
+    public event Action<IReadOnlyList<int>>? TitlesReturned;
 
     /// <summary>Starts reacting to the connection coming back and to a new TMDB key, and runs once.</summary>
     public void Start()
@@ -372,7 +377,17 @@ public sealed class IdentificationService : IDisposable
             CarryPlaceholderEdits(edited);
             _titles.DeleteUnkeptProvisional();
             if (run is { Replaced: > 0 }) LogReplaced(run.Replaced);
+            ReportReturned();
         }
+    }
+
+    private void ReportReturned()
+    {
+        if (_returned.Count == 0) return;
+
+        int[] titles = [.. _returned];
+        _returned.Clear();
+        TitlesReturned?.Invoke(titles);
     }
 
     // One line for the run, however many files it was.
@@ -385,12 +400,16 @@ public sealed class IdentificationService : IDisposable
 
     private sealed record EditedPlaceholder(int TitleId, ProvisionalKey Key);
 
-    /// <summary>Placeholder titles the user renamed or chose a poster for, with the key that says which files are theirs.</summary>
+    /// <summary>
+    /// Placeholder titles the user renamed, chose a poster for or marked watched, with the key that says which files are
+    /// theirs.
+    /// </summary>
     private List<EditedPlaceholder> EditedPlaceholders()
     {
         var edited = _overrides.All()
             .Where(o => o.Kind == TargetKind.Title && (o.DisplayName is not null || o.PosterPath is not null))
             .Select(o => o.TargetId)
+            .Concat(_titles.MarkedProvisional())
             .ToHashSet();
         if (edited.Count == 0) return [];
 
@@ -403,7 +422,7 @@ public sealed class IdentificationService : IDisposable
 
     /// <summary>
     /// An edited placeholder whose files all went to one title hands that title its name and its poster (each when
-    /// the title has none).
+    /// the title has none) and its watched mark.
     /// </summary>
     private void CarryPlaceholderEdits(List<EditedPlaceholder> edited)
     {
@@ -445,9 +464,8 @@ public sealed class IdentificationService : IDisposable
         return _connectivity.IsOnline ? null : new MetadataProblem(UnavailableReason.Offline, ServiceInUse(settings));
     }
 
-    // The service titles are found with, as MetadataSources picks it. Null when neither has a key.
-    private static ApiService? ServiceInUse(AppSettings settings) =>
-        settings.HasTmdbKey ? ApiService.Tmdb : settings.HasOmdbKey ? ApiService.Omdb : null;
+    // The service titles are found with, as MetadataSources picks it. Null when none is on.
+    private static ApiService? ServiceInUse(AppSettings settings) => settings.TitleService;
 
     /// <summary>
     /// Publishes why the files left over wait, as the status bar's state and as one log entry that follows it, or
@@ -561,7 +579,7 @@ public sealed class IdentificationService : IDisposable
     // A key is missing for the service this one title belongs to (a TMDB title in a library found with OMDb's key, or
     // the other way round) while the key titles are found with is set: the other files can still be asked about.
     private bool IsAboutFile(MetadataProblem? problem) =>
-        problem is { Service: not null } && _settings.Load().TitleKey is not null;
+        problem is { Service: not null } && _settings.Load().CanFindTitles;
 
     /// <summary>
     /// Counts a server error for a file. True once <see cref="MaxFailuresInARow"/> requests failed with no answer in
@@ -872,7 +890,7 @@ public sealed class IdentificationService : IDisposable
 
             foreach (var season in seasons)
             {
-                if (run.StoredSeasons.Add((titleId, season.Season))) _titles.UpsertEpisodes(titleId, season);
+                if (run.StoredSeasons.Add((titleId, season.Season)) || season.IsUnlisted) _titles.StoreSeason(titleId, season, result.Episodes);
             }
 
             episodeIds.AddRange(_titles.EpisodeIds(titleId, result.Episodes.Select(e => (e.Season, e.Number))));
@@ -890,7 +908,8 @@ public sealed class IdentificationService : IDisposable
         var key = KeyOf(name, kind, file.FolderId, parsed.ShowFolder);
         if (run.Provisional.TryGetValue(key, out var existing)) return existing;
 
-        var id = _titles.UpsertProvisional(name, kind, kind == TitleKind.Movie ? parsed.Year : null);
+        var year = kind == TitleKind.Movie ? parsed.Year : null;
+        var id = _titles.ArchivedProvisional(name, kind, year) ?? _titles.UpsertProvisional(name, kind, year);
         run.Provisional[key] = id;
         return id;
     }
@@ -898,8 +917,8 @@ public sealed class IdentificationService : IDisposable
     private static ProvisionalKey KeyOf(string title, TitleKind kind, int folderId, string? showFolder) =>
         new(TitleNormalizer.Normalize(title), kind, folderId, showFolder ?? "");
 
-    private static (string? Tmdb, string? Omdb) KeysOf(AppSettings settings) =>
-        (NormalizeKey(settings.TmdbKey), NormalizeKey(settings.OmdbKey));
+    private static (string? Tmdb, string? Omdb, bool Wikidata) KeysOf(AppSettings settings) =>
+        (NormalizeKey(settings.TmdbKey), NormalizeKey(settings.OmdbKey), settings.Wikidata);
 
     private static string? NormalizeKey(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim();
 

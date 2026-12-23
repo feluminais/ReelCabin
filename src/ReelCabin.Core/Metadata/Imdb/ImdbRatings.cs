@@ -12,9 +12,11 @@ public sealed class ImdbRatings(ImdbDataset data, IRatingLookup omdb, Func<bool>
 
     public SeasonDetails? PlaceSeason(string showImdbId, SeasonDetails details) => data.Rate(showImdbId, details);
 
+    public ImdbRating? LocalTitle(string imdbId) => data.Title(imdbId);
+
     public async Task<ImdbRating?> GetTitleAsync(string imdbId, CancellationToken ct)
     {
-        if (data.Title(imdbId) is { } local) return local;
+        if (LocalTitle(imdbId) is { } local) return local;
 
         return hasOmdbKey() ? await omdb.GetTitleAsync(imdbId, ct).ConfigureAwait(false) : null;
     }

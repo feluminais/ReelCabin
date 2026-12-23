@@ -429,11 +429,41 @@ public sealed class LibraryWatcherTests : IDisposable
     }
 
     [Fact]
+    public async Task IsQuiet_OnlyWhileNoRescanIsDue_AndNoFileIsHeld()
+    {
+        _folders.Add(_lib.Root);
+        _watcher.Start();
+        Assert.True(_watcher.IsQuiet);
+        var quietWhenTold = new List<bool>();
+        _watcher.Rescanned += _ => quietWhenTold.Add(_watcher.IsQuiet);
+
+        var rescan = NextRescan();
+        var path = _lib.File(@"Movies\Heat.1995.mkv");
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            await Wait.UntilAsync(() => _clock.Armed.Count > 0, Deadline, "the watcher heard of the change");
+            Assert.False(_watcher.IsQuiet);
+            await WaitsOutAsync(rescan);
+            await Wait.UntilAsync(() => _clock.Armed.Contains(HeldCheck), Deadline, "the watcher checks the held file");
+            Assert.False(_watcher.IsQuiet);
+        }
+
+        rescan = NextRescan();
+        await ChecksHeldFilesTwiceAsync();
+        await WaitsOutAsync(rescan);
+        // Windows may still deliver a notification of the write, which plans one more.
+        while (!_watcher.IsQuiet) await WaitsOutAsync(NextRescan());
+
+        Assert.False(quietWhenTold[0]);
+        Assert.True(quietWhenTold[^1]);
+    }
+
+    [Fact]
     public async Task RemovedFolder_StopsBeingWatchedAfterRefresh()
     {
         var folder = _folders.Add(_lib.Root);
         _watcher.Start();
-        _folders.Remove(folder.Id);
+        new ArchiveStore(_db).RemoveFolder(folder.Id, archive: true);
         _watcher.Refresh();
 
         _lib.File(@"Movies\Heat.1995.mkv");

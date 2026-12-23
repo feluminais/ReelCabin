@@ -259,6 +259,93 @@ public sealed class AppHostTests : IDisposable
         });
     }
 
+    private static readonly string[] Named = ["Heat.1995.mkv", "Alien.1979.mkv"];
+
+    /// <summary>A folder with two movies the library knows and has matched.</summary>
+    private async Task<(ServiceProvider Services, string Folder)> TwoMovies(TimeProvider watcherClock)
+    {
+        var movies = Directory.CreateDirectory(Path.Combine(_dir, "Movies")).FullName;
+        foreach (var name in Named) await File.WriteAllBytesAsync(Path.Combine(movies, name), new byte[4096 + name.Length]);
+        var services = Build(Path.Combine(_dir, "library.db"), watcherClock: watcherClock);
+        var folder = services.GetRequiredService<FolderStore>().Add(movies);
+        await services.GetRequiredService<LibraryScanner>().ScanAsync(folder, CancellationToken.None);
+        var titles = services.GetRequiredService<TitleStore>();
+        var matches = new MatchStore(services.GetRequiredService<LibraryDatabase>());
+        foreach (var file in services.GetRequiredService<FileStore>().ByFolder(folder.Id))
+        {
+            var name = file.RelPath.Split('.')[0];
+            var title = titles.Upsert(new TitleDetails(name.Length, TitleKind.Movie, name, 1995, null, null, 8, null, 100, []));
+            matches.SetMatch(file.Id, title, [], 1, "auto");
+        }
+
+        return (services, movies);
+    }
+
+    private static string[] ArchivedNames(ServiceProvider services) =>
+        [.. services.GetRequiredService<LocalLibrary>().Archived(includeHidden: false).Select(t => t.Card.Name)];
+
+    [AvaloniaFact]
+    public async Task FileDeletedWhileTheAppWasClosed_TakesItsTitleToTheArchive_WithAnActivityLine()
+    {
+        var (services, movies) = await TwoMovies(new SteppedClock());
+        File.Delete(Path.Combine(movies, "Heat.1995.mkv"));
+
+        await RunAsync(services, _ =>
+        {
+            Assert.Equal(["Heat"], ArchivedNames(services));
+            var line = Assert.Single(services.GetRequiredService<ActivityHub>().Recent, e => e.Message.Contains("Archive", StringComparison.Ordinal));
+            Assert.Equal((ActivityLevel.Info, "Moved to Archive: Heat. Its files were deleted."), (line.Level, line.Message));
+            Assert.StartsWith("title:", Assert.Single(line.Links!).Target, StringComparison.Ordinal);
+            return Task.CompletedTask;
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task FileDeletedWhileTheAppRuns_TakesItsTitleToTheArchive()
+    {
+        var watcherClock = new SteppedClock();
+        var (services, movies) = await TwoMovies(watcherClock);
+
+        await RunAsync(services, async _ =>
+        {
+            Assert.Empty(ArchivedNames(services));
+
+            File.Delete(Path.Combine(movies, "Heat.1995.mkv"));
+            await WatcherWaitsOutAsync(watcherClock);
+
+            await Ui.WaitUntil(() => ArchivedNames(services).Length == 1);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task FolderThatIsNotThere_LeavesItsTitlesInTheLibrary()
+    {
+        var (services, movies) = await TwoMovies(new SteppedClock());
+        Directory.Move(movies, movies + " unplugged");
+
+        await RunAsync(services, _ =>
+        {
+            Assert.Empty(ArchivedNames(services));
+            Assert.Equal(2, services.GetRequiredService<LocalLibrary>().Titles(TitleKind.Movie, TitleSort.Name, includeHidden: false).Count);
+            return Task.CompletedTask;
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task SettingOff_KeepsADeletedTitleInTheLibraryAsMissing()
+    {
+        var (services, movies) = await TwoMovies(new SteppedClock());
+        services.GetRequiredService<SettingsStore>().Save(new AppSettings { ArchiveDeleted = false });
+        File.Delete(Path.Combine(movies, "Heat.1995.mkv"));
+
+        await RunAsync(services, _ =>
+        {
+            Assert.Empty(ArchivedNames(services));
+            Assert.Equal(2, services.GetRequiredService<LocalLibrary>().Titles(TitleKind.Movie, TitleSort.Name, includeHidden: false).Count);
+            return Task.CompletedTask;
+        });
+    }
+
     [AvaloniaFact]
     public async Task StartupScans_ShowTheFoldersInLineAsWaiting()
     {

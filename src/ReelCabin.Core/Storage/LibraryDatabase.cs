@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 29;
+    private const int CurrentVersion = 30;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -222,6 +222,7 @@ public sealed class LibraryDatabase
             if (version < 27) MigrateToV27(connection);
             if (version < 28) MigrateToV28(connection);
             if (version < 29) MigrateToV29(connection);
+            if (version < 30) MigrateToV30(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -503,10 +504,70 @@ public sealed class LibraryDatabase
           AND NOT EXISTS (SELECT 1 FROM match_rules r WHERE r.title_id = titles.id);
         """);
 
-    // To v29: every account has a watchlist of its own. The titles saved before are the owner's. Same text as Schema.sql.
+    // To v29: a table of overrides for each kind of target, so an override goes with the row it was set on. A season's
+    // old id was its title's id * 1000 + its number (LibraryIds). One whose row is gone is dropped. Same text as Schema.sql.
     private static void MigrateToV29(SqliteConnection connection) => Execute(connection,
         """
-        ALTER TABLE watchlist RENAME TO watchlist_v28;
+        CREATE TABLE title_overrides (
+            title_id     INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
+            display_name TEXT,
+            hidden       INTEGER NOT NULL DEFAULT 0,
+            poster_path  TEXT
+        );
+
+        CREATE TABLE season_overrides (
+            title_id     INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+            season       INTEGER NOT NULL,
+            display_name TEXT,
+            hidden       INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (title_id, season)
+        );
+
+        CREATE TABLE episode_overrides (
+            episode_id   INTEGER PRIMARY KEY REFERENCES episodes(id) ON DELETE CASCADE,
+            display_name TEXT,
+            hidden       INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE TABLE file_overrides (
+            file_id      INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+            display_name TEXT,
+            hidden       INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE TABLE folder_overrides (
+            folder_id    INTEGER PRIMARY KEY REFERENCES folders(id) ON DELETE CASCADE,
+            display_name TEXT,
+            hidden       INTEGER NOT NULL DEFAULT 0
+        );
+
+        INSERT INTO title_overrides(title_id, display_name, hidden, poster_path)
+        SELECT target_id, display_name, hidden, poster_path FROM overrides
+        WHERE target_kind = 'title' AND target_id IN (SELECT id FROM titles);
+
+        INSERT INTO season_overrides(title_id, season, display_name, hidden)
+        SELECT target_id / 1000, target_id % 1000, display_name, hidden FROM overrides
+        WHERE target_kind = 'season' AND target_id / 1000 IN (SELECT id FROM titles);
+
+        INSERT INTO episode_overrides(episode_id, display_name, hidden)
+        SELECT target_id, display_name, hidden FROM overrides
+        WHERE target_kind = 'episode' AND target_id IN (SELECT id FROM episodes);
+
+        INSERT INTO file_overrides(file_id, display_name, hidden)
+        SELECT target_id, display_name, hidden FROM overrides
+        WHERE target_kind = 'file' AND target_id IN (SELECT id FROM files);
+
+        INSERT INTO folder_overrides(folder_id, display_name, hidden)
+        SELECT target_id, display_name, hidden FROM overrides
+        WHERE target_kind = 'folder' AND target_id IN (SELECT id FROM folders);
+
+        DROP TABLE overrides;
+        """);
+
+    // To v30: every account has a watchlist of its own. The titles saved before are the owner's. Same text as Schema.sql.
+    private static void MigrateToV30(SqliteConnection connection) => Execute(connection,
+        """
+        ALTER TABLE watchlist RENAME TO watchlist_v29;
         CREATE TABLE watchlist (
             user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             title_id INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
@@ -514,8 +575,8 @@ public sealed class LibraryDatabase
             PRIMARY KEY (user_id, title_id)
         );
         CREATE INDEX ix_watchlist_title ON watchlist(title_id);
-        INSERT INTO watchlist(user_id, title_id, added_at) SELECT 1, title_id, added_at FROM watchlist_v28;
-        DROP TABLE watchlist_v28;
+        INSERT INTO watchlist(user_id, title_id, added_at) SELECT 1, title_id, added_at FROM watchlist_v29;
+        DROP TABLE watchlist_v29;
         """);
 
     private static long ReadVersion(SqliteConnection connection)

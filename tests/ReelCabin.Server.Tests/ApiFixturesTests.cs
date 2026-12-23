@@ -15,7 +15,7 @@ namespace ReelCabin.Server.Tests;
 
 /// <summary>
 /// The JSON of every type the API sends or takes, as files another client's tests can read: tests/fixtures/api/&lt;Type&gt;.json.
-/// A record's file is one sample with every member filled in. An enum's file maps each name to what is sent for it.
+/// A record's file is one sample with every member Android reads filled in. An enum's file maps each name to what is sent for it.
 /// With REELCABIN_WRITE_FIXTURES=1 the files are written instead of compared.
 /// </summary>
 public sealed class ApiFixturesTests
@@ -33,6 +33,12 @@ public sealed class ApiFixturesTests
         typeof(SearchResults), typeof(TitleDetails), typeof(SeasonDetails), typeof(PersonCredits), typeof(PersonDetails),
         typeof(CollectionView), typeof(WatchlistEntry),
     ];
+
+    // Android's tests want a class for every file in the folder, so what only the desktop app reads is one folder further in.
+    private static readonly HashSet<Type> DesktopOnly = [typeof(TitleExtras), typeof(StudioRef)];
+
+    // Names Android has no use for, and reads as Unknown. The source of a title is never sent as Wikidata.
+    private static readonly HashSet<Enum> NotInFixtures = [ApiService.Wikimedia, TitleSource.Wikidata];
 
     private static readonly CardState Card = new(true, true, true, false, true, false, true, true, true);
 
@@ -148,6 +154,20 @@ public sealed class ApiFixturesTests
             1438, TitleKind.Show, "The Wire", 2002, 2008, "Baltimore.", 9.3, "/wire.jpg", 60, [1, 2], false, "tt0306414", 9.3, 400_000,
             WhenOffset, Facts, 8.6, RatingSource.Imdb) { Cast = [new CastMember(1158, "Al Pacino", "Vincent Hanna", 62, "/al.jpg")] },
         new CastMember(1158, "Al Pacino", "Vincent Hanna", 62, "/al.jpg"),
+        new TitleExtras
+        {
+            Tagline = "Listen carefully.",
+            Released = new DateOnly(2002, 6, 2),
+            ShowType = "Miniseries",
+            RottenTomatoes = 94,
+            Metacritic = 91,
+            Awards = "Nominated for 2 Emmys.",
+            Budget = 60_000_000,
+            BoxOffice = 187_436_818,
+            TrailerUrl = "https://www.youtube.com/watch?v=abc",
+            Website = "https://www.hbo.com/the-wire",
+        },
+        new StudioRef("HBO", 49),
         new SeasonDetails(1, [Episode()]) { ShowImdbId = "tt0306414", RatingsIssue = SeasonRatingsIssue.ImdbUnavailable },
         Episode(),
     ];
@@ -163,26 +183,29 @@ public sealed class ApiFixturesTests
         Assert.Empty(types.Where(type => !type.IsEnum && !samples.ContainsKey(type)).Select(type => type.Name));
         Assert.Empty(samples.Keys.Where(type => !types.Contains(type)).Select(type => type.Name));
 
-        var expected = types.ToDictionary(type => type.Name, type => FixtureOf(type, samples), StringComparer.Ordinal);
+        var expected = types.ToDictionary(
+            type => DesktopOnly.Contains(type) ? "desktop/" + type.Name : type.Name, type => FixtureOf(type, samples), StringComparer.Ordinal);
         var folder = Path.Combine(RepoRoot(), "tests", "fixtures", "api");
         if (Environment.GetEnvironmentVariable("REELCABIN_WRITE_FIXTURES") == "1")
         {
-            Directory.CreateDirectory(folder);
-            foreach (var stale in Directory.GetFiles(folder, "*.json").Where(path => !expected.ContainsKey(Path.GetFileNameWithoutExtension(path))))
-                File.Delete(stale);
+            Directory.CreateDirectory(Path.Combine(folder, "desktop"));
+            foreach (var stale in Written(folder).Where(name => !expected.ContainsKey(name))) File.Delete(Path.Combine(folder, stale + ".json"));
             foreach (var (name, json) in expected) File.WriteAllText(Path.Combine(folder, name + ".json"), json.ToJsonString(FileOptions) + "\n");
             return;
         }
 
-        Assert.Equal(
-            expected.Keys.Order(StringComparer.Ordinal),
-            Directory.GetFiles(folder, "*.json").Select(path => Path.GetFileNameWithoutExtension(path)).Order(StringComparer.Ordinal));
+        Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), Written(folder).Order(StringComparer.Ordinal));
         foreach (var (name, json) in expected)
         {
             var onDisk = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, name + ".json")));
             Assert.True(JsonNode.DeepEquals(json, onDisk), $"{name}.json is out of date. Run with REELCABIN_WRITE_FIXTURES=1 to write it.");
         }
     }
+
+    // The files of the folder, named as they are in it: "PersonRef", "desktop/StudioRef".
+    private static List<string> Written(string folder) =>
+        Directory.GetFiles(folder, "*.json", SearchOption.AllDirectories)
+            .Select(path => Path.ChangeExtension(Path.GetRelativePath(folder, path), null).Replace('\\', '/')).ToList();
 
     private static EpisodeDetails Episode() => new(
         1, 2, "The Detail", 60, new DateOnly(2002, 6, 9), "Kima looks into a lead.", 8.1, 1200, "/still.jpg", 8.4, 9000, 8.1,
@@ -193,7 +216,8 @@ public sealed class ApiFixturesTests
         if (!type.IsEnum) return JsonSerializer.SerializeToNode(samples[type], type, ApiJson.Options)!;
 
         var names = new JsonObject();
-        foreach (var value in Enum.GetValues(type)) names[value.ToString()!] = JsonSerializer.SerializeToNode(value, type, ApiJson.Options);
+        foreach (var value in Enum.GetValues(type).Cast<Enum>().Where(value => !NotInFixtures.Contains(value)))
+            names[value.ToString()] = JsonSerializer.SerializeToNode(value, type, ApiJson.Options);
         return names;
     }
 

@@ -205,12 +205,70 @@ public sealed class TitleFactsBlockTests
         _block.ShowFacts(949, TitleKind.Movie, Facts(0, "Crime"));
         _block.ShowCast(949, TitleKind.Movie, [new CastMember(1158, "Al Pacino", "Vincent Hanna"), new CastMember(-77, "Omdb Name")]);
 
-        _block.Genres[0].Open.Execute(null);
-        _block.Cast[0].Open.Execute(null);
-        _block.Cast[1].Open.Execute(null);
+        _block.Genres[0].Open!.Execute(null);
+        _block.Cast[0].Open!.Execute(null);
+        _block.Cast[1].Open!.Execute(null);
 
         Assert.Equal(["Crime", "Al Pacino", "Omdb Name"], _opened.Select(t => t.Name));
         Assert.Equal([0, 1158, 0], _opened.Select(t => t.PersonId));
         Assert.True(_opened[1].Acting);
+    }
+
+    // ---- which fields the page shows --------------------------------------------------------------
+
+    private static TitleDetails Details(string rating) => new(949, TitleKind.Movie, "Heat", 1995, null, "x", 7.9, null, 170, [],
+        Facts: Facts(2, "Crime") with { AgeRating = rating }, Cast: Cast(3)) { Extras = new TitleExtras { Tagline = "A Los Angeles crime saga." } };
+
+    [Fact]
+    public void AFieldSwitchedOff_LeavesThePage_WithItsLabel()
+    {
+        _block.Fields = TitleFields.AgeRating;
+        _block.ShowFacts(949, TitleKind.Movie, Facts(2, "Crime") with { AgeRating = "R" });
+        _block.ShowDetails(949, TitleKind.Movie, Details("R"));
+
+        Assert.False(_block.HasGenres);
+        Assert.False(_block.HasCast);
+        Assert.False(_block.HasTagline);
+        Assert.Equal("Age rating", _block.Rows.Single().Label);
+    }
+
+    [Fact]
+    public void ADescriptionFromWikipedia_OpensItsArticle_WhileTheDescriptionShows()
+    {
+        var opened = new List<(string, string)>();
+        var block = new TitleFactsBlock(null, openSite: (site, url) => opened.Add((site, url))) { Fields = TitleFields.Description };
+        block.ShowFacts(949, TitleKind.Movie, Facts(2));
+        block.ShowDetails(949, TitleKind.Movie, Details("R"));
+        Assert.False(block.HasArticle);
+
+        var details = Details("R") with { OverviewUrl = "https://en.wikipedia.org/wiki/Heat_(1995_film)" };
+        block.ShowDetails(949, TitleKind.Movie, details);
+        block.OpenArticle!.Execute(null);
+        Assert.Equal([("Wikipedia", "https://en.wikipedia.org/wiki/Heat_(1995_film)")], opened);
+
+        block.Fields = TitleFields.AgeRating;
+        block.ShowDetails(949, TitleKind.Movie, details);
+        Assert.False(block.HasArticle);
+    }
+
+    [Fact]
+    public void TheDetails_FillInWhatTheLibraryLeftOut_AndStayThroughARefresh()
+    {
+        _block.Fields = TitleFields.AgeRating | TitleFields.Tagline | TitleFields.Cast;
+        _block.ShowFacts(949, TitleKind.Movie, Facts(2));
+        Assert.False(_block.HasRows);
+
+        _block.ShowDetails(949, TitleKind.Movie, Details("R"));
+        _block.ShowFacts(949, TitleKind.Movie, Facts(2));
+        Assert.Equal(["R"], _block.Rows.Single().Values.Select(v => v.Name));
+        Assert.Equal("A Los Angeles crime saga.", _block.Tagline);
+        Assert.Equal(3, _block.Cast.Count);
+
+        _block.ShowFacts(550, TitleKind.Movie, Facts(2)); // another title
+        Assert.False(_block.HasRows);
+        Assert.False(_block.HasTagline);
+
+        _block.ShowDetails(949, TitleKind.Movie, Details("R")); // the answer about the one that was left
+        Assert.False(_block.HasRows);
     }
 }

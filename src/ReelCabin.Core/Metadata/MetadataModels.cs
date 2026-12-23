@@ -14,7 +14,7 @@ public sealed record ImdbRating(double Value, int Votes)
     public ImdbOrigin From { get; init; }
 }
 
-/// <param name="TmdbId">The title's id: TMDB's, or for a title found through OMDb its IMDb number as a negative (see <see cref="ImdbKeys"/>).</param>
+/// <param name="TmdbId">The title's id: TMDB's, or for a title found without TMDB its IMDb number as a negative (see <see cref="ImdbKeys"/>).</param>
 /// <param name="Rating">The rating shown first. <see cref="RatingFrom"/> says whose it is.</param>
 /// <param name="ImdbRating">The IMDb rating of a title already known to the cache. Null when it has none.</param>
 /// <param name="TmdbRating">TMDB's rating, once the cache has chosen which one leads. Before that it is <see cref="Rating"/>.</param>
@@ -71,7 +71,7 @@ public sealed record SearchCandidate(
 public sealed record PersonRef(int Id, string Name);
 
 /// <summary>An actor of a title, as its source lists them.</summary>
-/// <param name="Id">TMDB's id of the person. From OMDb, a negative id made from the name.</param>
+/// <param name="Id">TMDB's id of the person. From another source, a negative id made from the name.</param>
 /// <param name="Role">The character. For a show, the one played in the most episodes. Null when the source gives none.</param>
 /// <param name="Episodes">For a show, how many episodes the actor is in.</param>
 /// <param name="ProfilePath">TMDB's photo of the person, for the image cache.</param>
@@ -90,17 +90,98 @@ public sealed record TitleFacts(
     int? RuntimeMin = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EpisodeCount = null)
 {
+    // The facts ride on every card of a library, so each list is kept short.
     public const int MaxCast = 20;
+    public const int MaxKeywords = 20;
+    public const int MaxWriters = 5;
+    public const int MaxStudios = 5;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Keywords { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<PersonRef>? Writers { get; init; }
+
+    /// <summary>A movie's studios, or a show's networks.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<StudioRef>? Studios { get; init; }
+
+    /// <summary>ISO 3166-1 codes ("US"). <see cref="Metadata.Countries"/> has their names.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Countries { get; init; }
+
+    /// <summary>The rating in the United States ("PG-13", "TV-MA").</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AgeRating { get; init; }
+
+    /// <summary>The film series a movie belongs to ("The Dark Knight Collection").</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Collection { get; init; }
+
+    /// <summary>Where a show stands, in TMDB's words ("Returning Series", "Ended").</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Status { get; init; }
 
     // Compared by content, so two reads of an unchanged title give equal records and its card is kept.
     public bool Equals(TitleFacts? other) =>
         other is not null && Language == other.Language && RuntimeMin == other.RuntimeMin && EpisodeCount == other.EpisodeCount
-        && Genres.SequenceEqual(other.Genres) && Cast.SequenceEqual(other.Cast) && Directors.SequenceEqual(other.Directors);
+        && AgeRating == other.AgeRating && Collection == other.Collection && Status == other.Status
+        && Genres.SequenceEqual(other.Genres) && Cast.SequenceEqual(other.Cast) && Directors.SequenceEqual(other.Directors)
+        && Same(Keywords, other.Keywords) && Same(Writers, other.Writers) && Same(Studios, other.Studios) && Same(Countries, other.Countries);
 
-    public override int GetHashCode() => HashCode.Combine(Language, RuntimeMin, EpisodeCount, Genres.Count, Cast.Count, Directors.Count);
+    public override int GetHashCode() =>
+        HashCode.Combine(Language, RuntimeMin, EpisodeCount, Genres.Count, Cast.Count, Directors.Count, AgeRating, Collection);
+
+    private static bool Same<T>(IReadOnlyList<T>? a, IReadOnlyList<T>? b) => a is null || b is null ? a is null && b is null : a.SequenceEqual(b);
 }
 
-/// <param name="TmdbId">The title's id: TMDB's, or for a title found through OMDb its IMDb number as a negative (see <see cref="ImdbKeys"/>).</param>
+/// <summary>A studio, or a show's network.</summary>
+/// <param name="Id">TMDB's id of it, among studios or among networks. Null from another source.</param>
+public sealed record StudioRef(string Name, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Id = null);
+
+/// <summary>What only a title's page shows. Null for whatever the sources leave out.</summary>
+public sealed record TitleExtras
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Tagline { get; init; }
+
+    /// <summary>A movie's release, or the first episode of a show.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? Released { get; init; }
+
+    /// <summary>What type of show it is, in TMDB's words ("Miniseries").</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ShowType { get; init; }
+
+    /// <summary>The Rotten Tomatoes score, in percent.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RottenTomatoes { get; init; }
+
+    /// <summary>The Metacritic score, out of 100.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Metacritic { get; init; }
+
+    /// <summary>As OMDb words them ("Won 7 Oscars. 159 wins &amp; 163 nominations total").</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Awards { get; init; }
+
+    /// <summary>In US dollars.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Budget { get; init; }
+
+    /// <summary>What it earned in cinemas, in US dollars: worldwide from TMDB, in the US from OMDb.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? BoxOffice { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TrailerUrl { get; init; }
+
+    /// <summary>The title's own site.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Website { get; init; }
+}
+
+/// <param name="TmdbId">The title's id: TMDB's, or for a title found without TMDB its IMDb number as a negative (see <see cref="ImdbKeys"/>).</param>
 /// <param name="Rating">
 /// Straight from a source, TMDB's rating (null from OMDb). Handed out by the cache, the rating shown first, and
 /// <see cref="RatingFrom"/> says whose it is.
@@ -146,15 +227,38 @@ public sealed record TitleDetails(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<int, string>? SeasonNames { get; init; }
 
+    /// <summary>What only the title's page shows. Null for details stored before it was collected.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TitleExtras? Extras { get; init; }
+
+    /// <summary>The Wikipedia article <see cref="Overview"/> is from. Null for a description from another source.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OverviewUrl { get; init; }
+
+    /// <summary>
+    /// Why a source that could have added something did not answer just now. Never stored: a copy read later is only
+    /// missing that source in <see cref="From"/>.
+    /// </summary>
+    [JsonIgnore]
+    public MetadataProblem? Unfilled { get; init; }
+
     /// <summary>TMDB's rating, whether or not the cache has chosen which one leads.</summary>
     [JsonIgnore]
     public double? TmdbValue => RatingFrom is null ? Rating : TmdbRating;
+
+    /// <summary>The title was read from OMDb. TMDB's title stays TMDB's when OMDb only filled what it lacked.</summary>
+    [JsonIgnore]
+    public bool IsOmdbs => AnsweredBy(TitleSource.Omdb) && !AnsweredBy(TitleSource.Tmdb);
 
     /// <summary>
     /// The source answered for this title. A title stored before sources were recorded is OMDb's when its key is made
     /// from an IMDb number and TMDB's otherwise.
     /// </summary>
     public bool AnsweredBy(TitleSource source) => From.Or(TmdbId).HasFlag(source);
+
+    /// <summary>The fields the sources that answered give, whether or not this title has them.</summary>
+    [JsonIgnore]
+    public TitleFields Covered => FieldCatalog.GivenBy(From.Or(TmdbId), Kind);
 }
 
 /// <summary>A person a search found.</summary>
@@ -207,6 +311,10 @@ public sealed record SeasonDetails(int Season, IReadOnlyList<EpisodeDetails> Epi
     /// <summary>The source that answered. <see cref="AnsweredBy"/> reads it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public TitleSource From { get; init; }
+
+    /// <summary>The source lists no episodes, so the season says nothing about which ones there are.</summary>
+    [JsonIgnore]
+    public bool IsUnlisted => From == TitleSource.Wikidata;
 
     /// <summary>OMDb was asked for the scores it has beside the IMDb pack's, since the season last came from its source.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

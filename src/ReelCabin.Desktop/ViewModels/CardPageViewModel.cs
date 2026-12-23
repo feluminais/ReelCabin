@@ -4,8 +4,8 @@ using CommunityToolkit.Mvvm.Input;
 namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>
-/// A page that is one grid of poster cards under a heading: the Watchlist, and the results of a genre, person or decade.
-/// A page switches on what it has of a filter bar, a sort list, a way back, a selection and a note.
+/// A page that is one grid of poster cards under a heading: the Watchlist, the Archive, and the results of a genre, person
+/// or decade. A page switches on what it has of a kind switch, a filter bar, a sort list, a way back, a selection and a note.
 /// </summary>
 public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISelectionPage
 {
@@ -65,6 +65,11 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
     public virtual FilterBarViewModel? Filter => null;
 
     public bool HasFilter => Filter is not null;
+
+    /// <summary>The All, Movies and Shows buttons beside the heading, or null.</summary>
+    public virtual KindSwitchViewModel? Kinds => null;
+
+    public bool HasKinds => Kinds is not null;
 
     /// <summary>The names of the sort orders. Empty for a page with one order.</summary>
     public virtual IReadOnlyList<string> SortLabels => [];

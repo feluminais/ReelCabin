@@ -176,6 +176,9 @@ internal sealed class FakeSearch : ISearchService
 
     public Func<CancellationToken, Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>>>? OnDiscover { get; set; }
 
+    /// <summary>Every DiscoverAsync call, in order.</summary>
+    public List<DiscoverQuery> Discovered { get; } = [];
+
     public OnlineState State { get; set; } = OnlineState.Ok;
 
     public TitleDetails? Details { get; set; }
@@ -225,9 +228,11 @@ internal sealed class FakeSearch : ISearchService
 
     public Task<OnlineAnswer<PersonCredits>> GetPersonCreditsAsync(int personId, CancellationToken ct) => Task.FromResult(Answer(Credits));
 
-    public Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(
-        TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
-        OnDiscover is { } discover ? discover(ct) : Task.FromResult(Answer(Discoveries));
+    public Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(DiscoverQuery query, CancellationToken ct)
+    {
+        lock (Discovered) Discovered.Add(query);
+        return OnDiscover is { } discover ? discover(ct) : Task.FromResult(Answer(Discoveries));
+    }
 
     /// <summary>What GetDetailsWithCastAsync answers. A title not here gets no answer.</summary>
     public Dictionary<(int TmdbId, TitleKind Kind), TitleDetails> WithCast { get; } = [];
@@ -424,6 +429,9 @@ internal sealed class Titles
     /// <summary>The rating settings the pages follow. Null shows every rating, without vote counts.</summary>
     public RatingSwitches? Ratings { get; set; }
 
+    /// <summary>The fields the pages show.</summary>
+    public Func<TitleKind, TitleFields> PageFields { get; set; } = FieldCatalog.OnPage;
+
     /// <summary>Every show whose missing seasons a page asked for, as (title id, TMDB id).</summary>
     public List<(int TitleId, int TmdbId)> SeasonFills { get; } = [];
 
@@ -441,6 +449,7 @@ internal sealed class Titles
         ConfirmEpisodeRepair = model => Task.FromResult(RepairAnswer(model)),
         Party = Party,
         Ratings = Ratings,
+        PageFields = kind => PageFields(kind),
         Dialogs = Dialogs,
         Owner = Library,
         People = People,

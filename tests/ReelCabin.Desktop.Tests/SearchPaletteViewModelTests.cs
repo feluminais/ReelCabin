@@ -370,6 +370,23 @@ public class SearchPaletteViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task ATag_ComesInItsOwnSection_AndOpensItsPage()
+    {
+        var rig = new Rig(enableBrowse: true, watchlist: new FakeWatchlist());
+        rig.Library.TitleCards.Add(FakeLibrary.Card(2, "Heat") with { Facts = new TitleFacts([], [], []) { Keywords = ["heist"] } });
+
+        await rig.TypeAsync("heist");
+
+        Assert.Equal(["Keywords", "heist"], rig.Texts.Take(2));
+        Assert.Equal("1 title", rig.Palette.Rows[1].Detail);
+        rig.Palette.Rows[1].OpenCommand.Execute(null);
+
+        var target = Assert.Single(rig.BrowseTargets);
+        Assert.Equal("heist", target.Name);
+        Assert.Equal([new TitleTag(TitleFields.Keywords, "heist")], target.Filters.Single().Tags);
+    }
+
+    [AvaloniaFact]
     public async Task FilterTags_CommitAndBrowseWithDirectorAndYearRange()
     {
         var rig = new Rig(enableBrowse: true);

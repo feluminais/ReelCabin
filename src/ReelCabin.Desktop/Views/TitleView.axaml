@@ -16,7 +16,8 @@
         </DataTemplate>
     </UserControl.DataTemplates>
     <UserControl.Styles>
-        <!-- A genre or actor under the description: plain text that opens its page, tinted under the pointer. -->
+        <!-- A genre, actor or other value under the description: text that opens its page, tinted under the pointer.
+             "genre" is in the colour of links, for what stands beside plain text. -->
         <Style Selector="Button.fact">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -281,7 +282,7 @@
 
                                 <!-- Play, watch together, watched mark and a menu with the rest: library titles only. -->
                                 <StackPanel Spacing="8" IsVisible="{Binding ShowActions}">
-                                    <Button x:Name="PlayButton" Classes="titlePlay" Command="{Binding PlayCommand}" Height="40"
+                                    <Button x:Name="PlayButton" Classes="titlePlay" Command="{Binding PlayCommand}" Height="40" IsVisible="{Binding ShowPlay}"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                             ToolTip.Tip="{Binding PlayText}" AutomationProperties.Name="{Binding PlayText}">
                                         <Border CornerRadius="6" ClipToBounds="True">
@@ -313,6 +314,14 @@
                                                 </Panel>
                                             </Panel>
                                         </Border>
+                                    </Button>
+                                    <Button x:Name="BackToLibraryButton" Height="38" IsVisible="{Binding CanMoveBack}"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                            Command="{Binding BackToLibraryCommand}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Path Classes="icon" Data="{StaticResource IconUnarchive}" />
+                                            <TextBlock Text="Back to library" VerticalAlignment="Center" />
+                                        </StackPanel>
                                     </Button>
                                     <!-- The rest in equal parts of the same width. -->
                                     <UniformGrid Rows="1" ColumnSpacing="8">
@@ -347,9 +356,9 @@
                                                               IsVisible="{Binding CanResetProgress}" />
                                                     <Separator IsVisible="{Binding ShowWatchedSeparator}" />
                                                     <MenuItem Header="Rename" Command="{Binding Header.BeginRenameCommand}" IsVisible="{Binding CanEdit}" />
-                                                    <MenuItem Header="Fix match" Command="{Binding FixMatchCommand}" IsVisible="{Binding CanEdit}" />
+                                                    <MenuItem Header="Fix match" Command="{Binding FixMatchCommand}" IsVisible="{Binding CanEditMatch}" />
                                                     <MenuItem Header="Check episodes" Command="{Binding CheckEpisodesCommand}" IsVisible="{Binding CanCheckEpisodes}" />
-                                                    <MenuItem Header="Not a movie or show" Command="{Binding NotMediaCommand}" IsVisible="{Binding CanEdit}" />
+                                                    <MenuItem Header="Not a movie or show" Command="{Binding NotMediaCommand}" IsVisible="{Binding CanEditMatch}" />
                                                     <Separator IsVisible="{Binding ShowEditSeparator}" />
                                                     <MenuItem Header="Media info" Command="{Binding ShowMediaInfoCommand}"
                                                               IsVisible="{Binding CanShowMediaInfo}" />
@@ -357,10 +366,14 @@
                                                               IsVisible="{Binding CanReveal}" />
                                                     <Separator IsVisible="{Binding ShowFileSeparator}" />
                                                     <MenuItem Header="{Binding HideText}" Command="{Binding ToggleHiddenCommand}" IsVisible="{Binding CanEdit}" />
+                                                    <MenuItem Header="Move to Archive" Command="{Binding MoveToArchiveCommand}"
+                                                              IsVisible="{Binding CanMoveToArchive}" />
                                                     <MenuItem Classes="danger" Header="Delete from disk" Command="{Binding DeleteCommand}"
-                                                              IsVisible="{Binding CanEdit}" />
+                                                              IsVisible="{Binding CanDelete}" />
                                                     <MenuItem Classes="danger" Header="Remove from library" Command="{Binding RemoveMissingCommand}"
                                                               IsVisible="{Binding ShowRemoveMissing}" />
+                                                    <MenuItem Classes="danger" Header="Remove from Archive" Command="{Binding RemoveFromArchiveCommand}"
+                                                              IsVisible="{Binding CanRemoveFromArchive}" />
                                                 </MenuFlyout>
                                             </Button.Flyout>
                                         </Button>
@@ -432,6 +445,9 @@
                                     <Border Classes="tag" IsVisible="{Binding HasTag}">
                                         <TextBlock Text="{Binding Tag}" FontSize="{DynamicResource SmallFontSize}" />
                                     </Border>
+                                    <Border Classes="tag" IsVisible="{Binding IsArchived}">
+                                        <TextBlock Text="Archived" FontSize="{DynamicResource SmallFontSize}" />
+                                    </Border>
                                     <Border Classes="tag" IsVisible="{Binding ShowHiddenTag}">
                                         <TextBlock Text="Hidden" FontSize="{DynamicResource SmallFontSize}" />
                                     </Border>
@@ -468,8 +484,21 @@
                                                TextWrapping="Wrap" IsVisible="{Binding HasRefreshNote}" />
                                 </WrapPanel>
 
+                                <TextBlock Text="{Binding Facts.Tagline}" Classes="muted" FontStyle="Italic" TextWrapping="Wrap"
+                                           MaxWidth="{DynamicResource ReadingWidth}" HorizontalAlignment="Left" IsVisible="{Binding Facts.HasTagline}" />
+
                                 <TextBlock Text="{Binding Overview}" TextWrapping="Wrap" MaxWidth="{DynamicResource ReadingWidth}" HorizontalAlignment="Left"
                                            IsVisible="{Binding Overview, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <!-- Its licence asks for the source beside the text. -->
+                                <Button x:Name="ArticleLink" Classes="textLink" Content="Wikipedia, CC BY-SA 4.0" Command="{Binding Facts.OpenArticle}"
+                                        FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Left" IsVisible="{Binding Facts.HasArticle}" />
+
+                                <Grid IsVisible="{Binding Facts.HasRows}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MaxWidth="{DynamicResource ReadingWidth}" />
+                                    </Grid.ColumnDefinitions>
+                                    <views:TitleFactRows x:Name="FactRows" DataContext="{Binding Facts}" />
+                                </Grid>
 
                                 <!-- Cast with roles. Each name opens its page in Browse. -->
                                 <Grid IsVisible="{Binding Facts.HasCast}">

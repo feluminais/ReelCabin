@@ -92,6 +92,9 @@ public sealed record TitleServices(
     /// <summary>Whether the cast table shows how many episodes of a show each actor is in.</summary>
     public Func<bool> ShowCastEpisodeCount { get; init; } = () => false;
 
+    /// <summary>The fields a movie's or a show's page shows.</summary>
+    public Func<TitleKind, TitleFields> PageFields { get; init; } = FieldCatalog.OnPage;
+
     /// <summary>Opens a title's page on another site, asking first: the title's name, the site's name and the address.</summary>
     public Func<string, string, string, Task> OpenSite { get; init; } = (_, _, _) => Task.CompletedTask;
 

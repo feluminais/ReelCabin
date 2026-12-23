@@ -10,6 +10,7 @@ using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Metadata.Imdb;
 using ReelCabin.Core.Metadata.Omdb;
+using ReelCabin.Core.Metadata.Wikidata;
 using ReelCabin.Core.Metadata.Tmdb;
 using ReelCabin.Core.Party;
 using ReelCabin.Core.Playback;
@@ -125,16 +126,28 @@ public static class Composition
                 sp.GetRequiredService<TimeProvider>());
         });
 
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new WikidataClient(
+                sp.GetRequiredService<HttpClient>(),
+                () => settings.Load().Wikidata,
+                sp.GetRequiredService<ActivityHub>(),
+                sp.GetRequiredService<ApiBudget>(),
+                sp.GetRequiredService<TimeProvider>());
+        });
+
         services.AddSingleton(_ => new ImdbDataset(paths.ImdbData));
 
-        // The sources a title is read from: TMDB, then OMDb. The first that is on and knows the title answers, and the
-        // other fills what that answer lacks.
+        // The sources a title is read from: TMDB, OMDb, then Wikidata. The first that is on and knows the title answers, and
+        // the others fill what that answer lacks.
         services.AddSingleton<TitleIdStore>();
         services.AddSingleton(sp => new SourceAnswerStore(sp.GetRequiredService<LibraryDatabase>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new TitleAssembler(
-            [sp.GetRequiredService<TmdbClient>(), sp.GetRequiredService<OmdbClient>()],
+            [sp.GetRequiredService<TmdbClient>(), sp.GetRequiredService<OmdbClient>(), sp.GetRequiredService<WikidataClient>()],
             sp.GetRequiredService<TitleIdStore>(),
-            sp.GetRequiredService<SourceAnswerStore>()));
+            sp.GetRequiredService<SourceAnswerStore>(),
+            kind => sp.GetRequiredService<SettingsStore>().Load().WantedFields(kind)));
 
         services.AddSingleton(sp =>
         {
@@ -145,7 +158,9 @@ public static class Composition
                 () => settings.Load().HasTmdbKey,
                 () => settings.Load().HasOmdbKey,
                 sp.GetRequiredService<TitleAssembler>(),
-                sp.GetRequiredService<TitleIdStore>());
+                sp.GetRequiredService<TitleIdStore>(),
+                sp.GetRequiredService<WikidataClient>(),
+                () => settings.Load().Wikidata);
         });
 
         // What the app reads titles through: stored answers first, then the sources that are on. IMDb ratings are added
@@ -162,7 +177,8 @@ public static class Composition
                 new ImdbRatings(sp.GetRequiredService<ImdbDataset>(), sp.GetRequiredService<OmdbClient>(), () => settings.Load().HasOmdbKey),
                 sp.GetRequiredService<TimeProvider>(),
                 () => settings.Load().HasImdbRatings,
-                sp.GetRequiredService<ActivityHub>());
+                sp.GetRequiredService<ActivityHub>(),
+                sp.GetRequiredService<TitleAssembler>().Lacks);
         });
         services.AddSingleton<IMetadataProvider>(sp => sp.GetRequiredService<MetadataCache>());
         // The other posters of a title are looked at once, while choosing one, so they are not cached.
@@ -243,6 +259,12 @@ public static class Composition
             sp.GetRequiredService<CustomPosters>(),
             PosterPhoto.FromPicture));
 
+        services.AddSingleton(sp => new FieldsBackfill(
+            sp.GetRequiredService<MetadataCache>(),
+            sp.GetRequiredService<TitleStore>(),
+            sp.GetRequiredService<ActivityHub>(),
+            sp.GetRequiredService<TimeProvider>()));
+
         services.AddSingleton(sp => new SeasonsBackfill(
             sp.GetRequiredService<MetadataCache>(),
             sp.GetRequiredService<TitleStore>(),
@@ -263,13 +285,18 @@ public static class Composition
                 sp.GetRequiredService<ActivityHub>());
         });
 
-        services.AddSingleton(sp => new LocalLibrary(
-            sp.GetRequiredService<LibraryDatabase>(),
-            sp.GetRequiredService<IMetadataProvider>(),
-            timeProvider: sp.GetRequiredService<TimeProvider>(),
-            shareSnapshots: true,
-            cache: sp.GetRequiredService<MetadataCacheStore>(),
-            posters: sp.GetRequiredService<CustomPosters>()));
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new LocalLibrary(
+                sp.GetRequiredService<LibraryDatabase>(),
+                sp.GetRequiredService<IMetadataProvider>(),
+                timeProvider: sp.GetRequiredService<TimeProvider>(),
+                shareSnapshots: true,
+                cache: sp.GetRequiredService<MetadataCacheStore>(),
+                posters: sp.GetRequiredService<CustomPosters>(),
+                archiveDeleted: () => settings.Load().ArchiveDeleted);
+        });
         services.AddSingleton<ILibrary>(sp => sp.GetRequiredService<LocalLibrary>());
         services.AddSingleton<IOwnerLibrary>(sp => sp.GetRequiredService<LocalLibrary>());
         services.AddSingleton<IWatchlist>(sp =>
@@ -563,6 +590,7 @@ public static class Composition
                 LeadRating = () => ratings.PageLead,
                 ShowCastEpisodeCount = () => settings.Load().ShowCastEpisodeCount,
                 ShowEpisodeFrames = () => settings.Load().ShowEpisodeFrames,
+                PageFields = kind => settings.Load().TitlePage.Shown(kind),
                 OpenSite = new SiteOpener(settings, dialogs.AskAsync, dialogs.OpenUrl, sp.GetRequiredService<ActivityHub>()).OpenAsync,
                 TakeFrame = sp.GetService<EpisodeFrames>() is { } frames ? frames.GetAsync : null, // only this PC's own library has one
                 Owner = sp.GetService<IOwnerLibrary>(), // only this PC's own library takes edits

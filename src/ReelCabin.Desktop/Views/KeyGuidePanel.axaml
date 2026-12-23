@@ -19,7 +19,7 @@
     <StackPanel Spacing="18" DataContext="{Binding Keys}" x:DataType="vm:SettingsViewModel">
         <StackPanel Spacing="6">
             <SelectableTextBlock IsTabStop="False" Classes="emptyTitle" Text="API keys" />
-            <SelectableTextBlock IsTabStop="False" Classes="muted" TextWrapping="Wrap" Text="Add a TMDB or OMDb API key." />
+            <SelectableTextBlock IsTabStop="False" Classes="muted" TextWrapping="Wrap" Text="Add a TMDB or OMDb API key, or start without one." />
         </StackPanel>
 
         <StackPanel Spacing="10">
@@ -93,51 +93,64 @@
             </Grid>
         </StackPanel>
 
+        <StackPanel x:Name="NoKeyPart" Spacing="10" IsVisible="{Binding OffersNoKey}">
+            <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="No key" />
+            <SelectableTextBlock IsTabStop="False" TextWrapping="Wrap" Text="Titles, cast and descriptions come from Wikidata and Wikipedia. Posters and episode names need a key. Ratings need a key or the IMDb pack." />
+            <Button x:Name="StartWithoutKeyButton" Content="Start without a key" Command="{Binding StartWithoutKeyCommand}" IsVisible="{Binding !Wikidata}" />
+            <SelectableTextBlock IsTabStop="False" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Wikidata}"
+                                 Text="Wikidata and Wikipedia are on. Turn them off in Settings &gt; Sources." />
+        </StackPanel>
+
         <views:ImdbDataPanel x:Name="GuideImdbData" DataContext="{Binding ImdbData}"
                              IsVisible="{Binding $parent[StackPanel].((vm:SettingsViewModel)DataContext).ShowImdbData}" />
 
         <StackPanel Spacing="10">
             <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="API and IMDb pack capabilities" />
-            <Grid Classes="compare" ColumnDefinitions="14*,10*,10*,10*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,10">
-                <Border Grid.ColumnSpan="4" />
-                <Border Grid.Row="1" Grid.ColumnSpan="4" />
-                <Border Grid.Row="2" Grid.ColumnSpan="4" />
-                <Border Grid.Row="3" Grid.ColumnSpan="4" />
+            <Grid Classes="compare" ColumnDefinitions="14*,8*,8*,8*,8*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,10">
+                <Border Grid.ColumnSpan="5" />
+                <Border Grid.Row="1" Grid.ColumnSpan="5" />
+                <Border Grid.Row="2" Grid.ColumnSpan="5" />
+                <Border Grid.Row="3" Grid.ColumnSpan="5" />
 
                 <SelectableTextBlock IsTabStop="False" Grid.Column="1" Classes="muted" Text="TMDB key" />
                 <SelectableTextBlock IsTabStop="False" Grid.Column="2" Classes="muted" Text="OMDb key" />
                 <SelectableTextBlock IsTabStop="False" Grid.Column="3" Classes="muted" Text="IMDb pack" />
+                <SelectableTextBlock IsTabStop="False" Grid.Column="4" Classes="muted" Text="No key" />
 
                 <SelectableTextBlock IsTabStop="False" Grid.Row="1" Classes="muted" Text="Ratings" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="1" Grid.Column="1" Text="TMDB" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="1" Grid.Column="2" Text="IMDb" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="1" Grid.Column="3" Text="IMDb" />
+                <SelectableTextBlock IsTabStop="False" Grid.Row="1" Grid.Column="4" Text="No" />
 
                 <SelectableTextBlock IsTabStop="False" Grid.Row="2" Classes="muted" Text="Titles, posters, episodes" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="2" Grid.Column="1" Text="Yes" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="2" Grid.Column="2" Text="Yes" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="2" Grid.Column="3" Text="No" />
+                <SelectableTextBlock IsTabStop="False" Grid.Row="2" Grid.Column="4" Text="Titles only" />
 
                 <SelectableTextBlock IsTabStop="False" Grid.Row="3" Classes="muted" Text="Episode pictures" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="3" Grid.Column="1" Text="Yes" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="3" Grid.Column="2" Text="No" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="3" Grid.Column="3" Text="No" />
+                <SelectableTextBlock IsTabStop="False" Grid.Row="3" Grid.Column="4" Text="No" />
 
                 <SelectableTextBlock IsTabStop="False" Grid.Row="4" Classes="muted" Text="Episode descriptions" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="4" Grid.Column="1" Text="Yes" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="4" Grid.Column="2" Text="Yes" />
                 <SelectableTextBlock IsTabStop="False" Grid.Row="4" Grid.Column="3" Text="No" />
+                <SelectableTextBlock IsTabStop="False" Grid.Row="4" Grid.Column="4" Text="No" />
             </Grid>
             <SelectableTextBlock IsTabStop="False" TextWrapping="Wrap">
                 <!-- Runs on one line: a line break between them would add a second space. -->
-                <Run Text="TMDB and IMDb ratings together" FontWeight="SemiBold" /><Run Text=" need a TMDB key, and an OMDb key or the IMDb pack. Choose which show, and which comes first, in Settings &gt; Rating sources." />
+                <Run Text="TMDB and IMDb ratings together" FontWeight="SemiBold" /><Run Text=" need a TMDB key, and an OMDb key or the IMDb pack. Choose which show, and which comes first, in Settings &gt; Ratings." />
             </SelectableTextBlock>
             <SelectableTextBlock IsTabStop="False" TextWrapping="Wrap">
-                <Run Text="The IMDb pack" FontWeight="SemiBold" /><Run Text=" rates titles found with either key, without using OMDb requests." />
+                <Run Text="The IMDb pack" FontWeight="SemiBold" /><Run Text=" rates titles from any source, without using OMDb requests." />
             </SelectableTextBlock>
         </StackPanel>
 
-        <SelectableTextBlock IsTabStop="False" Classes="muted" Text="Keys are stored on this PC. Change them in Settings." TextWrapping="Wrap"
+        <SelectableTextBlock IsTabStop="False" Classes="muted" Text="Keys are stored on this PC. Change your sources in Settings &gt; Sources." TextWrapping="Wrap"
                    FontSize="{DynamicResource SmallFontSize}" />
     </StackPanel>
 </UserControl>

@@ -6,10 +6,14 @@ namespace ReelCabin.Core.Metadata;
 /// Reads a title from the sources that are on, whichever of them found it first. A title keeps the key it was stored
 /// under. What changes is who answers for it. <paramref name="sources"/> are in order of preference: the first one
 /// that is on and knows the title by one of its ids answers, and the ones after it fill what its answer lacks
-/// (<see cref="TitleMerge"/>). A filling source's answer is kept in <paramref name="answers"/>, so it is asked for a
-/// title once in <see cref="SourceAnswerStore.Lifetime"/>.
+/// (<see cref="TitleMerge"/>). One of those is asked when the title has a gap, or when it gives a field that is
+/// <paramref name="wanted"/> and that no source before it gives (<see cref="FieldCatalog"/>): a request is never spent
+/// on a field nobody uses. Its answer is kept in <paramref name="answers"/>, so it is asked for a title once in
+/// <see cref="SourceAnswerStore.Lifetime"/>.
 /// </summary>
-public sealed class TitleAssembler(IReadOnlyList<ITitleSource> sources, TitleIdStore ids, SourceAnswerStore answers)
+/// <param name="wanted">The fields that are used: the title page shows them, or the library filters by them. None when null.</param>
+public sealed class TitleAssembler(
+    IReadOnlyList<ITitleSource> sources, TitleIdStore ids, SourceAnswerStore answers, Func<TitleKind, TitleFields>? wanted = null)
 {
     /// <summary>Asks the sources that are on for ids the title is not yet known by, and keeps what they find.</summary>
     /// <returns>The ids the title is known by now.</returns>
@@ -37,16 +41,49 @@ public sealed class TitleAssembler(IReadOnlyList<ITitleSource> sources, TitleIdS
 
         // The answer may name the IMDb id, which is how a later source knows the title.
         var withImdbId = found with { ImdbId = title.ImdbId };
-        foreach (var source in sources.SkipWhile(s => s != first).Skip(1))
+        var asked = first.Id;
+        foreach (var source in After(first))
         {
-            if (!TitleMerge.HasGaps(title)) break;
+            if (!source.IsOn || !source.Knows(withImdbId) || (!TitleMerge.HasGaps(title, source.Id) && !Adds(source.Id, asked, kind))) continue;
 
-            if (source.IsOn && source.Knows(withImdbId) && await AnswerOfAsync(source, withImdbId, ct).ConfigureAwait(false) is { } other)
-                title = TitleMerge.Fill(title, other);
+            asked |= source.Id;
+            try
+            {
+                title = TitleMerge.Fill(title, await AnswerOfAsync(source, withImdbId, ct).ConfigureAwait(false));
+            }
+            catch (MetadataUnavailableException e)
+            {
+                title = title with { Unfilled = e.Problem }; // never the reason a title cannot be read
+            }
         }
 
         return title;
     }
+
+    /// <summary>
+    /// The stored title was read before its fields were collected, or without a source that is on now and gives a
+    /// wanted field the ones that answered don't. Reading it again would add to it.
+    /// </summary>
+    public bool Lacks(TitleDetails stored)
+    {
+        var known = ids.Get(stored.TmdbId, stored.Kind) is var kept && kept.ImdbId is null ? kept with { ImdbId = stored.ImdbId } : kept;
+        var reachable = sources.Where(s => s.IsOn && s.Knows(known)).ToList();
+        if (stored.Extras is null) return reachable.Count > 0;
+
+        // Wikidata alone answers only while nothing else can: any other source has a poster and more.
+        var answered = stored.From.Or(stored.TmdbId);
+        if (answered == TitleSource.Wikidata) return reachable.Exists(s => s.Id != TitleSource.Wikidata);
+
+        // Any other source ahead of the one that answered is the link job's, which gives the title that source's data.
+        return sources.FirstOrDefault(s => stored.AnsweredBy(s.Id)) is { } first
+               && After(first).Any(s => reachable.Contains(s) && !stored.AnsweredBy(s.Id) && Adds(s.Id, answered, stored.Kind));
+    }
+
+    private IEnumerable<ITitleSource> After(ITitleSource first) => sources.SkipWhile(s => s != first).Skip(1);
+
+    private bool Adds(TitleSource source, TitleSource asked, TitleKind kind) =>
+        wanted is not null
+        && (wanted(kind) & FieldCatalog.GivenBy(source, kind) & ~FieldCatalog.GivenBy(asked, kind)) != TitleFields.None;
 
     /// <summary>A season of the show under <paramref name="showKey"/>, from one source. Looks up no ids.</summary>
     /// <exception cref="MetadataUnavailableException">The source that was asked could not answer.</exception>
@@ -56,21 +93,24 @@ public sealed class TitleAssembler(IReadOnlyList<ITitleSource> sources, TitleIdS
         return SourceOf(known).GetSeasonAsync(known, season, ct);
     }
 
-    // A source asked to fill a gap is never the reason a title cannot be read.
-    private async Task<TitleDetails?> AnswerOfAsync(ITitleSource source, TitleIds title, CancellationToken ct)
+    // A source that says it has no such title is not asked for it again until the answer is as old as any other.
+    private async Task<TitleDetails> AnswerOfAsync(ITitleSource source, TitleIds title, CancellationToken ct)
     {
-        if (answers.Get(title.Key, title.Kind, source.Id) is { } stored) return stored;
+        // One stored without extras is from before they were collected.
+        if (answers.Get(title.Key, title.Kind, source.Id) is { Extras: not null } stored) return stored;
 
+        TitleDetails fresh;
         try
         {
-            var fresh = await source.GetTitleAsync(title, ct).ConfigureAwait(false);
-            answers.Put(title.Key, title.Kind, source.Id, fresh);
-            return fresh;
+            fresh = await source.GetTitleAsync(title, ct).ConfigureAwait(false);
         }
-        catch (MetadataUnavailableException)
+        catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.NotFound)
         {
-            return null;
+            fresh = new TitleDetails(title.Key, title.Kind, "", null, null, null, null, null, null, [], From: source.Id) { Extras = new TitleExtras() };
         }
+
+        answers.Put(title.Key, title.Kind, source.Id, fresh);
+        return fresh;
     }
 
     private async Task<TitleIds> ResolveAsync(TitleIds known, CancellationToken ct)

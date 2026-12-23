@@ -158,7 +158,11 @@ public sealed class FoldersViewModelTests : IDisposable
         Assert.Equal("Remove \"Movies\" from the library?", _confirmations[0].Question);
         Assert.Equal("Remove", _confirmations[0].Yes);
         // What a re-add can't bring back is named. A title's own name, hide, poster and collection are not, since they stay.
-        foreach (var lost in new[] { "watch progress", "fixed matches", "remembered picks", "\"not a movie or show\" marks", "Viewers lose access" })
+        Assert.StartsWith("Titles with no other files move to the Archive with their watch history.", _confirmations[0].Detail, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Titles found nowhere else are deleted with their watch history.",
+            FoldersViewModel.RemovePrompt("Movies", archives: false).Detail, StringComparison.Ordinal);
+        foreach (var lost in new[] { "resume positions", "fixed matches", "remembered picks", "\"not a movie or show\" marks", "Viewers lose access" })
             Assert.Contains(lost, _confirmations[0].Detail);
         foreach (var kept in new[] { "renames", "poster", "collection" }) Assert.DoesNotContain(kept, _confirmations[0].Detail);
         Assert.Contains("Locate…", _confirmations[0].Detail);

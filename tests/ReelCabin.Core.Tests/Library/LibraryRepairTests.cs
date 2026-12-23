@@ -463,7 +463,7 @@ public sealed class LibraryRepairTests : IDisposable
     // ---- Missing files can be removed ----
 
     [Fact]
-    public async Task RemoveMissing_ForgetsATitleWhoseFilesAreGone_WithItsProgress()
+    public async Task RemoveMissing_TakesTheGoneFilesOfATitle_WithTheirProgress()
     {
         var movie = Movie("Heat", 949);
         var file = await Scanned(@"heat.mkv");
@@ -482,7 +482,7 @@ public sealed class LibraryRepairTests : IDisposable
         Assert.Equal(1, _library.RemoveMissing(TargetKind.Title, movie));
 
         Assert.False(Exists(file));
-        Assert.Null(_library.Title(movie));
+        Assert.Empty(_library.Titles(TitleKind.Movie, TitleSort.Name, includeHidden: true));
         Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM progress"));
         Assert.DoesNotContain(_overrides.All(), o => o.Kind == TargetKind.File);
     }

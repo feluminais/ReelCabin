@@ -35,7 +35,7 @@ public sealed class SchemaV27Tests : IDisposable
         SqliteConnection.ClearAllPools();
 
         var upgraded = new LibraryDatabase(DbPath);
-        using (var connection = upgraded.Open()) Assert.Equal(29, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        using (var connection = upgraded.Open()) Assert.Equal(30, connection.ExecuteScalar<int>("PRAGMA user_version"));
         var store = new MetadataCacheStore(upgraded);
         Assert.Null(store.GetNumbering(30984));
 
