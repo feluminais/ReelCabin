@@ -103,6 +103,11 @@ public sealed partial class SettingsViewModel : PageViewModel
         (TmdbKey, OmdbKey) = (_savedTmdbKey, _savedOmdbKey);
         _savedKeys = (saved.HasTmdbKey, saved.HasOmdbKey);
         _imdbRatings = saved.HasImdbRatings;
+        TitlePage = new TitlePageFieldsViewModel(SaveTitlePage, ShowsOwnerParts);
+        TitlePage.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TitlePageFieldsViewModel.IsModified)) RefreshNavigation();
+        };
         ShowChoices(saved);
 
         InitNavigation();
@@ -555,6 +560,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             (_savedTmdbKey, _savedOmdbKey) = (current.TmdbKey ?? "", current.OmdbKey ?? "");
             _savedKeys = (current.HasTmdbKey, current.HasOmdbKey);
             _imdbRatings = current.HasImdbRatings;
+            TitlePage.Show(current);
         }
         catch (SettingsUnreadableException)
         {
@@ -1159,6 +1165,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 CollectionTiles = choices.CollectionTiles,
                 ShowCastEpisodeCount = choices.ShowCastEpisodeCount,
                 ShowEpisodeFrames = choices.ShowEpisodeFrames,
+                TitlePage = choices.TitlePage,
                 Saved = choices.Saved,
                 RatingSource = choices.RatingSource,
                 GridRatings = choices.GridRatings,
@@ -1223,6 +1230,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             ShowSeriesEpisodeCounts = saved.ShowSeriesEpisodeCounts;
             ShowCastEpisodeCount = saved.ShowCastEpisodeCount;
             ShowEpisodeFrames = saved.ShowEpisodeFrames;
+            TitlePage.Show(saved);
             SelectedMovieRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Movies);
             SelectedShowRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Shows);
             LowSpecOn = saved.LowSpec.On;
@@ -1246,6 +1254,14 @@ public sealed partial class SettingsViewModel : PageViewModel
             _applying = false;
         }
     }
+
+    // ---- Title page ----
+
+    /// <summary>The fields a title's page shows.</summary>
+    public TitlePageFieldsViewModel TitlePage { get; }
+
+    private void SaveTitlePage(Func<TitlePageSettings, TitlePageSettings> change, Action<bool> show, bool tried) =>
+        SaveChoice(s => s with { TitlePage = change(s.TitlePage) }, show, tried, !tried);
 
     // ---- Saving ----
 

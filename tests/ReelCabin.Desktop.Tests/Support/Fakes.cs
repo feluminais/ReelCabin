@@ -424,6 +424,9 @@ internal sealed class Titles
     /// <summary>The rating settings the pages follow. Null shows every rating, without vote counts.</summary>
     public RatingSwitches? Ratings { get; set; }
 
+    /// <summary>The fields the pages show.</summary>
+    public Func<TitleKind, TitleFields> PageFields { get; set; } = FieldCatalog.OnPage;
+
     /// <summary>Every show whose missing seasons a page asked for, as (title id, TMDB id).</summary>
     public List<(int TitleId, int TmdbId)> SeasonFills { get; } = [];
 
@@ -441,6 +444,7 @@ internal sealed class Titles
         ConfirmEpisodeRepair = model => Task.FromResult(RepairAnswer(model)),
         Party = Party,
         Ratings = Ratings,
+        PageFields = kind => PageFields(kind),
         Dialogs = Dialogs,
         Owner = Library,
         People = People,

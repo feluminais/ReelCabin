@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             x:Class="ReelCabin.Desktop.Views.TitlePageFieldsPanel"
+             x:DataType="vm:TitlePageFieldsViewModel">
+    <!-- The "Title page" part of Settings, in SettingsView's own styles. -->
+    <StackPanel Spacing="14">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsTitlePage}" />
+            <SelectableTextBlock IsTabStop="False" Classes="rowTitle" Text="Title page" VerticalAlignment="Center" />
+        </StackPanel>
+        <Border Classes="segmentRail">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+                <Button x:Name="MovieFieldsButton" Classes="segment" Classes.selected="{Binding ShowsMovies}" Content="Movies"
+                        Command="{Binding PickKindCommand}">
+                    <Button.CommandParameter>
+                        <x:Boolean>False</x:Boolean>
+                    </Button.CommandParameter>
+                </Button>
+                <Button x:Name="ShowFieldsButton" Classes="segment" Classes.selected="{Binding ShowsShows}" Content="Shows"
+                        Command="{Binding PickKindCommand}">
+                    <Button.CommandParameter>
+                        <x:Boolean>True</x:Boolean>
+                    </Button.CommandParameter>
+                </Button>
+            </StackPanel>
+        </Border>
+        <ItemsControl x:Name="FieldGroups" ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="14" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TitlePageFieldGroup">
+                    <StackPanel Spacing="4">
+                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding Needs}" IsVisible="{Binding HasNeeds}" />
+                        <ItemsControl ItemsSource="{Binding Fields}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TitlePageField">
+                                    <CheckBox IsChecked="{Binding IsOn}" IsEnabled="{Binding CanShow}" Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

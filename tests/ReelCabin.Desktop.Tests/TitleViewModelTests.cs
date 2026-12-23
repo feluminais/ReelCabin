@@ -1688,6 +1688,7 @@ public class TitleViewModelTests
         {
             TmdbId = 949, Cast = [new CastMember(1158, "Al Pacino", "Vincent Hanna"), new CastMember(380, "Robert De Niro", "Neil McCauley")],
         };
+        _t.Search.Outcome = new RefreshOutcome(RefreshState.NotDue); // an updated title is read again
 
         var page = await Loaded(1);
         await Ui.WaitUntil(() => page.Facts.Cast.Count == 2);
@@ -1743,6 +1744,7 @@ public class TitleViewModelTests
             Facts = new TitleFacts(["Drama"], [], []),
             Cast = Enumerable.Range(1, 12).Select(i => new CastMember(i, $"Actor {i}", $"Role {i}")).ToList(),
             SeasonNames = new Dictionary<int, string>(),
+            Extras = new TitleExtras(),
         };
         _t.Posters = Posters.Local([]);
         var page = _t.OnlinePage(1398, TitleKind.Show);
@@ -2152,5 +2154,63 @@ public class TitleViewModelTests
         Assert.Equal("Remove \"Alone\" from the library?", _t.Confirmations[^1].Question);
         Assert.Equal(0, _t.WentBack);
         Assert.Equal("Nothing was removed. The files are back on disk, or their folder can't be read right now.", page.Notice);
+    }
+
+    // ---- the facts and which of them the page shows ----------------------------------------------
+
+    private static readonly TitleDetails Heat = new(949, TitleKind.Movie, "Heat", 1995, null, "A crew of thieves.", 7.9, null, 170, [],
+        ImdbId: "tt0113277", Facts: new TitleFacts(["Crime"], [], [new PersonRef(638, "Michael Mann")], "en", 170) { AgeRating = "R" },
+        From: TitleSource.Tmdb) { Extras = new TitleExtras { RottenTomatoes = 84 } };
+
+    private static IEnumerable<string> Labels(TitleViewModel page) => page.Facts.Rows.Select(r => r.Label);
+
+    [AvaloniaFact]
+    public async Task TheFactsRows_ComeWithTheTitle_AndFillInWhenItsDetailsArrive()
+    {
+        _library.Details[1] = FakeLibrary.Movie(1, "Heat") with { TmdbId = 949, Facts = Heat.Facts, RuntimeMin = 170, Overview = "A crew of thieves." };
+        _t.PageFields = _ => TitleFields.AgeRating | TitleFields.CriticScores;
+        _t.Search.WithCast[(949, TitleKind.Movie)] = Heat;
+
+        var page = _t.Page(1);
+        await page.OpenAsync();
+
+        Assert.Equal(["Age rating", "Rotten Tomatoes"], Labels(page));
+        Assert.Null(page.Overview);
+        Assert.Null(page.LengthText);
+        Assert.False(page.Facts.HasGenres);
+    }
+
+    // Settings is another page: coming back shows the title by the new choice, and asks once for what it lacks.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FieldsSwitchedOnMeanwhile_ShowOnTheNextRefresh(bool online)
+    {
+        _library.Details[1] = FakeLibrary.Movie(1, "Heat") with { TmdbId = 949, Facts = Heat.Facts, RuntimeMin = 170 };
+        _t.Search.Details = Heat;
+        _t.Search.WithCast[(949, TitleKind.Movie)] = Heat;
+        _t.PageFields = _ => TitleFields.Runtime;
+        var page = online ? _t.OnlinePage(949, TitleKind.Movie) : _t.Page(1);
+        await page.OpenAsync();
+        Assert.Empty(Labels(page));
+        Assert.Equal("2 h 50 min", page.LengthText);
+        var asked = _t.Search.CastRequests.Count;
+
+        _t.PageFields = _ => TitleFields.CriticScores | TitleFields.Director;
+        await page.OpenAsync();
+        await page.OpenAsync();
+
+        Assert.Equal(["Director", "Rotten Tomatoes"], Labels(page));
+        Assert.Null(page.LengthText);
+        Assert.Equal(asked + 1, _t.Search.CastRequests.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task AShow_SaysHowLongItsEpisodesAre()
+    {
+        AddShow();
+        _library.Details[2] = _library.Details[2] with { Facts = new TitleFacts([], [], [], RuntimeMin: 55) };
+
+        Assert.Equal("55 min an episode", (await Loaded(2)).LengthText);
     }
 }

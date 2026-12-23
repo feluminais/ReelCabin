@@ -35,6 +35,11 @@ public sealed record AppSettings
     [JsonIgnore]
     public bool HasImdbRatings => HasOmdbKey || ImdbData;
 
+    /// <summary>The sources that can be asked for a title.</summary>
+    [JsonIgnore]
+    public TitleSource SourcesOn =>
+        (HasTmdbKey ? TitleSource.Tmdb : TitleSource.None) | (HasOmdbKey ? TitleSource.Omdb : TitleSource.None);
+
     /// <summary>The key titles are found with: TMDB's when it is set, else OMDb's. Null when neither is.</summary>
     [JsonIgnore]
     public string? TitleKey => HasTmdbKey ? TmdbKey!.Trim() : HasOmdbKey ? OmdbKey!.Trim() : null;

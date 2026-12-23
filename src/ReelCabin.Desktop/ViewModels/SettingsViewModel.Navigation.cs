@@ -11,6 +11,7 @@ public enum SettingsSectionId
     Display,
     Playback,
     TitleCards,
+    TitlePage,
     Ratings,
     AntiSpoiler,
     Saved,
@@ -197,6 +198,9 @@ public sealed partial class SettingsViewModel
     public partial bool ShowTitleCardsSection { get; private set; } = true;
 
     [ObservableProperty]
+    public partial bool ShowTitlePageSection { get; private set; } = true;
+
+    [ObservableProperty]
     public partial bool ShowRatingsSection { get; private set; } = true;
 
     [ObservableProperty]
@@ -256,6 +260,11 @@ public sealed partial class SettingsViewModel
                 "title cards poster tile size scroll long text auto marquee episode counts series movie show preview ratings on cards imdb tmdb ratings imdb icon tmdb icon vote counts show ratings in continue watching recently added movies shows collection tiles folder colour color",
                 () => true,
                 IsTitleCardsModified),
+            new(SettingsSectionId.TitlePage, "Title page",
+                "title page fields movies shows " + string.Join(' ', Enum.GetValues<TitleKind>()
+                    .SelectMany(kind => FieldCatalog.All.Select(f => FieldLabels.Of(f.Field, kind))).Distinct()),
+                () => true,
+                () => TitlePage.IsModified),
             new(SettingsSectionId.Ratings, "Ratings",
                 "ratings rating sources imdb tmdb title page search episode graph order show tmdb first imdb icon tmdb icon colour color icons colored vote counts",
                 () => true,
@@ -307,7 +316,7 @@ public sealed partial class SettingsViewModel
         if (e.PropertyName is nameof(TmdbKey) or nameof(KeyStatus) or nameof(OmdbKey) or nameof(OmdbKeyStatus)) return;
         if (e.PropertyName is nameof(FilterQuery) or nameof(ModifiedCount) or nameof(CanResetToDefaults)
             or nameof(HasVisibleSections) or nameof(ShowNoMatches) or nameof(HasFilterQuery)
-            or nameof(ShowDisplaySection) or nameof(ShowPlaybackSection) or nameof(ShowTitleCardsSection) or nameof(ShowRatingsSection) or nameof(ShowAntiSpoilerSection)
+            or nameof(ShowDisplaySection) or nameof(ShowPlaybackSection) or nameof(ShowTitleCardsSection) or nameof(ShowTitlePageSection) or nameof(ShowRatingsSection) or nameof(ShowAntiSpoilerSection)
             or nameof(ShowSavedSection) or nameof(ShowAccountSection) or nameof(ShowKeysSection) or nameof(ShowEditedRatingsSection)
             or nameof(ShowPerformanceSection) or nameof(ShowShortcutsSection) or nameof(ShowAboutSection)
             or nameof(ShowsEditedRatings) or nameof(ShowsShortcuts) or nameof(ShowsKeys) or nameof(ShowsOtherPlayersDetails)
@@ -465,6 +474,7 @@ public sealed partial class SettingsViewModel
             case SettingsSectionId.Keys: ShowKeysSection = visible; break;
             case SettingsSectionId.EditedRatings: ShowEditedRatingsSection = visible; break;
             case SettingsSectionId.TitleCards: ShowTitleCardsSection = visible; break;
+            case SettingsSectionId.TitlePage: ShowTitlePageSection = visible; break;
             case SettingsSectionId.Ratings: ShowRatingsSection = visible; break;
             case SettingsSectionId.AntiSpoiler: ShowAntiSpoilerSection = visible; break;
             case SettingsSectionId.Saved: ShowSavedSection = visible; break;

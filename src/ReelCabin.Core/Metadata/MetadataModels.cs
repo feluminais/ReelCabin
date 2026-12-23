@@ -251,6 +251,10 @@ public sealed record TitleDetails(
     /// from an IMDb number and TMDB's otherwise.
     /// </summary>
     public bool AnsweredBy(TitleSource source) => From.Or(TmdbId).HasFlag(source);
+
+    /// <summary>The fields the sources that answered give, whether or not this title has them.</summary>
+    [JsonIgnore]
+    public TitleFields Covered => FieldCatalog.GivenBy(From.Or(TmdbId), Kind);
 }
 
 /// <summary>A person a search found.</summary>

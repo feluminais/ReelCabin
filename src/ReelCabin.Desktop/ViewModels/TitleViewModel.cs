@@ -42,7 +42,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     private bool _movieWatched; // the movie's mark, which outlives the copy it was watched on
     private bool _anyProgress; // something of the title is watched or started, so "Reset progress" changes something
     private string? _posterPath;
-    private (RatingVisibility Visibility, RatingSource Lead)? _onlineRatings;
+    private (RatingVisibility Visibility, RatingSource Lead, TitleFields Fields)? _onlineLook;
     private bool _headerLoaded;
     private Dictionary<(TargetKind, int), EditableItem> _items = [];
     private int? _chosenSeason; // the season number the viewer picked. Null until they pick one
@@ -74,13 +74,13 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         Header = new EditableItem(null, TargetKind.Title, titleId, "", false);
         PlayText = PlayLabel = "Play";
         ShowsEpisodeFrames = services.ShowEpisodeFrames();
-        Facts = new TitleFactsBlock(navigation.OpenBrowse, services.People)
+        Facts = new TitleFactsBlock(navigation.OpenBrowse, services.People, (site, url) => _ = services.OpenSite(Header.Name, site, url))
         {
             ShowEpisodes = services.ShowCastEpisodeCount(),
         };
     }
 
-    /// <summary>The genres and cast under the description.</summary>
+    /// <summary>The genres, facts and cast under the description.</summary>
     public TitleFactsBlock Facts { get; }
 
     /// <summary>
@@ -175,7 +175,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
             if (IsOnline)
             {
-                _onlineRatings = null; // the page asks the source for the title again
+                _onlineLook = null; // the page asks the source for the title again
                 Graph?.Stop();
             }
 
@@ -228,7 +228,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         }
     }
 
-    private (int TmdbId, TitleKind Kind)? _castAsked;
+    private (int TmdbId, TitleKind Kind, TitleFields Fields)? _castAsked;
+    private (int TmdbId, TitleKind Kind)? _castOf; // the title whose details are shown, also while they are read again
     private Task _cast = Task.CompletedTask;
     private Task _poster = Task.CompletedTask;
 
@@ -242,13 +243,15 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         await Task.WhenAll(_cast, _poster);
     }
 
-    // The whole cast, once per title shown: a title stored before it was kept costs one request the first time.
+    // The whole cast and the other facts, once per title and set of fields shown: a title stored before they were kept
+    // costs one request the first time.
     private void LoadCast(int? tmdbId, TitleKind kind)
     {
-        if (tmdbId is not { } id || _castAsked == (id, kind)) return;
+        if (tmdbId is not { } id || _castAsked == (id, kind, Facts.Fields)) return;
 
-        _castAsked = (id, kind);
-        ShowImdbId(null);
+        if (_castOf != (id, kind)) ShowImdbId(null);
+        _castAsked = (id, kind, Facts.Fields);
+        _castOf = (id, kind);
         _cast = LoadCastAsync(id, kind);
     }
 
@@ -257,9 +260,9 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         try
         {
             var answer = await _s.Search.GetDetailsWithCastAsync(tmdbId, kind, CancellationToken.None);
-            if (_closed || _castAsked != (tmdbId, kind)) return;
+            if (_closed || _castOf != (tmdbId, kind)) return;
 
-            Facts.ShowCast(tmdbId, kind, answer.Value?.Cast);
+            Facts.ShowDetails(tmdbId, kind, answer.Value);
             ShowImdbId(answer.Value?.ImdbId);
             Graph?.SetSeasonNames(answer.Value?.SeasonNames);
         }
@@ -272,6 +275,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     private async Task RefreshAfterMetadataChangeAsync()
     {
         var previous = Graph;
+        _castAsked = null; // the cast and the other facts may have changed too
         await RefreshAsync();
         if (!_closed && _graphCanLoad && Graph is { } graph && ReferenceEquals(previous, graph))
             await graph.ReloadAsync();
@@ -369,7 +373,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     private RatingLink LinkOf(RatingPick rating)
     {
-        var url = _castAsked is { } title ? ProviderLinks.Title(rating.Source, title.Kind, title.TmdbId, _imdbId) : null;
+        var url = _castOf is { } title ? ProviderLinks.Title(rating.Source, title.Kind, title.TmdbId, _imdbId) : null;
         return new(rating, url is null ? null : new AsyncRelayCommand(() => _s.OpenSite(Header.Name, ProviderLinks.Name(rating.Source), url)));
     }
 
@@ -520,7 +524,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     private Task RefreshOnlineAsync()
     {
         // The library changing says nothing new about a TMDB title. Whether it is on the watchlist may have.
-        if (_onlineRatings == (_s.VisibleRatings, _s.LeadRating()))
+        if (_onlineLook == (_s.VisibleRatings, _s.LeadRating(), _s.PageFields(_kind)))
         {
             if (Graph is { } graph) FollowRatings(graph);
             return SyncWatchlistAsync();
@@ -580,9 +584,10 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
         Tag = d.Offline ? NotIdentified.Label(_pickedByHand ? null : _s.Hub.Current.IdentificationPause) : null;
         YearText = YearOf(d.Year, d.EndYear);
-        LengthText = LengthOf(d.Kind, d.RuntimeMin);
+        Facts.Fields = _s.PageFields(d.Kind);
+        LengthText = Shown(TitleFields.Runtime) ? LengthOf(d.Kind, d.RuntimeMin) ?? EpisodeLengthOf(d.Kind, d.Facts) : null;
         ShowRatings(d.Rating, d.RatingFrom, d.TmdbRating, d.ImdbRating, d.TmdbVotes, d.ImdbVotes);
-        Overview = d.Overview;
+        Overview = Shown(TitleFields.Description) ? d.Overview : null;
         Facts.ShowFacts(d.Offline ? null : d.TmdbId, d.Kind, d.Facts);
         if (!d.Offline) LoadCast(d.TmdbId, d.Kind);
         ShowPoster(d.PosterPath);
@@ -849,28 +854,33 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             return;
         }
 
-        _onlineRatings = (_s.VisibleRatings, _s.LeadRating());
         _kind = details.Kind;
+        Facts.Fields = _s.PageFields(_kind);
+        _onlineLook = (_s.VisibleRatings, _s.LeadRating(), Facts.Fields);
         OfflineMessage = null;
         OfflineAdvice = null;
         Header = new EditableItem(null, TargetKind.Title, 0, details.Name, false);
         YearText = YearOf(details.Year, details.EndYear);
-        LengthText = LengthOf(details.Kind, details.RuntimeMin);
+        LengthText = Shown(TitleFields.Runtime) ? LengthOf(details.Kind, details.RuntimeMin) ?? EpisodeLengthOf(details.Kind, details.Facts) : null;
         ShowRatings(details.Rating, details.RatingFrom, details.TmdbValue, details.ImdbRating, details.TmdbVotes, details.ImdbVotes);
-        Overview = details.Overview;
+        Overview = Shown(TitleFields.Description) ? details.Overview : null;
         Facts.ShowFacts(_tmdbId, details.Kind, details.Facts);
-        if (details.Cast is { } cast)
-            Facts.ShowCast(_tmdbId, details.Kind, cast);
-        if (details.Cast is null || (details.Kind == TitleKind.Show && details.SeasonNames is null && details.AnsweredBy(TitleSource.Tmdb)))
-            LoadCast(_tmdbId, details.Kind);
-        else
-            _castAsked = (_tmdbId, details.Kind);
+        Facts.ShowDetails(_tmdbId, details.Kind, details);
+        _castAsked = null;
+        if (LacksSomething(details)) LoadCast(_tmdbId, details.Kind);
+        else _castOf = (_tmdbId, details.Kind);
 
         if (details.ImdbId is { } imdbId) ShowImdbId(imdbId);
         ShowPoster(details.PosterPath);
         ShowFreshness(_tmdbId, details.Kind, details.FetchedAt);
         ShowGraph(details);
     }
+
+    // A title kept from before some of this was collected, or from before a source with a field the page shows was on.
+    private bool LacksSomething(TitleDetails details) =>
+        details.Cast is null || details.Extras is null
+        || (details.Kind == TitleKind.Show && details.SeasonNames is null && details.AnsweredBy(TitleSource.Tmdb))
+        || (Facts.Fields & ~details.Covered) != TitleFields.None;
 
     // A show not in the library gets the episode graph under its header. The seasons load in the background.
     private void ShowGraph(TitleDetails details)
@@ -1043,6 +1053,12 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         : m < 60 ? string.Create(CultureInfo.InvariantCulture, $"{m} min")
         : m % 60 == 0 ? string.Create(CultureInfo.InvariantCulture, $"{m / 60} h")
         : string.Create(CultureInfo.InvariantCulture, $"{m / 60} h {m % 60} min");
+
+    /// <summary>"45 min an episode". Null for a movie, and for a show no source gives a length for.</summary>
+    internal static string? EpisodeLengthOf(TitleKind kind, TitleFacts? facts) =>
+        kind == TitleKind.Show && facts?.RuntimeMin is { } m and > 0 ? string.Create(CultureInfo.InvariantCulture, $"{m} min an episode") : null;
+
+    private bool Shown(TitleFields field) => Facts.Fields.HasFlag(field);
 
     private static string? RatingOf(double? rating) =>
         rating is { } r && r > 0 ? "★ " + r.ToString("0.0", CultureInfo.InvariantCulture) : null;

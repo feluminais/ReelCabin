@@ -639,6 +639,11 @@
                             </Grid>
                         </StackPanel>
 
+                        <Border x:Name="RuleBeforeTitlePage" Classes="rule" />
+
+                        <views:TitlePageFieldsPanel x:Name="TitlePageSection" DataContext="{Binding TitlePage}"
+                                                    IsVisible="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ShowTitlePageSection}" />
+
                         <Border x:Name="RuleBeforeRatings" Classes="rule" />
 
                         <!-- Ratings outside cards. The order and the icons' colours apply on cards too. -->

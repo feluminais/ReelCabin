@@ -16,7 +16,8 @@
         </DataTemplate>
     </UserControl.DataTemplates>
     <UserControl.Styles>
-        <!-- A genre or actor under the description: plain text that opens its page, tinted under the pointer. -->
+        <!-- A genre, actor or other value under the description: text that opens its page, tinted under the pointer.
+             "genre" is in the colour of links, for what stands beside plain text. -->
         <Style Selector="Button.fact">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -468,8 +469,18 @@
                                                TextWrapping="Wrap" IsVisible="{Binding HasRefreshNote}" />
                                 </WrapPanel>
 
+                                <TextBlock Text="{Binding Facts.Tagline}" Classes="muted" FontStyle="Italic" TextWrapping="Wrap"
+                                           MaxWidth="{DynamicResource ReadingWidth}" HorizontalAlignment="Left" IsVisible="{Binding Facts.HasTagline}" />
+
                                 <TextBlock Text="{Binding Overview}" TextWrapping="Wrap" MaxWidth="{DynamicResource ReadingWidth}" HorizontalAlignment="Left"
                                            IsVisible="{Binding Overview, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+                                <Grid IsVisible="{Binding Facts.HasRows}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MaxWidth="{DynamicResource ReadingWidth}" />
+                                    </Grid.ColumnDefinitions>
+                                    <views:TitleFactRows x:Name="FactRows" DataContext="{Binding Facts}" />
+                                </Grid>
 
                                 <!-- Cast with roles. Each name opens its page in Browse. -->
                                 <Grid IsVisible="{Binding Facts.HasCast}">

@@ -6,13 +6,15 @@ using ReelCabin.Core.Metadata;
 
 namespace ReelCabin.Desktop.ViewModels;
 
-/// <summary>A genre or actor under a title's description. <see cref="Open"/> shows its page in Browse.</summary>
+/// <summary>A genre, actor or other value under a title's description. <see cref="Open"/> shows its page. Null for plain text.</summary>
 /// <param name="HasNext">A dot follows it: it is not the last one. A wrapped line ends with the dot rather than starting with it.</param>
 /// <param name="Role">The actor's character. Null for a genre, or when the source gives none.</param>
 /// <param name="Photo">The actor's photo, shown on hover and changed from the name's menu. Null for a genre.</param>
 /// <param name="Episodes">How many episodes of a show the actor is in. Null for a film or a genre.</param>
-public sealed record FactLink(string Name, string? Role, bool HasNext, IRelayCommand Open, PersonPhoto? Photo = null, int? Episodes = null)
+public sealed record FactLink(string Name, string? Role, bool HasNext, IRelayCommand? Open, PersonPhoto? Photo = null, int? Episodes = null)
 {
+    public bool CanOpen => Open is not null;
+
     public bool HasRole => Role is not null;
 
     public bool HasEpisodes => Episodes is not null;
@@ -26,14 +28,16 @@ public sealed record FactLink(string Name, string? Role, bool HasNext, IRelayCom
 }
 
 /// <summary>
-/// The genres and cast under a title's description. The first-billed names come with the title. The whole cast, with
-/// roles, arrives when the source has answered, and replaces them. A page refresh that brings only the names again keeps
-/// the whole cast it already has for the same title. A show's cast is ordered by episodes, so its regulars lead and
+/// The genres, facts and cast under a title's description, as far as <see cref="Fields"/> shows them. The first-billed
+/// names come with the title. The whole cast, with roles, arrives when the source has answered, and replaces them. A page
+/// refresh that brings only the names again keeps the whole cast it already has for the same title. A show's cast is ordered by episodes, so its regulars lead and
 /// one-episode parts trail. "Show all" swaps the inline names for the whole cast in a box of its own, filtered by actor
 /// or role.
 /// </summary>
 /// <param name="photos">Where actors' photos come from. Null shows none.</param>
-public sealed partial class TitleFactsBlock(Action<BrowseTarget>? openBrowse, PersonPhotos? photos = null) : ObservableObject
+/// <param name="openSite">Opens a page on another site: the site's name and the address. Null shows no such pages.</param>
+public sealed partial class TitleFactsBlock(
+    Action<BrowseTarget>? openBrowse, PersonPhotos? photos = null, Action<string, string>? openSite = null) : ObservableObject
 {
     /// <summary>How many actors show before "Show all".</summary>
     public const int Shown = 8;
@@ -42,6 +46,26 @@ public sealed partial class TitleFactsBlock(Action<BrowseTarget>? openBrowse, Pe
     private TitleKind _kind;
     private IReadOnlyList<CastMember> _names = [];
     private IReadOnlyList<CastMember>? _full;
+    private TitleFacts? _facts;
+    private TitleDetails? _details;
+    private readonly FactRows _rows = new(openBrowse, openSite);
+
+    /// <summary>The fields the page shows. Read when the title's facts arrive, so it is set before them.</summary>
+    public TitleFields Fields { get; set; } = FieldCatalog.OnPage(TitleKind.Movie);
+
+    /// <summary>The facts that have no place of their own on the page, a line each.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRows))]
+    public partial IReadOnlyList<FactRow> Rows { get; private set; } = [];
+
+    public bool HasRows => Rows.Count > 0;
+
+    /// <summary>The line the title is sold with. Null when it has none or the page does not show it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTagline))]
+    public partial string? Tagline { get; private set; }
+
+    public bool HasTagline => Tagline is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasGenres), nameof(HasAny))]
@@ -113,10 +137,28 @@ public sealed partial class TitleFactsBlock(Action<BrowseTarget>? openBrowse, Pe
     {
         _kind = kind;
         Keep(tmdbId, kind);
-        var genres = facts?.Genres ?? [];
+        _facts = facts;
+        var genres = Fields.HasFlag(TitleFields.Genres) ? facts?.Genres ?? [] : [];
         Genres = genres.Select((g, i) => new FactLink(g, null, i < genres.Count - 1, new RelayCommand(() => OpenGenre(g)))).ToList();
         _names = facts?.Cast.Select(p => new CastMember(p.Id, p.Name)).ToList() ?? [];
         Rebuild();
+        RebuildRows();
+    }
+
+    /// <summary>All the source sent for the title's page: the whole cast and the fields a card does not carry. Null keeps what is shown.</summary>
+    public void ShowDetails(int tmdbId, TitleKind kind, TitleDetails? details)
+    {
+        if (details is null || _key != (tmdbId, kind)) return;
+
+        _details = details;
+        ShowCast(tmdbId, kind, details.Cast);
+        RebuildRows();
+    }
+
+    private void RebuildRows()
+    {
+        Tagline = Fields.HasFlag(TitleFields.Tagline) ? _details?.Extras?.Tagline : null;
+        Rows = _rows.Of(new FactSource(_kind, _key?.TmdbId, _facts, _details), Fields);
     }
 
     /// <summary>The whole cast the source sent for the title. Null keeps what is shown.</summary>
@@ -135,6 +177,7 @@ public sealed partial class TitleFactsBlock(Action<BrowseTarget>? openBrowse, Pe
 
         _key = key;
         _full = null;
+        _details = null;
         Expanded = false;
         CastFilter = "";
     }
@@ -142,7 +185,7 @@ public sealed partial class TitleFactsBlock(Action<BrowseTarget>? openBrowse, Pe
     private void Rebuild()
     {
         // OrderByDescending is stable: actors with as many episodes keep the source's billing order.
-        IReadOnlyList<CastMember> all = _full is { Count: > 0 } ? _full : _names;
+        IReadOnlyList<CastMember> all = !Fields.HasFlag(TitleFields.Cast) ? [] : _full is { Count: > 0 } ? _full : _names;
         if (all.Any(m => m.Episodes is not null)) all = all.OrderByDescending(m => m.Episodes ?? 0).ToList();
         _count = all.Count;
         CanExpand = all.Count > Shown;

@@ -1483,6 +1483,7 @@ public sealed class SettingsViewModelTests : IDisposable
                 SettingsSectionId.Display,
                 SettingsSectionId.Playback,
                 SettingsSectionId.TitleCards,
+                SettingsSectionId.TitlePage,
                 SettingsSectionId.Ratings,
                 SettingsSectionId.AntiSpoiler,
                 SettingsSectionId.Saved,
@@ -1522,7 +1523,9 @@ public sealed class SettingsViewModelTests : IDisposable
             Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "CardImdbRatingsSwitch");
             Assert.Contains(titleCards.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "CardTmdbRatingsSwitch");
             var ratings = view.FindControl<StackPanel>("RatingsSection")!;
-            Assert.Equal(sections.Children.IndexOf(titleCards) + 2, sections.Children.IndexOf(ratings)); // the rule between them
+            var titlePage = view.FindControl<TitlePageFieldsPanel>("TitlePageSection")!;
+            Assert.Equal(sections.Children.IndexOf(titleCards) + 2, sections.Children.IndexOf(titlePage)); // the rule between them
+            Assert.Equal(sections.Children.IndexOf(titlePage) + 2, sections.Children.IndexOf(ratings));
             Assert.Contains(ratings.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "ImdbRatingsOnSwitch");
             Assert.Contains(ratings.GetVisualDescendants().OfType<ToggleSwitch>(), toggle => toggle.Name == "TmdbRatingsSwitch");
             Assert.Contains(ratings.GetVisualDescendants().OfType<ComboBox>(), combo => combo.Name == "GridSourceBox");
