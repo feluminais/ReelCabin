@@ -16,6 +16,9 @@ public interface IRatingLookup
     /// </summary>
     SeasonDetails? PlaceSeason(string showImdbId, SeasonDetails details) => null;
 
+    /// <summary>The title's rating in the file loaded on this PC. Null from a source without one.</summary>
+    ImdbRating? LocalTitle(string imdbId) => null;
+
     Task<ImdbRating?> GetTitleAsync(string imdbId, CancellationToken ct);
 
     /// <summary>The ratings of one season's episodes, by episode number. An episode with no rating is left out.</summary>

@@ -229,7 +229,8 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
         var id = tmdbId.ToString(CultureInfo.InvariantCulture);
         if (kind == TitleKind.Movie)
         {
-            var movie = await GetAsync<TmdbMovieDetails>($"/3/movie/{id}", [new("append_to_response", "credits")], ct)
+            var movie = await GetAsync<TmdbMovieDetails>($"/3/movie/{id}",
+                    [new("append_to_response", "credits,keywords,release_dates,videos")], ct)
                 .ConfigureAwait(false);
             return new TitleDetails(movie.Id, TitleKind.Movie, movie.Title ?? "", ParseYear(movie.ReleaseDate), null,
                 NullIfEmpty(movie.Overview), RatingOf(movie.VoteAverage, movie.VoteCount),
@@ -237,13 +238,33 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
                 Ongoing: false, ImdbId: NullIfEmpty(movie.ImdbId),
                 Facts: FactsOf(movie.Genres, movie.Credits?.Cast,
                     movie.Credits?.Crew?.Where(c => c.Job == "Director").Select(c => (c.Id, c.Name)),
-                    movie.OriginalLanguage, movie.Runtime),
+                    movie.OriginalLanguage, movie.Runtime) with
+                {
+                    Keywords = KeywordsOf(movie.Keywords?.OfMovie),
+                    Writers = WritersOf(movie.Credits?.Crew?.Where(c => IsWriting(c.Job))),
+                    Studios = StudiosOf(movie.Companies),
+                    Countries = CountriesOf(movie.ProductionCountries, movie.OriginCountries),
+                    AgeRating = AgeRatingOf(movie.ReleaseDates),
+                    Collection = NullIfEmpty(movie.Collection?.Name),
+                },
                 From: TitleSource.Tmdb,
-                Cast: CastOf(movie.Credits?.Cast)) { TmdbVotes = movie.VoteCount };
+                Cast: CastOf(movie.Credits?.Cast))
+            {
+                TmdbVotes = movie.VoteCount,
+                Extras = new TitleExtras
+                {
+                    Tagline = NullIfEmpty(movie.Tagline),
+                    Released = ParseDate(movie.ReleaseDate),
+                    Budget = movie.Budget > 0 ? movie.Budget : null, // TMDB says 0 when it does not know
+                    BoxOffice = movie.Revenue > 0 ? movie.Revenue : null,
+                    TrailerUrl = TrailerOf(movie.Videos),
+                    Website = WebAddress.Of(movie.Homepage),
+                },
+            };
         }
 
         var show = await GetAsync<TmdbTvDetails>($"/3/tv/{id}",
-                [new("append_to_response", "external_ids,aggregate_credits")], ct)
+                [new("append_to_response", "external_ids,aggregate_credits,keywords,content_ratings,videos")], ct)
             .ConfigureAwait(false);
         var ended = show.Status is "Ended" or "Canceled";
         var runtime = show.EpisodeRunTime is { Count: > 0 } runtimes && runtimes[0] > 0 ? runtimes[0] : (int?)null;
@@ -260,9 +281,31 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
             runtime, (show.Seasons ?? []).Select(s => s.SeasonNumber).ToList(),
             Ongoing: !ended, ImdbId: NullIfEmpty(show.ExternalIds?.ImdbId),
             Facts: FactsOf(show.Genres, show.AggregateCredits?.Cast, show.CreatedBy?.Select(c => (c.Id, c.Name)),
-                show.OriginalLanguage, runtime) with { EpisodeCount = show.NumberOfEpisodes is > 0 ? show.NumberOfEpisodes : null },
+                show.OriginalLanguage, runtime) with
+            {
+                EpisodeCount = show.NumberOfEpisodes is > 0 ? show.NumberOfEpisodes : null,
+                Keywords = KeywordsOf(show.Keywords?.OfShow),
+                Writers = WritersOf(show.AggregateCredits?.Crew?.Where(c => c.Jobs?.Exists(j => IsWriting(j.Job)) == true)
+                    .OrderByDescending(c => c.Jobs!.Where(j => IsWriting(j.Job)).Sum(j => j.EpisodeCount))),
+                Studios = StudiosOf(show.Networks),
+                Countries = CountriesOf(show.ProductionCountries, show.OriginCountries),
+                AgeRating = AgeRatings.Known(show.ContentRatings?.Results?.Find(r => r.Country == AgeRatings.Country)?.Rating),
+                Status = NullIfEmpty(show.Status),
+            },
             From: TitleSource.Tmdb,
-            Cast: CastOf(show.AggregateCredits?.Cast)) { TmdbVotes = show.VoteCount, SeasonNames = seasonNames };
+            Cast: CastOf(show.AggregateCredits?.Cast))
+        {
+            TmdbVotes = show.VoteCount,
+            SeasonNames = seasonNames,
+            Extras = new TitleExtras
+            {
+                Tagline = NullIfEmpty(show.Tagline),
+                Released = ParseDate(show.FirstAirDate),
+                ShowType = NullIfEmpty(show.Type),
+                TrailerUrl = TrailerOf(show.Videos),
+                Website = WebAddress.Of(show.Homepage),
+            },
+        };
     }
 
     public async Task<SeasonDetails> GetSeasonAsync(int showTmdbId, int season, CancellationToken ct)
@@ -592,6 +635,43 @@ public sealed class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
                 c.TotalEpisodeCount is > 0 ? c.TotalEpisodeCount : null,
                 NullIfEmpty(c.ProfilePath)))
             .ToList();
+
+    // Null for an empty list: it is stored and sent with every card, and the next source may have one.
+    private static IReadOnlyList<T>? Some<T>(IEnumerable<T>? items, int most) =>
+        items?.Take(most).ToList() is { Count: > 0 } some ? some : null;
+
+    private static IReadOnlyList<string>? KeywordsOf(List<TmdbNamed>? keywords) =>
+        Some(keywords?.Select(k => NullIfEmpty(k.Name)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase), TitleFacts.MaxKeywords);
+
+    private static IReadOnlyList<StudioRef>? StudiosOf(List<TmdbNamed>? studios) =>
+        Some(studios?.Where(s => !string.IsNullOrWhiteSpace(s.Name)).Select(s => new StudioRef(s.Name!, s.Id)).DistinctBy(s => s.Name),
+            TitleFacts.MaxStudios);
+
+    private static bool IsWriting(string? job) => job is "Screenplay" or "Writer" or "Story" or "Teleplay";
+
+    private static IReadOnlyList<PersonRef>? WritersOf(IEnumerable<TmdbCredit>? crew) =>
+        Some(People((crew ?? []).Select(c => (c.Id, c.Name))), TitleFacts.MaxWriters);
+
+    private static IReadOnlyList<string>? CountriesOf(List<TmdbCountry>? production, List<string>? origin) =>
+        Some(production?.Select(c => NullIfEmpty(c.Code)).OfType<string>().Distinct(StringComparer.Ordinal), int.MaxValue)
+        ?? Some(origin?.Where(c => !string.IsNullOrWhiteSpace(c)), int.MaxValue);
+
+    // The rating of the cinema release goes first. An unrated cut on disc often has another.
+    private static string? AgeRatingOf(TmdbReleaseDates? dates) =>
+        dates?.Results?.Find(r => r.Country == AgeRatings.Country)?.Releases?
+            .OrderBy(r => r.Type is 3 ? 0 : r.Type is 2 ? 1 : 2)
+            .Select(r => AgeRatings.Known(r.Certification))
+            .FirstOrDefault(rating => rating is not null);
+
+    // TMDB lists the videos in no useful order. An official trailer goes before a fan's upload.
+    private static string? TrailerOf(TmdbVideos? videos) =>
+        videos?.Results?.Where(v => v is { Type: "Trailer", Site: "YouTube", Key: { } key } && IsVideoKey(key))
+            .OrderByDescending(v => v.Official)
+            .Select(v => $"https://www.youtube.com/watch?v={v.Key}")
+            .FirstOrDefault();
+
+    // The key goes into an address as it is.
+    private static bool IsVideoKey(string key) => key.Length > 0 && key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     private static IEnumerable<PersonRef> People(IEnumerable<(int Id, string? Name)> credits) =>
         credits.Where(c => !string.IsNullOrWhiteSpace(c.Name)).Select(c => new PersonRef(c.Id, c.Name!)).DistinctBy(p => p.Id);

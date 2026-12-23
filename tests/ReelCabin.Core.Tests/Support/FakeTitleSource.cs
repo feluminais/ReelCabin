@@ -31,6 +31,9 @@ public sealed class FakeTitleSource(TitleSource id) : ITitleSource
         return this;
     }
 
+    /// <summary>The source no longer has the title.</summary>
+    public void Forget(int ownId) => _titles.Remove(ownId);
+
     public FakeTitleSource OnSeason(int ownId, SeasonDetails season)
     {
         _seasons[(ownId, season.Season)] = season;

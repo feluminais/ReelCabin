@@ -41,6 +41,11 @@ public sealed class FakeRatingLookup : IRatingLookup
         return this;
     }
 
+    /// <summary>What the file loaded on this PC has for a title. Null while there is no file.</summary>
+    public ImdbRating? Local { get; set; }
+
+    public ImdbRating? LocalTitle(string imdbId) => Local;
+
     public Task<IReadOnlyList<ImdbListedEpisode>?> GetEpisodeListAsync(string showImdbId, int season, CancellationToken ct)
     {
         ThrowIfUnavailable();

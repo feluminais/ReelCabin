@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ReelCabin.Core.Metadata;
 
 /// <remarks>The numbers are part of the sharing API, so a new reason goes last.</remarks>
@@ -21,7 +23,12 @@ public enum UnavailableReason
 /// For <see cref="UnavailableReason.RateLimited"/>: when a request would next be allowed, if known. For work that
 /// waits and tries again by itself: when it does.
 /// </param>
-public sealed record MetadataProblem(UnavailableReason Reason, ApiService? Service = null, DateTimeOffset? RetryAt = null);
+public sealed record MetadataProblem(UnavailableReason Reason, ApiService? Service = null, DateTimeOffset? RetryAt = null)
+{
+    /// <summary>True when the failure may be this one title's or season's: the source can still be asked about others.</summary>
+    [JsonIgnore]
+    public bool IsAboutOneEntry => Reason is UnavailableReason.ServerError or UnavailableReason.NotFound;
+}
 
 /// <summary>
 /// The metadata source could not answer. Messages never contain the API key or the request URL.
@@ -40,8 +47,8 @@ public sealed class MetadataUnavailableException(
 
     public MetadataProblem Problem => new(Reason, Service, RetryAt);
 
-    /// <summary>True when the failure may be this one title's or season's: the source can still be asked about others.</summary>
-    public bool IsAboutOneEntry => Reason is UnavailableReason.ServerError or UnavailableReason.NotFound;
+    /// <inheritdoc cref="MetadataProblem.IsAboutOneEntry"/>
+    public bool IsAboutOneEntry => Problem.IsAboutOneEntry;
 }
 
 public enum KeyCheckStatus { Valid, InvalidFormat, Rejected, Suspended, Offline, Error }

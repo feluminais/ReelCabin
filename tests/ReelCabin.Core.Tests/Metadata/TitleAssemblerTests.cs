@@ -30,12 +30,14 @@ public sealed class TitleAssemblerTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
     }
 
-    private TitleAssembler Assembler => new([_tmdb, _omdb], _ids, _answers);
+    private TitleFields _wanted;
+
+    private TitleAssembler Assembler => new([_tmdb, _omdb], _ids, _answers, _ => _wanted);
 
     // Nothing to fill: a description, a poster, a genre and an actor.
     private static TitleDetails Complete(int id, TitleSource from = TitleSource.Tmdb) =>
         new(id, TitleKind.Movie, "Heat", 1995, null, "A crew of thieves.", null, "/a.jpg", 170, [],
-            Facts: new TitleFacts(["Crime"], [new PersonRef(1, "Al Pacino")], []), From: from);
+            Facts: new TitleFacts(["Crime"], [new PersonRef(1, "Al Pacino")], []), From: from) { Extras = new TitleExtras() };
 
     private static TitleDetails Got(int id, TitleSource from) => Complete(id, from) with
     {
@@ -221,5 +223,99 @@ public sealed class TitleAssemblerTests : IDisposable
         _tmdb.Fails = new MetadataUnavailableException(UnavailableReason.Offline, "TMDB is unreachable.");
 
         await Assert.ThrowsAsync<MetadataUnavailableException>(() => Assembler.LinkAsync(-944947, TitleKind.Show, Ct));
+    }
+
+    // ---- fields only a later source has -----------------------------------------------------------
+
+    private static TitleDetails Scored() =>
+        Complete(-113277, TitleSource.Omdb) with { Extras = new TitleExtras { RottenTomatoes = 84, Awards = "15 nominations" } };
+
+    [Theory]
+    [InlineData(TitleFields.CriticScores)]
+    [InlineData(TitleFields.Awards | TitleFields.Genres)]
+    public async Task AWantedFieldOnlyOmdbHas_IsAskedOfOmdb_Once(TitleFields wanted)
+    {
+        _wanted = wanted;
+        _tmdb.OnTitle(Complete(949) with { ImdbId = "tt0113277" });
+        _omdb.OnTitle(Scored());
+
+        var title = await Assembler.GetTitleAsync(949, TitleKind.Movie, Ct);
+        await Assembler.GetTitleAsync(949, TitleKind.Movie, Ct);
+
+        Assert.Equal(84, title.Extras!.RottenTomatoes);
+        Assert.Equal(TitleSource.Tmdb | TitleSource.Omdb, title.From);
+        Assert.Single(_omdb.TitleAsks);
+    }
+
+    // TMDB leaves out an age rating now and then. That is no reason to spend OMDb's daily thousand on every such title.
+    [Fact]
+    public async Task AWantedFieldTmdbGivesToo_CostsNoOmdbRequest()
+    {
+        _wanted = TitleFields.AgeRating | TitleFields.Countries | TitleFields.Writers | TitleFields.BoxOffice;
+        _tmdb.OnTitle(Complete(949) with { ImdbId = "tt0113277" });
+        _omdb.OnTitle(Scored());
+
+        await Assembler.GetTitleAsync(949, TitleKind.Movie, Ct);
+
+        Assert.Empty(_omdb.TitleAsks);
+    }
+
+    [Fact]
+    public async Task ATitleOmdbDoesNotHave_IsAskedForOnce()
+    {
+        _wanted = TitleFields.CriticScores;
+        _tmdb.OnTitle(Complete(949) with { ImdbId = "tt0113277" });
+
+        var title = await Assembler.GetTitleAsync(949, TitleKind.Movie, Ct);
+        await Assembler.GetTitleAsync(949, TitleKind.Movie, Ct);
+
+        Assert.Equal(("Heat", "A crew of thieves."), (title.Name, title.Overview));
+        Assert.Null(title.Unfilled);
+        Assert.False(Assembler.Lacks(title));
+        Assert.Single(_omdb.TitleAsks);
+    }
+
+    [Fact]
+    public async Task WhenOmdbCannotBeAsked_TheTitleSaysWhy_AndStillLacksItsFields()
+    {
+        _wanted = TitleFields.CriticScores;
+        _tmdb.OnTitle(Complete(949) with { ImdbId = "tt0113277" });
+        _omdb.Fails = new MetadataUnavailableException(UnavailableReason.RateLimited, retryAt: _clock.GetUtcNow().AddHours(1), service: ApiService.Omdb);
+
+        var title = await Assembler.GetTitleAsync(949, TitleKind.Movie, Ct);
+
+        Assert.Equal(_omdb.Fails.Problem, title.Unfilled);
+        Assert.True(Assembler.Lacks(title));
+    }
+
+    [Fact]
+    public async Task AnAnswerKeptFromBeforeTheFieldsWereCollected_IsAskedForAgain()
+    {
+        _wanted = TitleFields.CriticScores;
+        _answers.Put(949, TitleKind.Movie, TitleSource.Omdb, Scored() with { Extras = null });
+        _tmdb.OnTitle(Complete(949) with { ImdbId = "tt0113277" });
+        _omdb.OnTitle(Scored());
+
+        Assert.Equal(84, (await Assembler.GetTitleAsync(949, TitleKind.Movie, Ct)).Extras!.RottenTomatoes);
+    }
+
+    [Fact]
+    public void Lacks_IsAboutWhatReadingAgainWouldAdd()
+    {
+        var stored = Complete(949) with { ImdbId = "tt0113277" };
+        Assert.False(Assembler.Lacks(stored));
+        Assert.True(Assembler.Lacks(stored with { Extras = null })); // stored before the fields were collected
+
+        _wanted = TitleFields.CriticScores;
+        Assert.True(Assembler.Lacks(stored));
+        Assert.False(Assembler.Lacks(stored with { From = TitleSource.Tmdb | TitleSource.Omdb }));
+        Assert.False(Assembler.Lacks(stored with { ImdbId = null })); // OMDb does not know it
+        Assert.False(Assembler.Lacks(Complete(-113277, TitleSource.Omdb)));
+
+        _omdb.IsOn = false;
+        Assert.False(Assembler.Lacks(stored));
+
+        _tmdb.IsOn = false;
+        Assert.False(Assembler.Lacks(stored with { Extras = null })); // nobody to ask
     }
 }

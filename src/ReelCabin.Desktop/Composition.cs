@@ -131,7 +131,8 @@ public static class Composition
         services.AddSingleton(sp => new TitleAssembler(
             [sp.GetRequiredService<TmdbClient>(), sp.GetRequiredService<OmdbClient>()],
             sp.GetRequiredService<TitleIdStore>(),
-            sp.GetRequiredService<SourceAnswerStore>()));
+            sp.GetRequiredService<SourceAnswerStore>(),
+            kind => sp.GetRequiredService<SettingsStore>().Load().WantedFields(kind)));
 
         services.AddSingleton(sp =>
         {
@@ -159,7 +160,8 @@ public static class Composition
                 new ImdbRatings(sp.GetRequiredService<ImdbDataset>(), sp.GetRequiredService<OmdbClient>(), () => settings.Load().HasOmdbKey),
                 sp.GetRequiredService<TimeProvider>(),
                 () => settings.Load().HasImdbRatings,
-                sp.GetRequiredService<ActivityHub>());
+                sp.GetRequiredService<ActivityHub>(),
+                sp.GetRequiredService<TitleAssembler>().Lacks);
         });
         services.AddSingleton<IMetadataProvider>(sp => sp.GetRequiredService<MetadataCache>());
         // The other posters of a title are looked at once, while choosing one, so they are not cached.
@@ -239,6 +241,12 @@ public static class Composition
             sp.GetRequiredService<IFileProbe>(),
             sp.GetRequiredService<CustomPosters>(),
             PosterPhoto.FromPicture));
+
+        services.AddSingleton(sp => new FieldsBackfill(
+            sp.GetRequiredService<MetadataCache>(),
+            sp.GetRequiredService<TitleStore>(),
+            sp.GetRequiredService<ActivityHub>(),
+            sp.GetRequiredService<TimeProvider>()));
 
         services.AddSingleton(sp => new SeasonsBackfill(
             sp.GetRequiredService<MetadataCache>(),

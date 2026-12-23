@@ -147,6 +147,15 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
             .ToList();
     }
 
+    /// <summary>Every kept title that has a source key (TMDB's, or an IMDb number), the ones without files too.</summary>
+    public IReadOnlyList<(int Key, TitleKind Kind)> Keyed()
+    {
+        using var connection = db.Open();
+        return connection.Query<(long TmdbId, string Kind)>("SELECT tmdb_id, kind FROM titles WHERE tmdb_id IS NOT NULL ORDER BY id")
+            .Select(r => ((int)r.TmdbId, ParseKind(r.Kind)))
+            .ToList();
+    }
+
     /// <summary>The library shows that have a source key (TMDB's, or an IMDb number), with their library ids.</summary>
     public IReadOnlyList<(int TitleId, int Key)> KeyedShows()
     {

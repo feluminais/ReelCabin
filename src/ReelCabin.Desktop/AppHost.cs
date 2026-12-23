@@ -43,7 +43,8 @@ public sealed class AppHost(
     UpdateChecker? updates = null,
     ImdbDataUpdater? imdbData = null,
     FilePosters? filePosters = null,
-    KeepAwake? awake = null)
+    KeepAwake? awake = null,
+    FieldsBackfill? fields = null)
 {
     // "Rescan library" scans every enabled folder again, and a scan that works clears the failure.
     private const string RescanHint = "Press Rescan library in the status bar to scan it again.";
@@ -65,6 +66,7 @@ public sealed class AppHost(
     private int _lastSource;
     private int _lastService;
     private MetadataProblem? _lastPause;
+    private (bool Tmdb, bool Omdb, TitleFields Movies, TitleFields Shows) _lastFields;
     private ITimer? _recheckTimer;
 
     /// <summary>The background startup. Completes when the first scans, identification and refresh are done.</summary>
@@ -82,6 +84,7 @@ public sealed class AppHost(
         SyncRatingsKey(saved);
         _lastSource = (int)saved.LeadRating;
         _lastService = (int)ServiceInUse(saved);
+        _lastFields = FieldsInUse(saved);
         hub.SetOnline(connectivity.IsOnline);
 
         settings.Changed += OnSettingsChanged;
@@ -93,6 +96,7 @@ public sealed class AppHost(
         if (imdb is not null) imdb.RatingsChanged += library.NotifyChanged;
         if (imdbData is not null) imdbData.RatingsChanged += library.NotifyChanged;
         seasons.Stored += library.NotifyChanged;
+        if (fields is not null) fields.Stored += library.NotifyChanged;
 
         updates?.Start(); // needs no library
         awake?.Start(playback, sharing);
@@ -116,6 +120,7 @@ public sealed class AppHost(
         if (imdb is not null) imdb.RatingsChanged -= library.NotifyChanged;
         if (imdbData is not null) imdbData.RatingsChanged -= library.NotifyChanged;
         seasons.Stored -= library.NotifyChanged;
+        if (fields is not null) fields.Stored -= library.NotifyChanged;
         await _stopping.CancelAsync().ConfigureAwait(false);
 
         await players.DisposeAsync().ConfigureAwait(false);
@@ -383,12 +388,37 @@ public sealed class AppHost(
         }
     }
 
-    // Titles with no poster get one found with their files, and shows get the seasons they have no files of. Never
-    // throws: some callers don't watch the task.
+    // Titles with no poster get one found with their files, shows get the seasons they have no files of, and titles get
+    // the fields they were stored without. Never throws: some callers don't watch the task.
     private async Task BackfillAsync(CancellationToken ct)
     {
         if (filePosters is not null) await BackfillOneAsync(filePosters.RunAsync, "Couldn't read posters from the video files", ct).ConfigureAwait(false);
         await BackfillOneAsync(seasons.RunAsync, "Couldn't load show seasons", ct).ConfigureAwait(false);
+        if (fields is not null) await BackfillOneAsync(fields.RunAsync, FieldsFailure, ct).ConfigureAwait(false);
+    }
+
+    private const string FieldsFailure = "Couldn't load title details";
+
+    private static (bool Tmdb, bool Omdb, TitleFields Movies, TitleFields Shows) FieldsInUse(AppSettings current) =>
+        (current.HasTmdbKey, current.HasOmdbKey, current.WantedFields(TitleKind.Movie), current.WantedFields(TitleKind.Show));
+
+    // A source that was switched on, or a field only one source has, can add to the titles already stored.
+    private void SyncFields(AppSettings current)
+    {
+        var used = FieldsInUse(current);
+        lock (_keyGate)
+        {
+            if (_lastFields == used) return;
+            _lastFields = used;
+        }
+
+        if (fields is null) return;
+
+        lock (_backfillGate) _backfill = Task.WhenAll(_backfill, BackfillOneAsync(RunAgainAsync, FieldsFailure, _stopping.Token));
+
+        // A run already going has passed titles by the settings as they were, so another follows it.
+        async Task<int> RunAgainAsync(CancellationToken ct) =>
+            await fields.RunAsync(ct).ConfigureAwait(false) + await fields.RunAsync(ct).ConfigureAwait(false);
     }
 
     private async Task BackfillOneAsync(Func<CancellationToken, Task<int>> run, string failure, CancellationToken ct)
@@ -542,6 +572,7 @@ public sealed class AppHost(
         if (SyncKeyState(changed)) _ = LinkTitlesAsync(_stopping.Token);
         SyncRatingsKey(changed);
         SyncRatingSource(changed.LeadRating);
+        SyncFields(changed);
 
         // "Online" is about the service in use: when that changes, the answer may too.
         var service = (int)ServiceInUse(changed);

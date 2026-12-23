@@ -10,7 +10,7 @@ namespace ReelCabin.Core.Tests.Support;
 /// File naming (see <see cref="FileNameFor"/>): the URL path with '/' turned into '_' and the leading one
 /// dropped, then "__", then the query as sorted "key=value" pairs joined by '&amp;', then ".json".
 /// The <c>api_key</c> parameter is removed first, so a fixture never depends on the key (and the key never
-/// appears in a file name). Characters other than letters, digits, '.', '-', '_' and ' ' in values become '_'.
+/// appears in a file name). So is <c>append_to_response</c>: a title asked for with one more part is the same title. Characters other than letters, digits, '.', '-', '_' and ' ' in values become '_'.
 /// <code>
 /// GET /3/search/movie?query=Dune&amp;year=2021&amp;language=en-US&amp;api_key=SECRET
 ///   -> 3_search_movie__language=en-US&amp;query=Dune&amp;year=2021.json
@@ -75,7 +75,7 @@ public sealed class FixtureHandler : HttpMessageHandler
                 var value = eq < 0 ? "" : Decode(pair[(eq + 1)..]);
                 return (name, value);
             })
-            .Where(p => !p.name.Equals("api_key", StringComparison.OrdinalIgnoreCase))
+            .Where(p => !p.name.Equals("api_key", StringComparison.OrdinalIgnoreCase) && p.name != "append_to_response")
             .OrderBy(p => p.name, StringComparer.Ordinal)
             .Select(p => $"{Sanitize(p.name)}={Sanitize(p.value)}");
 

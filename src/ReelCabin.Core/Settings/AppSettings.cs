@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ReelCabin.Core.Library;
+using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Remote;
 
@@ -149,6 +150,12 @@ public sealed record AppSettings
     /// <summary>Text too long for its card scrolls. Off, or with Windows animation effects off, it is cut short.</summary>
     public bool ScrollLongText { get; init; } = true;
 
+    /// <summary>What a title's page shows.</summary>
+    public TitlePageSettings TitlePage { get; init; } = new();
+
+    /// <summary>The fields something uses: the title page shows them, or the library can be filtered by them.</summary>
+    public TitleFields WantedFields(TitleKind kind) => TitlePage.Shown(kind) | FieldCatalog.Filters(kind);
+
     /// <summary>Show how many episodes of a show each actor appears in. Off hides the count to avoid spoilers.</summary>
     public bool ShowCastEpisodeCount { get; init; }
 
@@ -215,6 +222,16 @@ public sealed record LowSpecSettings
     /// <summary><see cref="LightPosters"/> applies.</summary>
     [JsonIgnore]
     public bool Light => On && LightPosters;
+}
+
+/// <summary>The fields a title's page shows, for movies and for shows. Null until someone changes them.</summary>
+public sealed record TitlePageSettings
+{
+    public TitleFields? Movies { get; init; }
+
+    public TitleFields? Shows { get; init; }
+
+    public TitleFields Shown(TitleKind kind) => (kind == TitleKind.Movie ? Movies : Shows) ?? FieldCatalog.OnPage(kind);
 }
 
 /// <summary>When a saved title leaves the list by itself, for movies and for shows.</summary>

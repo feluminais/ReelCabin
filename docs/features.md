@@ -104,13 +104,17 @@ none. The rating filter and the Saved page's rating sort keep working while rati
 whether to fetch them, with the number of requests and how long that takes: one request per title and one per stored
 season, in the background and within the limits below. It carries on after a restart until every title has one.
 
-**Switching keys.** Titles and their stored data stay when keys change. Each title keeps the source it was found with: one
-found through TMDB updates through TMDB, and one found through OMDb (stored under its IMDb id) through OMDb.
+**Switching keys.** Titles and their stored data stay when keys change. A title found through OMDb (stored under its IMDb
+id) gets TMDB's poster, cast and episode descriptions once a TMDB key is added.
+
+**With both keys.** TMDB is asked first. OMDb is asked for a title only when TMDB left out its description,
+poster, genres or cast, or when something only OMDb has is shown: Rotten Tomatoes, Metacritic and awards.
 
 **What is kept and when it is checked.**
 
-- Everything fetched about a title is stored: description, poster, ratings, genres, cast, seasons and episodes. A library
-  from an earlier version gets genres and cast once in the background, one request per title.
+- Everything fetched about a title is stored: description, poster, ratings, genres, keywords, cast, writers, studios,
+  countries, age rating, seasons and episodes. A library from an earlier version gets what it is missing once, in the
+  background, one request per title.
 - A show lists every season TMDB has, including the ones you have no files of. Those are fetched in the background after
   a scan, or as soon as you open the show. A season TMDB has announced without episodes is left out until it lists some.
 - A movie or a finished show is fetched once. An ongoing show is checked at most once a day, and only when you open it.
