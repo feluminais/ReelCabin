@@ -74,8 +74,8 @@ public sealed class MetadataCache(
     public Task<IReadOnlyList<GenreCandidate>> GetGenresAsync(CancellationToken ct) => inner.GetGenresAsync(ct);
 
     public async Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
-        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct) =>
-        WithKnownRatings(await inner.DiscoverAsync(kind, filter, personId, acting, directing, ct).ConfigureAwait(false));
+        TitleKind kind, DiscoverQuery query, CancellationToken ct) =>
+        WithKnownRatings(await inner.DiscoverAsync(kind, query, ct).ConfigureAwait(false));
 
     /// <summary>
     /// Kept in memory for a day, so going back to a person's page asks nothing. The ratings are worked out on each read,

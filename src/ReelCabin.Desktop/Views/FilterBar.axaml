@@ -163,8 +163,12 @@
                         </StackPanel>
 
                         <Border Classes="rule" />
-                        <Button Classes="plain" Content="Clear" Command="{Binding ClearCommand}" IsEnabled="{Binding HasActive}"
-                                HorizontalAlignment="Right" />
+                        <DockPanel LastChildFill="False">
+                            <Button x:Name="FindOnlineButton" Classes="plain" Content="Find online" Command="{Binding OpenOnlineCommand}"
+                                    IsVisible="{Binding CanFindOnline}" Click="OnFindOnlineClick" />
+                            <Button DockPanel.Dock="Right" Classes="plain" Content="Clear" Command="{Binding ClearCommand}"
+                                    IsEnabled="{Binding HasActive}" />
+                        </DockPanel>
                     </StackPanel>
                     </ScrollViewer>
                 </Flyout>

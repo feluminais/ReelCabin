@@ -8,7 +8,8 @@ public sealed record TitleTag(TitleFields Field, string Value);
 
 /// <summary>
 /// The values a title has of the fields that are lists of plain names. The filters, their choices and the search all read
-/// them here. Genres, people in the cast, directors and languages have filters of their own (<see cref="TitleFilter"/>).
+/// them here. Genres, people in the cast, directors and languages have filters of their own (<see cref="TitleFilter"/>). A
+/// genre is a tag only where two filters with a genre each are joined (<see cref="TitleFilter.And"/>).
 /// </summary>
 public static class TitleTags
 {
@@ -21,6 +22,7 @@ public static class TitleTags
 
     public static IEnumerable<string> Of(TitleFacts? facts, TitleFields field) => facts is null ? [] : field switch
     {
+        TitleFields.Genres => facts.Genres,
         TitleFields.AgeRating => One(facts.AgeRating),
         TitleFields.Countries => facts.Countries?.Select(Countries.Name) ?? [],
         TitleFields.Status => One(facts.Status),

@@ -91,7 +91,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Action? openRatingGuide = guide is null ? null : () => guide.OpenAt(GuidePage.EpisodeRatings);
         _titleNavigation = new TitleNavigation(GoBack, () => Navigate(SettingsPage), ReplaceTitle, openRatingGuide, OpenRatingSources, OpenBrowse);
         _cards = new CardMenu(titles, () => Navigate(SettingsPage));
-        _actions = new PageActions(OpenTitle, PlayFile, OpenList, titleId => _ = _cards.PlayTitleAsync(titleId));
+        _actions = new PageActions(OpenTitle, PlayFile, OpenList, titleId => _ = _cards.PlayTitleAsync(titleId), OpenBrowse);
         _home = new HomeViewModel(
             library,
             hub,
@@ -349,13 +349,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>Opens the results page of a genre, person or decade picked in the search.</summary>
-    public void OpenBrowse(BrowseTarget target)
+    public void OpenBrowse(BrowseTarget target) => OpenBrowse(target, picks: null);
+
+    private void OpenBrowse(BrowseTarget target, FilterPicks? picks)
     {
         var page = new BrowseViewModel(target, _titles, _cards, OpenTitle, OpenOnlineTitle, GoBack);
         Leave(page);
         CurrentPage = page;
         // Read after the page before this one is left, since that one may be a results page too.
-        if (_keptFilters is { } kept && _time.GetUtcNow() - kept.LeftAt < KeepFiltersFor) page.Filters = kept.Filters;
+        if (picks is not null) page.Filters = page.Filters with { Panel = picks };
+        else if (_keptFilters is { } kept && _time.GetUtcNow() - kept.LeftAt < KeepFiltersFor) page.Filters = kept.Filters;
         Arrive(page);
     }
 

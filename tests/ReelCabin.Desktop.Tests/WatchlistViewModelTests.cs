@@ -515,7 +515,7 @@ public class WatchlistViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task Browse_FiltersBothGroups_AndUnknownOnlineMetadataDoesNotMatch()
+    public async Task Browse_FiltersBothGroups()
     {
         var facts = new TitleFacts(["Drama"], [], []);
         _library.TitleCards.Add(FakeLibrary.Card(1, "Owned") with { Facts = facts, Year = 1995, TmdbId = 100 });
@@ -538,10 +538,10 @@ public class WatchlistViewModelTests
 
         filter.Seen = null;
 
-        filter.SelectedGenre = filter.Genres.Single(choice => Equals(choice.Value, "Drama"));
+        filter.SelectedGenre = filter.Genres.Single(choice => Equals(choice.Value, "Drama")); // the page's own genre again
 
         Assert.Equal(["Owned"], page.Items.Select(i => i.Name));
-        Assert.Empty(page.MoreItems);
+        Assert.Equal(["Online"], page.MoreItems.Select(i => i.Name));
 
         filter.ClearCommand.Execute(null);
         Assert.Equal(["Owned"], page.Items.Select(i => i.Name));

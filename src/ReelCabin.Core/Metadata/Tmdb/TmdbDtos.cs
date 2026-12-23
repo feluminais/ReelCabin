@@ -7,6 +7,7 @@ namespace ReelCabin.Core.Metadata.Tmdb;
 internal sealed class TmdbSearchResponse
 {
     [JsonPropertyName("results")] public List<TmdbSearchItem>? Results { get; set; }
+    [JsonPropertyName("total_pages")] public int TotalPages { get; set; }
 }
 
 internal sealed class TmdbGenreResponse
@@ -33,6 +34,7 @@ internal sealed class TmdbSearchItem
     [JsonPropertyName("poster_path")] public string? PosterPath { get; set; }
     [JsonPropertyName("overview")] public string? Overview { get; set; }
     [JsonPropertyName("genre_ids")] public List<int>? GenreIds { get; set; }
+    [JsonPropertyName("original_language")] public string? OriginalLanguage { get; set; }
 
     /// <summary>For a person in /search/multi: "Acting", "Directing", ...</summary>
     [JsonPropertyName("known_for_department")] public string? Department { get; set; }

@@ -7,7 +7,7 @@ namespace ReelCabin.Desktop.Tests;
 public sealed class SourceAddsTests
 {
     private const string TmdbOnly =
-        "TMDB ratings, full cast, episode pictures, tagline, status, networks, movie series, keywords, trailer";
+        "TMDB ratings, full cast, episode pictures, online filters, tagline, status, networks, movie series, keywords, trailer";
 
     private static AppSettings With(bool tmdb = false, bool omdb = false, bool pack = false) =>
         new() { TmdbKey = tmdb ? "t" : null, OmdbKey = omdb ? "o" : null, ImdbData = pack };

@@ -152,20 +152,4 @@ public sealed class TagFilterTests
             window.Close();
         }
     }
-
-    [AvaloniaFact]
-    public async Task ATagsPage_ListsItsTitles_WithoutAskingOnline()
-    {
-        _library.TitleCards.Add(FakeLibrary.Card(1, "Heat") with { Facts = Heist });
-        _library.TitleCards.Add(FakeLibrary.Card(2, "Coco") with { Facts = Family });
-        var titles = new Titles(_library, _hub);
-        var page = new BrowseViewModel(
-            BrowseTarget.Of(new Facet(FacetKind.Keyword, "heist", 1)), titles.Services(), null, _ => { }, (_, _) => { }, () => { });
-
-        await page.RefreshAsync();
-        await page.DiscoveryTask;
-
-        Assert.Equal(["Heat"], page.Items.Select(i => i.Name));
-        Assert.Null(page.Note);
-    }
 }

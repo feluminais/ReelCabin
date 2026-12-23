@@ -13,6 +13,13 @@ public sealed record BrowseTarget(string Name, IReadOnlyList<TitleFilter> Filter
 
     public bool UsePersonCredits { get; init; }
 
+    /// <summary>The page is for what is online: its library part starts folded.</summary>
+    public bool OnlineFirst { get; init; }
+
+    /// <summary>Every movie or show TMDB has, for the filters of the page to narrow down.</summary>
+    public static BrowseTarget Online(TitleKind kind) =>
+        new(kind == TitleKind.Movie ? "Movies online" : "Shows online", [new TitleFilter(Kind: kind)]) { OnlineFirst = true };
+
     public static BrowseTarget Of(Facet facet) =>
         new(facet.Value, [facet.ToFilter()], facet.PersonId, facet.Kind == FacetKind.Actor, facet.Kind == FacetKind.Director)
         { UsePersonCredits = facet.PersonId > 0 && facet.Kind is FacetKind.Actor or FacetKind.Director };
@@ -32,7 +39,7 @@ public sealed record BrowseFilters(FilterPicks Panel, string? MinimumVotes, stri
 
 /// <summary>
 /// The page behind a genre, person, decade or tag picked in the search or on a title's page: library titles first, then the
-/// watchlist, then what TMDB lists that is in neither.
+/// watchlist, then what TMDB lists that is in neither. TMDB is asked with the page's filters, so a pick brings other titles.
 /// </summary>
 public sealed partial class BrowseViewModel : CardPageViewModel
 {
@@ -44,7 +51,13 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     public const string VoiceNote = "Voice-over";
     public const string DirectorNote = "Director";
 
-    private static readonly string[] Sorts = ["Newest first", "Oldest first", "Highest rated"];
+    private static readonly (DiscoverOrder Order, string Label)[] Sorts =
+    [
+        (DiscoverOrder.Popular, "Most popular"), (DiscoverOrder.Newest, "Newest first"),
+        (DiscoverOrder.Oldest, "Oldest first"), (DiscoverOrder.Rating, "Highest rated"),
+    ];
+
+    private readonly (DiscoverOrder Order, string Label)[] _sorts;
     private readonly BrowseTarget _target;
     private readonly TitleServices _s;
     private readonly CardMenu? _menu;
@@ -56,7 +69,9 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     private Task? _creditsTask;
     private Task _discoveryTask = Task.CompletedTask;
     private int _discoveryGeneration;
-    private OnlineAnswer<IReadOnlyList<SearchCandidate>>? _discovered;
+    private DiscoverQuery? _sent; // the newest question, answered or not
+    private (DiscoverQuery Query, OnlineAnswer<IReadOnlyList<SearchCandidate>> Answer)? _discovered;
+    private Found _found = Found.None;
     private readonly FilterBarViewModel _filter = new(showType: true, showDownloaded: true, showSeen: true);
     private IReadOnlyDictionary<string, PosterCardViewModel> _known = new Dictionary<string, PosterCardViewModel>();
     private Cards _cards = new([], [], null, FilterOptions.None);
@@ -76,7 +91,10 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         _discoveryQuery = new BackgroundQuery(services.Hub, "online discovery", NoteLoadFailed);
         ItemsHeader = LibraryHeader;
         MoreHeader = OthersHeader;
-        _filter.Changed += ApplyControls;
+        IsItemsExpanded = !target.OnlineFirst;
+        _sorts = IsPersonPage ? Sorts[1..] : Sorts; // a person's titles are few enough to list them all
+        SortLabels = _sorts.Select(s => s.Label).ToList();
+        _filter.Changed += ApplyPicks;
     }
 
     /// <summary>Completes when the TMDB part has arrived or failed.</summary>
@@ -84,8 +102,9 @@ public sealed partial class BrowseViewModel : CardPageViewModel
 
     public Task DiscoveryTask => _discoveryTask;
 
-    // TMDB finds a tag's titles by an id of the tag, which the library does not keep.
-    private bool AsksOnline => !_target.UsePersonCredits && _target.Filters.All(f => f.Tags.Count == 0);
+    private bool IsPersonPage => _target.Acting || _target.Directing;
+
+    private DiscoverOrder Order => _sorts[_sortIndex].Order;
 
     private bool IsActorPage => _target.Acting && (!_target.Directing || _target.Department == "Acting");
 
@@ -117,7 +136,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         }
     }
 
-    public override IReadOnlyList<string> SortLabels => _target.Acting || _target.Directing ? Sorts : [];
+    public override IReadOnlyList<string> SortLabels { get; }
 
     public override int SortIndex
     {
@@ -128,7 +147,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
 
             _sortIndex = value;
             OnPropertyChanged();
-            ApplyControls();
+            ApplyPicks();
         }
     }
 
@@ -138,7 +157,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
             _creditsTask = LoadCreditsAsync();
         var local = ReloadAsync();
         var generation = ++_discoveryGeneration;
-        _discoveryTask = AsksOnline ? LoadDiscoveryAfterLocalAsync(local, generation) : Task.CompletedTask;
+        _discoveryTask = LoadDiscoveryAfterLocalAsync(local, generation);
         return local;
     }
 
@@ -163,76 +182,117 @@ public sealed partial class BrowseViewModel : CardPageViewModel
             var visible = _s.VisibleRatings;
             var hasImdb = visible.Allows(RatingSource.Imdb, RatingPlace.Cards) && (cards.Library.Any(c => VotesFor(c, RatingSource.Imdb) > 0) || cards.Others.Any(c => VotesFor(c, RatingSource.Imdb) > 0));
             var hasTmdb = visible.Allows(RatingSource.Tmdb, RatingPlace.Cards) && (cards.Library.Any(c => VotesFor(c, RatingSource.Tmdb) > 0) || cards.Others.Any(c => VotesFor(c, RatingSource.Tmdb) > 0));
-            _filter.OfferCredits(parts, HasSort && hasImdb, HasSort && hasTmdb, _s.LeadRating());
+            _filter.OfferCredits(parts, IsPersonPage && hasImdb, IsPersonPage && hasTmdb, _s.LeadRating());
             IsLoaded = true;
             // With TMDB's answer kept, the merge right after this shows the page, so the online cards don't drop out
             // for a moment.
-            if (_discovered is null || _target.UsePersonCredits) ApplyControls();
+            if (KeptAnswer(Wanted()) is null) ApplyControls();
         });
     }
 
-    // TMDB is asked once per page: a library change (a title marked watched from here, a scan) merges the answer kept
-    // from the first ask into the new local cards. A failed ask is asked again at the next refresh.
+    /// <summary>
+    /// What TMDB is to be asked for the page as it is filtered now. Null when there is nothing to ask: a person's credits
+    /// list all their titles until a filter is about something the credits don't say, and TMDB can't list by some filters.
+    /// </summary>
+    private DiscoverQuery? Wanted()
+    {
+        var picks = _filter.Current with { Text = null, DownloadedOnly = false, Seen = null };
+        if (_target.UsePersonCredits && !picks.NeedsFacts) return null;
+        if ((_target.Filters.FirstOrDefault() ?? new TitleFilter()).And(picks) is not { } filter) return null;
+
+        var query = new DiscoverQuery(filter, _target.PersonId > 0 ? _target.PersonId : null, _target.Acting, _target.Directing,
+            IsPersonPage ? DiscoverOrder.Popular : Order);
+        return query.CanAsk ? query : null;
+    }
+
+    private OnlineAnswer<IReadOnlyList<SearchCandidate>>? KeptAnswer(DiscoverQuery? wanted) =>
+        wanted is not null && _discovered is { } kept && kept.Query.Asks(wanted) ? kept.Answer : null;
+
+    // The cards at hand are filtered at once. TMDB is asked again only when the change is one it has to answer.
+    private void ApplyPicks()
+    {
+        ApplyControls();
+        if (!IsLoaded) return; // the first load asks
+
+        var wanted = Wanted();
+        if (wanted is null ? _sent is null : _sent?.Asks(wanted) == true) return;
+
+        _discoveryTask = LoadDiscoveryAsync();
+    }
+
+    // TMDB is asked once for the same question: a library change (a title marked watched from here, a scan) merges the
+    // answer kept from the first ask with the new local cards. A failed ask is asked again at the next refresh.
     private Task LoadDiscoveryAsync()
     {
-        var kept = _discovered;
+        var wanted = Wanted();
+        var stopped = _sent is not null && wanted is null;
+        _sent = wanted;
+        if (wanted is null)
+        {
+            _discoveryQuery.Discard();
+            if (stopped) Note = null;
+            return Task.CompletedTask;
+        }
+
+        var kept = KeptAnswer(wanted);
         if (kept is null) Note = LoadingNote;
         var subjects = _cards.Library.Concat(_cards.Others).Select(card => card.Subject).OfType<FilterSubject>().ToList();
         return _discoveryQuery.RunAsync(async ct =>
         {
             var library = LibraryTitles();
             var saved = _s.Watchlist?.Entries() ?? [];
-            var filter = _target.Filters.FirstOrDefault() ?? new TitleFilter();
-            var answer = kept ?? await _s.Search.DiscoverAsync(filter, _target.PersonId > 0 ? _target.PersonId : null,
-                _target.Acting, _target.Directing, ct);
-            IEnumerable<FilterSubject> onlineSubjects = answer.Value is { } candidates
-                ? candidates.Select(FilterSubject.Of)
-                : [];
-            return new Discovery(answer, library, saved, FilterOptions.From(subjects.Concat(onlineSubjects)));
+            var answer = kept ?? await _s.Search.DiscoverAsync(wanted, ct);
+            // Online, any genre or keyword the library knows can be picked, whether or not a title listed here has it.
+            var offered = answer.Value is { } candidates
+                ? library.Select(FilterSubject.Of).Concat(saved.Select(FilterSubject.Of)).Where(s => s.Kind == (wanted.Filter.Kind ?? s.Kind))
+                    .Concat(candidates.Select(FilterSubject.Of))
+                : subjects;
+            return new Discovery(answer, library, saved, FilterOptions.From(offered));
         }, discovery =>
         {
             _filter.Offer(discovery.Options);
             if (discovery.Answer.Value is { } found)
             {
-                _discovered = discovery.Answer;
-                var displayed = _cards.Library.Concat(_cards.Others).Select(card => card.Source switch
-                {
-                    TitleCard { TmdbId: { } id } local => ((int, TitleKind)?)(id, local.Kind),
-                    WatchlistEntry saved => (saved.TmdbId, saved.Kind),
-                    SearchCandidate candidate => (candidate.TmdbId, candidate.Kind),
-                    _ => null,
-                }).OfType<(int, TitleKind)>().ToHashSet();
-                var local = discovery.Library.Where(c => c.TmdbId is not null)
-                    .DistinctBy(c => (c.TmdbId, c.Kind)).ToDictionary(c => (c.TmdbId!.Value, c.Kind));
-                var saved = discovery.Saved.Where(e => e.LibraryTitleId is null)
-                    .DistinctBy(e => (e.TmdbId, e.Kind)).ToDictionary(e => (e.TmdbId, e.Kind));
-                var extraLibrary = new List<PosterCardViewModel>();
-                var extraOthers = new List<PosterCardViewModel>();
-                foreach (var candidate in found)
-                {
-                    var key = (candidate.TmdbId, candidate.Kind);
-                    if (!displayed.Add(key)) continue;
-                    if (local.TryGetValue(key, out var title)) extraLibrary.Add(Reuse(LibraryCard(title, note: null)));
-                    else if (saved.TryGetValue(key, out var entry)) extraOthers.Add(Reuse(SavedCard(entry, note: null)));
-                    else extraOthers.Add(Reuse(OnlineCard(candidate, note: null)));
-                }
-
-                _cards = _cards with
-                {
-                    Library = [.. _cards.Library, .. extraLibrary],
-                    Others = [.. _cards.Others, .. extraOthers],
-                    Options = discovery.Options,
-                };
+                _discovered = (wanted, discovery.Answer);
+                _found = Merge(found, discovery);
             }
 
             Note = discovery.Answer.Problem is { } problem ? ProblemText.Line(problem, _s.Time)
                 : _target.PersonId <= 0 && discovery.Answer.Value is { Count: 0 } &&
                     _target.Filters.Any(f => f.Director is not null || f.Actor is not null)
                     ? "No online titles for this person" : null;
-            _known = PosterCards.Index([.. _cards.Library, .. _cards.Others]);
+            _known = PosterCards.Index([.. _cards.Library, .. _cards.Others, .. _found.Library, .. _found.Others]);
             ApplyControls();
         });
     }
+
+    // The titles TMDB lists, as the cards of what this PC has of them: a library title (one stored without its genres was
+    // not found by the page's own look), a saved one or neither.
+    private Found Merge(IReadOnlyList<SearchCandidate> found, Discovery discovery)
+    {
+        var local = discovery.Library.Where(c => c.TmdbId is not null)
+            .DistinctBy(c => (c.TmdbId, c.Kind)).ToDictionary(c => (c.TmdbId!.Value, c.Kind));
+        var saved = discovery.Saved.Where(e => e.LibraryTitleId is null)
+            .DistinctBy(e => (e.TmdbId, e.Kind)).ToDictionary(e => (e.TmdbId, e.Kind));
+        var library = new List<PosterCardViewModel>();
+        var others = new List<PosterCardViewModel>();
+        foreach (var candidate in found.DistinctBy(c => (c.TmdbId, c.Kind)))
+        {
+            var key = (candidate.TmdbId, candidate.Kind);
+            if (local.TryGetValue(key, out var title)) library.Add(Reuse(LibraryCard(title, note: null)));
+            else others.Add(Reuse(saved.TryGetValue(key, out var entry) ? SavedCard(entry, note: null) : OnlineCard(candidate, note: null)));
+        }
+
+        return new Found(library, others, found.Select(c => (c.TmdbId, c.Kind)).ToHashSet());
+    }
+
+    private static (int TmdbId, TitleKind Kind)? KeyOf(PosterCardViewModel card) => card.Source switch
+    {
+        TitleCard { TmdbId: { } id } local => (id, local.Kind),
+        WatchlistEntry saved => (saved.TmdbId, saved.Kind),
+        SearchCandidate candidate => (candidate.TmdbId, candidate.Kind),
+        _ => null,
+    };
 
     // The card shown before for the same record, so a list that didn't change keeps its cards.
     private PosterCardViewModel Reuse(PosterCardViewModel card) =>
@@ -269,53 +329,62 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     private sealed record Cards(List<PosterCardViewModel> Library, List<PosterCardViewModel> Others,
         IReadOnlyDictionary<(int, TitleKind), SearchCandidate>? Acting, FilterOptions Options);
 
+    /// <summary>What TMDB listed.</summary>
+    /// <param name="Keys">Every title in the answer, those this PC has included.</param>
+    private sealed record Found(IReadOnlyList<PosterCardViewModel> Library, IReadOnlyList<PosterCardViewModel> Others, IReadOnlySet<(int, TitleKind)> Keys)
+    {
+        public static Found None { get; } = new([], [], new HashSet<(int, TitleKind)>());
+    }
+
     private void ApplyControls()
     {
         var filter = _filter.Current;
-        if (!HasSort)
-        {
-            Show(_cards.Library.Where(card => card.Subject is { } s && filter.Matches(s)).ToList(),
-                _cards.Others.Where(card => card.Subject is { } s && filter.Matches(s)).ToList());
-            return;
-        }
-
+        var visible = filter.WithoutFacts();
+        // TMDB's word for what a card can't say itself. An answer to other picks says nothing of these.
+        var confirmed = Wanted() is { } wanted && _discovered is { } answered && SameFacts(answered.Query.Filter, wanted.Filter) ? _found.Keys : Found.None.Keys;
         var byPart = _filter.ShowPartFilters && (_filter.MainOnly || _filter.SecondaryOnly);
 
-        bool MatchesRole(PosterCardViewModel card)
-        {
-            var key = card.Source switch
-            {
-                TitleCard { TmdbId: { } id } local => (id, local.Kind),
-                WatchlistEntry saved => (saved.TmdbId, saved.Kind),
-                SearchCandidate online => (online.TmdbId, online.Kind),
-                _ => ((int, TitleKind)?)null,
-            };
-            return key is { } title && _cards.Acting?.GetValueOrDefault(title) is { } credit
-                && ((_filter.MainOnly && credit.PartSize == PartSize.Main) || (_filter.SecondaryOnly && credit.PartSize == PartSize.Secondary));
-        }
+        bool Matches(PosterCardViewModel card) => card.Subject is { } subject
+            && (filter.Matches(subject) || (KeyOf(card) is { } key && confirmed.Contains(key) && visible.Matches(subject)));
 
-        IReadOnlyList<PosterCardViewModel> Display(List<PosterCardViewModel> cards)
+        bool MatchesRole(PosterCardViewModel card) =>
+            KeyOf(card) is { } title && _cards.Acting?.GetValueOrDefault(title) is { } credit
+                && ((_filter.MainOnly && credit.PartSize == PartSize.Main) || (_filter.SecondaryOnly && credit.PartSize == PartSize.Secondary));
+
+        IReadOnlyList<PosterCardViewModel> Display(IEnumerable<PosterCardViewModel> cards)
         {
-            var matches = cards.Where(card => card.Subject is { } s && filter.Matches(s));
+            var matches = cards.Where(Matches);
             if (byPart) matches = matches.Where(MatchesRole);
             if (_filter.HasVoteRange && _filter.VoteError is null)
                 matches = matches.Where(c => Rating(c) is > 0 && _filter.VotesMatch(VotesFor(c, RatingSource.Imdb), VotesFor(c, RatingSource.Tmdb)));
-            return SortIndex switch
+            return Order switch
             {
-                1 => matches.OrderBy(c => Year(c) ?? int.MaxValue).ToList(),
-                2 => matches.OrderByDescending(c => Rating(c)).ThenByDescending(c => Year(c)).ToList(),
-                _ => matches.OrderByDescending(c => Year(c)).ToList(),
+                DiscoverOrder.Newest => matches.OrderByDescending(c => Year(c)).ToList(),
+                DiscoverOrder.Oldest => matches.OrderBy(c => Year(c) ?? int.MaxValue).ToList(),
+                DiscoverOrder.Rating => matches.OrderByDescending(c => Rating(c)).ThenByDescending(c => Year(c)).ToList(),
+                // Votes stand in for the popularity of a title of this PC's. The two don't compare, so its saved titles go first.
+                _ => matches.OrderBy(c => c.Source is SearchCandidate).ThenByDescending(Popularity).ThenByDescending(c => Year(c)).ToList(),
             };
         }
 
-        var others = Display(_cards.Others);
+        var held = _cards.Library.Concat(_cards.Others).Select(KeyOf).OfType<(int, TitleKind)>().ToHashSet();
+        bool IsNew(PosterCardViewModel card) => KeyOf(card) is { } key && !held.Contains(key);
+        var library = Display(_cards.Library.Concat(_found.Library.Where(IsNew)));
+        var others = Display(_cards.Others.Concat(_found.Others.Where(IsNew)));
         if (IsActorPage)
         {
-            Show(Display(_cards.Library), others.Where(c => c.Source is not WatchlistEntry).ToList(),
+            Show(library, others.Where(c => c.Source is not WatchlistEntry).ToList(),
                 watchlist: others.Where(c => c.Source is WatchlistEntry).ToList());
         }
-        else Show(Display(_cards.Library), others);
+        else Show(library, others);
     }
+
+    private static bool SameFacts(TitleFilter one, TitleFilter two) =>
+        (one.Genre, one.Actor, one.Director, one.Runtime, one.Language) == (two.Genre, two.Actor, two.Director, two.Runtime, two.Language)
+        && one.Tags.SequenceEqual(two.Tags);
+
+    private static double Popularity(PosterCardViewModel card) => card.Source is SearchCandidate online ? online.Popularity
+        : Math.Max(VotesFor(card, RatingSource.Imdb), VotesFor(card, RatingSource.Tmdb));
 
     private static int? Year(PosterCardViewModel card) => card.Source is SearchCandidate online ? online.Year : card.Subject?.Year;
 

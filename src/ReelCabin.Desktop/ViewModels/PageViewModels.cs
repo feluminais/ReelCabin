@@ -105,7 +105,9 @@ public interface IServerPage
 /// <param name="PlayFile">Resumes a file in the player.</param>
 /// <param name="OpenList">Opens the full list behind a Home row.</param>
 /// <param name="PlayTitle">Plays or resumes a title: a film's file, or a show's next episode. Null leaves Recently added posters opening the title page.</param>
-public sealed record PageActions(Action<int> OpenTitle, Action<int> PlayFile, Action<ListKind> OpenList, Action<int>? PlayTitle = null);
+/// <param name="Browse">Opens a results page with these picks in its filters.</param>
+public sealed record PageActions(Action<int> OpenTitle, Action<int> PlayFile, Action<ListKind> OpenList, Action<int>? PlayTitle = null,
+    Action<BrowseTarget, FilterPicks>? Browse = null);
 
 public sealed record HomeShelfType(string Label, TitleKind? Kind);
 

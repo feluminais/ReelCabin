@@ -20,6 +20,8 @@
   creator, decade, rating, length and language. **More filters** adds country, age rating, studio or network, writer,
   movie series, status and keyword. Movies and shows can also be narrowed by watched state and by a range of IMDb or
   TMDB votes.
+- With a TMDB key, **Find online** under **Filters** lists TMDB's movies or shows with the same filters, up to 60 of them,
+  sorted by popularity, date or rating. TMDB can't filter by movie series, writer or status, or shows by age rating.
 - A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got. Under it,
   each episode of a season has a picture, its description and where you stopped. In your own library, an
   episode TMDB has no picture for shows a frame of its file, when Windows can play the format. **Settings > Anti-spoiler** turns the pictures off.

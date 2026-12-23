@@ -80,6 +80,36 @@ public sealed class TitleFilterTests
     }
 
     [Fact]
+    public void And_JoinsTwoFilters_AndAskForBothGenres()
+    {
+        var both = new TitleFilter(Genre: "Drama", YearFrom: 1990, MinRating: 6).And(
+            new TitleFilter(Genre: "Crime", YearFrom: 1995, YearTo: 1999, MinRating: 7) { Tags = [new(TitleFields.Keywords, "heist")] })!;
+
+        Assert.Equal(("Drama", 1995, 1999, 7.0), (both.Genre, both.YearFrom, both.YearTo, both.MinRating));
+        Assert.Equal([new TitleTag(TitleFields.Keywords, "heist"), new TitleTag(TitleFields.Genres, "Crime")], both.Tags);
+        Assert.True(both.Matches(Tagged with { Facts = Tagged.Facts! with { Genres = ["Crime", "Drama"] } }));
+        Assert.False(both.Matches(Tagged with { Facts = Tagged.Facts! with { Genres = ["Drama"] } }));
+    }
+
+    [Fact]
+    public void And_IsNull_WhenTheTwoCannotBeOneFilter()
+    {
+        Assert.Null(new TitleFilter(Decade: 1990).And(new TitleFilter(Decade: 2000)));
+        Assert.Null(new TitleFilter(Actor: "Ann").And(new TitleFilter(Actor: "Bo")));
+        Assert.Equal("Ann", new TitleFilter(Actor: "Ann").And(new TitleFilter(Actor: "Ann"))?.Actor);
+    }
+
+    [Theory]
+    [InlineData(1990, null, null, 1990, 1999)]
+    [InlineData(1990, 1995, 2005, 1995, 1999)]
+    [InlineData(null, 1995, null, 1995, null)]
+    public void Years_JoinTheDecadeAndTheRange(int? decade, int? from, int? to, int? first, int? last) =>
+        Assert.Equal((first, last), new TitleFilter(Decade: decade, YearFrom: from, YearTo: to).Years());
+
+    [Fact]
+    public void Years_AreNull_WhenNoneIsLeft() => Assert.Null(new TitleFilter(Decade: 1990, YearFrom: 2000).Years());
+
+    [Fact]
     public void EveryTag_IsAFieldTheCatalogFiltersBy() => Assert.All(TitleTags.Fields, field =>
         Assert.True((FieldCatalog.Filters(TitleKind.Movie) | FieldCatalog.Filters(TitleKind.Show)).HasFlag(field), $"{field}"));
 

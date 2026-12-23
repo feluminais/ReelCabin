@@ -30,7 +30,7 @@ public sealed class FakeMetadataProvider : IMetadataProvider
 
     public Dictionary<TitleKind, IReadOnlyList<SearchCandidate>> Discoveries { get; } = [];
 
-    public List<(TitleKind Kind, TitleFilter Filter, int? PersonId, bool Acting, bool Directing)> DiscoveryRequests { get; } = [];
+    public List<(TitleKind Kind, DiscoverQuery Query)> DiscoveryRequests { get; } = [];
 
     /// <summary>When set, every call throws <see cref="MetadataUnavailableException"/> with this reason.</summary>
     public UnavailableReason? Unavailable { get; set; }
@@ -113,11 +113,11 @@ public sealed class FakeMetadataProvider : IMetadataProvider
     }
 
     public Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
-        TitleKind kind, TitleFilter filter, int? personId, bool acting, bool directing, CancellationToken ct)
+        TitleKind kind, DiscoverQuery query, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         ThrowIfUnavailable();
-        DiscoveryRequests.Add((kind, filter, personId, acting, directing));
+        DiscoveryRequests.Add((kind, query));
         return Task.FromResult(Discoveries.GetValueOrDefault(kind) ?? []);
     }
 

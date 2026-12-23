@@ -14,6 +14,7 @@ public static class SourceAdds
     [
         ("titles", Keys), ("posters", Keys), ("episodes", Keys),
         ("TMDB ratings", TitleSource.Tmdb), ("full cast", TitleSource.Tmdb), ("episode pictures", TitleSource.Tmdb),
+        ("online filters", TitleSource.Tmdb),
         (ImdbRatings, TitleSource.Omdb),
     ];
 

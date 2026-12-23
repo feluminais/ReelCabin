@@ -328,6 +328,14 @@ public sealed partial class FilterBarViewModel : ObservableObject
     [RelayCommand]
     private void PickSeen(SeenOption option) => Seen = option.Value;
 
+    /// <summary>Lists what is online with the same picks. Null on a page that has online titles itself.</summary>
+    public Action? FindOnline { get; init; }
+
+    public bool CanFindOnline => FindOnline is not null;
+
+    [RelayCommand]
+    private void OpenOnline() => FindOnline?.Invoke();
+
     /// <summary>Turns every filter of the panel off. The text stays.</summary>
     [RelayCommand]
     private void Clear()

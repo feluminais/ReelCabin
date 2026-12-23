@@ -84,6 +84,50 @@ public sealed record TitleFilter(
         return typed.Length > 0 && TitleNormalizer.Normalize(subject.Name).Contains(typed, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// What a title has to match to match both filters. Null when the two cannot be one filter: they name different
+    /// people, decades, languages or lengths.
+    /// </summary>
+    public TitleFilter? And(TitleFilter other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        static bool Clash<T>(T? one, T? two) => one is not null && two is not null && !Equals(one, two);
+
+        if (Clash(Kind, other.Kind) || Clash(Actor, other.Actor) || Clash(Director, other.Director) || Clash(Decade, other.Decade)
+            || Clash(Runtime, other.Runtime) || Clash(Language, other.Language) || Clash(Seen, other.Seen) || Clash(Text, other.Text))
+        {
+            return null;
+        }
+
+        var tags = Tags.Concat(other.Tags);
+        if (Clash(Genre, other.Genre)) tags = tags.Append(new TitleTag(TitleFields.Genres, other.Genre!));
+        return new TitleFilter(
+            Text ?? other.Text, Kind ?? other.Kind, Genre ?? other.Genre, Actor ?? other.Actor, Director ?? other.Director,
+            Decade ?? other.Decade, MinRating is { } min && other.MinRating is { } most ? Math.Max(min, most) : MinRating ?? other.MinRating,
+            Runtime ?? other.Runtime, Language ?? other.Language, DownloadedOnly || other.DownloadedOnly, Seen ?? other.Seen,
+            YearFrom is { } from && other.YearFrom is { } later ? Math.Max(from, later) : YearFrom ?? other.YearFrom,
+            YearTo is { } to && other.YearTo is { } earlier ? Math.Min(to, earlier) : YearTo ?? other.YearTo)
+        {
+            Tags = tags.Distinct().ToList() is { Count: > 0 } all ? all : [],
+        };
+    }
+
+    /// <summary>The parts a search result can be judged by: it comes without genres, people, a length or tags.</summary>
+    public TitleFilter WithoutFacts() => this with { Genre = null, Actor = null, Director = null, Runtime = null, Language = null, Tags = [] };
+
+    /// <summary>The filter asks about something a search result does not say.</summary>
+    public bool NeedsFacts =>
+        Genre is not null || Actor is not null || Director is not null || Runtime is not null || Language is not null || Tags.Count > 0;
+
+    /// <summary>The first and last year the filter leaves, either of them null for no limit. Null when no year is left.</summary>
+    public (int? From, int? To)? Years()
+    {
+        var from = Decade is { } decade ? Math.Max(YearFrom ?? decade, decade) : YearFrom;
+        var to = Decade is { } first ? Math.Min(YearTo ?? first + 9, first + 9) : YearTo;
+        return from > to ? null : (from, to);
+    }
+
     private static WatchState StateOf(FilterSubject subject) =>
         subject.Watched ? WatchState.Watched : subject.Started ? WatchState.Started : WatchState.Unwatched;
 
