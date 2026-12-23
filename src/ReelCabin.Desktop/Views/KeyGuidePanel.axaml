@@ -130,14 +130,14 @@
             </Grid>
             <SelectableTextBlock IsTabStop="False" TextWrapping="Wrap">
                 <!-- Runs on one line: a line break between them would add a second space. -->
-                <Run Text="TMDB and IMDb ratings together" FontWeight="SemiBold" /><Run Text=" need a TMDB key, and an OMDb key or the IMDb pack. Choose which show, and which comes first, in Settings &gt; Rating sources." />
+                <Run Text="TMDB and IMDb ratings together" FontWeight="SemiBold" /><Run Text=" need a TMDB key, and an OMDb key or the IMDb pack. Choose which show, and which comes first, in Settings &gt; Ratings." />
             </SelectableTextBlock>
             <SelectableTextBlock IsTabStop="False" TextWrapping="Wrap">
                 <Run Text="The IMDb pack" FontWeight="SemiBold" /><Run Text=" rates titles found with either key, without using OMDb requests." />
             </SelectableTextBlock>
         </StackPanel>
 
-        <SelectableTextBlock IsTabStop="False" Classes="muted" Text="Keys are stored on this PC. Change them in Settings." TextWrapping="Wrap"
+        <SelectableTextBlock IsTabStop="False" Classes="muted" Text="Keys are stored on this PC. Change them in Settings &gt; Sources." TextWrapping="Wrap"
                    FontSize="{DynamicResource SmallFontSize}" />
     </StackPanel>
 </UserControl>

@@ -103,6 +103,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         (TmdbKey, OmdbKey) = (_savedTmdbKey, _savedOmdbKey);
         _savedKeys = (saved.HasTmdbKey, saved.HasOmdbKey);
         _imdbRatings = saved.HasImdbRatings;
+        ShowSources(saved);
         TitlePage = new TitlePageFieldsViewModel(SaveTitlePage, ShowsOwnerParts);
         TitlePage.PropertyChanged += (_, e) =>
         {
@@ -150,6 +151,19 @@ public sealed partial class SettingsViewModel : PageViewModel
     public AccountViewModel? Account { get; }
 
     public bool ShowAccount => Account is not null;
+
+    // ---- Sources ----
+
+    /// <summary>What a TMDB key adds to the sources that are on, or would.</summary>
+    [ObservableProperty]
+    public partial string TmdbAdds { get; private set; } = "";
+
+    /// <summary>As <see cref="TmdbAdds"/>, for an OMDb key.</summary>
+    [ObservableProperty]
+    public partial string OmdbAdds { get; private set; } = "";
+
+    private void ShowSources(AppSettings saved) =>
+        (TmdbAdds, OmdbAdds) = (SourceAdds.Line(TitleSource.Tmdb, saved), SourceAdds.Line(TitleSource.Omdb, saved));
 
     // ---- TMDB key ----
 
@@ -560,6 +574,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             (_savedTmdbKey, _savedOmdbKey) = (current.TmdbKey ?? "", current.OmdbKey ?? "");
             _savedKeys = (current.HasTmdbKey, current.HasOmdbKey);
             _imdbRatings = current.HasImdbRatings;
+            ShowSources(current);
             TitlePage.Show(current);
         }
         catch (SettingsUnreadableException)

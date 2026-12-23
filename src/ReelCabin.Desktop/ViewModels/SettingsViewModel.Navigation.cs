@@ -144,7 +144,7 @@ public sealed partial class SettingsViewModel
 
     // ---- Setup disclosures ----
 
-    /// <summary>API keys and IMDb pack disclosure: open until a key is saved, folded once configured.</summary>
+    /// <summary>Sources disclosure: open until a key is saved, folded once configured.</summary>
     [ObservableProperty]
     public partial bool ShowsKeys { get; set; }
 
@@ -243,7 +243,7 @@ public sealed partial class SettingsViewModel
 
     private void InitNavigation()
     {
-        // Open API keys automatically when nothing is configured yet. Fold once set up.
+        // Open Sources automatically when nothing is configured yet. Fold once set up.
         ShowsKeys = !_savedKeys.Tmdb && !_savedKeys.Omdb;
 
         _sectionSpecs =
@@ -285,8 +285,8 @@ public sealed partial class SettingsViewModel
                 "account server signed in name password sign out use this pc library",
                 () => ShowAccount,
                 () => false),
-            new(SettingsSectionId.Keys, "API keys",
-                "api keys omdb key tmdb key imdb pack ratings file download database",
+            new(SettingsSectionId.Keys, "Sources",
+                "sources api keys omdb key tmdb key imdb pack ratings file download database",
                 () => ShowOmdbKey || ShowTmdbKey || ShowImdbData,
                 () => false),
             new(SettingsSectionId.EditedRatings, "Edited ratings",

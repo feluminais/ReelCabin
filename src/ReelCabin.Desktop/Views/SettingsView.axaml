@@ -852,73 +852,78 @@
 
                         <Border x:Name="RuleBeforeKeys" Classes="rule" />
 
-                        <!-- API keys and the IMDb pack stay open until a key is saved. -->
+                        <!-- The keys and the IMDb pack stay open until a key is saved. -->
                         <StackPanel x:Name="KeysSection" Spacing="14" IsVisible="{Binding ShowKeysSection}">
                             <Button x:Name="KeysHeading" Classes="headingLink" HorizontalAlignment="Stretch"
                                     HorizontalContentAlignment="Left" Command="{Binding ToggleKeysCommand}"
-                                    AutomationProperties.Name="API keys">
+                                    AutomationProperties.Name="Sources">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Path Classes="icon sectionIcon" Data="{StaticResource IconSettingsKeys}" />
-                                    <TextBlock Classes="rowTitle" Text="API keys" VerticalAlignment="Center" />
+                                    <TextBlock Classes="rowTitle" Text="Sources" VerticalAlignment="Center" />
                                     <Viewbox Classes="headingChevron">
                                         <Path Classes="headingChevron" Classes.open="{Binding ShowsKeys}" RenderTransformOrigin="50%,50%" />
                                     </Viewbox>
                                 </StackPanel>
                             </Button>
-                            <StackPanel x:Name="KeysBody" Spacing="18" HorizontalAlignment="Left" IsVisible="{Binding ShowsKeys}">
-                                <StackPanel x:Name="OmdbKeyPart" Spacing="8" IsVisible="{Binding ShowOmdbKey}">
-                                    <StackPanel Spacing="3">
-                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="OMDb key" />
-                                        <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
-                                                             Text="Adds IMDb ratings. Without a TMDB key, titles, posters and episodes come from OMDb." />
+                            <Grid IsVisible="{Binding ShowsKeys}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" MaxWidth="{DynamicResource ReadingWidth}" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel x:Name="KeysBody" Spacing="18">
+                                    <StackPanel x:Name="TmdbKeyPart" Spacing="8" IsVisible="{Binding ShowTmdbKey}">
+                                        <StackPanel Spacing="3">
+                                            <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="TMDB key" />
+                                            <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
+                                                                 Text="{Binding TmdbAdds}" />
+                                        </StackPanel>
+                                        <TextBox x:Name="KeyBox" Text="{Binding TmdbKey}" PasswordChar="{Binding KeyMask}"
+                                                 PlaceholderText="Paste your key">
+                                            <TextBox.InnerRightContent>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <ToggleButton Classes="inField" Content="{Binding ShowKeyText}" IsChecked="{Binding ShowKey}" />
+                                                    <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveKeyCommand}" />
+                                                </StackPanel>
+                                            </TextBox.InnerRightContent>
+                                        </TextBox>
+                                        <StackPanel Orientation="Horizontal" Spacing="16">
+                                            <Button Classes="textLink" Command="{Binding OpenHelpLinkCommand}">
+                                                <TextBlock Text="{Binding HelpLinkText}" />
+                                            </Button>
+                                            <Button x:Name="SetupGuideLink" Classes="textLink" Command="{Binding OpenKeyGuideCommand}"
+                                                    IsVisible="{Binding CanOpenKeyGuide}">
+                                                <TextBlock Text="Key guide" />
+                                            </Button>
+                                            <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding KeyStatus}" VerticalAlignment="Center" />
+                                        </StackPanel>
                                     </StackPanel>
-                                    <TextBox x:Name="OmdbKeyBox" Text="{Binding OmdbKey}" PasswordChar="{Binding OmdbKeyMask}"
-                                             PlaceholderText="Paste your OMDb key" AutomationProperties.Name="OMDb key">
-                                        <TextBox.InnerRightContent>
-                                            <StackPanel Orientation="Horizontal">
-                                                <ToggleButton Classes="inField" Content="{Binding RevealOmdbKeyText}" IsChecked="{Binding RevealOmdbKey}" />
-                                                <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveOmdbKeyCommand}" />
-                                            </StackPanel>
-                                        </TextBox.InnerRightContent>
-                                    </TextBox>
-                                    <StackPanel Orientation="Horizontal" Spacing="16">
-                                        <Button Classes="textLink" Command="{Binding OpenOmdbHelpCommand}">
-                                            <TextBlock Text="{Binding OmdbHelpLinkText}" />
-                                        </Button>
-                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding OmdbKeyStatus}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </StackPanel>
 
-                                <StackPanel x:Name="TmdbKeyPart" Spacing="8" IsVisible="{Binding ShowTmdbKey}">
-                                    <StackPanel Spacing="3">
-                                        <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="TMDB key" />
-                                        <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
-                                                             Text="Finds titles, posters, episodes and TMDB ratings." />
+                                    <StackPanel x:Name="OmdbKeyPart" Spacing="8" IsVisible="{Binding ShowOmdbKey}">
+                                        <StackPanel Spacing="3">
+                                            <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="OMDb key" />
+                                            <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
+                                                                 Text="{Binding OmdbAdds}" />
+                                        </StackPanel>
+                                        <TextBox x:Name="OmdbKeyBox" Text="{Binding OmdbKey}" PasswordChar="{Binding OmdbKeyMask}"
+                                                 PlaceholderText="Paste your OMDb key" AutomationProperties.Name="OMDb key">
+                                            <TextBox.InnerRightContent>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <ToggleButton Classes="inField" Content="{Binding RevealOmdbKeyText}" IsChecked="{Binding RevealOmdbKey}" />
+                                                    <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveOmdbKeyCommand}" />
+                                                </StackPanel>
+                                            </TextBox.InnerRightContent>
+                                        </TextBox>
+                                        <StackPanel Orientation="Horizontal" Spacing="16">
+                                            <Button Classes="textLink" Command="{Binding OpenOmdbHelpCommand}">
+                                                <TextBlock Text="{Binding OmdbHelpLinkText}" />
+                                            </Button>
+                                            <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding OmdbKeyStatus}" VerticalAlignment="Center" />
+                                        </StackPanel>
                                     </StackPanel>
-                                    <TextBox x:Name="KeyBox" Text="{Binding TmdbKey}" PasswordChar="{Binding KeyMask}"
-                                             PlaceholderText="Paste your key">
-                                        <TextBox.InnerRightContent>
-                                            <StackPanel Orientation="Horizontal">
-                                                <ToggleButton Classes="inField" Content="{Binding ShowKeyText}" IsChecked="{Binding ShowKey}" />
-                                                <Button Classes="inField" Content="Save" FontWeight="SemiBold" Command="{Binding SaveKeyCommand}" />
-                                            </StackPanel>
-                                        </TextBox.InnerRightContent>
-                                    </TextBox>
-                                    <StackPanel Orientation="Horizontal" Spacing="16">
-                                        <Button Classes="textLink" Command="{Binding OpenHelpLinkCommand}">
-                                            <TextBlock Text="{Binding HelpLinkText}" />
-                                        </Button>
-                                        <Button x:Name="SetupGuideLink" Classes="textLink" Command="{Binding OpenKeyGuideCommand}"
-                                                IsVisible="{Binding CanOpenKeyGuide}">
-                                            <TextBlock Text="Key guide" />
-                                        </Button>
-                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding KeyStatus}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </StackPanel>
 
-                                <views:ImdbDataPanel x:Name="ImdbDataPanel" DataContext="{Binding ImdbData}" IsVisible="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ShowImdbData}" />
-                                <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding SourceOrder}" IsVisible="{Binding HasSourceOrder}" />
-                            </StackPanel>
+                                    <views:ImdbDataPanel x:Name="ImdbDataPanel" DataContext="{Binding ImdbData}" IsVisible="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ShowImdbData}" />
+                                    <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap" Text="{Binding SourceOrder}" IsVisible="{Binding HasSourceOrder}" />
+                                </StackPanel>
+                            </Grid>
                         </StackPanel>
 
                         <Border x:Name="RuleBeforeEditedRatings" Classes="rule" />

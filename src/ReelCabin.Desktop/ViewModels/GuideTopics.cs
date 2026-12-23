@@ -432,13 +432,13 @@ public static class GuideTopics
                     "Show TMDB first (Ratings, appears while both ratings are on): puts TMDB's rating before IMDb's, on cards too.",
                     "Show vote counts (Ratings): adds the number of votes to ratings on title pages and in search.",
                     "Episode graph ratings (Ratings): choose a source. Auto follows the order on cards and fills gaps from the other source.",
-                    "IMDb pack (API keys): Download gets IMDb's ratings, Update gets newer ones. Removing the pack keeps ratings saved in the library.",
+                    "IMDb pack (Sources): Download to get IMDb's ratings. Update to get newer ones. Ratings saved in the library stay when you remove the pack.",
                 ]),
             ],
             new("Open Settings", MainWindowViewModel.SettingsPage)),
 
         new(GuidePage.EpisodeRatings, "Ratings", "Fix episode ratings",
-            "In Settings > API keys, under IMDb pack, click Download first.",
+            "In Settings > Sources, under IMDb pack, click Download first.",
             [
                 new("Find the episodes",
                 [

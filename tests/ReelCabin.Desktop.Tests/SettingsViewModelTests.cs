@@ -1473,6 +1473,53 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void SavingAKey_ChangesWhatTheSourcesSayTheyAdd()
+    {
+        var vm = Create(Store);
+        Assert.StartsWith("Would add titles", vm.OmdbAdds, StringComparison.Ordinal);
+
+        vm.TmdbKey = "tmdb";
+        vm.SaveKeyCommand.Execute(null);
+
+        Assert.StartsWith("Adds titles", vm.TmdbAdds, StringComparison.Ordinal);
+        Assert.Equal("Would add IMDb ratings, Rotten Tomatoes and Metacritic, awards", vm.OmdbAdds);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("none", null, null)]
+    [InlineData("tmdb", "tmdb", null)]
+    [InlineData("both", "tmdb", "omdb")]
+    public void TheSources_AreListedWithWhatEachAdds(string name, string? tmdb, string? omdb)
+    {
+        var store = Store;
+        store.Save(new AppSettings { TmdbKey = tmdb, OmdbKey = omdb });
+        var vm = Create(store);
+        vm.ShowsKeys = true;
+        var view = new SettingsView { DataContext = vm };
+        var window = new Window { Width = 1040, Height = 900, Content = view };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            view.FindControl<StackPanel>("KeysSection")!.BringIntoView();
+            Ui.Flush();
+            window.UpdateLayout();
+            Frames.Save(window, $"settings-sources-{name}");
+
+            var body = view.FindControl<StackPanel>("KeysBody")!;
+            Assert.True(body.Children.IndexOf(view.FindControl<StackPanel>("TmdbKeyPart")!) < body.Children.IndexOf(view.FindControl<StackPanel>("OmdbKeyPart")!));
+            var texts = body.GetVisualDescendants().OfType<SelectableTextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+            Assert.Contains(vm.TmdbAdds, texts);
+            Assert.Contains(vm.OmdbAdds, texts);
+            Assert.Empty(Overflow.In(body));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void SettingsView_HasExpectedSectionOrder_ScaledPreviewMark_AndInlineOutline()
     {
         var store = Store;
@@ -1515,7 +1562,7 @@ public sealed class SettingsViewModelTests : IDisposable
             var about = view.FindControl<StackPanel>("AboutSection")!;
             var keysHeading = view.FindControl<Button>("KeysHeading")!;
             var headingContent = Assert.IsType<StackPanel>(keysHeading.Content);
-            Assert.Equal("API keys", Assert.Single(headingContent.Children.OfType<TextBlock>()).Text);
+            Assert.Equal("Sources", Assert.Single(headingContent.Children.OfType<TextBlock>()).Text);
             Assert.True(sections.Children.IndexOf(titleCards) < sections.Children.IndexOf(keys));
             Assert.True(sections.Children.IndexOf(keys) < sections.Children.IndexOf(edited));
             Assert.True(sections.Children.IndexOf(edited) < sections.Children.IndexOf(about));
