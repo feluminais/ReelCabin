@@ -17,28 +17,32 @@ public sealed class SchemaV28Tests : IDisposable
     }
 
     /// <summary>Takes the tables of a new library back to what version 27 had.</summary>
-    internal static void DowngradeToV27(SqliteConnection connection) => connection.Execute(
-        """
-        ALTER TABLE watchlist RENAME TO watchlist_v28;
-        CREATE TABLE watchlist (
-            kind     TEXT    NOT NULL,
-            tmdb_id  INTEGER NOT NULL,
-            added_at TEXT    NOT NULL,
-            PRIMARY KEY (kind, tmdb_id)
-        );
-        INSERT INTO watchlist(kind, tmdb_id, added_at)
-        SELECT t.kind, t.tmdb_id, w.added_at FROM watchlist_v28 w JOIN titles t ON t.id = w.title_id;
-        DROP TABLE watchlist_v28;
-        CREATE TABLE collection_saved (
-            collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
-            kind          TEXT    NOT NULL,
-            tmdb_id       INTEGER NOT NULL,
-            position      INTEGER NOT NULL DEFAULT 0,
-            PRIMARY KEY (collection_id, kind, tmdb_id)
-        );
-        ALTER TABLE titles DROP COLUMN archived_at;
-        PRAGMA user_version = 27;
-        """);
+    internal static void DowngradeToV27(SqliteConnection connection)
+    {
+        SchemaV29Tests.DowngradeToV28(connection);
+        connection.Execute(
+            """
+            ALTER TABLE watchlist RENAME TO watchlist_v28;
+            CREATE TABLE watchlist (
+                kind     TEXT    NOT NULL,
+                tmdb_id  INTEGER NOT NULL,
+                added_at TEXT    NOT NULL,
+                PRIMARY KEY (kind, tmdb_id)
+            );
+            INSERT INTO watchlist(kind, tmdb_id, added_at)
+            SELECT t.kind, t.tmdb_id, w.added_at FROM watchlist_v28 w JOIN titles t ON t.id = w.title_id;
+            DROP TABLE watchlist_v28;
+            CREATE TABLE collection_saved (
+                collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+                kind          TEXT    NOT NULL,
+                tmdb_id       INTEGER NOT NULL,
+                position      INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (collection_id, kind, tmdb_id)
+            );
+            ALTER TABLE titles DROP COLUMN archived_at;
+            PRAGMA user_version = 27;
+            """);
+    }
 
     [Fact]
     public void AV27Database_Migrates_TheWatchlistAndCollectionsOntoTitles()
@@ -71,7 +75,7 @@ public sealed class SchemaV28Tests : IDisposable
         SqliteConnection.ClearAllPools();
 
         using var migrated = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(28, migrated.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(29, migrated.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v27.bak")));
 
         var saved = migrated.Query<(string Kind, long Key, string AddedAt)>(

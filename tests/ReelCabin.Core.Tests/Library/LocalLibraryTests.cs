@@ -570,7 +570,7 @@ public sealed class LocalLibraryTests : IDisposable
 
         _library.Rename(TargetKind.Title, movie, null);
         Assert.Equal("Heat", _library.Title(movie)!.Name);
-        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM overrides"));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM title_overrides"));
     }
 
     [Fact]
@@ -1898,9 +1898,10 @@ public sealed class LocalLibraryTests : IDisposable
         Assert.Equal(expected, _recycled.Order());
         Assert.Equal(expected, result.Deleted.Order());
         Assert.Empty(result.Failed);
-        // The injected action does not delete, so the files are still there: only the library forgot them.
+        // The injected action does not delete, so the files are still there: only the library let go of them.
         Assert.True(File.Exists(expected[0]));
-        Assert.Null(_library.Title(show));
+        Assert.Empty(_library.Titles(TitleKind.Show, TitleSort.Name, includeHidden: true));
+        Assert.False(_library.Title(show)!.Archive!.CanReturn);
         Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM files WHERE id IN (@e1, @e2)", new { e1, e2 }));
         Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM progress"));
         Assert.True(_changed > changedBefore);

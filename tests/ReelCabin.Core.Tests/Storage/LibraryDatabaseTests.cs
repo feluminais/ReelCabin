@@ -30,12 +30,12 @@ public sealed class LibraryDatabaseTests : IDisposable
 
         using (var first = db.Open())
         {
-            Assert.Equal(28, first.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(29, first.ExecuteScalar<int>("PRAGMA user_version"));
             first.Execute("INSERT INTO folders(path, enabled, added_at) VALUES ('X:\\Media', 1, '2026-01-01')");
         }
 
         using var second = db.Open();
-        Assert.Equal(28, second.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(29, second.ExecuteScalar<int>("PRAGMA user_version"));
         // A second open must not re-run the schema.
         Assert.Equal(1, second.ExecuteScalar<int>("SELECT COUNT(*) FROM folders"));
     }
@@ -47,7 +47,7 @@ public sealed class LibraryDatabaseTests : IDisposable
             conn.Execute("INSERT INTO folders(path, enabled, added_at) VALUES ('X:\\Media', 1, '2026-01-01')");
 
         using var again = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(28, again.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(29, again.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(1, again.ExecuteScalar<int>("SELECT COUNT(*) FROM folders"));
     }
 
@@ -57,7 +57,7 @@ public sealed class LibraryDatabaseTests : IDisposable
         await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() =>
         {
             using var conn = new LibraryDatabase(DbPath).Open();
-            Assert.Equal(28, conn.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(29, conn.ExecuteScalar<int>("PRAGMA user_version"));
         })));
     }
 
@@ -121,7 +121,7 @@ public sealed class LibraryDatabaseTests : IDisposable
             "VALUES (999, 'a.mkv', 1, 1, '2026-01-01', 0, '{}', 'pending')"));
     }
 
-    // overrides(target_kind, target_id) has no foreign key, so a reused id would inherit a stale override.
+    // Ids go out in the API, in Activity links and to phones that keep downloads. A reused one would name another item there.
     [Theory]
     [InlineData("folders", "INSERT INTO folders(path, enabled, added_at) VALUES (@n, 1, '2026-01-01')")]
     [InlineData("titles", "INSERT INTO titles(kind, name) VALUES ('movie', @n)")]
@@ -277,7 +277,7 @@ public sealed class LibraryDatabaseTests : IDisposable
     {
         using (var connection = new LibraryDatabase(DbPath).Open())
         {
-            connection.Execute("PRAGMA user_version = 29");
+            connection.Execute("PRAGMA user_version = 30");
         }
 
         SqliteConnection.ClearAllPools();
@@ -285,11 +285,11 @@ public sealed class LibraryDatabaseTests : IDisposable
 
         var e = Assert.Throws<LibraryNewerException>(() => db.Open().Dispose());
 
-        Assert.Equal((29, 28), (e.Found, e.Supported));
+        Assert.Equal((30, 29), (e.Found, e.Supported));
         Assert.Equal(new LibraryProblem(LibraryProblemKind.NewerThanApp, null), db.Describe(e));
 
-        File.WriteAllText(Path.Combine(_dir, "library.v28.bak"), "");
-        Assert.Equal(new LibraryProblem(LibraryProblemKind.NewerThanApp, Path.Combine(_dir, "library.v28.bak")), db.Describe(e));
+        File.WriteAllText(Path.Combine(_dir, "library.v29.bak"), "");
+        Assert.Equal(new LibraryProblem(LibraryProblemKind.NewerThanApp, Path.Combine(_dir, "library.v29.bak")), db.Describe(e));
     }
 
     [Fact]

@@ -282,13 +282,18 @@ public static class Composition
                 sp.GetRequiredService<ActivityHub>());
         });
 
-        services.AddSingleton(sp => new LocalLibrary(
-            sp.GetRequiredService<LibraryDatabase>(),
-            sp.GetRequiredService<IMetadataProvider>(),
-            timeProvider: sp.GetRequiredService<TimeProvider>(),
-            shareSnapshots: true,
-            cache: sp.GetRequiredService<MetadataCacheStore>(),
-            posters: sp.GetRequiredService<CustomPosters>()));
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new LocalLibrary(
+                sp.GetRequiredService<LibraryDatabase>(),
+                sp.GetRequiredService<IMetadataProvider>(),
+                timeProvider: sp.GetRequiredService<TimeProvider>(),
+                shareSnapshots: true,
+                cache: sp.GetRequiredService<MetadataCacheStore>(),
+                posters: sp.GetRequiredService<CustomPosters>(),
+                archiveDeleted: () => settings.Load().ArchiveDeleted);
+        });
         services.AddSingleton<ILibrary>(sp => sp.GetRequiredService<LocalLibrary>());
         services.AddSingleton<IOwnerLibrary>(sp => sp.GetRequiredService<LocalLibrary>());
         services.AddSingleton<IWatchlist>(sp =>

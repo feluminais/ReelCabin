@@ -30,6 +30,9 @@
         <DataTemplate DataType="vm:WatchlistViewModel">
             <views:CardPageView />
         </DataTemplate>
+        <DataTemplate DataType="vm:ArchiveViewModel">
+            <views:CardPageView />
+        </DataTemplate>
         <DataTemplate DataType="vm:CollectionsViewModel">
             <views:CollectionsView />
         </DataTemplate>
@@ -131,6 +134,9 @@
         </Style>
         <Style Selector="Path.icon[Tag=Collections]">
             <Setter Property="Data" Value="{StaticResource IconCollections}" />
+        </Style>
+        <Style Selector="Path.icon[Tag=Archive]">
+            <Setter Property="Data" Value="{StaticResource IconArchive}" />
         </Style>
         <Style Selector="Path.icon[Tag=Folders]">
             <Setter Property="Data" Value="{StaticResource IconFolder}" />

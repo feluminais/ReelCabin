@@ -1036,6 +1036,16 @@ public sealed partial class SettingsViewModel : PageViewModel
         SaveChoice(s => s with { Saved = s.Saved with { Shows = newValue.Value } }, v => SelectedShowRemoval = v, newValue, oldValue);
     }
 
+    // ---- Archive ----
+
+    public string ArchiveDeletedLabel => "Move to Archive when files are deleted";
+
+    [ObservableProperty]
+    public partial bool ArchiveDeleted { get; set; }
+
+    partial void OnArchiveDeletedChanged(bool value) =>
+        SaveChoice(s => s with { ArchiveDeleted = value }, v => ArchiveDeleted = v, value, !value);
+
     // ---- Anti-spoiler ----
 
     public string AntiSpoilerTitle => "Anti-spoiler";
@@ -1217,6 +1227,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 ShowEpisodeFrames = choices.ShowEpisodeFrames,
                 TitlePage = choices.TitlePage,
                 Saved = choices.Saved,
+                ArchiveDeleted = choices.ArchiveDeleted,
                 RatingSource = choices.RatingSource,
                 GridRatings = choices.GridRatings,
                 Ratings = choices.Ratings,
@@ -1283,6 +1294,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             TitlePage.Show(saved);
             SelectedMovieRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Movies);
             SelectedShowRemoval = SavedRemovalOptions.First(o => o.Value == saved.Saved.Shows);
+            ArchiveDeleted = saved.ArchiveDeleted;
             LowSpecOn = saved.LowSpec.On;
             StillMotion = saved.LowSpec.StillMotion;
             DisableSmoothScrolling = saved.LowSpec.DisableSmoothScrolling;

@@ -35,6 +35,10 @@
             <StreamGeometry x:Key="IconSort">M6.5 15.5 V4.5 M3.5 7.5 L6.5 4.5 L9.5 7.5 M13.5 4.5 V15.5 M10.5 12.5 L13.5 15.5 L16.5 12.5</StreamGeometry>
             <StreamGeometry x:Key="IconRename">M12.5 4.5 L15.5 7.5 L7.5 15.5 H4.5 V12.5 Z M10.5 6.5 L13.5 9.5</StreamGeometry>
             <StreamGeometry x:Key="IconDelete">M4 6 H16 M8 6 V4.5 H12 V6 M5.5 6 L6.3 15.5 H13.7 L14.5 6 M8.5 9 V12.8 M11.5 9 V12.8</StreamGeometry>
+            <StreamGeometry x:Key="IconArchive">M3.5 3.5 H16.5 V7 H3.5 Z M4.8 7 V15.5 Q4.8 16.5 5.8 16.5 H14.2 Q15.2 16.5 15.2 15.5 V7 M8 10 H12</StreamGeometry>
+            <!-- The Archive's box with an arrow out of it, and with a cross. -->
+            <StreamGeometry x:Key="IconUnarchive">M3.5 3.5 H16.5 V7 H3.5 Z M4.8 7 V15.5 Q4.8 16.5 5.8 16.5 H14.2 Q15.2 16.5 15.2 15.5 V7 M10 14.2 V9.2 M7.8 11.4 L10 9.2 L12.2 11.4</StreamGeometry>
+            <StreamGeometry x:Key="IconRemoveFromArchive">M3.5 3.5 H16.5 V7 H3.5 Z M4.8 7 V15.5 Q4.8 16.5 5.8 16.5 H14.2 Q15.2 16.5 15.2 15.5 V7 M8.2 10 L11.8 13.6 M11.8 10 L8.2 13.6</StreamGeometry>
             <!-- Collections: the sidebar's frame with two shorter lines stacked above it, and with a plus or a minus. -->
             <StreamGeometry x:Key="IconCollections">M4 7 H16 Q16.5 7 16.5 7.5 V15.5 Q16.5 16 16 16 H4 Q3.5 16 3.5 15.5 V7.5 Q3.5 7 4 7 Z M5.5 4.8 H14.5 M7 2.8 H13</StreamGeometry>
             <StreamGeometry x:Key="IconAddToCollection">M4 7 H16 Q16.5 7 16.5 7.5 V15.5 Q16.5 16 16 16 H4 Q3.5 16 3.5 15.5 V7.5 Q3.5 7 4 7 Z M5.5 4.8 H14.5 M7 2.8 H13 M10 9.5 V13.5 M8 11.5 H12</StreamGeometry>

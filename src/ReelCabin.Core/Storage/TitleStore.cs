@@ -1,6 +1,7 @@
 using System.Globalization;
 using Dapper;
 using Microsoft.Data.Sqlite;
+using ReelCabin.Core.Identification;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Parsing;
 using ReelCabin.Core.Settings;
@@ -32,6 +33,9 @@ public sealed record TitleRow(
 
     /// <summary>The picture found beside or inside the title's files, shown when it has no other poster.</summary>
     public string? FilePoster { get; init; }
+
+    /// <summary>When the title was archived, in UTC. Null for one that is not in the Archive.</summary>
+    public DateTime? ArchivedAt { get; init; }
 }
 
 /// <summary>An episode as stored, with the row id that overrides and file links point at.</summary>
@@ -138,6 +142,14 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
             new { key, kind = KindText(kind) });
     }
 
+    /// <summary>The archived title with this source key and kind. Null when there is none.</summary>
+    public int? ArchivedId(int key, TitleKind kind)
+    {
+        using var connection = db.Open();
+        return connection.ExecuteScalar<int?>(
+            "SELECT id FROM titles WHERE tmdb_id = @key AND kind = @kind AND archived_at IS NOT NULL", new { key, kind = KindText(kind) });
+    }
+
     /// <summary>The titles keyed by their IMDb number: the ones a source other than TMDB found.</summary>
     public IReadOnlyList<(int Key, TitleKind Kind)> ImdbKeyed()
     {
@@ -213,6 +225,35 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
         }
 
         transaction.Commit();
+    }
+
+    /// <summary>
+    /// The archived provisional title with no file that has this name (compared normalized), kind and year. It has no
+    /// source key a new file could be matched to it by. Null when there is none.
+    /// </summary>
+    public int? ArchivedProvisional(string name, TitleKind kind, int? year)
+    {
+        var wanted = TitleNormalizer.Normalize(name);
+        using var connection = db.Open();
+        return connection.Query<(long Id, string Name)>(
+                """
+                SELECT id, name FROM titles t
+                WHERE tmdb_id IS NULL AND archived_at IS NOT NULL AND kind = @kind AND year IS @year
+                  AND NOT EXISTS (SELECT 1 FROM file_titles f WHERE f.title_id = t.id)
+                ORDER BY archived_at DESC
+                """,
+                new { kind = KindText(kind), year })
+            .Where(t => TitleNormalizer.Normalize(t.Name) == wanted)
+            .Select(t => (int?)t.Id)
+            .FirstOrDefault();
+    }
+
+    /// <summary>The provisional shows some account marked watched as a whole.</summary>
+    public IReadOnlyList<int> MarkedProvisional()
+    {
+        using var connection = db.Open();
+        return connection.Query<int>(
+            "SELECT DISTINCT t.id FROM titles t JOIN title_watched w ON w.title_id = t.id WHERE t.tmdb_id IS NULL AND t.kind = 'show'").ToList();
     }
 
     /// <summary>Stores every episode of the season, refreshing the ones already there.</summary>
@@ -363,18 +404,34 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
             .ToList();
     }
 
-    // What keeps a title: a file, the Archive, the watchlist, a collection, a match rule, or watch history of any
-    // account. Watch history keeps it until losing its files archives the title or forgets it on purpose.
-    private const string Unkept =
+    /// <summary>A title that is neither saved nor in a collection.</summary>
+    internal const string Unlisted =
         """
-        archived_at IS NULL
-          AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = titles.id)
-          AND NOT EXISTS (SELECT 1 FROM watchlist WHERE title_id = titles.id)
+        NOT EXISTS (SELECT 1 FROM watchlist WHERE title_id = titles.id)
           AND NOT EXISTS (SELECT 1 FROM collection_titles WHERE title_id = titles.id)
+        """;
+
+    /// <summary><see cref="Unlisted"/>, and with no file: nowhere but in the Archive would it show.</summary>
+    internal const string Unplaced =
+        $"""
+        NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = titles.id)
+          AND {Unlisted}
+        """;
+
+    /// <summary>
+    /// <see cref="Unplaced"/>, and with no match rule and no watch history of any account either. Changes that say
+    /// nothing about history leave a title that has some. What asks first and says the history goes
+    /// (<see cref="ArchiveStore"/>) deletes it before.
+    /// </summary>
+    internal const string Unused =
+        $"""
+        {Unplaced}
           AND NOT EXISTS (SELECT 1 FROM match_rules WHERE title_id = titles.id)
           AND NOT EXISTS (SELECT 1 FROM title_watched WHERE title_id = titles.id)
           AND NOT EXISTS (SELECT 1 FROM episode_watched w JOIN episodes e ON e.id = w.episode_id WHERE e.title_id = titles.id)
         """;
+
+    private const string Unkept = $"archived_at IS NULL AND {Unused}";
 
     /// <summary>
     /// Deletes the provisional titles nothing keeps any more. Its episodes, order, dismissals and track choices go with

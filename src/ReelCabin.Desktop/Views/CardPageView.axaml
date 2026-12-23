@@ -24,9 +24,11 @@
                    IsVisible="{Binding ContextLabel, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
         <!-- The controls wrap under the heading when the window leaves it too little room. -->
-        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,20" LineSpacing="8">
             <TextBlock Classes="pageTitle" Text="{Binding Title}" VerticalAlignment="Center" Margin="0,0,24,0"
                        TextTrimming="CharacterEllipsis" />
+            <views:KindSwitch DataContext="{Binding Kinds}" IsVisible="{Binding $parent[views:CardPageView].((vm:CardPageViewModel)DataContext).HasKinds}"
+                              Margin="0,0,16,0" VerticalAlignment="Center" />
             <views:FilterBar DataContext="{Binding Filter}" IsVisible="{Binding $parent[views:CardPageView].((vm:CardPageViewModel)DataContext).HasFilter}"
                              Margin="0,0,12,0" VerticalAlignment="Center" />
             <ComboBox Classes="sort" IsVisible="{Binding HasSort}" ItemsSource="{Binding SortLabels}"

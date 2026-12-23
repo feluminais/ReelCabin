@@ -59,7 +59,7 @@ public sealed partial class PaletteFilterChip(
 }
 
 /// <summary>The palette's sections, in the order they come when they answer the text equally well.</summary>
-public enum PaletteSection { Movies, Shows, People, Genres, Decades, Collections, Studios, Countries, Keywords }
+public enum PaletteSection { Movies, Shows, People, Genres, Decades, Collections, Studios, Countries, Keywords, Archive }
 
 /// <summary>
 /// One line of the palette: a group header ("Library"), a note that cannot be chosen ("Offline"), or a choice.
@@ -191,8 +191,10 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         Action close,
         AppCapabilities? capabilities = null,
         IFacetSearch? facets = null,
-        RatingSwitches? ratings = null)
+        RatingSwitches? ratings = null,
+        IOwnerLibrary? owner = null)
     {
+        _owner = owner;
         _ratings = ratings;
         _facets = facets;
         _search = search;
@@ -508,12 +510,14 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         _onlineHits = [];
         _onlineFacetHits = [];
         _peopleHits = [];
+        _archivedOnline = NoneArchived;
         _onlineState = null;
 
         var trimmed = text.Trim();
         if (trimmed.Length == 0 || trimmed[0] == '>') // nothing typed, or commands: no search runs
         {
             _libraryHits = [];
+            _archiveHits = [];
             _facetHits = [];
             _libraryPending = false;
             _libraryTask = Task.CompletedTask;
@@ -542,10 +546,12 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
     private Task SearchLibraryAsync(string text) => _libraryQuery.RunAsync(
         () => (Titles: _library.SearchLocal(text, SearchService.MaxLibraryResults),
+            Archive: _owner?.SearchArchive(text, SearchService.MaxLibraryResults) ?? [],
             Facets: _actions.Browse is null ? [] : _facets?.Find(text, MaxFacets) ?? Facets.Find(text, [], MaxFacets)),
         hits =>
         {
             _libraryHits = hits.Titles;
+            _archiveHits = hits.Archive;
             _facetHits = hits.Facets;
             _libraryPending = false;
             Rebuild();
@@ -566,10 +572,15 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             await Task.Delay(OnlineDelay, _time, ct);
             if (_searchesServer) library = _libraryTask = SearchLibraryAsync(text);
 
-            var results = await Task.Run(() => _search.SearchAsync(text, ct), ct);
+            var (results, archived) = await Task.Run(async () =>
+            {
+                var found = await _search.SearchAsync(text, ct);
+                return (found, ArchivedAmong(found.Online));
+            }, ct);
             if (ct.IsCancellationRequested) return;
 
             _lastFailure = null;
+            _archivedOnline = archived;
             _onlineHits = results.Online;
             _peopleHits = _actions.Browse is null ? [] : results.People ?? [];
             _onlineFacetHits = _actions.Browse is null ? [] : Facets.FindOnlineGenres(text, results.Genres ?? [], MaxFacets);
@@ -645,6 +656,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             else
             {
                 AddSections(rows, trimmed);
+                AddArchive(rows);
                 AddOnlineProblem(rows);
             }
             var waiting = _libraryPending || (_searchesServer && _onlineState is null);
@@ -809,6 +821,8 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         foreach (var hit in _onlineHits)
         {
             var c = hit.Candidate;
+            if (_archivedOnline.ContainsKey((c.TmdbId, c.Kind))) continue; // in the Archive group
+
             var rank = SearchRank.Title(text, c);
             var ratings = RatingProjection.Of(c.Rating, c.RatingFrom, c.TmdbRating, c.ImdbRating, c.VoteCount, c.ImdbVotes);
             if (hit.LibraryTitleId is { } id)
@@ -925,6 +939,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         PaletteSection.Studios => "Studios and networks",
         PaletteSection.Countries => FieldLabels.Of(TitleFields.Countries, TitleKind.Movie),
         PaletteSection.Keywords => FieldLabels.Of(TitleFields.Keywords, TitleKind.Movie),
+        PaletteSection.Archive => ArchiveHeader,
         _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
     };
 

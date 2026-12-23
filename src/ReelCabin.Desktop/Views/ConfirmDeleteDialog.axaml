@@ -14,6 +14,8 @@
         <StackPanel Spacing="10">
             <TextBlock Text="{Binding Heading}" FontSize="{DynamicResource DialogTitleFontSize}" FontWeight="SemiBold" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" />
+            <TextBlock x:Name="AfterText" Text="{Binding AfterText}" TextWrapping="Wrap"
+                       IsVisible="{Binding AfterText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Classes="muted" Text="{Binding SizeText}" />
             <TextBlock x:Name="PermanentText" Foreground="{DynamicResource WarningTextBrush}" Text="{Binding PermanentText}"
                        TextWrapping="Wrap" IsVisible="{Binding PermanentText, Converter={x:Static ObjectConverters.IsNotNull}}" />

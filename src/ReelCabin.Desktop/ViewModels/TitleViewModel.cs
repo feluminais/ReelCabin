@@ -239,6 +239,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     /// </summary>
     internal async Task OpenAsync()
     {
+        if (await OpensArchivedAsync()) return;
+
         await RefreshAsync();
         await Task.WhenAll(_cast, _poster);
     }
@@ -456,7 +458,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     public bool IsWatched => _kind == TitleKind.Show ? _showMarked : _movieWatched;
 
-    public bool CanMarkWatched => _files.Count > 0;
+    /// <summary>The library keeps a watched mark for every title it has, with files or without.</summary>
+    public bool CanMarkWatched => !IsOnline;
 
     /// <summary>"Remove from library" shows: every file is missing from a folder that could be read, and this PC may edit.</summary>
     [ObservableProperty]
@@ -571,6 +574,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             _showMarked = false;
             _movieWatched = false;
             _anyProgress = false;
+            ShowArchive(null);
             RaiseWatchedChanged();
             return;
         }
@@ -580,7 +584,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         _showMarked = d.ShowMarkedWatched;
         _movieWatched = d.Kind == TitleKind.Movie && d.Watched;
         _pickedByHand = d.PickedByHand;
-        ShowRemoveMissing = CanEdit && d.CanRemoveMissing;
+        ShowRemoveMissing = CanEdit && d.CanRemoveMissing && d.Archive is null;
 
         Tag = d.Offline ? NotIdentified.Label(_pickedByHand ? null : _s.Hub.Current.IdentificationPause) : null;
         YearText = YearOf(d.Year, d.EndYear);
@@ -637,6 +641,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         _anyProgress = _showMarked || _movieWatched
             || seasons.SelectMany(s => s.Episodes).SelectMany(e => e.Parts.Prepend(e)).Concat(files).Any(i => i.IsWatched || i.PositionS > 0);
         OnPropertyChanged(nameof(HideText));
+        ShowArchive(d.Archive);
+        if (!HasFile && d.Archive is null) Tag = NotInLibraryTag; // only a collection keeps it
         RaiseWatchedChanged();
 
         ApplyPlay(d, data.NextFileId, rows);
@@ -656,7 +662,6 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     {
         OnPropertyChanged(nameof(IsWatched));
         OnPropertyChanged(nameof(WatchedText));
-        OnPropertyChanged(nameof(CanMarkWatched));
         OnPropertyChanged(nameof(CanMarkEpisodesWatched));
         OnPropertyChanged(nameof(CanMarkEpisodesUnwatched));
         OnPropertyChanged(nameof(CanResetProgress));
@@ -832,7 +837,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             : $"Play {code}".TrimEnd();
         PlayLabel = started is not null ? $"Resume {code}".TrimEnd() : PlayText;
         PlayProgress = started?.Progress ?? 0;
-        PlayReason = _playFileId is not null ? null
+        PlayReason = _playFileId is not null || !ShowPlay ? null
             : next is null && !d.Missing ? "Nothing to play"
             : FailureText.FileMissing;
         CanPlay = _playerName is null || _playFileId is not null;
@@ -1585,19 +1590,22 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     // ---- Remove from library ----
 
-    /// <summary>Forgets the title once its files are gone from disk, with their watch progress.</summary>
+    /// <summary>Takes the title out of the library once its files are gone from disk.</summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private Task RemoveMissingAsync() => RemoveMissingAsync(TargetKind.Title, _titleId, Header.Name);
 
     /// <summary>The same for one episode or file of the title, from its row's menu.</summary>
     internal async Task RemoveMissingAsync(TargetKind kind, int id, string name)
     {
-        if (!CanEdit || !await _s.Confirm(MissingFiles.Prompt(name))) return;
+        if (!CanEdit) return;
 
         Notice = null;
         var removed = 0;
         try
         {
+            var after = await Task.Run(() => _s.Edits.AfterRemovingMissing(kind, [id]));
+            if (!await _s.Confirm(MissingFiles.Prompt(name, after))) return;
+
             removed = await Task.Run(() => _s.Edits.RemoveMissing(kind, id));
         }
         catch (Exception e)

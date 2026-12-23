@@ -856,6 +856,56 @@ public class EpisodeGraphTests
         static int Distance(SKColor a, SKColor b) => Math.Abs(a.Red - b.Red) + Math.Abs(a.Green - b.Green) + Math.Abs(a.Blue - b.Blue);
     }
 
+    // The progress graph hides when the page is too narrow for both. Avalonia draws a hidden control without measuring it.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnotherShow_WhileTheGraphIsHidden_IsWhatTheGraphDrawsWhenItReturns(bool hideParent)
+    {
+        static GraphSeason Plotted(int number, int episodes, EpisodeState state) => new(number,
+            [.. Enumerable.Range(1, episodes).Select(e => new GraphEpisode(number, e, "", null, 0, null, null, state))]);
+
+        var graph = new EpisodeGraph
+        {
+            Mode = GraphMode.Progress,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+            Seasons = [Plotted(1, 8, EpisodeState.Unwatched), Plotted(2, 9, EpisodeState.Unwatched)],
+        };
+        var parent = new Border { Child = graph };
+        Control hidden = hideParent ? parent : graph;
+        var window = new Window { Width = 400, Height = 400, Content = parent };
+        window.Show();
+        try
+        {
+            Frame(window).Dispose();
+
+            hidden.IsVisible = false;
+            graph.Seasons = [Plotted(1, 3, EpisodeState.Unwatched)];
+            Frame(window).Dispose();
+            Assert.Null(graph.CellFor(1, 8));
+
+            hidden.IsVisible = true;
+            Frame(window).Dispose();
+            Assert.Equal(3, Assert.Single(graph.Layout.Columns).Count);
+
+            // The same size as before, so nothing but the new seasons asks for a redraw.
+            hidden.IsVisible = false;
+            graph.Seasons = [Plotted(1, 3, EpisodeState.Watched)];
+            Frame(window).Dispose();
+            hidden.IsVisible = true;
+            using var pixels = Frame(window);
+            var cell = graph.CellRect(graph.Layout.Columns[0], 0);
+            var at = graph.TranslatePoint(cell.Position + new Point(4, 4), window)!.Value;
+            var accent = Assert.IsAssignableFrom<ISolidColorBrush>(graph.FindResource(graph.ActualThemeVariant, "AccentBrush")).Color;
+            Assert.Equal(new SKColor(accent.R, accent.G, accent.B), pixels.GetPixel((int)at.X, (int)at.Y));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     // In a real TitleView inside MainWindow, the Progress graph's first cell is at the page's left edge and its hover ring
     // stays inside ProgressPlot.Bounds so the compositor never clips the left edge even after a partial invalidation.
     [AvaloniaFact]

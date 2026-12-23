@@ -631,6 +631,25 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ArchivingDeletedTitles_IsOnByDefault_Saves_AndResets()
+    {
+        var store = Store;
+        var vm = Create(store);
+        Assert.True(vm.ShowArchiveSection);
+        Assert.True(vm.ArchiveDeleted);
+        var modified = vm.ModifiedCount;
+
+        vm.ArchiveDeleted = false;
+        Assert.False(store.Load().ArchiveDeleted);
+        Assert.False(Create(store).ArchiveDeleted);
+        Assert.Equal(modified + 1, vm.ModifiedCount);
+
+        vm.ResetToDefaultsCommand.Execute(null);
+        Assert.True(store.Load().ArchiveDeleted);
+        Assert.True(vm.ArchiveDeleted);
+    }
+
+    [Fact]
     public void Saved_Removal_DefaultsToNever_SavesEachKind_AndResets()
     {
         var store = Store;
@@ -1557,6 +1576,7 @@ public sealed class SettingsViewModelTests : IDisposable
                 SettingsSectionId.Ratings,
                 SettingsSectionId.AntiSpoiler,
                 SettingsSectionId.Saved,
+                SettingsSectionId.Archive,
                 SettingsSectionId.Performance,
                 SettingsSectionId.Account,
                 SettingsSectionId.Keys,

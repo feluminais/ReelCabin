@@ -416,7 +416,7 @@ public class CollectionsPageTests
         page.Selection.Toggle(page.Card("Prometheus"));
 
         Assert.Equal(
-            ["Mark watched", "-", "Add to collection", CollectionsViewModel.RemoveEntry, "-", "Hide", "Delete from disk"],
+            ["Mark watched", "-", "Add to collection", CollectionsViewModel.RemoveEntry, "-", "Hide", "Move to Archive", "Delete from disk"],
             page.Selection.Actions.Headers());
     }
 

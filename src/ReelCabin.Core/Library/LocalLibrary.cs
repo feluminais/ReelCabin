@@ -16,7 +16,8 @@ namespace ReelCabin.Core.Library;
 /// <see cref="DeleteFromDiskAsync"/> is the one call that touches media files, and it
 /// sends them to the Recycle Bin through the injected function (a file Windows would delete for good, or that
 /// could not be moved, stays and is reported). Their rows are removed from the library at once
-/// rather than left for the next scan to mark missing, so the title is gone as soon as the user confirms.
+/// rather than left for the next scan to mark missing, so the title leaves as soon as the user confirms. Where it goes is
+/// in LocalLibrary.Archive.cs.
 /// </para>
 /// <para>
 /// <see cref="Changed"/> is raised on the calling thread after every edit. When the data changes behind the
@@ -39,6 +40,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     private readonly CollectionStore _collections;
     private readonly TitleOrderStore _titleOrder;
     private readonly CustomPosters? _posters;
+    private readonly ArchiveStore _archive;
     private readonly ConcurrentDictionary<int, ScanInfo> _scans;
     private readonly Shared _shared;
     private readonly CurrentLibraryBase _current;
@@ -46,6 +48,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     private readonly bool _usesSharedBase;
     private readonly TimeProvider _time;
 
+    /// <param name="archiveDeleted">Whether a title that lost its last file is archived. True when left out.</param>
     public LocalLibrary(
         LibraryDatabase db,
         IMetadataProvider provider,
@@ -54,7 +57,8 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         Func<string, DriveType>? driveTypeOf = null,
         bool shareSnapshots = false,
         MetadataCacheStore? cache = null,
-        CustomPosters? posters = null)
+        CustomPosters? posters = null,
+        Func<bool>? archiveDeleted = null)
     {
         _db = db;
         _provider = provider;
@@ -71,7 +75,9 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         _progress = new ProgressStore(db, timeProvider);
         _overrides = new OverrideStore(db);
         _scans = new ConcurrentDictionary<int, ScanInfo>();
-        _shared = new Shared(shareSnapshots ? new SharedLibraryBase(db, timeProvider ?? TimeProvider.System) : null);
+        _archive = new ArchiveStore(db, timeProvider);
+        _shared = new Shared(
+            shareSnapshots ? new SharedLibraryBase(db, timeProvider ?? TimeProvider.System) : null, archiveDeleted ?? (() => true));
         _viewer = Viewer.Owner;
         _usesSharedBase = false;
         _current = new CurrentLibraryBase(db);
@@ -94,6 +100,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         _collections = new CollectionStore(source._db, viewer.UserId);
         _titleOrder = source._titleOrder;
         _posters = source._posters;
+        _archive = source._archive;
         _scans = source._scans;
         _shared = source._shared;
         _viewer = viewer;
@@ -242,6 +249,13 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var snapshot = Snapshot();
         if (!snapshot.Titles.ContainsKey(titleId)) return 0;
 
+        if (ChangesOwnMark(snapshot, titleId, watched))
+        {
+            _progress.SetWatched(_viewer.UserId, [], watched, [titleId]);
+            NotifyProgressChanged();
+            return 0;
+        }
+
         var named = fileIds.ToHashSet();
         var files = snapshot.FilesByTitle[titleId].Where(f => named.Contains(f.Id)).ToList();
         var changing = files.Where(f => f.Watched != watched).Select(f => f.Id)
@@ -253,6 +267,11 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         NotifyProgressChanged();
         return changing.Count;
     }
+
+    // A movie is marked through its files. One with none, as in the Archive, has only the mark itself.
+    private static bool ChangesOwnMark(LibrarySnapshot snapshot, int titleId, bool watched) =>
+        snapshot.Titles[titleId].Kind == TitleKind.Movie && snapshot.FilesByTitle[titleId].Count == 0
+        && snapshot.WatchedMovies.Contains(titleId) != watched;
 
     // A movie watched on a copy that is gone keeps its mark with no watched file here. Unwatching one of its files is
     // what takes the mark back, so one of the given files goes along.
@@ -302,27 +321,27 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     /// </summary>
     public int RemoveMissing(TargetKind kind, int id)
     {
+        var gone = GoneOf(kind, [id]);
+        if (gone.Count == 0) return 0;
+
+        var departure = _archive.RemoveFiles(gone, ArchivesDeleted, onlyMissing: true);
+        if (departure.Files > 0) Settle(departure, ArchiveReason.FilesDeleted);
+        return departure.Files;
+    }
+
+    public AfterFiles AfterRemovingMissing(TargetKind kind, IReadOnlyCollection<int> ids) =>
+        _archive.After(GoneOf(kind, ids), ArchivesDeleted);
+
+    private List<int> GoneOf(TargetKind kind, IReadOnlyCollection<int> ids)
+    {
         var snapshot = Snapshot();
-        IEnumerable<FileEntry> files = kind switch
+        return GoneAmong(snapshot, kind switch
         {
-            TargetKind.Title => snapshot.FilesByTitle.GetValueOrDefault(id) ?? [],
-            TargetKind.Episode => snapshot.Files.Where(f => f.Episodes.Any(e => e.EpisodeId == id)),
-            TargetKind.File => snapshot.FilesById.TryGetValue(id, out var file) ? [file] : [],
+            TargetKind.Title => ids.SelectMany(id => snapshot.FilesByTitle.GetValueOrDefault(id) ?? []),
+            TargetKind.Episode => snapshot.Files.Where(f => f.Episodes.Any(e => ids.Contains(e.EpisodeId))),
+            TargetKind.File => ids.Where(snapshot.FilesById.ContainsKey).Select(id => snapshot.FilesById[id]),
             _ => throw new ArgumentException("Only a title, an episode or a file has missing files to remove.", nameof(kind)),
-        };
-
-        var folders = snapshot.Folders.ToDictionary(f => f.Id, f => f.Path);
-        var gone = files
-            .Where(f => f.Missing && folders.TryGetValue(f.FolderId, out var folder) && FilePresence.IsGone(folder, f.RelPath))
-            .Select(f => f.Id).ToList();
-        var removed = gone.Count == 0 ? 0 : _files.RemoveMissing(gone);
-        if (removed > 0)
-        {
-            _titles.DeleteUnkeptProvisional();
-            RaiseChanged();
-        }
-
-        return removed;
+        });
     }
 
     public int MarkMissingReviewFiles()
@@ -346,16 +365,17 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var snapshot = Snapshot();
         var titles = titleIds.Distinct().Where(snapshot.Titles.ContainsKey).ToLookup(id => snapshot.Titles[id].Kind);
 
-        // A show gets its own mark, which leaves its episodes as they are. A movie is its files.
-        var shows = titles[TitleKind.Show].Where(id => snapshot.MarkedShows.ContainsKey(id) != watched).ToList();
+        // A show gets its own mark, which leaves its episodes as they are. A movie is its files, if it has any.
+        var marked = titles[TitleKind.Show].Where(id => snapshot.MarkedShows.ContainsKey(id) != watched)
+            .Concat(titles[TitleKind.Movie].Where(id => ChangesOwnMark(snapshot, id, watched))).ToList();
         var named = titles[TitleKind.Movie].SelectMany(id => snapshot.FilesByTitle[id])
             .Concat(fileIds.Where(snapshot.FilesById.ContainsKey).Select(id => snapshot.FilesById[id]));
         var changing = named.Where(f => f.Watched != watched).Select(f => f.Id)
             .Concat(watched ? [] : titles[TitleKind.Movie].SelectMany(id => MarkedMovieFile(snapshot, id, snapshot.FilesByTitle[id])))
             .Distinct().ToList();
-        if (changing.Count == 0 && shows.Count == 0) return;
+        if (changing.Count == 0 && marked.Count == 0) return;
 
-        _progress.SetWatched(_viewer.UserId, changing, watched, shows);
+        _progress.SetWatched(_viewer.UserId, changing, watched, marked);
         NotifyProgressChanged();
     }
 
@@ -797,9 +817,12 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     {
         var snapshot = Snapshot();
         return snapshot.Titles.TryGetValue(titleId, out var title)
-            ? new DeletePreview(titleId, snapshot.TitleName(title), FilesToDelete(snapshot, titleId))
+            ? Preview(titleId, snapshot.TitleName(title), FilesToDelete(snapshot, titleId))
             : new DeletePreview(titleId, "", []);
     }
+
+    private DeletePreview Preview(int titleId, string name, IReadOnlyList<DeleteFile> files) =>
+        new(titleId, name, files, _archive.After(files.Select(f => f.FileId).ToList(), ArchivesDeleted));
 
     /// <summary>
     /// With one title that has files, the preview is that title's own. With several, it names how many titles they are
@@ -815,8 +838,8 @@ public sealed partial class LocalLibrary : IOwnerLibrary
             .ToList();
         var files = found.SelectMany(t => t.Files).ToList();
         return found.Count == 1
-            ? new DeletePreview(found[0].Title.Id, snapshot.TitleName(found[0].Title), files)
-            : new DeletePreview(0, $"{found.Count} titles", files);
+            ? Preview(found[0].Title.Id, snapshot.TitleName(found[0].Title), files)
+            : Preview(0, $"{found.Count} titles", files);
     }
 
     private List<DeleteFile> FilesToDelete(LibrarySnapshot snapshot, int titleId)
@@ -905,13 +928,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
             }
         }
 
-        if (gone.Count > 0)
-        {
-            _files.Remove(gone);
-            _titles.DeleteUnkeptProvisional();
-            RaiseChanged();
-        }
-
+        if (gone.Count > 0) Settle(_archive.RemoveFiles(gone, ArchivesDeleted), ArchiveReason.FilesDeleted);
         return new DeleteResult(deleted, failed);
     }
 
@@ -976,7 +993,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     {
         var snapshot = Snapshot();
         return snapshot.Titles.Values
-            .Where(t => t is { Kind: TitleKind.Show, TmdbId: not null } && !snapshot.IsTitleHidden(t.Id))
+            .Where(t => t is { Kind: TitleKind.Show, TmdbId: not null } && snapshot.IsListed(t) && !snapshot.IsTitleHidden(t.Id))
             .Select(t => new ShowLooseFiles(
                 t.Id, snapshot.TitleName(t), snapshot.FilesByTitle[t.Id].Count(f => f.Episodes.Count == 0 && !f.Missing && !f.Hidden)))
             .Where(s => s.Count > 0)
@@ -991,7 +1008,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     internal SharedLibraryBase? SharedBase => _shared.Base;
 
     /// <summary>What every viewer's copy of the library shares: the listeners and the count of changes that outdates a search index.</summary>
-    private sealed class Shared(SharedLibraryBase? sharedBase)
+    private sealed class Shared(SharedLibraryBase? sharedBase, Func<bool> archivesDeleted)
     {
         private int _version;
 
@@ -1002,6 +1019,12 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         public event Action? ContentChanged;
 
         public event Action<int>? ProgressChanged;
+
+        public event Action<ArchiveMove>? TitlesMoved;
+
+        public Func<bool> ArchivesDeleted { get; } = archivesDeleted;
+
+        public void RaiseMoved(ArchiveMove move) => TitlesMoved?.Invoke(move);
 
         public int Version => Volatile.Read(ref _version);
 

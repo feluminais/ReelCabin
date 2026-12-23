@@ -282,7 +282,7 @@
 
                                 <!-- Play, watch together, watched mark and a menu with the rest: library titles only. -->
                                 <StackPanel Spacing="8" IsVisible="{Binding ShowActions}">
-                                    <Button x:Name="PlayButton" Classes="titlePlay" Command="{Binding PlayCommand}" Height="40"
+                                    <Button x:Name="PlayButton" Classes="titlePlay" Command="{Binding PlayCommand}" Height="40" IsVisible="{Binding ShowPlay}"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                             ToolTip.Tip="{Binding PlayText}" AutomationProperties.Name="{Binding PlayText}">
                                         <Border CornerRadius="6" ClipToBounds="True">
@@ -314,6 +314,14 @@
                                                 </Panel>
                                             </Panel>
                                         </Border>
+                                    </Button>
+                                    <Button x:Name="BackToLibraryButton" Height="38" IsVisible="{Binding CanMoveBack}"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                            Command="{Binding BackToLibraryCommand}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Path Classes="icon" Data="{StaticResource IconUnarchive}" />
+                                            <TextBlock Text="Back to library" VerticalAlignment="Center" />
+                                        </StackPanel>
                                     </Button>
                                     <!-- The rest in equal parts of the same width. -->
                                     <UniformGrid Rows="1" ColumnSpacing="8">
@@ -348,9 +356,9 @@
                                                               IsVisible="{Binding CanResetProgress}" />
                                                     <Separator IsVisible="{Binding ShowWatchedSeparator}" />
                                                     <MenuItem Header="Rename" Command="{Binding Header.BeginRenameCommand}" IsVisible="{Binding CanEdit}" />
-                                                    <MenuItem Header="Fix match" Command="{Binding FixMatchCommand}" IsVisible="{Binding CanEdit}" />
+                                                    <MenuItem Header="Fix match" Command="{Binding FixMatchCommand}" IsVisible="{Binding CanEditMatch}" />
                                                     <MenuItem Header="Check episodes" Command="{Binding CheckEpisodesCommand}" IsVisible="{Binding CanCheckEpisodes}" />
-                                                    <MenuItem Header="Not a movie or show" Command="{Binding NotMediaCommand}" IsVisible="{Binding CanEdit}" />
+                                                    <MenuItem Header="Not a movie or show" Command="{Binding NotMediaCommand}" IsVisible="{Binding CanEditMatch}" />
                                                     <Separator IsVisible="{Binding ShowEditSeparator}" />
                                                     <MenuItem Header="Media info" Command="{Binding ShowMediaInfoCommand}"
                                                               IsVisible="{Binding CanShowMediaInfo}" />
@@ -358,10 +366,14 @@
                                                               IsVisible="{Binding CanReveal}" />
                                                     <Separator IsVisible="{Binding ShowFileSeparator}" />
                                                     <MenuItem Header="{Binding HideText}" Command="{Binding ToggleHiddenCommand}" IsVisible="{Binding CanEdit}" />
+                                                    <MenuItem Header="Move to Archive" Command="{Binding MoveToArchiveCommand}"
+                                                              IsVisible="{Binding CanMoveToArchive}" />
                                                     <MenuItem Classes="danger" Header="Delete from disk" Command="{Binding DeleteCommand}"
-                                                              IsVisible="{Binding CanEdit}" />
+                                                              IsVisible="{Binding CanDelete}" />
                                                     <MenuItem Classes="danger" Header="Remove from library" Command="{Binding RemoveMissingCommand}"
                                                               IsVisible="{Binding ShowRemoveMissing}" />
+                                                    <MenuItem Classes="danger" Header="Remove from Archive" Command="{Binding RemoveFromArchiveCommand}"
+                                                              IsVisible="{Binding CanRemoveFromArchive}" />
                                                 </MenuFlyout>
                                             </Button.Flyout>
                                         </Button>
@@ -432,6 +444,9 @@
                                     </ItemsControl>
                                     <Border Classes="tag" IsVisible="{Binding HasTag}">
                                         <TextBlock Text="{Binding Tag}" FontSize="{DynamicResource SmallFontSize}" />
+                                    </Border>
+                                    <Border Classes="tag" IsVisible="{Binding IsArchived}">
+                                        <TextBlock Text="Archived" FontSize="{DynamicResource SmallFontSize}" />
                                     </Border>
                                     <Border Classes="tag" IsVisible="{Binding ShowHiddenTag}">
                                         <TextBlock Text="Hidden" FontSize="{DynamicResource SmallFontSize}" />

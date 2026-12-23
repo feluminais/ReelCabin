@@ -90,6 +90,20 @@ Each person watching your shared library has collections of their own, on their 
 If a collection was renamed or deleted on another device first, a change to it isn't saved: the app says so and shows the
 collection as it is now.
 
+## Archive
+
+**Archive** in the sidebar keeps the titles that left your library, along with what you watched. A title goes there when
+its files are deleted. **Move to Archive**, on a card or a title's page, moves one that still has its files and leaves
+them on the disk. The other pages stop listing it, but its collections keep it, marked **Archived**, and `Ctrl+F` finds it
+under **Archive**.
+
+An archived show's card says how many of its aired episodes you watched. You can sort the page by date archived, name or
+year, and filter it like **Movies** and **Shows**.
+
+A new file for the title brings it back by itself, with its watch history. **Back to library** does the same for a title
+that still has its files. For one without files, **Remove from Archive** deletes the title and its watch history, unless
+it is in **Saved** or in a collection. People watching your shared library don't see the Archive.
+
 ## Ratings and fresh data
 
 **IMDb and TMDB ratings.** Every rating carries a small TMDB or IMDb label, and cards show it under the title. A
@@ -149,12 +163,15 @@ OMDb answers searches while TMDB's limit is used up or its key is rejected, and 
   finishes. **Rescan library** on the status bar scans at once.
 - If a drive is unplugged or a file moves, the title keeps its progress and edits and recovers when the file returns. A file
   with the same name and size that turns up elsewhere in a library folder is relinked automatically.
+- A title whose files were deleted moves to the Archive with its watch history, and Activity says so. It comes back when a
+  file for it is found. **Settings > Archive** turns that off: the title then stays in the library, marked missing.
 - Each folder on the **Folders** page lists under **Ignored** what it has that is not in the library: folders with no
   video, and files marked **Not a movie or show**. Each can be moved to another folder or deleted there. A delete goes to
   the Recycle Bin or is refused. A move never overwrites, and a move to another drive removes the original once the copy
   is complete.
 - **Delete from disk** is a separate, explicit action, for one title or a selection. It names the files, asks first and
   sends them to the Recycle Bin when Windows allows it (network, removable or oversized files may be deleted permanently).
+  The question also says whether the title moves to the Archive or is deleted with its watch history.
 - The status bar shows what the app is doing, such as scanning, identifying, offline or key missing.
 - The PC stays awake while someone streams or downloads from it. **Settings > Performance**, under **Don't sleep while**,
   turns that off, or also keeps it awake while sharing is on, something is playing, or ReelCabin is open or in the tray.

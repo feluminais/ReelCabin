@@ -21,8 +21,8 @@ public sealed record MediaFileRow(
     FileTags? Tags = null);
 
 /// <summary>
-/// Read access to the files table. The scanner owns the writes. Besides it, rows go only with a delete from disk, on
-/// the user's "Remove from library" for a missing file, and when a new copy takes a missing file's place (MatchStore).
+/// Read access to the files table. The scanner owns the writes. Besides it, rows go only when files leave the library
+/// (<see cref="ArchiveStore"/>) and when a new copy takes a missing file's place (<see cref="MatchStore"/>).
 /// </summary>
 public sealed class FileStore(LibraryDatabase db)
 {
@@ -148,8 +148,8 @@ public sealed class FileStore(LibraryDatabase db)
     }
 
     /// <summary>
-    /// Forgets files after they were sent to the Recycle Bin. By cascade their title and episode links, progress
-    /// and review candidates go too. Nothing on disk is touched.
+    /// Forgets files that were on no title, after they left the library. A file of a title goes through
+    /// <see cref="ArchiveStore"/>, which decides what becomes of the title. Nothing on disk is touched.
     /// </summary>
     public void Remove(IEnumerable<int> ids)
     {
@@ -157,28 +157,6 @@ public sealed class FileStore(LibraryDatabase db)
         using var transaction = connection.BeginTransaction();
         foreach (var id in ids) connection.Execute("DELETE FROM files WHERE id = @id", new { id }, transaction);
         transaction.Commit();
-    }
-
-    /// <summary>
-    /// Forgets these files where they are still marked missing, with their progress and links (by cascade) and the
-    /// names and hides set on the files themselves. A row that is no longer missing stays.
-    /// </summary>
-    /// <returns>How many rows went.</returns>
-    public int RemoveMissing(IEnumerable<int> ids)
-    {
-        using var connection = db.Open();
-        using var transaction = connection.BeginTransaction(deferred: false);
-        var removed = 0;
-        foreach (var id in ids)
-        {
-            if (connection.Execute("DELETE FROM files WHERE id = @id AND missing = 1", new { id }, transaction) == 0) continue;
-
-            connection.Execute("DELETE FROM overrides WHERE target_kind = 'file' AND target_id = @id", new { id }, transaction);
-            removed++;
-        }
-
-        transaction.Commit();
-        return removed;
     }
 
     /// <summary>Marks these files missing where they are not already missing. Returns how many rows changed.</summary>

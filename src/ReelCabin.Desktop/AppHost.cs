@@ -52,10 +52,13 @@ public sealed class AppHost(
     // One entry while the check for folders that came back fails. It leaves when a check works.
     private const string RecheckKey = "folder-recheck";
 
+    private const string ArchiveKey = "archive-gone-files";
+
     private readonly CancellationTokenSource _stopping = new();
     private readonly TaskCompletionSource _sharingSettled = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly object _keyGate = new();
     private readonly NoEpisodeReport _noEpisode = new(library, hub);
+    private readonly ArchiveReport _archive = new(hub);
     private readonly Dictionary<int, string> _failedScans = [];
     private string? _lastKey;
     private string? _lastOmdbKey;
@@ -68,6 +71,7 @@ public sealed class AppHost(
     private MetadataProblem? _lastPause;
     private (TitleSource Sources, TitleFields Movies, TitleFields Shows) _lastFields;
     private ITimer? _recheckTimer;
+    private volatile bool _goneFilesWait;
 
     /// <summary>The background startup. Completes when the first scans, identification and refresh are done.</summary>
     public Task Startup => _startup;
@@ -93,6 +97,8 @@ public sealed class AppHost(
         watcher.RescanFailed += ShowScanFailed; // the watcher logs it
         playback.ProgressChanged += OnProgressChanged;
         library.Changed += OnLibraryChanged;
+        library.TitlesMoved += _archive.Add;
+        identification.TitlesReturned += library.ReportReturned;
         if (imdb is not null) imdb.RatingsChanged += library.NotifyChanged;
         if (imdbData is not null) imdbData.RatingsChanged += library.NotifyChanged;
         seasons.Stored += library.NotifyChanged;
@@ -117,6 +123,8 @@ public sealed class AppHost(
         watcher.RescanFailed -= ShowScanFailed;
         playback.ProgressChanged -= OnProgressChanged;
         library.Changed -= OnLibraryChanged;
+        library.TitlesMoved -= _archive.Add;
+        identification.TitlesReturned -= library.ReportReturned;
         if (imdb is not null) imdb.RatingsChanged -= library.NotifyChanged;
         if (imdbData is not null) imdbData.RatingsChanged -= library.NotifyChanged;
         seasons.Stored -= library.NotifyChanged;
@@ -164,6 +172,7 @@ public sealed class AppHost(
 
             // A run started by identification.Start() is not tied to ct, so stop waiting for it on close.
             await identification.WhenIdleAsync().WaitAsync(ct).ConfigureAwait(false);
+            ArchiveGoneFiles(); // the last folder's scan may have failed, and only one that worked is followed by a check
             // An ongoing show is checked when it is opened. The ratings shown follow the keys and the choice, from what
             // is already stored.
             imdbData?.Reconcile(); // IMDb's file may have been deleted or copied in while the app was closed
@@ -367,8 +376,32 @@ public sealed class AppHost(
         await LinkTitlesAsync(ct).ConfigureAwait(false);
         await identification.RunPendingAsync(ct).ConfigureAwait(false);
         library.NotifyChanged();
+        ArchiveGoneFiles();
         imdb?.FillMissing(); // the run may have stored titles while OMDb's allowance was used up
         lock (_backfillGate) _backfill = Task.WhenAll(_backfill, BackfillAsync(_stopping.Token)); // the caller waits for identification only
+    }
+
+    /// <summary>
+    /// What the scans found deleted leaves the library, when no scan or rescan is left that could still find it in another
+    /// folder or bring a new copy of it. The scan that is left is followed by another check. The recheck timer makes the
+    /// one it owes when it fails. Never throws: some callers don't watch the task.
+    /// </summary>
+    private void ArchiveGoneFiles()
+    {
+        if (_stopping.IsCancellationRequested) return;
+
+        _goneFilesWait = hub.Current.FolderScans.Count > 0 || !watcher.IsQuiet;
+        if (_goneFilesWait) return;
+
+        try
+        {
+            library.ArchiveGoneFiles();
+            hub.Resolve(ArchiveKey);
+        }
+        catch (Exception e)
+        {
+            hub.Log(ActivityLevel.Error, $"Couldn't move titles to the Archive: {e.Message}", RescanHint, ArchiveKey);
+        }
     }
 
     // Titles OMDb found get TMDB's data once there is a TMDB key. Never throws: some callers don't watch the task.
@@ -455,6 +488,7 @@ public sealed class AppHost(
         {
             await RecheckFoldersAsync(_stopping.Token).ConfigureAwait(false);
             hub.Resolve(RecheckKey);
+            if (_goneFilesWait) ArchiveGoneFiles();
         }
         catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
         {
@@ -563,7 +597,10 @@ public sealed class AppHost(
         var emptied = previous > 0 && status.PendingIdentification == 0;
         var pauseBefore = Interlocked.Exchange(ref _lastPause, status.IdentificationPause);
         if (emptied || pauseBefore?.Reason != status.IdentificationPause?.Reason) library.NotifyChanged();
-        if (emptied) imdb?.FillMissing();
+        if (!emptied) return;
+
+        imdb?.FillMissing();
+        _goneFilesWait = true; // a run that started by itself is followed by no check
     }
 
     // Off the caller's thread: the library announces a change from wherever it was made, the UI thread included.

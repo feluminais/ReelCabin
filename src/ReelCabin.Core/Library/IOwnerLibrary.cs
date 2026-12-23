@@ -116,18 +116,52 @@ public interface IOwnerLibrary : ICollectionLibrary
     void RestoreNotMedia(int fileId);
 
     /// <summary>
-    /// Forgets the missing files of a title, an episode or one file: their rows go, with the watch progress and the
-    /// names and hides set on them. Only a file that is gone from a library folder that can be read is removed. One
-    /// whose folder is unavailable stays, since its drive may only be unplugged. Nothing on disk is touched.
+    /// Forgets the missing files of a title, an episode or one file: their rows go, with the place each was left at and
+    /// the names and hides set on them. Only a file that is gone from a library folder that can be read is removed. One
+    /// whose folder is unavailable stays, since its drive may only be unplugged. Nothing on disk is touched. A title left
+    /// with no file is archived or forgotten, as <see cref="ArchivesDeleted"/> says.
     /// </summary>
     /// <returns>How many files were removed.</returns>
     int RemoveMissing(TargetKind kind, int id);
+
+    /// <summary>What <see cref="RemoveMissing"/> would do to the titles, each asked for by itself. Asks the disk, and changes nothing.</summary>
+    AfterFiles AfterRemovingMissing(TargetKind kind, IReadOnlyCollection<int> ids);
 
     /// <summary>
     /// Checks whether files waiting in Needs review are still on disk, marking any that are gone from a readable
     /// folder as missing without walking the folders. Returns how many were marked missing.
     /// </summary>
     int MarkMissingReviewFiles();
+
+    // ---- The Archive ----
+
+    /// <summary>A title whose last file is deleted, or whose folder is removed, is archived. False when it is forgotten.</summary>
+    bool ArchivesDeleted { get; }
+
+    /// <summary>The archived titles, newest first.</summary>
+    IReadOnlyList<ArchivedTitle> Archived(bool includeHidden);
+
+    /// <summary>The archived titles whose name matches, found and ordered as <see cref="ILibrary.SearchLocal"/> does. Hidden ones are left out.</summary>
+    IReadOnlyList<TitleCard> SearchArchive(string query, int limit);
+
+    /// <summary>The archived title with this source key and kind. Null when there is none.</summary>
+    int? ArchivedId(int key, TitleKind kind);
+
+    /// <summary>Archives the titles. Their files stay on disk, and their watch history is kept.</summary>
+    void MoveToArchive(IReadOnlyCollection<int> titleIds);
+
+    /// <summary>Puts archived titles back in the library. One with no file stays where it is.</summary>
+    void BackToLibrary(IReadOnlyCollection<int> titleIds);
+
+    /// <summary>
+    /// Forgets archived titles with their watch history. One that is saved or in a collection stays there. One with a file
+    /// that is not gone stays archived: the next scan would only bring it back.
+    /// </summary>
+    /// <returns>How many titles left the Archive.</returns>
+    int RemoveFromArchive(IReadOnlyCollection<int> titleIds);
+
+    /// <summary>What <see cref="RemoveFromArchive"/> would do to the titles. Asks the disk, and changes nothing.</summary>
+    AfterFiles AfterRemovingFromArchive(IReadOnlyCollection<int> titleIds);
 
     // ---- Several titles at once: each call is one change, and all of it or none of it lands in the database. ----
 
@@ -173,6 +207,9 @@ public interface IOwnerLibrary : ICollectionLibrary
     /// <summary>The files of several titles in one preview, for one confirmation.</summary>
     DeletePreview PreviewDelete(IReadOnlyCollection<int> titleIds);
 
-    /// <summary>Sends the previewed files to the Recycle Bin. Call only after the user confirmed the preview.</summary>
+    /// <summary>
+    /// Sends the previewed files to the Recycle Bin. A title left with no file is archived or forgotten, as
+    /// <see cref="ArchivesDeleted"/> says. Call only after the user confirmed the preview.
+    /// </summary>
     Task<DeleteResult> DeleteFromDiskAsync(DeletePreview preview);
 }
