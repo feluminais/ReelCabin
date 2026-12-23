@@ -472,6 +472,14 @@ public data class RenameCollectionRequest(public val name: String? = null, publi
 @Serializable
 public data class CollectionTitlesRequest(public val titleIds: List<Int>? = null, public val revision: Int? = null)
 
+/** [ids] are collections, or the titles of one collection, in their new order. */
+@Serializable
+public data class CollectionOrderRequest(public val ids: List<Int>? = null)
+
+/** [color] as in [CollectionLook]. Null goes back to the app's own. */
+@Serializable
+public data class CollectionLookRequest(public val color: String? = null)
+
 @Serializable
 public data class ContinueItem(
     public val titleId: Int,

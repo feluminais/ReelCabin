@@ -113,6 +113,9 @@ code goes. The scanner comes from Google Play services. On a phone without them,
 - Press and hold a poster for **Add to collection**, **Reset progress** and **Remove from Recently added**.
 - **Collections** are at the bottom of Home. They open with no connection too, as they were last loaded. Changing one
   needs a connection.
+- **Reorder**, on the Collections page and inside a collection, puts things in your own order: hold one and drag it, then
+  tap **Done**. **Sort** switches between that order and names. **Add titles** inside a collection lists the library.
+  Press and hold a collection for **Folder colour**.
 - **Settings > Player** picks **Built-in**, **Third-party player** or **Ask each time**. **Third-party player** on a title hands
   the file to VLC, mpv-android or another video player on the phone.
   VLC, mpv-android, MX Player, Just Player and Next Player tell the app where you stopped. With any other player the

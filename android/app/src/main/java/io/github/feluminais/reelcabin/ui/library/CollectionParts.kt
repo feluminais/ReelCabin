@@ -1,12 +1,13 @@
 package io.github.feluminais.reelcabin.ui.library
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
@@ -49,14 +51,15 @@ import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
+import io.github.feluminais.reelcabin.ui.theme.folder
 import io.github.feluminais.reelcabin.ui.theme.reelCabinFieldColors
 
-/** A collection as a tile the size of a poster card: its photo, else up to four of its titles' posters. */
+/** A collection as a folder the size of a poster card: its photo, else up to four of its titles' posters. */
 @Composable
 internal fun CollectionTile(
     collection: CollectionView,
     images: ImageLoader,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     actions: List<CardAction> = emptyList(),
 ) {
@@ -68,35 +71,46 @@ internal fun CollectionTile(
         modifier = modifier,
         actions = actions,
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(POSTER_RATIO)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .padding(horizontal = TILE_GAP, vertical = TILE_GAP * 1.5f),
-        ) {
-            if (collection.posterPath != null) {
-                PosterImage(collection.posterPath, images, Modifier.fillMaxWidth())
-            } else {
-                Posters(collection.titles.take(POSTERS).map { it.posterPath }, images)
-            }
+        CollectionFolder(collection, images, collection.look.color, Modifier.fillMaxWidth())
+    }
+}
+
+/** The folder itself, in [color] as a [CollectionLook] has it. */
+@Composable
+internal fun CollectionFolder(collection: CollectionView, images: ImageLoader, color: String?, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .aspectRatio(POSTER_RATIO)
+            .folder(folderColor(color) ?: MaterialTheme.colorScheme.folder, TAB_WIDTH, TAB_HEIGHT, FOLDER_CORNER)
+            .padding(start = FOLDER_EDGE, top = TAB_HEIGHT + FOLDER_EDGE, end = FOLDER_EDGE, bottom = FOLDER_EDGE),
+    ) {
+        if (collection.posterPath != null) {
+            Picture(collection.posterPath, images, Modifier.fillMaxSize())
+        } else {
+            Posters(collection.titles.take(POSTERS).map { it.posterPath }, images)
         }
     }
 }
 
 @Composable
 private fun Posters(paths: List<String?>, images: ImageLoader) {
-    Column(verticalArrangement = Arrangement.spacedBy(TILE_GAP * 1.5f)) {
-        paths.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
-                repeat(2) { at ->
-                    Box(Modifier.weight(1f)) {
-                        if (at < pair.size) PosterImage(pair[at], images, Modifier.fillMaxWidth())
+    Column(verticalArrangement = Arrangement.spacedBy(POSTER_GAP)) {
+        repeat(POSTERS / 2) { row ->
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(POSTER_GAP)) {
+                repeat(2) { column ->
+                    val at = row * 2 + column
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        if (at < paths.size) Picture(paths[at], images, Modifier.fillMaxSize())
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun Picture(path: String?, images: ImageLoader, modifier: Modifier = Modifier) {
+    PosterFill(path, images, modifier.clip(MaterialTheme.shapes.extraSmall))
 }
 
 /** Asks for a collection's name: [name] to start with, and [confirm] on the button that takes it. A name in [taken] isn't. */
@@ -223,7 +237,11 @@ private fun PickRow(
 private const val MAX_NAME_LENGTH = 100
 private const val POSTERS = 4
 
-// Across. Down it is half as much again, the way a poster is, so the four fill the tile.
-private val TILE_GAP = 6.dp
+// Keep in step with CollectionFolder.axaml. The tab is a little narrower there than on a tile this small.
+private val TAB_WIDTH = 48.dp
+private val TAB_HEIGHT = 12.dp
+private val FOLDER_CORNER = 8.dp
+private val FOLDER_EDGE = 6.dp
+private val POSTER_GAP = 3.dp
 private const val OFF_ALPHA = 0.5f
 private const val NEW = "new"

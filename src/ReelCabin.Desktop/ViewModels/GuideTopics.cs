@@ -584,7 +584,9 @@ public static class GuideTopics
                 new("Collections and progress",
                 [
                     "Press and hold a poster: Add to collection, Reset progress (once the title is watched or started), Remove from Recently added (on Home's Recently added row) or Remove from collection (in a collection).",
-                    "Collections (bottom of Home): press and hold a collection for Rename collection and Delete collection. Tap the Collections heading for New collection.",
+                    "Collections (bottom of Home): press and hold a collection for Rename collection, Folder colour and Delete collection. Tap the Collections heading for New collection.",
+                    "Add titles (in a collection): tap a title to add it. Tap it again to take it out.",
+                    "Reorder (on the Collections page and in a collection, while Sort is Custom): press and hold an item and drag it, then tap Done.",
                     "Without a connection, collections open as they were last loaded and can't be changed.",
                 ]),
                 new("Notes",

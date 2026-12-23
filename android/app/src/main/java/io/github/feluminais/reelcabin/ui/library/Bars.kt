@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -96,6 +102,7 @@ internal fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
 /**
  * A title as a poster with its name under it, and [detail], such as its years, under that. [progress], from 0 to 1, is
  * drawn along the poster's bottom edge, so every card's name starts at the same height. A long press opens [actions].
+ * With [picked] the card is one of several to choose from, and carries a tick once chosen.
  */
 @Composable
 internal fun PosterCard(
@@ -103,14 +110,22 @@ internal fun PosterCard(
     detail: String?,
     posterPath: String?,
     images: ImageLoader,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     progress: Float? = null,
     downloadBadge: DownloadBadge = DownloadBadge.None,
     actions: List<CardAction> = emptyList(),
+    picked: Boolean? = null,
 ) {
-    PictureCard(name, detail, onClick, modifier, actions) {
+    PictureCard(name, detail, onClick, modifier, actions, picked) {
         PosterImage(posterPath, images, Modifier.fillMaxWidth())
+        if (picked == true) {
+            PickedMark(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp),
+            )
+        }
         if (downloadBadge != DownloadBadge.None) {
             DownloadBadgeTag(
                 downloadBadge,
@@ -123,21 +138,38 @@ internal fun PosterCard(
     }
 }
 
-/** A card: [picture] with [name] under it, and [detail] under that. A long press opens [actions]. */
+@Composable
+private fun PickedMark(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(26.dp)
+            .background(MaterialTheme.colorScheme.primary, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+    }
+}
+
+/**
+ * A card: [picture] with [name] under it, and [detail] under that. A long press opens [actions]. Without [onClick] it
+ * takes no touches of its own.
+ */
 @Composable
 internal fun PictureCard(
     name: String,
     detail: String?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     actions: List<CardAction> = emptyList(),
+    picked: Boolean? = null,
     picture: @Composable BoxScope.() -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val press = if (actions.isEmpty()) {
-        Modifier.clickable(onClick = onClick)
-    } else {
-        Modifier.combinedClickable(
+    val press = when {
+        onClick == null -> Modifier.semantics(mergeDescendants = true) {}
+        picked != null -> Modifier.toggleable(picked, role = Role.Checkbox, onValueChange = { onClick() })
+        actions.isEmpty() -> Modifier.clickable(onClick = onClick)
+        else -> Modifier.combinedClickable(
             onLongClickLabel = stringResource(R.string.title_more),
             onLongClick = { menuOpen = true },
             onClick = onClick,

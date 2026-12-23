@@ -77,6 +77,11 @@ internal static class Collections
             await ApiResults.ReadJson<CollectionOrderRequest>(context) is { Ids: { } ids }
                 ? Edit(context, shared, id, library => library.ReorderCollection(id, ids))
                 : ApiResults.Error(ApiErrorCode.BadRequest));
+
+        api.MapPut("collections/{id:int}/look", async (HttpContext context, int id) =>
+            await ApiResults.ReadJson<CollectionLookRequest>(context) is { } body && new CollectionLook { Color = body.Color } is { IsValid: true } look
+                ? Edit(context, shared, id, library => library.SetCollectionLook(id, look))
+                : ApiResults.Error(ApiErrorCode.BadRequest));
     }
 
     private static async Task<IResult> EditTitles(

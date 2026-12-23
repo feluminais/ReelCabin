@@ -2,6 +2,9 @@ package io.github.feluminais.reelcabin.library
 
 import io.github.feluminais.reelcabin.TestViewModels
 import io.github.feluminais.reelcabin.net.ApiJson
+import io.github.feluminais.reelcabin.net.CollectionLook
+import io.github.feluminais.reelcabin.net.CollectionLookRequest
+import io.github.feluminais.reelcabin.net.CollectionOrderRequest
 import io.github.feluminais.reelcabin.net.CollectionTitlesRequest
 import io.github.feluminais.reelcabin.net.CreateCollectionRequest
 import io.github.feluminais.reelcabin.net.RenameCollectionRequest
@@ -12,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -131,6 +135,128 @@ class CollectionsViewModelTest {
         assertEquals(CollectionEvent.NotSaved, event.await())
         assertEquals(listOf(noir), vm.state.value.list)
         assertFalse(vm.state.value.failed)
+    }
+
+    @Test
+    fun AnOrder_ShowsAtOnce_AndGoesToItsRoute() = runTest(main) {
+        val crime = previewCollection(2, "Crime", noir.titles + previewCard(2, "Dune", 2021))
+        val reordered = crime.copy(titles = crime.titles.reversed())
+        val test = library({ json(listOf(noir, crime)) }, { json(listOf(crime, noir)) }, { json(listOf(reordered, noir)) })
+        test.routes.on("collections/order") { MockResponse().setResponseCode(204) }.on("collections/2/order") { json(reordered) }
+        val vm = viewModel(test)
+
+        vm.onReorder(listOf(2, 1))
+        assertEquals(listOf(crime, noir), vm.state.value.list)
+        eventually { test.routes.count("collections") == 2 }
+        assertEquals("PUT", test.routes.last("collections/order").method)
+        assertEquals(CollectionOrderRequest(listOf(2, 1)), test.sent("collections/order"))
+
+        vm.onReorderTitles(2, listOf(2, 1))
+        assertEquals(listOf(reordered, noir), vm.state.value.list)
+        eventually { test.routes.count("collections") == 3 }
+        assertEquals(CollectionOrderRequest(listOf(2, 1)), test.sent("collections/2/order"))
+    }
+
+    // What the server answers between two quick drops is older than what the viewer made.
+    @Test
+    fun QuickEdits_AreSentInTurn_AndReadBackOnceAtTheEnd() = runTest(main) {
+        val three = List(3) { previewCollection(it + 1, "C$it", emptyList()) }
+        val test = library({ json(three) }, { json(three.reversed()) })
+        test.routes.on("collections/order") { MockResponse().setResponseCode(204) }
+        val vm = viewModel(test)
+
+        vm.onReorder(listOf(2, 1, 3))
+        vm.onReorder(listOf(3, 2, 1))
+
+        eventually { test.routes.count("collections") == 2 }
+        assertEquals(listOf(3, 2, 1), vm.state.first { it.list?.first()?.id == 3 }.list?.map { it.id })
+        val sent = test.routes.requests.filter { it.method == "PUT" }
+            .map { ApiJson.decodeFromString<CollectionOrderRequest>(it.body.readUtf8()).ids }
+        assertEquals(listOf<List<Int>?>(listOf(2, 1, 3), listOf(3, 2, 1)), sent)
+        assertEquals(2, test.routes.count("collections"))
+    }
+
+    @Test
+    fun AnOrderThatWasNotSaved_GoesBack_AndSaysSo() = runTest(main) {
+        val crime = previewCollection(2, "Crime", emptyList())
+        val test = library({ json(listOf(noir, crime)) })
+        test.routes.on("collections/order") { MockResponse().setResponseCode(500) }
+        val vm = viewModel(test)
+        val event = async { vm.events.first() }
+
+        vm.onReorder(listOf(2, 1))
+
+        assertEquals(CollectionEvent.NotSaved, event.await())
+        assertEquals(listOf(noir, crime), vm.state.value.list)
+    }
+
+    @Test
+    fun ATick_AddsAndTakesOut_WithNothingSaid() = runTest(main) {
+        val dune = previewCard(2, "Dune", 2021)
+        val both = noir.copy(titles = noir.titles + dune, revision = 5)
+        val test = library({ json(listOf(noir)) }, { json(listOf(both)) }, { json(listOf(noir)) })
+        test.routes.on("collections/1/titles") { json(both) }.on("collections/1/titles/remove") { json(noir) }
+        val vm = viewModel(test)
+        val said = mutableListOf<CollectionEvent>()
+        val listening = launch { vm.events.collect(said::add) }
+
+        vm.onToggle(1, dune)
+        assertEquals(both.titles, vm.state.value.list?.single()?.titles)
+        vm.state.first { it.list == listOf(both) }
+        assertEquals(CollectionTitlesRequest(listOf(2), 4), test.sent("collections/1/titles"))
+
+        vm.onToggle(1, dune)
+        assertEquals(noir.titles, vm.state.value.list?.single()?.titles)
+        vm.state.first { it.list == listOf(noir) }
+        assertEquals(CollectionTitlesRequest(listOf(2), 5), test.sent("collections/1/titles/remove"))
+        assertEquals(emptyList(), said)
+        listening.cancel()
+    }
+
+    @Test
+    fun AFoldersColor_ShowsAtOnce_AndGoesToItsRoute() = runTest(main) {
+        val red = noir.copy(look = CollectionLook("#C9483F"))
+        val test = library({ json(listOf(noir)) }, { json(listOf(red)) })
+        test.routes.on("collections/1/look") { json(red) }
+        val vm = viewModel(test)
+
+        vm.onColor(1, "#C9483F")
+
+        assertEquals(listOf(red), vm.state.value.list)
+        eventually { test.routes.count("collections") == 2 }
+        assertEquals("PUT", test.routes.last("collections/1/look").method)
+        assertEquals(CollectionLookRequest("#C9483F"), test.sent("collections/1/look"))
+    }
+
+    // A server from before folder colors answers as for a collection that isn't there.
+    @Test
+    fun AServerWithoutTheRoute_IsTooOld_WhileTheCollectionIsStillThere() = runTest(main) {
+        val test = library({ json(listOf(noir)) })
+        test.routes.on("collections/1/look") { refused(404, "NotFound") }
+        val vm = viewModel(test)
+        val event = async { vm.events.first() }
+
+        vm.onColor(1, "#C9483F")
+
+        assertEquals(CollectionEvent.ServerBehind, event.await())
+        assertEquals(listOf(noir), vm.state.value.list)
+    }
+
+    @Test
+    fun SortedByName_TheCustomOrderStays() = runTest(main) {
+        val ordered = listOf(
+            previewCollection(1, "noir", listOf(previewCard(1, "Heat", 1995), previewCard(2, "dune", 2021))),
+            previewCollection(2, "Crime", emptyList()),
+        )
+        val vm = viewModel(library({ json(ordered) }))
+        assertEquals(ordered, vm.state.value.sorted)
+
+        vm.onSort(CollectionSort.Name)
+
+        val sorted = vm.state.value.sorted.orEmpty()
+        assertEquals(listOf("Crime", "noir"), sorted.map { it.name })
+        assertEquals(listOf("dune", "Heat"), sorted.last().titles.map { it.name })
+        assertEquals(ordered, vm.state.value.list)
     }
 
     @Test

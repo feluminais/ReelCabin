@@ -152,6 +152,8 @@ import java.io.File
 
 @Serializable internal data class CollectionRoute(val id: Int)
 
+@Serializable internal data class AddTitlesRoute(val collectionId: Int)
+
 @Serializable internal data class PlayerRoute(val titleId: Int, val fileId: Int)
 
 internal enum class Tab(val route: Any, val label: Int, val icon: () -> ImageVector) {
@@ -305,7 +307,7 @@ private fun Pages(
     }
     val connected = status.link == Link.Connected
     val collections: CollectionsViewModel = viewModel(factory = CollectionsViewModel.factory(session.library))
-    val collecting = rememberCollectionActions(collections, snackbars, connected, onDelete = navController::leaveCollection)
+    val collecting = rememberCollectionActions(collections, session.images, snackbars, connected, onDelete = navController::leaveCollection)
     val collectionEdits = rememberUpdatedState(collecting.edits)
     val menu = rememberCardMenu(session, snackbars, connected, collecting.onAdd)
     val playing = entry?.destination?.hasRoute<PlayerRoute>() == true
@@ -394,15 +396,32 @@ private fun NavGraphBuilder.collectionPages(navController: NavHostController, se
             onBack = { navController.navigateUp() },
         )
     }
+    composable<AddTitlesRoute> { entry ->
+        val id = entry.toRoute<AddTitlesRoute>().collectionId
+        val state by shared.collections.state.collectAsStateWithLifecycle()
+        val titles: GridViewModel = viewModel(factory = GridViewModel.factory(session.library, MediaKind.Movie, MediaKind.Show))
+        val all by titles.state.collectAsStateWithLifecycle()
+        AddTitlesScreen(
+            state.list?.firstOrNull { it.id == id },
+            all,
+            session.images,
+            shared.collectionEdits.value.connected,
+            onToggle = { shared.collections.onToggle(id, it) },
+            onRetry = titles::onRetry,
+            onBack = { navController.navigateUp() },
+        )
+    }
     composable<CollectionRoute> { entry ->
+        val id = entry.toRoute<CollectionRoute>().id
         val state by shared.collections.state.collectAsStateWithLifecycle()
         val badges by shared.downloads.badges.collectAsStateWithLifecycle()
         CollectionScreen(
-            entry.toRoute<CollectionRoute>().id,
+            id,
             state,
             session.images,
             shared.collectionEdits.value,
             onOpen = { navController.navigate(TitleRoute(it)) },
+            onAddTitles = { navController.navigate(AddTitlesRoute(id)) },
             onRetry = shared.collections::onRetry,
             onBack = { navController.navigateUp() },
             downloadBadges = badges,

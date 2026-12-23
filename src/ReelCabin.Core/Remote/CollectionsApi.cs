@@ -13,3 +13,6 @@ public sealed record CollectionTitlesRequest(IReadOnlyList<int>? TitleIds, int? 
 
 /// <param name="Ids">Collection ids, or the title ids of one collection, in their new order. The last order sent stays.</param>
 public sealed record CollectionOrderRequest(IReadOnlyList<int>? Ids);
+
+/// <param name="Color">The folder's color, as in <see cref="Library.CollectionLook.Color"/>. Null goes back to the app's. The last one sent stays.</param>
+public sealed record CollectionLookRequest(string? Color);

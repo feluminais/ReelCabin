@@ -89,7 +89,7 @@ class GridScreenTest {
     }
 
     private fun show(kind: MediaKind) {
-        val grid = store.make { GridViewModel(test.library, kind) }
+        val grid = store.make { GridViewModel(test.library, listOf(kind)) }
         val (title, empty) = when (kind) {
             MediaKind.Movie -> R.string.tab_movies to R.string.library_no_movies
             MediaKind.Show -> R.string.tab_shows to R.string.library_no_shows

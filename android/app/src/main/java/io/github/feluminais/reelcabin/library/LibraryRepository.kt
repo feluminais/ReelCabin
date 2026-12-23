@@ -5,6 +5,9 @@ import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.downloads.KeptPlaces
 import io.github.feluminais.reelcabin.net.Api
 import io.github.feluminais.reelcabin.net.ApiErrorCode
+import io.github.feluminais.reelcabin.net.CollectionLook
+import io.github.feluminais.reelcabin.net.CollectionLookRequest
+import io.github.feluminais.reelcabin.net.CollectionOrderRequest
 import io.github.feluminais.reelcabin.net.CollectionTitlesRequest
 import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.net.ConnectionMonitor
@@ -282,6 +285,18 @@ public class LibraryRepository(
 
     public suspend fun removeFromCollection(collection: CollectionView, titleId: Int): Outcome<Unit> =
         told(apiCall { api.send<Unit>("POST", "collections/${collection.id}/titles/remove", titleOf(collection, titleId)) })
+
+    // The order and the folder's color have no revision to name: the last ones sent stay.
+
+    public suspend fun reorderCollections(ids: List<Int>): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("PUT", "collections/order", CollectionOrderRequest(ids)) })
+
+    public suspend fun reorderCollection(id: Int, titleIds: List<Int>): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("PUT", "collections/$id/order", CollectionOrderRequest(titleIds)) })
+
+    /** [color] as in [CollectionLook]. NotFound also when the server is older than this route. */
+    public suspend fun setCollectionColor(id: Int, color: String?): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("PUT", "collections/$id/look", CollectionLookRequest(color)) })
 
     private fun titleOf(collection: CollectionView, titleId: Int) = CollectionTitlesRequest(listOf(titleId), collection.revision)
 

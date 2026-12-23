@@ -124,13 +124,35 @@ public sealed class CollectionEndpointTests
             await world.AssertRefusedAsync(Gone, ApiErrorCode.NotFound, token, HttpMethod.Post, $"collections/{id}/titles", new CollectionTitlesRequest([world.Up], 1));
             await world.AssertRefusedAsync(Gone, ApiErrorCode.NotFound, token, HttpMethod.Post, $"collections/{id}/titles/remove", new CollectionTitlesRequest([world.Heat], 1));
             await world.AssertRefusedAsync(Gone, ApiErrorCode.NotFound, token, HttpMethod.Put, $"collections/{id}/order", new CollectionOrderRequest([world.Heat]));
+            await world.AssertRefusedAsync(Gone, ApiErrorCode.NotFound, token, HttpMethod.Put, $"collections/{id}/look", new CollectionLookRequest("#C9483F"));
 
             // Answers as for one that is gone already, and leaves it.
             Assert.Equal(HttpStatusCode.NoContent, (await world.SendAsync(token, HttpMethod.Delete, $"collections/{id}?revision=1")).Status);
         }
 
-        Assert.Equal(("Mine", 2), Assert.Single((await world.ListAsync(world.OwnerPhone)).Select(c => (c.Name, c.Titles.Count))));
-        Assert.Equal(("Sam's", 0), Assert.Single((await world.ListAsync(world.Phone)).Select(c => (c.Name, c.Titles.Count))));
+        Assert.Equal(("Mine", 2, (string?)null), Assert.Single((await world.ListAsync(world.OwnerPhone)).Select(c => (c.Name, c.Titles.Count, c.Look.Color))));
+        Assert.Equal(("Sam's", 0, (string?)null), Assert.Single((await world.ListAsync(world.Phone)).Select(c => (c.Name, c.Titles.Count, c.Look.Color))));
+    }
+
+    [Fact]
+    public async Task AFoldersColor_IsSetAndTakenBack_AndLeavesTheRevision()
+    {
+        await using var world = await World.CreateAsync();
+        var made = await world.EditAsync(world.Phone, HttpMethod.Post, "collections", new CreateCollectionRequest("Crime", [world.Heat]));
+
+        async Task<string?> SetAsync(string? color)
+        {
+            var now = await world.EditAsync(world.Phone, HttpMethod.Put, $"collections/{made.Id}/look", new CollectionLookRequest(color));
+            Assert.Equal((made.Name, made.Revision, 1), (now.Name, now.Revision, now.Titles.Count));
+            Assert.Equal(now.Look, Assert.Single(await world.ListAsync(world.Tablet)).Look);
+            return now.Look.Color;
+        }
+
+        Assert.Equal("#C9483F", await SetAsync("#C9483F"));
+        Assert.Equal(CollectionLook.ThemeColor, await SetAsync(CollectionLook.ThemeColor));
+        Assert.Null(await SetAsync(null));
+        await world.AssertRefusedAsync(
+            HttpStatusCode.BadRequest, ApiErrorCode.BadRequest, world.Phone, HttpMethod.Put, $"collections/{made.Id}/look", new CollectionLookRequest("red"));
     }
 
     [Fact]

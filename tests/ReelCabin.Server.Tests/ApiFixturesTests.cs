@@ -56,6 +56,7 @@ public sealed class ApiFixturesTests
         new RenameCollectionRequest("Heists", 4),
         new CollectionTitlesRequest([7, 9], 4),
         new CollectionOrderRequest([3, 1, 2]),
+        new CollectionLookRequest("#1E8C8C"),
         new ExtraReply(0, ExtraKind.Subtitle, "Heat (1995).en.srt", 98_304),
         new PingReply(ApiVersion.Current),
         new RedeemRequest { Code = "invite-code", Password = "correct horse battery", DeviceName = "Pixel 8" },

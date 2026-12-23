@@ -7,12 +7,15 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.net.TitleCard
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** [failed]: nothing could be read yet. Once something has been, a failure leaves it on screen. */
 public data class GridState(
@@ -24,13 +27,17 @@ public data class GridState(
         get() = !loading && !failed && titles.isEmpty()
 }
 
-/** Movies or Shows: every title of one kind, read again whenever the library changes. */
-public class GridViewModel(private val library: LibraryRepository, private val kind: MediaKind) : ViewModel() {
+/** Movies or Shows, or both by name: every title of [kinds], read again whenever the library changes. */
+public class GridViewModel(
+    private val library: LibraryRepository,
+    private val kinds: List<MediaKind>,
+    private val work: CoroutineDispatcher = Dispatchers.Default,
+) : ViewModel() {
     private val _state = MutableStateFlow(GridState())
     public val state: StateFlow<GridState> = _state.asStateFlow()
 
     private var loading: Job? = null
-    private var read = false
+    private var shown = false
 
     init {
         load()
@@ -44,24 +51,39 @@ public class GridViewModel(private val library: LibraryRepository, private val k
     private fun load() {
         loading?.cancel()
         loading = viewModelScope.launch {
-            if (!read) {
-                val cached = library.cachedTitles(kind)
+            if (!shown) {
+                val cached = cached()
                 if (cached != null) {
-                    read = true
+                    shown = true
                     _state.update { it.copy(titles = cached, loading = false, failed = false) }
                 }
             }
-            val outcome = library.titles(kind)
-            read = read || outcome is Outcome.Ok
+            val outcome = read()
+            shown = shown || outcome is Outcome.Ok
             _state.update {
-                it.copy(titles = (outcome as? Outcome.Ok)?.value ?: it.titles, loading = false, failed = !read)
+                it.copy(titles = (outcome as? Outcome.Ok)?.value ?: it.titles, loading = false, failed = !shown)
             }
         }
     }
 
+    private suspend fun cached(): List<TitleCard>? = kinds.map { library.cachedTitles(it) ?: return null }.together()
+
+    private suspend fun read(): Outcome<List<TitleCard>> = Outcome.Ok(
+        kinds.map { kind ->
+            when (val outcome = library.titles(kind)) {
+                is Outcome.Ok -> outcome.value
+                is Outcome.Err -> return outcome
+            }
+        }.together(),
+    )
+
+    // The server gives each kind by name already.
+    private suspend fun List<List<TitleCard>>.together(): List<TitleCard> =
+        singleOrNull() ?: withContext(work) { flatten().sortedByName(TitleCard::name) }
+
     public companion object {
-        public fun factory(library: LibraryRepository, kind: MediaKind): ViewModelProvider.Factory = viewModelFactory {
-            initializer { GridViewModel(library, kind) }
+        public fun factory(library: LibraryRepository, vararg kinds: MediaKind): ViewModelProvider.Factory = viewModelFactory {
+            initializer { GridViewModel(library, kinds.toList()) }
         }
     }
 }

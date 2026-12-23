@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,16 +47,19 @@ import java.util.Locale
 /** A poster at the card width, loaded by [images]. A plain tile when the title has none. */
 @Composable
 internal fun PosterImage(path: String?, images: ImageLoader, modifier: Modifier = Modifier) {
+    PosterFill(path, images, modifier.aspectRatio(POSTER_RATIO).clip(MaterialTheme.shapes.small))
+}
+
+/** A poster cut to the size [modifier] gives it. */
+@Composable
+internal fun PosterFill(path: String?, images: ImageLoader, modifier: Modifier = Modifier) {
     val poster = remember(path) { Poster.of(path) }
     AsyncImage(
         model = poster,
         contentDescription = null,
         imageLoader = images,
         contentScale = ContentScale.Crop,
-        modifier = modifier
-            .aspectRatio(POSTER_RATIO)
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
     )
 }
 
@@ -138,13 +143,21 @@ internal fun RatingsRow(imdb: Double?, tmdb: Double?, modifier: Modifier = Modif
 
 /** The grid every page of cards has. */
 @Composable
-internal fun CardGrid(padding: PaddingValues, modifier: Modifier = Modifier, content: LazyGridScope.() -> Unit) {
+internal fun CardGrid(
+    padding: PaddingValues,
+    modifier: Modifier = Modifier,
+    state: LazyGridState = rememberLazyGridState(),
+    scrolls: Boolean = true,
+    content: LazyGridScope.() -> Unit,
+) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(MIN_CARD_WIDTH),
+        state = state,
+        userScrollEnabled = scrolls,
         modifier = modifier
             .fillMaxSize()
             .consumeWindowInsets(padding),
-        contentPadding = padding.plusSpace(16.dp),
+        contentPadding = padding.plusSpace(GRID_EDGE),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content,
@@ -158,3 +171,6 @@ internal fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) {
 
 internal const val POSTER_RATIO = 2f / 3f
 private val MIN_CARD_WIDTH = 108.dp
+
+/** The space between the grid and the page's edges. */
+internal val GRID_EDGE = 16.dp

@@ -34,6 +34,7 @@ import io.github.feluminais.reelcabin.library.AppTheme
 // - tertiary -> NavIndicatorBrush
 // - outline / outlineVariant -> ButtonBorderBrush / DividerBrush
 // - surfaceVariant -> PosterPlaceholderBrush
+// - folder, below -> FolderBrush
 
 internal val LightColors: ColorScheme = lightColorScheme(
     primary = Color(0xFF165EB5),
@@ -189,6 +190,17 @@ internal val HierophantGreenColors: ColorScheme = darkColorScheme(
     onErrorContainer = Color(0xFFFFDEC2),
     scrim = Color(0xFF000000),
 )
+
+/** A collection's folder without a color of its own. A Material scheme has no role for it, so each palette is known by its page. */
+internal val ColorScheme.folder: Color
+    get() = when (background) {
+        LightColors.background -> Color(0xFFB6C8DD)
+        DarkColors.background -> Color(0xFF405670)
+        StarPlatinumColors.background -> Color(0xFF36428A)
+        PurpleHazeColors.background -> Color(0xFF2E1F4D)
+        HierophantGreenColors.background -> Color(0xFF504945)
+        else -> surfaceContainerHighest
+    }
 
 // Shape radii kept in step with App.axaml: controls 6 dp, panels 10 dp, overlays 12 dp.
 internal val ReelCabinShapes: Shapes = Shapes(

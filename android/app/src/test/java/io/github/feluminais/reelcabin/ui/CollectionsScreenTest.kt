@@ -8,7 +8,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -17,6 +21,8 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -26,6 +32,7 @@ import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.library.CollectionsViewModel
 import io.github.feluminais.reelcabin.library.TestLibrary
 import io.github.feluminais.reelcabin.library.json
+import io.github.feluminais.reelcabin.net.CollectionLook
 import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.ui.library.CardMenu
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
@@ -112,6 +119,89 @@ class CollectionsScreenTest {
     }
 
     @Test
+    fun ReorderMode_ADrag_PutsTheTitleWhereItIsDropped() {
+        answer(listOf(noir))
+        test.routes.on("collections/1/order") { json(noir) }
+        showOne()
+
+        compose.onNodeWithText(text(R.string.reorder)).performClick()
+        val from = compose.onNodeWithText("Heat").getUnclippedBoundsInRoot()
+        val to = compose.onNodeWithText("Dune").getUnclippedBoundsInRoot()
+        compose.onNodeWithText("Heat").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            val way = Offset((to.left - from.left).toPx(), (to.top - from.top).toPx())
+            repeat(STEPS) { moveBy(way / STEPS.toFloat()) }
+            up()
+        }
+
+        compose.waitFor { test.routes.count("collections/1/order") == 1 }
+        assertEquals("""{"ids":[2,1]}""", test.routes.last("collections/1/order").body.readUtf8())
+        // Done leads back to the page with its own actions.
+        compose.onNodeWithText(text(R.string.done)).performClick()
+        compose.onNodeWithText(text(R.string.add_titles)).assertExists()
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class) // Custom actions are still marked experimental in the test library.
+    fun ReorderMode_WithTalkBack_MovesATitleByItsActions() {
+        answer(listOf(noir))
+        test.routes.on("collections/1/order") { json(noir) }
+        showOne()
+
+        compose.onNodeWithText(text(R.string.reorder)).performClick()
+        val later = text(R.string.reorder_later)
+        compose.onNodeWithText("Heat").performCustomAccessibilityActionWithLabel(later)
+
+        compose.waitFor { test.routes.count("collections/1/order") == 1 }
+        assertEquals("""{"ids":[2,1]}""", test.routes.last("collections/1/order").body.readUtf8())
+    }
+
+    @Test
+    fun ByName_ThereIsNothingToReorder() {
+        answer(listOf(noir))
+        showOne()
+
+        compose.onNodeWithContentDescription(text(R.string.sort)).performClick()
+        compose.onNodeWithText(text(R.string.sort_name)).performClick()
+
+        compose.onNodeWithText(text(R.string.reorder)).assertDoesNotExist()
+    }
+
+    @Test
+    fun FolderColor_IsPicked_AndSaved() {
+        val red = noir.copy(look = CollectionLook("#C9483F"))
+        answer(listOf(noir), listOf(red))
+        test.routes.on("collections/1/look") { json(red) }
+        showOne()
+
+        more(R.string.folder_color)
+        compose.onNodeWithText(text(R.string.folder_default)).assertIsNotEnabled()
+        compose.onNodeWithContentDescription(text(R.string.folder_red)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.folder_red)).assertIsSelected()
+        compose.onNodeWithText(text(R.string.settings_rename_save)).performClick()
+
+        compose.waitFor { test.routes.count("collections/1/look") == 1 }
+        assertEquals("""{"color":"#C9483F"}""", test.routes.last("collections/1/look").body.readUtf8())
+    }
+
+    @Test
+    fun FolderColor_TakesACodeOfOnesOwn() {
+        answer(listOf(noir))
+        test.routes.on("collections/1/look") { json(noir) }
+        showOne()
+
+        more(R.string.folder_color)
+        compose.onNodeWithContentDescription(text(R.string.folder_custom)).performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("12ab")
+        compose.onNode(hasSetTextAction()).performTextReplacement("12ab34")
+        compose.onNodeWithText(text(R.string.settings_rename_save)).performClick()
+
+        compose.waitFor { test.routes.count("collections/1/look") == 1 }
+        assertEquals("""{"color":"#12AB34"}""", test.routes.last("collections/1/look").body.readUtf8())
+    }
+
+    @Test
     fun WithNoConnection_TheTitlesShow_AndEveryEditIsOff_AndSaysWhy() {
         answer(listOf(noir))
         showOne(connected = false)
@@ -137,7 +227,7 @@ class CollectionsScreenTest {
             ReelCabinTheme {
                 val snackbars = remember { SnackbarHostState() }
                 val state by collections.state.collectAsStateWithLifecycle()
-                val actions = rememberCollectionActions(collections, snackbars, connected, onDelete = { deleted += it })
+                val actions = rememberCollectionActions(collections, previewImages(), snackbars, connected, onDelete = { deleted += it })
                 Scaffold(snackbarHost = { SnackbarHost(snackbars) }) { padding ->
                     Box(Modifier.padding(padding)) {
                         CollectionScreen(
@@ -146,6 +236,7 @@ class CollectionsScreenTest {
                             previewImages(),
                             actions.edits,
                             onOpen = {},
+                            onAddTitles = {},
                             onRetry = {},
                             onBack = {},
                             menu = CardMenu(connected, onResetProgress = {}, onRemoveFromRecent = {}, onAddToCollection = actions.onAdd),
@@ -155,5 +246,9 @@ class CollectionsScreenTest {
             }
         }
         compose.waitForText("Heat")
+    }
+
+    private companion object {
+        const val STEPS = 10
     }
 }

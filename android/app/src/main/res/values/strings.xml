@@ -155,7 +155,7 @@
     <string name="collection_delete_detail">Titles stay in the library.</string>
     <string name="collection_delete_confirm">Delete</string>
     <string name="collection_none">No collections yet</string>
-    <string name="collection_empty">No titles yet. Press and hold a poster to add it to a collection.</string>
+    <string name="collection_empty">Nothing here yet. Choose Add titles.</string>
     <string name="collection_gone">This collection was deleted</string>
     <string name="collection_added">Added to %1$s</string>
     <string name="collection_removed">Removed from %1$s</string>
@@ -169,6 +169,34 @@
         <item quantity="one">%1$d more saved</item>
         <item quantity="other">%1$d more saved</item>
     </plurals>
+
+    <!-- Library: a collection's order, titles and folder -->
+    <string name="sort">Sort</string>
+    <string name="sort_custom">Custom</string>
+    <string name="sort_name">Name</string>
+    <string name="reorder">Reorder</string>
+    <string name="reorder_hint">Hold and drag to move.</string>
+    <string name="reorder_earlier">Move earlier</string>
+    <string name="reorder_later">Move later</string>
+    <string name="done">Done</string>
+    <string name="add_titles">Add titles</string>
+    <string name="add_titles_find">Find a title to add</string>
+    <string name="add_titles_hint">Tap a title to add it. Tap it again to take it out.</string>
+    <string name="folder_color">Folder colour</string>
+    <string name="folder_default">Use default</string>
+    <string name="folder_code">Colour code</string>
+    <string name="folder_theme">Theme</string>
+    <string name="folder_red">Red</string>
+    <string name="folder_orange">Orange</string>
+    <string name="folder_amber">Amber</string>
+    <string name="folder_green">Green</string>
+    <string name="folder_teal">Teal</string>
+    <string name="folder_blue">Blue</string>
+    <string name="folder_indigo">Indigo</string>
+    <string name="folder_purple">Purple</string>
+    <string name="folder_pink">Pink</string>
+    <string name="folder_slate">Slate</string>
+    <string name="folder_custom">Custom</string>
 
     <!-- Library: a title -->
     <string name="title_gone">This title isn\'t in the library anymore.</string>
