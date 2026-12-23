@@ -2,12 +2,16 @@ package io.github.feluminais.reelcabin.net
 
 import io.github.feluminais.reelcabin.core.AppError
 import io.github.feluminais.reelcabin.core.Outcome
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class ApiErrorTest {
     @Test
@@ -30,5 +34,19 @@ class ApiErrorTest {
     @Test
     fun ApiCall_RethrowsCancellation() = runTest {
         assertFailsWith<CancellationException> { apiCall { throw CancellationException("left the screen") } }
+    }
+
+    @Test
+    fun ACancelledCaller_GetsNoFailure() = runTest {
+        var answer: Outcome<Unit>? = null
+
+        launch {
+            answer = apiCall {
+                currentCoroutineContext().cancel()
+                throw ApiException(ApiErrorCode.NotFound)
+            }
+        }.join()
+
+        assertNull(answer)
     }
 }
