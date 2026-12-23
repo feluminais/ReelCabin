@@ -14,6 +14,7 @@ public enum SettingsSectionId
     Ratings,
     AntiSpoiler,
     Saved,
+    Archive,
     Performance,
     Account,
     Keys,
@@ -206,6 +207,9 @@ public sealed partial class SettingsViewModel
     public partial bool ShowSavedSection { get; private set; } = true;
 
     [ObservableProperty]
+    public partial bool ShowArchiveSection { get; private set; } = true;
+
+    [ObservableProperty]
     public partial bool ShowPerformanceSection { get; private set; } = true;
 
     [ObservableProperty]
@@ -268,6 +272,10 @@ public sealed partial class SettingsViewModel
                 "saved watchlist list later remove leave movies shows never downloaded started watched",
                 () => HasSavedList,
                 () => SelectedMovieRemoval?.Value != Defaults.Saved.Movies || SelectedShowRemoval?.Value != Defaults.Saved.Shows),
+            new(SettingsSectionId.Archive, "Archive",
+                "archive move titles when files are deleted removed gone missing watch history keep forget",
+                () => ShowsOwnerParts,
+                () => ArchiveDeleted != Defaults.ArchiveDeleted),
             new(SettingsSectionId.Performance, "Performance",
                 "performance low-spec low spec slow pc still motion animations smooth scrolling light posters memory don't sleep keep awake streams downloads sharing playing open tray",
                 () => true,
@@ -308,7 +316,7 @@ public sealed partial class SettingsViewModel
         if (e.PropertyName is nameof(FilterQuery) or nameof(ModifiedCount) or nameof(CanResetToDefaults)
             or nameof(HasVisibleSections) or nameof(ShowNoMatches) or nameof(HasFilterQuery)
             or nameof(ShowDisplaySection) or nameof(ShowPlaybackSection) or nameof(ShowTitleCardsSection) or nameof(ShowRatingsSection) or nameof(ShowAntiSpoilerSection)
-            or nameof(ShowSavedSection) or nameof(ShowAccountSection) or nameof(ShowKeysSection) or nameof(ShowEditedRatingsSection)
+            or nameof(ShowSavedSection) or nameof(ShowArchiveSection) or nameof(ShowAccountSection) or nameof(ShowKeysSection) or nameof(ShowEditedRatingsSection)
             or nameof(ShowPerformanceSection) or nameof(ShowShortcutsSection) or nameof(ShowAboutSection)
             or nameof(ShowsEditedRatings) or nameof(ShowsShortcuts) or nameof(ShowsKeys) or nameof(ShowsOtherPlayersDetails)
             or nameof(OtherPlayersSummary) or nameof(VisibleOutlineItems)
@@ -468,6 +476,7 @@ public sealed partial class SettingsViewModel
             case SettingsSectionId.Ratings: ShowRatingsSection = visible; break;
             case SettingsSectionId.AntiSpoiler: ShowAntiSpoilerSection = visible; break;
             case SettingsSectionId.Saved: ShowSavedSection = visible; break;
+            case SettingsSectionId.Archive: ShowArchiveSection = visible; break;
             case SettingsSectionId.Performance: ShowPerformanceSection = visible; break;
             case SettingsSectionId.Account: ShowAccountSection = visible; break;
             case SettingsSectionId.Shortcuts: ShowShortcutsSection = visible; break;

@@ -93,6 +93,7 @@ internal sealed class LibrarySnapshot
         HashSet<int> watchedEpisodes,
         HashSet<int> watchedMovies,
         Dictionary<int, List<(int Id, int Season)>> airedEpisodes,
+        HashSet<int> collected,
         bool seesHidden)
     {
         Library = library;
@@ -115,6 +116,11 @@ internal sealed class LibrarySnapshot
             if (file.TitleId is not { } titleId || !titles.ContainsKey(titleId)) continue;
             if (!byTitle.TryGetValue(titleId, out var list)) byTitle[titleId] = list = [];
             list.Add(file);
+        }
+
+        if (seesHidden)
+        {
+            foreach (var title in titles.Values.Where(t => t.ArchivedAt is not null || collected.Contains(t.Id))) byTitle.TryAdd(title.Id, []);
         }
 
         FilesByTitle = byTitle;
@@ -144,10 +150,17 @@ internal sealed class LibrarySnapshot
 
     public Dictionary<int, FileEntry> FilesById { get; }
 
-    /// <summary>Only titles that have at least one file.</summary>
+    /// <summary>
+    /// The titles that have a file. For the owner at this PC also those with none that the Archive or a collection keeps.
+    /// The library lists only the ones <see cref="IsListed"/> says.
+    /// </summary>
     public Dictionary<int, TitleRow> Titles { get; }
 
+    /// <summary>The files of each of <see cref="Titles"/>. Empty for a title with none.</summary>
     public Dictionary<int, List<FileEntry>> FilesByTitle { get; }
+
+    /// <summary>The title is in the library: it has a file and is not archived.</summary>
+    public bool IsListed(TitleRow title) => title.ArchivedAt is null && FilesByTitle[title.Id].Count > 0;
 
     /// <summary>Titles removed from Recently added, with the date added they showed then.</summary>
     public Dictionary<int, DateTime> RecentDismissed { get; }
@@ -178,7 +191,7 @@ internal sealed class LibrarySnapshot
 
     /// <summary>Hidden itself, or every file of it is hidden (its folder is, or the file is).</summary>
     public bool IsTitleHidden(int titleId) =>
-        IsHidden(TargetKind.Title, titleId) || FilesByTitle[titleId].All(f => f.Hidden);
+        IsHidden(TargetKind.Title, titleId) || (FilesByTitle[titleId] is { Count: > 0 } files && files.All(f => f.Hidden));
 
     /// <param name="shared">The base kept for the sharing server, or null to read it fresh.</param>
     /// <param name="today">The day an episode has aired by, in UTC: today by the system clock when left out.</param>
@@ -247,8 +260,18 @@ internal sealed class LibrarySnapshot
             list.Add((episodeId, season));
         }
 
+        // A saved title shows as saved in its collections. One that is only in a collection has nothing else to show it.
+        var collected = viewer.SeesHidden
+            ? connection.Query<int>(
+                """
+                SELECT m.title_id FROM collection_titles m JOIN collections c ON c.id = m.collection_id
+                WHERE c.user_id = @UserId AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = m.title_id)
+                """,
+                new { viewer.UserId }).ToHashSet()
+            : [];
+
         return new LibrarySnapshot(library, folders, files, fileCountByFolder, titleCountByFolder, titles, overrides,
-            dismissed, markedShows, watchedEpisodes, watchedMovies, airedEpisodes, viewer.SeesHidden);
+            dismissed, markedShows, watchedEpisodes, watchedMovies, airedEpisodes, collected, viewer.SeesHidden);
     }
 
     private static bool IsHiddenByTitleSeasonOrEpisode(FileEntry file, Dictionary<(TargetKind, int), OverrideRow> overrides)

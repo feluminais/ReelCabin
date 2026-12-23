@@ -424,6 +424,66 @@ internal sealed class FakeLibrary : IOwnerLibrary
         return RemoveMissingResult;
     }
 
+    /// <summary>What <see cref="AfterRemovingMissing"/> answers.</summary>
+    public AfterFiles After { get; set; } = new(Archived: 1, Forgotten: 0);
+
+    public AfterFiles AfterRemovingMissing(TargetKind kind, IReadOnlyCollection<int> ids) => After;
+
+    // ---- The Archive: titles here are not in TitleCards. ----
+
+    public bool ArchivesDeleted { get; set; } = true;
+
+    public List<ArchivedTitle> ArchivedTitles { get; } = [];
+
+    public IReadOnlyList<ArchivedTitle> Archived(bool includeHidden)
+    {
+        OnQuery?.Invoke(nameof(Archived));
+        lock (ArchivedTitles) return ArchivedTitles.Where(t => includeHidden || !t.Card.Hidden).ToList();
+    }
+
+    /// <summary>Logs "archive:3" and moves the cards from <see cref="TitleCards"/> to <see cref="ArchivedTitles"/>.</summary>
+    public void MoveToArchive(IReadOnlyCollection<int> titleIds)
+    {
+        Log($"archive:{Ids(titleIds)}");
+        lock (ArchivedTitles)
+        {
+            foreach (var card in TitleCards.Where(c => titleIds.Contains(c.TitleId)).ToList())
+            {
+                TitleCards.Remove(card);
+                ArchivedTitles.Add(new ArchivedTitle(card with { Archive = new ArchiveState(new DateTime(2026, 5, 1), true) }, 0, 0));
+            }
+        }
+
+        RaiseChanged();
+    }
+
+    /// <summary>Logs "unarchive:3" and moves the cards back.</summary>
+    public void BackToLibrary(IReadOnlyCollection<int> titleIds)
+    {
+        Log($"unarchive:{Ids(titleIds)}");
+        lock (ArchivedTitles)
+        {
+            foreach (var title in ArchivedTitles.Where(t => titleIds.Contains(t.Card.TitleId)).ToList())
+            {
+                ArchivedTitles.Remove(title);
+                TitleCards.Add(title.Card with { Archive = null });
+            }
+        }
+
+        RaiseChanged();
+    }
+
+    /// <summary>Logs "forget:3" and drops the cards that have no file.</summary>
+    public int RemoveFromArchive(IReadOnlyCollection<int> titleIds)
+    {
+        Log($"forget:{Ids(titleIds)}");
+        int removed;
+        lock (ArchivedTitles)
+            removed = ArchivedTitles.RemoveAll(t => titleIds.Contains(t.Card.TitleId) && !t.Card.Archive!.CanReturn);
+        RaiseChanged();
+        return removed;
+    }
+
     public DeletePreview PreviewDelete(int titleId) => Preview ?? new DeletePreview(titleId, "", []);
 
     public DeletePreview PreviewDelete(IReadOnlyCollection<int> titleIds)

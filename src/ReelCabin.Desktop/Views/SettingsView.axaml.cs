@@ -43,6 +43,7 @@ public partial class SettingsView : UserControl
             (SettingsSectionId.Ratings, RatingsSection, RuleBeforeRatings),
             (SettingsSectionId.AntiSpoiler, AntiSpoilerSection, RuleBeforeAntiSpoiler),
             (SettingsSectionId.Saved, SavedSection, RuleBeforeSaved),
+            (SettingsSectionId.Archive, ArchiveSection, RuleBeforeArchive),
             (SettingsSectionId.Performance, PerformanceSection, RuleBeforePerformance),
             (SettingsSectionId.Account, AccountSection, RuleBeforeAccount),
             (SettingsSectionId.Keys, KeysSection, RuleBeforeKeys),

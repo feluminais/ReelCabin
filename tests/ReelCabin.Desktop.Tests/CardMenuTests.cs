@@ -679,6 +679,21 @@ public class CardMenuTests
         Assert.Null(local.PermanentText);
     }
 
+    [Theory]
+    [InlineData(5, 1, 0, "It moves to the Archive with its watch history.")]
+    [InlineData(5, 0, 1, "Its watch history is deleted too.")]
+    [InlineData(5, 0, 0, "Its watch history is kept.")]
+    [InlineData(0, 3, 0, "3 titles move to the Archive with their watch history.")]
+    [InlineData(0, 1, 0, "1 title moves to the Archive with its watch history.")]
+    [InlineData(0, 0, 2, "The watch history of 2 titles is deleted too.")]
+    [InlineData(0, 0, 0, "Their watch history is kept.")]
+    public void TheDeleteConfirmation_SaysWhatHappensToTheTitles(int titleId, int archived, int forgotten, string expected)
+    {
+        var preview = new DeletePreview(titleId, "Heat", [new DeleteFile(1, @"D:\a.mkv", 1)], new AfterFiles(archived, forgotten));
+
+        Assert.Equal(expected, new ConfirmDeleteViewModel(preview).AfterText);
+    }
+
     // ---- Change poster ----
 
     private PosterPickerViewModel Picker(PosterState state) =>
@@ -968,7 +983,7 @@ public class CardMenuTests
         Assert.Equal(["removemissing:Title:1"], _world.Library.Edits);
         var asked = _world.Titles.Confirmations[^1];
         Assert.Equal("Remove \"Heat\" from the library?", asked.Question);
-        Assert.Equal("Its watch progress is deleted too.", asked.Detail);
+        Assert.Equal("It moves to the Archive with its watch history.", asked.Detail);
         Assert.Empty(_world.Messages);
     }
 

@@ -1569,19 +1569,22 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     // ---- Remove from library ----
 
-    /// <summary>Forgets the title once its files are gone from disk, with their watch progress.</summary>
+    /// <summary>Takes the title out of the library once its files are gone from disk.</summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private Task RemoveMissingAsync() => RemoveMissingAsync(TargetKind.Title, _titleId, Header.Name);
 
     /// <summary>The same for one episode or file of the title, from its row's menu.</summary>
     internal async Task RemoveMissingAsync(TargetKind kind, int id, string name)
     {
-        if (!CanEdit || !await _s.Confirm(MissingFiles.Prompt(name))) return;
+        if (!CanEdit) return;
 
         Notice = null;
         var removed = 0;
         try
         {
+            var after = await Task.Run(() => _s.Edits.AfterRemovingMissing(kind, [id]));
+            if (!await _s.Confirm(MissingFiles.Prompt(name, after))) return;
+
             removed = await Task.Run(() => _s.Edits.RemoveMissing(kind, id));
         }
         catch (Exception e)

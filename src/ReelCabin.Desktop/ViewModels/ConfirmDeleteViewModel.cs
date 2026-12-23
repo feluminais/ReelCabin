@@ -13,6 +13,9 @@ public sealed class ConfirmDeleteViewModel(DeletePreview preview)
 
     public string Intro => "Moves files to the Recycle Bin when Windows allows it.";
 
+    /// <summary>What happens to the titles and their watch history. Null when the preview doesn't say.</summary>
+    public string? AfterText { get; } = preview.After is { } after ? AfterFilesText.For(after, preview.TitleId != 0) : null;
+
     public IReadOnlyList<PathRow> Paths { get; } = preview.Files
         .Select(f => new PathRow(f.Path, f.MayDeletePermanently ? "May be deleted permanently" : null))
         .ToList();
@@ -40,6 +43,21 @@ public sealed class ConfirmDeleteViewModel(DeletePreview preview)
 
         return unit == 0 ? $"{bytes} B" : string.Create(CultureInfo.InvariantCulture, $"{value:0.0} {units[unit]}");
     }
+}
+
+/// <summary>Says what becomes of titles that lose their files, in the questions before that.</summary>
+internal static class AfterFilesText
+{
+    /// <param name="one">One title is asked about.</param>
+    public static string For(AfterFiles after, bool one) => (after, one) switch
+    {
+        ({ Archived: > 0 }, true) => "It moves to the Archive with its watch history.",
+        ({ Forgotten: > 0 }, true) => "Its watch history is deleted too.",
+        (_, true) => "Its watch history is kept.",
+        ({ Archived: > 0 and var titles }, _) => $"{Plural.Of(titles, "title")} {(titles == 1 ? "moves" : "move")} to the Archive with {(titles == 1 ? "its" : "their")} watch history.",
+        ({ Forgotten: > 0 and var titles }, _) => $"The watch history of {Plural.Of(titles, "title")} is deleted too.",
+        _ => "Their watch history is kept.",
+    };
 }
 
 internal static class Plural

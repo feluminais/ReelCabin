@@ -32,7 +32,7 @@ public sealed partial class LocalLibrary
         var items = new List<ContinueItem>();
         foreach (var (titleId, title) in snapshot.Titles)
         {
-            if ((kind is not null && title.Kind != kind) || snapshot.IsTitleHidden(titleId)) continue;
+            if ((kind is not null && title.Kind != kind) || !snapshot.IsListed(title) || snapshot.IsTitleHidden(titleId)) continue;
             if (ResumePoint(snapshot, title, snapshot.FilesByTitle[titleId]) is not { } point) continue;
             // A show marked watched is done with until something of it is played after the mark.
             if (snapshot.MarkedShows.TryGetValue(titleId, out var markedAt) && point.LastPlayed <= markedAt) continue;
@@ -118,19 +118,19 @@ public sealed partial class LocalLibrary
 
         var members = _collections.Members().ToLookup(m => m.CollectionId);
         var snapshot = Snapshot();
-        var cards = Sorted(Cards(snapshot, includeHidden && _viewer.SeesHidden), TitleSort.DateAdded).ToList();
+        var cards = Sorted(Cards(snapshot, includeHidden && _viewer.SeesHidden, listed: _ => true), TitleSort.DateAdded).ToList();
 
         return rows
             .OrderBy(c => c.Position).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal).ThenBy(c => c.Id)
             .Select(c =>
             {
-                // A library title is its card, left out when this account can't see it. A title not in the library
-                // (saved, or archived) is named by its key, and shows where the caller knows it: the watchlist does.
+                // A title of the library or the Archive is its card, left out when this account can't see it. Any other
+                // is named by its key, and shows where the caller knows it: the watchlist does.
                 var places = new Dictionary<int, int>();
                 var saved = new List<SavedRef>();
                 foreach (var member in members[c.Id].OrderBy(m => m.Position))
                 {
-                    if (member.InLibrary) places[member.TitleId] = member.Position;
+                    if (member.InLibrary || snapshot.Titles.ContainsKey(member.TitleId)) places[member.TitleId] = member.Position;
                     else if (member.Key is { } key) saved.Add(new SavedRef(key, member.Kind));
                 }
 
@@ -198,12 +198,16 @@ public sealed partial class LocalLibrary
 
         return new TitleDetailsView(
             title.Id, title.Kind, snapshot.TitleName(title), title.TmdbId, title.Year, title.EndYear, title.Overview,
-            title.Rating, snapshot.PosterPath(title), title.TmdbId is null, snapshot.IsTitleHidden(titleId), files.All(f => f.Missing),
+            title.Rating, snapshot.PosterPath(title), title.TmdbId is null, snapshot.IsTitleHidden(titleId),
+            files.Count > 0 && files.All(f => f.Missing),
             seasons, loose, UpdatedOf(title), title.TmdbRating, title.ImdbRating, title.RatingFrom,
             files.Any(f => f.PickedByHand), snapshot.MarkedShows.ContainsKey(titleId), CanRemove(files, unread),
             snapshot.MarkedShows.ContainsKey(titleId) || IsTitleWatched(snapshot, title, files), RuntimeOf(title, files),
-            title.Facts, title.TmdbVotes, title.ImdbVotes);
+            title.Facts, title.TmdbVotes, title.ImdbVotes, ArchiveOf(title, files, unread));
     }
+
+    private static ArchiveState? ArchiveOf(TitleRow title, List<FileEntry> files, HashSet<int> unread) =>
+        title.ArchivedAt is { } since ? new ArchiveState(since, files.Count > 0 && !CanRemove(files, unread)) : null;
 
     // A movie's length: the source's runtime, else its longest played file's, in whole minutes.
     private static int? RuntimeOf(TitleRow title, List<FileEntry> files)
@@ -375,7 +379,8 @@ public sealed partial class LocalLibrary
         var files = snapshot.FilesByTitle[title.Id];
         var movieWatched = title.Kind == TitleKind.Movie && snapshot.WatchedMovies.Contains(title.Id);
         return new CardState(
-            next is not null, resumes, movieWatched || files.Any(f => f.Watched), movieWatched || files.All(f => f.Watched),
+            next is not null, resumes, movieWatched || files.Any(f => f.Watched),
+            movieWatched || (files.Count > 0 && files.All(f => f.Watched)),
             files.Any(f => !f.Missing),
             snapshot.IsHidden(TargetKind.Title, title.Id), snapshot.MarkedShows.ContainsKey(title.Id),
             files.Any(f => snapshot.IsHidden(TargetKind.File, f.Id)), CanRemove(files, unread));
@@ -468,12 +473,15 @@ public sealed partial class LocalLibrary
 
     // ---- Cards ----
 
-    private IEnumerable<TitleCard> Cards(LibrarySnapshot snapshot, bool includeHidden, TitleKind? kind = null)
+    /// <param name="listed">Which titles get a card. Those in the library when left out.</param>
+    private IEnumerable<TitleCard> Cards(
+        LibrarySnapshot snapshot, bool includeHidden, TitleKind? kind = null, Func<TitleRow, bool>? listed = null)
     {
+        listed ??= snapshot.IsListed;
         var unread = UnreadFolders();
         foreach (var (titleId, title) in snapshot.Titles)
         {
-            if (kind is not null && title.Kind != kind) continue;
+            if ((kind is not null && title.Kind != kind) || !listed(title)) continue;
             var files = snapshot.FilesByTitle[titleId];
             var hidden = snapshot.IsTitleHidden(titleId);
             if (hidden && !includeHidden) continue;
@@ -481,11 +489,12 @@ public sealed partial class LocalLibrary
             var next = NextToPlay(snapshot, title, files);
             yield return new TitleCard(
                 titleId, title.Kind, snapshot.TitleName(title), title.Year, title.EndYear, snapshot.PosterPath(title), title.Rating,
-                title.TmdbId is null, hidden, files.All(f => f.Missing), files.Max(f => f.FirstSeen), title.Facts,
+                title.TmdbId is null, hidden, files.Count > 0 && files.All(f => f.Missing),
+                files.Count > 0 ? files.Max(f => f.FirstSeen) : title.ArchivedAt ?? DateTime.MinValue, title.Facts,
                 snapshot.MarkedShows.ContainsKey(titleId) || IsTitleWatched(snapshot, title, files),
                 title.TmdbId, StateOf(snapshot, title, next, next is { InProgress: true }, unread),
                 title.RatingFrom, title.TmdbRating, title.ImdbRating, title.TmdbVotes, title.ImdbVotes,
-                title.TmdbId is null && files.All(f => f.PickedByHand));
+                title.TmdbId is null && files.Count > 0 && files.All(f => f.PickedByHand), ArchiveOf(title, files, unread));
         }
     }
 
@@ -498,14 +507,18 @@ public sealed partial class LocalLibrary
     {
         if (title.Kind == TitleKind.Movie) return snapshot.WatchedMovies.Contains(title.Id);
 
-        var aired = snapshot.AiredEpisodes.GetValueOrDefault(title.Id)?
-            .Where(e => !snapshot.IsHidden(TargetKind.Episode, e.Id)
-                        && !(LibraryIds.TrySeason(title.Id, e.Season) is { } season && snapshot.IsHidden(TargetKind.Season, season)))
-            .ToList();
-        return aired is { Count: > 0 }
+        var aired = VisibleAired(snapshot, title.Id);
+        return aired.Count > 0
             ? aired.All(e => snapshot.WatchedEpisodes.Contains(e.Id))
-            : files.All(f => IsWatched(f, snapshot.WatchedEpisodes));
+            : files.Count > 0 && files.All(f => IsWatched(f, snapshot.WatchedEpisodes));
     }
+
+    // The show's regular episodes that have aired and are not hidden.
+    private static List<(int Id, int Season)> VisibleAired(LibrarySnapshot snapshot, int titleId) =>
+        snapshot.AiredEpisodes.GetValueOrDefault(titleId)?
+            .Where(e => !snapshot.IsHidden(TargetKind.Episode, e.Id)
+                        && !(LibraryIds.TrySeason(titleId, e.Season) is { } season && snapshot.IsHidden(TargetKind.Season, season)))
+            .ToList() ?? [];
 
     /// <summary>Sorts "The Sopranos" under S, like the search does.</summary>
     private static string SortKey(string name) => TitleNormalizer.Normalize(name);

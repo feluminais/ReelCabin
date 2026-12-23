@@ -161,6 +161,12 @@ public sealed record AppSettings
     /// <summary>When a title leaves Saved (the watchlist) by itself.</summary>
     public SavedRemovalSettings Saved { get; init; } = new();
 
+    /// <summary>
+    /// A title whose last file is deleted, or whose folder is removed, moves to the Archive with its watch history. Off,
+    /// it stays in the library as missing when it was deleted outside the app, and is forgotten when it was deleted in it.
+    /// </summary>
+    public bool ArchiveDeleted { get; init; } = true;
+
     /// <summary>The color and blur of the collections' tiles. A collection can have its own.</summary>
     public CollectionLook CollectionTiles { get; init; } = new();
 

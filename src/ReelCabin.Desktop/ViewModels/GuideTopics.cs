@@ -182,7 +182,7 @@ public static class GuideTopics
                     [
                         new("Locate…", ["Points the folder to where it was moved or copied.", "Kept"]),
                         new("Disable", ["Takes the folder's titles out of the library. Enable brings them back.", "Kept"]),
-                        new("Remove", ["Takes the folder's titles out of the library.", "Progress, fixed matches and file edits deleted; title names, posters and collections kept"], FallbackIcon: "IconRemoveFromLibrary"),
+                        new("Remove", ["Takes the folder's titles out of the library. A title with no other files moves to the Archive, or is deleted while Move to Archive when files are deleted is off.", "Resume positions, fixed matches and file edits deleted; watch history, title names, posters and collections kept unless the title is deleted"], FallbackIcon: "IconRemoveFromLibrary"),
                     ],
                     [8, 18, 8])),
                 new("Ignored",
@@ -196,6 +196,7 @@ public static class GuideTopics
                 [
                     "Files are rescanned at every start and while the app is open.",
                     "Titles on an unplugged drive keep their progress and edits.",
+                    "Move to Archive when files are deleted (Settings > Archive): moves a title whose files are gone to the Archive. While it is off, the title stays in the library as missing; removing its folder or choosing Delete from disk deletes it with its watch history.",
                     "How files are named decides how they are matched: see Matching rules.",
                 ]),
             ],

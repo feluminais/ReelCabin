@@ -511,7 +511,7 @@ public sealed class LibraryScannerTests : IDisposable
         await Scan();
         Assert.Single(_folders.All());
 
-        _folders.Remove(_folder.Id);
+        new ArchiveStore(_db).RemoveFolder(_folder.Id, archive: true);
 
         Assert.Empty(_folders.All());
         using var conn = _db.Open();

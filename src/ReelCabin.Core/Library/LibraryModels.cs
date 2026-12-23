@@ -17,6 +17,7 @@ namespace ReelCabin.Core.Library;
 /// <param name="TmdbId">Null for a title TMDB does not know.</param>
 /// <param name="State">What can be done with the title from its card.</param>
 /// <param name="Rating">The rating shown first. <see cref="RatingFrom"/> says whose it is.</param>
+/// <param name="Archive">Null for a title that is not archived. The Archive is the owner's, so no viewer is sent it.</param>
 public sealed record TitleCard(
     int TitleId,
     TitleKind Kind,
@@ -38,7 +39,21 @@ public sealed record TitleCard(
     double? ImdbRating = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int TmdbVotes = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LeftUnmatched = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LeftUnmatched = false,
+    [property: JsonIgnore] ArchiveState? Archive = null);
+
+/// <summary>What the Archive holds of a title.</summary>
+/// <param name="Since">When it was archived, in UTC.</param>
+/// <param name="CanReturn">
+/// It has a file that is there or only out of reach, so it can go back to the library. With none it can be removed from
+/// the Archive instead.
+/// </param>
+public sealed record ArchiveState(DateTime Since, bool CanReturn);
+
+/// <summary>A title on the Archive page.</summary>
+/// <param name="WatchedEpisodes">Of a show, how many of <paramref name="AiredEpisodes"/> were watched.</param>
+/// <param name="AiredEpisodes">Of a show, how many regular episodes are known to have aired. 0 for a movie.</param>
+public sealed record ArchivedTitle(TitleCard Card, int WatchedEpisodes, int AiredEpisodes);
 
 /// <summary>What a card's menu needs to know about its title, so it offers only what applies.</summary>
 /// <param name="CanPlay">A file of the title can be started.</param>
@@ -61,8 +76,11 @@ public sealed record CardState(
     bool HiddenFiles = false,
     bool CanRemoveMissing = false);
 
-/// <summary>A collection with the titles of it that the library lists, movies and shows together.</summary>
-/// <param name="Saved">Its titles that are not in the library (saved or archived), by their source keys.</param>
+/// <summary>
+/// A collection with the titles of it that are in the library or the Archive, movies and shows together. An archived one
+/// says so (<see cref="TitleCard.Archive"/>).
+/// </summary>
+/// <param name="Saved">Its other titles, by their source keys.</param>
 public sealed record CollectionView(int Id, string Name, IReadOnlyList<TitleCard> Titles, IReadOnlyList<SavedRef>? Saved = null)
 {
     public IReadOnlyList<SavedRef> Saved { get; init; } = Saved ?? [];
@@ -147,6 +165,7 @@ public sealed record ContinueItem(
 /// <param name="CanRemoveMissing">Every file is missing from a folder the last scan could read, so <see cref="ILibrary.RemoveMissing"/> applies.</param>
 /// <param name="Watched">The title is watched, as <see cref="TitleCard.Watched"/> says.</param>
 /// <param name="RuntimeMin">A movie's length in minutes: what the source lists, else the length of its file once played. Null for a show.</param>
+/// <param name="Archive">Null for a title that is not archived. The Archive is the owner's, so no viewer is sent it.</param>
 public sealed record TitleDetailsView(
     int TitleId,
     TitleKind Kind,
@@ -173,7 +192,8 @@ public sealed record TitleDetailsView(
     int? RuntimeMin = null,
     TitleFacts? Facts = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int TmdbVotes = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0,
+    [property: JsonIgnore] ArchiveState? Archive = null);
 
 /// <param name="Id">The target id for <see cref="TargetKind.Season"/> edits.</param>
 public sealed record SeasonView(int Id, int Number, string Name, bool Hidden, IReadOnlyList<EpisodeRow> Episodes);
@@ -319,7 +339,16 @@ public sealed record NotMediaFile(int FileId, string RelPath);
 /// </param>
 public sealed record DeleteFile(int FileId, string Path, long Size, bool MayDeletePermanently = false, DateTime? LastWriteUtc = null);
 
-public sealed record DeletePreview(int TitleId, string TitleName, IReadOnlyList<DeleteFile> Files)
+/// <summary>
+/// What becomes of the titles that lose their last file. One that keeps a file, is in the Archive already, or stays in
+/// Saved or a collection with its watch history, is in neither count.
+/// </summary>
+/// <param name="Archived">How many move to the Archive.</param>
+/// <param name="Forgotten">How many are deleted with their watch history.</param>
+public sealed record AfterFiles(int Archived, int Forgotten);
+
+/// <param name="After">What becomes of the titles once these files are gone.</param>
+public sealed record DeletePreview(int TitleId, string TitleName, IReadOnlyList<DeleteFile> Files, AfterFiles? After = null)
 {
     public long TotalSize => Files.Sum(f => f.Size);
 }

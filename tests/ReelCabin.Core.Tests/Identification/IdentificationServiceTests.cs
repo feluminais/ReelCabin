@@ -1331,7 +1331,7 @@ public sealed class IdentificationServiceTests : IDisposable
         _lib.File("Heat 3 (1997).mkv");
         await Scan();
         using var service = new IdentificationService(
-            _db, new HookedProvider(_tmdb, () => new FolderStore(_db, _clock).Remove(_folder.Id)), _probe, _connectivity, _settings, _hub, _clock);
+            _db, new HookedProvider(_tmdb, () => new ArchiveStore(_db).RemoveFolder(_folder.Id, archive: true)), _probe, _connectivity, _settings, _hub, _clock);
 
         await service.RunPendingAsync(Ct);
 
@@ -1357,7 +1357,7 @@ public sealed class IdentificationServiceTests : IDisposable
             {
                 using (var conn = _db.Open())
                     conn.Execute("UPDATE files SET folder_id = @other WHERE rel_path = 'Heat 2 (1996).mkv'", new { other = otherFolder.Id });
-                new FolderStore(_db, _clock).Remove(_folder.Id);
+                new ArchiveStore(_db).RemoveFolder(_folder.Id, archive: true);
             }),
             _probe, _connectivity, _settings, _hub, _clock);
 
@@ -1464,6 +1464,63 @@ public sealed class IdentificationServiceTests : IDisposable
         Assert.Equal(1, Scalar<int>("SELECT watched FROM progress WHERE file_id = @copy", new { copy }));
         var entry = Assert.Single(_hub.Recent, e => e.Message.Contains("took the place"));
         Assert.Equal("2 new copies took the place of missing files", entry.Message);
+    }
+
+    private void Archive(int titleId, string at = "2026-01-01T00:00:00.0000000Z")
+    {
+        using var conn = _db.Open();
+        conn.Execute("UPDATE titles SET archived_at = @at WHERE id = @titleId", new { titleId, at });
+    }
+
+    private bool IsArchived(int titleId) =>
+        Scalar<int>("SELECT archived_at IS NOT NULL FROM titles WHERE id = @titleId", new { titleId }) != 0;
+
+    [Fact]
+    public async Task ArchivedTitles_AreReportedOncePerRun_WhenFilesBringThemBack()
+    {
+        KnowLost();
+        var lost = _titles.Upsert(ShowTitle(4607, "Lost", 2004, 1, 2));
+        Archive(lost);
+        _lib.File(@"Lost\Season 1\Lost.S01E01.mkv");
+        _lib.File(@"Lost\Season 1\Lost.S01E02.mkv");
+        await Scan();
+        var reports = new List<IReadOnlyList<int>>();
+        _service.TitlesReturned += reports.Add;
+
+        await Run();
+        await Run();
+
+        Assert.False(IsArchived(lost));
+        Assert.Equal([lost], Assert.Single(reports));
+    }
+
+    [Fact]
+    public async Task ArchivedHomeVideo_IsTheSameTitle_WhenItsFileComesBack()
+    {
+        _lib.File("Our wedding.mkv");
+        var wedding = _titles.UpsertProvisional("Our wedding", TitleKind.Movie, null);
+        var other = _titles.UpsertProvisional("Our holiday", TitleKind.Movie, null);
+        Archive(wedding);
+        Archive(other);
+        await Scan();
+
+        await Run();
+
+        Assert.Equal((false, true), (IsArchived(wedding), IsArchived(other)));
+        Assert.Equal(wedding, _matches.TitleOf(Row("Our wedding.mkv").Id));
+    }
+
+    [Fact]
+    public async Task PlaceholderShowMarkedWatched_HandsTheMarkToTheShow_AndGoes()
+    {
+        _lib.File(@"Lost\Season 1\Lost.S01E01.mkv");
+        var placeholder = await OfflineFirst();
+        new ProgressStore(_db, _clock).SetShowWatched(1, placeholder, true);
+
+        await OnlineAgain(KnowLost);
+
+        Assert.Equal("Lost", Scalar<string>("SELECT t.name FROM title_watched w JOIN titles t ON t.id = w.title_id WHERE t.tmdb_id = 4607"));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM titles WHERE tmdb_id IS NULL"));
     }
 
     /// <summary>Scans and runs offline, so every file lands on one placeholder title. Returns its id.</summary>

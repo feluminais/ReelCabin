@@ -91,7 +91,7 @@ public sealed class FolderActions(
         // Before the watcher, which can wait for a running scan: a stream request must not pass for that long.
         library.NotifyChanged();
         watcher.Refresh();
-        folders.Remove(folderId);
+        library.RemoveFolder(folderId);
         host.ForgetFolder(folderId);
         library.NotifyChanged();
         return FolderOutcome.Done;

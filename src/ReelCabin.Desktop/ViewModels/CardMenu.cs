@@ -478,16 +478,19 @@ public sealed class CardMenu
             yield return new MenuEntry(MissingFiles.Remove, () => RemoveMissingAsync(cards, page)) { IsDanger = true };
     }
 
-    // The titles whose files are all gone leave the library, with their progress. Nothing goes without the answer.
+    // The titles whose files are all gone leave the library. Nothing goes without the answer.
     private async Task RemoveMissingAsync(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
     {
         var gone = cards.Where(c => c.State.CanRemoveMissing).DistinctBy(c => c.TitleId).ToList();
         if (gone.Count == 0) return;
-        if (!await _s.Confirm(gone.Count == 1 ? MissingFiles.Prompt(gone[0].Name) : MissingFiles.Prompt(gone.Count))) return;
 
         int removed;
         try
         {
+            var ids = IdsOf(gone);
+            var after = await Task.Run(() => _s.Edits.AfterRemovingMissing(TargetKind.Title, ids));
+            if (!await _s.Confirm(gone.Count == 1 ? MissingFiles.Prompt(gone[0].Name, after) : MissingFiles.Prompt(gone.Count, after))) return;
+
             removed = await Task.Run(() => gone.Sum(c => _s.Edits.RemoveMissing(TargetKind.Title, c.TitleId)));
         }
         catch (Exception e)
