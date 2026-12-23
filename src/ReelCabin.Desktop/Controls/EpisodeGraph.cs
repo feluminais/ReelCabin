@@ -218,7 +218,9 @@ public sealed class EpisodeGraph : Control
 
     private void OnSeasonsChanged()
     {
-        _layoutWidth = double.NaN; // the counts changed, so lay out again
+        // Avalonia draws a hidden control without measuring it, so the old layout would index into the new seasons.
+        _layout = GraphLayout.Empty;
+        _layoutWidth = double.NaN;
         _hover = null;
         HoverChanged?.Invoke(this, new GraphHoverEventArgs(null, default));
     }
