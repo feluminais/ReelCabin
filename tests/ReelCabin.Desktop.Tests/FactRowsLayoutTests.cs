@@ -1,8 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
-using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Metadata;
@@ -15,8 +13,7 @@ using ReelCabin.Desktop.Views;
 namespace ReelCabin.Desktop.Tests;
 
 /// <summary>
-/// The rows of facts on a title's page and their switches in Settings. With REELCABIN_FACTS_SHOTS set to a folder the
-/// frames are saved there.
+/// The rows of facts on a title's page and their switches in Settings. The frames are saved by <see cref="Frames"/>.
 /// </summary>
 public sealed class FactRowsLayoutTests : IDisposable
 {
@@ -73,7 +70,7 @@ public sealed class FactRowsLayoutTests : IDisposable
         try
         {
             Settle(window);
-            Save(window, $"title-{width}-{(everything ? "all" : "default")}");
+            Frames.Save(window, $"title-{width}-{(everything ? "all" : "default")}");
 
             var rows = window.GetVisualDescendants().OfType<TitleFactRows>().Single();
             var labels = rows.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.DataContext is FactRow).ToList();
@@ -110,7 +107,7 @@ public sealed class FactRowsLayoutTests : IDisposable
             var panel = window.GetVisualDescendants().OfType<TitlePageFieldsPanel>().Single();
             panel.BringIntoView(new Rect(0, 0, panel.Bounds.Width, 700));
             Settle(window);
-            Save(window, $"settings-title-page-{(omdb is not null ? "both" : tmdb is not null ? "tmdb" : "none")}");
+            Frames.Save(window, $"settings-title-page-{(omdb is not null ? "both" : tmdb is not null ? "tmdb" : "none")}");
 
             Assert.True(panel.IsEffectivelyVisible);
             Assert.Equal(settings.TitlePage.Groups.Sum(g => g.Fields.Count), panel.GetVisualDescendants().OfType<CheckBox>().Count());
@@ -130,13 +127,5 @@ public sealed class FactRowsLayoutTests : IDisposable
             Ui.Flush();
             window.UpdateLayout();
         }
-    }
-
-    private static void Save(Window window, string name)
-    {
-        if (Environment.GetEnvironmentVariable("REELCABIN_FACTS_SHOTS") is not { } folder) return;
-
-        using var frame = Assert.IsAssignableFrom<Bitmap>(window.CaptureRenderedFrame());
-        frame.Save(Path.Combine(folder, name + ".png"), PngBitmapEncoderOptions.Default);
     }
 }

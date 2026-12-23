@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             x:Class="ReelCabin.Desktop.Views.TagFilters"
+             x:DataType="vm:FilterBarViewModel">
+    <!-- The rows under "More filters", in FilterBar's own styles and column. -->
+    <ItemsControl ItemsSource="{Binding MoreFilters}">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TagFilter">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="FilterLabel" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="{Binding Label}" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" IsVisible="{Binding IsList}"
+                              AutomationProperties.Name="{Binding Label}" />
+                    <AutoCompleteBox Grid.Column="1" ItemsSource="{Binding Names}" Text="{Binding Text, Mode=TwoWay}" IsVisible="{Binding !IsList}"
+                                     FilterMode="Contains" MinimumPrefixLength="1" MaxDropDownHeight="240"
+                                     PlaceholderText="Any" AutomationProperties.Name="{Binding Label}" />
+                </Grid>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

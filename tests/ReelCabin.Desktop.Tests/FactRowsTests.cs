@@ -1,3 +1,4 @@
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Desktop.ViewModels;
 
@@ -81,12 +82,38 @@ public sealed class FactRowsTests
     {
         var rows = Rows(Movie, TitleFields.Director | TitleFields.Links | TitleFields.AgeRating);
 
-        Assert.False(rows[0].Values[0].CanOpen);
         rows[1].Values[0].Open!.Execute(null);
         rows[2].Values[1].Open!.Execute(null);
 
         Assert.Equal(("Christopher Nolan", 525), (_browsed.Single().Name, _browsed.Single().PersonId));
         Assert.Equal([("TMDB", "https://www.themoviedb.org/movie/155")], _sites);
+    }
+
+    [Theory]
+    [InlineData(TitleFields.AgeRating, "PG-13", "PG-13")]
+    [InlineData(TitleFields.Countries, "United Kingdom", "United Kingdom")]
+    [InlineData(TitleFields.Studios, "Legendary Pictures", "Legendary Pictures")]
+    [InlineData(TitleFields.Writers, "Christopher Nolan", "Christopher Nolan")]
+    [InlineData(TitleFields.Collection, "The Dark Knight Collection", "The Dark Knight Collection")]
+    [InlineData(TitleFields.Keywords, "joker", "joker")]
+    public void ATag_OpensTheTitlesThatHaveIt(TitleFields field, string name, string value)
+    {
+        Rows(Movie, field)[0].Values[0].Open!.Execute(null);
+
+        var target = _browsed.Single();
+        Assert.Equal(name, target.Name);
+        Assert.Equal([new TitleTag(field, value)], target.Filters.Single().Tags);
+        Assert.True(target.Filters.Single().Matches(new FilterSubject("x", TitleKind.Movie, 2008, null, Movie.Facts)));
+    }
+
+    [Fact]
+    public void AShowsStatus_AndALanguage_OpenTheirTitlesToo()
+    {
+        Rows(Show, TitleFields.Status)[0].Values[0].Open!.Execute(null);
+        Rows(Show, TitleFields.Language)[0].Values[0].Open!.Execute(null);
+
+        Assert.Equal(["Returning series", "English"], _browsed.Select(b => b.Name));
+        Assert.All(_browsed, b => Assert.True(b.Filters.Single().Matches(new FilterSubject("x", TitleKind.Show, 2011, null, Show.Facts))));
     }
 
     [Theory]

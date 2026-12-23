@@ -35,21 +35,17 @@ public sealed class FactRows(Action<BrowseTarget>? browse, Action<string, string
         var extras = title.Details?.Extras;
         return field switch
         {
-            TitleFields.AgeRating => [Text("Age rating", facts?.AgeRating)],
             TitleFields.Director => [Directors(show ? "Creator" : "Director", show ? "Creators" : "Directors", facts?.Directors)],
-            TitleFields.Writers => [Texts("Writer", "Writers", facts?.Writers?.Select(p => p.Name))],
-            TitleFields.Countries => [Texts("Country", "Countries", facts?.Countries?.Select(Countries.Name))],
-            TitleFields.Language => [Text("Language", facts?.Language is { Length: > 0 } code ? TitleFilter.LanguageName(code) : null)],
+            TitleFields.AgeRating or TitleFields.Writers or TitleFields.Countries or TitleFields.Studios or TitleFields.Collection
+                or TitleFields.Keywords => [Tags(field, title.Kind, facts)],
+            TitleFields.Language => [Language(facts?.Language)],
             TitleFields.ReleaseDate => [Text(show ? "First aired" : "Released", extras?.Released?.ToString("d MMM yyyy", CultureInfo.InvariantCulture))],
             TitleFields.Status =>
             [
-                Text("Status", Sentence(facts?.Status)),
+                Tags(field, title.Kind, facts),
                 Text("Type", extras?.ShowType is { } type and not "Scripted" ? Sentence(type) : null), // nearly every show is scripted
             ],
             TitleFields.Episodes => [Text("Episodes", EpisodesOf(facts, title.Details))],
-            TitleFields.Studios => [Texts(show ? "Network" : "Studio", show ? "Networks" : "Studios", facts?.Studios?.Select(s => s.Name))],
-            TitleFields.Collection => [Text("Movie series", facts?.Collection)],
-            TitleFields.Keywords => [Texts("Keyword", "Keywords", facts?.Keywords)],
             TitleFields.CriticScores =>
             [
                 Text("Rotten Tomatoes", extras?.RottenTomatoes is { } tomatoes ? string.Create(CultureInfo.InvariantCulture, $"{tomatoes}%") : null),
@@ -73,12 +69,27 @@ public sealed class FactRows(Action<BrowseTarget>? browse, Action<string, string
 
     private static FactRow Text(string label, string? value) => new(label, value is null ? [] : [new FactLink(value, null, false, null)]);
 
-    private static FactRow Texts(string one, string several, IEnumerable<string>? values) => Row(one, several, values, value => (value, null));
+    // Each opens the page of its titles.
+    private FactRow Tags(TitleFields field, TitleKind kind, TitleFacts? facts) =>
+        Row(FieldLabels.One(field, kind), FieldLabels.Of(field, kind), TitleTags.Of(facts, field), value =>
+        {
+            var name = field == TitleFields.Status ? Sentence(value)! : value;
+            return (name, Browse(BrowseTarget.Filtered(name, new TitleFilter { Tags = [new TitleTag(field, value)] })));
+        });
+
+    private FactRow Language(string? code)
+    {
+        if (string.IsNullOrEmpty(code)) return Text("Language", null);
+
+        var name = TitleFilter.LanguageName(code);
+        return new("Language", [new FactLink(name, null, false, Browse(BrowseTarget.Filtered(name, new TitleFilter(Language: code))))]);
+    }
+
+    private RelayCommand? Browse(BrowseTarget target) => browse is null ? null : new RelayCommand(() => browse(target));
 
     // A person's page needs their TMDB id for what else they made, and the name alone for what is in the library.
     private FactRow Directors(string one, string several, IEnumerable<PersonRef>? people) => Row(one, several, people,
-        person => (person.Name, browse is null ? null
-            : new RelayCommand(() => browse(BrowseTarget.Of(new Facet(FacetKind.Director, person.Name, 0, Math.Max(person.Id, 0)))))));
+        person => (person.Name, Browse(BrowseTarget.Of(new Facet(FacetKind.Director, person.Name, 0, Math.Max(person.Id, 0))))));
 
     private FactRow Sites(string label, IEnumerable<(string Name, string? Url)> sites) => Row(label, label,
         openSite is null ? null : sites.Where(s => s.Url is not null),

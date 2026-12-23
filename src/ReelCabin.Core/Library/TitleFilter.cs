@@ -55,6 +55,9 @@ public sealed record TitleFilter(
     int? YearFrom = null,
     int? YearTo = null)
 {
+    /// <summary>Tags the title has to have, every one of them.</summary>
+    public IReadOnlyList<TitleTag> Tags { get; init; } = [];
+
     public bool Matches(FilterSubject subject)
     {
         ArgumentNullException.ThrowIfNull(subject);
@@ -72,6 +75,7 @@ public sealed record TitleFilter(
         if (Director is not null && !HasPerson(subject.Facts?.Directors, Director)) return false;
         if (Language is not null && !string.Equals(subject.Facts?.Language, Language, StringComparison.OrdinalIgnoreCase)) return false;
         if (Runtime is { } band && !InBand(subject.Facts?.RuntimeMin, band)) return false;
+        if (!Tags.All(tag => TitleTags.Has(subject.Facts, tag))) return false;
 
         if (string.IsNullOrWhiteSpace(Text)) return true;
         if (subject.Name.Contains(Text.Trim(), StringComparison.OrdinalIgnoreCase)) return true;

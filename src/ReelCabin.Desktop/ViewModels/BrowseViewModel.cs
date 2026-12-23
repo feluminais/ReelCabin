@@ -6,7 +6,7 @@ using ReelCabin.Core.Settings;
 namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>What a results page lists: titles that match any of the filters, and for a person, their TMDB credits.</summary>
-/// <param name="PersonId">TMDB's id of a person; 0 for a genre or decade.</param>
+/// <param name="PersonId">TMDB's id of a person; 0 for a genre, decade or tag.</param>
 public sealed record BrowseTarget(string Name, IReadOnlyList<TitleFilter> Filters, int PersonId = 0, bool Acting = false, bool Directing = false)
 {
     public string? Department { get; init; }
@@ -22,7 +22,7 @@ public sealed record BrowseTarget(string Name, IReadOnlyList<TitleFilter> Filter
         new(person.Name, [new TitleFilter(Actor: person.Name), new TitleFilter(Director: person.Name)], person.Id, true, true)
         { Department = person.Department, UsePersonCredits = true };
 
-    public static BrowseTarget Filtered(string name, TitleFilter filter, int? personId, bool acting, bool directing) =>
+    public static BrowseTarget Filtered(string name, TitleFilter filter, int? personId = null, bool acting = false, bool directing = false) =>
         new(name, [filter], personId ?? 0, acting, directing);
 }
 
@@ -31,8 +31,8 @@ public sealed record BrowseTarget(string Name, IReadOnlyList<TitleFilter> Filter
 public sealed record BrowseFilters(FilterPicks Panel, string? MinimumVotes, string? MaximumVotes, int? VoteSource, bool MainOnly, bool SecondaryOnly);
 
 /// <summary>
-/// The page behind a genre, person or decade picked in the search: library titles first, then the watchlist, then, for a
-/// person, what TMDB lists that is in neither.
+/// The page behind a genre, person, decade or tag picked in the search or on a title's page: library titles first, then the
+/// watchlist, then what TMDB lists that is in neither.
 /// </summary>
 public sealed partial class BrowseViewModel : CardPageViewModel
 {
@@ -83,6 +83,9 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     public Task CreditsTask => _creditsTask ?? Task.CompletedTask;
 
     public Task DiscoveryTask => _discoveryTask;
+
+    // TMDB finds a tag's titles by an id of the tag, which the library does not keep.
+    private bool AsksOnline => !_target.UsePersonCredits && _target.Filters.All(f => f.Tags.Count == 0);
 
     private bool IsActorPage => _target.Acting && (!_target.Directing || _target.Department == "Acting");
 
@@ -135,7 +138,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
             _creditsTask = LoadCreditsAsync();
         var local = ReloadAsync();
         var generation = ++_discoveryGeneration;
-        _discoveryTask = _target.UsePersonCredits ? Task.CompletedTask : LoadDiscoveryAfterLocalAsync(local, generation);
+        _discoveryTask = AsksOnline ? LoadDiscoveryAfterLocalAsync(local, generation) : Task.CompletedTask;
         return local;
     }
 

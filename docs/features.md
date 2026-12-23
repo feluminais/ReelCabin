@@ -10,15 +10,16 @@
   rating of a show outside your library. Type `>` for commands such as *Rescan library*. With nothing typed it lists your
   last 20 searches. A search stays in the box for 5 minutes after you close it. Movies and shows are listed with their
   posters.
-- `Ctrl+F` also finds genres, actors, directors and decades ("90s") among your titles and your saved ones, and picking
-  one lists what has it. A person found online lists their movies and shows. Filters set on one of these pages stay on
-  for the next one opened within 30 minutes of leaving it.
+- `Ctrl+F` also finds genres, actors, directors, decades ("90s"), movie series, studios, networks, countries and keywords
+  among your titles and your saved ones, and picking one lists what has it. A person found online lists their movies and
+  shows. Filters set on one of these pages stay on for the next one opened within 30 minutes of leaving it.
 - An actor's page filters by **Voice-over** and **On camera**, and by **Main character** (one of the first three names in
   a movie's cast, or in at least a third of a show's episodes) and **Secondary character**. When a show's length isn't
   known, 10 episodes or more count as main and 1 or 2 as secondary. A part whose size can't be told shows under neither.
 - **Movies**, **Shows** and **Saved** filter by name, and under **Filters** by genre, actor, director or
-  creator, decade, rating, length and language. Movies and shows can also be narrowed by watched state and by a
-  range of IMDb or TMDB votes.
+  creator, decade, rating, length and language. **More filters** adds country, age rating, studio or network, writer,
+  movie series, status and keyword. Movies and shows can also be narrowed by watched state and by a range of IMDb or
+  TMDB votes.
 - A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got. Under it,
   each episode of a season has a picture, its description and where you stopped. In your own library, an
   episode TMDB has no picture for shows a frame of its file, when Windows can play the format. **Settings > Anti-spoiler** turns the pictures off.
@@ -28,7 +29,8 @@
   poster can also be removed from that list.
 - A title's page has its description, length, genres, age rating, directors, countries and cast. **Settings > Title page**
   chooses what the page of a movie and of a show has. It can also list writers, studios or networks, keywords, awards,
-  box office, Rotten Tomatoes and Metacritic scores, the trailer and links to other sites.
+  box office, Rotten Tomatoes and Metacritic scores, the trailer and links to other sites. Clicking a name, studio,
+  country or keyword lists its titles.
 - On a title's page, right-click the poster to see it large or save the picture to your PC.
 - A new poster can be another one from TMDB or a picture from your PC. The app keeps its own copy of the picture, and
   people watching your shared library see it too.

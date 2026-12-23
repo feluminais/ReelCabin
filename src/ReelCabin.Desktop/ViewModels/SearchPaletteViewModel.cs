@@ -59,7 +59,7 @@ public sealed partial class PaletteFilterChip(
 }
 
 /// <summary>The palette's sections, in the order they come when they answer the text equally well.</summary>
-public enum PaletteSection { Movies, Shows, People, Genres, Decades }
+public enum PaletteSection { Movies, Shows, People, Genres, Decades, Collections, Studios, Countries, Keywords }
 
 /// <summary>
 /// One line of the palette: a group header ("Library"), a note that cannot be chosen ("Offline"), or a choice.
@@ -742,7 +742,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
             .ThenByDescending(e => e.Library).ThenByDescending(e => e.Interest).ThenBy(e => e.Order).ToList();
     }
 
-    // Movies, shows, people, genres and decades, each under its heading. The section whose best choice answers the text
+    // Movies, shows, people, genres, decades and tags, each under its heading. The section whose best choice answers the text
     // best comes first, so "bob od" leads with Bob Odenkirk and "heat" with the film. Within a section the same rule
     // orders the choices, then library membership, title popularity and provider order.
     private void AddSections(List<PaletteRow> rows, string text)
@@ -760,14 +760,13 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         if (_actions.Browse is { } browse)
         {
             var order = 0;
-            var local = _facetHits.Where(f => f.Kind is FacetKind.Genre or FacetKind.Decade)
-                .Select(f => (f.Kind, TitleNormalizer.Normalize(f.Value))).ToHashSet();
+            var local = _facetHits.Select(f => (f.Kind, TitleNormalizer.Normalize(f.Value))).ToHashSet();
             var facets = _facetHits.Concat(_onlineFacetHits)
-                .Where(f => f.Kind is FacetKind.Genre or FacetKind.Decade)
+                .Where(f => f.Kind is not (FacetKind.Actor or FacetKind.Director))
                 .DistinctBy(f => (f.Kind, TitleNormalizer.Normalize(f.Value)));
             foreach (var facet in facets)
             {
-                var section = facet.Kind == FacetKind.Genre ? PaletteSection.Genres : PaletteSection.Decades;
+                var section = SectionOf(facet.Kind);
                 var isLocal = local.Contains((facet.Kind, TitleNormalizer.Normalize(facet.Value)));
                 var titles = facet.Count == 0 ? "Online" : facet.Count == 1 ? "1 title" : string.Create(CultureInfo.InvariantCulture, $"{facet.Count} titles");
                 Add(section, new Entry(SearchRank.Of(text, facet.Value), isLocal, order++, Item(
@@ -904,6 +903,17 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
     private static PaletteSection SectionOf(TitleKind kind) => kind == TitleKind.Movie ? PaletteSection.Movies : PaletteSection.Shows;
 
+    private static PaletteSection SectionOf(FacetKind kind) => kind switch
+    {
+        FacetKind.Genre => PaletteSection.Genres,
+        FacetKind.Decade => PaletteSection.Decades,
+        FacetKind.Collection => PaletteSection.Collections,
+        FacetKind.Studio => PaletteSection.Studios,
+        FacetKind.Country => PaletteSection.Countries,
+        FacetKind.Keyword => PaletteSection.Keywords,
+        _ => PaletteSection.People,
+    };
+
     private static string HeaderOf(PaletteSection section) => section switch
     {
         PaletteSection.Movies => MoviesHeader,
@@ -911,6 +921,10 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         PaletteSection.People => PeopleHeader,
         PaletteSection.Genres => GenresHeader,
         PaletteSection.Decades => DecadesHeader,
+        PaletteSection.Collections => FieldLabels.Of(TitleFields.Collection, TitleKind.Movie),
+        PaletteSection.Studios => "Studios and networks",
+        PaletteSection.Countries => FieldLabels.Of(TitleFields.Countries, TitleKind.Movie),
+        PaletteSection.Keywords => FieldLabels.Of(TitleFields.Keywords, TitleKind.Movie),
         _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
     };
 

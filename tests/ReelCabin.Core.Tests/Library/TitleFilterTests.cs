@@ -44,6 +44,72 @@ public sealed class TitleFilterTests
     [MemberData(nameof(Cases))]
     public void Matches_EveryFieldThatIsSet(TitleFilter filter, bool expected) => Assert.Equal(expected, filter.Matches(Heat));
 
+    private static readonly FilterSubject Tagged = Heat with
+    {
+        Facts = Heat.Facts! with
+        {
+            Keywords = ["heist", "detective"], Studios = [new StudioRef("Regency", 508)], Countries = ["US"], AgeRating = "R",
+            Collection = "Heat Collection", Writers = [new PersonRef(2, "Michael Mann")], Status = "Ended",
+        },
+    };
+
+    [Theory]
+    [InlineData(TitleFields.Keywords, "Heist", true)]
+    [InlineData(TitleFields.Keywords, "Regency", false)]
+    [InlineData(TitleFields.Studios, "Regency", true)]
+    [InlineData(TitleFields.Countries, "United States", true)]
+    [InlineData(TitleFields.AgeRating, "R", true)]
+    [InlineData(TitleFields.AgeRating, "PG", false)]
+    [InlineData(TitleFields.Collection, "Heat Collection", true)]
+    [InlineData(TitleFields.Writers, "Michael Mann", true)]
+    [InlineData(TitleFields.Status, "Ended", true)]
+    public void ATag_MatchesTitlesThatHaveIt(TitleFields field, string value, bool expected)
+    {
+        var filter = new TitleFilter { Tags = [new TitleTag(field, value)] };
+
+        Assert.Equal(expected, filter.Matches(Tagged));
+        Assert.False(filter.Matches(Heat));
+        Assert.False(filter.Matches(Unknown));
+    }
+
+    [Fact]
+    public void EveryTagHasToMatch()
+    {
+        Assert.True(new TitleFilter { Tags = [new(TitleFields.Keywords, "heist"), new(TitleFields.AgeRating, "R")] }.Matches(Tagged));
+        Assert.False(new TitleFilter { Tags = [new(TitleFields.Keywords, "heist"), new(TitleFields.AgeRating, "PG")] }.Matches(Tagged));
+    }
+
+    [Fact]
+    public void EveryTag_IsAFieldTheCatalogFiltersBy() => Assert.All(TitleTags.Fields, field =>
+        Assert.True((FieldCatalog.Filters(TitleKind.Movie) | FieldCatalog.Filters(TitleKind.Show)).HasFlag(field), $"{field}"));
+
+    [Theory]
+    [InlineData("heis", FacetKind.Keyword, "heist")]
+    [InlineData("regency", FacetKind.Studio, "Regency")]
+    [InlineData("united st", FacetKind.Country, "United States")]
+    [InlineData("heat coll", FacetKind.Collection, "Heat Collection")]
+    public void Facets_FindTags_AndTheirFilterFindsTheTitles(string query, FacetKind kind, string value)
+    {
+        var facet = Assert.Single(Facets.Find(query, [Tagged, Heat], 5));
+
+        Assert.Equal(new Facet(kind, value, 1), facet);
+        Assert.True(facet.ToFilter().Matches(Tagged));
+        Assert.False(facet.ToFilter().Matches(Heat));
+    }
+
+    [Fact]
+    public void Facets_LimitEachKind_SoKeywordsLeaveThePeopleIn()
+    {
+        var facts = new TitleFacts([], [new PersonRef(1, "Manuel Mandy")], [])
+        {
+            Keywords = ["man", "man eater", "man hunt", "man vs machine"],
+        };
+
+        var found = Facets.Find("man", [Heat with { Facts = facts }], 2);
+
+        Assert.Equal([FacetKind.Keyword, FacetKind.Keyword, FacetKind.Actor], found.Select(f => f.Kind));
+    }
+
     [Fact]
     public void AnUnknownValue_DoesNotMatchAFilterOnIt()
     {

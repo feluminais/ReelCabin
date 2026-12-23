@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Globalization;
 
@@ -28,8 +29,13 @@ public static class Countries
 
     private static readonly Lazy<FrozenDictionary<string, string>> Codes = new(BuildCodes);
 
+    // The filters and the search name the countries of every title, and Windows builds a whole region for each answer.
+    private static readonly ConcurrentDictionary<string, string> Asked = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The English name of a country, or the code itself when neither the app nor Windows knows it.</summary>
-    public static string Name(string code)
+    public static string Name(string code) => Asked.GetOrAdd(code, NameOf);
+
+    private static string NameOf(string code)
     {
         if (Names.TryGetValue(code, out var known)) return known;
 

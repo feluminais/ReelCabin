@@ -5,6 +5,17 @@ namespace ReelCabin.Desktop.ViewModels;
 /// <summary>What the app calls a field of a title: on its page, in the settings and in the filters.</summary>
 public static class FieldLabels
 {
+    /// <summary>One value of a tag: "Keyword", "Studio".</summary>
+    public static string One(TitleFields field, TitleKind kind) => (field, kind) switch
+    {
+        (TitleFields.Studios, TitleKind.Show) => "Network",
+        (TitleFields.Studios, _) => "Studio",
+        (TitleFields.Countries, _) => "Country",
+        (TitleFields.Writers, _) => "Writer",
+        (TitleFields.Keywords, _) => "Keyword",
+        _ => Of(field, kind),
+    };
+
     public static string Of(TitleFields field, TitleKind kind) => (field, kind) switch
     {
         (TitleFields.Director, TitleKind.Show) => "Creators",
