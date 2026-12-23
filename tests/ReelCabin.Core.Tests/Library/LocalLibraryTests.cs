@@ -570,7 +570,7 @@ public sealed class LocalLibraryTests : IDisposable
 
         _library.Rename(TargetKind.Title, movie, null);
         Assert.Equal("Heat", _library.Title(movie)!.Name);
-        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM overrides"));
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM title_overrides"));
     }
 
     [Fact]

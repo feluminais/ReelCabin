@@ -1,7 +1,8 @@
 -- Schema for a new database. Applied once by LibraryDatabase when PRAGMA user_version is 0. An older
 -- database is migrated step by step there instead.
 -- Timestamps are ISO 8601 text. Booleans are 0/1 integers.
--- Tables an overrides row can point at use AUTOINCREMENT so a deleted id is never reused (overrides has no foreign key).
+-- Tables whose ids leave the database (the API, Activity links, a phone's downloads) use AUTOINCREMENT, so a deleted
+-- id is never given to something else.
 
 CREATE TABLE folders (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -195,15 +196,40 @@ CREATE TABLE recent_dismissed (
 );
 CREATE INDEX ix_recent_dismissed_title ON recent_dismissed(title_id);
 
--- target_id points at a title or a file depending on target_kind, so it has no foreign key. poster_path is a
--- title's chosen poster: another TMDB image, or a picture copied into the app's data (see CustomPosters).
-CREATE TABLE overrides (
-    target_kind  TEXT    NOT NULL,
-    target_id    INTEGER NOT NULL,
+-- What the person at this PC set over the scanned files (OverrideStore): a display name, a hide, a title's poster. A
+-- row that says none of them is deleted. poster_path is another TMDB image, or a picture copied into the app's data
+-- (see CustomPosters).
+CREATE TABLE title_overrides (
+    title_id     INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
     display_name TEXT,
     hidden       INTEGER NOT NULL DEFAULT 0,
-    poster_path  TEXT,
-    PRIMARY KEY (target_kind, target_id)
+    poster_path  TEXT
+);
+
+CREATE TABLE season_overrides (
+    title_id     INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+    season       INTEGER NOT NULL,
+    display_name TEXT,
+    hidden       INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (title_id, season)
+);
+
+CREATE TABLE episode_overrides (
+    episode_id   INTEGER PRIMARY KEY REFERENCES episodes(id) ON DELETE CASCADE,
+    display_name TEXT,
+    hidden       INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE file_overrides (
+    file_id      INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+    display_name TEXT,
+    hidden       INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE folder_overrides (
+    folder_id    INTEGER PRIMARY KEY REFERENCES folders(id) ON DELETE CASCADE,
+    display_name TEXT,
+    hidden       INTEGER NOT NULL DEFAULT 0
 );
 
 -- Per-title audio and subtitle overrides. A row exists only when at least one of the two is set.

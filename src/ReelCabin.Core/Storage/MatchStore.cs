@@ -377,14 +377,13 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
                 args, transaction);
             connection.Execute(
                 """
-                INSERT INTO overrides(target_kind, target_id, display_name, hidden)
-                SELECT 'file', @fileId, display_name, hidden FROM overrides WHERE target_kind = 'file' AND target_id = @oldId
-                ON CONFLICT(target_kind, target_id) DO UPDATE SET
-                    display_name = COALESCE(overrides.display_name, excluded.display_name),
-                    hidden = MAX(overrides.hidden, excluded.hidden)
+                INSERT INTO file_overrides(file_id, display_name, hidden)
+                SELECT @fileId, display_name, hidden FROM file_overrides WHERE file_id = @oldId
+                ON CONFLICT(file_id) DO UPDATE SET
+                    display_name = COALESCE(file_overrides.display_name, excluded.display_name),
+                    hidden = MAX(file_overrides.hidden, excluded.hidden)
                 """,
                 args, transaction);
-            connection.Execute("DELETE FROM overrides WHERE target_kind = 'file' AND target_id = @oldId", args, transaction);
             connection.Execute("DELETE FROM files WHERE id = @oldId", args, transaction);
             replaced++;
         }
@@ -570,12 +569,12 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     private static bool CarryEdits(SqliteConnection connection, SqliteTransaction transaction, int placeholderId, int titleId)
     {
         var from = connection.QuerySingleOrDefault<(string? Name, string? Poster)>(
-            "SELECT display_name, poster_path FROM overrides WHERE target_kind = 'title' AND target_id = @placeholderId",
+            "SELECT display_name, poster_path FROM title_overrides WHERE title_id = @placeholderId",
             new { placeholderId }, transaction);
         if (from.Name is null && from.Poster is null) return false;
 
         var before = connection.QuerySingleOrDefault<(string? Name, string? Poster)>(
-            "SELECT display_name, poster_path FROM overrides WHERE target_kind = 'title' AND target_id = @titleId",
+            "SELECT display_name, poster_path FROM title_overrides WHERE title_id = @titleId",
             new { titleId }, transaction);
         var name = before.Name is null ? from.Name : null;
         var poster = before.Poster is null ? from.Poster : null;
@@ -583,16 +582,16 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
 
         connection.Execute(
             """
-            INSERT INTO overrides(target_kind, target_id, display_name, hidden, poster_path) VALUES ('title', @titleId, @name, 0, @poster)
-            ON CONFLICT(target_kind, target_id) DO UPDATE SET
-                display_name = COALESCE(overrides.display_name, excluded.display_name),
-                poster_path = COALESCE(overrides.poster_path, excluded.poster_path)
+            INSERT INTO title_overrides(title_id, display_name, poster_path) VALUES (@titleId, @name, @poster)
+            ON CONFLICT(title_id) DO UPDATE SET
+                display_name = COALESCE(title_overrides.display_name, excluded.display_name),
+                poster_path = COALESCE(title_overrides.poster_path, excluded.poster_path)
             """,
             new { titleId, name, poster }, transaction);
         if (poster is not null)
         {
             connection.Execute(
-                "UPDATE overrides SET poster_path = NULL WHERE target_kind = 'title' AND target_id = @placeholderId",
+                "UPDATE title_overrides SET poster_path = NULL WHERE title_id = @placeholderId",
                 new { placeholderId }, transaction);
         }
 
@@ -618,10 +617,9 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
 
         connection.Execute(
             """
-            INSERT INTO overrides(target_kind, target_id, display_name, hidden)
-            SELECT 'file', @fileId, NULL, 1
-            WHERE EXISTS (SELECT 1 FROM overrides WHERE target_kind = 'title' AND target_id = @from AND hidden = 1)
-            ON CONFLICT(target_kind, target_id) DO UPDATE SET hidden = 1
+            INSERT INTO file_overrides(file_id, hidden)
+            SELECT @fileId, 1 WHERE EXISTS (SELECT 1 FROM title_overrides WHERE title_id = @from AND hidden = 1)
+            ON CONFLICT(file_id) DO UPDATE SET hidden = 1
             """,
             new { fileId, from }, transaction);
     }

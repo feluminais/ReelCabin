@@ -160,8 +160,8 @@ public sealed class FileStore(LibraryDatabase db)
     }
 
     /// <summary>
-    /// Forgets these files where they are still marked missing, with their progress and links (by cascade) and the
-    /// names and hides set on the files themselves. A row that is no longer missing stays.
+    /// Forgets these files where they are still marked missing, with all that hangs on them. A row that is no longer
+    /// missing stays.
     /// </summary>
     /// <returns>How many rows went.</returns>
     public int RemoveMissing(IEnumerable<int> ids)
@@ -171,10 +171,7 @@ public sealed class FileStore(LibraryDatabase db)
         var removed = 0;
         foreach (var id in ids)
         {
-            if (connection.Execute("DELETE FROM files WHERE id = @id AND missing = 1", new { id }, transaction) == 0) continue;
-
-            connection.Execute("DELETE FROM overrides WHERE target_kind = 'file' AND target_id = @id", new { id }, transaction);
-            removed++;
+            removed += connection.Execute("DELETE FROM files WHERE id = @id AND missing = 1", new { id }, transaction);
         }
 
         transaction.Commit();

@@ -278,9 +278,8 @@ public sealed partial class LocalLibrary
               AND f.missing = 0
               AND (@all OR f.folder_id IN @allowed)
               AND NOT EXISTS (SELECT 1 FROM folders d WHERE d.id = f.folder_id AND d.enabled = 0)
-              AND NOT EXISTS (SELECT 1 FROM overrides o WHERE o.hidden = 1
-                              AND ((o.target_kind = 'file' AND o.target_id = f.id)
-                                OR (o.target_kind = 'folder' AND o.target_id = f.folder_id)))
+              AND NOT EXISTS (SELECT 1 FROM file_overrides o WHERE o.file_id = f.id AND o.hidden = 1)
+              AND NOT EXISTS (SELECT 1 FROM folder_overrides o WHERE o.folder_id = f.folder_id AND o.hidden = 1)
             """,
             new { all = _viewer.AllowedFolderIds is null, allowed = _viewer.AllowedFolderIds ?? new HashSet<int>() });
     }
