@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import io.github.feluminais.reelcabin.R
@@ -45,10 +46,8 @@ internal fun folderColor(code: String?): Color? {
 internal fun folderCode(color: Color): String = String.format(Locale.ROOT, "#%06X", color.toArgb() and RGB)
 
 /** Draws a folder behind the content: a tab at the top left over a rounded body. */
-internal fun Modifier.folder(color: Color, tabWidth: Dp, tabHeight: Dp, corner: Dp): Modifier = drawWithCache {
-    val shape = folderPath(size, Size(tabWidth.toPx(), tabHeight.toPx()), corner.toPx())
-    onDrawBehind { drawPath(shape, color) }
-}
+internal fun Modifier.folder(color: Color, tabWidth: Dp, tabHeight: Dp, corner: Dp): Modifier =
+    folder(SolidColor(color), tabWidth, tabHeight, corner)
 
 /** As [folder], filled with [brush]. */
 internal fun Modifier.folder(brush: Brush, tabWidth: Dp, tabHeight: Dp, corner: Dp): Modifier = drawWithCache {
