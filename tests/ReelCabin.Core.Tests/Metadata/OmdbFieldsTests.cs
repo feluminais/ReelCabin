@@ -31,7 +31,6 @@ public sealed class OmdbFieldsTests
         Assert.Equal(["Christopher Nolan"], facts.Writers!.Select(w => w.Name));
         Assert.Equal(["US", "GB"], facts.Countries);
         Assert.Equal("PG-13", facts.AgeRating);
-        Assert.Null(facts.Studios);
         Assert.Equal(
             new TitleExtras
             {

@@ -397,7 +397,6 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
                 // A show's writers are who it credits as the creators, above.
                 Writers = kind == TitleKind.Movie && People(t.Writer) is { Count: > 0 } writers ? writers.Take(TitleFacts.MaxWriters).ToList() : null,
                 Countries = Names(t.Country).Select(Countries.Code).OfType<string>().ToList() is { Count: > 0 } countries ? countries : null,
-                Studios = kind == TitleKind.Movie && Names(t.Production).Select(n => new StudioRef(n)).ToList() is { Count: > 0 } studios ? studios : null,
                 AgeRating = AgeRatings.Known(t.Rated),
             },
             From: TitleSource.Omdb,

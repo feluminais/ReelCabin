@@ -34,6 +34,10 @@ public sealed class FieldCatalogTests
         TitleFields.CriticScores | TitleFields.Awards,
         FieldCatalog.GivenBy(TitleSource.Omdb, TitleKind.Movie) & ~FieldCatalog.GivenBy(TitleSource.Tmdb, TitleKind.Movie));
 
+    // Settings would offer a switch that shows nothing.
+    [Fact]
+    public void Omdb_GivesNoStudios() => Assert.False(FieldCatalog.GivenBy(TitleSource.Omdb, TitleKind.Movie).HasFlag(TitleFields.Studios));
+
     // Nothing OMDb alone has is on until someone switches it on, so a TMDB title costs no OMDb request.
     [Theory]
     [InlineData(TitleKind.Movie)]

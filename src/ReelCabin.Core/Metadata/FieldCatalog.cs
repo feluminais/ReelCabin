@@ -79,7 +79,7 @@ public static class FieldCatalog
         new(TitleFields.ReleaseDate, Every, Every),
         new(TitleFields.Status, TitleSource.None, Tmdb, Filter: true),
         new(TitleFields.Episodes, TitleSource.None, Every),
-        new(TitleFields.Studios, Every, TmdbOrWiki, Filter: true),
+        new(TitleFields.Studios, TmdbOrWiki, TmdbOrWiki, Filter: true), // OMDb has a place for a movie's, and "N/A" in it
         new(TitleFields.Collection, TmdbOrWiki, TitleSource.None, Filter: true),
         new(TitleFields.Keywords, Tmdb, Tmdb, Filter: true),
         new(TitleFields.CriticScores, Omdb, Omdb),

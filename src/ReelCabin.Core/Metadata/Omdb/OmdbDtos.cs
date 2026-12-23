@@ -34,7 +34,6 @@ internal sealed class OmdbTitle
     [JsonPropertyName("Awards")] public string? Awards { get; set; }
     [JsonPropertyName("Ratings")] public List<OmdbScore>? Ratings { get; set; }
     [JsonPropertyName("BoxOffice")] public string? BoxOffice { get; set; }
-    [JsonPropertyName("Production")] public string? Production { get; set; }
     [JsonPropertyName("Website")] public string? Website { get; set; }
 }
 

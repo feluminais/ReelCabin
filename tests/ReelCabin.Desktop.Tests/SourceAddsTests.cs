@@ -7,7 +7,7 @@ namespace ReelCabin.Desktop.Tests;
 public sealed class SourceAddsTests
 {
     private const string TmdbOnly =
-        "TMDB ratings, full cast, episode pictures, online filters, tagline, status, networks, movie series, keywords, trailer";
+        "TMDB ratings, full cast, episode pictures, online filters, tagline, status, studios, networks, movie series, keywords, trailer";
 
     private static AppSettings With(bool tmdb = false, bool omdb = false, bool pack = false, bool wikidata = false) =>
         new() { TmdbKey = tmdb ? "t" : null, OmdbKey = omdb ? "o" : null, ImdbData = pack, Wikidata = wikidata };
@@ -46,7 +46,7 @@ public sealed class SourceAddsTests
     public void WikidataHasNothingOfItsOwn_WithATmdbKey()
     {
         Assert.Null(SourceAdds.Line(TitleSource.Wikidata, With(tmdb: true)));
-        Assert.Equal("Would add networks, movie series", SourceAdds.Line(TitleSource.Wikidata, With(omdb: true)));
+        Assert.Equal("Would add studios, networks, movie series", SourceAdds.Line(TitleSource.Wikidata, With(omdb: true)));
     }
 
     [Fact]
