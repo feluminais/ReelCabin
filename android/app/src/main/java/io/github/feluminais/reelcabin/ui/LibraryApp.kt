@@ -357,7 +357,8 @@ private fun Pages(
     Scaffold(
         modifier,
         contentWindowInsets = WindowInsets(0),
-        snackbarHost = { SnackbarHost(snackbars) },
+        // The tabs hold a message clear of the navigation bar. Without them it needs a space of its own.
+        snackbarHost = { SnackbarHost(snackbars, if (tab == null) Modifier.navigationBarsPadding() else Modifier) },
         // The player shows the bar above its picture.
         topBar = { bar?.takeIf { !playing }?.let { PartyBarView(it, party) } },
         bottomBar = { if (tab != null) BottomTabs(tab, onPick = { navController.openTab(it) }) },
