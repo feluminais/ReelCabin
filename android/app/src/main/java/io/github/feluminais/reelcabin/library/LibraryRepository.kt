@@ -235,9 +235,18 @@ public class LibraryRepository(
     /** What a person acted in and directed. [id] is TMDB's. */
     public suspend fun personCredits(id: Int): Outcome<PersonCredits> = online("search/people/$id") { api.get(it) }
 
-    /** TMDB's titles of a genre. */
-    public suspend fun onlineOfGenre(genre: String): Outcome<List<SearchCandidate>> =
-        online("search/discover?genre=${genre.encoded()}") { api.get(it) }
+    /** TMDB's titles for the text, genre, director and years of [filter]. [directorId] is TMDB's, 0 when unknown. */
+    public suspend fun discover(filter: TitleFilter, directorId: Int = 0): Outcome<List<SearchCandidate>> {
+        val query = listOfNotNull(
+            filter.text?.let { "text=${it.encoded()}" },
+            filter.genre?.let { "genre=${it.encoded()}" },
+            filter.director?.let { "director=${it.encoded()}&directing=true" },
+            directorId.takeIf { it > 0 }?.let { "personId=$it" },
+            filter.yearFrom?.let { "yearFrom=$it" },
+            filter.yearTo?.let { "yearTo=$it" },
+        )
+        return online("search/discover?${query.joinToString("&")}") { api.get(it) }
+    }
 
     /** A title as its source describes it, with everyone in its cast. [tmdbId] as the library has it. */
     public suspend fun titleWithCast(tmdbId: Int, kind: TitleKind): Outcome<TitleDetails> =

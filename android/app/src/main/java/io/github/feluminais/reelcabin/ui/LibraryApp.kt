@@ -96,6 +96,7 @@ import io.github.feluminais.reelcabin.library.LibrarySession
 import io.github.feluminais.reelcabin.library.Link
 import io.github.feluminais.reelcabin.library.MediaKind
 import io.github.feluminais.reelcabin.library.PlaybackSettingsActions
+import io.github.feluminais.reelcabin.library.SearchFilters
 import io.github.feluminais.reelcabin.library.SearchViewModel
 import io.github.feluminais.reelcabin.library.Sessions
 import io.github.feluminais.reelcabin.library.SettingsEvent
@@ -147,6 +148,26 @@ import java.io.File
 @Serializable internal data class PersonRoute(val id: Int, val name: String)
 
 @Serializable internal data class GenreRoute(val name: String)
+
+/** What a search was narrowed to. No director is an empty name, and no years are zeros. */
+@Serializable internal data class NarrowedRoute(val text: String, val director: String, val directorId: Int, val from: Int, val to: Int) {
+    constructor(text: String, filters: SearchFilters) : this(
+        text,
+        filters.director?.name.orEmpty(),
+        filters.director?.id ?: 0,
+        filters.years?.first ?: 0,
+        filters.years?.last ?: 0,
+    )
+
+    val target: BrowseTarget
+        get() = BrowseTarget.Search(
+            SearchFilters(
+                director.takeIf { it.isNotEmpty() }?.let { SearchFilters.Director(it, directorId) },
+                (from..to).takeIf { from > 0 },
+            ),
+            text,
+        )
+}
 
 @Serializable internal data object CollectionsRoute
 
@@ -370,6 +391,18 @@ private fun NavGraphBuilder.searchPage(navController: NavHostController, session
             downloadBadges = badges,
             onOpenPerson = { id, name -> navController.navigate(PersonRoute(id, name)) },
             onOpenGenre = { navController.navigate(GenreRoute(it)) },
+            narrowing = SearchNarrowing(
+                search.filters,
+                search.entry,
+                search.entryText,
+                onOpen = search::onEntryOpened,
+                onType = search::onEntryChanged,
+                onAdd = search::onEntryAdded,
+                onPick = search::onDirectorPicked,
+                onClose = search::onEntryClosed,
+                onChange = search::onFiltersChanged,
+                onBrowse = { navController.navigate(NarrowedRoute(search.query, search.filters)) },
+            ),
         )
     }
 }
@@ -381,6 +414,9 @@ private fun NavGraphBuilder.browsePages(navController: NavHostController, sessio
     }
     composable<GenreRoute> { entry ->
         BrowsePage(navController, session, shared, BrowseTarget.Genre(entry.toRoute<GenreRoute>().name))
+    }
+    composable<NarrowedRoute> { entry ->
+        BrowsePage(navController, session, shared, entry.toRoute<NarrowedRoute>().target)
     }
 }
 
@@ -438,15 +474,18 @@ private fun NavHostController.leaveCollection(id: Int) {
 
 @Composable
 private fun BrowsePage(navController: NavHostController, session: LibrarySession, shared: Shared, target: BrowseTarget) {
-    val browse: BrowseViewModel = viewModel(factory = BrowseViewModel.factory(session.library, target))
+    val browse: BrowseViewModel =
+        viewModel(factory = BrowseViewModel.factory(session.library, target, shared.downloads.badges, session.browseFilters))
     val state by browse.state.collectAsStateWithLifecycle()
     val badges by shared.downloads.badges.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { browse.onLeft() }
     BrowseScreen(
         target = target,
         state = state,
         images = session.images,
         onOpen = { navController.navigate(TitleRoute(it)) },
         onRetry = browse::onRetry,
+        onFilter = browse::onFilter,
         onBack = { navController.navigateUp() },
         downloadBadges = badges,
         menu = shared.menu.value,
@@ -691,6 +730,7 @@ private fun NavGraphBuilder.tabs(
             onOpen = open,
             onSearch = search,
             onRetry = movies::onRetry,
+            onFilter = movies::onFilter,
             status = status.value,
             watching = watching.value,
             downloadBadges = badges,
@@ -709,6 +749,7 @@ private fun NavGraphBuilder.tabs(
             onOpen = open,
             onSearch = search,
             onRetry = shows::onRetry,
+            onFilter = shows::onFilter,
             status = status.value,
             watching = watching.value,
             downloadBadges = badges,

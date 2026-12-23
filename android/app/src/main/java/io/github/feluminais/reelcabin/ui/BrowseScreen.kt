@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,12 +28,15 @@ import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.downloads.DownloadBadge
 import io.github.feluminais.reelcabin.library.BrowseState
 import io.github.feluminais.reelcabin.library.BrowseTarget
+import io.github.feluminais.reelcabin.library.TitleFilter
 import io.github.feluminais.reelcabin.net.PersonDetails
 import io.github.feluminais.reelcabin.net.SearchCandidate
 import io.github.feluminais.reelcabin.ui.library.BackButton
 import io.github.feluminais.reelcabin.ui.library.CardGrid
 import io.github.feluminais.reelcabin.ui.library.CardMenu
 import io.github.feluminais.reelcabin.ui.library.CardTitle
+import io.github.feluminais.reelcabin.ui.library.FilterSheet
+import io.github.feluminais.reelcabin.ui.library.FiltersButton
 import io.github.feluminais.reelcabin.ui.library.OnlineNote
 import io.github.feluminais.reelcabin.ui.library.OnlineTitleSheet
 import io.github.feluminais.reelcabin.ui.library.PageLoading
@@ -51,8 +55,8 @@ import java.time.format.DateTimeParseException
 import java.time.format.FormatStyle
 
 /**
- * A person's page or a genre's: for a person their photo and who they are, then the library's titles and the ones the
- * library doesn't have, which open as a sheet.
+ * The page of a person, a genre or a filtered search: for a person their photo and who they are, then the library's
+ * titles and the ones the library doesn't have, which open as a sheet. The filters apply to both.
  */
 @OptIn(ExperimentalMaterial3Api::class) // TopAppBar is still marked experimental in Material 3 1.4.
 @Composable
@@ -62,21 +66,39 @@ public fun BrowseScreen(
     images: ImageLoader,
     onOpen: (titleId: Int) -> Unit,
     onRetry: () -> Unit,
+    onFilter: (TitleFilter) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     downloadBadges: Map<Int, DownloadBadge> = emptyMap(),
     menu: CardMenu? = null,
 ) {
     var sheet by remember { mutableStateOf<SearchCandidate?>(null) }
+    var filtering by rememberSaveable { mutableStateOf(false) }
+    val filtered = state.filter.count > 0
+    val nothing = stringResource(if (filtered) R.string.library_no_matches else R.string.browse_nothing)
     Scaffold(
         modifier,
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
-                    if (target is BrowseTarget.Genre) Text(target.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    when (target) {
+                        is BrowseTarget.Genre -> Text(target.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        is BrowseTarget.Person -> Unit
+                        is BrowseTarget.Search -> Text(
+                            searchLabel(target.filters, target.text),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 },
                 navigationIcon = { BackButton(onBack) },
+                actions = {
+                    if (filtered || state.library.isNotEmpty() || state.online.isNotEmpty()) {
+                        FiltersButton(state.filter, onClick = { filtering = true })
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -87,7 +109,7 @@ public fun BrowseScreen(
     ) { padding ->
         when {
             state.loading -> PageLoading(Modifier.padding(padding))
-            state.isEmpty && target is BrowseTarget.Genre -> PageMessage(stringResource(R.string.browse_nothing), Modifier.padding(padding))
+            state.isEmpty && target !is BrowseTarget.Person -> PageMessage(nothing, Modifier.padding(padding))
             else -> BrowseGrid(
                 target,
                 state,
@@ -102,6 +124,7 @@ public fun BrowseScreen(
         }
     }
     sheet?.let { OnlineTitleSheet(it, images, onDismiss = { sheet = null }) }
+    if (filtering) FilterSheet(state.filter, state.options, onFilter, onDismiss = { filtering = false }, results = true)
 }
 
 @Composable
@@ -143,6 +166,9 @@ private fun BrowseGrid(
         }
         if (state.online.isEmpty() && (state.lookingOnline || state.onlineFailed)) {
             wide(KEY_NOTE) { OnlineNote(looking = state.lookingOnline, onRetry = onRetry) }
+        }
+        if (state.isEmpty && state.filter.count > 0) {
+            wide(KEY_NOTE) { Heading(stringResource(R.string.library_no_matches), rule = true) }
         }
         items(state.online, key = { "${it.kind}:${it.tmdbId}" }, contentType = { CARD }) { title ->
             PosterCard(

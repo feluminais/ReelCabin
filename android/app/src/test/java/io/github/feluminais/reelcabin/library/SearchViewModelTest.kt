@@ -1,12 +1,18 @@
 package io.github.feluminais.reelcabin.library
 
 import io.github.feluminais.reelcabin.TestViewModels
+import io.github.feluminais.reelcabin.net.OnlineState
+import io.github.feluminais.reelcabin.net.PersonCandidate
+import io.github.feluminais.reelcabin.net.PersonRef
+import io.github.feluminais.reelcabin.net.TitleFacts
 import io.github.feluminais.reelcabin.net.TitleKind
 import io.github.feluminais.reelcabin.net.fixture
 import io.github.feluminais.reelcabin.net.fixtureList
+import io.github.feluminais.reelcabin.ui.previewCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -21,6 +27,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import io.github.feluminais.reelcabin.net.SearchResults as ServerSearchResults
 
 // setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope. Both are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -142,5 +149,110 @@ class SearchViewModelTest {
 
         assertEquals(listOf(7), found.hits.map { it.titleId })
         assertTrue(found.online.isEmpty())
+    }
+
+    @Test
+    fun ADirector_IsPickedFromThoseWhoDirect_AndTheQueryComesBack() = runTest(main) {
+        val test = directors()
+        val vm = viewModels.add(SearchViewModel(test.library))
+        vm.onQueryChanged("heat")
+
+        vm.onEntryOpened(FilterEntry.Director)
+        assertEquals(SearchResults.Idle, vm.results.value)
+        vm.onEntryChanged("mann")
+        val found = vm.results.first { it is SearchResults.Hits && !it.lookingOnline } as SearchResults.Hits
+        // Aimee Mann acts, so she isn't offered.
+        assertEquals(listOf("Michael Mann", "Delbert Mann"), found.people.map { it.name })
+        assertEquals("/mann.jpg", found.people[0].profilePath)
+
+        vm.onDirectorPicked(found.people[0])
+        assertEquals(null, vm.entry)
+        assertEquals("heat", vm.query)
+        assertEquals(SearchFilters(SearchFilters.Director("Michael Mann", 638)), vm.filters)
+        assertEquals(SearchResults.Idle, vm.results.value)
+    }
+
+    @Test
+    fun ATypedDirector_IsTheOneOfThatName_OrStaysAsTyped() = runTest(main) {
+        val test = directors()
+        val vm = viewModels.add(SearchViewModel(test.library))
+
+        vm.onEntryOpened(FilterEntry.Director)
+        vm.onEntryAdded()
+        assertEquals(FilterEntry.Director, vm.entry)
+        vm.onEntryChanged("delbert mann")
+        vm.onEntryAdded()
+        eventually { vm.entry == null }
+        assertEquals(SearchFilters.Director("Delbert Mann", 2), vm.filters.director)
+
+        vm.onEntryOpened(FilterEntry.Director)
+        vm.onEntryChanged("mann")
+        vm.onEntryAdded()
+        eventually { vm.entry == null }
+        assertEquals(SearchFilters.Director("mann"), vm.filters.director)
+    }
+
+    @Test
+    fun Years_TakeDigitsOnly_AndOnlyYearsInOrder() {
+        val vm = viewModels.add(SearchViewModel(TestLibrary(TestScope(main)).also(libraries::add).library))
+
+        vm.onEntryOpened(FilterEntry.Year)
+        vm.onEntryChanged("19x95 7")
+        assertEquals("1995", vm.entryText)
+        vm.onEntryAdded()
+        assertEquals(1995..1995, vm.filters.years)
+
+        vm.onEntryOpened(FilterEntry.Years)
+        listOf("1990", "19991990", "18001990", "1990210").forEach {
+            vm.onEntryChanged(it)
+            vm.onEntryAdded()
+            assertEquals(FilterEntry.Years, vm.entry, it)
+        }
+        vm.onEntryChanged("1990 1999")
+        vm.onEntryAdded()
+        assertEquals(1990..1999, vm.filters.years)
+
+        vm.onEntryOpened(FilterEntry.Years)
+        vm.onEntryChanged("2000")
+        vm.onEntryClosed()
+        assertEquals(1990..1999, vm.filters.years)
+        assertEquals("", vm.entryText)
+    }
+
+    @Test
+    fun WithAFilterOn_TypingLooksUpNothing_UntilItIsOff() = runTest(main) {
+        val test = TestLibrary(this).also(libraries::add)
+        test.routes.on("search/local") { json(fixtureList("TitleCard")) }
+        val vm = viewModels.add(SearchViewModel(test.library))
+        vm.onFiltersChanged(SearchFilters(years = 1990..1999))
+
+        vm.onQueryChanged("heat")
+        assertEquals(SearchResults.Idle, vm.results.value)
+        vm.onFiltersChanged(SearchFilters())
+
+        vm.results.first { it is SearchResults.Hits }
+        assertEquals(1, test.routes.count("search/local"))
+    }
+
+    // The library credits Michael Mann as a director, and TMDB knows two more people of that name.
+    private fun TestScope.directors(): TestLibrary {
+        val test = TestLibrary(this).also(libraries::add)
+        val heat = previewCard(7, "Heat", 1995)
+            .copy(facts = TitleFacts(emptyList(), listOf(PersonRef(9, "Aimee Mann")), listOf(PersonRef(638, "Michael Mann"))))
+        test.routes.on("titles") { json(listOf(heat)) }.on("titles") { json("[]") }.on("search") {
+            json(
+                ServerSearchResults(
+                    library = emptyList(),
+                    online = emptyList(),
+                    state = OnlineState.Ok,
+                    people = listOf(
+                        PersonCandidate(638, "Michael Mann", "Directing", "/mann.jpg"),
+                        PersonCandidate(2, "Delbert Mann", "Directing"),
+                        PersonCandidate(9, "Aimee Mann", "Acting"),
+                    ),
+                ),
+            )
+        }
+        return test
     }
 }

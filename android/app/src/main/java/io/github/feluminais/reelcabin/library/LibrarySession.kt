@@ -109,6 +109,7 @@ public class LibrarySession(
     public val streams: StreamProxy = StreamProxy(api, onListening = playing)
     public val downloadSource: DownloadSource = DownloadSource(api) { Owner(accountProfile.state.value.accountName, fingerprint) }
     public val parties: PartyService = RemotePartyService(api, monitor, scope)
+    public val browseFilters: KeptFilters = KeptFilters(SystemClock::elapsedRealtime)
 
     /**
      * The watch-together room this phone is in. A session closed without leaving drops out once its reports stop. Its

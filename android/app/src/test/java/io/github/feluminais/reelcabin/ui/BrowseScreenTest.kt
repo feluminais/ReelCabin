@@ -53,6 +53,7 @@ class BrowseScreenTest {
                     previewImages(),
                     onOpen = { opened += it },
                     onRetry = {},
+                    onFilter = {},
                     onBack = {},
                 )
             }

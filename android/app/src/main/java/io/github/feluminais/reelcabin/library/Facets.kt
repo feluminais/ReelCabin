@@ -6,12 +6,13 @@ import java.text.Normalizer
 import java.util.Locale
 
 /**
- * The people credited in [titles] whose name matches [query], best match first, then the most credited.
+ * The people credited in [titles] whose name matches [query], best match first, then the most credited. With
+ * [directing], only those who directed.
  *
  * Keep in step with Facets.cs: the shortest text that finds a person or a genre, and whole names before the start of
  * a name before the start of a word.
  */
-internal fun findPeople(titles: List<TitleCard>, query: String, limit: Int): List<SearchPerson> {
+internal fun findPeople(titles: List<TitleCard>, query: String, limit: Int, directing: Boolean = false): List<SearchPerson> {
     val typed = query.folded()
     if (typed.length < MIN_PERSON_LENGTH) return emptyList()
     val found = mutableMapOf<String, SearchPerson>()
@@ -27,7 +28,7 @@ internal fun findPeople(titles: List<TitleCard>, query: String, limit: Int): Lis
             found[key] = before?.copy(inLibrary = before.inLibrary + more)
                 ?: SearchPerson(person.id, person.name, department, inLibrary = 1)
         }
-        facts.cast.forEach { add(it, ACTING) }
+        if (!directing) facts.cast.forEach { add(it, ACTING) }
         facts.directors.forEach { add(it, DIRECTING) }
     }
     return found.values

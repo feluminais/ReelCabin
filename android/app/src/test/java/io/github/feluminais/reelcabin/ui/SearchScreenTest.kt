@@ -123,6 +123,46 @@ class SearchScreenTest {
         assertEquals(1, backs)
     }
 
+    @Test
+    fun ADirectorAndYears_BecomeChips_ThatLeadToTheirResults_AndComeOff() {
+        test.routes.on("titles") { json("[${cardJson(41, "Heat")}]") }.on("titles") { json("[]") }
+        show()
+
+        compose.onNodeWithText(text(R.string.search_director)).performClick()
+        compose.onNodeWithText(text(R.string.search_director_hint)).assertExists()
+        compose.onNode(hasSetTextAction()).performTextInput("mann")
+        compose.waitForText("Michael Mann")
+        compose.onNodeWithText("Michael Mann").performClick()
+        compose.onNodeWithText(text(R.string.search_years)).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("19901999")
+        compose.onNodeWithText("1990–1999").assertExists()
+        compose.onNodeWithText(text(R.string.search_filter_add)).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("heat")
+
+        compose.onNodeWithText("Director: Michael Mann · Years: 1990–1999 · heat").assertExists()
+        compose.onNodeWithText(text(R.string.search_browse)).performClick()
+        assertEquals(listOf("results"), browsed)
+        compose.onNodeWithText(text(R.string.search_year)).assertDoesNotExist()
+
+        compose.onNodeWithText("Director: Michael Mann").performClick()
+        compose.onNodeWithText("Years: 1990–1999").performClick()
+        compose.onNodeWithText(text(R.string.search_browse)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.search_year)).assertExists()
+    }
+
+    @Test
+    fun Back_LeavesAFiltersEntryFirst() {
+        show()
+        compose.onNode(hasSetTextAction()).performTextInput("heat")
+        compose.onNodeWithText(text(R.string.search_year)).performClick()
+        compose.onNodeWithText("heat").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription(text(R.string.library_back)).performClick()
+
+        compose.onNodeWithText("heat").assertExists()
+        assertEquals(0, backs)
+    }
+
     private fun show() {
         val search = store.make { SearchViewModel(test.library, pause = Duration.ZERO) }
         compose.setContent {
@@ -137,6 +177,18 @@ class SearchScreenTest {
                     onBack = { backs++ },
                     onOpenPerson = { id, name -> browsed += "$id $name" },
                     onOpenGenre = { browsed += it },
+                    narrowing = SearchNarrowing(
+                        search.filters,
+                        search.entry,
+                        search.entryText,
+                        onOpen = search::onEntryOpened,
+                        onType = search::onEntryChanged,
+                        onAdd = search::onEntryAdded,
+                        onPick = search::onDirectorPicked,
+                        onClose = search::onEntryClosed,
+                        onChange = search::onFiltersChanged,
+                        onBrowse = { browsed += "results" },
+                    ),
                 )
             }
         }

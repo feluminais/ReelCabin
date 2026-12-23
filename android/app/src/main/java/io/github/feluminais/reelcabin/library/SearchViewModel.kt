@@ -65,10 +65,24 @@ public sealed interface SearchResults {
  * Search: the library's titles, the people and genres in it, and what TMDB knows that match what is typed. The library
  * answers first, offline too. It asks once typing pauses for [pause], and TMDB after one more pause. A newer query
  * cancels the one on its way.
+ *
+ * A director or years narrow it. Each is typed in the search field's place, as the [entry]. With [filters] on nothing
+ * is looked up here: the page of [BrowseTarget.Search] lists the titles.
  */
 public class SearchViewModel(private val library: LibraryRepository, private val pause: Duration = PAUSE) : ViewModel() {
     /** The search field's text, as snapshot state for the reason given at ConnectViewModel.form. */
     public var query: String by mutableStateOf("")
+        private set
+
+    /** The filter being typed in place of the query, or null. */
+    public var entry: FilterEntry? by mutableStateOf(null)
+        private set
+
+    /** What is typed for [entry]: a name, or the digits of one year or two. */
+    public var entryText: String by mutableStateOf("")
+        private set
+
+    public var filters: SearchFilters by mutableStateOf(SearchFilters())
         private set
 
     private val _results = MutableStateFlow<SearchResults>(SearchResults.Idle)
@@ -78,6 +92,70 @@ public class SearchViewModel(private val library: LibraryRepository, private val
 
     public fun onQueryChanged(text: String) {
         query = text
+        look(text.takeIf { filters.isEmpty }.orEmpty(), ::search)
+    }
+
+    public fun onEntryOpened(kind: FilterEntry) {
+        entry = kind
+        onEntryChanged("")
+    }
+
+    public fun onEntryChanged(text: String) {
+        when (entry) {
+            null -> return
+            FilterEntry.Director -> {
+                entryText = text
+                look(text, ::searchDirectors)
+            }
+            FilterEntry.Year, FilterEntry.Years -> {
+                val years = if (entry == FilterEntry.Years) 2 else 1
+                entryText = text.filter { it in '0'..'9' }.take(years * SearchFilters.YEAR_LENGTH)
+                look("", ::searchDirectors)
+            }
+        }
+    }
+
+    /** Back to the query as it was. */
+    public fun onEntryClosed() {
+        entry = null
+        entryText = ""
+        onQueryChanged(query)
+    }
+
+    /** Takes what is typed for the entry. A name goes to the director it is of, once the search for it has answered. */
+    public fun onEntryAdded() {
+        val typed = entryText.trim()
+        when (val kind = entry) {
+            null -> Unit
+            FilterEntry.Director -> if (typed.isNotEmpty()) {
+                viewModelScope.launch {
+                    searching?.join()
+                    if (entry != kind || entryText.trim() != typed) return@launch
+                    val found = (_results.value as? SearchResults.Hits)?.people.orEmpty()
+                    val person = found.firstOrNull { it.name.words() == typed.words() } ?: found.singleOrNull()
+                    add(filters.copy(director = SearchFilters.Director(person?.name ?: typed, person?.id ?: 0)))
+                }
+            }
+            FilterEntry.Year, FilterEntry.Years ->
+                SearchFilters.yearsOf(kind, typed)?.let { add(filters.copy(years = it)) }
+        }
+    }
+
+    public fun onDirectorPicked(person: SearchPerson) {
+        add(filters.copy(director = SearchFilters.Director(person.name, person.id)))
+    }
+
+    public fun onFiltersChanged(filters: SearchFilters) {
+        this.filters = filters
+        onQueryChanged(query)
+    }
+
+    private fun add(filters: SearchFilters) {
+        this.filters = filters
+        onEntryClosed()
+    }
+
+    private fun look(text: String, search: suspend (String) -> Unit) {
         searching?.cancel()
         if (text.isBlank()) {
             _results.value = SearchResults.Idle
@@ -85,6 +163,22 @@ public class SearchViewModel(private val library: LibraryRepository, private val
         }
         _results.value = SearchResults.Searching
         searching = viewModelScope.launch { search(text.trim()) }
+    }
+
+    private suspend fun searchDirectors(text: String) {
+        delay(pause)
+        val local = SearchResults.Hits(emptyList(), findPeople(library.allTitles(), text, MAX_PEOPLE, directing = true))
+        val asks = text.length >= MIN_ONLINE_LENGTH && !library.unreachable
+        if (asks) {
+            _results.value = local.copy(lookingOnline = true)
+            delay(pause)
+        }
+        val found = when (val outcome = if (asks) library.searchOnline(text) else null) {
+            null -> local
+            is Outcome.Ok -> local.copy(people = local.people.with(outcome.value.directors()))
+            is Outcome.Err -> local.copy(onlineFailed = true)
+        }
+        _results.value = if (found.isEmpty && !found.onlineFailed) SearchResults.NoMatches else found
     }
 
     private suspend fun search(text: String) {
@@ -137,6 +231,8 @@ public class SearchViewModel(private val library: LibraryRepository, private val
                 onlineFailed = found.state !in setOf(OnlineState.Ok, OnlineState.NoKey, OnlineState.TooShort),
             )
         }
+
+        private fun ServerSearchResults.directors() = copy(people = people.orEmpty().filter { it.department == DIRECTING })
 
         /** The library's people with the photo TMDB has of them, then the people only TMDB found. */
         private fun List<SearchPerson>.with(found: ServerSearchResults): List<SearchPerson> {

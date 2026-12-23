@@ -581,6 +581,11 @@ public static class GuideTopics
                         new("Another player", ["The app asks whether you finished."]),
                     ],
                     [16, 14])),
+                new("Find a title",
+                [
+                    "Director, Year, Years (in Search): type a director, a year or two years, then tap Add. Tap Browse results to see every match on one page.",
+                    "Filters (on Movies, Shows and a page of results): watched state, genre, actor, director or creator, decade, rating, length, language.",
+                ]),
                 new("Collections and progress",
                 [
                     "Press and hold a poster: Add to collection, Reset progress (once the title is watched or started), Remove from Recently added (on Home's Recently added row) or Remove from collection (in a collection).",

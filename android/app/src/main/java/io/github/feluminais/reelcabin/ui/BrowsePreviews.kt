@@ -7,9 +7,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import io.github.feluminais.reelcabin.library.BrowseState
 import io.github.feluminais.reelcabin.library.BrowseTarget
 import io.github.feluminais.reelcabin.library.BrowseTitle
+import io.github.feluminais.reelcabin.library.FilterEntry
+import io.github.feluminais.reelcabin.library.SearchFilters
 import io.github.feluminais.reelcabin.library.SearchHit
 import io.github.feluminais.reelcabin.library.SearchPerson
 import io.github.feluminais.reelcabin.library.SearchResults
+import io.github.feluminais.reelcabin.library.TitleFilter
 import io.github.feluminais.reelcabin.net.PersonDetails
 import io.github.feluminais.reelcabin.net.SearchCandidate
 import io.github.feluminais.reelcabin.net.TitleKind
@@ -57,7 +60,7 @@ private val person = BrowseState(
 @Composable
 private fun Browse(target: BrowseTarget, state: BrowseState) {
     ReelCabinTheme {
-        BrowseScreen(target, state, previewImages(), onOpen = {}, onRetry = {}, onBack = {})
+        BrowseScreen(target, state, previewImages(), onOpen = {}, onRetry = {}, onFilter = {}, onBack = {})
     }
 }
 
@@ -90,6 +93,40 @@ internal fun PersonOfflinePreview() {
 @Composable
 internal fun GenrePreview() {
     Browse(BrowseTarget.Genre("Crime"), person.copy(person = null))
+}
+
+private val narrowed = SearchFilters(SearchFilters.Director("Michael Mann", 638), 1990..1999)
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, fontScale = 1.3f)
+@Composable
+internal fun NarrowedPreview() {
+    Browse(BrowseTarget.Search(narrowed, "heat"), person.copy(person = null, filter = TitleFilter(decade = 1990)))
+}
+
+@Composable
+private fun SearchNarrowed(query: String, results: SearchResults, narrowing: SearchNarrowing) {
+    ReelCabinTheme {
+        SearchScreen(query, results, previewImages(), onQueryChange = {}, onOpen = {}, onBack = {}, narrowing = narrowing)
+    }
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 400)
+@Composable
+internal fun SearchFilteredPreview() {
+    SearchNarrowed("heat", SearchResults.Idle, SearchNarrowing(narrowed))
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 500, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun SearchDirectorPreview() {
+    val found = SearchResults.Hits(emptyList(), listOf(SearchPerson(638, "Michael Mann", "Directing", inLibrary = 2)))
+    SearchNarrowed("", found, SearchNarrowing(entry = FilterEntry.Director, entryText = "mann"))
+}
+
+@Preview(showBackground = true, widthDp = 330, heightDp = 300, fontScale = 1.3f)
+@Composable
+internal fun SearchYearsPreview() {
+    SearchNarrowed("", SearchResults.Idle, SearchNarrowing(entry = FilterEntry.Years, entryText = "19901999"))
 }
 
 @Composable

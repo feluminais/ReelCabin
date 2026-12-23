@@ -6,17 +6,23 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.feluminais.reelcabin.core.Outcome
+import io.github.feluminais.reelcabin.downloads.DownloadBadge
 import io.github.feluminais.reelcabin.net.PersonDetails
 import io.github.feluminais.reelcabin.net.SearchCandidate
 import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleKind
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What a browse page is about. */
 public sealed interface BrowseTarget {
@@ -24,6 +30,9 @@ public sealed interface BrowseTarget {
     public data class Person(val id: Int, val name: String) : BrowseTarget
 
     public data class Genre(val name: String) : BrowseTarget
+
+    /** What a search was narrowed to: [filters], and [text] in the name unless it is empty. */
+    public data class Search(val filters: SearchFilters, val text: String) : BrowseTarget
 }
 
 /** A library title on a browse page, with the part its person had in it when that is known. */
@@ -31,7 +40,8 @@ public data class BrowseTitle(val card: TitleCard, val role: String? = null)
 
 /**
  * [library]: the titles the library has, newest first. [online]: the ones it doesn't, most voted first, empty while
- * [lookingOnline] and when the server couldn't say, [onlineFailed]. [person] is who the page is about, once known.
+ * [lookingOnline] and when the server couldn't say, [onlineFailed]. Both hold what matches [filter], and [options] is
+ * what all of them offer it. [person] is who the page is about, once known.
  */
 public data class BrowseState(
     val library: List<BrowseTitle> = emptyList(),
@@ -40,27 +50,56 @@ public data class BrowseState(
     val loading: Boolean = true,
     val lookingOnline: Boolean = true,
     val onlineFailed: Boolean = false,
+    val filter: TitleFilter = TitleFilter(),
+    val options: FilterOptions = FilterOptions(),
 ) {
     val isEmpty: Boolean
         get() = !loading && !lookingOnline && !onlineFailed && library.isEmpty() && online.isEmpty()
 }
 
 /**
- * A person's page or a genre's: the library titles they are in, from what the phone keeps, and the titles the library
- * doesn't have, from the server's search.
+ * The page of a person, a genre or a filtered search: the library titles that belong to it, from what the phone keeps,
+ * and the titles the library doesn't have, from the server's search.
+ *
+ * @param downloads what the phone has of each title, by its id.
  */
-public class BrowseViewModel(private val library: LibraryRepository, public val target: BrowseTarget) : ViewModel() {
-    private val _state = MutableStateFlow(BrowseState())
+public class BrowseViewModel(
+    private val library: LibraryRepository,
+    public val target: BrowseTarget,
+    private val downloads: StateFlow<Map<Int, DownloadBadge>> = MutableStateFlow(emptyMap()),
+    private val kept: KeptFilters = KeptFilters { 0 },
+    private val work: CoroutineDispatcher = Dispatchers.Default,
+) : ViewModel() {
+    private val _state = MutableStateFlow(BrowseState(filter = kept.current()))
     public val state: StateFlow<BrowseState> = _state.asStateFlow()
 
     private var titles: List<TitleCard> = emptyList()
     private var credits: List<SearchCandidate> = emptyList()
     private var asking: Job? = null
 
+    // Everything the page lists, before the filter.
+    private val listed = MutableStateFlow<List<FilterSubject>>(emptyList())
+
     init {
         viewModelScope.launch { readLibrary() }
         viewModelScope.launch { library.changed.collect { readLibrary() } }
+        viewModelScope.launch { downloads.drop(1).collect { show { it } } }
+        viewModelScope.launch {
+            listed.collectLatest { subjects ->
+                val options = withContext(work) { FilterOptions.of(subjects) }
+                _state.update { it.copy(options = options) }
+            }
+        }
         askOnline()
+    }
+
+    public fun onFilter(filter: TitleFilter) {
+        show { it.copy(filter = filter) }
+    }
+
+    /** The page went out of sight. One opened from it starts with its filters. */
+    public fun onLeft() {
+        kept.keep(_state.value.filter)
     }
 
     public fun onRetry() {
@@ -81,7 +120,8 @@ public class BrowseViewModel(private val library: LibraryRepository, public val 
         asking = viewModelScope.launch {
             show { it.copy(lookingOnline = true, onlineFailed = false) }
             val outcome = when (target) {
-                is BrowseTarget.Genre -> library.onlineOfGenre(target.name)
+                is BrowseTarget.Genre -> library.discover(TitleFilter(genre = target.name))
+                is BrowseTarget.Search -> library.discover(target.filters.titles(target.text), target.filters.director?.id ?: 0)
                 is BrowseTarget.Person -> {
                     // Who they are shows as soon as it is known. Without it the page still lists their titles.
                     val who = async { library.person(target.id) }
@@ -100,22 +140,38 @@ public class BrowseViewModel(private val library: LibraryRepository, public val 
     /** Applies [change] with the two lists worked out again from what is known now. */
     private fun show(change: (BrowseState) -> BrowseState) {
         val byId = credits.associateBy { it.kind to it.tmdbId }
+        val asked = (target as? BrowseTarget.Search)?.let { it.filters.titles(it.text) }
         val here = titles.mapNotNull { card ->
             val credit = card.tmdbId?.let { byId[card.kind to it] }
             val belongs = when (target) {
                 is BrowseTarget.Genre -> card.hasGenre(target.name)
                 is BrowseTarget.Person -> credit != null || card.credits(target.id, target.name)
+                is BrowseTarget.Search -> credit != null || asked?.matches(card.subject()) == true
             }
             if (belongs) BrowseTitle(card, credit?.role) else null
         }.sortedWith(compareByDescending<BrowseTitle> { it.card.year ?: 0 }.thenBy { it.card.name })
         val owned: Set<Pair<TitleKind, Int?>> = titles.mapTo(mutableSetOf()) { it.kind to it.tmdbId }
         val elsewhere = credits.filter { (it.kind to it.tmdbId) !in owned }
-        _state.update { change(it).copy(library = here, online = elsewhere) }
+        val badges = downloads.value
+        fun BrowseTitle.subject() = card.subject(downloaded = (badges[card.titleId] ?: DownloadBadge.None) != DownloadBadge.None)
+        listed.value = here.map { it.subject() } + elsewhere.map { it.subject() }
+        _state.update { before ->
+            val next = change(before)
+            next.copy(
+                library = here.filter { next.filter.matches(it.subject()) },
+                online = elsewhere.filter { next.filter.matches(it.subject()) },
+            )
+        }
     }
 
     public companion object {
-        public fun factory(library: LibraryRepository, target: BrowseTarget): ViewModelProvider.Factory = viewModelFactory {
-            initializer { BrowseViewModel(library, target) }
+        public fun factory(
+            library: LibraryRepository,
+            target: BrowseTarget,
+            downloads: StateFlow<Map<Int, DownloadBadge>>,
+            kept: KeptFilters,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { BrowseViewModel(library, target, downloads, kept) }
         }
     }
 }

@@ -1,14 +1,21 @@
 package io.github.feluminais.reelcabin.ui
 
+import android.content.res.Configuration
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.feluminais.reelcabin.R
+import io.github.feluminais.reelcabin.library.FilterOptions
 import io.github.feluminais.reelcabin.library.GridState
 import io.github.feluminais.reelcabin.library.HomeState
 import io.github.feluminais.reelcabin.library.SearchHit
 import io.github.feluminais.reelcabin.library.SearchResults
+import io.github.feluminais.reelcabin.library.Seen
+import io.github.feluminais.reelcabin.library.TitleFilter
 import io.github.feluminais.reelcabin.net.TitleKind
+import io.github.feluminais.reelcabin.ui.library.FilterPanel
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
 
 // Home, Movies and Search in each state they can be in. Previews double as the screenshot tests' cases.
@@ -88,8 +95,39 @@ private fun Movies(state: GridState) {
             onOpen = {},
             onSearch = {},
             onRetry = {},
+            onFilter = {},
         )
     }
+}
+
+private val filter = TitleFilter(genre = "Crime", actor = "Philip Seymour Hoffman", minRating = 7.0, seen = Seen.Unwatched)
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun GridFilteredPreview() {
+    Movies(GridState(previewCards.take(2), loading = false, filter = filter))
+}
+
+@Composable
+private fun Panel(filter: TitleFilter, results: Boolean) {
+    ReelCabinTheme {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            FilterPanel(filter, FilterOptions(), onChange = {}, results = results)
+        }
+    }
+}
+
+// What the sheet holds: a screenshot has no window for the sheet itself.
+@Preview(showBackground = true, widthDp = 390)
+@Composable
+internal fun FiltersPreview() {
+    Panel(TitleFilter(), results = true)
+}
+
+@Preview(showBackground = true, widthDp = 330, fontScale = 1.3f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun FiltersLargeTextPreview() {
+    Panel(filter, results = false)
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)

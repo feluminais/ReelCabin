@@ -117,6 +117,40 @@
     <string name="search_looking_online">Searching online…</string>
     <string name="search_online_failed">Couldn\'t search online</string>
 
+    <string name="search_director">Director</string>
+    <string name="search_year">Year</string>
+    <string name="search_years">Years</string>
+    <string name="search_director_hint">Type a director</string>
+    <string name="search_year_hint">Enter a year (1870–2100)</string>
+    <string name="search_years_hint">Enter two years in order</string>
+    <string name="search_filter_add">Add</string>
+    <string name="search_filter_remove">Remove filter</string>
+    <string name="search_director_value">Director: %1$s</string>
+    <string name="search_year_value">Year: %1$d</string>
+    <string name="search_years_value">Years: %1$d–%2$d</string>
+    <string name="search_browse">Browse results</string>
+
+    <!-- Library: the filters of a page of posters -->
+    <string name="filters">Filters</string>
+    <string name="filters_on">Filters (%1$d)</string>
+    <string name="filters_clear">Clear</string>
+    <string name="filter_any">Any</string>
+    <string name="filter_unwatched">Unwatched</string>
+    <string name="filter_started">Started</string>
+    <string name="filter_watched">Watched</string>
+    <string name="filter_type">Type</string>
+    <string name="filter_genre">Genre</string>
+    <string name="filter_actor">Actor</string>
+    <string name="filter_decade">Decade</string>
+    <string name="filter_decade_value">%1$ds</string>
+    <string name="filter_rating">Rating</string>
+    <string name="filter_rating_value">★ %1$d+</string>
+    <string name="filter_length">Length</string>
+    <string name="filter_length_up_to">Up to %1$d min</string>
+    <string name="filter_length_over">Over 120 min</string>
+    <string name="filter_language">Language</string>
+    <string name="filter_find">Find a name</string>
+
     <!-- Library: a person, a genre, and titles the library doesn't have -->
     <string name="person_actor">Actor</string>
     <string name="person_director">Director</string>

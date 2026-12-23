@@ -192,6 +192,10 @@ internal object ReelCabinIcons {
     /** Back: the chevron the desktop's Back links draw (IconChevronLeft). */
     val Back: ImageVector by lazy { strokeIcon("Back", "M12 4.5 L6.5 10 L12 15.5") }
 
+    val Filter: ImageVector by lazy { strokeIcon("Filter", "M3.5 5.75 H16.5 M6 9.75 H14 M8.5 13.75 H11.5") }
+
+    val Close: ImageVector by lazy { strokeIcon("Close", "M5.5 5.5 L14.5 14.5 M14.5 5.5 L5.5 14.5") }
+
     val Sort: ImageVector by lazy {
         strokeIcon("Sort", "M6.5 15.5 V4.5 M3.5 7.5 L6.5 4.5 L9.5 7.5 M13.5 4.5 V15.5 M10.5 12.5 L13.5 15.5 L16.5 12.5")
     }

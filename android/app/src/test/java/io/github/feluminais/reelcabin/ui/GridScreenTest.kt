@@ -1,9 +1,14 @@
 package io.github.feluminais.reelcabin.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.feluminais.reelcabin.R
@@ -88,6 +93,50 @@ class GridScreenTest {
         compose.onNodeWithText(text(R.string.library_load_failed)).assertDoesNotExist()
     }
 
+    @Test
+    fun AFilter_NarrowsThePage_AndClearBringsItBack() {
+        test.routes.on("titles") { json("[${cardJson(41, "Dune", 2021)},${cardJson(42, "Heat")}]") }
+        show(MediaKind.Movie)
+        compose.waitForText("Dune")
+
+        compose.onNodeWithContentDescription(text(R.string.filters)).performClick()
+        // Movies are all of one type, and the Downloads tab lists what is on the phone.
+        compose.onNodeWithText(text(R.string.filter_type)).assertDoesNotExist()
+        compose.waitFor { compose.onAllNodesWithText(text(R.string.filter_decade)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(text(R.string.filter_decade)).performClick()
+        compose.waitForText("2020s")
+        compose.onNodeWithText("2020s").performClick()
+
+        compose.waitFor { compose.onAllNodesWithText("Heat").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Dune").assertExists()
+        compose.onNodeWithContentDescription("Filters (1)").assertExists()
+
+        compose.onNodeWithText(text(R.string.filter_started)).performClick()
+        compose.waitForText(text(R.string.library_no_matches))
+        compose.onNodeWithText(text(R.string.filters_clear)).performClick()
+        compose.waitForText("Heat")
+    }
+
+    @Test
+    fun ALongListOfNames_IsSearched_WhateverTheAccents() {
+        test.routes.on("titles") { json("[${cardJson(42, "Heat")}]") }
+        show(MediaKind.Movie)
+        compose.waitForText("Heat")
+
+        compose.onNodeWithContentDescription(text(R.string.filters)).performClick()
+        compose.onNodeWithText(text(R.string.filter_actor)).performClick()
+        compose.waitForText("Al Pacino")
+        compose.onNode(hasSetTextAction()).performTextInput("zzz")
+        compose.waitForText(text(R.string.library_no_matches))
+        compose.onNode(hasSetTextAction()).performTextReplacement("PÁC")
+        compose.waitForText("Al Pacino")
+        compose.onNodeWithText("Al Pacino").performClick()
+
+        // The row of the sheet says who was picked.
+        compose.waitForText("Al Pacino")
+        compose.onNodeWithText("Heat").assertExists()
+    }
+
     private fun show(kind: MediaKind) {
         val grid = store.make { GridViewModel(test.library, listOf(kind)) }
         val (title, empty) = when (kind) {
@@ -105,6 +154,7 @@ class GridScreenTest {
                     onOpen = { opened += it },
                     onSearch = {},
                     onRetry = grid::onRetry,
+                    onFilter = grid::onFilter,
                 )
             }
         }
