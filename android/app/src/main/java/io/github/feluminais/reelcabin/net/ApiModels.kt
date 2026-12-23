@@ -463,6 +463,37 @@ public data class CollectionLook(public val color: String? = null, public val bl
 @Serializable
 public data class SavedRef(public val tmdbId: Int, public val kind: TitleKind)
 
+/**
+ * A title the account saved to get or watch later. [libraryTitleId] is the library's copy, when it has one this account
+ * can open.
+ */
+@Serializable
+public data class WatchlistEntry(
+    public val tmdbId: Int,
+    public val kind: TitleKind,
+    public val name: String,
+    public val year: Int? = null,
+    public val endYear: Int? = null,
+    public val posterPath: String? = null,
+    public val rating: Double? = null,
+    public val added: String,
+    public val libraryTitleId: Int? = null,
+    public val facts: TitleFacts? = null,
+    public val ratingFrom: RatingSource? = null,
+    public val tmdbRating: Double? = null,
+    public val imdbRating: Double? = null,
+    public val tmdbVotes: Int = 0,
+    public val imdbVotes: Int = 0,
+    public val overview: String? = null,
+)
+
+/** What taking a title off Saved answers with, and what saving it takes to undo that. A new save leaves both out. */
+@Serializable
+public data class SavedPlaces(public val added: String? = null, public val collections: List<CollectionPlace>? = null)
+
+@Serializable
+public data class CollectionPlace(public val collectionId: Int, public val position: Int)
+
 @Serializable
 public data class CreateCollectionRequest(public val name: String? = null, public val titleIds: List<Int>? = null)
 

@@ -38,13 +38,23 @@ public sealed class FakeMetadataProvider : IMetadataProvider
         return Task.FromResult<IReadOnlyList<SearchCandidate>>(Hits.Where(hit => hit.Kind == kind).ToList());
     }
 
-    public Task<TitleDetails> GetTitleAsync(int tmdbId, TitleKind kind, CancellationToken ct) =>
-        Failure is not null ? throw Failure
-        : Titles.TryGetValue((tmdbId, kind), out var title) ? Task.FromResult(title) : throw new MetadataUnavailableException(UnavailableReason.Offline);
+    public List<(int TmdbId, TitleKind Kind)> TitleFetches { get; } = [];
 
-    public Task<SeasonDetails> GetSeasonAsync(int showTmdbId, int season, CancellationToken ct) =>
-        Failure is not null ? throw Failure
-        : Seasons.TryGetValue((showTmdbId, season), out var details) ? Task.FromResult(details) : throw new MetadataUnavailableException(UnavailableReason.Offline);
+    public Task<TitleDetails> GetTitleAsync(int tmdbId, TitleKind kind, CancellationToken ct)
+    {
+        TitleFetches.Add((tmdbId, kind));
+        return Failure is not null ? throw Failure
+            : Titles.TryGetValue((tmdbId, kind), out var title) ? Task.FromResult(title) : throw new MetadataUnavailableException(UnavailableReason.Offline);
+    }
+
+    public List<(int TmdbId, int Season)> SeasonFetches { get; } = [];
+
+    public Task<SeasonDetails> GetSeasonAsync(int showTmdbId, int season, CancellationToken ct)
+    {
+        SeasonFetches.Add((showTmdbId, season));
+        return Failure is not null ? throw Failure
+            : Seasons.TryGetValue((showTmdbId, season), out var details) ? Task.FromResult(details) : throw new MetadataUnavailableException(UnavailableReason.Offline);
+    }
 
     /// <summary>The seasons asked for with OMDb's scores beside the pack's.</summary>
     public List<(int TmdbId, int Season)> OmdbScoreFetches { get; } = [];

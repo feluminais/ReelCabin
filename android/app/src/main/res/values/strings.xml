@@ -173,6 +173,12 @@
     <string name="card_reset">Reset</string>
     <string name="card_remove_recent">Remove from Recently added</string>
     <string name="card_removed_recent">%1$s removed from Recently added</string>
+    <string name="saved">Saved</string>
+    <string name="saved_none">Nothing saved yet. Find a title in Search and tap Save.</string>
+    <string name="saved_save">Save</string>
+    <string name="saved_saving">Saving…</string>
+    <string name="saved_remove">Remove from Saved</string>
+    <string name="saved_removed">%1$s removed from Saved</string>
     <string name="card_undo">Undo</string>
     <string name="card_not_connected">Not connected</string>
 
@@ -208,6 +214,9 @@
     <string name="sort">Sort</string>
     <string name="sort_custom">Custom</string>
     <string name="sort_name">Name</string>
+    <string name="sort_added">Date added</string>
+    <string name="sort_year">Year</string>
+    <string name="sort_rating">Rating</string>
     <string name="reorder">Reorder</string>
     <string name="reorder_hint">Hold and drag to move.</string>
     <string name="reorder_earlier">Move earlier</string>

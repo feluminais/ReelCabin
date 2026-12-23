@@ -1,5 +1,6 @@
 using Dapper;
 using Microsoft.Data.Sqlite;
+using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Storage;
 
@@ -69,6 +70,77 @@ public sealed class TitleKeepTests : IDisposable
         Assert.Equal(("Dune", 2021, "/dune.jpg"), (row!.Name, row.Year, row.PosterPath));
         Assert.True(_watchlist.Contains(Dune.TmdbId, TitleKind.Movie));
         Assert.Null(_titles.LibraryId(Dune.TmdbId, TitleKind.Movie)); // saved, not in the library
+    }
+
+    // Sam's list, beside the owner's.
+    private WatchlistStore Sams()
+    {
+        Execute("INSERT INTO users(id, name, role, created_at) VALUES (2, 'Sam', 'viewer', '2026-01-01')");
+        return new WatchlistStore(_db, userId: 2);
+    }
+
+    [Fact]
+    public void ATitleTwoAccountsSaved_StaysOnEachList_UntilThatAccountRemovesIt()
+    {
+        var id = Saved();
+        var sams = Sams();
+        Assert.False(sams.Contains(Dune.TmdbId, TitleKind.Movie));
+        Assert.Null(sams.Remove(Dune.TmdbId, TitleKind.Movie));
+        Assert.True(_watchlist.Contains(Dune.TmdbId, TitleKind.Movie));
+
+        sams.Add(Dune);
+        _watchlist.Remove(Dune.TmdbId, TitleKind.Movie);
+        Assert.True(Stored(id));
+        Assert.Empty(_watchlist.All());
+        Assert.Single(sams.All());
+
+        sams.Remove(Dune.TmdbId, TitleKind.Movie);
+        Assert.False(Stored(id));
+    }
+
+    [Fact]
+    public void AnotherAccountsRemoval_LeavesTheOwnersCollections_AndItsRestoreCannotAddToThem()
+    {
+        var id = Saved();
+        Execute("INSERT INTO collections(id, name, user_id) VALUES (1, 'Picks', 1)");
+        Execute("INSERT INTO collection_titles(collection_id, title_id, position) VALUES (1, @id, 0)", new { id });
+        var sams = Sams();
+        sams.Add(Dune);
+
+        Assert.Empty(sams.Remove(Dune.TmdbId, TitleKind.Movie)!.Collections);
+        Assert.Equal(1, Scalar<int>("SELECT COUNT(*) FROM collection_titles"));
+
+        Execute("DELETE FROM collection_titles");
+        sams.Restore(Dune, new RemovedPlaces(DateTime.UtcNow, [(1, 0)]));
+        Assert.Single(sams.All());
+        Assert.Equal(0, Scalar<int>("SELECT COUNT(*) FROM collection_titles"));
+    }
+
+    [Fact]
+    public void AnotherAccountsSave_WritesNothingToATitleThatIsHere()
+    {
+        var id = _titles.Upsert(Dune);
+        Link(AddFile(), id);
+
+        Sams().Add(Dune with { Name = "Dune: Part One", PosterPath = null });
+
+        Assert.Equal(("Dune", "/dune.jpg"), (_titles.Get(id)!.Name, _titles.Get(id)!.PosterPath));
+    }
+
+    [Fact]
+    public void RemovingAnAccount_ForgetsTheTitlesOnlyItSaved()
+    {
+        var shared = Saved();
+        var sams = Sams();
+        sams.Add(Dune);
+        sams.Add(Dune with { TmdbId = 1, Name = "Only Sam's" });
+        var own = _titles.ByTmdb(1, TitleKind.Movie)!.Id;
+
+        new AccountStore(_db).Remove(2);
+
+        Assert.False(Stored(own));
+        Assert.True(Stored(shared));
+        Assert.Single(_watchlist.All());
     }
 
     [Fact]

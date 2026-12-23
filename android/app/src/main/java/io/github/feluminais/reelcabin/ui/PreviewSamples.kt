@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import coil3.ImageLoader
+import io.github.feluminais.reelcabin.library.SavedState
 import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.net.ContinueItem
 import io.github.feluminais.reelcabin.net.EpisodeRow
@@ -12,6 +13,7 @@ import io.github.feluminais.reelcabin.net.SeasonView
 import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
+import io.github.feluminais.reelcabin.net.WatchlistEntry
 
 // Sample library for the @Preview functions. No poster paths: a preview draws the plain tile, so it never waits on an
 // image, and its screenshot stays the same from run to run.
@@ -48,6 +50,28 @@ internal val previewCollections: List<CollectionView> = listOf(
     previewCollection(3, PREVIEW_LONG_NAME, previewCards.take(1)),
     previewCollection(4, "For later", emptyList()),
 )
+
+internal fun previewSaved(id: Int, name: String, year: Int, rating: Double, libraryTitleId: Int? = null): WatchlistEntry = WatchlistEntry(
+    tmdbId = id,
+    kind = TitleKind.Movie,
+    name = name,
+    year = year,
+    rating = rating,
+    added = "2026-12-01T18:30:00Z",
+    libraryTitleId = libraryTitleId,
+    overview = "What $name is about.",
+)
+
+/** Newest first, as the server lists them. */
+internal val previewSaved: List<WatchlistEntry> = listOf(
+    previewSaved(901, "Sicario", 2015, 7.6),
+    previewSaved(902, "Heat", 1995, 8.3, libraryTitleId = 1),
+    previewSaved(903, PREVIEW_LONG_NAME, 2007, 7.5),
+    previewSaved(904, "Blade Runner 2049", 2017, 8.0),
+)
+
+internal fun previewSavedTitles(state: SavedState, connected: Boolean = true): SavedTitles =
+    SavedTitles(state, connected, onToggle = {}, onRemove = {})
 
 internal fun previewContinue(id: Int, name: String, episode: String?, positionS: Double): ContinueItem = ContinueItem(
     titleId = id,

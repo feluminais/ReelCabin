@@ -75,6 +75,9 @@ public static class Composition
 {
     private static readonly TimeSpan HttpTimeout = TimeSpan.FromSeconds(30);
 
+    // A phone reads its whole list at once.
+    private const int MaxSaved = 1_000;
+
     public static ServiceProvider Build() => Build(DataPaths.Default);
 
     /// <param name="overrides">Runs last, so a test can replace a registration (for instance a Connectivity that never
@@ -674,6 +677,7 @@ public static class Composition
             sp.GetRequiredService<ProgressStore>(),
             sp.GetRequiredService<ViewerSearches>().For,
             sp.GetRequiredService<ImageCache>(),
+            SavedLists(sp),
             new ImagePrefetch(
                 sp.GetRequiredService<LocalLibrary>(),
                 sp.GetRequiredService<TitleStore>(),
@@ -729,6 +733,22 @@ public static class Composition
             sp.GetRequiredService<IRunKey>(),
             Environment.ProcessPath ?? "",
             sp.GetRequiredService<ActivityHub>()));
+    }
+
+    // Each account's own list. The rule that takes titles off by themselves is the owner's setting, for the owner's list.
+    private static Func<Viewer, Watchlist> SavedLists(IServiceProvider services)
+    {
+        var db = services.GetRequiredService<LibraryDatabase>();
+        var time = services.GetRequiredService<TimeProvider>();
+        var cache = services.GetRequiredService<MetadataCache>();
+        var owner = services.GetRequiredService<LocalLibrary>();
+        var settings = services.GetRequiredService<SettingsStore>();
+        return viewer => new Watchlist(
+            new WatchlistStore(db, time, viewer.UserId),
+            cache,
+            owner.ForViewer(viewer),
+            removal: viewer.IsOwner ? () => settings.Load().Saved : null,
+            limit: MaxSaved);
     }
 
     private static HttpClient CreateHttpClient()

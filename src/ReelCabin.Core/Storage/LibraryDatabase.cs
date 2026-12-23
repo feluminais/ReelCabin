@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 28;
+    private const int CurrentVersion = 29;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -221,6 +221,7 @@ public sealed class LibraryDatabase
             if (version < 26) MigrateToV26(connection);
             if (version < 27) MigrateToV27(connection);
             if (version < 28) MigrateToV28(connection);
+            if (version < 29) MigrateToV29(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -500,6 +501,21 @@ public sealed class LibraryDatabase
           AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = titles.id)
           AND NOT EXISTS (SELECT 1 FROM collection_titles c WHERE c.title_id = titles.id)
           AND NOT EXISTS (SELECT 1 FROM match_rules r WHERE r.title_id = titles.id);
+        """);
+
+    // To v29: every account has a watchlist of its own. The titles saved before are the owner's. Same text as Schema.sql.
+    private static void MigrateToV29(SqliteConnection connection) => Execute(connection,
+        """
+        ALTER TABLE watchlist RENAME TO watchlist_v28;
+        CREATE TABLE watchlist (
+            user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title_id INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+            added_at TEXT    NOT NULL,
+            PRIMARY KEY (user_id, title_id)
+        );
+        CREATE INDEX ix_watchlist_title ON watchlist(title_id);
+        INSERT INTO watchlist(user_id, title_id, added_at) SELECT 1, title_id, added_at FROM watchlist_v28;
+        DROP TABLE watchlist_v28;
         """);
 
     private static long ReadVersion(SqliteConnection connection)

@@ -7,6 +7,7 @@ import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.net.ContinueItem
 import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetailsView
+import io.github.feluminais.reelcabin.net.WatchlistEntry
 import io.github.feluminais.reelcabin.net.sha256
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,8 @@ public class LibraryCache(
     private var recentCache: List<TitleCard>? = null
     private var collectionsLoaded = false
     private var collectionsCache: List<CollectionView>? = null
+    private var savedLoaded = false
+    private var savedCache: List<WatchlistEntry>? = null
     private val titlesLoaded = mutableSetOf<MediaKind>()
     private val titlesCache = mutableMapOf<MediaKind, List<TitleCard>>()
     private val titleDetails = mutableMapOf<Int, TitleDetailsView?>()
@@ -101,6 +104,26 @@ public class LibraryCache(
                 collectionsCache = collections
                 collectionsLoaded = true
                 writeFile(collectionsFile()) { ApiJson.encodeToString(collections) }
+            }
+        }
+    }
+
+    public suspend fun saved(): List<WatchlistEntry>? = withContext(io) {
+        synchronized(gate) {
+            if (!savedLoaded) {
+                savedCache = readFile(savedFile()) { ApiJson.decodeFromString<List<WatchlistEntry>>(it) }
+                savedLoaded = true
+            }
+            savedCache
+        }
+    }
+
+    public suspend fun writeSaved(entries: List<WatchlistEntry>) {
+        withContext(io) {
+            synchronized(gate) {
+                savedCache = entries
+                savedLoaded = true
+                writeFile(savedFile()) { ApiJson.encodeToString(entries) }
             }
         }
     }
@@ -186,6 +209,8 @@ public class LibraryCache(
                 recentCache = null
                 collectionsLoaded = true
                 collectionsCache = null
+                savedLoaded = true
+                savedCache = null
                 titlesLoaded.clear()
                 titlesCache.clear()
                 titleDetails.clear()
@@ -200,6 +225,8 @@ public class LibraryCache(
     private fun recentFile(): File? = dir?.let { File(it, "recent.json") }
 
     private fun collectionsFile(): File? = dir?.let { File(it, "collections.json") }
+
+    private fun savedFile(): File? = dir?.let { File(it, "saved.json") }
 
     private fun titlesFile(kind: MediaKind): File? = dir?.let { File(it, "titles-${kind.name.lowercase(Locale.ROOT)}.json") }
 

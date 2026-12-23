@@ -325,7 +325,7 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
             .ToList();
     }
 
-    // What keeps a title: a file, the Archive, the watchlist, a collection, a match rule, or watch history of any
+    // What keeps a title: a file, the Archive, a match rule, or a watchlist, a collection or watch history of any
     // account. Watch history keeps it until losing its files archives the title or forgets it on purpose.
     private const string Unkept =
         """

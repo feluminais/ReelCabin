@@ -71,6 +71,7 @@ public fun BrowseScreen(
     modifier: Modifier = Modifier,
     downloadBadges: Map<Int, DownloadBadge> = emptyMap(),
     menu: CardMenu? = null,
+    saved: SavedTitles? = null,
 ) {
     var sheet by remember { mutableStateOf<SearchCandidate?>(null) }
     var filtering by rememberSaveable { mutableStateOf(false) }
@@ -123,7 +124,7 @@ public fun BrowseScreen(
             )
         }
     }
-    sheet?.let { OnlineTitleSheet(it, images, onDismiss = { sheet = null }) }
+    sheet?.let { OnlineTitleSheet(it, images, onDismiss = { sheet = null }, saved = saved) }
     if (filtering) FilterSheet(state.filter, state.options, onFilter, onDismiss = { filtering = false }, results = true)
 }
 

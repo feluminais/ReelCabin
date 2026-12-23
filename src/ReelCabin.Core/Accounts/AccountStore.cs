@@ -169,14 +169,20 @@ public sealed class AccountStore(LibraryDatabase db, TimeProvider? time = null)
         connection.Execute("UPDATE users SET disabled = @disabled WHERE id = @id", new { id, disabled = disabled ? 1 : 0 }, transaction);
     }
 
-    /// <summary>Deletes the account with its progress, devices and invites. The log keeps its entries without a user.</summary>
+    /// <summary>
+    /// Deletes the account with its progress, devices, invites and saved titles. The log keeps its entries without a user.
+    /// </summary>
     /// <exception cref="InvalidOperationException">The account is the owner.</exception>
     public void Remove(int id)
     {
         RefuseOwner(id, "The owner account cannot be removed.");
 
         using var connection = db.Open();
-        connection.Execute("DELETE FROM users WHERE id = @id AND role <> 'owner'", new { id });
+        using var transaction = connection.BeginTransaction(deferred: false);
+        var saved = connection.Query<int>("SELECT title_id FROM watchlist WHERE user_id = @id", new { id }, transaction).ToList();
+        connection.Execute("DELETE FROM users WHERE id = @id AND role <> 'owner'", new { id }, transaction);
+        TitleStore.DeleteUnkept(connection, transaction, saved);
+        transaction.Commit();
     }
 
     public void Touch(int id)

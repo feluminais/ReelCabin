@@ -1,12 +1,21 @@
 package io.github.feluminais.reelcabin.ui.library
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -16,7 +25,12 @@ import io.github.feluminais.reelcabin.ui.theme.ReelCabinDropdownMenu
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
 
 /** An entry of the menu a long press on a card opens. Off, it says [note], why, under its label. */
-internal class CardAction(val label: String, val enabled: Boolean, val note: String?, val onClick: () -> Unit)
+public class CardAction(
+    public val label: String,
+    public val enabled: Boolean = true,
+    public val note: String? = null,
+    public val onClick: () -> Unit,
+)
 
 /** The title a card stands for, as its menu's entries name it. */
 public class CardTitle(public val id: Int, public val name: String, public val state: CardState?)
@@ -46,6 +60,18 @@ internal fun CardMenu.actionsFor(title: CardTitle, recent: Boolean = false): Lis
             add(CardAction(reset, connected, note) { onResetProgress(title) })
         }
         if (recent) add(CardAction(remove, connected, note) { onRemoveFromRecent(title) })
+    }
+}
+
+/** A page's own menu, behind three dots. */
+@Composable
+internal fun MoreButton(actions: List<CardAction>, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.MoreHoriz, contentDescription = stringResource(R.string.title_more))
+        }
+        CardMenuPopup(actions, open, onDismiss = { open = false })
     }
 }
 

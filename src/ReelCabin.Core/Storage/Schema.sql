@@ -314,11 +314,14 @@ CREATE TABLE title_order (
     position INTEGER NOT NULL
 );
 
--- Titles saved for later, in the library or not. Their details are in the 'library' cache scope.
+-- Titles an account saved for later, in the library or not. Their details are in the 'library' cache scope.
 CREATE TABLE watchlist (
-    title_id INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
-    added_at TEXT    NOT NULL
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title_id INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+    added_at TEXT    NOT NULL,
+    PRIMARY KEY (user_id, title_id)
 );
+CREATE INDEX ix_watchlist_title ON watchlist(title_id);
 
 -- The TMDB id found for a title keyed by its IMDb number (a tmdb_id below zero in the other tables).
 CREATE TABLE title_ids (

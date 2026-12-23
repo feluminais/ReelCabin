@@ -1,0 +1,37 @@
+{
+  "tmdbId": 949,
+  "kind": 0,
+  "name": "Heat",
+  "year": 1995,
+  "endYear": 1996,
+  "posterPath": "/heat.jpg",
+  "rating": 8.3,
+  "added": "2026-12-02T18:30:00Z",
+  "libraryTitleId": 7,
+  "facts": {
+    "genres": [
+      "Crime",
+      "Drama"
+    ],
+    "cast": [
+      {
+        "id": 1158,
+        "name": "Al Pacino"
+      }
+    ],
+    "directors": [
+      {
+        "id": 10,
+        "name": "Michael Mann"
+      }
+    ],
+    "language": "en",
+    "runtimeMin": 170
+  },
+  "ratingFrom": "Imdb",
+  "tmdbRating": 7.9,
+  "imdbRating": 8.3,
+  "tmdbVotes": 7000,
+  "imdbVotes": 700000,
+  "overview": "A thief and a detective."
+}

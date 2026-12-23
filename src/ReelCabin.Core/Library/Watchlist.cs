@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Settings;
@@ -8,6 +9,7 @@ namespace ReelCabin.Core.Library;
 /// <summary>A title saved to get or watch later.</summary>
 /// <param name="LibraryTitleId">The library title when its files are on this PC ("Downloaded"). Null otherwise.</param>
 /// <param name="Facts">Genres and people. Null if they were never fetched.</param>
+/// <param name="Overview">Spares the phone a request for each title it shows more of.</param>
 public sealed record WatchlistEntry(
     int TmdbId,
     TitleKind Kind,
@@ -23,13 +25,14 @@ public sealed record WatchlistEntry(
     double? TmdbRating = null,
     double? ImdbRating = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int TmdbVotes = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Overview = null);
 
 /// <summary>A title taken off the watchlist, with all it takes to put it back as it was.</summary>
 public sealed record RemovedSave(TitleDetails Details, RemovedPlaces Places);
 
 /// <summary>
-/// The owner's watchlist, shown as Saved. A saved title leaves the list by the rule in <see cref="SavedRemovalSettings"/>.
+/// An account's watchlist, shown as Saved. A saved title leaves the list by the rule in <see cref="SavedRemovalSettings"/>.
 /// Everything read here comes from the database, so the list works offline. An edit raises the library's
 /// <see cref="ILibrary.Changed"/>.
 /// </summary>
@@ -61,14 +64,22 @@ public interface IWatchlist
     SeasonDetails? SavedSeason(int showTmdbId, int season);
 }
 
-/// <param name="keepImage">Downloads a poster so it shows offline.</param>
+/// <param name="store">The account's own.</param>
+/// <param name="cache">Where the details come from and are kept.</param>
+/// <param name="library">The library as the same account sees it, so a title it can't reach isn't named as being there.</param>
+/// <param name="keepImage">
+/// Downloads a poster. With it, a saved title's poster and seasons are stored too and show offline. Null stores the
+/// details alone.
+/// </param>
 /// <param name="removal">When a title leaves by itself. Null keeps every title until it is removed.</param>
+/// <param name="limit">How many titles the list takes. Null is no limit.</param>
 public sealed class Watchlist(
     WatchlistStore store,
     MetadataCache cache,
     LocalLibrary library,
     Func<string, CancellationToken, Task>? keepImage = null,
-    Func<SavedRemovalSettings>? removal = null) : IWatchlist
+    Func<SavedRemovalSettings>? removal = null,
+    int? limit = null) : IWatchlist
 {
     public IReadOnlyList<WatchlistEntry> Entries()
     {
@@ -85,7 +96,8 @@ public sealed class Watchlist(
             if (cache.Stored(item.TmdbId, item.Kind) is not { } d) continue;
 
             entries.Add(new WatchlistEntry(item.TmdbId, item.Kind, d.Name, d.Year, d.EndYear, d.PosterPath, d.Rating,
-                item.Added, onDisk?.TitleId, d.Facts, d.RatingFrom, d.TmdbValue, d.ImdbRating, d.TmdbVotes, d.ImdbVotes));
+                item.Added, onDisk?.TitleId, d.Facts, d.RatingFrom, d.TmdbValue, d.ImdbRating, d.TmdbVotes, d.ImdbVotes,
+                d.Overview));
         }
 
         return entries;
@@ -93,14 +105,19 @@ public sealed class Watchlist(
 
     public bool Contains(int tmdbId, TitleKind kind) => store.Find(tmdbId, kind) is { } item && !HasLeft(item);
 
+    /// <inheritdoc/>
+    /// <exception cref="InvalidOperationException">The list has as many titles as it takes.</exception>
     public async Task AddAsync(int tmdbId, TitleKind kind, CancellationToken ct)
     {
+        RefuseFull(tmdbId, kind);
         var details = await cache.GetFactsAsync(tmdbId, kind, ct).ConfigureAwait(false);
         if (store.Find(tmdbId, kind) is { } item && HasLeft(item)) store.Renew(tmdbId, kind);
         else store.Add(details);
-        library.NotifyChanged();
+        library.NotifyProgressChanged();
 
-        if (details.PosterPath is { } poster && keepImage is not null) await keepImage(poster, ct).ConfigureAwait(false);
+        if (keepImage is null) return;
+
+        if (details.PosterPath is { } poster) await keepImage(poster, ct).ConfigureAwait(false);
 
         foreach (var season in details.SeasonNumbers)
         {
@@ -119,14 +136,29 @@ public sealed class Watchlist(
     {
         var details = cache.Stored(tmdbId, kind); // first: once removed, the title is no longer looked for among the kept ones
         var places = store.Remove(tmdbId, kind);
-        library.NotifyChanged();
+        library.NotifyProgressChanged();
         return details is not null && places is not null ? new RemovedSave(details, places) : null;
     }
 
     public void Restore(RemovedSave removed)
     {
         store.Restore(removed.Details, removed.Places);
-        library.NotifyChanged();
+        library.NotifyProgressChanged();
+    }
+
+    /// <summary><see cref="Restore(RemovedSave)"/> for a caller that kept the places alone.</summary>
+    /// <exception cref="MetadataUnavailableException">The details are no longer stored and could not be fetched.</exception>
+    /// <exception cref="InvalidOperationException">The list has as many titles as it takes.</exception>
+    public async Task RestoreAsync(int tmdbId, TitleKind kind, RemovedPlaces places, CancellationToken ct)
+    {
+        RefuseFull(tmdbId, kind);
+        Restore(new RemovedSave(await cache.GetFactsAsync(tmdbId, kind, ct).ConfigureAwait(false), places));
+    }
+
+    private void RefuseFull(int tmdbId, TitleKind kind)
+    {
+        if (limit is { } most && !store.Contains(tmdbId, kind) && store.All().Count >= most)
+            throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture, $"Saved holds at most {most:N0} titles. Remove one to save another."));
     }
 
     private SavedRemovalSettings Rules() => removal?.Invoke() ?? new SavedRemovalSettings();

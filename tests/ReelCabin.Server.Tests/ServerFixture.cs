@@ -11,6 +11,7 @@ using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Party;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Scanning;
+using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -62,13 +63,16 @@ public sealed class ServerFixture : IAsyncDisposable
         var posters = new CustomPosters(Path.Combine(_dir, "posters"));
         Owner = new LocalLibrary(Db, Provider, timeProvider: time, shareSnapshots: shareSnapshots, posters: posters);
         Access = new ViewerAccess(Db, Owner);
+        var cache = new MetadataCache(
+            Provider, new MetadataCacheStore(Db, time), (id, kind) => Titles.ByTmdb(id, kind) is not null, () => RatingSource.Tmdb, time: time);
         var shared = new SharedLibrary(
             Owner,
             Access,
             Files,
             Progress,
             viewer => new SearchService(Owner.ForViewer(viewer), Provider, Connectivity, Titles, Access, viewer),
-            new ImageCache(http, Connectivity, ImagesDir, custom: posters));
+            new ImageCache(http, Connectivity, ImagesDir, custom: posters),
+            viewer => new Watchlist(new WatchlistStore(Db, time, viewer.UserId), cache, Owner.ForViewer(viewer), limit: MaxSaved));
         Streams = new StreamRegistry(time, new SleepRecorder(), logs?.CreateLogger("Streams"));
         Pairing = new PairingCodes(time);
         Parties = new PartyHub(
@@ -79,6 +83,9 @@ public sealed class ServerFixture : IAsyncDisposable
         _disposables.Add(Parties);
         Server = new SharingServer(Service, Accounts, Devices, shared, Streams, Log, Pairing, Invites, Parties, logs, time);
     }
+
+    /// <summary>How many titles an account can save here.</summary>
+    public const int MaxSaved = 4;
 
     public PairingCodes Pairing { get; }
 

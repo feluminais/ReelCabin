@@ -17,7 +17,10 @@ public sealed class SchemaV28Tests : IDisposable
     }
 
     /// <summary>Takes the tables of a new library back to what version 27 had.</summary>
-    internal static void DowngradeToV27(SqliteConnection connection) => connection.Execute(
+    internal static void DowngradeToV27(SqliteConnection connection)
+    {
+        SchemaV29Tests.DowngradeToV28(connection);
+        connection.Execute(
         """
         ALTER TABLE watchlist RENAME TO watchlist_v28;
         CREATE TABLE watchlist (
@@ -39,6 +42,7 @@ public sealed class SchemaV28Tests : IDisposable
         ALTER TABLE titles DROP COLUMN archived_at;
         PRAGMA user_version = 27;
         """);
+    }
 
     [Fact]
     public void AV27Database_Migrates_TheWatchlistAndCollectionsOntoTitles()
@@ -71,7 +75,7 @@ public sealed class SchemaV28Tests : IDisposable
         SqliteConnection.ClearAllPools();
 
         using var migrated = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(28, migrated.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(29, migrated.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v27.bak")));
 
         var saved = migrated.Query<(string Kind, long Key, string AddedAt)>(

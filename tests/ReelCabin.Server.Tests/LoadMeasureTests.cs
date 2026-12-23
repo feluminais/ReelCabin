@@ -107,7 +107,7 @@ public sealed class LoadMeasureTests
             Assert.True(response.IsSuccessStatusCode, $"stream answered {response.StatusCode}");
             await response.Content.ReadAsByteArrayAsync(Ct);
         }, 40);
-        var shared = new SharedLibrary(fixture.Owner, fixture.Access, fixture.Files, fixture.Progress, _ => throw new NotSupportedException(), null!);
+        var shared = new SharedLibrary(fixture.Owner, fixture.Access, fixture.Files, fixture.Progress, _ => throw new NotSupportedException(), null!, _ => throw new NotSupportedException());
         using var watch = new StreamWatch(fixture.Streams, fixture.Service, fixture.Accounts, fixture.Devices, shared);
         var userId = viewers[0].Device.UserId;
         var recheck = Cost(() => _ = watch.Reachable(userId, seeded.StreamFileId), 100);

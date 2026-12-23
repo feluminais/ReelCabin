@@ -586,6 +586,12 @@ public static class GuideTopics
                     "Director, Year, Years (in Search): type a director, a year or two years, then tap Add. Tap Browse results to see every match on one page.",
                     "Filters (on Movies, Shows and a page of results): watched state, genre, actor, director or creator, decade, rating, length, language.",
                 ]),
+                new("Saved",
+                [
+                    "Tap a title in Search that isn't in the library, then Save. Saved titles are on Home and the Saved page.",
+                    "Remove from Saved: press and hold a saved title, or open the three-dot menu on its page.",
+                    "Each person has their own Saved list. The owner's phone shows the owner's list.",
+                ]),
                 new("Collections and progress",
                 [
                     "Press and hold a poster: Add to collection, Reset progress (once the title is watched or started), Remove from Recently added (on Home's Recently added row) or Remove from collection (in a collection).",

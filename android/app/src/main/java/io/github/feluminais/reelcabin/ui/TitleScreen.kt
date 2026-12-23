@@ -19,6 +19,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -33,7 +34,9 @@ import io.github.feluminais.reelcabin.library.playTarget
 import io.github.feluminais.reelcabin.library.statusOf
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.ui.library.BackButton
+import io.github.feluminais.reelcabin.ui.library.CardAction
 import io.github.feluminais.reelcabin.ui.library.CardTitle
+import io.github.feluminais.reelcabin.ui.library.MoreButton
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
 import io.github.feluminais.reelcabin.ui.library.PeopleRow
@@ -72,6 +75,7 @@ public fun TitleScreen(
     onStopDownload: ((fileId: Int) -> Unit)? = null,
     onOpenPerson: (id: Int, name: String) -> Unit = { _, _ -> },
     onAddToCollection: ((CardTitle) -> Unit)? = null,
+    more: List<CardAction> = emptyList(),
 ) {
     val actions = RowActions(
         onWatchedChange,
@@ -124,14 +128,13 @@ public fun TitleScreen(
                     }
                 }
             }
-            BackButton(
-                onBack,
-                Modifier
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = BACK_SHADE)),
-            )
+            val overPoster = Modifier
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = BACK_SHADE))
+            BackButton(onBack, overPoster)
+            if (title != null && more.isNotEmpty()) MoreButton(more, Modifier.align(Alignment.TopEnd).then(overPoster))
         }
     }
 }

@@ -98,6 +98,7 @@ public fun SearchScreen(
     onOpenPerson: (id: Int, name: String) -> Unit = { _, _ -> },
     onOpenGenre: (String) -> Unit = {},
     narrowing: SearchNarrowing = SearchNarrowing(),
+    saved: SavedTitles? = null,
 ) {
     var sheet by remember { mutableStateOf<SearchCandidate?>(null) }
     val focus = remember { FocusRequester() }
@@ -152,7 +153,7 @@ public fun SearchScreen(
             }
         }
     }
-    sheet?.let { OnlineTitleSheet(it, images, onDismiss = { sheet = null }) }
+    sheet?.let { OnlineTitleSheet(it, images, onDismiss = { sheet = null }, saved = saved) }
 }
 
 /** Leads to the page of what the filters let through. Not there without any, or while one is being typed. */

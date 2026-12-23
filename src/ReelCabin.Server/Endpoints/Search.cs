@@ -29,6 +29,7 @@ internal static class Search
         var omdbHour = new RequestBudget(OmdbCallsPerHour, TimeSpan.FromHours(1), time);
         var downloads = new RequestBudget(ImageDownloadsPerHour, TimeSpan.FromHours(1), time);
         var tmdb = new Shares(minute, hour);
+        Saved.Map(api, shared, context => tmdb.TryTake(UserOf(context))); // saving a title asks TMDB for it
 
         api.MapGet("search/local", (HttpContext context) =>
             Library.Limited(context, SearchService.MaxLibraryResults, limit =>
@@ -138,7 +139,7 @@ internal static class Search
     private static ISearchService SearchFor(HttpContext context, SharedLibrary shared) =>
         shared.SearchFor(DeviceAuth.Viewer(context).Viewer);
 
-    private static TitleKind? KindOf(string kind) => kind switch
+    internal static TitleKind? KindOf(string kind) => kind switch
     {
         "movie" => TitleKind.Movie,
         "tv" => TitleKind.Show,

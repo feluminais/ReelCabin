@@ -11,7 +11,8 @@ namespace ReelCabin.Server;
 /// search shows titles the viewer can't reach. The search index and season cache live in the service, so keep it
 /// between requests.
 /// </param>
+/// <param name="SavedFor">This viewer's own watchlist, on the viewer's own library.</param>
 /// <param name="Prefetch">Fetches images ahead while the server listens, or null to fetch them only as viewers ask.</param>
 public sealed record SharedLibrary(
     LocalLibrary Owner, ViewerAccess Access, FileStore Files, ProgressStore Progress, Func<Viewer, ISearchService> SearchFor, ImageCache Images,
-    ImagePrefetch? Prefetch = null);
+    Func<Viewer, Watchlist> SavedFor, ImagePrefetch? Prefetch = null);

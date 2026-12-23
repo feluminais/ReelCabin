@@ -20,12 +20,14 @@ import io.github.feluminais.reelcabin.net.NextReply
 import io.github.feluminais.reelcabin.net.PersonCredits
 import io.github.feluminais.reelcabin.net.PersonDetails
 import io.github.feluminais.reelcabin.net.RenameCollectionRequest
+import io.github.feluminais.reelcabin.net.SavedPlaces
 import io.github.feluminais.reelcabin.net.SearchCandidate
 import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetails
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
 import io.github.feluminais.reelcabin.net.WatchedRequest
+import io.github.feluminais.reelcabin.net.WatchlistEntry
 import io.github.feluminais.reelcabin.net.apiCall
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -159,6 +161,8 @@ public class LibraryRepository(
     public suspend fun cachedTitles(kind: MediaKind): List<TitleCard>? = cache.titles(kind)
 
     public suspend fun cachedCollections(): List<CollectionView>? = cache.collections()
+
+    public suspend fun cachedSaved(): List<WatchlistEntry>? = cache.saved()
 
     public suspend fun cachedTitle(id: Int): TitleDetailsView? =
         cache.title(id) ?: withContext(io) { savedTitle(id) }
@@ -306,6 +310,22 @@ public class LibraryRepository(
     /** [color] as in [CollectionLook]. NotFound also when the server is older than this route. */
     public suspend fun setCollectionColor(id: Int, color: String?): Outcome<Unit> =
         told(apiCall { api.send<Unit>("PUT", "collections/$id/look", CollectionLookRequest(color)) })
+
+    /** The titles the account saved, newest first. Null when the server is too old to keep any for a phone. */
+    public suspend fun saved(): Outcome<List<WatchlistEntry>?> {
+        val outcome = kept(read = { cache.saved() }, write = { cache.writeSaved(it) }) { api.get<List<WatchlistEntry>>("saved") }
+        return if (outcome.isNotFound()) Outcome.Ok(null) else outcome
+    }
+
+    /** Saves a title, or with [places] puts one back as it was before it was taken off the list. */
+    public suspend fun save(title: TitleKey, places: SavedPlaces = SavedPlaces()): Outcome<Unit> =
+        told(apiCall { api.send<Unit>("PUT", title.savedRoute, places) })
+
+    public suspend fun unsave(title: TitleKey): Outcome<SavedPlaces> =
+        told(apiCall { api.send<SavedPlaces>("DELETE", title.savedRoute) })
+
+    private val TitleKey.savedRoute: String
+        get() = "saved/${if (kind == TitleKind.Movie) "movie" else "tv"}/$tmdbId"
 
     private fun titleOf(collection: CollectionView, titleId: Int) = CollectionTitlesRequest(listOf(titleId), collection.revision)
 

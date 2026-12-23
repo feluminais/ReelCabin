@@ -62,6 +62,7 @@ public fun HomeScreen(
     downloadBadges: Map<Int, DownloadBadge> = emptyMap(),
     menu: CardMenu? = null,
     collections: HomeCollections? = null,
+    saved: HomeSaved? = null,
 ) {
     Scaffold(
         modifier,
@@ -75,7 +76,7 @@ public fun HomeScreen(
             state.failed -> PageMessage(stringResource(R.string.library_load_failed), page, onRetry)
             state.isEmpty -> PageMessage(stringResource(R.string.library_nothing_shared), page)
             state.loading && state.continueWatching.isEmpty() && state.recent.isEmpty() -> PageLoading(page)
-            else -> HomeRows(state, images, onOpen, padding, downloadBadges, menu, collections)
+            else -> HomeRows(state, images, onOpen, padding, downloadBadges, menu, collections, saved = saved)
         }
     }
 }
@@ -90,6 +91,7 @@ private fun HomeRows(
     menu: CardMenu?,
     collections: HomeCollections?,
     modifier: Modifier = Modifier,
+    saved: HomeSaved? = null,
 ) {
     LazyColumn(
         modifier
@@ -130,8 +132,12 @@ private fun HomeRows(
                 }
             }
         }
+        if (saved != null) {
+            if (state.continueWatching.isNotEmpty() || state.recent.isNotEmpty()) rule(KEY_SAVED_RULE)
+            item(key = KEY_SAVED, contentType = TYPE_SECTION) { SavedSection(saved, images, onOpen, downloadBadges, menu) }
+        }
         if (collections != null) {
-            if (state.continueWatching.isNotEmpty() || state.recent.isNotEmpty()) rule(KEY_COLLECTIONS_RULE)
+            if (saved != null || state.continueWatching.isNotEmpty() || state.recent.isNotEmpty()) rule(KEY_COLLECTIONS_RULE)
             item(key = KEY_COLLECTIONS, contentType = TYPE_SECTION) { CollectionsSection(collections, images) }
         }
     }
@@ -139,6 +145,30 @@ private fun HomeRows(
 
 private fun LazyListScope.rule(key: String) {
     item(key = key, contentType = TYPE_RULE) { ReelCabinRule(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+}
+
+@Composable
+private fun SavedSection(
+    saved: HomeSaved,
+    images: ImageLoader,
+    onOpen: (titleId: Int) -> Unit,
+    downloadBadges: Map<Int, DownloadBadge>,
+    menu: CardMenu?,
+    modifier: Modifier = Modifier,
+) {
+    val open = rememberSavedOpener(saved.titles, images, onOpen)
+    Section(stringResource(R.string.saved), modifier, onOpenAll = saved.onOpenAll) {
+        items(saved.titles.state.list.orEmpty().take(ROW), key = { "${it.kind}:${it.tmdbId}" }, contentType = { TYPE_CARD }) { title ->
+            SavedCard(
+                title,
+                images,
+                onClick = { open(title) },
+                modifier = Modifier.width(CARD_WIDTH),
+                downloadBadges = downloadBadges,
+                actions = saved.titles.actionsFor(title, menu),
+            )
+        }
+    }
 }
 
 @Composable
@@ -237,9 +267,14 @@ private fun RecentCard(
 }
 
 private val CARD_WIDTH = 120.dp
+
+// As many as the other rows have at most (LibraryRepository).
+private const val ROW = 20
 private const val KEY_CONTINUE = "continue"
 private const val KEY_RECENT = "recent"
 private const val KEY_RULE = "rule"
+private const val KEY_SAVED = "saved"
+private const val KEY_SAVED_RULE = "saved-rule"
 private const val KEY_COLLECTIONS = "collections"
 private const val KEY_COLLECTIONS_RULE = "collections-rule"
 private const val TYPE_SECTION = "section"

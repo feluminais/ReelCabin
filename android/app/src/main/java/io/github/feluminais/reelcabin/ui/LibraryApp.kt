@@ -96,12 +96,15 @@ import io.github.feluminais.reelcabin.library.LibrarySession
 import io.github.feluminais.reelcabin.library.Link
 import io.github.feluminais.reelcabin.library.MediaKind
 import io.github.feluminais.reelcabin.library.PlaybackSettingsActions
+import io.github.feluminais.reelcabin.library.SavedState
+import io.github.feluminais.reelcabin.library.SavedViewModel
 import io.github.feluminais.reelcabin.library.SearchFilters
 import io.github.feluminais.reelcabin.library.SearchViewModel
 import io.github.feluminais.reelcabin.library.Sessions
 import io.github.feluminais.reelcabin.library.SettingsEvent
 import io.github.feluminais.reelcabin.library.SettingsViewModel
 import io.github.feluminais.reelcabin.library.TitleEvent
+import io.github.feluminais.reelcabin.library.TitleKey
 import io.github.feluminais.reelcabin.library.TitleViewModel
 import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.party.PartyBarViewModel
@@ -168,6 +171,8 @@ import java.io.File
             text,
         )
 }
+
+@Serializable internal data object SavedRoute
 
 @Serializable internal data object CollectionsRoute
 
@@ -331,6 +336,8 @@ private fun Pages(
     val collecting = rememberCollectionActions(collections, session.images, snackbars, connected, onDelete = navController::leaveCollection)
     val collectionEdits = rememberUpdatedState(collecting.edits)
     val menu = rememberCardMenu(session, snackbars, connected, collecting.onAdd)
+    val saved: SavedViewModel = viewModel(factory = SavedViewModel.factory(session.library, downloads.badges))
+    SavedMessages(saved, snackbars)
     val playing = entry?.destination?.hasRoute<PlayerRoute>() == true
     ExternalPlayback(
         external,
@@ -355,10 +362,11 @@ private fun Pages(
                 .padding(padding)
                 .consumeWindowInsets(padding),
         ) {
-            val shared = Shared(external, downloads, party, menu, collections, collectionEdits)
+            val shared = Shared(external, downloads, party, menu, collections, collectionEdits, saved)
             tabs(navController, session, players, shared, shareLog, current, watching)
-            searchPage(navController, session, downloads)
+            searchPage(navController, session, shared)
             browsePages(navController, session, shared)
+            savedPage(navController, session, shared)
             collectionPages(navController, session, shared)
             composable<TitleRoute> { backStackEntry ->
                 TitlePage(
@@ -376,11 +384,11 @@ private fun Pages(
     }
 }
 
-private fun NavGraphBuilder.searchPage(navController: NavHostController, session: LibrarySession, downloads: DownloadsViewModel) {
+private fun NavGraphBuilder.searchPage(navController: NavHostController, session: LibrarySession, shared: Shared) {
     composable<SearchRoute> {
         val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(session.library))
         val results by search.results.collectAsStateWithLifecycle()
-        val badges by downloads.badges.collectAsStateWithLifecycle()
+        val badges by shared.downloads.badges.collectAsStateWithLifecycle()
         SearchScreen(
             query = search.query,
             results = results,
@@ -403,6 +411,7 @@ private fun NavGraphBuilder.searchPage(navController: NavHostController, session
                 onChange = search::onFiltersChanged,
                 onBrowse = { navController.navigate(NarrowedRoute(search.query, search.filters)) },
             ),
+            saved = savedTitles(shared),
         )
     }
 }
@@ -417,6 +426,34 @@ private fun NavGraphBuilder.browsePages(navController: NavHostController, sessio
     }
     composable<NarrowedRoute> { entry ->
         BrowsePage(navController, session, shared, entry.toRoute<NarrowedRoute>().target)
+    }
+}
+
+/** Null while the list isn't known, and when the server has none. */
+@Composable
+private fun savedTitles(shared: Shared): SavedTitles? {
+    val state by shared.saved.state.collectAsStateWithLifecycle()
+    return if (state.list == null) null else savedTitles(shared, state)
+}
+
+private fun savedTitles(shared: Shared, state: SavedState): SavedTitles =
+    SavedTitles(state, shared.collectionEdits.value.connected, shared.saved::onToggle, shared.saved::onRemove)
+
+private fun NavGraphBuilder.savedPage(navController: NavHostController, session: LibrarySession, shared: Shared) {
+    composable<SavedRoute> {
+        val state by shared.saved.state.collectAsStateWithLifecycle()
+        val badges by shared.downloads.badges.collectAsStateWithLifecycle()
+        SavedScreen(
+            savedTitles(shared, state),
+            session.images,
+            onOpen = { navController.navigate(TitleRoute(it)) },
+            onSort = shared.saved::onSort,
+            onFilter = shared.saved::onFilter,
+            onRetry = shared.saved::onRetry,
+            onBack = { navController.navigateUp() },
+            downloadBadges = badges,
+            menu = shared.menu.value,
+        )
     }
 }
 
@@ -489,6 +526,7 @@ private fun BrowsePage(navController: NavHostController, session: LibrarySession
         onBack = { navController.navigateUp() },
         downloadBadges = badges,
         menu = shared.menu.value,
+        saved = savedTitles(shared),
     )
 }
 
@@ -559,6 +597,8 @@ private fun TitlePage(navController: NavHostController, session: LibrarySession,
             }
         }
     }
+    val saved = savedTitles(shared)
+    val key = state.title?.run { tmdbId?.let { TitleKey(kind, it) } }
     TitleScreen(
         state = state,
         images = session.images,
@@ -578,6 +618,7 @@ private fun TitlePage(navController: NavHostController, session: LibrarySession,
         onStopDownload = shared.downloads::onStop,
         onOpenPerson = { personId, name -> navController.navigate(PersonRoute(personId, name)) },
         onAddToCollection = shared.menu.value.onAddToCollection,
+        more = listOfNotNull(key?.let { saved?.removeAction(it) }),
     )
 }
 
@@ -657,6 +698,7 @@ private class Shared(
     val menu: State<CardMenu>,
     val collections: CollectionsViewModel,
     val collectionEdits: State<CollectionEdits>,
+    val saved: SavedViewModel,
 )
 
 /** Says what came of a download asked for, and asks for the notification permission once the first is queued. */
@@ -716,6 +758,7 @@ private fun NavGraphBuilder.tabs(
             downloadBadges = badges,
             menu = shared.menu.value,
             collections = collections.list?.let { navController.homeCollections(it, shared.collectionEdits.value) },
+            saved = savedTitles(shared)?.let { titles -> HomeSaved(titles, onOpenAll = { navController.navigate(SavedRoute) }) },
         )
     }
     composable<MoviesRoute> {

@@ -2,23 +2,14 @@ package io.github.feluminais.reelcabin.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -28,16 +19,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
@@ -50,18 +37,17 @@ import io.github.feluminais.reelcabin.ui.library.BackButton
 import io.github.feluminais.reelcabin.ui.library.CardAction
 import io.github.feluminais.reelcabin.ui.library.CardGrid
 import io.github.feluminais.reelcabin.ui.library.CardMenu
-import io.github.feluminais.reelcabin.ui.library.CardMenuPopup
 import io.github.feluminais.reelcabin.ui.library.CardTitle
 import io.github.feluminais.reelcabin.ui.library.CollectionTile
+import io.github.feluminais.reelcabin.ui.library.MoreButton
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
 import io.github.feluminais.reelcabin.ui.library.PosterCard
 import io.github.feluminais.reelcabin.ui.library.ReorderGrid
+import io.github.feluminais.reelcabin.ui.library.SortButton
 import io.github.feluminais.reelcabin.ui.library.actionsFor
 import io.github.feluminais.reelcabin.ui.library.wide
 import io.github.feluminais.reelcabin.ui.library.yearsText
-import io.github.feluminais.reelcabin.ui.theme.ReelCabinDropdownMenu
-import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinSecondaryButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
 
@@ -118,7 +104,7 @@ public fun CollectionScreen(
         onBack,
         modifier,
         reorder,
-        actions = { shown?.let { More(edits.actionsFor(it)) } },
+        actions = { shown?.let { MoreButton(edits.actionsFor(it)) } },
     ) { padding ->
         Loaded(state, onRetry, Modifier.padding(padding)) {
             when {
@@ -166,34 +152,8 @@ private fun Tools(
         if (reorder.possible) {
             ReelCabinTextLink(onClick = { reorder.onChange(true) }, enabled = edits.connected) { Text(stringResource(R.string.reorder)) }
         }
-        SortButton(state.sort, edits.order.onSort)
+        SortButton(CollectionSort.entries, state.sort, { it.label }, edits.order.onSort)
         if (!edits.connected) Note(stringResource(R.string.card_not_connected), Modifier.padding(start = 8.dp))
-    }
-}
-
-@Composable
-private fun SortButton(sort: CollectionSort, onSort: (CollectionSort) -> Unit, modifier: Modifier = Modifier) {
-    var open by remember { mutableStateOf(false) }
-    val what = stringResource(R.string.sort)
-    Box(modifier) {
-        ReelCabinTextLink(onClick = { open = true }, Modifier.semantics { contentDescription = what }) {
-            Icon(ReelCabinIcons.Sort, contentDescription = null, Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(sort.label))
-        }
-        ReelCabinDropdownMenu(open, onDismissRequest = { open = false }) {
-            CollectionSort.entries.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(option.label)) },
-                    onClick = {
-                        open = false
-                        onSort(option)
-                    },
-                    modifier = Modifier.semantics { selected = option == sort },
-                    trailingIcon = if (option == sort) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
-                )
-            }
-        }
     }
 }
 
@@ -295,17 +255,6 @@ private fun CollectionScaffold(
         },
         content = content,
     )
-}
-
-@Composable
-private fun More(actions: List<CardAction>, modifier: Modifier = Modifier) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreHoriz, contentDescription = stringResource(R.string.title_more))
-        }
-        CardMenuPopup(actions, open, onDismiss = { open = false })
-    }
 }
 
 @Composable

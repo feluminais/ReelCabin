@@ -2,6 +2,7 @@ package io.github.feluminais.reelcabin.ui.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -25,25 +26,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import io.github.feluminais.reelcabin.R
+import io.github.feluminais.reelcabin.library.TitleKey
+import io.github.feluminais.reelcabin.library.key
 import io.github.feluminais.reelcabin.net.SearchCandidate
 import io.github.feluminais.reelcabin.net.TitleKind
+import io.github.feluminais.reelcabin.ui.SavedTitles
+import io.github.feluminais.reelcabin.ui.theme.ReelCabinSecondaryButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
 
 /** What is known of a title the library doesn't have. There is nothing to play, so it opens as a sheet over the page. */
 @OptIn(ExperimentalMaterial3Api::class) // ModalBottomSheet is still marked experimental in Material 3 1.4.
 @Composable
-internal fun OnlineTitleSheet(title: SearchCandidate, images: ImageLoader, onDismiss: () -> Unit) {
+internal fun OnlineTitleSheet(title: SearchCandidate, images: ImageLoader, onDismiss: () -> Unit, saved: SavedTitles? = null) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        OnlineTitleDetails(title, images)
+        OnlineTitleDetails(title, images, saved = saved)
     }
 }
 
 @Composable
-internal fun OnlineTitleDetails(title: SearchCandidate, images: ImageLoader, modifier: Modifier = Modifier) {
+internal fun OnlineTitleDetails(title: SearchCandidate, images: ImageLoader, modifier: Modifier = Modifier, saved: SavedTitles? = null) {
     Column(
         modifier
             .fillMaxWidth()
@@ -70,7 +75,29 @@ internal fun OnlineTitleDetails(title: SearchCandidate, images: ImageLoader, mod
                 )
             }
         }
+        if (saved != null) SaveButton(title.key, saved)
         title.overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    }
+}
+
+/** Saves the title or takes it off Saved, with why it can't or didn't beside it. */
+@Composable
+private fun SaveButton(title: TitleKey, saved: SavedTitles, modifier: Modifier = Modifier) {
+    val state = saved.state
+    val holds = state.holds(title)
+    val busy = title in state.busy
+    FlowRow(modifier, Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        ReelCabinSecondaryButton(onClick = { saved.onToggle(title) }, enabled = saved.connected && !busy) {
+            Text(stringResource(if (holds) R.string.saved_remove else if (busy) R.string.saved_saving else R.string.saved_save))
+        }
+        val note = when {
+            !saved.connected -> R.string.card_not_connected
+            state.notSaved == title -> R.string.title_mark_not_saved
+            else -> null
+        }
+        note?.let {
+            Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

@@ -52,7 +52,10 @@ A title whose files are in your library is marked **Downloaded**. A title stays 
 unless **Settings > Saved** says otherwise: **Remove movies** and **Remove shows** take a title off when it is
 downloaded, started or watched. Started and watched count plays after the title was saved, and a show is watched once all
 its episode files are. A title taken off this way comes back if you pick a looser choice, and saving it again
-counts from then. People watching your shared library don't have a Saved list.
+counts from then.
+
+People watching your shared library on a phone have a Saved list of their own and see nobody else's. The removal rules
+in **Settings > Saved** apply to yours only. A PC that joined a library has no Saved list.
 
 A saved movie's data stays as it was fetched; **Refresh** on its page fetches it again.
 
