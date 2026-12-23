@@ -1,29 +1,22 @@
 package io.github.feluminais.reelcabin.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import io.github.feluminais.reelcabin.R
@@ -36,6 +29,7 @@ import io.github.feluminais.reelcabin.ui.library.CardMenu
 import io.github.feluminais.reelcabin.ui.library.CardTitle
 import io.github.feluminais.reelcabin.ui.library.CollectionTile
 import io.github.feluminais.reelcabin.ui.library.ConnectionStatus
+import io.github.feluminais.reelcabin.ui.library.HeadingLink
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
 import io.github.feluminais.reelcabin.ui.library.PosterCard
@@ -43,7 +37,6 @@ import io.github.feluminais.reelcabin.ui.library.TabBar
 import io.github.feluminais.reelcabin.ui.library.WatchingStatus
 import io.github.feluminais.reelcabin.ui.library.actionsFor
 import io.github.feluminais.reelcabin.ui.library.yearsText
-import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 
 /**
@@ -198,22 +191,7 @@ private fun Section(
         if (onOpenAll == null) {
             Text(heading, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
         } else {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button, onClick = onOpenAll)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(heading, style = MaterialTheme.typography.titleMedium)
-                Icon(
-                    ReelCabinIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            HeadingLink(heading, onOpenAll)
         }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),

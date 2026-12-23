@@ -131,6 +131,11 @@ code goes. The scanner comes from Google Play services. On a phone without them,
   **Can download** switch is on. Turning **Can download** off blocks new downloads. Copies already saved stay on the
   phone. **Downloads** plays those files with no connection, and the progress reaches this PC
   the next time the phone connects. Signing out on the phone asks first, then deletes the downloads.
+- **Episode ratings** on a show's page opens a page with every episode's rating. Tap one for its votes, air date and
+  description.
+- The three-dot menu of a title, an episode or a file has **Media info** and **Set audio & subtitles**. The second picks
+  what the built-in player starts that title with, instead of the languages in **Settings**. The choice stays on the
+  phone.
 - [Watch together](#watch-together) works in the built-in player: **Join** on Home, or **Watch together** on a file
   on a title's page. A room always opens the built-in player, whatever **Settings > Player** says.
 

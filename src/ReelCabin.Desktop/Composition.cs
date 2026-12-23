@@ -684,7 +684,8 @@ public static class Composition
                 sp.GetRequiredService<MetadataCacheStore>(),
                 sp.GetRequiredService<ImageCache>(),
                 sp.GetRequiredService<Connectivity>(),
-                sp.GetRequiredService<TimeProvider>())));
+                sp.GetRequiredService<TimeProvider>()),
+            sp.GetRequiredService<IMediaInfoProbe>()));
         services.AddSingleton(sp =>
         {
             var owner = sp.GetRequiredService<LocalLibrary>();

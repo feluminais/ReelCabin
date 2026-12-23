@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Party;
+using ReelCabin.Core.Probing;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
@@ -45,6 +46,12 @@ public sealed class ApiFixturesTests
     private static readonly TitleCard Card1 = new(
         7, TitleKind.Movie, "Heat", 1995, null, "/heat.jpg", 8.3, false, false, false, When, Facts, true, 949, Card, RatingSource.Imdb, 7.9, 8.3);
 
+    private static readonly MediaVideoTrack Video = new("H.264", 1920, 1080, 23.976, 3_000_000, "yuv420p");
+
+    private static readonly MediaAudioTrack Audio = new(0, "en", "Commentary", "AC3", 6, "5.1(side)", 448_000, true, false, "Heat (1995).en.ac3");
+
+    private static readonly MediaSubtitleTrack Subtitle = new(0, "uk", "Forced", "SRT", true, true, true, "Heat (1995).uk.srt");
+
     private static readonly object[] Samples =
     [
         // Core/Remote/*Api.cs
@@ -60,6 +67,10 @@ public sealed class ApiFixturesTests
         new SavedPlaces(When, [new CollectionPlace(3, 2)]),
         new CollectionPlace(3, 2),
         new ExtraReply(0, ExtraKind.Subtitle, "Heat (1995).en.srt", 98_304),
+        new MediaInfoReply("Heat (1995).mkv", 4_294_967_296, "Matroska (MKV)", 10_200.5, 3_500_000, [Video], [Audio], [Subtitle], true),
+        Video,
+        Audio,
+        Subtitle,
         new PingReply(ApiVersion.Current),
         new RedeemRequest { Code = "invite-code", Password = "correct horse battery", DeviceName = "Pixel 8" },
         new SignInRequest { Name = "Anna", Password = "correct horse battery", DeviceName = "Pixel 8" },

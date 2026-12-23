@@ -36,6 +36,7 @@ import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.ui.library.BackButton
 import io.github.feluminais.reelcabin.ui.library.CardAction
 import io.github.feluminais.reelcabin.ui.library.CardTitle
+import io.github.feluminais.reelcabin.ui.library.HeadingLink
 import io.github.feluminais.reelcabin.ui.library.MoreButton
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
@@ -47,12 +48,15 @@ import io.github.feluminais.reelcabin.ui.title.RowActions
 import io.github.feluminais.reelcabin.ui.title.SeasonTabs
 import io.github.feluminais.reelcabin.ui.title.TitleActions
 import io.github.feluminais.reelcabin.ui.title.TitleHero
+import io.github.feluminais.reelcabin.ui.title.tracksLabel
 
 /**
  * One title: the poster and what it is at the top, Play or Resume for the file to watch next, then a show's seasons and
  * the episodes of the one picked, or a movie's files. [onPlay] plays a file, [onWatchTogether] starts a session,
  * [onOpenElsewhere] opens it in another player and [onDownload] downloads it, with Download season for a season. Null
  * leaves it out. [onOpenPerson] opens the page of someone in it. [downloads] are this phone's downloads by file id.
+ * [onOpenRatings] opens the ratings of a show's episodes. [more] goes into the page's own menu, after what [files] adds
+ * for the file Play starts.
  */
 @Composable
 public fun TitleScreen(
@@ -76,6 +80,8 @@ public fun TitleScreen(
     onOpenPerson: (id: Int, name: String) -> Unit = { _, _ -> },
     onAddToCollection: ((CardTitle) -> Unit)? = null,
     more: List<CardAction> = emptyList(),
+    onOpenRatings: (() -> Unit)? = null,
+    files: FileActions? = null,
 ) {
     val actions = RowActions(
         onWatchedChange,
@@ -85,8 +91,12 @@ public fun TitleScreen(
         onDownload?.let { download -> { fileId -> download(listOf(fileId)) } },
         onRemoveDownload,
         onStopDownload,
+        files?.onMediaInfo,
+        files?.onTracks,
+        files?.tracksEdited == true,
     )
-    val downloadedIds = downloads.filterValues { it.state == DownloadState.Done }.keys
+    // Without a connection only these play. Null is every file.
+    val playable = if (online) null else downloads.filterValues { it.state == DownloadState.Done }.keys
     // The page reaches under the status bar. The back button keeps clear of it.
     Scaffold(
         modifier,
@@ -114,12 +124,13 @@ public fun TitleScreen(
                         onWatchTogether.takeIf { online },
                         onOpenElsewhere,
                         onDownload.takeIf { online },
-                        downloadedIds = if (online) null else downloadedIds,
+                        downloadedIds = playable,
                         onAddToCollection = onAddToCollection?.let { add -> { add(CardTitle(title.titleId, title.name, null)) } },
                     )
                     if (state.people.isNotEmpty()) {
                         item(key = KEY_PEOPLE, contentType = KEY_PEOPLE) { PeopleRow(state.people, images, onOpenPerson) }
                     }
+                    ratings(title, onOpenRatings.takeIf { online })
                     item(key = KEY_RULE, contentType = KEY_RULE) { ReelCabinRule(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                     if (title.seasons.isNotEmpty()) {
                         episodes(title, state, onSeasonPick, actions, downloads, online)
@@ -134,9 +145,39 @@ public fun TitleScreen(
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = BACK_SHADE))
             BackButton(onBack, overPoster)
-            if (title != null && more.isNotEmpty()) MoreButton(more, Modifier.align(Alignment.TopEnd).then(overPoster))
+            if (title != null) {
+                val target = playTarget(title, state.nextFileId, playable)?.fileId
+                TitleMenu(files, target, online, more, Modifier.align(Alignment.TopEnd).then(overPoster))
+            }
         }
     }
+}
+
+/** What a title's page does with one of its files besides playing it. */
+public class FileActions(
+    public val onMediaInfo: (fileId: Int) -> Unit,
+    public val onTracks: (fileId: Int) -> Unit,
+    public val tracksEdited: Boolean,
+)
+
+// [target] is the file Play starts.
+@Composable
+private fun TitleMenu(files: FileActions?, target: Int?, online: Boolean, more: List<CardAction>, modifier: Modifier = Modifier) {
+    val entries = (if (files != null && target != null) files.actionsFor(target, online) else emptyList()) + more
+    if (entries.isNotEmpty()) MoreButton(entries, modifier)
+}
+
+@Composable
+private fun FileActions.actionsFor(fileId: Int, online: Boolean): List<CardAction> = listOfNotNull(
+    CardAction(stringResource(tracksLabel(tracksEdited))) { onTracks(fileId) },
+    if (online) CardAction(stringResource(R.string.media_info)) { onMediaInfo(fileId) } else null,
+)
+
+private fun LazyListScope.ratings(title: TitleDetailsView, onOpen: (() -> Unit)?) {
+    // The specials aren't rated there.
+    val rated = title.tmdbId != null && title.seasons.any { it.number > 0 && it.episodes.isNotEmpty() }
+    if (onOpen == null || !rated) return
+    item(key = KEY_RATINGS, contentType = KEY_RATINGS) { HeadingLink(stringResource(R.string.ratings_title), onOpen) }
 }
 
 private fun LazyListScope.titleDetails(
@@ -230,6 +271,7 @@ private const val KEY_HERO = "hero"
 private const val KEY_ACTIONS = "actions"
 private const val KEY_OVERVIEW = "overview"
 private const val KEY_PEOPLE = "people"
+private const val KEY_RATINGS = "ratings"
 private const val KEY_RULE = "rule"
 private const val KEY_SEASONS = "seasons"
 private const val KEY_FILES = "files"

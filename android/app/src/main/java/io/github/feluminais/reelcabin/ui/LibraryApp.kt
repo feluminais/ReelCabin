@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -88,6 +89,7 @@ import io.github.feluminais.reelcabin.library.CardEvent
 import io.github.feluminais.reelcabin.library.CollectionsViewModel
 import io.github.feluminais.reelcabin.library.ConnectionEvent
 import io.github.feluminais.reelcabin.library.ConnectionViewModel
+import io.github.feluminais.reelcabin.library.EpisodeRatingsViewModel
 import io.github.feluminais.reelcabin.library.Frame
 import io.github.feluminais.reelcabin.library.Gestures
 import io.github.feluminais.reelcabin.library.GridViewModel
@@ -104,6 +106,7 @@ import io.github.feluminais.reelcabin.library.Sessions
 import io.github.feluminais.reelcabin.library.SettingsEvent
 import io.github.feluminais.reelcabin.library.SettingsViewModel
 import io.github.feluminais.reelcabin.library.TitleEvent
+import io.github.feluminais.reelcabin.library.TitleFileViewModel
 import io.github.feluminais.reelcabin.library.TitleKey
 import io.github.feluminais.reelcabin.library.TitleViewModel
 import io.github.feluminais.reelcabin.net.CollectionView
@@ -126,6 +129,7 @@ import io.github.feluminais.reelcabin.ui.party.PartyOpens
 import io.github.feluminais.reelcabin.ui.player.PartyOverlay
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
+import io.github.feluminais.reelcabin.ui.title.MediaInfoSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -179,6 +183,9 @@ import java.io.File
 @Serializable internal data class CollectionRoute(val id: Int)
 
 @Serializable internal data class AddTitlesRoute(val collectionId: Int)
+
+/** [season] is the one the title's page lists, 0 for none. */
+@Serializable internal data class RatingsRoute(val titleId: Int, val season: Int)
 
 @Serializable internal data class PlayerRoute(val titleId: Int, val fileId: Int)
 
@@ -376,6 +383,9 @@ private fun Pages(
                     backStackEntry.toRoute<TitleRoute>().id,
                     online = current.value.link != Link.Unreachable,
                 )
+            }
+            composable<RatingsRoute> { backStackEntry ->
+                RatingsPage(navController, session, backStackEntry.toRoute())
             }
             composable<PlayerRoute> { backStackEntry ->
                 PlayerPage(navController, session, shared, backStackEntry.toRoute())
@@ -599,6 +609,10 @@ private fun TitlePage(navController: NavHostController, session: LibrarySession,
     }
     val saved = savedTitles(shared)
     val key = state.title?.run { tmdbId?.let { TitleKey(kind, it) } }
+    val file: TitleFileViewModel =
+        viewModel(factory = TitleFileViewModel.factory(session.library, session.titleTracks, session.preferences, id))
+    val edited by file.edited.collectAsStateWithLifecycle()
+    TitleFileSheets(state.title?.name.orEmpty(), file)
     TitleScreen(
         state = state,
         images = session.images,
@@ -619,6 +633,41 @@ private fun TitlePage(navController: NavHostController, session: LibrarySession,
         onOpenPerson = { personId, name -> navController.navigate(PersonRoute(personId, name)) },
         onAddToCollection = shared.menu.value.onAddToCollection,
         more = listOfNotNull(key?.let { saved?.removeAction(it) }),
+        onOpenRatings = { navController.navigate(RatingsRoute(id, state.season ?: 0)) },
+        files = FileActions(file::onInfoOpened, file::onTracksOpened, edited),
+    )
+}
+
+@Composable
+private fun TitleFileSheets(title: String, file: TitleFileViewModel) {
+    val info by file.info.collectAsStateWithLifecycle()
+    val picking by file.picking.collectAsStateWithLifecycle()
+    info?.let { MediaInfoSheet(it, onRetry = file::onInfoRetry, onDismiss = file::onInfoClosed) }
+    picking?.let {
+        TitleTracksSheet(
+            title,
+            it,
+            TitleTrackActions(file::onAudioPicked, file::onSubtitlesPicked, file::onTracksReset),
+            onDismiss = file::onTracksClosed,
+        )
+    }
+}
+
+@Composable
+private fun RatingsPage(navController: NavHostController, session: LibrarySession, route: RatingsRoute) {
+    val ratings: EpisodeRatingsViewModel =
+        viewModel(factory = EpisodeRatingsViewModel.factory(session.library, route.titleId, route.season))
+    val state by ratings.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(ratings) {
+        ratings.onShown()
+        onPauseOrDispose { ratings.onHidden() }
+    }
+    EpisodeRatingsScreen(
+        state,
+        onSourcePick = ratings::onSourcePicked,
+        onSeasonPick = ratings::onSeasonPicked,
+        onRetry = ratings::onRetry,
+        onBack = { navController.navigateUp() },
     )
 }
 
@@ -635,7 +684,9 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
             route.fileId,
             session.downloads,
             session.party,
-            trackDefaults = { (session.preferences.tracks() as? Outcome.Ok)?.value ?: PlaybackTracks() },
+            trackDefaults = {
+                session.titleTracks.over(route.titleId, (session.preferences.tracks() as? Outcome.Ok)?.value ?: PlaybackTracks())
+            },
         ) { MpvPlayer(context) },
     )
     val state by player.state.collectAsStateWithLifecycle()

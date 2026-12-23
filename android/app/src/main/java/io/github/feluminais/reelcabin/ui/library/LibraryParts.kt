@@ -1,6 +1,7 @@
 package io.github.feluminais.reelcabin.ui.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -33,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,6 +44,7 @@ import coil3.compose.AsyncImage
 import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.library.FileStatus
 import io.github.feluminais.reelcabin.library.Poster
+import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinSecondaryButton
 import java.util.Locale
 
@@ -61,6 +65,27 @@ internal fun PosterFill(path: String?, images: ImageLoader, modifier: Modifier =
         contentScale = ContentScale.Crop,
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
     )
+}
+
+/** A heading that opens a page of its own. */
+@Composable
+internal fun HeadingLink(heading: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onOpen)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(heading, style = MaterialTheme.typography.titleMedium)
+        Icon(
+            ReelCabinIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+    }
 }
 
 /** A page with nothing to list: one line, and Retry when asking again can help. */

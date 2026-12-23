@@ -1,0 +1,44 @@
+{
+  "fileName": "Heat (1995).mkv",
+  "sizeBytes": 4294967296,
+  "containerFormat": "Matroska (MKV)",
+  "durationSeconds": 10200.5,
+  "bitRate": 3500000,
+  "videoTracks": [
+    {
+      "codec": "H.264",
+      "width": 1920,
+      "height": 1080,
+      "frameRate": 23.976,
+      "bitRate": 3000000,
+      "pixelFormat": "yuv420p"
+    }
+  ],
+  "audioTracks": [
+    {
+      "index": 0,
+      "language": "en",
+      "title": "Commentary",
+      "codec": "AC3",
+      "channels": 6,
+      "channelLayout": "5.1(side)",
+      "bitRate": 448000,
+      "isDefault": true,
+      "isExternal": false,
+      "fileName": "Heat (1995).en.ac3"
+    }
+  ],
+  "subtitleTracks": [
+    {
+      "index": 0,
+      "language": "uk",
+      "title": "Forced",
+      "codec": "SRT",
+      "isDefault": true,
+      "isForced": true,
+      "isExternal": true,
+      "fileName": "Heat (1995).uk.srt"
+    }
+  ],
+  "probedWithFfprobe": true
+}

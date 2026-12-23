@@ -16,12 +16,14 @@ import io.github.feluminais.reelcabin.net.ContinueItem
 import io.github.feluminais.reelcabin.net.CreateCollectionRequest
 import io.github.feluminais.reelcabin.net.ExtraReply
 import io.github.feluminais.reelcabin.net.FileReply
+import io.github.feluminais.reelcabin.net.MediaInfoReply
 import io.github.feluminais.reelcabin.net.NextReply
 import io.github.feluminais.reelcabin.net.PersonCredits
 import io.github.feluminais.reelcabin.net.PersonDetails
 import io.github.feluminais.reelcabin.net.RenameCollectionRequest
 import io.github.feluminais.reelcabin.net.SavedPlaces
 import io.github.feluminais.reelcabin.net.SearchCandidate
+import io.github.feluminais.reelcabin.net.SeasonDetails
 import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetails
 import io.github.feluminais.reelcabin.net.TitleDetailsView
@@ -255,6 +257,16 @@ public class LibraryRepository(
     /** A title as its source describes it, with everyone in its cast. [tmdbId] as the library has it. */
     public suspend fun titleWithCast(tmdbId: Int, kind: TitleKind): Outcome<TitleDetails> =
         online("online/${if (kind == TitleKind.Show) "tv" else "movie"}/$tmdbId?cast=true") { api.get(it) }
+
+    /** A season's episodes with their ratings. [tmdbId] is the show's, as the library has it. */
+    public suspend fun seasonRatings(tmdbId: Int, season: Int): Outcome<SeasonDetails> =
+        online("online/tv/$tmdbId/seasons/$season") { api.get(it) }
+
+    /** What is in a file. Null when the server is too old to tell, or the file is no longer shared with this account. */
+    public suspend fun mediaInfo(fileId: Int): Outcome<MediaInfoReply?> {
+        val outcome = online<MediaInfoReply>("files/$fileId/media-info") { api.get(it) }
+        return if (outcome.isNotFound()) Outcome.Ok(null) else outcome
+    }
 
     /** Forgets that the title was watched and where it stopped. */
     public suspend fun resetProgress(titleId: Int): Outcome<Unit> {

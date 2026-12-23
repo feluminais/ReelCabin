@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">ReelCabin</string>
 
     <!-- Connect: headings and fields -->
@@ -265,6 +265,52 @@
         <item quantity="other">%1$d seasons</item>
     </plurals>
     <string name="title_mark_not_saved">Couldn\'t save the change</string>
+
+    <!-- Library: a file's Media info, and the audio and subtitles of a title -->
+    <string name="media_info">Media info</string>
+    <string name="media_info_failed">Couldn\'t read this file</string>
+    <string name="media_size">Size</string>
+    <string name="media_format">Format</string>
+    <string name="media_duration">Duration</string>
+    <string name="media_bitrate">Bitrate</string>
+    <string name="media_video">Video</string>
+    <string name="media_track">Track %1$d</string>
+    <string name="media_default">default</string>
+    <string name="media_no_ffprobe">Install ffprobe on the owner\'s PC to view video details and embedded audio/subtitle tracks.</string>
+    <string name="tracks_title">Set audio &amp; subtitles</string>
+    <string name="tracks_title_edited">Set audio &amp; subtitles (edited)</string>
+    <string name="tracks_reset">Reset to default</string>
+    <string name="tracks_unread">Couldn\'t read this file\'s tracks. Showing all languages.</string>
+
+    <!-- Library: a show's episode ratings. TBR: to be released. -->
+    <string name="ratings_title">Episode ratings</string>
+    <string name="ratings_auto">Auto</string>
+    <string name="ratings_from">From %1$s</string>
+    <string name="ratings_loading">Ratings are loading</string>
+    <string name="ratings_loading_of">Loading %1$d of %2$d</string>
+    <plurals name="ratings_failed">
+        <item quantity="one">%1$d season didn\'t load</item>
+        <item quantity="other">%1$d seasons didn\'t load</item>
+    </plurals>
+    <string name="ratings_partial">Some ratings didn\'t load</string>
+    <string name="ratings_none">No episode ratings available</string>
+    <string name="ratings_no_episodes">No episodes listed yet.</string>
+    <string name="ratings_tbr">TBR</string>
+    <string name="ratings_unknown">\?</string>
+    <string name="ratings_cell">Episode %1$d, %2$s, %3$s</string>
+    <!-- Which season and which episode, so neither number is an amount. -->
+    <string name="ratings_place" tools:ignore="PluralsCandidate">Season %1$d Episode %2$d</string>
+    <plurals name="ratings_votes">
+        <item quantity="one">%1$s vote</item>
+        <item quantity="other">%1$s votes</item>
+    </plurals>
+    <string name="ratings_airs">Airs %1$s</string>
+    <string name="ratings_season_failed">This season\'s ratings didn\'t load</string>
+    <string name="ratings_imdb_failed">IMDb ratings didn\'t load</string>
+    <string name="ratings_refresh_failed">No stored rating. The refresh failed.</string>
+    <string name="ratings_not_listed">Not in the provider\'s episode list</string>
+    <string name="ratings_none_from">No %1$s rating</string>
+    <string name="ratings_unrated">IMDb and TMDB ratings unavailable</string>
 
     <!-- Library: the connection. Title, then steps. -->
     <string name="connection_connected">Connected to %1$s</string>

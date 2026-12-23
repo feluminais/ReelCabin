@@ -714,6 +714,58 @@ public data class SeasonDetails(
     public val ratingsIssue: SeasonRatingsIssue? = null,
 )
 
+// Media info. The Kotlin side of MediaInfoApi.cs and MediaFileInfo.cs.
+
+@Serializable
+public data class MediaInfoReply(
+    public val fileName: String,
+    public val sizeBytes: Long,
+    public val containerFormat: String? = null,
+    public val durationSeconds: Double? = null,
+    public val bitRate: Long? = null,
+    public val videoTracks: List<MediaVideoTrack>,
+    public val audioTracks: List<MediaAudioTrack>,
+    public val subtitleTracks: List<MediaSubtitleTrack>,
+    /** False when the sharing PC has no ffprobe: then only the size, the format and the files beside it are known. */
+    public val probedWithFfprobe: Boolean,
+)
+
+@Serializable
+public data class MediaVideoTrack(
+    public val codec: String? = null,
+    public val width: Int? = null,
+    public val height: Int? = null,
+    public val frameRate: Double? = null,
+    public val bitRate: Long? = null,
+    public val pixelFormat: String? = null,
+)
+
+@Serializable
+public data class MediaAudioTrack(
+    public val index: Int,
+    public val language: String? = null,
+    public val title: String? = null,
+    public val codec: String? = null,
+    public val channels: Int? = null,
+    public val channelLayout: String? = null,
+    public val bitRate: Long? = null,
+    public val isDefault: Boolean,
+    public val isExternal: Boolean,
+    public val fileName: String? = null,
+)
+
+@Serializable
+public data class MediaSubtitleTrack(
+    public val index: Int,
+    public val language: String? = null,
+    public val title: String? = null,
+    public val codec: String? = null,
+    public val isDefault: Boolean,
+    public val isForced: Boolean,
+    public val isExternal: Boolean,
+    public val fileName: String? = null,
+)
+
 // Watch together.
 
 @Serializable

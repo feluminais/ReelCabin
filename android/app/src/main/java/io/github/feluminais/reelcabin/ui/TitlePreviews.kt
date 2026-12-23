@@ -32,6 +32,8 @@ private fun Title(state: TitleState, everyAction: Boolean = false) {
             onWatchTogether = {},
             onOpenElsewhere = if (everyAction) ({}) else null,
             onAddToCollection = if (everyAction) ({}) else null,
+            onOpenRatings = if (everyAction) ({}) else null,
+            files = if (everyAction) FileActions(onMediaInfo = {}, onTracks = {}, tracksEdited = true) else null,
         )
     }
 }

@@ -9,6 +9,7 @@ using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Party;
+using ReelCabin.Core.Probing;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Scanning;
 using ReelCabin.Core.Settings;
@@ -72,7 +73,8 @@ public sealed class ServerFixture : IAsyncDisposable
             Progress,
             viewer => new SearchService(Owner.ForViewer(viewer), Provider, Connectivity, Titles, Access, viewer),
             new ImageCache(http, Connectivity, ImagesDir, custom: posters),
-            viewer => new Watchlist(new WatchlistStore(Db, time, viewer.UserId), cache, Owner.ForViewer(viewer), limit: MaxSaved));
+            viewer => new Watchlist(new WatchlistStore(Db, time, viewer.UserId), cache, Owner.ForViewer(viewer), limit: MaxSaved),
+            Probe: new FfprobeMediaInfoProbe(() => "no-ffprobe-here"));
         Streams = new StreamRegistry(time, new SleepRecorder(), logs?.CreateLogger("Streams"));
         Pairing = new PairingCodes(time);
         Parties = new PartyHub(

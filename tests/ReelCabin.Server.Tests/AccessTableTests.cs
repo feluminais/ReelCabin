@@ -62,6 +62,7 @@ public sealed class AccessTableTests
         { "GET", "/api/v1/files/{f}/stream" },
         { "GET", "/api/v1/files/{f}/download" },
         { "GET", "/api/v1/files/{f}/extras" },
+        { "GET", "/api/v1/files/{f}/media-info" },
         { "GET", "/api/v1/files/{f}/extras/0" },
         { "PUT", "/api/v1/files/{f}/progress" },
         { "PUT", "/api/v1/files/{f}/watched" },

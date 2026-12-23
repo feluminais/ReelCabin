@@ -292,7 +292,13 @@ internal class RowActions(
     val onDownload: ((fileId: Int) -> Unit)?,
     val onRemoveDownload: ((fileId: Int) -> Unit)? = null,
     val onStopDownload: ((fileId: Int) -> Unit)? = null,
+    val onMediaInfo: ((fileId: Int) -> Unit)? = null,
+    val onTracks: ((fileId: Int) -> Unit)? = null,
+    val tracksEdited: Boolean = false,
 )
+
+/** What the entry that opens a title's audio and subtitles is called. */
+internal fun tracksLabel(edited: Boolean): Int = if (edited) R.string.tracks_title_edited else R.string.tracks_title
 
 /**
  * An episode or a file: a tile with its [number] that shows whether it was watched or how far it got, its name and what
@@ -424,7 +430,7 @@ private fun NumberTile(number: Int, status: FileStatus, progress: Float, modifie
     }
 }
 
-/** The row's other actions: the watched mark, Download, Watch together, Open in another player, Delete download. */
+/** The row's other actions: the watched mark, what plays the file and how, Media info, Delete download. */
 @Composable
 private fun RowMenu(
     fileId: Int,
@@ -450,6 +456,8 @@ private fun RowMenu(
                 actions.onDownload?.takeIf { canDownload }?.let { MenuItem(R.string.downloads_download, close) { it(fileId) } }
                 actions.onWatchTogether?.takeIf { online }?.let { MenuItem(R.string.party_watch_together, close) { it(fileId) } }
                 actions.onOpenElsewhere?.let { MenuItem(R.string.external_open, close) { it(fileId) } }
+                actions.onTracks?.let { MenuItem(tracksLabel(actions.tracksEdited), close) { it(fileId) } }
+                actions.onMediaInfo?.takeIf { online }?.let { MenuItem(R.string.media_info, close) { it(fileId) } }
             }
             if (downloaded) {
                 actions.onRemoveDownload?.let { MenuItem(R.string.downloads_delete, close) { it(fileId) } }

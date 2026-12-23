@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -50,6 +51,7 @@ class TitleScreenTest {
     private val store = ViewModelStore()
     private val played = mutableListOf<Int>()
     private var backs = 0
+    private var ratings = 0
 
     @After
     fun tearDown() {
@@ -137,6 +139,36 @@ class TitleScreenTest {
     }
 
     @Test
+    fun ThePagesMenu_IsAboutTheFileThatPlaysNext() {
+        test.routes.on(TITLE) { json(twoSeasons()) }.on(NEXT) { json(NextReply(21)) }
+        val told = mutableListOf<Int>()
+        val picked = mutableListOf<Int>()
+        show(files = FileActions({ told += it }, { picked += it }, tracksEdited = true))
+        compose.waitForText(text(R.string.title_play_episode, "S02E01"))
+
+        // Drawn over the page, so it comes after the rows.
+        compose.onAllNodes(hasContentDescription(text(R.string.title_more))).onLast().performClick()
+        compose.onNodeWithText(text(R.string.media_info)).performClick()
+        assertEquals(listOf(21), told)
+
+        compose.onAllNodes(hasContentDescription(text(R.string.title_more))).onLast().performClick()
+        compose.onNodeWithText(text(R.string.tracks_title_edited)).performClick()
+        assertEquals(listOf(21), picked)
+    }
+
+    @Test
+    fun TheEpisodeRatings_OpenFromTheirHeading() {
+        test.routes.on(TITLE) { json(twoSeasons()) }.on(NEXT) { json(NextReply(21)) }
+        show()
+        compose.waitForText(text(R.string.title_play_episode, "S02E01"))
+
+        page().performScrollToNode(hasText(text(R.string.ratings_title)))
+        compose.onNodeWithText(text(R.string.ratings_title)).performClick()
+
+        assertEquals(1, ratings)
+    }
+
+    @Test
     fun Back_LeavesThePage() {
         test.routes.on(TITLE) { notFound() }
         show()
@@ -150,7 +182,7 @@ class TitleScreenTest {
     private fun page(): SemanticsNodeInteraction =
         compose.onNode(hasScrollToKeyAction() and SemanticsMatcher.keyIsDefined(VerticalScrollAxisRange))
 
-    private fun show() {
+    private fun show(files: FileActions? = null) {
         val title = store.make { TitleViewModel(test.library, TITLE_ID) }
         compose.setContent {
             val state by title.state.collectAsStateWithLifecycle()
@@ -164,6 +196,8 @@ class TitleScreenTest {
                     onRetry = title::onRetry,
                     onBack = { backs++ },
                     onPlay = { played += it },
+                    onOpenRatings = { ratings++ },
+                    files = files,
                 )
             }
         }

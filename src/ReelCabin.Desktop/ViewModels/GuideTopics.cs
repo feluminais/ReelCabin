@@ -600,6 +600,12 @@ public static class GuideTopics
                     "Reorder (on the Collections page and in a collection, while Sort is Custom): press and hold an item and drag it, then tap Done.",
                     "Without a connection, collections open as they were last loaded and can't be changed.",
                 ]),
+                new("A title's page",
+                [
+                    "Episode ratings (on a show): opens every episode's rating. Tap one for its votes, air date and description.",
+                    "Media info (in the three-dot menu): the file's size, format and tracks. Video details and embedded tracks need ffprobe on the owner's PC.",
+                    "Set audio & subtitles (in the three-dot menu): what the built-in player starts this title with. Kept on the phone.",
+                ]),
                 new("Notes",
                 [
                     "Away from your network, send an invite instead. The phone takes it under Paste the invite.",

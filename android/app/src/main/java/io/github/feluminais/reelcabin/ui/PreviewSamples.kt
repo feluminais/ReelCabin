@@ -115,6 +115,7 @@ internal fun previewShow(
     titleId = 3,
     kind = TitleKind.Show,
     name = name,
+    tmdbId = 1438,
     year = 2002,
     endYear = 2008,
     overview = "Baltimore drug scene, seen through the eyes of drug dealers and law enforcement.",

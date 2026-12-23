@@ -1,0 +1,8 @@
+{
+  "codec": "H.264",
+  "width": 1920,
+  "height": 1080,
+  "frameRate": 23.976,
+  "bitRate": 3000000,
+  "pixelFormat": "yuv420p"
+}
