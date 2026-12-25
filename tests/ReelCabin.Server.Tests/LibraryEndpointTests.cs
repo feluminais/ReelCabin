@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ReelCabin.Core.Accounts;
@@ -72,6 +74,65 @@ public sealed class LibraryEndpointTests
             Assert.Equal(HttpStatusCode.OK, status);
             return JsonSerializer.Deserialize<T>(body, ApiJson.Options)!;
         }
+    }
+
+    /// <summary>The lists a viewer reads again after each change.</summary>
+    public static TheoryData<string> Reread => new("titles?kind=movie", "recent", "continue", "collections", "saved", "titles/1");
+
+    // A library of 25,000 titles is 7 MB of text, and 2.5 MB compressed.
+    [Theory]
+    [MemberData(nameof(Reread))]
+    public async Task AList_GoesOutCompressed_ToAViewerThatReadsIt(string route)
+    {
+        await using var world = await World.CreateAsync();
+        var (_, plain) = await world.SendAsync("GET", "/api/v1/" + route);
+        var ask = world.Fixture.Request("GET", "/api/v1/" + route, world.SamToken);
+        ask.Headers.AcceptEncoding.ParseAdd("gzip");
+
+        using var reply = await world.Fixture.Client.SendAsync(ask, Ct);
+
+        Assert.Equal(["gzip"], reply.Content.Headers.ContentEncoding);
+        Assert.Equal("application/json", reply.Content.Headers.ContentType!.MediaType);
+        using var text = new StreamReader(new GZipStream(await reply.Content.ReadAsStreamAsync(Ct), CompressionMode.Decompress));
+        Assert.Equal(plain, await text.ReadToEndAsync(Ct));
+    }
+
+    [Theory]
+    [MemberData(nameof(Reread))]
+    public async Task AListTheViewerHas_IsNotSentAgain(string route)
+    {
+        await using var world = await World.CreateAsync();
+
+        async Task<HttpResponseMessage> AskAsync(EntityTagHeaderValue? has, string token)
+        {
+            var ask = world.Fixture.Request("GET", "/api/v1/" + route, token);
+            if (has is not null) ask.Headers.IfNoneMatch.Add(has);
+            return await world.Fixture.Client.SendAsync(ask, Ct);
+        }
+
+        using var first = await AskAsync(null, world.SamToken);
+        using var second = await AskAsync(first.Headers.ETag, world.SamToken);
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.NotModified, second.StatusCode);
+        Assert.Empty(await second.Content.ReadAsByteArrayAsync(Ct));
+        Assert.Equal(first.Headers.ETag, second.Headers.ETag);
+    }
+
+    [Fact]
+    public async Task AListThatChanged_IsSentWhole()
+    {
+        await using var world = await World.CreateAsync();
+        using var first = await world.Fixture.Client.SendAsync(world.Fixture.Request("GET", "/api/v1/titles?kind=movie", world.SamToken), Ct);
+        await world.Fixture.AddFileAsync(world.Open, "Up (2009).mkv", world.Fixture.Movie("Up", 102));
+
+        var ask = world.Fixture.Request("GET", "/api/v1/titles?kind=movie", world.SamToken);
+        ask.Headers.IfNoneMatch.Add(first.Headers.ETag!);
+        using var second = await world.Fixture.Client.SendAsync(ask, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.NotEqual(first.Headers.ETag, second.Headers.ETag);
+        Assert.Contains("Up", await second.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
 
     [Fact]
