@@ -28,13 +28,21 @@ import java.util.Locale
  * Search, collections and opened title pages keep working when the server is out of reach or after the app restarts offline.
  *
  * When [dir] is null, answers live only in memory (used in tests that don't need disk storage).
+ *
+ * @param mostTitles how many titles' details stay on disk. Those read longest ago leave first. The ones of downloads are
+ *   read again after each connect, so they stay.
  */
 public class LibraryCache(
     private var dir: File? = null,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val mostTitles: Int = 500,
 ) {
     private val gate = Any()
-    private val titleDetails = mutableMapOf<Int, TitleDetailsView?>()
+
+    // Those used last. The rest are read from disk again.
+    private val titleDetails = object : LinkedHashMap<Int, TitleDetailsView?>(TITLES_IN_MEMORY, LOAD_FACTOR, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<Int, TitleDetailsView?>): Boolean = size > TITLES_IN_MEMORY
+    }
 
     private val _detailsRevision = MutableStateFlow(0)
 
@@ -104,7 +112,10 @@ public class LibraryCache(
         withContext(io) {
             synchronized(gate) {
                 titleDetails[details.titleId] = details
-                writeFile(titleFile(details.titleId), ApiJson.encodeToString(details))
+                val file = titleFile(details.titleId)
+                val another = file?.exists() == false
+                writeFile(file, ApiJson.encodeToString(details))
+                if (another) dropOldTitles()
             }
             _detailsRevision.value++
         }
@@ -154,7 +165,9 @@ public class LibraryCache(
         }
     }
 
-    private fun titleFile(id: Int): File? = dir?.let { File(File(it, "titles"), "$id.json") }
+    private fun titlesDir(): File? = dir?.let { File(it, "titles") }
+
+    private fun titleFile(id: Int): File? = titlesDir()?.let { File(it, "$id.json") }
 
     private fun <T> readFile(file: File?, decode: (String) -> T): T? {
         if (file == null || !file.isFile) return null
@@ -184,6 +197,11 @@ public class LibraryCache(
         }
     }
 
+    private fun dropOldTitles() {
+        val files = titlesDir()?.listFiles().orEmpty()
+        if (files.size > mostTitles) files.sortedByDescending(File::lastModified).drop(mostTitles).forEach(::deleteFile)
+    }
+
     private fun deleteFile(file: File?) {
         if (file == null || !file.exists()) return
         try {
@@ -196,6 +214,8 @@ public class LibraryCache(
     public companion object {
         private const val TAG = "LibraryCache"
         private const val NAME_BYTES = 16
+        private const val TITLES_IN_MEMORY = 200
+        private const val LOAD_FACTOR = 0.75f
 
         /** One cache folder per account and server, in [root], matching [io.github.feluminais.reelcabin.player.ProgressOutbox.fileIn]. */
         public fun folderIn(root: File, fingerprint: String, accountName: String): File {

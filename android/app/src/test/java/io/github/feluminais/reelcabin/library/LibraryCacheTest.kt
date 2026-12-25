@@ -120,16 +120,7 @@ class LibraryCacheTest {
     fun OfflineTitle_FallsBackToSavedDownloadDetails() = runTest {
         val server = server(Routes())
         server.shutdown()
-        val saved = TitleDetailsView(
-            titleId = 99,
-            kind = TitleKind.Movie,
-            name = "Downloaded Film",
-            offline = false,
-            hidden = false,
-            missing = false,
-            seasons = emptyList(),
-            files = emptyList(),
-        )
+        val saved = title(99)
         val offline = repository(server, LibraryCache(folder.newFolder("cache-dl")), savedTitle = { if (it == 99) saved else null })
 
         assertEquals(Outcome.Ok(saved), offline.title(99))
@@ -146,6 +137,22 @@ class LibraryCacheTest {
         cache.clear()
 
         assertNull(LibraryCache(cacheDir).recent.read())
+    }
+
+    @Test
+    fun TitlesOpenedLongAgo_LeaveThePhone_OnceItKeepsTooMany() = runTest {
+        val cacheDir = folder.newFolder("cache-many")
+        val cache = LibraryCache(cacheDir, mostTitles = 2)
+        for (id in 1..2) {
+            cache.saveTitle(title(id))
+            cacheDir.resolve("titles/$id.json").setLastModified(id * 1000L)
+        }
+        cache.saveTitle(title(1)) // read again, so title 2 is the one opened longest ago
+
+        cache.saveTitle(title(3))
+
+        val kept = LibraryCache(cacheDir)
+        assertEquals(listOf(1, 3), (1..3).filter { kept.title(it) != null })
     }
 
     @Test
@@ -177,6 +184,17 @@ class LibraryCacheTest {
         it.dispatcher = routes
         servers += it
     }
+
+    private fun title(id: Int) = TitleDetailsView(
+        titleId = id,
+        kind = TitleKind.Movie,
+        name = "Film $id",
+        offline = false,
+        hidden = false,
+        missing = false,
+        seasons = emptyList(),
+        files = emptyList(),
+    )
 
     private fun ok(body: String) = MockResponse().setBody(body)
 
