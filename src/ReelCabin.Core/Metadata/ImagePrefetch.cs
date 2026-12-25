@@ -28,23 +28,28 @@ public sealed class ImagePrefetch(
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     /// <summary>One pass: whatever is missing, until it is all there, TMDB goes out of reach or the cache is full.</summary>
-    public async Task RunAsync(CancellationToken ct)
+    /// <returns>When to go on, after a host asked to be left alone. Null when none did.</returns>
+    public async Task<DateTimeOffset?> RunAsync(CancellationToken ct)
     {
-        if (!connectivity.IsOnline) return;
+        if (!connectivity.IsOnline) return null;
 
+        DateTimeOffset? paused = null;
         foreach (var (path, width) in Wanted())
         {
             ct.ThrowIfCancellationRequested();
             if (images.Has(path, width)) continue;
-            if (!connectivity.IsOnline || !images.HasRoom()) return;
+            if (!connectivity.IsOnline || !images.HasRoom()) return null;
 
-            await images.GetAsync(path, width, ct).ConfigureAwait(false);
+            await images.GetAsync(path, width, ct).ConfigureAwait(false); // asks for nothing while its host is paused
+            paused = images.PausedUntil(path) ?? paused;
         }
+
+        return paused;
     }
 
     /// <summary>
-    /// Runs a pass shortly after the call, then after each change to the library and each return of the connection,
-    /// until <paramref name="ct"/> ends it. It never throws.
+    /// Runs a pass shortly after the call, then after each change to the library, each return of the connection and
+    /// each pause of a host, until <paramref name="ct"/> ends it. It never throws.
     /// </summary>
     public async Task KeepAsync(CancellationToken ct)
     {
@@ -56,6 +61,7 @@ public sealed class ImagePrefetch(
             if (online) Ask();
         }
 
+        ITimer? goOn = null;
         library.ContentChanged += Ask;
         connectivity.Changed += OnConnectivity;
         try
@@ -67,7 +73,12 @@ public sealed class ImagePrefetch(
                 wanted.Reader.TryRead(out var _);
                 try
                 {
-                    await Task.Run(() => RunAsync(ct), ct).ConfigureAwait(false);
+                    if (await Task.Run(() => RunAsync(ct), ct).ConfigureAwait(false) is { } until)
+                    {
+                        var wait = until - _time.GetUtcNow();
+                        goOn?.Dispose();
+                        goOn = _time.CreateTimer(_ => Ask(), null, wait > TimeSpan.Zero ? wait : TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+                    }
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
@@ -82,6 +93,7 @@ public sealed class ImagePrefetch(
         }
         finally
         {
+            goOn?.Dispose();
             library.ContentChanged -= Ask;
             connectivity.Changed -= OnConnectivity;
         }

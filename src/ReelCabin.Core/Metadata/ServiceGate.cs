@@ -28,12 +28,12 @@ internal sealed class ServiceGate(ApiService service, TimeSpan unnamedWait, Serv
     /// <inheritdoc cref="ServicePause.Asked"/>
     public TimeSpan? Asked(HttpResponseMessage answer) => _pause.Asked(answer);
 
-    /// <summary>Leaves the service alone for <paramref name="wait"/>, or for the next unnamed wait when it is null.</summary>
+    /// <inheritdoc cref="ServicePause.Start"/>
     /// <returns>What to throw.</returns>
     public MetadataUnavailableException Pause(TimeSpan? wait = null)
     {
         log.Reached();
-        return Limited(_pause.Start(wait ?? _pause.Unnamed()));
+        return Limited(_pause.Start(wait));
     }
 
     /// <inheritdoc cref="ServicePause.End"/>

@@ -46,22 +46,43 @@ internal sealed class ServicePause(TimeSpan unnamed, TimeProvider time)
         return named is { } wait ? (wait < Shortest ? Shortest : wait > Longest ? Longest : wait) : Unnamed();
     }
 
-    /// <summary>The next wait for a service that asked for one without saying how long.</summary>
+    /// <summary>
+    /// The next wait for a service that asked for one without saying how long. What is left of the pause while one is on:
+    /// requests sent together are refused together, and that is one refusal.
+    /// </summary>
     public TimeSpan Unnamed()
     {
         lock (_gate)
         {
+            if (Until is { } until) return until - time.GetUtcNow();
+
             var most = unnamed > LongestUnnamed ? unnamed : LongestUnnamed;
             var wait = unnamed * Math.Pow(2, Math.Min(_unnamedInARow++, 16));
             return wait > most ? most : wait;
         }
     }
 
-    /// <summary>Leaves the service alone for this long.</summary>
-    /// <returns>When it ends.</returns>
-    public DateTimeOffset Start(TimeSpan wait)
+    /// <summary>Leaves the service alone for <paramref name="wait"/>, or for the next unnamed wait when it is null.</summary>
+    /// <returns>When it ends. A pause that is on is never cut short.</returns>
+    public DateTimeOffset Start(TimeSpan? wait = null)
     {
-        lock (_gate) return _until = time.GetUtcNow() + wait;
+        lock (_gate)
+        {
+            var until = time.GetUtcNow() + (wait ?? Unnamed());
+            return _until = until > _until ? until : _until;
+        }
+    }
+
+    /// <summary>Starts a pause when this answer asks for one.</summary>
+    public bool StartIfAsked(HttpResponseMessage answer)
+    {
+        lock (_gate)
+        {
+            if (Asked(answer) is not { } wait) return false;
+
+            Start(wait);
+            return true;
+        }
     }
 
     /// <summary>The service answered a request. A pause that is on stays: another request started it.</summary>
