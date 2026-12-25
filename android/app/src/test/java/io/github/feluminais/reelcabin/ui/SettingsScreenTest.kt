@@ -4,6 +4,7 @@ import android.content.pm.PackageManager
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -188,6 +190,16 @@ class SettingsScreenTest {
     }
 
     private fun option(label: Int) = hasText(text(label)) and hasClickAction()
+
+    @Test
+    fun Credits_NameEverySourceOfTheTitles() {
+        show()
+
+        compose.onNodeWithContentDescription("TMDB").performScrollTo().assertIsDisplayed()
+        for (credit in listOf(R.string.credits_tmdb, R.string.credits_imdb, R.string.credits_wikipedia)) {
+            compose.onNodeWithText(text(credit)).performScrollTo().assertIsDisplayed()
+        }
+    }
 
     private fun show() {
         val endpoint = ServerEndpoint("Anna's PC", listOf("192.168.1.20:47880"), TestCertificate.fingerprint)
