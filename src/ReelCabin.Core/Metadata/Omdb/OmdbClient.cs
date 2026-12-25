@@ -19,14 +19,18 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
 {
     public const string BaseUrl = "https://www.omdbapi.com/";
 
+    // OMDb counts by the day and does not say when the count starts over.
+    private static readonly TimeSpan LimitWait = TimeSpan.FromHours(1);
+
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
     private static readonly char[] YearDashes = ['–', '-', '—'];
 
     private readonly HttpClient _http;
     private readonly Func<string?> _keyAccessor;
     private readonly ActivityHub _hub;
-    private readonly ApiBudget? _budget;
     private readonly ServiceLog _log;
+    private readonly ServiceGate _gate;
+    private volatile string? _limitedKey; // the key OMDb's own limit was met with. Another one has a count of its own
 
     public OmdbClient(HttpClient http, Func<string?> keyAccessor, ActivityHub hub, ApiBudget? budget = null,
         TimeProvider? timeProvider = null)
@@ -34,8 +38,8 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         _http = http;
         _keyAccessor = keyAccessor;
         _hub = hub;
-        _budget = budget;
         _log = new ServiceLog(hub, ApiService.Omdb, timeProvider);
+        _gate = new ServiceGate(ApiService.Omdb, LimitWait, _log, budget, timeProvider);
     }
 
     // ---- IRatingLookup --------------------------------------------------------------------------
@@ -209,7 +213,8 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
                 }
 
                 _hub.SetRatingsKeyState(KeyState.Ok);
-                _log.Answered();
+                _gate.Resume();
+                _gate.Answered();
                 return new KeyCheckResult(KeyCheckStatus.Valid);
             }
             catch (JsonException)
@@ -247,14 +252,13 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
             throw new MetadataUnavailableException(UnavailableReason.KeyRejected, "OMDb API key has an invalid format.", service: ApiService.Omdb);
         }
 
-        if (_budget is not null && !_budget.TryTake(ApiService.Omdb))
+        if (_limitedKey is { } limited && limited != key)
         {
-            var retryAt = _budget.NextAvailable(ApiService.Omdb);
-            _log.Limited(retryAt);
-            throw new MetadataUnavailableException(UnavailableReason.RateLimited, "OMDb request limit reached.", retryAt, ApiService.Omdb);
+            _limitedKey = null;
+            _gate.Resume();
         }
 
-        _log.Allowed();
+        _gate.Take();
 
         var pairs = new List<string> { $"apikey={Uri.EscapeDataString(key)}" };
         pairs.AddRange(query.Select(p => $"{Uri.EscapeDataString(p.Key)}={Uri.EscapeDataString(p.Value)}"));
@@ -276,13 +280,10 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         using (reply)
         {
             _log.Reached();
-            if (reply.StatusCode == HttpStatusCode.Unauthorized) throw KeyRejected();
+            if (_gate.Asked(reply) is { } wait) throw Limited(key, wait);
 
-            if (reply.StatusCode == HttpStatusCode.TooManyRequests)
-            {
-                _log.Failed("OMDb says its request limit is reached.");
-                throw new MetadataUnavailableException(UnavailableReason.RateLimited, "OMDb request limit reached.", service: ApiService.Omdb);
-            }
+            if (reply.StatusCode == HttpStatusCode.Unauthorized)
+                throw IsLimit(await ErrorAsync(reply, ct).ConfigureAwait(false)) ? Limited(key) : KeyRejected();
 
             if (!reply.IsSuccessStatusCode)
             {
@@ -308,22 +309,39 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
             if (!string.Equals(response(dto), "False", StringComparison.OrdinalIgnoreCase))
             {
                 _hub.SetRatingsKeyState(KeyState.Ok);
-                _log.Answered();
+                _gate.Answered();
                 return dto;
             }
 
             var text = error(dto) ?? "";
             if (text.Contains("API key", StringComparison.OrdinalIgnoreCase)) throw KeyRejected();
 
-            if (text.Contains("limit", StringComparison.OrdinalIgnoreCase))
-            {
-                // OMDb's own count of the day, which can run ahead of ours (the key is used elsewhere too). It gives no time.
-                _log.Failed("OMDb says its request limit is reached.");
-                throw new MetadataUnavailableException(UnavailableReason.RateLimited, "OMDb request limit reached.", service: ApiService.Omdb);
-            }
+            if (IsLimit(text)) throw Limited(key);
 
             _hub.SetRatingsKeyState(KeyState.Ok); // OMDb answered for our key: it just doesn't know this id or query
-            _log.Answered();
+            _gate.Answered();
+            return null;
+        }
+    }
+
+    private static bool IsLimit(string? error) => error?.Contains("limit", StringComparison.OrdinalIgnoreCase) == true;
+
+    // OMDb's own count of the day, which can run ahead of ours: the key is used elsewhere too.
+    private MetadataUnavailableException Limited(string key, TimeSpan? wait = null)
+    {
+        _limitedKey = key;
+        return _gate.Pause(wait);
+    }
+
+    // What an answer without success says is wrong. Null when it says nothing readable.
+    private static async Task<string?> ErrorAsync(HttpResponseMessage reply, CancellationToken ct)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<OmdbTitle>(await reply.Content.ReadAsStringAsync(ct).ConfigureAwait(false), Json)?.Error;
+        }
+        catch (JsonException)
+        {
             return null;
         }
     }

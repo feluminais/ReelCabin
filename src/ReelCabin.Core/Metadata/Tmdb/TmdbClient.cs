@@ -8,8 +8,8 @@ namespace ReelCabin.Core.Metadata.Tmdb;
 /// <summary>
 /// The only place the app talks to TMDB. Failures become <see cref="MetadataUnavailableException"/> and a
 /// matching <see cref="ActivityHub"/> state (online, a key that works or was rejected). Whether a key is missing is
-/// for whoever knows both keys to say: titles can come from OMDb. Nothing here retries beyond the 429 back-off in
-/// <see cref="RequestQueue"/>, and the API key never reaches a log line or an exception message.
+/// for whoever knows both keys to say: titles can come from OMDb. Nothing here retries beyond a short wait TMDB asks
+/// for (<see cref="RequestQueue"/>), and the API key never reaches a log line or an exception message.
 /// </summary>
 public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitleSource
 {
@@ -26,10 +26,9 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
     private readonly HttpClient _http;
     private readonly Func<string?> _keyAccessor;
     private readonly ActivityHub _hub;
-    private readonly RequestQueue _queue;
     private readonly ServiceLog _log;
+    private readonly RequestQueue _queue;
 
-    private readonly ApiBudget? _budget;
     private readonly Lock _genreGate = new();
     private IReadOnlyList<GenreCandidate>? _genres;
 
@@ -39,9 +38,8 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
         _http = http;
         _keyAccessor = keyAccessor;
         _hub = hub;
-        _budget = budget;
-        _queue = new RequestQueue(ApiService.Tmdb, RequestsPerSecond, RetryAfter, timeProvider);
         _log = new ServiceLog(hub, ApiService.Tmdb, timeProvider);
+        _queue = new RequestQueue(new ServiceGate(ApiService.Tmdb, RetryAfter, _log, budget, timeProvider), RequestsPerSecond, timeProvider);
     }
 
     public async Task<IReadOnlyList<SearchCandidate>> SearchAsync(string title, int? year, TitleKind kind,
@@ -382,6 +380,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
         if (!TmdbAuth.IsValidFormat(key))
             return new KeyCheckResult(KeyCheckStatus.InvalidFormat);
 
+        _queue.Gate.Resume(); // asked for by hand, so it is worth one request even while TMDB wanted none
         HttpResponseMessage response;
         try
         {
@@ -408,7 +407,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
                 _hub.SetOnline(true);
                 _hub.SetKeyState(KeyState.Ok);
                 _log.Reached();
-                _log.Answered();
+                _queue.Gate.Answered();
                 return new KeyCheckResult(KeyCheckStatus.Valid);
             }
 
@@ -440,15 +439,6 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
             throw new MetadataUnavailableException(UnavailableReason.KeyRejected, "TMDB API key has an invalid format.", service: ApiService.Tmdb);
         }
 
-        if (_budget is not null && !_budget.TryTake(ApiService.Tmdb))
-        {
-            var retryAt = _budget.NextAvailable(ApiService.Tmdb);
-            _log.Limited(retryAt);
-            throw new MetadataUnavailableException(UnavailableReason.RateLimited, "TMDB request limit reached.", retryAt, ApiService.Tmdb);
-        }
-
-        _log.Allowed();
-
         query.Add(new("language", "en-US"));
 
         HttpResponseMessage response;
@@ -463,13 +453,6 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
             _hub.SetOnline(false);
             _log.Unreachable(ex);
             throw new MetadataUnavailableException(UnavailableReason.Offline, "TMDB is unreachable.", service: ApiService.Tmdb);
-        }
-        catch (MetadataUnavailableException ex) when (ex.Reason == UnavailableReason.RateLimited)
-        {
-            _hub.SetOnline(true); // rate limited: the server answered
-            _log.Reached();
-            _log.Limited(ex.RetryAt);
-            throw;
         }
 
         using (response)
@@ -509,7 +492,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
                 var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 var dto = JsonSerializer.Deserialize<T>(body, Json)
                           ?? throw new JsonException("Empty response.");
-                _log.Answered();
+                _queue.Gate.Answered();
                 return dto;
             }
             catch (JsonException)
