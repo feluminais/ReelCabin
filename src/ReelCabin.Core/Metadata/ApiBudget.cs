@@ -45,8 +45,7 @@ public sealed class ApiBudget(LibraryDatabase db, TimeProvider? timeProvider = n
         using var connection = db.OpenUncounted();
         using var transaction = connection.BeginTransaction(deferred: false); // two callers must not share the last slot
 
-        // By service too, which is what the index starts with.
-        var name = Name(service);
+        var name = Name(service); // the index starts with it
         connection.Execute("DELETE FROM api_usage WHERE service = @name AND at < @cutoff", new { name, cutoff = Format(now - Day) }, transaction);
 
         var allowed = Count(connection, transaction, name, now - Hour) < Allowance(HourlyLimit(service))

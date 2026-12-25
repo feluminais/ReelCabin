@@ -104,9 +104,9 @@ public sealed class LibraryDatabase
 
     /// <summary>
     /// Moves each time something is written to the file through any <see cref="LibraryDatabase"/> on it, except through
-    /// <see cref="OpenUncounted"/>, and never on a read. A write counts when its commit starts, which is before other connections can see it, and again when its
-    /// connection closes. A read holds every commit so far when this is the same before and after it and
-    /// <see cref="HasOpenWriter"/> is false after it.
+    /// <see cref="OpenUncounted"/>, and never on a read. A write counts when its commit starts, which is before other
+    /// connections can see it, and again when its connection closes. A read holds every commit so far when this is the
+    /// same before and after it and <see cref="HasOpenWriter"/> is false after it.
     /// </summary>
     public long Writes => _writes.Value;
 

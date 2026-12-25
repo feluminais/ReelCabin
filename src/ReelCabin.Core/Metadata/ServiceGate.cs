@@ -10,9 +10,9 @@ namespace ReelCabin.Core.Metadata;
 /// <param name="unnamedWait">How long the service is left alone when it asks for that and does not say how long.</param>
 internal sealed class ServiceGate(ApiService service, TimeSpan unnamedWait, ActivityHub hub, ApiBudget? budget, TimeProvider? time = null)
 {
-    public ServiceLog Log { get; } = new(hub, service, time);
-
     private readonly ServicePause _pause = new(unnamedWait, time ?? TimeProvider.System);
+
+    public ServiceLog Log { get; } = new(hub, service, time);
 
     /// <exception cref="MetadataUnavailableException">The service is left alone for now.</exception>
     public void ThrowIfPaused()

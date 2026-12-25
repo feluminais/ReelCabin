@@ -6,9 +6,9 @@ namespace ReelCabin.Core.Metadata;
 /// <summary>
 /// Reads the kept titles again that were stored without fields a source gives now: the ones from before the fields were
 /// collected, and all of them once a source is switched on, or a field only it has. A title that has everything costs no
-/// request. A run goes through the titles one at a time and as background requests, stops when a source cannot be asked or
-/// keeps failing, and carries on at the next run, which starts by itself after a request limit. A title a source cannot answer for is
-/// tried once while the app runs.
+/// request. A run goes through the titles one at a time and as background requests, stops when a source cannot be asked
+/// or keeps failing, and carries on at the next run, which starts by itself after a request limit. A title a source
+/// cannot answer for is tried once while the app runs.
 /// </summary>
 public sealed class FieldsBackfill : IDisposable
 {
