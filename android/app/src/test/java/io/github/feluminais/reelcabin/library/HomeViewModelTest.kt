@@ -82,6 +82,22 @@ class HomeViewModelTest {
         assertEquals(listOf("The Wire"), home.state.first { it.continueWatching.isNotEmpty() }.continueWatching.map { it.titleName })
     }
 
+    // While a folder is being identified the server tells of a change every 5 seconds.
+    @Test
+    fun ChangesWhileThePageIsOutOfSight_AreReadOnce_WhenItShowsAgain() = runTest(main) {
+        val test = TestLibrary(this).also(libraries::add)
+        test.routes.on("continue") { json("[]") }.on("continue") { json(fixtureList("ContinueItem")) }.on("recent") { json("[]") }
+        val home = viewModels.add(HomeViewModel(test.library))
+        home.state.first { !it.loading }
+
+        repeat(3) { test.library.notifyChanged() }
+        realWait()
+        assertEquals(1, test.routes.count("continue"))
+
+        home.state.first { it.continueWatching.isNotEmpty() }
+        assertEquals(2, test.routes.count("continue"))
+    }
+
     @Test
     fun ComingBackIntoView_ReadsHomeAgain_ButNotTheFirstTime() = runTest(main) {
         val test = TestLibrary(this).also(libraries::add)

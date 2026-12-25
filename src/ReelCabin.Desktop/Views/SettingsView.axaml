@@ -1046,9 +1046,8 @@
                                                          Text="Asks GitHub for the latest release once a day." />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Spacing="12">
-                                    <Border Classes="tag" Padding="10,4" VerticalAlignment="Center">
-                                        <SelectableTextBlock IsTabStop="False" Text="{Binding TmdbMark}" FontWeight="Bold" />
-                                    </Border>
+                                    <Path x:Name="TmdbLogo" Data="{StaticResource TmdbLogo}" Fill="{StaticResource TmdbLogoBrush}" Height="14"
+                                          Stretch="Uniform" VerticalAlignment="Center" AutomationProperties.Name="TMDB" />
                                     <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding TmdbAttribution}" TextWrapping="Wrap" MaxWidth="480"
                                                          VerticalAlignment="Center" />
                                 </StackPanel>

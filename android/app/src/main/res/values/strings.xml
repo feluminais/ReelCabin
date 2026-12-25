@@ -545,4 +545,9 @@
     <string name="settings_share_log">Share log</string>
     <string name="settings_share_log_detail">Connection and playback events on this phone</string>
     <string name="settings_log_not_shared">Couldn\'t share the log</string>
+    <string name="credits">Credits</string>
+    <string name="credits_tmdb_logo" translatable="false">TMDB</string>
+    <string name="credits_tmdb">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="credits_imdb">Information courtesy of IMDb (https://www.imdb.com). Used with permission.</string>
+    <string name="credits_wikipedia">Descriptions from Wikipedia are under CC BY-SA 4.0.</string>
 </resources>

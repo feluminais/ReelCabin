@@ -47,6 +47,8 @@ public sealed class ImageCache(
     private bool _sizeMeasured;
     private readonly ConcurrentDictionary<string, Lazy<Task<string?>>> _downloads = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _failed = new();
+    private readonly ImageHost _tmdb = new(time ?? TimeProvider.System);
+    private readonly ImageHost _amazon = new(time ?? TimeProvider.System); // OMDb's posters
 
     /// <summary>Whether this poster is on disk already, so handing it out costs nothing.</summary>
     public bool Has(string posterPath, int width) =>
@@ -77,14 +79,18 @@ public sealed class ImageCache(
         }
     }
 
+    /// <summary>When the host of this picture may be asked again. Null when it may be now.</summary>
+    public DateTimeOffset? PausedUntil(string posterPath) => HostOf(posterPath).Pause.Until;
+
     /// <summary>How many failed names are held. A viewer can ask for any name, so this has a limit.</summary>
     internal int RememberedFailures => _failed.Count;
 
     /// <summary>
     /// The local file for a TMDB poster path such as <c>/abc123.jpg</c>, downloading it when it is missing and
     /// TMDB is reachable. Returns null when the file is missing and cannot be had now: offline, a network failure or
-    /// a non-success answer (either is not asked again for five minutes), a folder that refused a write (nothing is
-    /// fetched for a minute, and the activity log says so), or a path that is not a plain file name.
+    /// a non-success answer (either is not asked again for five minutes), a host that asked to be left alone or keeps
+    /// failing (<see cref="PausedUntil"/>), a folder that refused a write (nothing is fetched for a minute, and the
+    /// activity log says so), or a path that is not a plain file name.
     /// A chosen picture has one size, whatever width is asked for.
     /// </summary>
     /// <param name="width">342, 780 or <see cref="OriginalWidth"/> for a poster, 300 for an episode still, 185 for a person's photo.</param>
@@ -99,7 +105,7 @@ public sealed class ImageCache(
 
         var path = Path.Combine(imagesDir, name);
         if (File.Exists(path)) return path;
-        if (!connectivity.IsOnline || RecentlyFailed(name) || _writes.Paused) return null;
+        if (!connectivity.IsOnline || PausedUntil(posterPath) is not null || RecentlyFailed(name) || _writes.Paused) return null;
 
         // One download per file, shared by everyone who asks meanwhile. Racing threads may each build an entry,
         // but only the one stored wins, and only the winner starts the download (the entry is lazy, so a
@@ -128,6 +134,7 @@ public sealed class ImageCache(
         // A caller can pass the first File.Exists check just before an earlier download lands.
         if (File.Exists(path)) return path;
 
+        var host = HostOf(posterPath);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -142,8 +149,12 @@ public sealed class ImageCache(
                         ?? new Uri($"{BaseUrl}{SizeName(width)}{posterPath}"),
                     HttpCompletionOption.ResponseHeadersRead)
                 .ConfigureAwait(false);
+            if (host.Pause.StartIfAsked(response)) return null; // nothing was said about this picture
+
             if (!response.IsSuccessStatusCode)
             {
+                if ((int)response.StatusCode >= 500) host.Failed();
+                else host.Answered();
                 RememberFailure(name);
                 return null;
             }
@@ -154,6 +165,7 @@ public sealed class ImageCache(
                 await SaveAsync(source, temp, path, deadline.Token).ConfigureAwait(false);
             }
 
+            host.Answered();
             _writes.Worked();
             return path;
         }
@@ -171,6 +183,7 @@ public sealed class ImageCache(
         {
             // The image host is not the metadata service: this picture failed, and whether the app is online is for
             // the probe to say.
+            host.Failed();
             RememberFailure(name);
             connectivity.CheckSoon();
             return null;
@@ -236,6 +249,28 @@ public sealed class ImageCache(
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             throw new WriteFailedException(e);
+        }
+    }
+
+    private ImageHost HostOf(string posterPath) => OmdbPosters.UrlOf(posterPath.TrimStart('/'), OmdbOriginalWidth) is null ? _tmdb : _amazon;
+
+    // The posters of a page are fetched together, so several requests may end here at once.
+    private sealed class ImageHost(TimeProvider time)
+    {
+        private int _errorsInARow;
+
+        public ServicePause Pause { get; } = new(TimeSpan.FromSeconds(5), time);
+
+        public void Answered()
+        {
+            Volatile.Write(ref _errorsInARow, 0);
+            Pause.Answered();
+        }
+
+        // A host that is down gets the wait of one that asked for it, so a library's worth of pictures does not try each.
+        public void Failed()
+        {
+            if (Interlocked.Increment(ref _errorsInARow) >= ErrorStreak.Most) Pause.Start();
         }
     }
 

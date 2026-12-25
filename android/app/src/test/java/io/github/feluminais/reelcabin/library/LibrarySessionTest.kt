@@ -26,11 +26,15 @@ import io.github.feluminais.reelcabin.net.openEvents
 import io.github.feluminais.reelcabin.net.ping
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -46,6 +50,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 // setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope. Both are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -241,6 +247,49 @@ class LibrarySessionTest {
         session.close()
     }
 
+    @Test
+    fun OutOfSight_TheServerIsLetGoAfterAWhile_AndAskedAgainInFront() = runTest(main) {
+        routes.on("ping") { ping() }.on("events") { openEvents() }
+        val inFront = MutableStateFlow(true)
+        val session = openSession(noDownloads(), inFront)
+        session.monitor.state.first { it == ConnectionState.Connected }
+
+        inFront.value = false
+        advanceTimeBy(30.seconds)
+        assertEquals(ConnectionState.Connected, session.monitor.state.value)
+        session.monitor.state.first { it == ConnectionState.Connecting }
+
+        inFront.value = true
+        session.monitor.state.first { it == ConnectionState.Connected }
+        assertEquals(2, routes.count("events"))
+        session.close()
+    }
+
+    // It goes on when the server is back, which only the connection tells.
+    @Test
+    fun OutOfSight_WithADownloadUnderWay_TheServerIsKept() = runTest(main) {
+        routes.on("ping") { ping() }.on("events") { openEvents() }
+        val inFront = MutableStateFlow(true)
+        val film = download(fileId = FILE_ID, state = DownloadState.Paused, doneBytes = 300)
+        val session = openSession(repository(FakeDownloadDb(film), folder.newFolder("downloads")), inFront)
+        session.monitor.state.first { it == ConnectionState.Connected }
+        eventually { session.downloads.all.value.isNotEmpty() }
+
+        inFront.value = false
+        advanceTimeBy(5.minutes)
+        realWait()
+
+        assertEquals(ConnectionState.Connected, session.monitor.state.value)
+        session.close()
+    }
+
+    private suspend fun TestScope.openSession(downloads: DownloadsRepository, inFront: Flow<Boolean>): LibrarySession {
+        val account = Account(connections, tokens, main)
+        val endpoint = ServerEndpoint("Anna's PC", listOf(server.address), TestCertificate.fingerprint)
+        account.save(Joined(endpoint, TestLibrary.TOKEN, "Anna"), "Pixel 9")
+        return session(checkNotNull((account.saved() as Outcome.Ok).value), account, downloads, inFront)
+    }
+
     private suspend fun TestScope.signIn(account: Account, endpoint: ServerEndpoint, name: String): LibrarySession {
         account.save(Joined(endpoint, TestLibrary.TOKEN, name), "Pixel 9")
         val saved = checkNotNull((account.saved() as Outcome.Ok).value)
@@ -249,8 +298,13 @@ class LibrarySessionTest {
         }
     }
 
-    private fun TestScope.session(saved: SavedConnection, account: Account, downloads: DownloadsRepository): LibrarySession =
-        LibrarySession(saved, account, preferences, FakeFinder(), backgroundScope, folder.root, downloads, playing = {}) {
+    private fun TestScope.session(
+        saved: SavedConnection,
+        account: Account,
+        downloads: DownloadsRepository,
+        inFront: Flow<Boolean> = flowOf(true),
+    ): LibrarySession =
+        LibrarySession(saved, account, preferences, FakeFinder(), backgroundScope, folder.root, downloads, inFront, playing = {}) {
             error("No posters here.")
         }
 

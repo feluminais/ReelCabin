@@ -19,7 +19,7 @@ internal static class Saved
     public static void Map(IEndpointRouteBuilder api, SharedLibrary shared, Func<HttpContext, bool> tryAsk)
     {
         // Newest first.
-        api.MapGet("saved", (HttpContext context) => ApiResults.Ok(ListOf(context, shared).Entries()));
+        api.MapGet("saved", (HttpContext context) => ApiResults.Reread(ListOf(context, shared).Entries()));
 
         api.MapPut("saved/{kind}/{tmdbId:int}", async (HttpContext context, string kind, int tmdbId) =>
         {

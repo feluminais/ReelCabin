@@ -77,8 +77,9 @@ public sealed partial class ImdbDataViewModel : ObservableObject
             var progress = new Progress<ImdbDownloadProgress>(p => ProgressText = p.Fraction is { } done
                 ? string.Create(CultureInfo.InvariantCulture, $"Downloading {Math.Floor(done * 100):0}%")
                 : "Downloading");
+            var before = _data.Info;
             var info = await _updater.UpdateAsync(progress, download.Token);
-            _hub.Log(ActivityLevel.Info, "IMDb pack downloaded.", Holds(info));
+            _hub.Log(ActivityLevel.Info, info == before ? "The IMDb pack is up to date." : "IMDb pack downloaded.", Holds(info));
         }
         catch (OperationCanceledException) when (download.IsCancellationRequested)
         {

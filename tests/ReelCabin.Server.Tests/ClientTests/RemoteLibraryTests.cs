@@ -207,6 +207,40 @@ public sealed class RemoteLibraryTests
     }
 
     [Fact]
+    public async Task AListThatDidNotChange_IsTheOneReadBefore()
+    {
+        await using var world = await World.StartAsync();
+        IReadOnlyList<TitleCard> Movies() => world.Library.Titles(TitleKind.Movie, TitleSort.Name, includeHidden: false);
+        var first = Movies();
+
+        Assert.Same(first, Movies());
+        Assert.NotSame(first, world.Library.Titles(TitleKind.Movie, TitleSort.Year, includeHidden: false));
+
+        world.Fixture.Owner.SetHidden(TargetKind.Title, world.Up, hidden: true);
+        Assert.Equal(["Heat"], Movies().Select(t => t.Name));
+    }
+
+    // Servers up to 0.9 send no tag and compress nothing.
+    [Fact]
+    public async Task AServerWithoutTags_IsReadEachTime()
+    {
+        await using var fixture = new ServerFixture();
+        var asked = new List<string>();
+        await using var api = await FakeApi.StartAsync(fixture.NewCertificate(), context =>
+        {
+            asked.Add($"{context.Request.Headers.IfNoneMatch}|{context.Request.Headers.AcceptEncoding}");
+            return Results.Json(new List<CollectionView>(), ApiJson.Options).ExecuteAsync(context);
+        });
+        using var client = ClientOf(api, fixture);
+        using var library = new RemoteLibrary(client, new ConnectionMonitor(client));
+
+        Assert.Empty(library.Collections(includeHidden: false));
+        Assert.Empty(library.Collections(includeHidden: false));
+
+        Assert.Equal(["|gzip", "|gzip"], asked);
+    }
+
+    [Fact]
     public async Task Home_Lists_PassTheLimit()
     {
         await using var world = await World.StartAsync();

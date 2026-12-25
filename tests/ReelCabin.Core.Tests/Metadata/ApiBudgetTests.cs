@@ -1,4 +1,9 @@
+using System.Net;
+using System.Net.Http.Headers;
+using ReelCabin.Core.Activity;
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Metadata.Tmdb;
 using ReelCabin.Core.Storage;
 using ReelCabin.Core.Tests.Support;
 using Microsoft.Data.Sqlite;
@@ -175,5 +180,57 @@ public sealed class ApiBudgetTests : IDisposable
         }
 
         Assert.Null(_budget.NextAvailable(ApiService.Tmdb)); // the person's own requests still fit
+    }
+
+    // Pages keep what they read until something is written, and a job that sends a request a second would have them read
+    // the whole library again each time.
+    [Fact]
+    public void ACountedRequest_IsNoChangeToTheLibrary_AndTheNextWriteIsOne()
+    {
+        var titles = new TitleStore(_db, _clock);
+        titles.Upsert(Heat);
+        var before = _db.Writes;
+
+        Take(ApiService.Tmdb, 3);
+        _budget.NextAvailable(ApiService.Tmdb);
+
+        Assert.Equal(before, _db.Writes);
+        Assert.False(_db.HasOpenWriter);
+
+        titles.Upsert(Heat); // on a pooled connection the budget had
+        Assert.NotEqual(before, _db.Writes);
+    }
+
+    private static readonly TitleDetails Heat = new(949, TitleKind.Movie, "Heat", 1995, null, null, 7.9, null, 170, []);
+
+    [Fact]
+    public void ARequestOlderThanADay_IsForgotten()
+    {
+        Take(ApiService.Tmdb, 5);
+        _clock.Advance(TimeSpan.FromHours(25));
+
+        Take(ApiService.Tmdb, 1);
+
+        using var connection = _db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM api_usage";
+        Assert.Equal(1L, command.ExecuteScalar());
+    }
+
+    // A request TMDB turned down was still a request. One the app holds back while TMDB wants to be left alone was not.
+    [Fact]
+    public async Task ARequestSentAgain_CountsAgain_AndOneThatIsNotSentDoesNot()
+    {
+        var handler = new StubHandler((call, _) => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+        {
+            Headers = { RetryAfter = new RetryConditionHeaderValue(call <= 2 ? TimeSpan.FromSeconds(1) : TimeSpan.FromHours(1)) },
+        });
+        var client = new TmdbClient(new HttpClient(handler), () => "0123456789abcdef0123456789abcdef", new ActivityHub(), _clock, _budget);
+
+        for (var i = 0; i < 5; i++)
+            await Assert.ThrowsAsync<MetadataUnavailableException>(() => client.SearchAsync("Heat", null, TitleKind.Movie, CancellationToken.None));
+
+        Assert.Equal(3, handler.Calls);
+        Assert.Equal(ApiBudget.TmdbPerHour - 3, Take(ApiService.Tmdb, ApiBudget.TmdbPerHour));
     }
 }

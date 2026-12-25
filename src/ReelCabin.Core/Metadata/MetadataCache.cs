@@ -146,7 +146,7 @@ public sealed class MetadataCache(
         var entry = store.GetTitle(scope, tmdbId, kind);
         if (entry is not null && IsFresh(scope, entry))
         {
-            entry = await CompleteImdbAsync(scope, entry, ct).ConfigureAwait(false);
+            (entry, _) = await CompleteImdbAsync(scope, entry, ct).ConfigureAwait(false);
             return RatingProjection.Apply(entry.Details, source());
         }
 
@@ -198,9 +198,39 @@ public sealed class MetadataCache(
     {
         var scope = ScopeOf(tmdbId, kind);
         var (fresh, imdbAt) = await PrepareTitleAsync(tmdbId, kind, store.GetTitle(scope, tmdbId, kind), ct, keepRating: true).ConfigureAwait(false);
+        return StoreFetched(scope, fresh, imdbAt);
+    }
+
+    private TitleDetails StoreFetched(CacheScope scope, TitleDetails fresh, DateTimeOffset? imdbAt)
+    {
         var now = _clock.GetUtcNow();
         store.PutTitle(scope, RatingProjection.Raw(fresh), now, imdbAt);
         return RatingProjection.Apply(fresh with { FetchedAt = now }, source());
+    }
+
+    /// <summary>
+    /// Fetches a stored title again as <see cref="FetchTitleAsync"/> does, unless a source that filled it cannot answer
+    /// now: then it stays as it is, since the new copy would have less.
+    /// </summary>
+    /// <exception cref="MetadataUnavailableException">A source could not answer. Nothing was stored.</exception>
+    public async Task<TitleDetails> RenewTitleAsync(int tmdbId, TitleKind kind, CancellationToken ct)
+    {
+        var scope = ScopeOf(tmdbId, kind);
+        var (fresh, imdbAt) = await PrepareTitleAsync(tmdbId, kind, store.GetTitle(scope, tmdbId, kind), ct, keepRating: true).ConfigureAwait(false);
+        if (fresh.Unfilled is { } problem) throw new MetadataUnavailableException(problem.Reason, retryAt: problem.RetryAt, service: problem.Service);
+
+        return StoreFetched(scope, fresh, imdbAt);
+    }
+
+    /// <summary>Fetches one stored season again. The IMDb ratings it was given are kept and not looked up.</summary>
+    /// <exception cref="MetadataUnavailableException">The source could not answer. Nothing was stored.</exception>
+    public async Task<SeasonDetails> RenewSeasonAsync(int showTmdbId, int season, CancellationToken ct)
+    {
+        var scope = ScopeOf(showTmdbId, TitleKind.Show);
+        var (details, imdbAt, _) = await PrepareSeasonAsync(showTmdbId, season, store.GetTitle(scope, showTmdbId, TitleKind.Show)?.Details,
+            store.GetSeason(scope, showTmdbId, season), ct, keepRatings: true).ConfigureAwait(false);
+        if (!details.IsUnlisted) store.PutSeason(scope, showTmdbId, details, _clock.GetUtcNow(), imdbAt);
+        return details;
     }
 
     /// <summary>What is stored for the title, however old, without asking the source. Null if nothing is.</summary>
@@ -248,7 +278,7 @@ public sealed class MetadataCache(
         var entry = store.GetSeason(scope, showTmdbId, season);
         if (entry is not null && SeasonIsFresh(scope, entry, title))
         {
-            entry = await CompleteImdbAsync(scope, showTmdbId, entry, title, ct).ConfigureAwait(false);
+            (entry, _) = await CompleteImdbAsync(scope, showTmdbId, entry, title, ct).ConfigureAwait(false);
             return RatingProjection.Apply(entry.Details, source()) with { ShowImdbId = title?.Details.ImdbId };
         }
 
@@ -531,19 +561,32 @@ public sealed class MetadataCache(
 
     /// <summary>
     /// Looks up the IMDb rating of one stored library title, or of one of its seasons (see <see cref="MissingImdb"/>),
-    /// without asking TMDB. True when it is done (or there was nothing to do), false when OMDb could not answer now.
+    /// without asking TMDB.
     /// </summary>
-    public async Task<bool> CompleteImdbAsync(int tmdbId, TitleKind kind, int? season, CancellationToken ct)
+    /// <returns>Null when it is done, or there was nothing to do. Otherwise why its rating is still missing.</returns>
+    public async Task<MetadataProblem?> CompleteImdbAsync(int tmdbId, TitleKind kind, int? season, CancellationToken ct)
     {
-        if (store.GetTitle(CacheScope.Library, tmdbId, kind) is not { } title || title.Details.ImdbId is null) return true;
+        if (store.GetTitle(CacheScope.Library, tmdbId, kind) is not { } title || title.Details.ImdbId is null) return null;
 
+        DateTimeOffset? done;
+        MetadataProblem? problem;
         if (season is not { } number)
-            return (await CompleteImdbAsync(CacheScope.Library, title, ct).ConfigureAwait(false)).ImdbFetchedAt is not null;
+        {
+            (title, problem) = await CompleteImdbAsync(CacheScope.Library, title, ct).ConfigureAwait(false);
+            done = title.ImdbFetchedAt;
+        }
+        else
+        {
+            if (store.GetSeason(CacheScope.Library, tmdbId, number) is not { } entry) return null;
 
-        if (store.GetSeason(CacheScope.Library, tmdbId, number) is not { } entry) return true;
+            (entry, problem) = await CompleteImdbAsync(CacheScope.Library, tmdbId, entry, title, ct).ConfigureAwait(false);
+            done = entry.ImdbFetchedAt;
+        }
 
-        var completed = await CompleteImdbAsync(CacheScope.Library, tmdbId, entry, title, ct).ConfigureAwait(false);
-        return completed.ImdbFetchedAt is not null;
+        if (done is not null) return null;
+
+        // Without a request there is no problem to pass on: ratings are off, or this entry is one OMDb is not asked about.
+        return problem ?? new MetadataProblem(ImdbOn ? UnavailableReason.NotFound : UnavailableReason.NoKey, ApiService.Omdb);
     }
 
     // ---- scope and freshness --------------------------------------------------------------------
@@ -599,24 +642,24 @@ public sealed class MetadataCache(
     }
 
     // A lookup that failed is "not looked up" (null), so it is tried again. One IMDb answered, even with nothing, is looked up.
-    private async Task<(ImdbRating? Rating, bool Looked)> LookUpAsync(string? imdbId, string? name, CancellationToken ct)
+    private async Task<(ImdbRating? Rating, bool Looked, MetadataProblem? Problem)> LookUpAsync(string? imdbId, string? name, CancellationToken ct)
     {
-        if (!ImdbOn || imdbId is null) return (null, false);
+        if (!ImdbOn || imdbId is null) return (null, false, null);
 
         try
         {
             var rating = await ratings!.GetTitleAsync(imdbId, ct).ConfigureAwait(false);
             hub?.Resolve(ImdbKey(imdbId));
-            return (rating, true);
+            return (rating, true, null);
         }
         catch (MetadataUnavailableException e)
         {
             LogImdb(imdbId, name, e);
-            return (null, false);
+            return (null, false, e.Problem);
         }
     }
 
-    private async Task<(IReadOnlyDictionary<int, ImdbRating>? Ratings, SeasonRatingsIssue? Issue)> LookUpSeasonAsync(
+    private async Task<(IReadOnlyDictionary<int, ImdbRating>? Ratings, MetadataProblem? Problem)> LookUpSeasonAsync(
         TitleDetails? show, int season, CancellationToken ct)
     {
         if (!ImdbOn || show?.ImdbId is not { } imdbId) return (null, null);
@@ -630,7 +673,7 @@ public sealed class MetadataCache(
         catch (MetadataUnavailableException e)
         {
             LogImdb(imdbId, show.Name, e);
-            return (null, SeasonRatingsIssue.ImdbUnavailable);
+            return (null, e.Problem);
         }
     }
 
@@ -647,7 +690,7 @@ public sealed class MetadataCache(
 
         if (!keepRating || old?.ImdbFetchedAt is null)
         {
-            var (rating, looked) = await LookUpAsync(details.ImdbId, details.Name, ct).ConfigureAwait(false);
+            var (rating, looked, _) = await LookUpAsync(details.ImdbId, details.Name, ct).ConfigureAwait(false);
             if (looked) return (details with { ImdbRating = rating?.Value, ImdbVotes = rating?.Votes ?? 0 }, _clock.GetUtcNow());
         }
 
@@ -658,7 +701,7 @@ public sealed class MetadataCache(
     }
 
     private async Task<(SeasonDetails Details, DateTimeOffset? ImdbAt, SeasonDetails Observed)> PrepareSeasonAsync(
-        int showTmdbId, int season, TitleDetails? show, CachedSeason? old, CancellationToken ct)
+        int showTmdbId, int season, TitleDetails? show, CachedSeason? old, CancellationToken ct, bool keepRatings = false)
     {
         var details = await inner.GetSeasonAsync(showTmdbId, season, ct).ConfigureAwait(false);
         if (details.AnsweredBy(TitleSource.Omdb, showTmdbId))
@@ -668,9 +711,11 @@ public sealed class MetadataCache(
         var rated = WithPackRatings(details, show?.ImdbId, showTmdbId);
         if (!ReferenceEquals(rated, details)) return (WithImdb(rated, null, old?.Details), _clock.GetUtcNow(), rated);
 
-        var (found, issue) = await LookUpSeasonAsync(show, season, ct).ConfigureAwait(false);
+        var (found, problem) = keepRatings && old?.ImdbFetchedAt is not null
+            ? (null, null)
+            : await LookUpSeasonAsync(show, season, ct).ConfigureAwait(false);
         if (found is not null) details = await PlaceAsync(details, show!.ImdbId!, found, ct).ConfigureAwait(false);
-        var observed = (found is null ? details : WithImdb(details, found)) with { RatingsIssue = issue };
+        var observed = (found is null ? details : WithImdb(details, found)) with { RatingsIssue = IssueOf(problem) };
         var merged = old is null ? observed : WithImdb(observed, found: null, old.Details);
         return (merged, found is not null ? _clock.GetUtcNow() : old?.ImdbFetchedAt, observed);
     }
@@ -726,25 +771,25 @@ public sealed class MetadataCache(
             : current.AirDate is null || previous.AirDate is null || current.AirDate == previous.AirDate;
 
     // A fresh title cached before the source became IMDb gets its IMDb rating without asking TMDB again.
-    private async Task<CachedTitle> CompleteImdbAsync(CacheScope scope, CachedTitle entry, CancellationToken ct)
+    private async Task<(CachedTitle Entry, MetadataProblem? Problem)> CompleteImdbAsync(CacheScope scope, CachedTitle entry, CancellationToken ct)
     {
-        if (!ImdbOn || entry.ImdbFetchedAt is not null || entry.Details.ImdbId is null || entry.Details.IsOmdbs) return entry;
+        if (!ImdbOn || entry.ImdbFetchedAt is not null || entry.Details.ImdbId is null || entry.Details.IsOmdbs) return (entry, null);
 
-        var (rating, looked) = await LookUpAsync(entry.Details.ImdbId, entry.Details.Name, ct).ConfigureAwait(false);
-        if (!looked) return entry;
+        var (rating, looked, problem) = await LookUpAsync(entry.Details.ImdbId, entry.Details.Name, ct).ConfigureAwait(false);
+        if (!looked) return (entry, problem);
 
         var now = _clock.GetUtcNow();
         var details = entry.Details with { ImdbRating = rating?.Value, ImdbVotes = rating?.Votes ?? 0 };
         store.PutTitle(scope, details, entry.FetchedAt, now);
-        return entry with { Details = details, ImdbFetchedAt = now };
+        return (entry with { Details = details, ImdbFetchedAt = now }, null);
     }
 
     // A fresh season gets the IMDb scores it was stored without: all of them when IMDb was never asked, and the
     // ones OMDb left out last time when that look is old enough.
-    private async Task<CachedSeason> CompleteImdbAsync(CacheScope scope, int showTmdbId, CachedSeason entry, CachedTitle? title,
-        CancellationToken ct)
+    private async Task<(CachedSeason Entry, MetadataProblem? Problem)> CompleteImdbAsync(CacheScope scope, int showTmdbId, CachedSeason entry,
+        CachedTitle? title, CancellationToken ct)
     {
-        if (!ImdbOn || entry.Details.AnsweredBy(TitleSource.Omdb, showTmdbId) || title?.Details.ImdbId is not { } imdbId) return entry;
+        if (!ImdbOn || entry.Details.AnsweredBy(TitleSource.Omdb, showTmdbId) || title?.Details.ImdbId is not { } imdbId) return (entry, null);
 
         IReadOnlyDictionary<int, ImdbRating>? found;
         SeasonDetails placed;
@@ -752,26 +797,26 @@ public sealed class MetadataCache(
         var rated = WithPackRatings(entry.Details, imdbId, showTmdbId);
         if (!ReferenceEquals(rated, entry.Details))
         {
-            if (rated.Episodes.SequenceEqual(entry.Details.Episodes)) return entry;
+            if (rated.Episodes.SequenceEqual(entry.Details.Episodes)) return (entry, null);
             var repairedAt = _clock.GetUtcNow();
             store.PutSeason(scope, showTmdbId, rated, entry.FetchedAt, repairedAt);
-            return entry with { Details = rated, ImdbFetchedAt = repairedAt };
+            return (entry with { Details = rated, ImdbFetchedAt = repairedAt }, null);
         }
 
         if (entry.ImdbFetchedAt is { } checkedAt)
         {
-            if (!RecheckDue(entry.Details, checkedAt)) return entry;
+            if (!RecheckDue(entry.Details, checkedAt)) return (entry, null);
 
             found = await RecheckSeasonAsync(imdbId, entry.Details.Season, ct).ConfigureAwait(false);
-            if (found is null) return entry; // what is stored is still the last answer
+            if (found is null) return (entry, null); // what is stored is still the last answer
 
             using (ApiBudget.BackgroundScope())
                 placed = await PlaceAsync(entry.Details, imdbId, found, ct).ConfigureAwait(false);
         }
         else
         {
-            (found, var issue) = await LookUpSeasonAsync(title.Details, entry.Details.Season, ct).ConfigureAwait(false);
-            if (found is null) return entry with { Details = entry.Details with { RatingsIssue = issue } };
+            (found, var problem) = await LookUpSeasonAsync(title.Details, entry.Details.Season, ct).ConfigureAwait(false);
+            if (found is null) return (entry with { Details = entry.Details with { RatingsIssue = IssueOf(problem) } }, problem);
 
             placed = await PlaceAsync(entry.Details, imdbId, found, ct).ConfigureAwait(false);
         }
@@ -779,8 +824,10 @@ public sealed class MetadataCache(
         var now = _clock.GetUtcNow();
         var details = WithImdb(placed, found);
         store.PutSeason(scope, showTmdbId, details, entry.FetchedAt, now);
-        return entry with { Details = details, ImdbFetchedAt = now };
+        return (entry with { Details = details, ImdbFetchedAt = now }, null);
     }
+
+    private static SeasonRatingsIssue? IssueOf(MetadataProblem? problem) => problem is null ? null : SeasonRatingsIssue.ImdbUnavailable;
 
     // TMDB and IMDb number some seasons differently (see ImdbNumbering). Until OMDb lists such a season, IMDb's numbers
     // are taken as TMDB's, as before. A failed request has been logged by the client and is tried at the next lookup.

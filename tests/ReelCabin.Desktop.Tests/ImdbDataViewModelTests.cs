@@ -88,6 +88,21 @@ public sealed class ImdbDataViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task AnUpdateWithNothingNew_SaysThePackIsUpToDate()
+    {
+        var file = Settings.ImdbData!;
+        await file.DownloadCommand.ExecuteAsync(null);
+        var loaded = file.Status;
+
+        _answer = _ => new HttpResponseMessage(HttpStatusCode.NotModified);
+        await file.DownloadCommand.ExecuteAsync(null);
+        Ui.Flush();
+
+        Assert.Equal((loaded, null), (file.Status, file.Problem));
+        Assert.Contains(_stack.Hub.Recent, e => e.Message == "The IMDb pack is up to date.");
+    }
+
+    [AvaloniaFact]
     public async Task Remove_GoesBackToNotDownloaded_AndTheSourceChoiceLeaves()
     {
         var settings = Settings;

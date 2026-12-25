@@ -19,8 +19,9 @@ namespace ReelCabin.Desktop;
 /// </summary>
 /// <param name="dir">The folder the pictures are kept in.</param>
 /// <param name="grab">Takes the frame at a share of the file's length (0 to 1), as a picture file's bytes. Null when it can't. A test gives its own.</param>
+/// <param name="most">How many pictures are kept, about 30 KB each. Those shown longest ago are deleted first, and taken again when needed.</param>
 [SuppressMessage("Design", "CA1001", Justification = "A semaphore whose wait handle is never taken holds nothing to release.")]
-public sealed class EpisodeFrames(string dir, Func<string, double, CancellationToken, Task<byte[]?>>? grab = null)
+public sealed class EpisodeFrames(string dir, Func<string, double, CancellationToken, Task<byte[]?>>? grab = null, int most = 5000)
 {
     private const int Width = 480;
 
@@ -44,7 +45,7 @@ public sealed class EpisodeFrames(string dir, Func<string, double, CancellationT
     {
         var name = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(video.ToUpperInvariant())))[..32];
         var picture = Path.Combine(dir, name + ".jpg");
-        if (File.Exists(picture)) return picture;
+        if (IsKept(picture)) return picture;
         if (_without.ContainsKey(video)) return null;
 
         await _one.WaitAsync(ct).ConfigureAwait(false);
@@ -62,6 +63,7 @@ public sealed class EpisodeFrames(string dir, Func<string, double, CancellationT
                 var temp = picture + ".tmp";
                 await File.WriteAllBytesAsync(temp, bytes, CancellationToken.None).ConfigureAwait(false);
                 File.Move(temp, picture, overwrite: true);
+                DeleteOldest();
                 return picture;
             }
 
@@ -71,6 +73,40 @@ public sealed class EpisodeFrames(string dir, Func<string, double, CancellationT
         finally
         {
             _one.Release();
+        }
+    }
+
+    // The time on the file is when the picture last showed, to the day.
+    private static bool IsKept(string picture)
+    {
+        var file = new FileInfo(picture);
+        if (!file.Exists) return false;
+        try
+        {
+            if (DateTime.UtcNow - file.LastWriteTimeUtc > TimeSpan.FromDays(1)) file.LastWriteTimeUtc = DateTime.UtcNow;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Another row is reading it. The picture is as good with its old time.
+        }
+
+        return true;
+    }
+
+    private void DeleteOldest()
+    {
+        var pictures = new DirectoryInfo(dir).GetFiles("*.jpg");
+        if (pictures.Length <= most) return;
+        foreach (var picture in pictures.OrderByDescending(p => p.LastWriteTimeUtc).Skip(most))
+        {
+            try
+            {
+                picture.Delete();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // On screen right now. It goes with a later one.
+            }
         }
     }
 

@@ -19,7 +19,7 @@ internal static class Collections
     public static void Map(IEndpointRouteBuilder api, SharedLibrary shared)
     {
         api.MapGet("collections", (HttpContext context) =>
-            ApiResults.Ok(Library.ViewerLibrary(context, shared).Collections(includeHidden: false)));
+            ApiResults.Reread(Library.ViewerLibrary(context, shared).Collections(includeHidden: false)));
 
         api.MapPost("collections", async (HttpContext context) =>
         {

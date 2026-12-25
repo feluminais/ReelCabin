@@ -145,6 +145,19 @@ public sealed class FieldsBackfillTests : IDisposable
         Assert.Equal(2, await _backfill.RunAsync(Ct));
     }
 
+    [Fact]
+    public async Task ThreeErrorsInARow_EndTheRun_AndTheNextOneGoesOnBehindThem()
+    {
+        for (var id = 1; id <= 5; id++) Stored(id);
+        _tmdb.Fails = new MetadataUnavailableException(UnavailableReason.ServerError);
+
+        Assert.Equal(0, await _backfill.RunAsync(Ct));
+        Assert.Equal(3, _tmdb.TitleAsks.Count);
+
+        _tmdb.Fails = null;
+        Assert.Equal(2, await _backfill.RunAsync(Ct));
+    }
+
     // TMDB still answers, so without a stop every title left would be read again for nothing.
     [Fact]
     public async Task WhenOmdbsAllowanceIsUsedUp_TheRunStopsAtTheFirstTitle()

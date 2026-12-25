@@ -45,11 +45,12 @@ public class GridViewModel(
     private var all: List<TitleCard> = emptyList()
 
     private var loading: Job? = null
+    private var filtering: Job? = null
     private var shown = false
 
     init {
         load()
-        viewModelScope.launch { library.changed.collect { load() } }
+        viewModelScope.launch { library.changed.whileShown(_state).collect { load() } }
     }
 
     public fun onRetry() {
@@ -58,7 +59,9 @@ public class GridViewModel(
 
     /** Kept for as long as the page's view model, which for Movies and Shows is the session. */
     public fun onFilter(filter: TitleFilter) {
-        _state.update { it.copy(filter = filter, titles = all.matching(filter)) }
+        _state.update { it.copy(filter = filter) }
+        filtering?.cancel()
+        filtering = viewModelScope.launch { showMatching() }
     }
 
     private fun load() {
@@ -76,13 +79,19 @@ public class GridViewModel(
     private suspend fun show(titles: List<TitleCard>) {
         all = titles
         shown = true
-        _state.update { it.copy(titles = titles.matching(it.filter), loading = false, failed = false) }
+        showMatching()
         val options = withContext(work) { FilterOptions.of(titles.map { it.subject() }) }
         _state.update { it.copy(options = options) }
     }
 
-    private fun List<TitleCard>.matching(filter: TitleFilter): List<TitleCard> =
-        if (filter.count == 0) this else filter { filter.matches(it.subject()) }
+    private suspend fun showMatching() {
+        val titles = all
+        val filter = _state.value.filter
+        val matching = if (filter.count == 0) titles else withContext(work) { titles.filter { filter.matches(it.subject()) } }
+        // Another filter, or newer titles, came meanwhile and show themselves.
+        if (titles !== all) return
+        _state.update { if (it.filter == filter) it.copy(titles = matching, loading = false, failed = false) else it }
+    }
 
     private suspend fun cached(): List<TitleCard>? = kinds.map { library.cachedTitles(it) ?: return null }.together()
 

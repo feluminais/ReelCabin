@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -71,6 +72,9 @@ public sealed class ApiClient(
 {
     private const string EventField = "event:";
 
+    // Each kind in each order, and the rows of Home, are fewer.
+    private const int MostLists = 32;
+
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
     // The stream route opens the file before any header leaves, and a drive that has to spin up takes a while.
@@ -88,6 +92,9 @@ public sealed class ApiClient(
     // A malformed address can only come from a bad invite, and the others may still work.
     private readonly List<string> _roots = [.. endpoint.Addresses.Select(RootOf).OfType<string>()];
 
+    // The last answer of each list, by route, with the tag the server gave it.
+    private readonly ConcurrentDictionary<string, (EntityTagHeaderValue Tag, object Value)> _lists = new();
+
     private string? _working;
     private int _listening;
 
@@ -99,6 +106,32 @@ public sealed class ApiClient(
     {
         using var response = Exchange(root => Request(HttpMethod.Get, root + route));
         return Read<T>(response);
+    }
+
+    /// <summary>
+    /// As <see cref="Get{T}"/>, for a list that is read again after each change. One that is still the same is not sent,
+    /// and the one read before is given again.
+    /// </summary>
+    /// <inheritdoc cref="Get{T}"/>
+    public IReadOnlyList<T> GetList<T>(string route)
+    {
+        var kept = _lists.TryGetValue(route, out var last) && last.Value is List<T> list ? list : null;
+        using var response = Exchange(root =>
+        {
+            var request = Request(HttpMethod.Get, root + route);
+            if (kept is not null) request.Headers.IfNoneMatch.Add(last.Tag);
+            return request;
+        });
+        if (kept is not null && response.StatusCode == HttpStatusCode.NotModified) return kept;
+
+        var value = Read<List<T>>(response);
+        if (response.Headers.ETag is { } tag)
+        {
+            if (_lists.Count >= MostLists) _lists.Clear();
+            _lists[route] = (tag, value);
+        }
+
+        return value;
     }
 
     /// <inheritdoc cref="Get{T}"/>
@@ -256,6 +289,7 @@ public sealed class ApiClient(
             AllowAutoRedirect = false,
             UseCookies = false,
             UseProxy = false,
+            AutomaticDecompression = DecompressionMethods.GZip,
             SslOptions = new SslClientAuthenticationOptions
             {
                 // The pin is the whole check: a self-signed certificate fails the chain, and an address never matches its name.
@@ -390,7 +424,7 @@ public sealed class ApiClient(
                 var response = blocking ? _http.Send(request, completion, limit.Token) : await _http.SendAsync(request, completion, limit.Token);
                 Volatile.Write(ref _working, root);
                 if (found) Keep(root);
-                if (response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+                if (response.IsSuccessStatusCode || response.StatusCode is HttpStatusCode.RequestedRangeNotSatisfiable or HttpStatusCode.NotModified)
                 {
                     attempt.Response = response;
                     return attempt;

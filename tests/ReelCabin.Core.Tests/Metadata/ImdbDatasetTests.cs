@@ -361,6 +361,7 @@ public sealed class ImdbDataUpdaterTests : IDisposable
     private readonly MetadataCache _cache;
     private readonly MetadataRefresher _refresher;
     private readonly List<string> _asked = [];
+    private DateTimeOffset? _askedSince;
     private Func<string, HttpResponseMessage> _answer;
 
     public ImdbDataUpdaterTests()
@@ -404,9 +405,10 @@ public sealed class ImdbDataUpdaterTests : IDisposable
         {
             var url = request.RequestUri!.ToString();
             _asked.Add(url);
+            if (url == ImdbDataUpdater.RatingsUrl) _askedSince = request.Headers.IfModifiedSince;
             return _answer(url);
         })),
-        _data, _settings, _cache, _refresher, _clock);
+        _data, _settings, _cache, _refresher, _clock, patience: TimeSpan.FromMilliseconds(200));
 
     private static TitleDetails Heat() =>
         new(949, TitleKind.Movie, "Heat", 1995, null, null, 7.9, null, 170, [], Ongoing: false, ImdbId: "tt0113277");
@@ -530,6 +532,96 @@ public sealed class ImdbDataUpdaterTests : IDisposable
 
         updater.Reconcile();
         Assert.Equal(1, changed); // nothing left to mark
+    }
+
+    // The files are some 300 MB, and IMDb publishes them once a day.
+    [Fact]
+    public async Task FilesImdbHasNotChanged_AreNotDownloadedAgain()
+    {
+        using var updater = Updater();
+        var first = await updater.UpdateAsync(null, Ct);
+        Assert.Null(_askedSince);
+        _asked.Clear();
+        _answer = _ => new HttpResponseMessage(HttpStatusCode.NotModified);
+
+        Assert.Equal(first, await updater.UpdateAsync(null, Ct));
+
+        Assert.Equal(Published, _askedSince);
+        Assert.Equal([ImdbDataUpdater.RatingsUrl], _asked);
+        Assert.Equal(8.3, _data.Title("tt0113277")!.Value);
+    }
+
+    [Theory]
+    [InlineData(ImdbDataUpdater.RatingsUrl)]
+    [InlineData(ImdbDataUpdater.EpisodesUrl)]
+    [InlineData(ImdbDataUpdater.BasicsUrl)]
+    public async Task ADownloadThatStopsArriving_IsGivenUpOn(string stalls)
+    {
+        var answer = _answer;
+        _answer = url => url == stalls ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new SilentStream()) } : answer(url);
+        using var updater = Updater();
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => updater.UpdateAsync(null, Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct));
+
+        Assert.False(_data.IsLoaded);
+    }
+
+    [Fact]
+    public async Task ACancelledDownload_EndsWhileNothingArrives()
+    {
+        using var cancel = new CancellationTokenSource();
+        var answer = _answer;
+        _answer = url =>
+        {
+            if (url != ImdbDataUpdater.BasicsUrl) return answer(url);
+
+            cancel.CancelAfter(TimeSpan.FromMilliseconds(20)); // sooner than the updater gives up by itself
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new SilentStream()) };
+        };
+        using var updater = Updater();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => updater.UpdateAsync(null, cancel.Token).WaitAsync(TimeSpan.FromSeconds(10), Ct));
+    }
+
+    /// <summary>A connection that is open and sends nothing.</summary>
+    private sealed class SilentStream : Stream
+    {
+        private readonly ManualResetEventSlim _never = new();
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            _never.Wait(CancellationToken.None);
+            return 0;
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        protected override void Dispose(bool disposing)
+        {
+            _never.Set(); // lets a read go that nothing else could end
+            base.Dispose(disposing);
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     [Fact]

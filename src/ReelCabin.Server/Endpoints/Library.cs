@@ -17,10 +17,10 @@ internal static class Library
     public static void Map(IEndpointRouteBuilder api, SharedLibrary shared)
     {
         api.MapGet("continue", (HttpContext context) =>
-            Shelf(context, (limit, kind) => ApiResults.Ok(ViewerLibrary(context, shared).ContinueWatching(limit, kind))));
+            Shelf(context, (limit, kind) => ApiResults.Reread(ViewerLibrary(context, shared).ContinueWatching(limit, kind))));
 
         api.MapGet("recent", (HttpContext context) =>
-            Shelf(context, (limit, kind) => ApiResults.Ok(ViewerLibrary(context, shared).RecentlyAdded(limit, kind))));
+            Shelf(context, (limit, kind) => ApiResults.Reread(ViewerLibrary(context, shared).RecentlyAdded(limit, kind))));
 
         api.MapPost("recent/{titleId:int}/dismiss", (HttpContext context, int titleId) =>
         {
@@ -46,7 +46,7 @@ internal static class Library
             if (!TryEnum<TitleKind>(context, "kind", fallback: null, out var kind)) return ApiResults.Error(ApiErrorCode.BadRequest);
             if (!TryEnum<TitleSort>(context, "sort", TitleSort.Name, out var sort)) return ApiResults.Error(ApiErrorCode.BadRequest);
 
-            return ApiResults.Ok(ViewerLibrary(context, shared).Titles(kind, sort, includeHidden: false));
+            return ApiResults.Reread(ViewerLibrary(context, shared).Titles(kind, sort, includeHidden: false));
         });
 
         api.MapGet("titles/{id:int}", (HttpContext context, int id) =>
@@ -54,7 +54,7 @@ internal static class Library
             if (ViewerLibrary(context, shared).Title(id) is not { } title) return ApiResults.Error(ApiErrorCode.NotFound);
 
             // A relative path names the folders above the file, which are the owner's business.
-            return ApiResults.Ok(title with { Files = [.. title.Files.Select(f => f with { RelPath = Path.GetFileName(f.RelPath) })] });
+            return ApiResults.Reread(title with { Files = [.. title.Files.Select(f => f with { RelPath = Path.GetFileName(f.RelPath) })] });
         });
 
         api.MapGet("titles/{id:int}/next", (HttpContext context, int id) =>

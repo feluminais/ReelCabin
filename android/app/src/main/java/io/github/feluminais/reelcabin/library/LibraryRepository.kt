@@ -156,34 +156,28 @@ public class LibraryRepository(
         _changed.tryEmit(Unit)
     }
 
-    public suspend fun cachedContinue(): List<ContinueItem>? = cache.continueWatching()
+    public suspend fun cachedContinue(): List<ContinueItem>? = cache.continueWatching.read()?.items
 
-    public suspend fun cachedRecent(): List<TitleCard>? = cache.recent()
+    public suspend fun cachedRecent(): List<TitleCard>? = cache.recent.read()?.items
 
-    public suspend fun cachedTitles(kind: MediaKind): List<TitleCard>? = cache.titles(kind)
+    public suspend fun cachedTitles(kind: MediaKind): List<TitleCard>? = cache.titles(kind).read()?.items
 
-    public suspend fun cachedCollections(): List<CollectionView>? = cache.collections()
+    public suspend fun cachedCollections(): List<CollectionView>? = cache.collections.read()?.items
 
-    public suspend fun cachedSaved(): List<WatchlistEntry>? = cache.saved()
+    public suspend fun cachedSaved(): List<WatchlistEntry>? = cache.saved.read()?.items
 
     public suspend fun cachedTitle(id: Int): TitleDetailsView? =
         cache.title(id) ?: withContext(io) { savedTitle(id) }
 
     public suspend fun continueWatching(): Outcome<List<ContinueItem>> =
-        kept(read = { cache.continueWatching() }, write = { cache.saveContinueWatching(it) }) {
-            api.get<List<ContinueItem>>("continue?limit=$ROW_LIMIT")
-        }
+        list(cache.continueWatching, "continue?limit=$ROW_LIMIT")
 
     public suspend fun recent(): Outcome<List<TitleCard>> =
-        kept(read = { cache.recent() }, write = { cache.saveRecent(it) }) {
-            api.get<List<TitleCard>>("recent?limit=$ROW_LIMIT")
-        }
+        list(cache.recent, "recent?limit=$ROW_LIMIT")
 
     /** In the server's order, by name. */
     public suspend fun titles(kind: MediaKind): Outcome<List<TitleCard>> =
-        kept(read = { cache.titles(kind) }, write = { cache.saveTitles(kind, it) }) {
-            api.get<List<TitleCard>>("titles?kind=${kind.wire.name}")
-        }
+        list(cache.titles(kind), "titles?kind=${kind.wire.name}")
 
     /** Null when the title is no longer shared with this account. */
     public suspend fun title(id: Int): Outcome<TitleDetailsView?> {
@@ -229,7 +223,7 @@ public class LibraryRepository(
 
     /** Every title of both lists: as last kept, or read now when one was never kept. Empty when neither can be read. */
     public suspend fun allTitles(): List<TitleCard> =
-        MediaKind.entries.flatMap { kind -> cache.titles(kind) ?: (titles(kind) as? Outcome.Ok)?.value.orEmpty() }
+        MediaKind.entries.flatMap { kind -> cachedTitles(kind) ?: (titles(kind) as? Outcome.Ok)?.value.orEmpty() }
 
     /** The library, people, genres and online titles that match [text], as the PC's search finds them. */
     public suspend fun searchOnline(text: String): Outcome<ServerSearchResults> =
@@ -287,9 +281,7 @@ public class LibraryRepository(
 
     /** The account's collections with their titles, in their order. Null when the server is too old to give them. */
     public suspend fun collections(): Outcome<List<CollectionView>?> {
-        val outcome = kept(read = { cache.collections() }, write = { cache.saveCollections(it) }) {
-            api.get<List<CollectionView>>("collections")
-        }
+        val outcome = list(cache.collections, "collections")
         return if (outcome.isNotFound()) Outcome.Ok(null) else outcome
     }
 
@@ -325,7 +317,7 @@ public class LibraryRepository(
 
     /** The titles the account saved, newest first. Null when the server is too old to keep any for a phone. */
     public suspend fun saved(): Outcome<List<WatchlistEntry>?> {
-        val outcome = kept(read = { cache.saved() }, write = { cache.writeSaved(it) }) { api.get<List<WatchlistEntry>>("saved") }
+        val outcome = list(cache.saved, "saved")
         return if (outcome.isNotFound()) Outcome.Ok(null) else outcome
     }
 
@@ -376,8 +368,8 @@ public class LibraryRepository(
     }
 
     private suspend fun cachedSearch(query: String): List<SearchHit>? {
-        val movies = cache.titles(MediaKind.Movie)
-        val shows = cache.titles(MediaKind.Show)
+        val movies = cachedTitles(MediaKind.Movie)
+        val shows = cachedTitles(MediaKind.Show)
         if (movies == null && shows == null) return null
         val needle = query.lowercase(Locale.ROOT)
         return (movies.orEmpty() + shows.orEmpty())
@@ -387,9 +379,19 @@ public class LibraryRepository(
             .map(::hitOf)
     }
 
+    // The server sends a list only when it isn't the kept one.
+    private suspend fun <T> list(kept: LibraryCache.KeptList<T>, route: String): Outcome<List<T>> {
+        val last = kept.read()
+        return kept(read = { last?.items }) {
+            val newer = api.getNewer(route, kept.serializer, last?.tag)
+            if (newer != null) kept.write(newer)
+            newer?.value ?: checkNotNull(last).items
+        }
+    }
+
     private suspend fun <T> kept(
         read: suspend () -> T?,
-        write: suspend (T) -> Unit,
+        write: suspend (T) -> Unit = {},
         call: suspend () -> T,
     ): Outcome<T> {
         if (monitor.state.value == ConnectionState.Unreachable) {

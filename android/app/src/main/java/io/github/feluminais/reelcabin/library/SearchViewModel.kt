@@ -11,12 +11,15 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.net.OnlineState
 import io.github.feluminais.reelcabin.net.SearchCandidate
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import io.github.feluminais.reelcabin.net.SearchResults as ServerSearchResults
@@ -69,7 +72,11 @@ public sealed interface SearchResults {
  * A director or years narrow it. Each is typed in the search field's place, as the [entry]. With [filters] on nothing
  * is looked up here: the page of [BrowseTarget.Search] lists the titles.
  */
-public class SearchViewModel(private val library: LibraryRepository, private val pause: Duration = PAUSE) : ViewModel() {
+public class SearchViewModel(
+    private val library: LibraryRepository,
+    private val pause: Duration = PAUSE,
+    private val work: CoroutineDispatcher = Dispatchers.Default,
+) : ViewModel() {
     /** The search field's text, as snapshot state for the reason given at ConnectViewModel.form. */
     public var query: String by mutableStateOf("")
         private set
@@ -167,7 +174,8 @@ public class SearchViewModel(private val library: LibraryRepository, private val
 
     private suspend fun searchDirectors(text: String) {
         delay(pause)
-        val local = SearchResults.Hits(emptyList(), findPeople(library.allTitles(), text, MAX_PEOPLE, directing = true))
+        val titles = library.allTitles()
+        val local = SearchResults.Hits(emptyList(), withContext(work) { findPeople(titles, text, MAX_PEOPLE, directing = true) })
         val asks = text.length >= MIN_ONLINE_LENGTH && !library.unreachable
         if (asks) {
             _results.value = local.copy(lookingOnline = true)
@@ -191,8 +199,10 @@ public class SearchViewModel(private val library: LibraryRepository, private val
             }
         }
         val titles = library.allTitles()
-        val genres = titles.flatMap { it.facts?.genres.orEmpty() }
-        val local = SearchResults.Hits(hits, findPeople(titles, text, MAX_PEOPLE), findGenres(genres, text, MAX_GENRES))
+        val genres = withContext(work) { titles.flatMapTo(mutableSetOf()) { it.facts?.genres.orEmpty() } }
+        val local = withContext(work) {
+            SearchResults.Hits(hits, findPeople(titles, text, MAX_PEOPLE), findGenres(genres, text, MAX_GENRES))
+        }
         if (text.length < MIN_ONLINE_LENGTH || library.unreachable) {
             _results.value = if (local.isEmpty) SearchResults.NoMatches else local
             return
@@ -215,7 +225,7 @@ public class SearchViewModel(private val library: LibraryRepository, private val
         // Keep in step with MinOnlineQueryLength in SearchService.cs: the server asks TMDB nothing shorter.
         private const val MIN_ONLINE_LENGTH = 2
 
-        private fun SearchResults.Hits.with(found: ServerSearchResults, known: List<String>, text: String): SearchResults.Hits {
+        private fun SearchResults.Hits.with(found: ServerSearchResults, known: Set<String>, text: String): SearchResults.Hits {
             // TMDB finds a title by names the library doesn't show. One that is in the library opens there.
             val (here, elsewhere) = found.online.partition { it.libraryTitleId != null }
             val alsoHere = here.map { result ->

@@ -212,8 +212,8 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 
     public override void RequestPoster()
     {
-        if (_lookup is { } lookup && _detailsRequest is null)
-            DetailsTask = LoadSearchDetailsAsync(lookup, _detailsRequest = new CancellationTokenSource());
+        if (_lookup is { } lookup && _detailsRequest is null && lookup.Needed())
+            DetailsTask = LoadSearchDetailsAsync(lookup.Run, _detailsRequest = new CancellationTokenSource());
 
         if (PosterPath is null || PosterLocalPath is not null || _request is not null) return;
 

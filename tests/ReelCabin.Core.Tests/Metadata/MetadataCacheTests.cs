@@ -872,8 +872,8 @@ public sealed class MetadataCacheTests : IDisposable
 
         _source = RatingSource.Imdb;
         _imdb.OnTitle("tt100", 8.1).OnSeason("tt100", 1, (1, 9.0));
-        Assert.True(await _cache.CompleteImdbAsync(1, TitleKind.Show, null, Ct));
-        Assert.True(await _cache.CompleteImdbAsync(1, TitleKind.Show, 1, Ct));
+        Assert.Null(await _cache.CompleteImdbAsync(1, TitleKind.Show, null, Ct));
+        Assert.Null(await _cache.CompleteImdbAsync(1, TitleKind.Show, 1, Ct));
 
         Assert.Empty(_cache.MissingImdb());
         Assert.Single(_tmdb.TitleFetches); // TMDB was not asked again
@@ -889,7 +889,7 @@ public sealed class MetadataCacheTests : IDisposable
         _source = RatingSource.Imdb;
         _imdb.Unavailable = UnavailableReason.RateLimited;
 
-        Assert.False(await _cache.CompleteImdbAsync(1, TitleKind.Show, null, Ct));
+        Assert.Equal(UnavailableReason.RateLimited, (await _cache.CompleteImdbAsync(1, TitleKind.Show, null, Ct))?.Reason);
         Assert.Single(_cache.MissingImdb());
     }
 

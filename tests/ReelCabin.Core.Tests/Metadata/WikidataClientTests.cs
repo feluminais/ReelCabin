@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Text;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Metadata;
@@ -14,6 +15,7 @@ public sealed class WikidataClientTests
     private const int Heat = -113277, BreakingBad = -903747;
     private static readonly CancellationToken Ct = CancellationToken.None;
 
+    private readonly FakeClock _clock = new();
     private readonly List<Uri> _asked = [];
     private readonly List<string> _agents = [];
     private string _found = Hits("Q42198");
@@ -37,7 +39,8 @@ public sealed class WikidataClientTests
         await Client().GetTitleAsync(Heat, TitleKind.Movie, Ct);
 
         Assert.Equal(4, _asked.Count); // the search, the item, the names and the article
-        Assert.All(_agents, agent => Assert.Equal("ReelCabin/1.0 (https://github.com/feluminais/ReelCabin)", agent));
+        var version = typeof(WikidataClient).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+        Assert.All(_agents, agent => Assert.Equal($"ReelCabin/{version} (https://github.com/feluminais/ReelCabin)", agent));
     }
 
     [Fact]
@@ -155,11 +158,32 @@ public sealed class WikidataClientTests
     [Fact]
     public async Task AnErrorInAGoodAnswer_IsAFailure()
     {
-        _found = """{"error":{"code":"maxlag","info":"Waiting for a server"}}""";
+        _found = """{"error":{"code":"badvalue","info":"Unrecognized value"}}""";
 
         var failure = await Assert.ThrowsAsync<MetadataUnavailableException>(() => Client().SearchAnyAsync("Heat", Ct));
 
         Assert.Equal((UnavailableReason.ServerError, (ApiService?)ApiService.Wikimedia), (failure.Reason, failure.Service));
+    }
+
+    // Wikimedia: without a Retry-After, wait at least five seconds.
+    [Theory]
+    [InlineData("ratelimited")]
+    [InlineData("maxlag")]
+    public async Task AskedToSlowDown_NothingIsSentForAWhile(string code)
+    {
+        var good = _found;
+        _found = $$$"""{"error":{"code":"{{{code}}}","info":"Slow down"}}""";
+        var client = Client();
+
+        var failure = await Assert.ThrowsAsync<MetadataUnavailableException>(() => client.SearchAnyAsync("Heat", Ct));
+        await Assert.ThrowsAsync<MetadataUnavailableException>(() => client.SearchAnyAsync("Heat", Ct));
+
+        Assert.Equal(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Wikimedia, _clock.GetUtcNow().AddSeconds(5)), failure.Problem);
+        Assert.Single(_asked);
+
+        _found = good;
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        Assert.NotEmpty(await client.SearchAnyAsync("Heat", Ct));
     }
 
     [Fact]
@@ -190,7 +214,7 @@ public sealed class WikidataClientTests
         return Json(url.Contains("/page/summary/", StringComparison.Ordinal) ? _summary
             : url.Contains("list=search", StringComparison.Ordinal) ? _found
             : url.Contains("claims", StringComparison.Ordinal) ? Fixture("items.json") : Fixture("names.json"));
-    })), () => _on, new ActivityHub(), timeProvider: new FakeClock());
+    })), () => _on, new ActivityHub(), timeProvider: _clock);
 
     private static string Question(Uri asked)
     {

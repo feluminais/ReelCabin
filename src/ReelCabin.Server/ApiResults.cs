@@ -9,6 +9,9 @@ internal static class ApiResults
 {
     public static IResult Ok<T>(T value) => Results.Json(value, ApiJson.Options);
 
+    /// <inheritdoc cref="RereadResult{T}"/>
+    public static IResult Reread<T>(T value) => new RereadResult<T>(value);
+
     public static IResult Error(ApiErrorCode code) => Results.Json(ApiErrorBody.For(code), ApiJson.Options, statusCode: StatusOf(code));
 
     /// <summary>The answer when the owner's metadata source gave none: not found, with the reason for a viewer that reads it.</summary>

@@ -21,8 +21,6 @@ public sealed class WikidataClient(
     HttpClient http, Func<bool> isOn, ActivityHub hub, ApiBudget? budget = null, TimeProvider? timeProvider = null)
     : IMetadataProvider, ITitleSource
 {
-    public const string UserAgent = "ReelCabin/1.0 (https://github.com/feluminais/ReelCabin)";
-
     /// <summary>Wikimedia allows 200 a minute.</summary>
     private const int RequestsPerSecond = 3;
 
@@ -33,8 +31,8 @@ public sealed class WikidataClient(
     private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(5);
     private static readonly JsonSerializerOptions Json = new();
 
-    private readonly RequestQueue _queue = new(ApiService.Wikimedia, RequestsPerSecond, RetryAfter, timeProvider);
-    private readonly ServiceLog _log = new(hub, ApiService.Wikimedia, timeProvider);
+    private readonly RequestQueue _queue = new(
+        new ServiceGate(ApiService.Wikimedia, RetryAfter, hub, budget, timeProvider), RequestsPerSecond, timeProvider);
 
     // The names of genres, countries and people, which titles share, and the item of each title a search found.
     private readonly ConcurrentDictionary<string, string> _names = new();
@@ -190,7 +188,11 @@ public sealed class WikidataClient(
         if (item.EnglishArticle is not { Length: > 0 } article) return null;
 
         var answer = await SendAsync(new Uri($"{Summary}{Uri.EscapeDataString(article.Replace(' ', '_'))}?redirect=true"), ct).ConfigureAwait(false);
-        return answer is not null && Read<WikiSummary>(answer) is { Type: "standard", Extract: { Length: > 0 } text } summary && summary.Item == item.Id
+        if (answer is null) return null;
+
+        var page = Read<WikiSummary>(answer);
+        _queue.Gate.Answered();
+        return page is { Type: "standard", Extract: { Length: > 0 } text } summary && summary.Item == item.Id
             ? (text, WebAddress.Of(summary.Addresses?.Desktop?.Page))
             : null;
     }
@@ -203,9 +205,15 @@ public sealed class WikidataClient(
         var pairs = question.Concat([("format", "json"), ("formatversion", "2")])
             .Select(p => $"{Uri.EscapeDataString(p.Item1)}={Uri.EscapeDataString(p.Item2)}");
         var answer = Read<T>(await SendAsync(new Uri($"{Api}?{string.Join('&', pairs)}"), ct).ConfigureAwait(false) ?? "{}");
-        if (answer.Error is null) return answer;
+        if (answer.Error is null)
+        {
+            _queue.Gate.Answered();
+            return answer;
+        }
 
-        _log.Failed("Wikidata is busy.");
+        if (answer.Error.Code is "ratelimited" or "maxlag") throw _queue.Gate.Pause();
+
+        _queue.Gate.Log.Failed("Wikidata is busy.");
         throw new MetadataUnavailableException(UnavailableReason.ServerError, $"Wikidata answered {answer.Error.Code}.", service: ApiService.Wikimedia);
     }
 
@@ -217,7 +225,7 @@ public sealed class WikidataClient(
         }
         catch (JsonException)
         {
-            _log.Failed("Wikidata sent an unreadable response.");
+            _queue.Gate.Log.Failed("Wikidata sent an unreadable response.");
             throw new MetadataUnavailableException(UnavailableReason.ServerError, "Wikidata sent an unreadable response.", service: ApiService.Wikimedia);
         }
     }
@@ -227,14 +235,6 @@ public sealed class WikidataClient(
     {
         if (!isOn()) throw Off();
 
-        if (budget is not null && !budget.TryTake(ApiService.Wikimedia))
-        {
-            var retryAt = budget.NextAvailable(ApiService.Wikimedia);
-            _log.Limited(retryAt);
-            throw new MetadataUnavailableException(UnavailableReason.RateLimited, "Wikidata request limit reached.", retryAt, ApiService.Wikimedia);
-        }
-
-        _log.Allowed();
         HttpResponseMessage reply;
         try
         {
@@ -242,32 +242,30 @@ public sealed class WikidataClient(
         }
         catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !ct.IsCancellationRequested))
         {
-            _log.Unreachable(e);
+            _queue.Gate.Log.Unreachable(e);
             throw new MetadataUnavailableException(UnavailableReason.Offline, "Wikidata is unreachable.", service: ApiService.Wikimedia);
         }
 
         using (reply)
         {
-            _log.Reached();
+            _queue.Gate.Log.Reached();
             if (reply.StatusCode == HttpStatusCode.NotFound) return null;
 
             if (!reply.IsSuccessStatusCode)
             {
                 var message = $"Wikidata answered {(int)reply.StatusCode}.";
-                _log.Failed(message);
+                _queue.Gate.Log.Failed(message);
                 throw new MetadataUnavailableException(UnavailableReason.ServerError, message, service: ApiService.Wikimedia);
             }
 
-            var body = await reply.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            _log.Answered();
-            return body;
+            return await reply.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         }
     }
 
     private static HttpRequestMessage Request(Uri address)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, address);
-        request.Headers.UserAgent.ParseAdd(UserAgent);
+        request.Headers.UserAgent.ParseAdd(AppAgent.Name);
         return request;
     }
 

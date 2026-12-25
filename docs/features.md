@@ -64,7 +64,7 @@ counts from then.
 People watching your shared library on a phone have a Saved list of their own and see nobody else's. The removal rules
 in **Settings > Saved** apply to yours only. A PC that joined a library has no Saved list.
 
-A saved movie's data stays as it was fetched; **Refresh** on its page fetches it again.
+**Refresh** on a saved movie's page fetches its data again.
 
 ## Collections
 
@@ -145,7 +145,9 @@ them. A description from Wikipedia links to its article.
   background, one request per title.
 - A show lists every season TMDB has, including the ones you have no files of. Those are fetched in the background after
   a scan, or as soon as you open the show. A season TMDB has announced without episodes is left out until it lists some.
-- A movie or a finished show is fetched once. An ongoing show is checked at most once a day, and only when you open it.
+- A movie or a finished show is fetched once. With a TMDB key it is fetched again in the background after five months,
+  because TMDB's terms allow a copy to be kept for six. An ongoing show is also checked when you open it, at most once a
+  day.
 - Titles you only looked at through search are kept for one day.
 - Opening a show from search that is already in your library fetches it again first, so you can confirm it was not renewed.
 
@@ -157,6 +159,9 @@ airing. It works once a minute per title. A viewer on a shared library sees the 
 key allows 1,000 a day), 2,000 an hour for TMDB, and 6,000 an hour for Wikidata and Wikipedia together. The counts
 survive a restart. Over a limit it shows what it has stored and says when requests are possible again. With both keys,
 OMDb answers searches while TMDB's limit is used up or its key is rejected, and TMDB takes over again by itself.
+
+When a service asks for a pause, ReelCabin sends it nothing until the pause is over. Background work also stops after
+three errors in a row and goes on later.
 
 ## Library
 

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Http.Headers;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Storage;
@@ -83,6 +84,38 @@ public sealed class ImagePrefetchTests
         await keeping.WaitAsync(Within, Ct);
     }
 
+    [Fact]
+    public async Task AHostThatAsksToWait_EndsThePass()
+    {
+        await using var world = await World.OpenAsync();
+        world.AskToWait = TimeSpan.FromHours(1);
+
+        await world.Prefetch().RunAsync(Ct);
+
+        Assert.Single(world.Asked);
+    }
+
+    [Fact]
+    public async Task Kept_GoesOnOnceTheHostTakesRequestsAgain()
+    {
+        await using var world = await World.OpenAsync();
+        var time = new SteppedClock();
+        world.AskToWait = TimeSpan.FromHours(1);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var keeping = world.Prefetch(time: time).KeepAsync(stop.Token);
+        await SettleWaitsOutAsync(time);
+        await Wait.UntilAsync(() => world.Asked.Count == 1, Within);
+
+        world.AskToWait = null;
+        world.Clear();
+        await SettleWaitsOutAsync(time); // the hour
+        await SettleWaitsOutAsync(time);
+        await Wait.UntilAsync(() => world.Asked.Count == 3, Within);
+
+        await stop.CancelAsync();
+        await keeping.WaitAsync(Within, Ct);
+    }
+
     /// <summary>
     /// Waits until the prefetch waits for the library to settle, the one timer on its clock, then moves the clock by
     /// exactly that wait.
@@ -137,9 +170,12 @@ public sealed class ImagePrefetchTests
             Fixture.Owner,
             Fixture.Titles,
             new MetadataCacheStore(Fixture.Db),
-            new ImageCache(_http, Fixture.Connectivity, Fixture.ImagesDir, maxBytes: maxBytes),
+            new ImageCache(_http, Fixture.Connectivity, Fixture.ImagesDir, time, maxBytes),
             Fixture.Connectivity,
             time);
+
+        /// <summary>When set, the image host answers every request with 429 and this wait.</summary>
+        public TimeSpan? AskToWait { set => _handler.AskToWait = value; }
 
         public void Clear() => _handler.Asked.Clear();
 
@@ -153,10 +189,22 @@ public sealed class ImagePrefetchTests
         {
             public ConcurrentQueue<string> Asked { get; } = new();
 
+            public TimeSpan? AskToWait { get; set; }
+
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
+                var asked = AskToWait; // before the request can be seen, so a test that saw it can change this for the next one
+
                 // "/t/p/w342/name.jpg" without the two leading segments.
                 Asked.Enqueue(string.Concat(request.RequestUri!.Segments.Skip(3)));
+                if (asked is { } wait)
+                {
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                    {
+                        Headers = { RetryAfter = new RetryConditionHeaderValue(wait) },
+                    });
+                }
+
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) });
             }
         }

@@ -42,12 +42,12 @@ public sealed class ApiBudget(LibraryDatabase db, TimeProvider? timeProvider = n
     public bool TryTake(ApiService service)
     {
         var now = _time.GetUtcNow();
-        using var connection = db.Open();
+        using var connection = db.OpenUncounted();
         using var transaction = connection.BeginTransaction(deferred: false); // two callers must not share the last slot
 
-        connection.Execute("DELETE FROM api_usage WHERE at < @cutoff", new { cutoff = Format(now - Day) }, transaction);
+        var name = Name(service); // the index starts with it
+        connection.Execute("DELETE FROM api_usage WHERE service = @name AND at < @cutoff", new { name, cutoff = Format(now - Day) }, transaction);
 
-        var name = Name(service);
         var allowed = Count(connection, transaction, name, now - Hour) < Allowance(HourlyLimit(service))
                       && (DailyLimit(service) is not { } daily || Count(connection, transaction, name, now - Day) < Allowance(daily));
         if (allowed)
@@ -64,7 +64,7 @@ public sealed class ApiBudget(LibraryDatabase db, TimeProvider? timeProvider = n
     public DateTimeOffset? NextAvailable(ApiService service)
     {
         var now = _time.GetUtcNow();
-        using var connection = db.Open();
+        using var connection = db.OpenUncounted();
         var name = Name(service);
 
         var free = FreeAt(connection, name, now, Hour, Allowance(HourlyLimit(service)));

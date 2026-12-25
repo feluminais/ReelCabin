@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Tests.Support;
@@ -242,14 +243,11 @@ public sealed class ImageCacheTests : IDisposable
         await cache.GetAsync("/gone.jpg", 342, Ct);
         _clock.Advance(TimeSpan.FromMinutes(5));
 
-        // The finished download clears itself a moment after it answers, and until then it answers again.
-        for (var tries = 0; tries < 200 && handler.Calls < 2; tries++)
+        await WaitForAsync(async () =>
         {
             await cache.GetAsync("/gone.jpg", 342, Ct);
-            await Task.Delay(5, Ct);
-        }
-
-        Assert.Equal(2, handler.Calls);
+            return handler.Calls == 2;
+        });
     }
 
     [Fact]
@@ -261,6 +259,72 @@ public sealed class ImageCacheTests : IDisposable
         for (var name = 0; name <= 1_000; name++) await cache.GetAsync($"/n{name}.jpg", 342, Ct);
 
         Assert.InRange(cache.RememberedFailures, 1, 1_000);
+        Assert.Equal(1_001, handler.Calls); // a picture that is gone says nothing about the others
+    }
+
+    [Fact]
+    public async Task AHostThatAsksToWait_IsLeftAloneUntilThen_AndTheOtherIsNot()
+    {
+        var refuse = true;
+        var handler = new StubHandler((_, request) => refuse && request.RequestUri!.Host == "image.tmdb.org"
+            ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(1)) } }
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Image) });
+        var cache = CacheWith(handler);
+
+        Assert.Null(await cache.GetAsync("/one.jpg", 342, Ct));
+        Assert.Null(await cache.GetAsync("/two.jpg", 342, Ct));
+
+        Assert.Equal(1, handler.Calls);
+        Assert.Equal(_clock.GetUtcNow().AddHours(1), cache.PausedUntil("/two.jpg"));
+        Assert.Null(cache.PausedUntil("/omdb1MV5Babc.jpg"));
+        Assert.NotNull(await cache.GetAsync("/omdb1MV5Babc.jpg", 342, Ct));
+
+        // The refused picture was never looked at, so it is not one that failed.
+        refuse = false;
+        _clock.Advance(TimeSpan.FromHours(1));
+        await WaitForAsync(async () => await cache.GetAsync("/one.jpg", 342, Ct) is not null);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(null)] // no answer at all
+    public async Task ThreeErrorsInARow_LeaveTheHostAlone_ForLongerEachTime(HttpStatusCode? status)
+    {
+        var handler = new StubHandler((_, _) => status is { } code ? new HttpResponseMessage(code) : throw new HttpRequestException("no route"));
+        var cache = CacheWith(handler);
+
+        for (var name = 0; name < 10; name++) await cache.GetAsync($"/a{name}.jpg", 342, Ct);
+        Assert.Equal(3, handler.Calls);
+        var first = cache.PausedUntil("/any.jpg")!.Value - _clock.GetUtcNow();
+
+        _clock.Advance(first);
+        for (var name = 0; name < 10; name++) await cache.GetAsync($"/b{name}.jpg", 342, Ct);
+        Assert.Equal(4, handler.Calls);
+        Assert.Equal(first * 2, cache.PausedUntil("/any.jpg")!.Value - _clock.GetUtcNow());
+    }
+
+    // The posters of a page are asked for together, and one refusal is one refusal however many of them meet it.
+    [Fact]
+    public async Task RefusalsThatArriveTogether_CountAsOne()
+    {
+        var cache = CacheWith(StubHandler.Status(HttpStatusCode.TooManyRequests));
+
+        await Task.WhenAll(Enumerable.Range(0, 30).Select(n => cache.GetAsync($"/n{n}.jpg", 342, Ct)));
+
+        Assert.Equal(TimeSpan.FromSeconds(5), cache.PausedUntil("/any.jpg") - _clock.GetUtcNow());
+    }
+
+    // A finished download clears itself a moment after it answers, and until then it answers again.
+    private static async Task WaitForAsync(Func<Task<bool>> done)
+    {
+        for (var tries = 0; tries < 200; tries++)
+        {
+            if (await done()) return;
+
+            await Task.Delay(5, Ct);
+        }
+
+        Assert.Fail("It never happened.");
     }
 
     [Theory]

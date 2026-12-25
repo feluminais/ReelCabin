@@ -58,6 +58,9 @@ public data class ServerEndpoint(
     }
 }
 
+/** An answer as the server sent it. [tag] stands for this very answer, and is null when the server gives none. */
+public class Answer<T>(public val value: T, public val text: String, public val tag: String?)
+
 /**
  * Talks to one server over a client that trusts its pinned certificate and nothing else. The token is asked for per
  * request and travels only in the Authorization header.
@@ -94,6 +97,19 @@ public class Api(
      * @throws IdentityChangedException an address showed another certificate and none passed the pin.
      */
     public suspend inline fun <reified T> get(route: String): T = json("GET", route, null, serializer<T>())
+
+    /** As [get], for an answer kept with its [tag]. Null when the server still has that very answer. */
+    public suspend fun <T> getNewer(route: String, deserializer: DeserializationStrategy<T>, tag: String?): Answer<T>? {
+        val (text, newTag) = logged(GET, route) {
+            exchange(http, REQUEST_TIMEOUT, { root ->
+                val request = request(GET, root + route, null)
+                if (tag == null) request else request.newBuilder().header("If-None-Match", tag).build()
+            }) { response ->
+                response.use { if (it.code == NOT_MODIFIED) null else checkNotNull(it.body).string() to it.header("ETag") }
+            }
+        } ?: return null
+        return Answer(decode(text, deserializer), text, newTag)
+    }
 
     /** For a request whose answer matters. [body] is a @Serializable object or a JsonElement. Throws as [get]. */
     public suspend inline fun <reified T> send(method: String, route: String, body: Any? = null): T =
@@ -172,7 +188,12 @@ public class Api(
                 response.use { checkNotNull(it.body).string() }
             }
         }
-        return try {
+        return decode(text, deserializer)
+    }
+
+    // A list of thousands of titles would hold up the caller's thread, which is the main one for a page.
+    private suspend fun <T> decode(text: String, deserializer: DeserializationStrategy<T>): T = withContext(io) {
+        try {
             // A route that answers with nothing reads as an empty object, which is what Unit takes.
             ApiJson.decodeFromString(deserializer, text.ifBlank { "{}" })
         } catch (e: SerializationException) {
@@ -297,7 +318,7 @@ public class Api(
                 withTimeoutOrNull(within) {
                     val value = client.newCall(request).await { response ->
                         answered(root, found)
-                        if (response.isSuccessful || response.code == RANGE_NOT_SATISFIABLE) {
+                        if (response.isSuccessful || response.code == RANGE_NOT_SATISFIABLE || response.code == NOT_MODIFIED) {
                             read(response)
                         } else {
                             throw response.use { refusal(it) }
@@ -363,6 +384,7 @@ public class Api(
         const val SCHEME = "https://"
         const val API_PATH = "/api/v1/"
         const val EVENT_FIELD = "event:"
+        const val NOT_MODIFIED = 304
         const val RANGE_NOT_SATISFIABLE = 416
         const val SILENCE_LIMIT_S = 45L
         val REQUEST_TIMEOUT = 10.seconds

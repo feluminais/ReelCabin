@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** What a browse page is about. */
@@ -76,13 +78,14 @@ public class BrowseViewModel(
     private var titles: List<TitleCard> = emptyList()
     private var credits: List<SearchCandidate> = emptyList()
     private var asking: Job? = null
+    private val turn = Mutex()
 
     // Everything the page lists, before the filter.
     private val listed = MutableStateFlow<List<FilterSubject>>(emptyList())
 
     init {
         viewModelScope.launch { readLibrary() }
-        viewModelScope.launch { library.changed.collect { readLibrary() } }
+        viewModelScope.launch { library.changed.whileShown(_state).collect { readLibrary() } }
         viewModelScope.launch { downloads.drop(1).collect { show { it } } }
         viewModelScope.launch {
             listed.collectLatest { subjects ->
@@ -94,7 +97,9 @@ public class BrowseViewModel(
     }
 
     public fun onFilter(filter: TitleFilter) {
-        show { it.copy(filter = filter) }
+        // At once: the page may be left before the lists are worked out.
+        _state.update { it.copy(filter = filter) }
+        viewModelScope.launch { show { it } }
     }
 
     /** The page went out of sight. One opened from it starts with its filters. */
@@ -113,7 +118,7 @@ public class BrowseViewModel(
 
     private fun askOnline() {
         if (target is BrowseTarget.Person && target.id <= 0) {
-            show { it.copy(lookingOnline = false) }
+            viewModelScope.launch { show { it.copy(lookingOnline = false) } }
             return
         }
         asking?.cancel()
@@ -137,8 +142,27 @@ public class BrowseViewModel(
         }
     }
 
-    /** Applies [change] with the two lists worked out again from what is known now. */
-    private fun show(change: (BrowseState) -> BrowseState) {
+    /** Applies [change] with the two lists worked out again from what is known now, one change after another. */
+    private suspend fun show(change: (BrowseState) -> BrowseState) {
+        turn.withLock {
+            val next = change(_state.value)
+            val known = titles
+            val found = credits
+            val badges = downloads.value
+            val lists = withContext(work) { listsOf(known, found, badges, next.filter) }
+            listed.value = lists.subjects
+            _state.update { next.copy(library = lists.library, online = lists.online, filter = it.filter, options = it.options) }
+        }
+    }
+
+    private class Lists(val library: List<BrowseTitle>, val online: List<SearchCandidate>, val subjects: List<FilterSubject>)
+
+    private fun listsOf(
+        titles: List<TitleCard>,
+        credits: List<SearchCandidate>,
+        badges: Map<Int, DownloadBadge>,
+        filter: TitleFilter,
+    ): Lists {
         val byId = credits.associateBy { it.kind to it.tmdbId }
         val asked = (target as? BrowseTarget.Search)?.let { it.filters.titles(it.text) }
         val here = titles.mapNotNull { card ->
@@ -152,16 +176,12 @@ public class BrowseViewModel(
         }.sortedWith(compareByDescending<BrowseTitle> { it.card.year ?: 0 }.thenBy { it.card.name })
         val owned: Set<Pair<TitleKind, Int?>> = titles.mapTo(mutableSetOf()) { it.kind to it.tmdbId }
         val elsewhere = credits.filter { (it.kind to it.tmdbId) !in owned }
-        val badges = downloads.value
         fun BrowseTitle.subject() = card.subject(downloaded = (badges[card.titleId] ?: DownloadBadge.None) != DownloadBadge.None)
-        listed.value = here.map { it.subject() } + elsewhere.map { it.subject() }
-        _state.update { before ->
-            val next = change(before)
-            next.copy(
-                library = here.filter { next.filter.matches(it.subject()) },
-                online = elsewhere.filter { next.filter.matches(it.subject()) },
-            )
-        }
+        return Lists(
+            library = here.filter { filter.matches(it.subject()) },
+            online = elsewhere.filter { filter.matches(it.subject()) },
+            subjects = here.map { it.subject() } + elsewhere.map { it.subject() },
+        )
     }
 
     public companion object {

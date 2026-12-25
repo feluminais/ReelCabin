@@ -61,20 +61,20 @@ public sealed class RemoteLibrary : ICollectionLibrary, IDisposable
     private IReadOnlyList<T> Shelf<T>(string route, int limit, TitleKind? kind, Func<T, TitleKind> kindOf)
     {
         var limited = Limited(route, limit);
-        if (kind is not { } wanted) return _client.Get<List<T>>(limited);
+        if (kind is not { } wanted) return _client.GetList<T>(limited);
 
-        var items = _client.Get<List<T>>($"{limited}&kind={wanted}");
+        var items = _client.GetList<T>($"{limited}&kind={wanted}");
         if (items.All(item => kindOf(item) == wanted)) return items;
 
         // Older servers ignore kind. A full mixed page can have more matches past its limit.
         if (items.Count == limit && limit != int.MaxValue)
-            items = _client.Get<List<T>>(Limited(route, int.MaxValue));
+            items = _client.GetList<T>(Limited(route, int.MaxValue));
         return [.. items.Where(item => kindOf(item) == wanted).Take(limit)];
     }
 
     // includeHidden is not sent: hidden titles never leave the owner's PC.
     public IReadOnlyList<TitleCard> Titles(TitleKind kind, TitleSort sort, bool includeHidden) =>
-        _client.Get<List<TitleCard>>($"titles?kind={kind}&sort={sort}");
+        _client.GetList<TitleCard>($"titles?kind={kind}&sort={sort}");
 
     public TitleDetailsView? Title(int titleId)
     {
@@ -93,7 +93,7 @@ public sealed class RemoteLibrary : ICollectionLibrary, IDisposable
     {
         try
         {
-            return _client.Get<List<CollectionView>>("collections");
+            return _client.GetList<CollectionView>("collections");
         }
         catch (ApiException e) when (e.Code == ApiErrorCode.NotFound)
         {

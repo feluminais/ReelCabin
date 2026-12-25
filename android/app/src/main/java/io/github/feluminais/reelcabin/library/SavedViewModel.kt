@@ -86,7 +86,7 @@ public class SavedViewModel(
 
     init {
         load()
-        viewModelScope.launch { library.changed.collect { load() } }
+        viewModelScope.launch { library.changed.whileShown(_state).collect { load() } }
         viewModelScope.launch { downloads.drop(1).collect { show { it } } }
     }
 

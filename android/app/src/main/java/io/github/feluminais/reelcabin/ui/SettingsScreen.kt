@@ -1,6 +1,7 @@
 package io.github.feluminais.reelcabin.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -74,7 +76,8 @@ import io.github.feluminais.reelcabin.ui.theme.reelCabinFieldColors
 import java.text.DecimalFormat
 
 /**
- * Settings: display theme, player choice, track defaults, playback gestures, server/account info, Sign out, and Share log.
+ * Settings: display theme, player choice, track defaults, playback gestures, server/account info, Sign out,
+ * Share log and the credits.
  */
 @Composable
 public fun SettingsScreen(
@@ -128,6 +131,8 @@ public fun SettingsScreen(
             SectionRule()
             Heading(stringResource(R.string.settings_log))
             ActionRow(stringResource(R.string.settings_share_log), stringResource(R.string.settings_share_log_detail), onShareLog)
+            SectionRule()
+            Credits()
         }
 
         if (pickingTheme) {
@@ -546,6 +551,24 @@ private fun HoldSpeedChoice(speed: Double, onChange: (Double) -> Unit, modifier:
                     label = stringResource(R.string.player_speed_value, format.format(choice)),
                     selected = choice == speed,
                     onClick = { onChange(choice) },
+                )
+            }
+        }
+    }
+}
+
+/** Where posters, ratings and descriptions come from, in the words TMDB and IMDb ask for. */
+@Composable
+internal fun Credits(modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Heading(stringResource(R.string.credits))
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Image(painterResource(R.drawable.tmdb_logo), contentDescription = stringResource(R.string.credits_tmdb_logo))
+            for (credit in listOf(R.string.credits_tmdb, R.string.credits_imdb, R.string.credits_wikipedia)) {
+                Text(
+                    stringResource(credit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

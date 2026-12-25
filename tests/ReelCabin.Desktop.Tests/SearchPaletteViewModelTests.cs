@@ -505,7 +505,7 @@ public class SearchPaletteViewModelTests
         var card = PosterCardViewModel.For(hit, Posters.None(), _ => { });
         var visible = new ReelCabin.Core.Settings.RatingVisibility { Tmdb = false };
         card.Limit(visible);
-        card.PrepareSearchResult(rig.Search, visible);
+        card.PrepareSearchResult(rig.Search, visible, () => true);
         Assert.Empty(rig.Search.DetailRequests);
         card.RequestPoster();
         card.CancelPoster();
@@ -517,6 +517,28 @@ public class SearchPaletteViewModelTests
         Assert.Contains("19 episodes", row.Detail);
         Assert.Contains("19 episodes", card.TileSubtitleWithEpisodeCount);
         Assert.Equal(8.7, Assert.Single(card.Ratings).Value);
+    }
+
+    // Sixty results of an actor's page are sixty requests, for a number the tiles leave out by default.
+    [AvaloniaFact]
+    public async Task ATileWithoutEpisodeCounts_AsksForNothing_UntilTheyAreSwitchedOn()
+    {
+        var rig = WithLibrary();
+        var hit = Severance with { Rating = 8.4, ShowEpisodes = null };
+        rig.Search.Details = new(hit.TmdbId, hit.Kind, hit.Name, hit.Year, null, null, 8.4, null, null, [], Facts: new([], [], [], EpisodeCount: 19));
+        var card = PosterCardViewModel.For(hit, Posters.None(), _ => { });
+        var counts = false;
+        card.PrepareSearchResult(rig.Search, ReelCabin.Core.Settings.RatingVisibility.All, () => counts);
+
+        card.RequestPoster();
+        await card.DetailsTask;
+        Assert.Empty(rig.Search.DetailRequests);
+
+        counts = true;
+        card.RequestPoster();
+        await card.DetailsTask;
+        Assert.Single(rig.Search.DetailRequests);
+        Assert.Contains("19 episodes", card.TileSubtitleWithEpisodeCount);
     }
 
     [AvaloniaFact]

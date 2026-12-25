@@ -554,28 +554,70 @@ public class TmdbClientTests
         Assert.Equal([TimeSpan.FromSeconds(7)], rig.Clock.Delays);
     }
 
+    // TMDB that never says how long to wait is asked less and less often.
     [Fact]
-    public async Task Http429_GivesUpAfterThreeRetries_WithRateLimited()
+    public async Task Http429_WithoutRetryAfter_IsAskedAgainAfterLongerAndLongerWaits_ThenGivenUpOn()
     {
         var handler = StubHandler.Status(HttpStatusCode.TooManyRequests);
         var rig = Build(handler);
 
         var ex = await Unavailable(() => rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct));
 
-        Assert.Equal(UnavailableReason.RateLimited, ex.Reason);
-        Assert.NotNull(ex.RetryAt);
-        Assert.Equal(4, handler.Calls); // first try plus three retries
-        Assert.Equal(3, rig.Clock.Delays.Count);
+        Assert.Equal([TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)], rig.Clock.Delays);
+        Assert.Equal(3, handler.Calls);
+        Assert.Equal(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb, rig.Clock.GetUtcNow().AddSeconds(8)), ex.Problem);
 
-        // Until the time TMDB named, the next request is turned down without waiting.
-        var next = await Unavailable(() => rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct));
+        rig.Clock.Advance(TimeSpan.FromSeconds(8));
+        ex = await Unavailable(() => rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct));
 
-        Assert.Equal(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb, ex.RetryAt), next.Problem);
         Assert.Equal(4, handler.Calls);
+        Assert.Equal(rig.Clock.GetUtcNow().AddSeconds(16), ex.RetryAt);
+    }
 
-        rig.Clock.Advance(TmdbClient.RetryAfter);
+    private static HttpResponseMessage AskToWait(HttpStatusCode status, TimeSpan wait) =>
+        new(status) { Headers = { RetryAfter = new RetryConditionHeaderValue(wait) } };
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task ALongRetryAfter_FailsAtOnce_AndNothingIsSentUntilItEnds(HttpStatusCode status)
+    {
+        var handler = new StubHandler((call, _) => call == 1 ? AskToWait(status, TimeSpan.FromHours(1)) : Json("""{"results": []}"""));
+        var rig = Build(handler);
+        var until = rig.Clock.GetUtcNow().AddHours(1);
+
+        var first = await Unavailable(() => rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct));
+        rig.Clock.Advance(TimeSpan.FromMinutes(59));
+        var later = await Unavailable(() => rig.Client.GetTitleAsync(1, TitleKind.Movie, Ct));
+
+        Assert.All([first, later], e => Assert.Equal(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb, until), e.Problem));
+        Assert.Empty(rig.Clock.Delays);
+        Assert.Equal(1, handler.Calls);
+
+        rig.Clock.Advance(TimeSpan.FromMinutes(1));
+        await rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct);
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
+    public async Task ARetryAfterOfYears_IsKeptToADay()
+    {
+        var rig = Build(new StubHandler((_, _) => AskToWait(HttpStatusCode.TooManyRequests, TimeSpan.FromDays(900))));
+
+        var ex = await Unavailable(() => rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct));
+
+        Assert.Equal(rig.Clock.GetUtcNow().AddDays(1), ex.RetryAt);
+    }
+
+    [Fact]
+    public async Task AKeyCheckTmdbAnswers_EndsTheWait()
+    {
+        var rig = Build(new StubHandler((call, _) => call == 1 ? AskToWait(HttpStatusCode.TooManyRequests, TimeSpan.FromHours(1)) : Json("""{"results": []}""")));
         await Unavailable(() => rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct));
-        Assert.Equal(8, handler.Calls);
+
+        Assert.Equal(KeyCheckStatus.Valid, (await rig.Client.VerifyKeyAsync(V3Key, Ct)).Status);
+
+        await rig.Client.SearchAsync("Heat", null, TitleKind.Movie, Ct);
     }
 
     [Fact]

@@ -135,6 +135,40 @@ public sealed class SeasonsBackfillTests : IDisposable
         Assert.Equal([1, 2], _titles.StoredSeasons(second));
     }
 
+    // Hundreds of shows would each ask a service that is down, on every start and after every scan.
+    [Fact]
+    public async Task ThreeErrorsInARow_EndTheRun_AndTheNextOneGoesOnBehindThem()
+    {
+        var shows = new List<int>();
+        for (var show = 21; show <= 25; show++) shows.Add(await LibraryShowAsync(Show(show, 1, 2), Season(1, 3)));
+        for (var show = 21; show <= 25; show++) _tmdb.FailingSeasons.Add((show, 2));
+
+        Assert.Equal(0, await _backfill.RunAsync(Ct));
+        Assert.Equal([(21, 2), (22, 2), (23, 2)], _tmdb.SeasonFetches);
+
+        _tmdb.FailingSeasons.Clear();
+        for (var show = 21; show <= 25; show++) _tmdb.OnSeason(show, Season(2, 3));
+        Assert.Equal(2, await _backfill.RunAsync(Ct));
+        Assert.Equal([(24, 2), (25, 2)], _tmdb.SeasonFetches.Skip(3));
+
+        // Opening the show asks for it whatever happened before.
+        Assert.True(await _backfill.FillAsync(shows[0], 21, Ct));
+    }
+
+    [Fact]
+    public async Task SeasonsTheSourceDoesNotHave_NeverEndTheRun_AndAreAskedForOnce()
+    {
+        for (var show = 31; show <= 34; show++) await LibraryShowAsync(Show(show, 1, 2), Season(1, 3)); // season 2 answers 404
+        var last = await LibraryShowAsync(Show(35, 1, 2), Season(1, 3));
+        _tmdb.OnSeason(35, Season(2, 3));
+
+        Assert.Equal(1, await _backfill.RunAsync(Ct));
+        await _backfill.RunAsync(Ct);
+
+        Assert.Equal([1, 2], _titles.StoredSeasons(last));
+        Assert.Equal(5, _tmdb.SeasonFetches.Count);
+    }
+
     [Fact]
     public async Task WhenTheRequestLimitStopsARun_ItRunsAgainOnceTheLimitFrees()
     {

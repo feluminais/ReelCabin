@@ -24,12 +24,15 @@ public sealed class OmdbClientTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
     }
 
-    private sealed record Rig(OmdbClient Client, ActivityHub Hub);
+    private sealed record Rig(OmdbClient Client, ActivityHub Hub, FakeClock Clock);
 
-    private static Rig Build(HttpMessageHandler handler, string? key = Key, ApiBudget? budget = null)
+    private static Rig Build(HttpMessageHandler handler, string? key = Key, ApiBudget? budget = null) => Build(handler, () => key, budget);
+
+    private static Rig Build(HttpMessageHandler handler, Func<string?> key, ApiBudget? budget = null)
     {
         var hub = new ActivityHub();
-        return new Rig(new OmdbClient(new HttpClient(handler), () => key, hub, budget, new FakeClock()), hub);
+        var clock = new FakeClock();
+        return new Rig(new OmdbClient(new HttpClient(handler), key, hub, budget, clock), hub, clock);
     }
 
     private static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK) =>
@@ -145,14 +148,62 @@ public sealed class OmdbClientTests : IDisposable
         Assert.Equal(UnavailableReason.KeyRejected, ex.Reason);
     }
 
-    [Fact]
-    public async Task RequestLimitReached_IsRateLimited()
+    private const string LimitReached = """{"Response":"False","Error":"Request limit reached!"}""";
+    private const string Heat = """{"Title":"Heat","imdbRating":"8.3","imdbVotes":"1","Response":"True"}""";
+
+    // OMDb counts by the day and does not say when the count starts over.
+    [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    public async Task RequestLimitReached_IsRateLimited_AndNothingIsSentForAnHour(HttpStatusCode status)
     {
-        var rig = Build(Answer("""{"Response":"False","Error":"Request limit reached!"}"""));
+        var handler = new StubHandler((call, _) => call == 1 ? Json(LimitReached, status) : Json(Heat));
+        var rig = Build(handler);
+        var until = rig.Clock.GetUtcNow().AddHours(1);
+
+        var first = await Unavailable(() => rig.Client.GetTitleAsync("tt1", Ct));
+        var second = await Unavailable(() => rig.Client.GetTitleAsync("tt2", Ct));
+
+        Assert.All([first, second], e => Assert.Equal(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Omdb, until), e.Problem));
+        Assert.Equal(1, handler.Calls);
+
+        rig.Clock.Advance(TimeSpan.FromHours(1));
+        Assert.NotNull(await rig.Client.GetTitleAsync("tt1", Ct));
+    }
+
+    [Fact]
+    public async Task Http429_WithRetryAfter_IsRateLimited_UntilThen()
+    {
+        var reply = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        reply.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromMinutes(3));
+        var rig = Build(new StubHandler((_, _) => reply));
 
         var ex = await Unavailable(() => rig.Client.GetTitleAsync("tt1", Ct));
 
-        Assert.Equal(UnavailableReason.RateLimited, ex.Reason);
+        Assert.Equal(rig.Clock.GetUtcNow().AddMinutes(3), ex.RetryAt);
+    }
+
+    [Fact]
+    public async Task TheLimitOfOneKey_DoesNotHoldForAnother()
+    {
+        var key = Key;
+        var rig = Build(new StubHandler((_, request) => Json(request.RequestUri!.Query.Contains(Key, StringComparison.Ordinal) ? LimitReached : Heat)), () => key);
+        await Unavailable(() => rig.Client.GetTitleAsync("tt1", Ct));
+
+        key = "ffffffff";
+
+        Assert.NotNull(await rig.Client.GetTitleAsync("tt1", Ct));
+    }
+
+    [Fact]
+    public async Task AKeyCheckOmdbAnswers_EndsTheWait()
+    {
+        var rig = Build(new StubHandler((call, _) => Json(call == 1 ? LimitReached : Heat)));
+        await Unavailable(() => rig.Client.GetTitleAsync("tt1", Ct));
+
+        Assert.Equal(KeyCheckStatus.Valid, (await rig.Client.VerifyKeyAsync(Key, Ct)).Status);
+
+        Assert.NotNull(await rig.Client.GetTitleAsync("tt1", Ct));
     }
 
     [Fact]

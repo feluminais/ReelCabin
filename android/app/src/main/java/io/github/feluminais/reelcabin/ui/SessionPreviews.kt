@@ -1,6 +1,7 @@
 package io.github.feluminais.reelcabin.ui
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
@@ -94,6 +95,12 @@ internal fun SettingsLongTitlePreview() {
 @Composable
 internal fun SettingsLargeTextPreview() {
     Settings(SettingsState(serverName = "Living room PC", address = "192.168.1.20:47880", accountName = "Anna"))
+}
+
+@Preview(showBackground = true, widthDp = 390)
+@Composable
+internal fun CreditsPreview() {
+    ReelCabinTheme { Surface { Credits() } }
 }
 
 // The controls stay up while the player is paused, so each preview shows them.

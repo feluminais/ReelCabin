@@ -21,6 +21,7 @@ import org.junit.rules.TemporaryFolder
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 class LibraryCacheTest {
     @get:Rule
@@ -64,6 +65,42 @@ class LibraryCacheTest {
         assertEquals(Outcome.Ok(expectedCollections), offline.collections())
     }
 
+    // A big library's lists are megabytes, and the server tells of every change in it.
+    @Test
+    fun AnUnchangedList_IsNotSentAgain_AlsoAfterARestart() = runTest {
+        val routes = Routes().on("titles") { ok(fixtureList("TitleCard")).setHeader("ETag", TAG) }
+        val server = server(routes)
+        val cacheDir = folder.newFolder("cache-tag")
+        val library = repository(server, LibraryCache(cacheDir))
+        val first = (library.titles(MediaKind.Movie) as Outcome.Ok).value
+        assertNull(routes.last("titles").getHeader("If-None-Match"))
+        routes.replace("titles", { MockResponse().setResponseCode(304) })
+
+        assertSame(first, (library.titles(MediaKind.Movie) as Outcome.Ok).value)
+        assertEquals(TAG, routes.last("titles").getHeader("If-None-Match"))
+
+        assertEquals(Outcome.Ok(first), repository(server, LibraryCache(cacheDir)).titles(MediaKind.Movie))
+        assertEquals(TAG, routes.last("titles").getHeader("If-None-Match"))
+    }
+
+    @Test
+    fun AListThatChanged_TakesTheOldOnesPlace_WithItsTag() = runTest {
+        val routes = Routes()
+            .on("recent") { ok(fixtureList("TitleCard")).setHeader("ETag", TAG) }
+            .on("recent") { ok("[]") }
+            .on("recent") { ok("[]") }
+        val cacheDir = folder.newFolder("cache-newer")
+        val server = server(routes)
+        val library = repository(server, LibraryCache(cacheDir))
+        library.recent()
+
+        assertEquals(Outcome.Ok(emptyList()), library.recent())
+
+        // That server gave the new list no tag, so the old one's would be a lie about it.
+        repository(server, LibraryCache(cacheDir)).recent()
+        assertNull(routes.last("recent").getHeader("If-None-Match"))
+    }
+
     @Test
     fun OfflineSearch_MatchesCachedMoviesAndShows() = runTest {
         val routes = Routes().on("titles") { ok(fixtureList("TitleCard")) }
@@ -83,16 +120,7 @@ class LibraryCacheTest {
     fun OfflineTitle_FallsBackToSavedDownloadDetails() = runTest {
         val server = server(Routes())
         server.shutdown()
-        val saved = TitleDetailsView(
-            titleId = 99,
-            kind = TitleKind.Movie,
-            name = "Downloaded Film",
-            offline = false,
-            hidden = false,
-            missing = false,
-            seasons = emptyList(),
-            files = emptyList(),
-        )
+        val saved = title(99)
         val offline = repository(server, LibraryCache(folder.newFolder("cache-dl")), savedTitle = { if (it == 99) saved else null })
 
         assertEquals(Outcome.Ok(saved), offline.title(99))
@@ -108,7 +136,23 @@ class LibraryCacheTest {
 
         cache.clear()
 
-        assertNull(LibraryCache(cacheDir).recent())
+        assertNull(LibraryCache(cacheDir).recent.read())
+    }
+
+    @Test
+    fun TitlesOpenedLongAgo_LeaveThePhone_OnceItKeepsTooMany() = runTest {
+        val cacheDir = folder.newFolder("cache-many")
+        val cache = LibraryCache(cacheDir, mostTitles = 2)
+        for (id in 1..2) {
+            cache.saveTitle(title(id))
+            cacheDir.resolve("titles/$id.json").setLastModified(id * 1000L)
+        }
+        cache.saveTitle(title(1)) // read again, so title 2 is the one opened longest ago
+
+        cache.saveTitle(title(3))
+
+        val kept = LibraryCache(cacheDir)
+        assertEquals(listOf(1, 3), (1..3).filter { kept.title(it) != null })
     }
 
     @Test
@@ -141,5 +185,20 @@ class LibraryCacheTest {
         servers += it
     }
 
+    private fun title(id: Int) = TitleDetailsView(
+        titleId = id,
+        kind = TitleKind.Movie,
+        name = "Film $id",
+        offline = false,
+        hidden = false,
+        missing = false,
+        seasons = emptyList(),
+        files = emptyList(),
+    )
+
     private fun ok(body: String) = MockResponse().setBody(body)
+
+    private companion object {
+        const val TAG = "W/\"5f2c\""
+    }
 }

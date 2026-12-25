@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using ReelCabin.Core;
@@ -249,8 +248,7 @@ public static class Composition
             sp.GetRequiredService<MetadataRefresher>(),
             sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<ApiBudget>()));
+            sp.GetRequiredService<TimeProvider>()));
 
         services.AddSingleton(sp => new FilePosters(
             new FilePosterStore(sp.GetRequiredService<LibraryDatabase>()),
@@ -264,6 +262,18 @@ public static class Composition
             sp.GetRequiredService<TitleStore>(),
             sp.GetRequiredService<ActivityHub>(),
             sp.GetRequiredService<TimeProvider>()));
+
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new MetadataRenewal(
+                sp.GetRequiredService<MetadataCache>(),
+                sp.GetRequiredService<MetadataCacheStore>(),
+                sp.GetRequiredService<TitleStore>(),
+                () => settings.Load().HasTmdbKey,
+                sp.GetRequiredService<ActivityHub>(),
+                sp.GetRequiredService<TimeProvider>());
+        });
 
         services.AddSingleton(sp => new SeasonsBackfill(
             sp.GetRequiredService<MetadataCache>(),
@@ -589,6 +599,7 @@ public static class Composition
                 EpisodeRatings = sp.GetService<EpisodeRatingStore>(),
                 LeadRating = () => ratings.PageLead,
                 ShowCastEpisodeCount = () => settings.Load().ShowCastEpisodeCount,
+                ShowSeriesEpisodeCounts = () => ratings.SeriesEpisodeCounts,
                 ShowEpisodeFrames = () => settings.Load().ShowEpisodeFrames,
                 PageFields = kind => settings.Load().TitlePage.Shown(kind),
                 OpenSite = new SiteOpener(settings, dialogs.AskAsync, dialogs.OpenUrl, sp.GetRequiredService<ActivityHub>()).OpenAsync,
@@ -792,7 +803,7 @@ public static class Composition
             // A reply read whole into memory (TMDB, OMDb) stops here. The default is 2 GB. Downloads are streamed.
             MaxResponseContentBufferSize = 32 * 1024 * 1024,
         };
-        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ReelCabin", "1.0"));
+        http.DefaultRequestHeaders.UserAgent.ParseAdd(AppAgent.Name);
         return http;
     }
 }

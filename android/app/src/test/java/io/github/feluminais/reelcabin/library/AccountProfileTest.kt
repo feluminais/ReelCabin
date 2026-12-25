@@ -11,6 +11,7 @@ import io.github.feluminais.reelcabin.downloads.DownloadsRepository
 import io.github.feluminais.reelcabin.downloads.FakeDownloadDb
 import io.github.feluminais.reelcabin.downloads.Owner
 import io.github.feluminais.reelcabin.downloads.download
+import io.github.feluminais.reelcabin.net.Answer
 import io.github.feluminais.reelcabin.net.ApiErrorBody
 import io.github.feluminais.reelcabin.net.ApiErrorCode
 import io.github.feluminais.reelcabin.net.ApiJson
@@ -73,7 +74,7 @@ class AccountProfileTest {
             missing = false,
             dateAdded = "2026-01-01T00:00:00Z",
         )
-        cache.saveTitles(MediaKind.Movie, listOf(card))
+        cache.titles(MediaKind.Movie).write(Answer(listOf(card), ApiJson.encodeToString(listOf(card)), tag = null))
         assertTrue(oldCacheDir.exists())
 
         val db = FakeDownloadDb(
@@ -113,7 +114,7 @@ class AccountProfileTest {
         assertTrue(newCacheDir.exists())
         assertFalse(oldCacheDir.exists())
         val reopenedCache = LibraryCache(newCacheDir, io = main)
-        assertEquals("Alien", reopenedCache.titles(MediaKind.Movie)?.single()?.name)
+        assertEquals("Alien", reopenedCache.titles(MediaKind.Movie).read()?.items?.single()?.name)
 
         assertEquals("Andriko", db.now.single().account)
         assertEquals(Owner("Andriko", FINGERPRINT), source.owner)
