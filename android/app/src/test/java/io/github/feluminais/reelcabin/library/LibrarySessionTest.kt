@@ -285,7 +285,8 @@ class LibrarySessionTest {
 
     private suspend fun TestScope.openSession(downloads: DownloadsRepository, inFront: Flow<Boolean>): LibrarySession {
         val account = Account(connections, tokens, main)
-        account.save(Joined(ServerEndpoint("Anna's PC", listOf(server.address), TestCertificate.fingerprint), TestLibrary.TOKEN, "Anna"), "Pixel 9")
+        val endpoint = ServerEndpoint("Anna's PC", listOf(server.address), TestCertificate.fingerprint)
+        account.save(Joined(endpoint, TestLibrary.TOKEN, "Anna"), "Pixel 9")
         return session(checkNotNull((account.saved() as Outcome.Ok).value), account, downloads, inFront)
     }
 

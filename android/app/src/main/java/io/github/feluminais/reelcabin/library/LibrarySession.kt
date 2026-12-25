@@ -9,7 +9,6 @@ import io.github.feluminais.reelcabin.connect.SavedConnection
 import io.github.feluminais.reelcabin.connect.ServerFinder
 import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.downloads.DownloadSource
-import io.github.feluminais.reelcabin.downloads.DownloadState
 import io.github.feluminais.reelcabin.downloads.DownloadsRepository
 import io.github.feluminais.reelcabin.downloads.Owner
 import io.github.feluminais.reelcabin.net.Api
@@ -56,6 +55,7 @@ import kotlin.time.Duration.Companion.minutes
  * @param playing told true when something starts streaming and false when the last stream is let go.
  * @param images makes the poster loader for this session's [Api].
  */
+@Suppress("LongParameterList") // one per part of the app the session uses
 public class LibrarySession(
     public val connection: SavedConnection,
     public val account: Account,
@@ -153,7 +153,7 @@ public class LibrarySession(
     // Out of sight with nothing under way, nobody sees what the server tells, and each of its keep-alives wakes the phone.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val connectionNeeded = combine(inFront, streaming, party.state, downloads.all) { shown, plays, room, files ->
-        shown || plays || room != null || files.any { it.state in UNDER_WAY }
+        shown || plays || room != null || files.any { it.state in DownloadsRepository.COMING }
     }.distinctUntilChanged().transformLatest { needed ->
         if (!needed) delay(REST_AFTER)
         emit(needed)
@@ -212,18 +212,16 @@ public class LibrarySession(
 
     private enum class DownloadsTurn { Lock, Resume }
 
-    private companion object {
-        val UNDER_WAY = setOf(DownloadState.Queued, DownloadState.Running, DownloadState.Paused)
-
-        // Long enough to send where a film stopped, and for a look at another app.
-        val REST_AFTER = 1.minutes
-    }
-
     /** On the main thread: its view models end there. */
     public fun close() {
         viewModelStore.clear()
         scope.cancel()
         if (loader.isInitialized()) loader.value.shutdown()
+    }
+
+    private companion object {
+        // Long enough to send where a film stopped, and for a look at another app.
+        val REST_AFTER = 1.minutes
     }
 }
 

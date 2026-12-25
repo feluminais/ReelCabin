@@ -382,7 +382,7 @@ public class LibraryRepository(
     // The server sends a list only when it isn't the kept one.
     private suspend fun <T> list(kept: LibraryCache.KeptList<T>, route: String): Outcome<List<T>> {
         val last = kept.read()
-        return kept(read = { last?.items }, write = {}) {
+        return kept(read = { last?.items }) {
             val newer = api.getNewer(route, kept.serializer, last?.tag)
             if (newer != null) kept.write(newer)
             newer?.value ?: checkNotNull(last).items
@@ -391,7 +391,7 @@ public class LibraryRepository(
 
     private suspend fun <T> kept(
         read: suspend () -> T?,
-        write: suspend (T) -> Unit,
+        write: suspend (T) -> Unit = {},
         call: suspend () -> T,
     ): Outcome<T> {
         if (monitor.state.value == ConnectionState.Unreachable) {

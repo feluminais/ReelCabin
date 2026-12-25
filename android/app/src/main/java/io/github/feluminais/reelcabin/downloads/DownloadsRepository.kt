@@ -420,7 +420,9 @@ public class DownloadsRepository(
         private const val PROGRESS_STEPS = 100
         private const val MIN_PROGRESS_STEP = 1024L * 1024
         private val AGAIN = setOf(DownloadState.Failed, DownloadState.Paused)
-        private val COMING = setOf(DownloadState.Queued, DownloadState.Running, DownloadState.Paused)
+
+        /** What is not whole yet and goes on by itself. */
+        internal val COMING: Set<DownloadState> = setOf(DownloadState.Queued, DownloadState.Running, DownloadState.Paused)
 
         // A failure outside any one file, such as the database refusing to be read, ends this run and nothing else.
         private val STOPPED = CoroutineExceptionHandler { _, e -> Log.e(TAG, "The download queue stopped: ${Log.kinds(e)}") }
