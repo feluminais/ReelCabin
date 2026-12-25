@@ -103,8 +103,8 @@ public sealed class LibraryDatabase
     public string? SetAside { get; private set; }
 
     /// <summary>
-    /// Moves each time something is written to the file through any <see cref="LibraryDatabase"/> on it, and never on a
-    /// read. A write counts when its commit starts, which is before other connections can see it, and again when its
+    /// Moves each time something is written to the file through any <see cref="LibraryDatabase"/> on it, except through
+    /// <see cref="OpenUncounted"/>, and never on a read. A write counts when its commit starts, which is before other connections can see it, and again when its
     /// connection closes. A read holds every commit so far when this is the same before and after it and
     /// <see cref="HasOpenWriter"/> is false after it.
     /// </summary>
@@ -118,6 +118,16 @@ public sealed class LibraryDatabase
     {
         EnsureInitialized();
         return OpenConnection();
+    }
+
+    /// <summary>
+    /// Opens a connection whose writes <see cref="Writes"/> does not count: for bookkeeping that no page shows, so it
+    /// does not make every page read the library again.
+    /// </summary>
+    public SqliteConnection OpenUncounted()
+    {
+        EnsureInitialized();
+        return OpenConnection(counted: false);
     }
 
     /// <summary>
@@ -161,7 +171,7 @@ public sealed class LibraryDatabase
         }
     }
 
-    private SqliteConnection OpenConnection()
+    private SqliteConnection OpenConnection(bool counted = true)
     {
         var connection = new SqliteConnection(_connectionString);
         try
@@ -171,7 +181,8 @@ public sealed class LibraryDatabase
             // NORMAL syncs the disk at checkpoints, where the default syncs on every commit (milliseconds per saved
             // position). In WAL mode a power cut can then lose the last commits and cannot damage the file.
             Execute(connection, "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL");
-            CountWrites(connection);
+            if (counted) CountWrites(connection);
+            else SQLitePCL.raw.sqlite3_commit_hook(connection.Handle, null, null); // a pooled connection may have one
             return connection;
         }
         catch
