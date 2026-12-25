@@ -21,6 +21,7 @@ import org.junit.rules.TemporaryFolder
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 class LibraryCacheTest {
     @get:Rule
@@ -62,6 +63,42 @@ class LibraryCacheTest {
         assertEquals(Outcome.Ok(expectedShows), offline.titles(MediaKind.Show))
         assertEquals(Outcome.Ok(expectedTitle), offline.title(7))
         assertEquals(Outcome.Ok(expectedCollections), offline.collections())
+    }
+
+    // A big library's lists are megabytes, and the server tells of every change in it.
+    @Test
+    fun AnUnchangedList_IsNotSentAgain_AlsoAfterARestart() = runTest {
+        val routes = Routes().on("titles") { ok(fixtureList("TitleCard")).setHeader("ETag", TAG) }
+        val server = server(routes)
+        val cacheDir = folder.newFolder("cache-tag")
+        val library = repository(server, LibraryCache(cacheDir))
+        val first = (library.titles(MediaKind.Movie) as Outcome.Ok).value
+        assertNull(routes.last("titles").getHeader("If-None-Match"))
+        routes.replace("titles", { MockResponse().setResponseCode(304) })
+
+        assertSame(first, (library.titles(MediaKind.Movie) as Outcome.Ok).value)
+        assertEquals(TAG, routes.last("titles").getHeader("If-None-Match"))
+
+        assertEquals(Outcome.Ok(first), repository(server, LibraryCache(cacheDir)).titles(MediaKind.Movie))
+        assertEquals(TAG, routes.last("titles").getHeader("If-None-Match"))
+    }
+
+    @Test
+    fun AListThatChanged_TakesTheOldOnesPlace_WithItsTag() = runTest {
+        val routes = Routes()
+            .on("recent") { ok(fixtureList("TitleCard")).setHeader("ETag", TAG) }
+            .on("recent") { ok("[]") }
+            .on("recent") { ok("[]") }
+        val cacheDir = folder.newFolder("cache-newer")
+        val server = server(routes)
+        val library = repository(server, LibraryCache(cacheDir))
+        library.recent()
+
+        assertEquals(Outcome.Ok(emptyList()), library.recent())
+
+        // That server gave the new list no tag, so the old one's would be a lie about it.
+        repository(server, LibraryCache(cacheDir)).recent()
+        assertNull(routes.last("recent").getHeader("If-None-Match"))
     }
 
     @Test
@@ -108,7 +145,7 @@ class LibraryCacheTest {
 
         cache.clear()
 
-        assertNull(LibraryCache(cacheDir).recent())
+        assertNull(LibraryCache(cacheDir).recent.read())
     }
 
     @Test
@@ -142,4 +179,8 @@ class LibraryCacheTest {
     }
 
     private fun ok(body: String) = MockResponse().setBody(body)
+
+    private companion object {
+        const val TAG = "W/\"5f2c\""
+    }
 }

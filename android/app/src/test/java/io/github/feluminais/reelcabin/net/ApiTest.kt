@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.encoding.Decoder
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
@@ -101,6 +103,31 @@ class ApiTest {
         io.use { api.get<PingReply>("ping") }
 
         assertEquals(listOf("api-io"), readOn)
+    }
+
+    // Reading a list of thousands of titles takes long enough to drop frames on the caller's (main) thread.
+    @Test
+    fun AnAnswer_IsReadOnTheIoDispatcher() = runTest {
+        val server = server()
+        server.enqueue(MockResponse().setBody("""{"version":1}"""))
+        val io = Executors.newSingleThreadExecutor { Thread(it, "api-io") }.asCoroutineDispatcher()
+        val readOn = mutableListOf<String>()
+        val watched = object : KSerializer<PingReply> by PingReply.serializer() {
+            override fun deserialize(decoder: Decoder): PingReply {
+                readOn += Thread.currentThread().name
+                return PingReply.serializer().deserialize(decoder)
+            }
+        }
+        val api = Api(
+            ServerEndpoint("Test library", listOf(server.address), TestCertificate.fingerprint),
+            { null },
+            ServerLocator(FakeFinder(), TestCertificate.fingerprint, backgroundScope, reached = {}),
+            io = io,
+        )
+
+        io.use { api.json("GET", "ping", null, watched) }
+
+        assertEquals(listOf("api-io"), readOn.map { it.substringBefore(" @") })
     }
 
     @Test

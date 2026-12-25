@@ -2,6 +2,7 @@ package io.github.feluminais.reelcabin.library
 
 import io.github.feluminais.reelcabin.connect.writeAtomically
 import io.github.feluminais.reelcabin.core.Log
+import io.github.feluminais.reelcabin.net.Answer
 import io.github.feluminais.reelcabin.net.ApiJson
 import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.net.ContinueItem
@@ -15,7 +16,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.serializer
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -31,16 +34,6 @@ public class LibraryCache(
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val gate = Any()
-    private var continueLoaded = false
-    private var continueCache: List<ContinueItem>? = null
-    private var recentLoaded = false
-    private var recentCache: List<TitleCard>? = null
-    private var collectionsLoaded = false
-    private var collectionsCache: List<CollectionView>? = null
-    private var savedLoaded = false
-    private var savedCache: List<WatchlistEntry>? = null
-    private val titlesLoaded = mutableSetOf<MediaKind>()
-    private val titlesCache = mutableMapOf<MediaKind, List<TitleCard>>()
     private val titleDetails = mutableMapOf<Int, TitleDetailsView?>()
 
     private val _detailsRevision = MutableStateFlow(0)
@@ -48,102 +41,52 @@ public class LibraryCache(
     /** Increments whenever any cached title's details change, so badges derived from them recompute. */
     public val detailsRevision: StateFlow<Int> = _detailsRevision.asStateFlow()
 
-    public suspend fun continueWatching(): List<ContinueItem>? = withContext(io) {
-        synchronized(gate) {
-            if (!continueLoaded) {
-                continueCache = readFile(continueFile()) { ApiJson.decodeFromString<List<ContinueItem>>(it) }
-                continueLoaded = true
-            }
-            continueCache
-        }
+    public val continueWatching: KeptList<ContinueItem> = KeptList("continue", serializer())
+    public val recent: KeptList<TitleCard> = KeptList("recent", serializer())
+    public val collections: KeptList<CollectionView> = KeptList("collections", serializer())
+    public val saved: KeptList<WatchlistEntry> = KeptList("saved", serializer())
+    private val titles = MediaKind.entries.associateWith {
+        KeptList<TitleCard>("titles-${it.name.lowercase(Locale.ROOT)}", serializer())
     }
 
-    public suspend fun saveContinueWatching(items: List<ContinueItem>) {
-        withContext(io) {
+    public fun titles(kind: MediaKind): KeptList<TitleCard> = titles.getValue(kind)
+
+    /** [tag] is what the server called this very list, to ask only for a newer one. */
+    public class Kept<T>(public val items: List<T>, public val tag: String?)
+
+    /** One list, as the server last sent it. */
+    public inner class KeptList<T> internal constructor(private val name: String, internal val serializer: KSerializer<List<T>>) {
+        private val file get() = dir?.let { File(it, "$name.json") }
+        private val tagFile get() = dir?.let { File(it, "$name.tag") }
+        private var loaded = false
+        private var kept: Kept<T>? = null
+
+        /** Null when none was ever kept. */
+        public suspend fun read(): Kept<T>? = withContext(io) {
             synchronized(gate) {
-                continueCache = items
-                continueLoaded = true
-                writeFile(continueFile()) { ApiJson.encodeToString(items) }
+                if (!loaded) {
+                    kept = readFile(file) { ApiJson.decodeFromString(serializer, it) }?.let { Kept(it, readFile(tagFile) { tag -> tag }) }
+                    loaded = true
+                }
+                kept
             }
         }
-    }
 
-    public suspend fun recent(): List<TitleCard>? = withContext(io) {
-        synchronized(gate) {
-            if (!recentLoaded) {
-                recentCache = readFile(recentFile()) { ApiJson.decodeFromString<List<TitleCard>>(it) }
-                recentLoaded = true
-            }
-            recentCache
-        }
-    }
-
-    public suspend fun saveRecent(cards: List<TitleCard>) {
-        withContext(io) {
-            synchronized(gate) {
-                recentCache = cards
-                recentLoaded = true
-                writeFile(recentFile()) { ApiJson.encodeToString(cards) }
+        public suspend fun write(answer: Answer<List<T>>) {
+            withContext(io) {
+                synchronized(gate) {
+                    kept = Kept(answer.value, answer.tag)
+                    loaded = true
+                    // Beside another list the tag would have the server say that nothing changed.
+                    deleteFile(tagFile)
+                    if (writeFile(file, answer.text) && answer.tag != null) writeFile(tagFile, answer.tag)
+                }
             }
         }
-    }
 
-    public suspend fun collections(): List<CollectionView>? = withContext(io) {
-        synchronized(gate) {
-            if (!collectionsLoaded) {
-                collectionsCache = readFile(collectionsFile()) { ApiJson.decodeFromString<List<CollectionView>>(it) }
-                collectionsLoaded = true
-            }
-            collectionsCache
-        }
-    }
-
-    public suspend fun saveCollections(collections: List<CollectionView>) {
-        withContext(io) {
-            synchronized(gate) {
-                collectionsCache = collections
-                collectionsLoaded = true
-                writeFile(collectionsFile()) { ApiJson.encodeToString(collections) }
-            }
-        }
-    }
-
-    public suspend fun saved(): List<WatchlistEntry>? = withContext(io) {
-        synchronized(gate) {
-            if (!savedLoaded) {
-                savedCache = readFile(savedFile()) { ApiJson.decodeFromString<List<WatchlistEntry>>(it) }
-                savedLoaded = true
-            }
-            savedCache
-        }
-    }
-
-    public suspend fun writeSaved(entries: List<WatchlistEntry>) {
-        withContext(io) {
-            synchronized(gate) {
-                savedCache = entries
-                savedLoaded = true
-                writeFile(savedFile()) { ApiJson.encodeToString(entries) }
-            }
-        }
-    }
-
-    public suspend fun titles(kind: MediaKind): List<TitleCard>? = withContext(io) {
-        synchronized(gate) {
-            if (titlesLoaded.add(kind)) {
-                readFile(titlesFile(kind)) { ApiJson.decodeFromString<List<TitleCard>>(it) }?.let { titlesCache[kind] = it }
-            }
-            titlesCache[kind]
-        }
-    }
-
-    public suspend fun saveTitles(kind: MediaKind, cards: List<TitleCard>) {
-        withContext(io) {
-            synchronized(gate) {
-                titlesLoaded.add(kind)
-                titlesCache[kind] = cards
-                writeFile(titlesFile(kind)) { ApiJson.encodeToString(cards) }
-            }
+        internal fun forget() {
+            loaded = true
+            kept = null
         }
     }
 
@@ -161,7 +104,7 @@ public class LibraryCache(
         withContext(io) {
             synchronized(gate) {
                 titleDetails[details.titleId] = details
-                writeFile(titleFile(details.titleId)) { ApiJson.encodeToString(details) }
+                writeFile(titleFile(details.titleId), ApiJson.encodeToString(details))
             }
             _detailsRevision.value++
         }
@@ -203,32 +146,13 @@ public class LibraryCache(
     public suspend fun clear() {
         withContext(io) {
             synchronized(gate) {
-                continueLoaded = true
-                continueCache = null
-                recentLoaded = true
-                recentCache = null
-                collectionsLoaded = true
-                collectionsCache = null
-                savedLoaded = true
-                savedCache = null
-                titlesLoaded.clear()
-                titlesCache.clear()
+                (listOf(continueWatching, recent, collections, saved) + titles.values).forEach { it.forget() }
                 titleDetails.clear()
                 dir?.takeIf(File::exists)?.deleteRecursively()
             }
             _detailsRevision.value++
         }
     }
-
-    private fun continueFile(): File? = dir?.let { File(it, "continue.json") }
-
-    private fun recentFile(): File? = dir?.let { File(it, "recent.json") }
-
-    private fun collectionsFile(): File? = dir?.let { File(it, "collections.json") }
-
-    private fun savedFile(): File? = dir?.let { File(it, "saved.json") }
-
-    private fun titlesFile(kind: MediaKind): File? = dir?.let { File(it, "titles-${kind.name.lowercase(Locale.ROOT)}.json") }
 
     private fun titleFile(id: Int): File? = dir?.let { File(File(it, "titles"), "$id.json") }
 
@@ -248,12 +172,15 @@ public class LibraryCache(
         }
     }
 
-    private fun writeFile(file: File?, encode: () -> String) {
-        if (file == null) return
-        try {
-            file.writeAtomically(encode().encodeToByteArray())
+    /** Whether [text] is on disk now. */
+    private fun writeFile(file: File?, text: String): Boolean {
+        if (file == null) return false
+        return try {
+            file.writeAtomically(text.encodeToByteArray())
+            true
         } catch (e: IOException) {
             Log.w(TAG, "Cached library file can't be written: ${Log.kinds(e)}")
+            false
         }
     }
 
