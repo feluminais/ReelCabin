@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using ReelCabin.Core;
@@ -804,7 +803,7 @@ public static class Composition
             // A reply read whole into memory (TMDB, OMDb) stops here. The default is 2 GB. Downloads are streamed.
             MaxResponseContentBufferSize = 32 * 1024 * 1024,
         };
-        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ReelCabin", "1.0"));
+        http.DefaultRequestHeaders.UserAgent.ParseAdd(AppAgent.Name);
         return http;
     }
 }

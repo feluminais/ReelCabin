@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Text;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Metadata;
@@ -38,7 +39,8 @@ public sealed class WikidataClientTests
         await Client().GetTitleAsync(Heat, TitleKind.Movie, Ct);
 
         Assert.Equal(4, _asked.Count); // the search, the item, the names and the article
-        Assert.All(_agents, agent => Assert.Equal("ReelCabin/1.0 (https://github.com/feluminais/ReelCabin)", agent));
+        var version = typeof(WikidataClient).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+        Assert.All(_agents, agent => Assert.Equal($"ReelCabin/{version} (https://github.com/feluminais/ReelCabin)", agent));
     }
 
     [Fact]

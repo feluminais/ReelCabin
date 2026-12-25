@@ -1,3 +1,5 @@
+using ReelCabin.Core.Activity;
+
 namespace ReelCabin.Core.Metadata;
 
 /// <summary>
@@ -5,8 +7,11 @@ namespace ReelCabin.Core.Metadata;
 /// app's own allowance (<see cref="ApiBudget"/>). A request that may not be sent fails at once with
 /// <see cref="UnavailableReason.RateLimited"/> and the time it may be, so whoever can ask another service does.
 /// </summary>
-internal sealed class ServiceGate(ApiService service, TimeSpan unnamedWait, ServiceLog log, ApiBudget? budget, TimeProvider? time = null)
+/// <param name="unnamedWait">How long the service is left alone when it asks for that and does not say how long.</param>
+internal sealed class ServiceGate(ApiService service, TimeSpan unnamedWait, ActivityHub hub, ApiBudget? budget, TimeProvider? time = null)
 {
+    public ServiceLog Log { get; } = new(hub, service, time);
+
     private readonly ServicePause _pause = new(unnamedWait, time ?? TimeProvider.System);
 
     /// <exception cref="MetadataUnavailableException">The service is left alone for now.</exception>
@@ -22,7 +27,7 @@ internal sealed class ServiceGate(ApiService service, TimeSpan unnamedWait, Serv
         ThrowIfPaused();
         if (budget is not null && !budget.TryTake(service)) throw Limited(budget.NextAvailable(service));
 
-        log.Allowed();
+        Log.Allowed();
     }
 
     /// <inheritdoc cref="ServicePause.Asked"/>
@@ -32,7 +37,7 @@ internal sealed class ServiceGate(ApiService service, TimeSpan unnamedWait, Serv
     /// <returns>What to throw.</returns>
     public MetadataUnavailableException Pause(TimeSpan? wait = null)
     {
-        log.Reached();
+        Log.Reached();
         return Limited(_pause.Start(wait));
     }
 
@@ -43,12 +48,12 @@ internal sealed class ServiceGate(ApiService service, TimeSpan unnamedWait, Serv
     public void Answered()
     {
         _pause.Answered();
-        log.Answered();
+        Log.Answered();
     }
 
     private MetadataUnavailableException Limited(DateTimeOffset? until)
     {
-        log.Limited(until);
+        Log.Limited(until);
         return new MetadataUnavailableException(
             UnavailableReason.RateLimited, $"{ProblemText.Name(service)} request limit reached.", until, service);
     }

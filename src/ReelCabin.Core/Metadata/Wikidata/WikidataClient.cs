@@ -21,8 +21,6 @@ public sealed class WikidataClient(
     HttpClient http, Func<bool> isOn, ActivityHub hub, ApiBudget? budget = null, TimeProvider? timeProvider = null)
     : IMetadataProvider, ITitleSource
 {
-    public const string UserAgent = "ReelCabin/1.0 (https://github.com/feluminais/ReelCabin)";
-
     /// <summary>Wikimedia allows 200 a minute.</summary>
     private const int RequestsPerSecond = 3;
 
@@ -33,10 +31,8 @@ public sealed class WikidataClient(
     private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(5);
     private static readonly JsonSerializerOptions Json = new();
 
-    private readonly ServiceLog _log = new(hub, ApiService.Wikimedia, timeProvider);
     private readonly RequestQueue _queue = new(
-        new ServiceGate(ApiService.Wikimedia, RetryAfter, new ServiceLog(hub, ApiService.Wikimedia, timeProvider), budget, timeProvider),
-        RequestsPerSecond, timeProvider);
+        new ServiceGate(ApiService.Wikimedia, RetryAfter, hub, budget, timeProvider), RequestsPerSecond, timeProvider);
 
     // The names of genres, countries and people, which titles share, and the item of each title a search found.
     private readonly ConcurrentDictionary<string, string> _names = new();
@@ -217,7 +213,7 @@ public sealed class WikidataClient(
 
         if (answer.Error.Code is "ratelimited" or "maxlag") throw _queue.Gate.Pause();
 
-        _log.Failed("Wikidata is busy.");
+        _queue.Gate.Log.Failed("Wikidata is busy.");
         throw new MetadataUnavailableException(UnavailableReason.ServerError, $"Wikidata answered {answer.Error.Code}.", service: ApiService.Wikimedia);
     }
 
@@ -229,7 +225,7 @@ public sealed class WikidataClient(
         }
         catch (JsonException)
         {
-            _log.Failed("Wikidata sent an unreadable response.");
+            _queue.Gate.Log.Failed("Wikidata sent an unreadable response.");
             throw new MetadataUnavailableException(UnavailableReason.ServerError, "Wikidata sent an unreadable response.", service: ApiService.Wikimedia);
         }
     }
@@ -246,19 +242,19 @@ public sealed class WikidataClient(
         }
         catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !ct.IsCancellationRequested))
         {
-            _log.Unreachable(e);
+            _queue.Gate.Log.Unreachable(e);
             throw new MetadataUnavailableException(UnavailableReason.Offline, "Wikidata is unreachable.", service: ApiService.Wikimedia);
         }
 
         using (reply)
         {
-            _log.Reached();
+            _queue.Gate.Log.Reached();
             if (reply.StatusCode == HttpStatusCode.NotFound) return null;
 
             if (!reply.IsSuccessStatusCode)
             {
                 var message = $"Wikidata answered {(int)reply.StatusCode}.";
-                _log.Failed(message);
+                _queue.Gate.Log.Failed(message);
                 throw new MetadataUnavailableException(UnavailableReason.ServerError, message, service: ApiService.Wikimedia);
             }
 
@@ -269,7 +265,7 @@ public sealed class WikidataClient(
     private static HttpRequestMessage Request(Uri address)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, address);
-        request.Headers.UserAgent.ParseAdd(UserAgent);
+        request.Headers.UserAgent.ParseAdd(AppAgent.Name);
         return request;
     }
 

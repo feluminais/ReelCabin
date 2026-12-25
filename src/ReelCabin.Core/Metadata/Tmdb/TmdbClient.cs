@@ -26,7 +26,6 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
     private readonly HttpClient _http;
     private readonly Func<string?> _keyAccessor;
     private readonly ActivityHub _hub;
-    private readonly ServiceLog _log;
     private readonly RequestQueue _queue;
 
     private readonly Lock _genreGate = new();
@@ -38,8 +37,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
         _http = http;
         _keyAccessor = keyAccessor;
         _hub = hub;
-        _log = new ServiceLog(hub, ApiService.Tmdb, timeProvider);
-        _queue = new RequestQueue(new ServiceGate(ApiService.Tmdb, RetryAfter, _log, budget, timeProvider), RequestsPerSecond, timeProvider);
+        _queue = new RequestQueue(new ServiceGate(ApiService.Tmdb, RetryAfter, hub, budget, timeProvider), RequestsPerSecond, timeProvider);
     }
 
     public async Task<IReadOnlyList<SearchCandidate>> SearchAsync(string title, int? year, TitleKind kind,
@@ -406,7 +404,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
             {
                 _hub.SetOnline(true);
                 _hub.SetKeyState(KeyState.Ok);
-                _log.Reached();
+                _queue.Gate.Log.Reached();
                 _queue.Gate.Answered();
                 return new KeyCheckResult(KeyCheckStatus.Valid);
             }
@@ -435,7 +433,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
         if (!TmdbAuth.IsValidFormat(key))
         {
             _hub.SetKeyState(KeyState.Rejected);
-            _log.KeyRejected("Paste the TMDB API key or read access token on its own in Settings.");
+            _queue.Gate.Log.KeyRejected("Paste the TMDB API key or read access token on its own in Settings.");
             throw new MetadataUnavailableException(UnavailableReason.KeyRejected, "TMDB API key has an invalid format.", service: ApiService.Tmdb);
         }
 
@@ -451,14 +449,14 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
         {
             // No HTTP status means we never reached TMDB. The inner message is dropped on purpose.
             _hub.SetOnline(false);
-            _log.Unreachable(ex);
+            _queue.Gate.Log.Unreachable(ex);
             throw new MetadataUnavailableException(UnavailableReason.Offline, "TMDB is unreachable.", service: ApiService.Tmdb);
         }
 
         using (response)
         {
             _hub.SetOnline(true);
-            _log.Reached();
+            _queue.Gate.Log.Reached();
 
             if (!response.IsSuccessStatusCode)
             {
@@ -468,11 +466,11 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
                     _hub.SetKeyState(KeyState.Rejected);
                     if (error?.StatusCode == 10)
                     {
-                        _log.KeyRejected("TMDB suspended this key. Check your TMDB account.");
+                        _queue.Gate.Log.KeyRejected("TMDB suspended this key. Check your TMDB account.");
                         throw new MetadataUnavailableException(UnavailableReason.KeyRejected, "TMDB suspended this API key.", service: ApiService.Tmdb);
                     }
 
-                    _log.KeyRejected();
+                    _queue.Gate.Log.KeyRejected();
                     throw new MetadataUnavailableException(UnavailableReason.KeyRejected, "TMDB rejected the API key.", service: ApiService.Tmdb);
                 }
 
@@ -482,7 +480,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
                 var message = (int)response.StatusCode >= 500
                     ? "TMDB is temporarily unavailable."
                     : $"TMDB answered {(int)response.StatusCode}.";
-                _log.Failed(message);
+                _queue.Gate.Log.Failed(message);
                 throw new MetadataUnavailableException(UnavailableReason.ServerError, message, service: ApiService.Tmdb);
             }
 
@@ -497,7 +495,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
             }
             catch (JsonException)
             {
-                _log.Failed("TMDB sent an unreadable response.");
+                _queue.Gate.Log.Failed("TMDB sent an unreadable response.");
                 throw new MetadataUnavailableException(UnavailableReason.ServerError, "TMDB sent an unreadable response.", service: ApiService.Tmdb);
             }
         }

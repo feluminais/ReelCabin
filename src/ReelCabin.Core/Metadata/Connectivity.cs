@@ -60,7 +60,7 @@ public sealed class Connectivity : IDisposable
                 ApiService.Wikimedia => WikidataProbeUri,
                 _ => ProbeUri,
             });
-            if (service == ApiService.Wikimedia) request.Headers.UserAgent.ParseAdd(WikidataClient.UserAgent);
+            if (service == ApiService.Wikimedia) request.Headers.UserAgent.ParseAdd(AppAgent.Name);
             using var _ = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             return true;
         }

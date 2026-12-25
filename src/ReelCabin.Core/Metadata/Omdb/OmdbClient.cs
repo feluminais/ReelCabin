@@ -28,7 +28,6 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
     private readonly HttpClient _http;
     private readonly Func<string?> _keyAccessor;
     private readonly ActivityHub _hub;
-    private readonly ServiceLog _log;
     private readonly ServiceGate _gate;
     private volatile string? _limitedKey; // the key OMDb's own limit was met with. Another one has a count of its own
 
@@ -38,8 +37,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         _http = http;
         _keyAccessor = keyAccessor;
         _hub = hub;
-        _log = new ServiceLog(hub, ApiService.Omdb, timeProvider);
-        _gate = new ServiceGate(ApiService.Omdb, LimitWait, _log, budget, timeProvider);
+        _gate = new ServiceGate(ApiService.Omdb, LimitWait, hub, budget, timeProvider);
     }
 
     // ---- IRatingLookup --------------------------------------------------------------------------
@@ -248,7 +246,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         if (!IsValidFormat(key))
         {
             _hub.SetRatingsKeyState(KeyState.Rejected);
-            _log.KeyRejected("Paste your OMDb API key on its own in Settings.");
+            _gate.Log.KeyRejected("Paste your OMDb API key on its own in Settings.");
             throw new MetadataUnavailableException(UnavailableReason.KeyRejected, "OMDb API key has an invalid format.", service: ApiService.Omdb);
         }
 
@@ -273,13 +271,13 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
         {
             // No HTTP status means we never reached OMDb. The inner message is dropped on purpose: it can carry the URL.
-            _log.Unreachable(ex);
+            _gate.Log.Unreachable(ex);
             throw new MetadataUnavailableException(UnavailableReason.Offline, "OMDb is unreachable.", service: ApiService.Omdb);
         }
 
         using (reply)
         {
-            _log.Reached();
+            _gate.Log.Reached();
             if (_gate.Asked(reply) is { } wait) throw Limited(key, wait);
 
             if (reply.StatusCode == HttpStatusCode.Unauthorized)
@@ -290,7 +288,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
                 var message = (int)reply.StatusCode >= 500
                     ? "OMDb is temporarily unavailable."
                     : $"OMDb answered {(int)reply.StatusCode}.";
-                _log.Failed(message);
+                _gate.Log.Failed(message);
                 throw new MetadataUnavailableException(UnavailableReason.ServerError, message, service: ApiService.Omdb);
             }
 
@@ -302,7 +300,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
             }
             catch (JsonException)
             {
-                _log.Failed("OMDb sent an unreadable response.");
+                _gate.Log.Failed("OMDb sent an unreadable response.");
                 throw new MetadataUnavailableException(UnavailableReason.ServerError, "OMDb sent an unreadable response.", service: ApiService.Omdb);
             }
 
@@ -349,7 +347,7 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
     private MetadataUnavailableException KeyRejected()
     {
         _hub.SetRatingsKeyState(KeyState.Rejected);
-        _log.KeyRejected();
+        _gate.Log.KeyRejected();
         return new MetadataUnavailableException(UnavailableReason.KeyRejected, "OMDb rejected the API key.", service: ApiService.Omdb);
     }
 
