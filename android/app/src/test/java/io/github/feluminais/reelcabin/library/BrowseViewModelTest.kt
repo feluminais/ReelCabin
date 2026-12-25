@@ -125,9 +125,9 @@ class BrowseViewModelTest {
 
         withContext(main) { vm.onFilter(TitleFilter(decade = 1980)) }
 
-        assertEquals(emptyList(), vm.state.value.library)
-        assertEquals(listOf("Scarface"), vm.state.value.online.map { it.name })
-        assertEquals(listOf(1990, 1980), vm.state.value.options.decades)
+        val state = vm.state.first { it.library.isEmpty() }
+        assertEquals(listOf("Scarface"), state.online.map { it.name })
+        assertEquals(listOf(1990, 1980), state.options.decades)
     }
 
     @Test
@@ -139,7 +139,7 @@ class BrowseViewModelTest {
         vm.state.first { !it.loading && !it.lookingOnline }
 
         withContext(main) { vm.onFilter(TitleFilter(downloadedOnly = true)) }
-        assertTrue(vm.state.value.isEmpty)
+        vm.state.first { it.isEmpty }
         badges.value = mapOf(1 to DownloadBadge.Full)
 
         val state = vm.state.first { !it.isEmpty }

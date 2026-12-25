@@ -138,6 +138,25 @@ class SearchViewModelTest {
     }
 
     // TMDB can know a title by a name the library doesn't show.
+    // Everyone credited in thousands of titles, for each pause in typing.
+    @Test
+    fun TheLibrarysPeople_AreLookedUpOffTheMainThread() = runTest(main) {
+        val work = CountingDispatcher()
+        val test = directors()
+        test.routes.on("search/local") { json("[]") }
+        val vm = viewModels.add(SearchViewModel(test.library, work = work))
+
+        vm.onEntryOpened(FilterEntry.Director)
+        vm.onEntryChanged("mann")
+        vm.results.first { it is SearchResults.Hits }
+        assertTrue(work.used.getAndSet(0) > 0)
+
+        vm.onEntryClosed()
+        vm.onQueryChanged("mann")
+        vm.results.first { it is SearchResults.Hits }
+        assertTrue(work.used.get() > 0)
+    }
+
     @Test
     fun Search_AnOnlineTitleTheLibraryHas_OpensInTheLibrary() = runTest(main) {
         val test = TestLibrary(this).also(libraries::add)
