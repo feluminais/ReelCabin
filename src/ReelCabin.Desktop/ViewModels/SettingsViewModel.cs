@@ -1170,9 +1170,6 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public string Version { get; } = $"Version {AppVersion.Running}";
 
-    /// <summary>Stands in for the TMDB logo.</summary>
-    public string TmdbMark => "TMDB";
-
     public string TmdbAttribution => Attribution;
 
     /// <summary>Ask GitHub once a day whether a newer release exists.</summary>

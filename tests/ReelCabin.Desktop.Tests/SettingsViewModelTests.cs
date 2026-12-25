@@ -1603,6 +1603,8 @@ public sealed class SettingsViewModelTests : IDisposable
             var keys = view.FindControl<StackPanel>("KeysSection")!;
             var edited = view.FindControl<StackPanel>("EditedRatingsSection")!;
             var about = view.FindControl<StackPanel>("AboutSection")!;
+            var tmdbLogo = view.FindControl<Avalonia.Controls.Shapes.Path>("TmdbLogo")!; // TMDB's own drawing, not stretched
+            Assert.Equal(273.42 / 35.52, tmdbLogo.Bounds.Width / tmdbLogo.Bounds.Height, 0.1);
             var keysHeading = view.FindControl<Button>("KeysHeading")!;
             var headingContent = Assert.IsType<StackPanel>(keysHeading.Content);
             Assert.Equal("Sources", Assert.Single(headingContent.Children.OfType<TextBlock>()).Text);
@@ -1900,6 +1902,7 @@ public sealed class SettingsViewModelTests : IDisposable
             scroller.Offset = new Avalonia.Vector(0, maxScroll);
             await Ui.WaitForFramesUntil(() => vm.ActiveOutlineSection == SettingsSectionId.About);
             Assert.Equal(SettingsSectionId.About, vm.ActiveOutlineSection);
+            Capture(window, "settings-about");
 
             // Tall enough that Performance and all after it fit at once.
             window.Height = 2800;
