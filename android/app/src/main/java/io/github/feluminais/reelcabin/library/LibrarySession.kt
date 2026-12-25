@@ -9,6 +9,7 @@ import io.github.feluminais.reelcabin.connect.SavedConnection
 import io.github.feluminais.reelcabin.connect.ServerFinder
 import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.downloads.DownloadSource
+import io.github.feluminais.reelcabin.downloads.DownloadState
 import io.github.feluminais.reelcabin.downloads.DownloadsRepository
 import io.github.feluminais.reelcabin.downloads.Owner
 import io.github.feluminais.reelcabin.net.Api
@@ -22,20 +23,26 @@ import io.github.feluminais.reelcabin.player.ProgressOutbox
 import io.github.feluminais.reelcabin.player.StreamProxy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.Instant
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Everything that talks to the joined server, for as long as the phone stays signed in to it. Its view models live in
@@ -45,6 +52,7 @@ import java.time.Instant
  * @param outboxes the folder of every account's own files. Its unsent progress outlives the session until the server has
  *   it, and no other account's session sends it. The tracks picked for its titles stay.
  * @param downloads the app's downloads: they go on when the server is back, and lock when it signs this phone out.
+ * @param inFront whether the app is on screen.
  * @param playing told true when something starts streaming and false when the last stream is let go.
  * @param images makes the poster loader for this session's [Api].
  */
@@ -56,6 +64,7 @@ public class LibrarySession(
     parent: CoroutineScope,
     outboxes: File,
     public val downloads: DownloadsRepository,
+    inFront: Flow<Boolean>,
     playing: (Boolean) -> Unit,
     images: (Api) -> ImageLoader,
 ) : ViewModelStoreOwner {
@@ -108,7 +117,14 @@ public class LibrarySession(
         beforeSignOut = { if (accountProfile.state.value.pendingAccountName != null) accountProfile.sync() },
         onSignedOut = { cache.clear() },
     )
-    public val streams: StreamProxy = StreamProxy(api, onListening = playing)
+    private val streaming = MutableStateFlow(false)
+    public val streams: StreamProxy = StreamProxy(
+        api,
+        onListening = {
+            streaming.value = it
+            playing(it)
+        },
+    )
     public val downloadSource: DownloadSource = DownloadSource(api) { Owner(accountProfile.state.value.accountName, fingerprint) }
     public val parties: PartyService = RemotePartyService(api, monitor, scope)
     public val browseFilters: KeptFilters = KeptFilters(SystemClock::elapsedRealtime)
@@ -134,8 +150,17 @@ public class LibrarySession(
 
     override val viewModelStore: ViewModelStore = ViewModelStore()
 
+    // Out of sight with nothing under way, nobody sees what the server tells, and each of its keep-alives wakes the phone.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val connectionNeeded = combine(inFront, streaming, party.state, downloads.all) { shown, plays, room, files ->
+        shown || plays || room != null || files.any { it.state in UNDER_WAY }
+    }.distinctUntilChanged().transformLatest { needed ->
+        if (!needed) delay(REST_AFTER)
+        emit(needed)
+    }
+
     /** The monitor's watch, which ends once this phone has signed out here: nothing it hears can matter after. */
-    internal val watching: Job = scope.launch { monitor.run() }
+    internal val watching: Job = scope.launch { monitor.run(connectionNeeded) }
 
     init {
         scope.launch {
@@ -186,6 +211,13 @@ public class LibrarySession(
     }
 
     private enum class DownloadsTurn { Lock, Resume }
+
+    private companion object {
+        val UNDER_WAY = setOf(DownloadState.Queued, DownloadState.Running, DownloadState.Paused)
+
+        // Long enough to send where a film stopped, and for a look at another app.
+        val REST_AFTER = 1.minutes
+    }
 
     /** On the main thread: its view models end there. */
     public fun close() {

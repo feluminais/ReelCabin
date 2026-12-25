@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.storage.StorageManager
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModelProvider
 import io.github.feluminais.reelcabin.connect.Account
 import io.github.feluminais.reelcabin.connect.AndroidLocalNetwork
@@ -30,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -86,12 +89,14 @@ public class AppContainer(context: Context, private val logs: LogFile, private v
     /** The content URI another player reads a downloaded file by, for as long as the intent that carries it. */
     public fun contentUri(file: File): String = FileProvider.getUriForFile(app, "${app.packageName}.files", file).toString()
 
+    private val inFront = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) }
+
     // One for every session's loader: two caches on one folder would corrupt it.
     private val posters by lazy { posterDiskCache(app) }
 
     public val sessions: Sessions = Sessions(account) { saved ->
         val playing = { on: Boolean -> PlaybackService.hold(app, on) }
-        LibrarySession(saved, account, preferences, finder, scope, outboxes = app.filesDir, downloads, playing) { api ->
+        LibrarySession(saved, account, preferences, finder, scope, outboxes = app.filesDir, downloads, inFront, playing) { api ->
             posterLoader(app, api, posters)
         }
     }

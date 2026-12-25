@@ -7,12 +7,16 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -72,8 +76,23 @@ public class ConnectionMonitor(private val api: Api, private val time: TimeSourc
     private var retryNow = false
     private var lastQuietRetry: TimeMark? = null
 
-    /** Watches the connection until the caller's scope ends. */
-    public suspend fun run() {
+    /**
+     * Watches the connection until the caller's scope ends. While it isn't [needed] nothing is open and nothing is
+     * tried. The state is Connecting then, as before a first try, so what was missed is read once the server answers.
+     */
+    public suspend fun run(needed: Flow<Boolean> = flowOf(true)) {
+        needed.distinctUntilChanged().collectLatest { if (it) watch() else rest() }
+    }
+
+    private fun rest() {
+        synchronized(gate) {
+            retryNow = false
+            if (!_state.value.isFinal) _state.value = ConnectionState.Connecting
+        }
+        Log.d(TAG, "Not needed for now")
+    }
+
+    private suspend fun watch() {
         var wait = FIRST_WAIT
         while (true) {
             val started = time.markNow()

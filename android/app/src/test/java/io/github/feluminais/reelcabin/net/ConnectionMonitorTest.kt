@@ -3,7 +3,10 @@ package io.github.feluminais.reelcabin.net
 import io.github.feluminais.reelcabin.core.AppError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -174,12 +177,46 @@ class ConnectionMonitorTest {
         assertNull(monitor.serverVersion.value)
     }
 
+    // An app out of sight: nothing it hears could show, and each keep-alive would wake the phone.
+    @Test
+    fun NotNeeded_LetsTheServerGo_AndConnectsWhenNeededAgain() = runTest {
+        routes.on("ping") { ping() }.on("events") { openEvents() }
+        val needed = MutableStateFlow(true)
+        val monitor = running(needed)
+        monitor.state.first { it == ConnectionState.Connected }
+
+        needed.value = false
+        monitor.state.first { it == ConnectionState.Connecting }
+        realWait()
+        assertEquals(1, routes.count("ping"))
+        assertEquals(ConnectionState.Connecting, monitor.state.value)
+
+        needed.value = true
+        monitor.state.first { it == ConnectionState.Connected }
+        assertEquals(2, routes.count("events"))
+    }
+
+    @Test
+    fun NotNeeded_LeavesASignOutAsItIs() = runTest {
+        routes.on("ping") { ping() }.on("events") { unauthorized() }
+        val needed = MutableStateFlow(true)
+        val monitor = running(needed)
+        monitor.state.first { it == ConnectionState.SignedOut }
+
+        needed.value = false
+        needed.value = true
+        realWait()
+
+        assertEquals(ConnectionState.SignedOut, monitor.state.value)
+        assertEquals(1, routes.count("events"))
+    }
+
     /** A monitor on a server that answers by [routes], running until the test ends. */
-    private fun TestScope.running(): ConnectionMonitor {
+    private fun TestScope.running(needed: Flow<Boolean> = flowOf(true)): ConnectionMonitor {
         val server = httpsServer().also(servers::add)
         server.dispatcher = routes
         val monitor = ConnectionMonitor(testApi(backgroundScope, server.address, token = "device-token"), testScheduler.timeSource)
-        backgroundScope.launch { monitor.run() }
+        backgroundScope.launch { monitor.run(needed) }
         return monitor
     }
 
