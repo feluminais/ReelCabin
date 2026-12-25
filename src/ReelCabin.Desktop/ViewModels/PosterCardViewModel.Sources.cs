@@ -11,16 +11,17 @@ public sealed partial class PosterCardViewModel
     private FilterSubject? _subject;
     private int? _loadedEpisodes;
     private static readonly SemaphoreSlim DetailSlots = new(3);
-    private Func<CancellationToken, Task>? _lookup;
+    private (Func<bool> Needed, Func<CancellationToken, Task> Run)? _lookup;
     private CancellationTokenSource? _detailsRequest;
     internal Task DetailsTask { get; private set; } = Task.CompletedTask;
 
-    internal void PrepareSearchResult(ISearchService search, RatingVisibility visible)
+    /// <param name="episodeCounts">Whether tiles show how many episodes a series has. Asked each time the card comes on screen.</param>
+    internal void PrepareSearchResult(ISearchService search, RatingVisibility visible, Func<bool> episodeCounts)
     {
         if (Source is SearchCandidate hit)
-            LookupMissing(search, hit.TmdbId, hit.Kind, hit.ShowEpisodes, Ratings, visible, Apply, RatingPlace.Cards);
+            LookupMissing(search, hit.TmdbId, hit.Kind, hit.ShowEpisodes, Ratings, visible, Apply, episodeCounts, RatingPlace.Cards);
         else if (Source is WatchlistEntry saved)
-            LookupMissing(search, saved.TmdbId, saved.Kind, saved.Facts?.EpisodeCount, Ratings, visible, Apply, RatingPlace.Cards);
+            LookupMissing(search, saved.TmdbId, saved.Kind, saved.Facts?.EpisodeCount, Ratings, visible, Apply, episodeCounts, RatingPlace.Cards);
 
         void Apply(IReadOnlyList<RatingPick> scores, int? episodes)
         {
@@ -35,18 +36,19 @@ public sealed partial class PosterCardViewModel
     // A credit's Episodes counts appearances. Only title details give the series total.
     internal void LookupMissing(ISearchService search, int id, TitleKind kind, int? episodes,
         IReadOnlyList<RatingPick> ratings, RatingVisibility visible, Action<IReadOnlyList<RatingPick>, int?> apply,
-        RatingPlace place = RatingPlace.Elsewhere)
+        Func<bool>? episodeCounts = null, RatingPlace place = RatingPlace.Elsewhere)
     {
-        if ((kind != TitleKind.Show || episodes is > 0) &&
-            (!visible.ShowsAnySourceIn(place) || ratings.Any(r => visible.Allows(r.Source, place)))) return;
+        var lacksCount = kind == TitleKind.Show && episodes is not > 0;
+        var lacksRating = visible.ShowsAnySourceIn(place) && !ratings.Any(r => visible.Allows(r.Source, place));
+        if (!lacksCount && !lacksRating) return;
 
-        _lookup = async ct =>
+        _lookup = (() => lacksRating || episodeCounts?.Invoke() != false, async ct =>
         {
             var answer = await Task.Run(() => search.GetOnlineDetailsAsync(id, kind, ct), ct);
             if (ct.IsCancellationRequested || answer.Value is not { } details) return;
             apply(RatingProjection.Of(details.Rating, details.RatingFrom, details.TmdbRating,
                 details.ImdbRating, details.TmdbVotes, details.ImdbVotes), details.Facts?.EpisodeCount);
-        };
+        });
     }
 
     private async Task LoadSearchDetailsAsync(Func<CancellationToken, Task> lookup, CancellationTokenSource request)

@@ -468,7 +468,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     {
         var card = PosterCardViewModel.For(entry, _s.Posters, _ => _openOnline(entry.TmdbId, entry.Kind), _ => { }, listed: !IsActorPage, note: note)
             .Limit(_s.VisibleRatings, RatingPlace.Cards);
-        card.PrepareSearchResult(_s.Search, _s.VisibleRatings);
+        card.PrepareSearchResult(_s.Search, _s.VisibleRatings, _s.ShowSeriesEpisodeCounts);
         card.Menu = () =>
         [
             OpenEntry(entry.TmdbId, entry.Kind),
@@ -483,7 +483,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     {
         var card = PosterCardViewModel.For(candidate, _s.Posters, _ => _openOnline(candidate.TmdbId, candidate.Kind), note)
             .Limit(_s.VisibleRatings, RatingPlace.Cards);
-        card.PrepareSearchResult(_s.Search, _s.VisibleRatings);
+        card.PrepareSearchResult(_s.Search, _s.VisibleRatings, _s.ShowSeriesEpisodeCounts);
         card.Menu = () => _s.Watchlist is null
             ? [OpenEntry(candidate.TmdbId, candidate.Kind)]
             :

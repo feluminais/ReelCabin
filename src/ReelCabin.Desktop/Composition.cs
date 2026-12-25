@@ -588,6 +588,7 @@ public static class Composition
                 EpisodeRatings = sp.GetService<EpisodeRatingStore>(),
                 LeadRating = () => ratings.PageLead,
                 ShowCastEpisodeCount = () => settings.Load().ShowCastEpisodeCount,
+                ShowSeriesEpisodeCounts = () => ratings.SeriesEpisodeCounts,
                 ShowEpisodeFrames = () => settings.Load().ShowEpisodeFrames,
                 PageFields = kind => settings.Load().TitlePage.Shown(kind),
                 OpenSite = new SiteOpener(settings, dialogs.AskAsync, dialogs.OpenUrl, sp.GetRequiredService<ActivityHub>()).OpenAsync,

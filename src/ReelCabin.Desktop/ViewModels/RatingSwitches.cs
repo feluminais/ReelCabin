@@ -3,8 +3,8 @@ using ReelCabin.Core.Settings;
 namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>
-/// Which ratings the pages show, following settings.json. <see cref="Current"/> is kept in memory, because pages ask
-/// while they build their cards.
+/// Which ratings the pages show, following settings.json. It is kept in memory, because pages ask while they build and
+/// scroll their cards.
 /// </summary>
 public sealed class RatingSwitches
 {
@@ -27,6 +27,9 @@ public sealed class RatingSwitches
     }
 
     public RatingVisibility Current => _current.VisibleRatings;
+
+    /// <summary>Whether tiles show how many episodes a series has.</summary>
+    public bool SeriesEpisodeCounts => _current.ShowSeriesEpisodeCounts;
 
     /// <summary>The rating shown first on cards.</summary>
     public RatingSource Lead => _current.LeadRating;
