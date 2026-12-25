@@ -356,15 +356,8 @@ public sealed class LibraryRatingsTests : IDisposable
         _tmdb.OnTitle(Heat());
         await _cache.GetTitleAsync(949, TitleKind.Movie, CancellationToken.None); // stored before there was an OMDb key
         _settings.Update(s => s with { TmdbKey = "tmdb", OmdbKey = "omdb", RatingSource = RatingSource.Imdb });
-        var budget = new ApiBudget(_db, _clock);
-        using (ApiBudget.BackgroundScope())
-        {
-            while (budget.TryTake(ApiService.Omdb))
-            {
-            }
-        }
-
-        _imdb.Unavailable = UnavailableReason.RateLimited; // what OMDb's client throws while the allowance is used up
+        _imdb.Unavailable = UnavailableReason.RateLimited; // what OMDb's client throws while a limit is reached
+        _imdb.RetryAt = _clock.GetUtcNow().AddHours(1);
         var hub = new ActivityHub(_clock);
         var paused = new TaskCompletionSource<ActivityEntry>();
         hub.EntryReplaced += (_, entry) =>
@@ -377,7 +370,7 @@ public sealed class LibraryRatingsTests : IDisposable
             paused.TrySetResult(entry);
         };
         using var backfill = new ImdbBackfill(_cache, new MetadataRefresher(_cache, _titles, new Connectivity(_ => Task.FromResult(true), _clock, hub), hub, _clock),
-            _settings, hub, _clock, budget);
+            _settings, hub, _clock);
 
         backfill.FillMissing();
         await backfill.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -387,6 +380,69 @@ public sealed class LibraryRatingsTests : IDisposable
         Assert.Contains(TimeSpan.FromHours(1) + TimeSpan.FromSeconds(1), _clock.Delays);
         Assert.Empty(_cache.MissingImdb());
         Assert.Equal("IMDb ratings are up to date.", Assert.Single(hub.Recent).Message);
+    }
+
+    // Library movies 1, 2, … as they are stored while there is no OMDb key, and the job that gives them a rating.
+    private async Task<ImdbBackfill> BackfillOfAsync(int movies)
+    {
+        for (var id = 1; id <= movies; id++)
+        {
+            var movie = Heat() with { TmdbId = id, Name = $"Movie {id}", ImdbId = $"tt{id}" };
+            _titles.Upsert(movie);
+            _tmdb.OnTitle(movie);
+            await _cache.GetTitleAsync(id, TitleKind.Movie, CancellationToken.None);
+            _imdb.OnTitle($"tt{id}", 8.3);
+        }
+
+        _settings.Update(s => s with { TmdbKey = "tmdb", OmdbKey = "omdb", RatingSource = RatingSource.Imdb });
+        var hub = new ActivityHub(_clock);
+        return new ImdbBackfill(_cache, new MetadataRefresher(_cache, _titles, new Connectivity(_ => Task.FromResult(true), _clock, hub), hub, _clock),
+            _settings, hub, _clock);
+    }
+
+    private static async Task RunAsync(ImdbBackfill backfill)
+    {
+        backfill.FillMissing();
+        await backfill.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task TheBackfill_TriesATitleOmdbCannotAnswerForOnce_AndFetchesTheOthers()
+    {
+        using var backfill = await BackfillOfAsync(movies: 3);
+        _imdb.FailingTitles.Add("tt1");
+
+        await RunAsync(backfill);
+        await RunAsync(backfill);
+
+        Assert.Equal(1, Assert.Single(_cache.MissingImdb()).TmdbId);
+        Assert.Equal(["tt1", "tt2", "tt3"], _imdb.TitleAttempts.Order());
+        Assert.Empty(_clock.Delays);
+    }
+
+    [Fact]
+    public async Task TheBackfill_AfterThreeErrorsInARow_WaitsBeforeItGoesOn()
+    {
+        using var backfill = await BackfillOfAsync(movies: 5);
+        for (var id = 1; id <= 5; id++) _imdb.FailingTitles.Add($"tt{id}");
+
+        await RunAsync(backfill);
+
+        Assert.Equal(5, _imdb.TitleAttempts.Count);
+        Assert.Equal([ImdbBackfill.RetryAfter], _clock.Delays);
+    }
+
+    // Saving another key starts the job again.
+    [Fact]
+    public async Task TheBackfill_WithAKeyOmdbRejects_Ends()
+    {
+        using var backfill = await BackfillOfAsync(movies: 5);
+        _imdb.Unavailable = UnavailableReason.KeyRejected;
+
+        await RunAsync(backfill);
+
+        Assert.Single(_imdb.TitleAttempts);
+        Assert.Empty(_clock.Delays);
     }
 
     [Fact]

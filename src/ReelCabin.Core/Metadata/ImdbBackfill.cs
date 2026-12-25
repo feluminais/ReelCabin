@@ -8,16 +8,16 @@ namespace ReelCabin.Core.Metadata;
 /// Fetches the IMDb ratings library titles were stored without: the ones from before an OMDb key was set, and the ones
 /// an identification run skipped because OMDb's allowance was used up. Each title and each stored season is one OMDb
 /// request, made as background work, so it keeps to the request limits and leaves room for what the owner does
-/// meanwhile. Over a limit it waits until the allowance frees up and goes on. When OMDb cannot be asked for another
-/// reason it tries again after <see cref="RetryAfter"/>. It ends when nothing is missing or the OMDb key is gone.
+/// meanwhile. Over a limit it waits until the allowance frees up and goes on. When OMDb cannot be reached or keeps
+/// failing it goes on after <see cref="RetryAfter"/>. A title OMDb fails on is tried once while the app runs. It ends when
+/// nothing else is missing, or OMDb takes no key it has.
 /// </summary>
 public sealed class ImdbBackfill(
     MetadataCache cache,
     MetadataRefresher refresher,
     SettingsStore settings,
     ActivityHub hub,
-    TimeProvider time,
-    ApiBudget? budget = null) : IDisposable
+    TimeProvider time) : IDisposable
 {
     /// <summary>How long a stalled job waits before it tries again, when the request limits do not say.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(10);
@@ -32,6 +32,7 @@ public sealed class ImdbBackfill(
 
     private readonly Lock _gate = new();
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly HashSet<(int TmdbId, TitleKind Kind, int? Season)> _failed = []; // read and written by the job only
     private Task? _running;
     private bool _disposed;
 
@@ -80,19 +81,21 @@ public sealed class ImdbBackfill(
             {
                 if (!settings.Load().HasImdbRatings) break; // the key and the file are gone. The next call finds what is missing then
 
-                var missing = cache.MissingImdb();
+                var missing = Missing();
                 if (missing.Count == 0)
                 {
-                    if (fetched) hub.Log(ActivityLevel.Info, "IMDb ratings are up to date.", key: LogKey);
+                    if (fetched && _failed.Count == 0) hub.Log(ActivityLevel.Info, "IMDb ratings are up to date.", key: LogKey);
+                    else hub.Resolve(LogKey); // each title that failed has a line of its own
                     return;
                 }
 
                 Say("Fetching IMDb ratings.", missing.Count);
                 fetched = true;
 
-                if (await WorkThroughAsync(missing, ct).ConfigureAwait(false)) continue;
+                if (await WorkThroughAsync(missing, ct).ConfigureAwait(false) is not { } stopped) continue;
+                if (stopped.Reason is UnavailableReason.NoKey or UnavailableReason.KeyRejected) break; // a saved key starts the job again
 
-                await WaitAsync(cache.MissingImdb().Count, ct).ConfigureAwait(false);
+                if (Missing().Count is var left and > 0) await WaitAsync(stopped, left, ct).ConfigureAwait(false);
             }
 
             hub.Resolve(LogKey);
@@ -107,15 +110,14 @@ public sealed class ImdbBackfill(
         }
     }
 
-    // OMDb stopped answering. When the allowance is why, the wait ends as it frees up and the log says when.
-    // Otherwise the client has logged what is wrong and the job looks again later.
-    private async Task WaitAsync(int left, CancellationToken ct)
-    {
-        DateTimeOffset? free;
-        using (ApiBudget.BackgroundScope()) free = budget?.NextAvailable(ApiService.Omdb);
+    private List<(int TmdbId, TitleKind Kind, int? Season)> Missing() => cache.MissingImdb().Where(m => !_failed.Contains(m)).ToList();
 
+    // OMDb stopped answering. When a limit is why, the wait ends as it frees up and the log says when. Otherwise the
+    // client has logged what is wrong and the job looks again later.
+    private async Task WaitAsync(MetadataProblem stopped, int left, CancellationToken ct)
+    {
         var wait = RetryAfter;
-        if (free is { } at)
+        if (stopped is { Reason: UnavailableReason.RateLimited, RetryAt: { } at })
         {
             Say($"IMDb ratings paused until {ProblemText.Clock(at, time)}.", left, "OMDb request limit reached. ");
             wait = at + Margin - time.GetUtcNow();
@@ -127,24 +129,26 @@ public sealed class ImdbBackfill(
     private void Say(string message, int left, string reason = "") => hub.Log(
         ActivityLevel.Info, message, string.Create(CultureInfo.InvariantCulture, $"{reason}{left} left to fetch."), LogKey);
 
-    // True when every item was answered. False when OMDb stopped answering and the job should wait.
-    private async Task<bool> WorkThroughAsync(IReadOnlyList<(int TmdbId, TitleKind Kind, int? Season)> missing, CancellationToken ct)
+    // Null when every item was tried. Otherwise what the items after it would meet too.
+    private async Task<MetadataProblem?> WorkThroughAsync(IReadOnlyList<(int TmdbId, TitleKind Kind, int? Season)> missing, CancellationToken ct)
     {
         var answered = 0;
+        var streak = new ErrorStreak();
         try
         {
             using (ApiBudget.BackgroundScope())
             {
-                foreach (var (tmdbId, kind, season) in missing)
+                foreach (var item in missing)
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (!await cache.CompleteImdbAsync(tmdbId, kind, season, ct).ConfigureAwait(false)) return false;
-
-                    if (++answered % SyncEvery == 0) Sync();
+                    var problem = await cache.CompleteImdbAsync(item.TmdbId, item.Kind, item.Season, ct).ConfigureAwait(false);
+                    if (problem is null && ++answered % SyncEvery == 0) Sync();
+                    if (problem?.IsAboutOneEntry == true) _failed.Add(item);
+                    if (streak.Ends(problem)) return problem;
                 }
             }
 
-            return true;
+            return null;
         }
         finally
         {

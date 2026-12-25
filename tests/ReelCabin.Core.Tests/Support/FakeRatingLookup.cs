@@ -53,9 +53,18 @@ public sealed class FakeRatingLookup : IRatingLookup
         return Task.FromResult(_lists.GetValueOrDefault((showImdbId, season)));
     }
 
+    /// <summary>Titles whose request ends in a server error.</summary>
+    public HashSet<string> FailingTitles { get; } = [];
+
+    /// <summary>Every title asked for, answered or not.</summary>
+    public List<string> TitleAttempts { get; } = [];
+
     public Task<ImdbRating?> GetTitleAsync(string imdbId, CancellationToken ct)
     {
+        TitleAttempts.Add(imdbId);
         ThrowIfUnavailable();
+        if (FailingTitles.Contains(imdbId)) throw new MetadataUnavailableException(UnavailableReason.ServerError, "OMDb answered 500.");
+
         TitleCalls.Add(imdbId);
         return Task.FromResult(_titles.GetValueOrDefault(imdbId));
     }

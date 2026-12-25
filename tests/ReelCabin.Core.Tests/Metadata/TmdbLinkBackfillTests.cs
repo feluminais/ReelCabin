@@ -150,6 +150,40 @@ public sealed class TmdbLinkBackfillTests : IDisposable
     }
 
     [Fact]
+    public async Task ThreeErrorsInARow_EndTheRun_AndTheNextOneGoesOnBehindThem()
+    {
+        for (var n = 1; n <= 5; n++)
+        {
+            Held(-n, TitleKind.Movie);
+            _tmdb.OnFind(ImdbKeys.ToImdb(-n), n);
+        }
+
+        _tmdb.Fails = new MetadataUnavailableException(UnavailableReason.ServerError, "TMDB answered 500.");
+
+        Assert.Equal(0, await _backfill.RunAsync(Ct));
+        Assert.Equal(3, _tmdb.Resolves.Count);
+
+        _tmdb.Fails = null;
+        Assert.Equal(2, await _backfill.RunAsync(Ct));
+    }
+
+    [Fact]
+    public async Task ThreeRefreshesThatFailInARow_EndTheRun()
+    {
+        for (var n = 1; n <= 5; n++)
+        {
+            Held(-n, TitleKind.Movie);
+            _tmdb.OnFind(ImdbKeys.ToImdb(-n), n);
+        }
+
+        _refreshEnds = RefreshState.Failed;
+
+        await _backfill.RunAsync(Ct);
+
+        Assert.Equal(3, _refreshed.Count);
+    }
+
+    [Fact]
     public async Task ATitleTmdbCannotLookUp_IsSkipped_AndSaidInActivity()
     {
         Held(-944947, TitleKind.Show);

@@ -7,7 +7,8 @@ namespace ReelCabin.Core.Metadata;
 /// Once a TMDB key is set, gives the titles another source found TMDB's data: each kept title (the library's, the
 /// watchlist's, the Archive's) keyed by its IMDb number is looked up on TMDB, and one TMDB has is refreshed, which reads it from TMDB
 /// under the key it already has. A title is looked up once while the app runs. One TMDB does not have costs that one
-/// request. Requests are background ones. The run stops when TMDB cannot be asked at all and carries on at the next.
+/// request, and so does one TMDB fails on. Requests are background ones. The run stops when TMDB cannot be asked or keeps
+/// failing, and the next one carries on.
 /// </summary>
 /// <param name="stored">The title as the cache holds it. Null when it holds none.</param>
 /// <param name="refresh">Fetches the title again and stores it, and says how that ended.</param>
@@ -21,6 +22,7 @@ public sealed class TmdbLinkBackfill(
 {
     private readonly Lock _gate = new();
     private readonly HashSet<(int Key, TitleKind Kind)> _notOnTmdb = []; // read and written by the one run only
+    private readonly HashSet<(int Key, TitleKind Kind)> _failed = []; // the same
     private Task<int>? _running;
 
     /// <summary>One run at a time: a call made while one is going gets that run.</summary>
@@ -41,16 +43,18 @@ public sealed class TmdbLinkBackfill(
 
         using var background = ApiBudget.BackgroundScope();
         var done = 0;
+        var streak = new ErrorStreak();
         foreach (var (key, kind) in titles.ImdbKeyed())
         {
             ct.ThrowIfCancellationRequested();
-            if (_notOnTmdb.Contains((key, kind))) continue;
+            if (_notOnTmdb.Contains((key, kind)) || _failed.Contains((key, kind))) continue;
 
             try
             {
                 if ((await assembler.LinkAsync(key, kind, ct).ConfigureAwait(false)).TmdbId is null)
                 {
                     _notOnTmdb.Add((key, kind));
+                    streak.Answered();
                     continue;
                 }
 
@@ -58,17 +62,22 @@ public sealed class TmdbLinkBackfill(
                 if (stored(key, kind)?.AnsweredBy(TitleSource.Tmdb) == true) continue;
 
                 var state = await refresh(key, kind, ct).ConfigureAwait(false);
+                if (state is RefreshState.Offline or RefreshState.NoKey or RefreshState.KeyRejected or RefreshState.Limited) break;
+
                 if (state == RefreshState.Updated) done++;
-                else if (state is RefreshState.Offline or RefreshState.NoKey or RefreshState.KeyRejected or RefreshState.Limited) break;
+                if (state == RefreshState.Failed) _failed.Add((key, kind));
+                if (streak.Ends(state == RefreshState.Failed ? new MetadataProblem(UnavailableReason.ServerError) : null)) break;
             }
-            catch (MetadataUnavailableException e) when (e.IsAboutOneEntry)
+            catch (MetadataUnavailableException e)
             {
-                // This one title. The others can still be looked up.
-                hub.Log(ActivityLevel.Warning, "Couldn't look up a title on TMDB.", e.Message);
-            }
-            catch (MetadataUnavailableException)
-            {
-                break;
+                if (e.IsAboutOneEntry)
+                {
+                    // This one title. The others can still be looked up.
+                    _failed.Add((key, kind));
+                    hub.Log(ActivityLevel.Warning, "Couldn't look up a title on TMDB.", e.Message);
+                }
+
+                if (streak.Ends(e.Problem)) break;
             }
         }
 

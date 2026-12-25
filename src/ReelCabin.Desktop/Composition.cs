@@ -249,8 +249,7 @@ public static class Composition
             sp.GetRequiredService<MetadataRefresher>(),
             sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<ApiBudget>()));
+            sp.GetRequiredService<TimeProvider>()));
 
         services.AddSingleton(sp => new FilePosters(
             new FilePosterStore(sp.GetRequiredService<LibraryDatabase>()),
