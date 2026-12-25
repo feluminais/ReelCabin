@@ -38,6 +38,11 @@ internal fun json(body: String): MockResponse = MockResponse().setBody(body)
 
 internal inline fun <reified T> json(value: T): MockResponse = MockResponse().setBody(ApiJson.encodeToString(value))
 
+/** Real time for work on other threads, such as a request, to show that it doesn't happen. */
+internal suspend fun realWait() {
+    withContext(Dispatchers.Default) { delay(300.milliseconds) }
+}
+
 /** Waits in real time, for work on other threads, until [condition] holds. */
 internal suspend fun eventually(condition: () -> Boolean) {
     withContext(Dispatchers.Default) {

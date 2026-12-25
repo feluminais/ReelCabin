@@ -82,7 +82,7 @@ public class BrowseViewModel(
 
     init {
         viewModelScope.launch { readLibrary() }
-        viewModelScope.launch { library.changed.collect { readLibrary() } }
+        viewModelScope.launch { library.changed.whileShown(_state).collect { readLibrary() } }
         viewModelScope.launch { downloads.drop(1).collect { show { it } } }
         viewModelScope.launch {
             listed.collectLatest { subjects ->

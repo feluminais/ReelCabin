@@ -49,7 +49,7 @@ public class GridViewModel(
 
     init {
         load()
-        viewModelScope.launch { library.changed.collect { load() } }
+        viewModelScope.launch { library.changed.whileShown(_state).collect { load() } }
     }
 
     public fun onRetry() {
