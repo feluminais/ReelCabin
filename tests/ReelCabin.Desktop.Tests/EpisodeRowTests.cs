@@ -291,6 +291,23 @@ public sealed class EpisodeRowTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task FramesUsedLongestAgo_AreDeleted_OnceThereAreTooMany()
+    {
+        var frames = new EpisodeFrames(Path.Combine(_dir, "frames"), (_, _, _) => Task.FromResult<byte[]?>(Picture(SKColors.Teal)), most: 2);
+        var first = await frames.GetAsync(Video("a.mkv"), TestContext.Current.CancellationToken);
+        var second = await frames.GetAsync(Video("b.mkv"), TestContext.Current.CancellationToken);
+        File.SetLastWriteTimeUtc(first!, DateTime.UtcNow.AddDays(-60));
+        File.SetLastWriteTimeUtc(second!, DateTime.UtcNow.AddDays(-30));
+
+        await frames.GetAsync(Video("a.mkv"), TestContext.Current.CancellationToken); // shown again
+        var third = await frames.GetAsync(Video("c.mkv"), TestContext.Current.CancellationToken);
+
+        Assert.True(File.Exists(first));
+        Assert.False(File.Exists(second));
+        Assert.True(File.Exists(third));
+    }
+
+    [AvaloniaFact]
     public async Task ABlackFrame_IsTakenFurtherIn()
     {
         var places = new List<double>();
