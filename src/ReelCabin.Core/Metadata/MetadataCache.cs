@@ -198,9 +198,39 @@ public sealed class MetadataCache(
     {
         var scope = ScopeOf(tmdbId, kind);
         var (fresh, imdbAt) = await PrepareTitleAsync(tmdbId, kind, store.GetTitle(scope, tmdbId, kind), ct, keepRating: true).ConfigureAwait(false);
+        return StoreFetched(scope, fresh, imdbAt);
+    }
+
+    private TitleDetails StoreFetched(CacheScope scope, TitleDetails fresh, DateTimeOffset? imdbAt)
+    {
         var now = _clock.GetUtcNow();
         store.PutTitle(scope, RatingProjection.Raw(fresh), now, imdbAt);
         return RatingProjection.Apply(fresh with { FetchedAt = now }, source());
+    }
+
+    /// <summary>
+    /// Fetches a stored title again as <see cref="FetchTitleAsync"/> does, unless a source that filled it cannot answer
+    /// now: then it stays as it is, since the new copy would have less.
+    /// </summary>
+    /// <exception cref="MetadataUnavailableException">A source could not answer. Nothing was stored.</exception>
+    public async Task<TitleDetails> RenewTitleAsync(int tmdbId, TitleKind kind, CancellationToken ct)
+    {
+        var scope = ScopeOf(tmdbId, kind);
+        var (fresh, imdbAt) = await PrepareTitleAsync(tmdbId, kind, store.GetTitle(scope, tmdbId, kind), ct, keepRating: true).ConfigureAwait(false);
+        if (fresh.Unfilled is { } problem) throw new MetadataUnavailableException(problem.Reason, retryAt: problem.RetryAt, service: problem.Service);
+
+        return StoreFetched(scope, fresh, imdbAt);
+    }
+
+    /// <summary>Fetches one stored season again. The IMDb ratings it was given are kept and not looked up.</summary>
+    /// <exception cref="MetadataUnavailableException">The source could not answer. Nothing was stored.</exception>
+    public async Task<SeasonDetails> RenewSeasonAsync(int showTmdbId, int season, CancellationToken ct)
+    {
+        var scope = ScopeOf(showTmdbId, TitleKind.Show);
+        var (details, imdbAt, _) = await PrepareSeasonAsync(showTmdbId, season, store.GetTitle(scope, showTmdbId, TitleKind.Show)?.Details,
+            store.GetSeason(scope, showTmdbId, season), ct, keepRatings: true).ConfigureAwait(false);
+        if (!details.IsUnlisted) store.PutSeason(scope, showTmdbId, details, _clock.GetUtcNow(), imdbAt);
+        return details;
     }
 
     /// <summary>What is stored for the title, however old, without asking the source. Null if nothing is.</summary>
@@ -671,7 +701,7 @@ public sealed class MetadataCache(
     }
 
     private async Task<(SeasonDetails Details, DateTimeOffset? ImdbAt, SeasonDetails Observed)> PrepareSeasonAsync(
-        int showTmdbId, int season, TitleDetails? show, CachedSeason? old, CancellationToken ct)
+        int showTmdbId, int season, TitleDetails? show, CachedSeason? old, CancellationToken ct, bool keepRatings = false)
     {
         var details = await inner.GetSeasonAsync(showTmdbId, season, ct).ConfigureAwait(false);
         if (details.AnsweredBy(TitleSource.Omdb, showTmdbId))
@@ -681,7 +711,9 @@ public sealed class MetadataCache(
         var rated = WithPackRatings(details, show?.ImdbId, showTmdbId);
         if (!ReferenceEquals(rated, details)) return (WithImdb(rated, null, old?.Details), _clock.GetUtcNow(), rated);
 
-        var (found, problem) = await LookUpSeasonAsync(show, season, ct).ConfigureAwait(false);
+        var (found, problem) = keepRatings && old?.ImdbFetchedAt is not null
+            ? (null, null)
+            : await LookUpSeasonAsync(show, season, ct).ConfigureAwait(false);
         if (found is not null) details = await PlaceAsync(details, show!.ImdbId!, found, ct).ConfigureAwait(false);
         var observed = (found is null ? details : WithImdb(details, found)) with { RatingsIssue = IssueOf(problem) };
         var merged = old is null ? observed : WithImdb(observed, found: null, old.Details);

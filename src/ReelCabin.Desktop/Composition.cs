@@ -264,6 +264,18 @@ public static class Composition
             sp.GetRequiredService<ActivityHub>(),
             sp.GetRequiredService<TimeProvider>()));
 
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new MetadataRenewal(
+                sp.GetRequiredService<MetadataCache>(),
+                sp.GetRequiredService<MetadataCacheStore>(),
+                sp.GetRequiredService<TitleStore>(),
+                () => settings.Load().HasTmdbKey,
+                sp.GetRequiredService<ActivityHub>(),
+                sp.GetRequiredService<TimeProvider>());
+        });
+
         services.AddSingleton(sp => new SeasonsBackfill(
             sp.GetRequiredService<MetadataCache>(),
             sp.GetRequiredService<TitleStore>(),

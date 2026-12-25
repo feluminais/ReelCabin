@@ -17,6 +17,10 @@ public sealed record CachedTitle(TitleDetails Details, DateTimeOffset FetchedAt,
 
 public sealed record CachedSeason(SeasonDetails Details, DateTimeOffset FetchedAt, DateTimeOffset? ImdbFetchedAt);
 
+/// <summary>Where the stored copy of a kept title, or of one season of a show, belongs.</summary>
+/// <param name="Season">Null for the title itself.</param>
+public sealed record StoredCopy(int TitleId, int Key, TitleKind Kind, int? Season);
+
 /// <summary>
 /// What TMDB and OMDb answered, kept as the models the app uses. These rows are separate from the library's
 /// <c>titles</c> and <c>episodes</c>, so a title opened from search never shows up in the library.
@@ -155,6 +159,61 @@ public sealed class MetadataCacheStore(LibraryDatabase db, TimeProvider? timePro
                     fetched, row.ImdbFetchedAt is null ? null : ParseTime(row.ImdbFetchedAt));
             })
             .ToList();
+    }
+
+    /// <summary>The kept titles, and the seasons of kept shows, whose copy is from before <paramref name="cutoff"/>, oldest first.</summary>
+    public IReadOnlyList<StoredCopy> FetchedBefore(DateTimeOffset cutoff)
+    {
+        using var connection = db.Open();
+        return connection.Query<(long TitleId, long Key, string Kind, long? Season)>(
+                """
+                SELECT t.id, c.tmdb_id, c.kind, NULL AS season, c.fetched_at AS fetched
+                FROM title_cache c JOIN titles t ON t.tmdb_id = c.tmdb_id AND t.kind = c.kind
+                WHERE c.scope = 'library' AND c.fetched_at < @cutoff
+                UNION ALL
+                SELECT t.id, s.tmdb_id, t.kind, s.season, s.fetched_at
+                FROM season_cache s JOIN titles t ON t.tmdb_id = s.tmdb_id AND t.kind = 'show'
+                WHERE s.scope = 'library' AND s.fetched_at < @cutoff
+                ORDER BY fetched
+                """,
+                new { cutoff = FileStore.FormatTime(cutoff) })
+            .Select(r => new StoredCopy((int)r.TitleId, (int)r.Key, TitleStore.ParseKind(r.Kind), (int?)r.Season))
+            .ToList();
+    }
+
+    /// <summary>How many titles and seasons the library scope holds, and how many of them were fetched since.</summary>
+    public (int All, int Recent) CountFetchedSince(DateTimeOffset since)
+    {
+        using var connection = db.Open();
+        var (all, recent) = connection.QuerySingle<(long, long)>(
+            """
+            SELECT COUNT(*), COALESCE(SUM(fetched_at >= @since), 0) FROM (
+                SELECT fetched_at FROM title_cache WHERE scope = 'library'
+                UNION ALL
+                SELECT fetched_at FROM season_cache WHERE scope = 'library')
+            """,
+            new { since = FileStore.FormatTime(since) });
+        return ((int)all, (int)recent);
+    }
+
+    /// <summary>
+    /// Deletes the library-scope copies from before <paramref name="cutoff"/> that no kept title uses any more, and the
+    /// numberings from before it, which are fetched again when a show needs one.
+    /// </summary>
+    public void DeleteUnusedBefore(DateTimeOffset cutoff)
+    {
+        using var connection = db.Open();
+        using var transaction = connection.BeginTransaction();
+        connection.Execute(
+            """
+            DELETE FROM title_cache WHERE scope = 'library' AND fetched_at < @cutoff
+                AND NOT EXISTS (SELECT 1 FROM titles t WHERE t.tmdb_id = title_cache.tmdb_id AND t.kind = title_cache.kind);
+            DELETE FROM season_cache WHERE scope = 'library' AND fetched_at < @cutoff
+                AND NOT EXISTS (SELECT 1 FROM titles t WHERE t.tmdb_id = season_cache.tmdb_id AND t.kind = 'show');
+            DELETE FROM numbering_cache WHERE fetched_at < @cutoff
+            """,
+            new { cutoff = FileStore.FormatTime(cutoff) }, transaction);
+        transaction.Commit();
     }
 
     /// <summary>

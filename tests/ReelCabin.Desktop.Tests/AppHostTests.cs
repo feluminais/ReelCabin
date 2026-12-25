@@ -651,6 +651,27 @@ public sealed class AppHostTests : IDisposable
         }
     }
 
+    [AvaloniaFact]
+    public async Task Startup_GoesOnToTheTitlesTmdbAnsweredForLongAgo()
+    {
+        var services = Build(Path.Combine(_dir, "library.db"));
+        services.GetRequiredService<SettingsStore>().Save(new AppSettings { TmdbKey = "tmdb" });
+        var stored = services.GetRequiredService<MetadataCacheStore>();
+        var gone = new TitleDetails(949, TitleKind.Movie, "Heat", 1995, null, null, null, null, 170, []);
+        stored.PutTitle(CacheScope.Library, gone, DateTimeOffset.UtcNow.AddDays(-200), null); // no title of the library has it
+        var host = services.GetRequiredService<AppHost>();
+        host.Start();
+        try
+        {
+            await Wait.UntilAsync(() => stored.GetTitle(CacheScope.Library, 949, TitleKind.Movie) is null, TimeSpan.FromSeconds(20));
+        }
+        finally
+        {
+            await host.StopAsync().WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken); // it waits a day between runs
+            await services.DisposeAsync();
+        }
+    }
+
     // Saving an OMDb key is the moment the library's titles can get their IMDb ratings, so nothing else has to ask.
     [AvaloniaFact]
     public async Task AKeySavedInSettings_StartsFetchingTheImdbRatingsTheLibraryLacks()

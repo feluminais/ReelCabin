@@ -44,7 +44,8 @@ public sealed class AppHost(
     ImdbDataUpdater? imdbData = null,
     FilePosters? filePosters = null,
     KeepAwake? awake = null,
-    FieldsBackfill? fields = null)
+    FieldsBackfill? fields = null,
+    MetadataRenewal? renewal = null)
 {
     // "Rescan library" scans every enabled folder again, and a scan that works clears the failure.
     private const string RescanHint = "Press Rescan library in the status bar to scan it again.";
@@ -65,6 +66,7 @@ public sealed class AppHost(
     private readonly object _backfillGate = new();
     private Task _startup = Task.CompletedTask;
     private Task _backfill = Task.CompletedTask;
+    private Task _renewing = Task.CompletedTask;
     private int _lastPending;
     private int _lastSource;
     private int _lastService;
@@ -103,6 +105,7 @@ public sealed class AppHost(
         if (imdbData is not null) imdbData.RatingsChanged += library.NotifyChanged;
         seasons.Stored += library.NotifyChanged;
         if (fields is not null) fields.Stored += library.NotifyChanged;
+        if (renewal is not null) renewal.Renewed += library.NotifyChanged;
 
         updates?.Start(); // needs no library
         awake?.Start(playback, sharing);
@@ -129,6 +132,7 @@ public sealed class AppHost(
         if (imdbData is not null) imdbData.RatingsChanged -= library.NotifyChanged;
         seasons.Stored -= library.NotifyChanged;
         if (fields is not null) fields.Stored -= library.NotifyChanged;
+        if (renewal is not null) renewal.Renewed -= library.NotifyChanged;
         await _stopping.CancelAsync().ConfigureAwait(false);
 
         await players.DisposeAsync().ConfigureAwait(false);
@@ -137,6 +141,7 @@ public sealed class AppHost(
         Task backfill;
         lock (_backfillGate) backfill = _backfill;
         await backfill.ConfigureAwait(false); // never throws either
+        await _renewing.ConfigureAwait(false); // started by startup, and the same
         if (_recheckTimer is { } timer) await timer.DisposeAsync().ConfigureAwait(false); // after startup, which creates it
         await sharing.StopForExitAsync().ConfigureAwait(false); // after startup, which may be resuming it
         watcher.Dispose();
@@ -180,6 +185,7 @@ public sealed class AppHost(
             library.NotifyChanged();
             imdb?.FillMissing(); // IMDb ratings the run before, or a scan over OMDb's limit, left out
             await BackfillAsync(ct).ConfigureAwait(false);
+            if (renewal is not null) _renewing = renewal.KeepAsync(ct); // last: what is missing matters more than what is old
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
