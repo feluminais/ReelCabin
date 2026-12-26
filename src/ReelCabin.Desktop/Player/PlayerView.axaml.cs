@@ -21,6 +21,7 @@ public partial class PlayerView : UserControl
     private const double SubtitleGap = 32;
 
     private static readonly TimeSpan DragSeekEvery = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan UsualLength = TimeSpan.FromMinutes(90);
 
     /// <summary>How much larger than at 100% the controls are, from the UI size setting and the window's width.</summary>
     public static readonly StyledProperty<double> UiScaleProperty = AvaloniaProperty.Register<PlayerView, double>("UiScale", 1);
@@ -254,9 +255,11 @@ public partial class PlayerView : UserControl
         Tips.Name(VolumeButton, model.Volume == 0 ? "Unmute" : "Mute", "M");
         VolumeSlider.Value = model.Volume / 100.0;
 
-        Time.Length = model.Duration;
+        // The times have their room before they are known. In a narrow window other buttons would take it, and leave a moment later.
+        Time.Length = ready ? model.Duration : UsualLength;
         Time.CountsDown = model.Settings.ShowTimeLeft;
-        TimeButton.IsVisible = ready;
+        TimeButton.IsEnabled = ready;
+        TimeButton.Opacity = ready ? 1 : 0;
         Tips.Name(TimeButton, model.Settings.ShowTimeLeft ? "Show length" : "Show time left");
 
         Seek.Scale = (Math.Max(1, model.Duration.TotalSeconds), model.Settings.SkipSeconds);
@@ -316,7 +319,9 @@ public partial class PlayerView : UserControl
     private void UpdateEnds()
     {
         if (_model is not { } model || _controls == Controls.Hidden) return;
-        EndsButton.IsVisible = model.IsOpen && !model.State.Ended;
+        EndsButton.IsVisible = model.IsLoading || model.IsOpen && !model.State.Ended;
+        EndsButton.IsEnabled = model.IsOpen;
+        EndsButton.Opacity = model.IsOpen ? 1 : 0;
         if (!EndsButton.IsVisible)
         {
             _minute.Stop();

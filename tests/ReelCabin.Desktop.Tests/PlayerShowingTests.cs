@@ -164,7 +164,7 @@ public sealed class PlayerShowingTests
         rig.Pass(0.35);
         Assert.True(rig.View.Busy.IsVisible);
         Assert.False(rig.View.PlayButton.IsEnabled);
-        Assert.False(rig.View.TimeButton.IsVisible);
+        Assert.Equal((0, 0), (rig.View.TimeButton.Opacity, rig.View.EndsButton.Opacity));
         await rig.LoadAsync();
         Assert.False(rig.View.Busy.IsVisible);
         Assert.True(rig.View.PlayButton.IsEnabled);
@@ -179,6 +179,25 @@ public sealed class PlayerShowingTests
         rig.Mpv.Listener.Flag(MpvProperty.PausedForCache, false);
         rig.Settle();
         Assert.False(rig.View.Busy.IsVisible);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(480)]
+    [InlineData(720)]
+    [InlineData(900)]
+    [InlineData(1200)]
+    public async Task TheRow_IsTheSameWhileTheFilmOpens(double width)
+    {
+        using var rig = new FilmRig(width);
+        await rig.StartAsync();
+        await Ui.WaitUntil(() => rig.Model.Facts is not null);
+        rig.Settle();
+        var before = Row(rig);
+        await rig.LoadAsync();
+        Assert.Equal(before, Row(rig));
+        Assert.Equal((1, 1), (rig.View.TimeButton.Opacity, rig.View.EndsButton.Opacity));
+
+        static List<(string?, double)> Row(FilmRig rig) => [.. rig.View.Row.InView.Select(c => (c.Name, c.Bounds.X))];
     }
 
     [AvaloniaFact]
