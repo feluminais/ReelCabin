@@ -35,7 +35,7 @@ public sealed class ApiFixturesTests
     ];
 
     // Android's tests want a class for every file in the folder, so what only the desktop app reads is one folder further in.
-    private static readonly HashSet<Type> DesktopOnly = [typeof(TitleExtras), typeof(StudioRef)];
+    private static readonly HashSet<Type> DesktopOnly = [typeof(TitleExtras), typeof(StudioRef), typeof(CreditsRequest)];
 
     // Names Android has no use for, and reads as Unknown. The source of a title is never sent as Wikidata.
     private static readonly HashSet<Enum> NotInFixtures = [ApiService.Wikimedia, TitleSource.Wikidata];
@@ -64,7 +64,9 @@ public sealed class ApiFixturesTests
         new NextReply(12),
         new WatchedRequest(true, WhenOffset),
         new TitleWatchedRequest(true, [12, 13]),
-        new FileReply(12, "Heat (1995).mkv", "Heat", "S01E02", 6120.5, new Progress(12, 600.25, 6120.5, false, When), false, 4_294_967_296, "100000000-8dd31d0f0c4a000"),
+        new FileReply(12, "Heat (1995).mkv", "Heat", "S01E02", 6120.5, new Progress(12, 600.25, 6120.5, false, When), false, 4_294_967_296, "100000000-8dd31d0f0c4a000",
+            CreditsStartS: 5710.25),
+        new CreditsRequest(5710.25),
         new CreateCollectionRequest("Heists", [7, 9]),
         new RenameCollectionRequest("Heists", 4),
         new CollectionTitlesRequest([7, 9], 4),

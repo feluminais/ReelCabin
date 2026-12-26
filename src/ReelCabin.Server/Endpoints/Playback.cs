@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Net;
 using ReelCabin.Core.Accounts;
+using ReelCabin.Core.Credits;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Storage;
@@ -29,7 +31,24 @@ internal static class Playback
                 file.FileId, file.FileName, file.TitleName, file.EpisodeLabel, file.DurationS,
                 shared.Progress.Get(viewer.UserId, id), file.Missing || !onDisk.Exists,
                 onDisk.Exists ? onDisk.Length : null,
-                onDisk.Exists ? FileStreamResult.VersionOf(onDisk.Length, onDisk.LastWriteTimeUtc) : null));
+                onDisk.Exists ? FileStreamResult.VersionOf(onDisk.Length, onDisk.LastWriteTimeUtc) : null,
+                CreditsStartS: shared.Credits?.StartOf(id)));
+        });
+
+        api.MapPut("files/{id:int}/credits", async (HttpContext context, int id) =>
+        {
+            if (OwnCredits(context, shared, id) is not { } credits) return ApiResults.Error(ApiErrorCode.NotFound);
+
+            var body = await ApiResults.ReadJson<CreditsRequest>(context);
+            return body is { StartS: { } startS } && credits.SetOwn(id, startS) ? Results.NoContent() : ApiResults.Error(ApiErrorCode.BadRequest);
+        });
+
+        api.MapDelete("files/{id:int}/credits", (HttpContext context, int id) =>
+        {
+            if (OwnCredits(context, shared, id) is not { } credits) return ApiResults.Error(ApiErrorCode.NotFound);
+
+            credits.SetOwn(id, null);
+            return Results.NoContent();
         });
 
         api.MapGet("files/{id:int}/stream", (HttpContext context, int id) =>
@@ -206,6 +225,15 @@ internal static class Playback
             }
         });
     }
+
+    // The time is one for the whole library, so only the owner sets it, and only on the PC the library is on. Anyone
+    // else is told what they are told about a file that isn't there.
+    private static CreditsStore? OwnCredits(HttpContext context, SharedLibrary shared, int id) =>
+        DeviceAuth.Viewer(context).Account.Id == LibraryDatabase.OwnerId
+        && context.Connection.RemoteIpAddress is { } caller && IPAddress.IsLoopback(caller)
+        && shared.Files.Get(id) is not null
+            ? shared.Credits
+            : null;
 
     // The viewer's change is already saved, so a log that can't be written must not answer as if it failed.
     private static void LogFinished(SharingLog log, int userId, string title)

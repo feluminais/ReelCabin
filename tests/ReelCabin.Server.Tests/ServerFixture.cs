@@ -6,6 +6,7 @@ using System.Security.Cryptography.X509Certificates;
 using Dapper;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Credits;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Party;
@@ -54,6 +55,7 @@ public sealed class ServerFixture : IAsyncDisposable
         Matches = new MatchStore(Db);
         Progress = new ProgressStore(Db, time);
         Files = new FileStore(Db);
+        Credits = new CreditsStore(Db);
         Provider = new FakeMetadataProvider();
         // Never probes: a test flips it with ReportOffline.
         Connectivity = new Connectivity(_ => Task.FromResult(false), TimeProvider.System, new ActivityHub());
@@ -74,7 +76,8 @@ public sealed class ServerFixture : IAsyncDisposable
             viewer => new SearchService(Owner.ForViewer(viewer), Provider, Connectivity, Titles, Access, viewer),
             new ImageCache(http, Connectivity, ImagesDir, custom: posters),
             viewer => new Watchlist(new WatchlistStore(Db, time, viewer.UserId), cache, Owner.ForViewer(viewer), limit: MaxSaved),
-            Probe: new FfprobeMediaInfoProbe(() => "no-ffprobe-here"));
+            Probe: new FfprobeMediaInfoProbe(() => "no-ffprobe-here"),
+            Credits: Credits);
         Streams = new StreamRegistry(time, new SleepRecorder(), logs?.CreateLogger("Streams"));
         Pairing = new PairingCodes(time);
         Parties = new PartyHub(
@@ -124,6 +127,8 @@ public sealed class ServerFixture : IAsyncDisposable
     public ProgressStore Progress { get; }
 
     public FileStore Files { get; }
+
+    public CreditsStore Credits { get; }
 
     public StreamRegistry Streams { get; }
 

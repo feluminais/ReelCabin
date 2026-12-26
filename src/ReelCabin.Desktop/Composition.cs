@@ -740,7 +740,8 @@ public static class Composition
                 sp.GetRequiredService<ImageCache>(),
                 sp.GetRequiredService<Connectivity>(),
                 sp.GetRequiredService<TimeProvider>()),
-            sp.GetRequiredService<IMediaInfoProbe>()));
+            sp.GetRequiredService<IMediaInfoProbe>(),
+            sp.GetRequiredService<CreditsStore>()));
         services.AddSingleton(sp =>
         {
             var owner = sp.GetRequiredService<LocalLibrary>();

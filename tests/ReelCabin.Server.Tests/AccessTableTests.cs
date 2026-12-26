@@ -66,6 +66,8 @@ public sealed class AccessTableTests
         { "GET", "/api/v1/files/{f}/extras/0" },
         { "PUT", "/api/v1/files/{f}/progress" },
         { "PUT", "/api/v1/files/{f}/watched" },
+        { "PUT", "/api/v1/files/{f}/credits" },
+        { "DELETE", "/api/v1/files/{f}/credits" },
         { "PUT", "/api/v1/titles/{f}/watched" },
         { "DELETE", "/api/v1/files/{f}/progress" },
         { "DELETE", "/api/v1/titles/{f}/progress" },
@@ -126,6 +128,7 @@ public sealed class AccessTableTests
     [InlineData("PUT", "/api/v1/files/1/progress", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/files/1/progress", "application/json", "{\"positionS\":-1}")]
     [InlineData("PUT", "/api/v1/files/1/watched", "text/plain", "not json")]
+    [InlineData("PUT", "/api/v1/files/1/credits", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/titles/1/watched", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/titles/1/show-watched", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/titles/1/episodes-watched", "text/plain", "not json")]
