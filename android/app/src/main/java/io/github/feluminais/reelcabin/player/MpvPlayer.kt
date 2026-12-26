@@ -33,8 +33,8 @@ public interface VideoOutput {
 
 /**
  * [Player] over libmpv, which brings FFmpeg and libass: DTS, TrueHD and styled subtitles play with no help from the
- * phone's own decoders. Commands come from the main thread and go to mpv on another, since mpv's core can be busy; mpv
- * tells what happens on its own thread, which lands in [state]. Files come from the loopback proxy only.
+ * phone's own decoders. Commands come from the main thread and go to mpv on another, since mpv's core can be busy. What
+ * happens comes on mpv's own thread and lands in [state]. Files come from the loopback proxy only.
  *
  * Hardware decoding is auto-safe: mpv picks a MediaCodec decoder it trusts and falls back to software on its own.
  */
@@ -498,6 +498,7 @@ internal fun pickedTracks(tracks: List<Track>): PickedTracks? {
 /**
  * mpv's `chapter-list` read as one JSON value, ordered by start time. A title that is only a time ("00:07:12.015", which
  * muxers write for unnamed chapters) counts as no title, so the chapter shows as "Chapter 2" instead of its time twice.
+ * So does "(unnamed)", which mpv itself gives a chapter of an .mkv without one.
  */
 internal fun chaptersOf(chapterList: String?): List<Chapter> {
     val entries = try {
@@ -508,8 +509,10 @@ internal fun chaptersOf(chapterList: String?): List<Chapter> {
     return entries
         .filter { it.time >= 0.0 }
         .sortedBy { it.time }
-        .map { Chapter(title = it.title?.trim()?.takeIf { title -> title.isNotEmpty() && !TIME_ONLY.matches(title) }, timeS = it.time) }
+        .map { Chapter(title = it.title?.trim()?.takeUnless(::isNoTitle), timeS = it.time) }
 }
+
+private fun isNoTitle(title: String): Boolean = title.isEmpty() || title == "(unnamed)" || TIME_ONLY.matches(title)
 
 private val TIME_ONLY = Regex("""\d{1,2}(:\d{2}){1,2}([.,]\d+)?""")
 
