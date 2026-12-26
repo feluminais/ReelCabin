@@ -804,6 +804,11 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnEndsAtCreditsChanged(bool value) => SavePlayer(p => p with { EndsAtCredits = value }, v => EndsAtCredits = v, value, !value);
 
+    [ObservableProperty]
+    public partial bool ChatBubbles { get; set; }
+
+    partial void OnChatBubblesChanged(bool value) => SaveChoice(s => s with { ChatBubbles = value }, v => ChatBubbles = v, value, !value);
+
     public IReadOnlyList<SkipOption> SkipOptions { get; } = [.. PlayerSettings.SkipLengths.Select(seconds => new SkipOption(seconds))];
 
     [ObservableProperty]
@@ -1284,6 +1289,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 CheckForUpdates = choices.CheckForUpdates,
                 PlaybackTracks = choices.PlaybackTracks,
                 Player = s.Player.WithChoicesOf(choices.Player) with { EndsAtCredits = choices.Player.EndsAtCredits },
+                ChatBubbles = choices.ChatBubbles,
                 FindCredits = choices.FindCredits,
                 FollowOtherPlayers = choices.FollowOtherPlayers,
                 MpcWebPort = choices.MpcWebPort,
@@ -1336,6 +1342,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             ShowVoteCounts = saved.Ratings.ShowVoteCounts;
             SelectedGrid = GridOptions.First(o => o.Value == saved.GridRatings);
             ShowPlayerChoices(saved.Player.Kept());
+            ChatBubbles = saved.ChatBubbles;
             FindCredits = saved.FindCredits;
             FollowOtherPlayers = saved.FollowOtherPlayers;
             MpcPort = saved.MpcWebPort.ToString(CultureInfo.InvariantCulture);

@@ -49,6 +49,12 @@ public partial class PlayerView
             case Key.E when model.IsOpen && EpisodesButton.IsVisible:
                 TogglePanel(Row.IsDropped(EpisodesButton) ? MoreButton : EpisodesButton, m => Episodes(m), byKey: true);
                 return true;
+            case Key.C when model.Parts.Chat is { IsAvailable: true }:
+                ToggleChat();
+                return true;
+            case Key.Enter when model.Parts.Chat is { IsAvailable: true }:
+                Write();
+                return true;
             case Key.I:
                 ToMini();
                 return true;
@@ -79,6 +85,7 @@ public partial class PlayerView
     {
         var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
         ClosePanel();
+        if (_chatCovers) SetChat(false);
         Poke();
         (_opener, _focusBefore) = (opener, byKeyboard ? focused : null);
         opener?.Classes.Set("open", true);
@@ -200,7 +207,8 @@ public partial class PlayerView
             Sleep: () => Turn(ChoicePanel.SleepTimes(model, CloseIt, Back)),
             OtherPlayers: () => Turn(ChoicePanel.Players(model, model.OtherPlayers, CloseIt, Back)),
             Mini: ToMini,
-            ToggleInfo: ToggleInfo)
+            ToggleInfo: ToggleInfo,
+            RoomWindow: () => model.Parts.People?.OpenWindowCommand.Execute(null))
         {
             Missing = () => (Dropped(SpeedButton), Dropped(EpisodesButton), Dropped(MiniButton)),
             IsInfoOn = () => _showsInfo,

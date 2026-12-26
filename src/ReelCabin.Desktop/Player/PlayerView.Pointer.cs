@@ -48,7 +48,7 @@ public partial class PlayerView
         if (_controls != Controls.Shown && _rested is { } rested && Distance(rested, at) < ShowingMove) return;
         if (_rested == at || _model is { IsHeldFast: true }) return;
         _rested = at;
-        _overControl = IsControl(e.Source as Visual);
+        _overControl = IsControl(e.Source as Visual) && !IsInside(e.Source as Visual, Side); // the chat needs no controls
         TitleLine.IsScrolling = TitleLine.IsPointerOver && this.TryFindResource("ScrollLongText", out var on) && on is true;
         _steppedFrame = false;
         Poke();
@@ -163,7 +163,8 @@ public partial class PlayerView
     {
         var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual;
         if (focused == this || !IsEffectivelyVisible) return;
-        if (focused is null || new Visual[] { Bottom, Strip, Centre, PanelLayer }.Any(part => IsInside(focused, part))) Focus();
+        var isAtText = focused is TextBox or SelectableTextBlock { SelectedText.Length: > 0 };
+        if (focused is null || !isAtText && new Visual[] { Bottom, Strip, Centre, PanelLayer, Side }.Any(part => IsInside(focused, part))) Focus();
     });
 
     private bool IsPicture(object? source) => ReferenceEquals(source, Surface) || ReferenceEquals(source, Root);

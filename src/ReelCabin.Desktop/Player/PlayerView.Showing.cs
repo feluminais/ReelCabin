@@ -43,10 +43,10 @@ public partial class PlayerView
     /// <summary>The film stands still, or the viewer is at something, so the controls stay.</summary>
     private bool MustStay =>
         _model is not { } model || model.Problem is not null || model.IsLoading || model.IsBeforeStart || !model.State.Playing
-        || _overControl || IsPanelOpen || Seek.IsDragging || VolumeSlider.IsDragging || HasFocusedControl;
+        || _overControl || IsPanelOpen || _chatCovers || Seek.IsDragging || VolumeSlider.IsDragging || HasFocusedControl;
 
     /// <summary>The keyboard went to a control. A click never leaves the focus on one.</summary>
-    private bool HasFocusedControl => IsKeyboardFocusWithin && !IsFocused;
+    private bool HasFocusedControl => IsKeyboardFocusWithin && !IsFocused && !Side.IsKeyboardFocusWithin; // the chat stays anyway
 
     /// <summary>The viewer did something: the controls show, and go away after a while of nothing.</summary>
     private void Poke(TimeSpan? hideAfter = null)
@@ -150,6 +150,8 @@ public partial class PlayerView
     private void StopShowing()
     {
         ClosePanel();
+        UpdateChat();
+        _bubbles?.Clear();
         PutCardAway();
         if (_showsInfo) ToggleInfo();
         foreach (var timer in (UiTimer[])[_hide, _peek, _minute]) timer.Stop();

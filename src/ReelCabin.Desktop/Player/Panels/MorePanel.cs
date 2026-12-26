@@ -4,7 +4,8 @@ namespace ReelCabin.Desktop.Player.Panels;
 
 /// <summary>What the "More" panel opens or does outside itself.</summary>
 internal sealed record MoreActions(
-    Action Speed, Action Episodes, Action Chapters, Action Picture, Action Sleep, Action OtherPlayers, Action Mini, Action ToggleInfo)
+    Action Speed, Action Episodes, Action Chapters, Action Picture, Action Sleep, Action OtherPlayers, Action Mini, Action ToggleInfo,
+    Action RoomWindow)
 {
     /// <summary>The controls that have no room in the row now.</summary>
     public required Func<(bool Speed, bool Episodes, bool Mini)> Missing { get; init; }
@@ -57,6 +58,12 @@ internal sealed class MorePanel : FilmPanel
         {
             Act(() => new RowLook(_model.Facts?.HasOwnCredits == true ? "Reset credits time" : "Credits start here"),
                 () => _ = _model.SetCreditsAsync(_model.Facts?.HasOwnCredits == true ? null : _model.Position.TotalSeconds));
+        }
+
+        if (_model.InRoom)
+        {
+            Children.Add(Rule());
+            Act(() => new RowLook("Watch together window"), _do.RoomWindow);
         }
 
         if (_model.InRoom || _model.OtherPlayers.Count == 0) return;

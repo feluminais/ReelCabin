@@ -45,6 +45,7 @@ public partial class PlayerView : UserControl
         Tips.Name(TracksButton, "Audio and subtitles", "A");
         Tips.Name(EpisodesButton, "Episodes", "E");
         Tips.Name(MiniButton, "Mini player", "I");
+        Tips.Name(ChatButton, "Chat", "C");
         Tips.Name(MoreButton, "More", "Right-click");
         Tips.Name(TrayButton, "Close to tray");
         Tips.Name(MinimiseButton, "Minimise");
@@ -107,6 +108,7 @@ public partial class PlayerView : UserControl
         _minute = new UiTimer(time, UpdateEnds);
         ListenToTime(time);
         Busy.Attach(model);
+        ListenToRoom(model);
         model.Changed += Update;
         model.Told += Tell;
     }
@@ -178,6 +180,7 @@ public partial class PlayerView : UserControl
     {
         Resize(Scaled, UiScale);
         Resize(StripScaled, IsFullScreen ? UiScale : 1);
+        PlaceChat();
         CoverSubtitles();
 
         static void Resize(LayoutTransformControl control, double scale)
@@ -201,6 +204,7 @@ public partial class PlayerView : UserControl
         if (!_isOn || _model is not { } model) return;
         Follow(model.Player);
         UpdateCentre();
+        UpdateChat();
         UpdateNews();
         UpdateShowing();
         UpdateCard();
@@ -244,6 +248,7 @@ public partial class PlayerView : UserControl
         QualityButton.IsVisible = model.Quality is not null;
         QualityButton.Content = model.QualityText;
         TracksButton.IsEnabled = SpeedButton.IsEnabled = QualityButton.IsEnabled = ready;
+        UpdateChatButton();
         VolumeGlyph.Icon = model.VolumeIcon;
         Tips.Name(VolumeButton, model.Volume == 0 ? "Unmute" : "Mute", "M");
         VolumeSlider.Value = model.Volume / 100.0;
@@ -364,7 +369,11 @@ public partial class PlayerView : UserControl
 
     private void SetVolume(double at) => _model?.SetVolume((int)Math.Round(at * 100));
 
-    private void OnBack(object? sender, RoutedEventArgs e) => Leave();
+    private void OnBack(object? sender, RoutedEventArgs e)
+    {
+        if (_chatCovers) SetChat(false);
+        else Leave();
+    }
 
     private void OnPlay(object? sender, RoutedEventArgs e) => _model?.PlayOrPause();
 

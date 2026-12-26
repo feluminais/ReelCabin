@@ -1,0 +1,25 @@
+<!-- Everyone in the room and what their player does. In the chat, and on the card before the start. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:controls="using:ReelCabin.Desktop.Controls"
+             x:Class="ReelCabin.Desktop.Player.RoomPeople"
+             x:DataType="vm:PartyBarViewModel" Focusable="False">
+    <ItemsControl ItemsSource="{Binding People}">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PartyPerson">
+                <DockPanel Height="28" HorizontalSpacing="8">
+                    <TextBlock DockPanel.Dock="Right" Classes="filmMeta" Text="{Binding StateText}" VerticalAlignment="Center" />
+                    <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
+                        <controls:Marquee Tip="{Binding Name}" VerticalAlignment="Center" IsScrolling="False">
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </controls:Marquee>
+                        <Border Grid.Column="1" Classes="filmTag" IsVisible="{Binding !!Role}">
+                            <TextBlock Text="{Binding Role}" />
+                        </Border>
+                    </Grid>
+                </DockPanel>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

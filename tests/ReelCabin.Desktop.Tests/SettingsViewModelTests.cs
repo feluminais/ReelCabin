@@ -641,6 +641,11 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(["5 seconds", "10 seconds", "15 seconds", "30 seconds"], vm.SkipOptions.Select(o => o.Label));
         Assert.False(vm.ShowQuality); // the films are on this PC
 
+        Assert.True(vm.ChatBubbles);
+        vm.ChatBubbles = false;
+        Assert.False(store.Load().ChatBubbles);
+        Assert.Equal(modified + 1, vm.ModifiedCount);
+
         vm.EndsAtCredits = false;
         vm.SelectedSkip = vm.SkipOptions[3];
         Assert.Equal((false, 30), (store.Load().Player.EndsAtCredits, store.Load().Player.SkipSeconds));
@@ -652,7 +657,8 @@ public sealed class SettingsViewModelTests : IDisposable
         store.Update(s => s with { Player = s.Player with { Volume = 40 } });
         vm.ResetToDefaultsCommand.Execute(null);
         Assert.Equal(new PlayerSettings { Volume = 40 }, store.Load().Player);
-        Assert.Equal((true, 10), (vm.EndsAtCredits, vm.SelectedSkip!.Seconds));
+        Assert.Equal((true, 10, true), (vm.EndsAtCredits, vm.SelectedSkip!.Seconds, vm.ChatBubbles));
+        Assert.True(store.Load().ChatBubbles);
     }
 
     [AvaloniaFact]

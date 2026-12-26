@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using ReelCabin.Core.Players;
 using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Settings;
@@ -145,11 +146,8 @@ public partial class App : Application
         }
 
         party.OpenWindowRequested += () => OpenRoom(activate: true);
-        party.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(PartyBarViewModel.RoomId) && party.RoomId is not null)
-                OpenRoom(activate: false);
-        };
+        var (detector, saved) = (services.GetRequiredService<PlayerDetector>(), services.GetRequiredService<SettingsStore>());
+        new RoomOpener(party, () => detector.Resolve(saved.Load())?.Id == PlayerDetector.BuiltInId, () => OpenRoom(activate: false)).Listen();
 
         var close = new CloseChoice(services.GetRequiredService<SettingsStore>(), dialogs.AskQuitOrTrayAsync,
             question => dialogs.ConfirmAsync(question, "Quit"));

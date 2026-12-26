@@ -1,11 +1,13 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using ReelCabin.Core.Party;
 using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Remote;
 using ReelCabin.Desktop.Player;
@@ -193,6 +195,52 @@ public sealed class PlayerFramesTests
         Task Save(string shown) => rig.SaveAsync($"{width}x{height}-{scale * 100}-{shown}");
     }
 
+    [AvaloniaTheory]
+    [MemberData(nameof(Sizes))]
+    public async Task Rooms(double width, double height, double scale)
+    {
+        SkipUnlessAsked(width, height, scale);
+        using var room = new RoomRig(width, height);
+        var rig = room.Film;
+        rig.Facts = Episode;
+        rig.View.Resources["UiScale"] = scale;
+        var state = PartyWorld.Room(host: true);
+        await room.JoinAsync(state with { Members = [.. state.Members, new PartyMember(6, "A person with a name that is longer than the room for it", MemberState.Ready, false)] });
+        await rig.LoadAsync();
+        await Save("room-before-the-start");
+        await room.ChangeAsync(r => r with { Started = true, Playing = true, PositionS = 2200, Members = [.. r.Members.Select(m => m with { State = MemberState.Playing })] });
+        rig.PlayTo(2200);
+        rig.Paint(Bright);
+        rig.MoveTo(width / 3, height / 2);
+        await room.HearAsync("Is that the same bridge?");
+        await room.HearAsync("Anna paused", isEvent: true);
+        await room.HearAsync("It is, look at the lamps on both sides. They are the ones from the first film, and nobody has cleaned them since.");
+        await Save("room-bubbles");
+        rig.LetControlsGo();
+        await Save("room-bubbles-alone");
+        await room.ChangeAsync(r => r with { WaitingFor = "Anna" });
+        rig.Paint(Dark);
+        rig.Press(PhysicalKey.C);
+        await Save("room-chat");
+        rig.Press(PhysicalKey.Enter);
+        rig.Window.KeyTextInput("No spoilers from people who read the book");
+        room.World.Parties.Refusal = SayOutcome.TooFast;
+        rig.Press(PhysicalKey.Enter);
+        await room.UntilAsync(() => room.Chat.HasProblem);
+        await Save("room-chat-problem");
+        rig.Press(PhysicalKey.Escape);
+        rig.Press(PhysicalKey.Escape);
+        await room.ChangeAsync(r => r with { WaitingFor = null, Control = PartyControl.HostOnly, Members = [.. r.Members.Select(m => m with { IsHost = m.Id == 5 })] });
+        rig.Press(PhysicalKey.Space);
+        rig.MoveTo(width / 3, height / 2);
+        await Save("room-locked");
+        if (room.Pane is not null) rig.Press(PhysicalKey.C);
+        rig.Click(rig.View.MoreButton);
+        await Save("room-more");
+
+        Task Save(string shown) => rig.SaveAsync($"{width}x{height}-{scale * 100}-{shown}");
+    }
+
     // The picture of the next episode.
     private static readonly Lazy<string> StillFile = new(() =>
     {
@@ -203,11 +251,16 @@ public sealed class PlayerFramesTests
         return path;
     });
 
-    private static async Task<FilmRig> RigAsync(
-        double width, double height, double scale, bool open = true, Func<PlayerParts, PlayerParts>? change = null)
+    private static void SkipUnlessAsked(double width, double height, double scale)
     {
         var asked = Environment.GetEnvironmentVariable("REELCABIN_SHOT_SIZE");
         Assert.SkipUnless(string.IsNullOrEmpty(asked) ? width < 3000 : asked == $"{width}x{height}-{scale * 100}", "This size wasn't asked for.");
+    }
+
+    private static async Task<FilmRig> RigAsync(
+        double width, double height, double scale, bool open = true, Func<PlayerParts, PlayerParts>? change = null)
+    {
+        SkipUnlessAsked(width, height, scale);
         var still = StillFile.Value;
         var rig = new FilmRig(width, height, parts =>
         {

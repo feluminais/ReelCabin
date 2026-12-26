@@ -386,6 +386,7 @@ public sealed partial class SettingsViewModel
     {
         if (TrackPreferences.Audio?.Code is not null || TrackPreferences.Subtitles?.Code is not null) return true;
         if (EndsAtCredits != Defaults.Player.EndsAtCredits
+            || ChatBubbles != Defaults.ChatBubbles
             || (SelectedSkip?.Seconds ?? Defaults.Player.SkipSeconds) != Defaults.Player.SkipSeconds
             || (ShowQuality && (SelectedQuality?.Pick ?? Defaults.Player.Quality) != Defaults.Player.Quality))
             return true;

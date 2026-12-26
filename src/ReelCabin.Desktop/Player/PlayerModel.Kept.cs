@@ -147,6 +147,9 @@ public sealed partial class PlayerModel
         Tune(Kept);
     }
 
+    /// <summary>Done once everything kept so far is written.</summary>
+    internal Task Saving => _saving;
+
     private void SaveNow()
     {
         _save.Stop();

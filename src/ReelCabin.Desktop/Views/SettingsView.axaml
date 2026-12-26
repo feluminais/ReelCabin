@@ -426,6 +426,8 @@
                                 <StackPanel x:Name="BuiltInPlayerBlock" Spacing="10" HorizontalAlignment="Left" IsVisible="{Binding ShowBuiltInPlayer}">
                                     <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Built-in player" />
                                     <CheckBox Content="Leave credits out of the end time" IsChecked="{Binding EndsAtCredits}" />
+                                    <CheckBox Content="Chat over the video" IsChecked="{Binding ChatBubbles}"
+                                              ToolTip.Tip="Show new messages for a few seconds in a Watch together room" />
                                     <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
                                         <SelectableTextBlock IsTabStop="False" Text="Skip length" VerticalAlignment="Center" />
                                         <ComboBox x:Name="SkipLengthBox" Grid.Column="1" Width="180" ItemsSource="{Binding SkipOptions}"

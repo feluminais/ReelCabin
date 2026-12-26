@@ -210,6 +210,7 @@ internal sealed class FilmRig : IDisposable
         Window.Close();
         Player?.Close();
         Ui.Flush();
+        Model.Saving.Wait();
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 }

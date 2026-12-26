@@ -18,6 +18,12 @@ public partial class PlayerView
     public void TakeKey(KeyEventArgs e)
     {
         if (e.Handled || _model is not { } model) return;
+        if (IsWriting && e.Key != Key.Tab)
+        {
+            e.Handled = TakeBoxKey(e);
+            return;
+        }
+
         e.Handled = e.Key == Key.Tab ? MoveFocus(back: e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             : TakePanelKey(e) || e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && Escape()
             || IsWayBack(e) || model.Problem is null && Press(model, e);
@@ -55,6 +61,12 @@ public partial class PlayerView
     private bool Escape()
     {
         if (ClosePanel()) return true;
+        if (_chatCovers)
+        {
+            SetChat(false);
+            return true;
+        }
+
         if (IsFullScreen) ToggleFullScreen();
         else Leave();
         return true;

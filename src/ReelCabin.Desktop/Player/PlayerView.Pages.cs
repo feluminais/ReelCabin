@@ -37,15 +37,10 @@ public partial class PlayerView
         if (_model is { } model) TogglePanel(opener, m => ChoicePanel.Players(m, m.OtherPlayers, CloseIt));
     }
 
-    private IEnumerable<Control> CentreStops() => _problem is { IsVisible: true } problem ? [problem.Retry, problem.Elsewhere] : [];
+    private IEnumerable<Control> CentreStops() =>
+        _problem is { IsVisible: true } problem ? [problem.Retry, problem.Elsewhere] : _lobby?.Stops ?? [];
 
     private IEnumerable<Control> CardStops() => _card is { IsVisible: true } card ? [card.Press] : [];
-
-    private IEnumerable<Control> SideStops() => [];
-
-    private void ShowLobby(bool on)
-    {
-    }
 
     // On its own while it is new, and with the controls after that. It stays where it is when they come, so it can be aimed at.
     private void UpdateCard()
@@ -61,6 +56,7 @@ public partial class PlayerView
 
         if (on) _card!.Refresh();
         _cardFade?.Set(on);
+        PlaceBubbles();
     }
 
     private void PutCardAway()
@@ -76,10 +72,6 @@ public partial class PlayerView
         if (_model is not { Problem: null, IsBeforeStart: false }) return;
         ClosePanel();
         MiniRequested?.Invoke();
-    }
-
-    private void OnChat(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
     }
 
     private void ToggleInfo()

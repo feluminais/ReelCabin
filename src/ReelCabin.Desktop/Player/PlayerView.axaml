@@ -10,6 +10,7 @@
     <UserControl.Styles>
         <StyleInclude Source="/Player/PlayerStyles.axaml" />
         <StyleInclude Source="/Player/Panels/PanelStyles.axaml" />
+        <StyleInclude Source="/Player/RoomStyles.axaml" />
     </UserControl.Styles>
 
     <!-- The app's theme, or the Dark one in place of Light: a film is dark. -->
@@ -20,7 +21,7 @@
             <LayoutTransformControl x:Name="Scaled">
                 <DockPanel>
                     <!-- The chat takes its room from the picture. -->
-                    <Border x:Name="Side" DockPanel.Dock="Right" IsVisible="False" />
+                    <Border x:Name="Side" DockPanel.Dock="Right" Classes="filmSide" IsVisible="False" />
 
                     <Panel x:Name="Area">
                         <Panel x:Name="Overlay" IsVisible="False">
@@ -160,6 +161,8 @@
                             <player:Glyph Thickness="1" Icon="{x:Static player:FilmIcon.Close}" />
                         </Button>
                     </StackPanel>
+                    <!-- As wide as the chat below it, less the window's buttons. -->
+                    <Border x:Name="ChatRoom" DockPanel.Dock="Right" Width="0" />
                     <StackPanel x:Name="SleepBadge" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="12,0" IsVisible="False"
                                 Opacity="0.86" IsHitTestVisible="False">
                         <player:Glyph Size="16" Icon="{x:Static player:FilmIcon.Moon}" VerticalAlignment="Center" />
