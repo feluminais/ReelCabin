@@ -280,7 +280,7 @@ public class BuiltInPlayerTests
         _mpv.Listener.Number(MpvProperty.TimePos, 1234.5);
         _mpv.Clear();
         var change = player.ReopenAsync(Smaller, null, [new SubtitleFile("http://127.0.0.1:1/a/0.ass", "Signs", "eng")], Ct);
-        Assert.Equal(["pause=no", $"loadfile {Smaller} replace -1 start=1234.500"], _mpv.Sent);
+        Assert.Equal(["pause=no", $"loadfile {Smaller} replace -1 start=1234.500,access-references=yes"], _mpv.Sent);
         Assert.False(change.IsCompleted);
         _mpv.Load();
         await change;
@@ -294,7 +294,7 @@ public class BuiltInPlayerTests
         _mpv.Listener.FileEnded("loading failed");
         await Assert.ThrowsAsync<IOException>(() => change);
         Assert.Equal(Smaller, player.File);
-        Assert.Equal($"loadfile {Smaller} replace -1 start=1234.500", _mpv.Sent[^1]);
+        Assert.Equal($"loadfile {Smaller} replace -1 start=1234.500,access-references=yes", _mpv.Sent[^1]);
         _mpv.Load();
 
         change = player.ReopenAsync(Film, 2, [], Ct);

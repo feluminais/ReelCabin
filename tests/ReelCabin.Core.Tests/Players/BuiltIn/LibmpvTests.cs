@@ -246,6 +246,25 @@ public sealed class LibmpvTests : IDisposable
         Assert.Empty(_log.OfType<PlaybackEvent.Loaded>());
     }
 
+    // The same with a subtitle. A playlist has to open other files, and is known by its name.
+    [Theory]
+    [InlineData("film.mkv")]
+    [InlineData("index.m3u8")]
+    public async Task A_subtitle_of_a_stream_can_not_make_the_player_open_other_files(string film)
+    {
+        using var elsewhere = new FileServer(Film);
+        var list = Path.Combine(_folder, "list.srt");
+        await File.WriteAllTextAsync(list, $"# mpv EDL v0\n{elsewhere.Url("film.mkv")}\n", Ct);
+        using var server = new FileServer(Film);
+        server.Add("index.m3u8", Film);
+        server.Add("list.srt", list);
+
+        await using var player = await OpenAsync(Player(subtitles: [new SubtitleFile(server.Url("list.srt"), null, "en")]), file: server.Url(film));
+        await Wait.UntilAsync(() => server.Asked.Contains("list.srt"));
+        await Task.Delay(500, Ct);
+        Assert.Empty(elsewhere.Asked);
+    }
+
     [Fact]
     public async Task Closing_and_switching_while_a_film_opens_leaves_nothing_behind()
     {
@@ -408,6 +427,9 @@ public sealed class LibmpvTests : IDisposable
             _ = Task.Run(ServeAsync);
         }
 
+        /// <summary>The names asked for, in order.</summary>
+        public ConcurrentQueue<string> Asked { get; } = [];
+
         /// <summary>How long each request waits for its answer.</summary>
         public volatile int DelayMs;
 
@@ -440,7 +462,9 @@ public sealed class LibmpvTests : IDisposable
             try
             {
                 using var response = context.Response;
-                if (!_files.TryGetValue(context.Request.Url!.AbsolutePath.TrimStart('/'), out var path))
+                var name = context.Request.Url!.AbsolutePath.TrimStart('/');
+                Asked.Enqueue(name);
+                if (!_files.TryGetValue(name, out var path))
                 {
                     response.StatusCode = 404;
                     return;

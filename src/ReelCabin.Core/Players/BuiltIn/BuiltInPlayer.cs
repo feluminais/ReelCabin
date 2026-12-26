@@ -866,6 +866,7 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
         lock (_gate)
         {
             if (!_openTaken) return;
+            if (MpvOptions.IsStream(_source.File)) _mpv?.Set(MpvOptions.FollowsReferences, "no");
             _fileLoaded = false;
             if (error is null || _lost) return;
         }

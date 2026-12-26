@@ -8,6 +8,9 @@ namespace ReelCabin.Core.Players.BuiltIn;
 /// </summary>
 internal static class MpvOptions
 {
+    /// <summary>Whether a file may make libmpv open the others it names. One that is open keeps what it was opened with.</summary>
+    public const string FollowsReferences = "access-references";
+
     /// <summary>The label of the sound filter behind <see cref="PlayerTuning.ReduceLoudSounds"/>, by which it is taken out again.</summary>
     private const string LoudnessLabel = "@loudness";
 
@@ -70,7 +73,7 @@ internal static class MpvOptions
         ["sid"] = "no",
         ["sub-auto"] = "no",
         ["audio-file-auto"] = "no",
-        ["access-references"] = "no",
+        [FollowsReferences] = "no",
         // The graphics card's decoder is the film's. One picture from the processor doesn't disturb it.
         ["hwdec"] = "no",
         ["hr-seek"] = "no",
@@ -127,24 +130,30 @@ internal static class MpvOptions
 
     /// <summary>
     /// The command that opens a file. What comes over HTTP is a server's word for a film: it can't make the player open
-    /// other files or addresses. An HLS playlist has to, and is told by its name. What has played of a file on a drive isn't
-    /// kept in memory: reading it again is as fast.
+    /// other files or addresses. An HLS playlist has to, and is told by its name. The subtitles added to it later must not,
+    /// so <see cref="FollowsReferences"/> is set to no once it is open. What has played of a file on a drive isn't kept in
+    /// memory: reading it again is as fast.
     /// </summary>
     public static string[] Open(string file, double startS)
     {
         var options = new List<string>();
         if (startS > 0) options.Add($"start={Seconds(startS)}");
-        if (!Uri.TryCreate(file, UriKind.Absolute, out var address) || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
+        if (!IsStream(file))
         {
             options.Add("demuxer-max-back-bytes=0");
         }
-        else if (!address.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase))
+        else
         {
-            options.Add("access-references=no");
+            var isPlaylist = new Uri(file).AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase);
+            options.Add($"{FollowsReferences}={(isPlaylist ? "yes" : "no")}");
         }
 
-        return options.Count == 0 ? ["loadfile", file] : ["loadfile", file, "replace", "-1", string.Join(',', options)];
+        return ["loadfile", file, "replace", "-1", string.Join(',', options)];
     }
+
+    /// <summary>Whether the file comes over HTTP.</summary>
+    public static bool IsStream(string file) =>
+        Uri.TryCreate(file, UriKind.Absolute, out var address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
 
     /// <summary>A place in the film, never before its start.</summary>
     public static string Seconds(double seconds) => Decimals(Math.Max(0, seconds), "0.000");
