@@ -66,6 +66,7 @@ public partial class PlayerView
         if (on) _card!.Refresh();
         _cardFade?.Set(on);
         PlaceBubbles();
+        if (_showsInfo) PlaceNews();
     }
 
     private void PutCardAway()
@@ -91,6 +92,10 @@ public partial class PlayerView
         {
             _info = new FilmInfo(model);
             _info.SizeChanged += (_, _) => PlaceNews();
+            News.PropertyChanged += (_, e) =>
+            {
+                if (_showsInfo && e.Property == IsVisibleProperty) PlaceNews();
+            };
             Area.Children.Insert(Area.Children.IndexOf(News), _info);
         }
 
@@ -99,14 +104,18 @@ public partial class PlayerView
         PlaceNews();
     }
 
-    // The news is in the middle of the same line. In a narrow window it goes below the info.
+    // The news is in the middle of the same line. In a narrow window it goes below the info, or takes its place when the card is there.
     private void PlaceNews()
     {
         var top = NewsTop;
-        if (_info is { IsVisible: true } info && News.IsVisible)
+        if (_info is { } info)
         {
             News.Measure(Area.Bounds.Size);
-            if ((Area.Bounds.Width - News.DesiredSize.Width) / 2 < info.Bounds.Right) top = info.Bounds.Bottom + 4;
+            var meet = info.IsVisible && News.IsVisible && (Area.Bounds.Width - News.DesiredSize.Width) / 2 < info.Bounds.Right;
+            var below = info.Bounds.Bottom + 4;
+            var isTaken = _card is { IsVisible: true } card && below + News.DesiredSize.Height - News.Margin.Top > card.Bounds.Top;
+            info.Opacity = meet && isTaken ? 0 : 1;
+            if (meet && !isTaken) top = below;
         }
 
         if (News.Margin.Top != top) News.Margin = new Thickness(8, top, 8, 0);

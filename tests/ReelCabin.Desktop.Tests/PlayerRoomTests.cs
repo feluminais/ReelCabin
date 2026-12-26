@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -215,7 +216,10 @@ public sealed class PlayerRoomTests
         rig.Click(room.Pane!.SendButton);
         await room.UntilAsync(() => room.Chat.HasProblem);
         Assert.Equal("again", room.Pane!.Box.Text);
+        rig.Settle();
         Assert.Equal(5, room.Pane.Box.CaretIndex);
+        var drawn = room.Pane.Box.GetVisualDescendants().OfType<TextPresenter>().Single();
+        Assert.Equal((5, "again"), (drawn.CaretIndex, drawn.Text));
         Assert.True(room.Pane!.Box.IsFocused);
         Assert.Contains(PartyChatViewModel.TooFastText, Words(room.Pane!));
     }

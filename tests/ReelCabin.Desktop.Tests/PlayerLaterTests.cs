@@ -163,6 +163,43 @@ public sealed class PlayerLaterTests
         IEnumerable<string?> Texts() => Info()!.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text);
     }
 
+    [AvaloniaFact]
+    public async Task TheNews_LiesOverNothing_InASmallWindow()
+    {
+        using var rig = new FilmRig(720, 480) { Facts = Fifth };
+        rig.View.Resources["UiScale"] = 1.5;
+        await rig.OpenAsync();
+        (string, string)[] answers =
+        [
+            ("current-tracks/video/codec", "hevc"), ("video-params/w", "3840"), ("video-params/h", "1606"), ("container-fps", "23.976"),
+            ("current-tracks/audio/codec", "eac3"), ("audio-params/channel-count", "6"), ("audio-bitrate", "640000"),
+        ];
+        foreach (var (name, value) in answers) rig.Mpv.Answers[name] = value;
+        rig.PlayTo(10);
+        rig.Click(rig.View.MoreButton);
+        var row = rig.View.PanelLayer.GetVisualDescendants().OfType<PanelRow>()
+            .Single(row => Avalonia.Automation.AutomationProperties.GetName(row) == "Playback info");
+        row.BringIntoView();
+        rig.Settle();
+        rig.Click(row);
+        rig.Press(PhysicalKey.Escape);
+        FilmInfo info = null!;
+        await Ui.WaitUntil(() => (info = rig.View.Area.Children.OfType<FilmInfo>().FirstOrDefault()!) is { IsVisible: true });
+        rig.LetControlsGo();
+        rig.Press(PhysicalKey.ArrowUp);
+        Assert.False(rig.View.News.Bounds.Intersects(info.Bounds));
+        Assert.Equal(1, info.Opacity);
+
+        rig.GoTo(5695);
+        rig.PlayTo(5701, tookS: 6);
+        rig.Press(PhysicalKey.ArrowUp);
+        Assert.False(rig.View.News.Bounds.Intersects(Card(rig)!.Bounds));
+        Assert.Equal(0, info.Opacity); // the news is in its place for a moment
+        rig.Pass(1);
+        rig.Pass(1); // it fades out
+        Assert.Equal(1, info.Opacity);
+    }
+
     [Fact]
     public void ThePlaybackInfo_LeavesOutWhatIsNotKnown()
     {

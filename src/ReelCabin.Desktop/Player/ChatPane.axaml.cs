@@ -36,7 +36,7 @@ public partial class ChatPane : UserControl
         // A message that wasn't sent comes back, and the writer goes on where it ends.
         Box.PropertyChanged += (_, e) =>
         {
-            if (e.Property == TextBox.TextProperty && string.IsNullOrEmpty(e.GetOldValue<string?>())) Box.CaretIndex = Box.Text?.Length ?? 0;
+            if (e.Property == TextBox.TextProperty && string.IsNullOrEmpty(e.GetOldValue<string?>())) Dispatcher.UIThread.Post(CaretToEnd, DispatcherPriority.Render);
         };
     }
 
@@ -70,6 +70,13 @@ public partial class ChatPane : UserControl
         if (string.IsNullOrEmpty(Box.Text)) return false;
         Box.Text = "";
         return true;
+    }
+
+    // The box remembers its caret while it is empty, but draws it at the start. It draws it again only when the index changes.
+    private void CaretToEnd()
+    {
+        Box.CaretIndex = 0;
+        Box.CaretIndex = Box.Text?.Length ?? 0;
     }
 
     // A message by the mouse leaves the keyboard where the next one is written.
