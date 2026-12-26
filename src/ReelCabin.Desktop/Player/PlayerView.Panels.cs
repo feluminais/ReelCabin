@@ -34,9 +34,7 @@ public partial class PlayerView
 
     private void OnMore(object? sender, RoutedEventArgs e) => TogglePanel(MoreButton, More);
 
-    private void OnQuality(object? sender, RoutedEventArgs e)
-    {
-    }
+    private void OnQuality(object? sender, RoutedEventArgs e) => TogglePanel(QualityButton, m => new QualityPanel(m) { Close = CloseIt });
 
     private bool PressForPanel(PlayerModel model, Key key)
     {
@@ -44,6 +42,9 @@ public partial class PlayerView
         {
             case Key.A when model.IsOpen:
                 TogglePanel(TracksButton, Tracks, byKey: true);
+                return true;
+            case Key.Q when QualityButton is { IsVisible: true, IsEnabled: true }:
+                TogglePanel(QualityButton, m => new QualityPanel(m) { Close = CloseIt }, byKey: true);
                 return true;
             case Key.E when model.IsOpen && EpisodesButton.IsVisible:
                 TogglePanel(Row.IsDropped(EpisodesButton) ? MoreButton : EpisodesButton, m => Episodes(m), byKey: true);

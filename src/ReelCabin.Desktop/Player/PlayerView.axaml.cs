@@ -51,6 +51,7 @@ public partial class PlayerView : UserControl
         Tips.Name(CloseButton, "Close");
         Tips.Show(ChapterButton, new TipText("Chapters"));
         Tips.Name(SpeedButton, "Speed", "[ ]");
+        Tips.Name(QualityButton, "Quality", "Q");
 
         Seek.MayDrag = () => _model is { IsOpen: true, CanSteer: true };
         Seek.Refused += () => _model?.SeekTo(_model.Position); // says why not
@@ -240,7 +241,9 @@ public partial class PlayerView : UserControl
         SpeedButton.IsVisible = !model.InRoom;
         SpeedButton.Content = PlayerModel.SpeedText(model.Tuning.Speed);
         SpeedButton.Classes.Set("on", model.Tuning.Speed != 1);
-        TracksButton.IsEnabled = SpeedButton.IsEnabled = ready;
+        QualityButton.IsVisible = model.Quality is not null;
+        QualityButton.Content = model.QualityText;
+        TracksButton.IsEnabled = SpeedButton.IsEnabled = QualityButton.IsEnabled = ready;
         VolumeGlyph.Icon = model.VolumeIcon;
         Tips.Name(VolumeButton, model.Volume == 0 ? "Unmute" : "Mute", "M");
         VolumeSlider.Value = model.Volume / 100.0;

@@ -109,8 +109,10 @@ public sealed partial class PlayerModel
         Unfollow();
         (_film, Player, _problem, Facts, _fileId, _wasOpen) = (player, player, null, null, null, false);
         ResetTracks();
+        _tracksOf = new QualityPlayer(player);
         player.Changed += Queue;
         _ = FindFactsAsync(player);
+        _ = FindQualityAsync(player, _tracksOf);
         Apply();
     }
 
@@ -119,6 +121,7 @@ public sealed partial class PlayerModel
     {
         if (Player is not { } player) return;
         player.Changed -= Queue;
+        LeaveQuality();
         EndHold();
         _cardDue.Stop();
         _cardOver.Stop();
@@ -135,7 +138,7 @@ public sealed partial class PlayerModel
         Unfollow();
         (_film, _problem, Facts, _fileId) = (null, null, null, null);
         _sleep = SleepChoice.Off;
-        _sitting = null;
+        (_sitting, _pickedQuality) = (null, null);
         Tell();
     }
 
@@ -301,6 +304,7 @@ public sealed partial class PlayerModel
                 player.Tune(player.Tuning with { Speed = 1 });
             }
 
+            BeginQuality();
             PlanCard();
             PlanSubtitles();
             PlanSleep();

@@ -158,6 +158,41 @@ public sealed class PlayerFramesTests
         Task Save(string state) => rig.SaveAsync($"{width}x{height}-{scale * 100}-{state}");
     }
 
+    [AvaloniaTheory]
+    [MemberData(nameof(Sizes))]
+    public async Task Quality(double width, double height, double scale)
+    {
+        var quality = new FakeFilmQuality { Best = "1080p", Finds = new ConnectionSpeed(42_500_000, TimeSpan.FromMilliseconds(4), DateTimeOffset.UtcNow) };
+        using var rig = await RigAsync(width, height, scale, change: parts => parts with { Quality = quality });
+        await Ui.WaitUntil(() =>
+        {
+            rig.Settle();
+            return rig.Mpv.Sent.Exists(sent => sent.Contains(FakeFilmQuality.UrlOf("1080p", 0), StringComparison.Ordinal));
+        });
+        rig.Mpv.Answers["video-bitrate"] = "7700000";
+        rig.Mpv.Load(rig.Length);
+        await Ui.WaitUntil(() =>
+        {
+            rig.Settle();
+            return rig.Model.QualityText == "1080p";
+        });
+        rig.PlayTo(2200);
+        rig.MoveTo(width / 2, height / 2);
+        rig.Paint(Bright);
+        await Save("quality-in-the-row");
+        rig.Paint(Dark);
+        rig.Click(rig.View.QualityButton);
+        await Save("quality");
+        quality.Problem = new ApiException(ApiErrorCode.QualityBusy);
+        var last = rig.View.PanelLayer.GetVisualDescendants().OfType<PanelRow>().Last();
+        last.BringIntoView();
+        rig.Settle();
+        rig.Click(last);
+        await Save("quality-refused");
+
+        Task Save(string shown) => rig.SaveAsync($"{width}x{height}-{scale * 100}-{shown}");
+    }
+
     // The picture of the next episode.
     private static readonly Lazy<string> StillFile = new(() =>
     {
@@ -168,15 +203,20 @@ public sealed class PlayerFramesTests
         return path;
     });
 
-    private static async Task<FilmRig> RigAsync(double width, double height, double scale, bool open = true)
+    private static async Task<FilmRig> RigAsync(
+        double width, double height, double scale, bool open = true, Func<PlayerParts, PlayerParts>? change = null)
     {
         var asked = Environment.GetEnvironmentVariable("REELCABIN_SHOT_SIZE");
         Assert.SkipUnless(string.IsNullOrEmpty(asked) ? width < 3000 : asked == $"{width}x{height}-{scale * 100}", "This size wasn't asked for.");
         var still = StillFile.Value;
-        var rig = new FilmRig(width, height, parts => parts with
+        var rig = new FilmRig(width, height, parts =>
         {
-            Still = (_, _) => Task.FromResult<string?>(still),
-            OtherPlayers = () => [new PlayerChoice("mpc", "MPC-HC", false, null), new PlayerChoice("vlc", "VLC", false, null)],
+            parts = parts with
+            {
+                Still = (_, _) => Task.FromResult<string?>(still),
+                OtherPlayers = () => [new PlayerChoice("mpc", "MPC-HC", false, null), new PlayerChoice("vlc", "VLC", false, null)],
+            };
+            return change?.Invoke(parts) ?? parts;
         }) { Facts = Episode, Chapters = Chapters };
         rig.View.Resources["UiScale"] = scale;
         if (!open) return rig;

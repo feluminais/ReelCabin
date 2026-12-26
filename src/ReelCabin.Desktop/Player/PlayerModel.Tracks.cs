@@ -42,8 +42,8 @@ public sealed partial class PlayerModel
 
     public void PickAudio(PlayerTrack track)
     {
-        if (Player is not { } player) return;
-        player.PickAudio(track.Id);
+        if (Player is null) return;
+        HearInQuality(track);
         if (Facts?.TitleId is not { } title) return;
         _sitting = Sat(title) with { Audio = track };
         KeepTracks(kept => kept with { AudioLanguage = AudioToKeep(track) });
@@ -90,7 +90,7 @@ public sealed partial class PlayerModel
         Tell();
     }
 
-    private IReadOnlyList<PlayerTrack> Of(TrackKind kind) => State.Tracks.Where(t => t.Kind == kind).ToList();
+    private IReadOnlyList<PlayerTrack> Of(TrackKind kind) => (_tracksOf?.Tracks ?? State.Tracks).Where(t => t.Kind == kind).ToList();
 
     private void ResetTracks()
     {
@@ -142,7 +142,7 @@ public sealed partial class PlayerModel
         _firstSubtitle = ShownSubtitle;
         if (_sitting is not { } sitting || sitting.TitleId != Facts.TitleId) return;
 
-        if (sitting.Audio is { } audio && Same(AudioTracks, audio) is { Selected: false } heard) player.PickAudio(heard.Id);
+        if (sitting.Audio is { } audio && Same(AudioTracks, audio) is { Selected: false } heard) HearInQuality(heard);
         if (sitting.NoSubtitles)
         {
             if (ShownSubtitle is not null) player.PickSubtitle(null);

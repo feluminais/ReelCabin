@@ -87,6 +87,22 @@
         <Setter Property="Padding" Value="8,4,8,6" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <Style Selector="TextBlock.filmWarning">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+        <Setter Property="Padding" Value="8,0,8,8" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Button.filmSmall">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="MinHeight" Value="0" />
+        <!-- As wide with either of its labels, so that it stays under the pointer. -->
+        <Setter Property="MinWidth" Value="88" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
     <Style Selector="Border.filmRule">
         <Setter Property="Height" Value="1" />
         <Setter Property="Margin" Value="8" />

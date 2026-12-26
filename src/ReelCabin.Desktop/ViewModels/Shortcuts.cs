@@ -79,6 +79,7 @@ public static class Shortcuts
             new("Subtitles on or off", "S"),
             new("Audio and subtitles", "A"),
             new("Slower or faster", "[", "]"),
+            new("Quality", "Q"),
             new("Episodes", "E"),
             new("Next episode", "Shift+N"),
             new("Full screen", "F", "F11"),
