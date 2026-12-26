@@ -86,7 +86,9 @@ public sealed class CreditsStoreTests : IDisposable
     [Fact]
     public void SetOwn_Wins_AndNothingReadLaterChangesIt()
     {
+        Assert.False(_store.HasOwn(1));
         Assert.True(_store.SetOwn(1, 6400));
+        Assert.True(_store.HasOwn(1));
         Found(1, 6500);
 
         Assert.Equal(6400, _store.StartOf(1));
@@ -97,6 +99,7 @@ public sealed class CreditsStoreTests : IDisposable
         Assert.Equal(6400, _store.StartOf(1));
 
         Assert.True(_store.SetOwn(1, null));
+        Assert.False(_store.HasOwn(1));
         Assert.Equal(6600, _store.StartOf(1));
     }
 
