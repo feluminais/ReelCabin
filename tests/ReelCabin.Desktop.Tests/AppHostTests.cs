@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Credits;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Playback;
 using ReelCabin.Core.Settings;
@@ -670,6 +671,19 @@ public sealed class AppHostTests : IDisposable
             await host.StopAsync().WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken); // it waits a day between runs
             await services.DisposeAsync();
         }
+    }
+
+    [AvaloniaFact]
+    public async Task Startup_LooksForTheCreditsOfTheFilesItHas_AndClosingEndsTheSearch()
+    {
+        var (services, _) = await TwoMovies(new SteppedClock());
+        var credits = services.GetRequiredService<CreditsStore>();
+        var search = services.GetRequiredService<CreditsBackfill>();
+        Assert.All(credits.Files(), f => Assert.True(f.Due));
+
+        await RunAsync(services, async _ => await Ui.WaitUntil(() => credits.Files() is { Count: 2 } files && files.All(f => !f.Due)));
+
+        Assert.True(search.WhenIdleAsync().IsCompleted);
     }
 
     // Saving an OMDb key is the moment the library's titles can get their IMDb ratings, so nothing else has to ask.

@@ -131,6 +131,9 @@ public sealed record AppSettings
     /// </summary>
     public bool FollowOtherPlayers { get; init; } = true;
 
+    /// <summary>Look in the background for where the closing credits of each video start.</summary>
+    public bool FindCredits { get; init; } = true;
+
     /// <summary>The port of the web interface of the viewer's own MPC-HC or MPC-BE (their default).</summary>
     public int MpcWebPort { get; init; } = 13579;
 

@@ -278,6 +278,7 @@ public sealed class RemoteUiTests : IDisposable
 
         Assert.False(settings.ShowTmdbKey);
         Assert.False(settings.ShowOtherPlayers);
+        Assert.False(settings.ShowFindCredits);
         Assert.DoesNotContain("TMDB key", shown);
         Assert.DoesNotContain("Other players", shown);
         Assert.Contains("Player", shown);

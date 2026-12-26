@@ -654,6 +654,7 @@ public static class GuideTopics
                     "Theme, UI size (Display), Tile size (Title cards): set the look.",
                     "In Low-spec mode, choose No animations or shadows, Disable smooth scrolling, or Use less memory for posters. You can turn on more than one.",
                     "Don't sleep while (Performance): keeps the PC awake in the cases you turn on.",
+                    "Detect when credits start (Playback): reads the MKV files of your library in the background, while nothing plays.",
                     "Close to tray (title bar): keeps the app running without a window, so sharing continues.",
                     "Ask again (Display, shown after you tick Don't ask again): brings those questions back.",
                     "Check for new versions: asks GitHub once a day. The status bar announces a newer version, and you install it yourself.",

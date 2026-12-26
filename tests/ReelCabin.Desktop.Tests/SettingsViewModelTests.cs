@@ -631,6 +631,28 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void DetectingCredits_IsOnByDefault_Saves_IsFoundBySearch_AndResets()
+    {
+        var store = Store;
+        var vm = Create(store);
+        Assert.True(vm.ShowFindCredits);
+        Assert.True(vm.FindCredits);
+        var modified = vm.ModifiedCount;
+
+        vm.FindCredits = false;
+        Assert.False(store.Load().FindCredits);
+        Assert.False(Create(store).FindCredits);
+        Assert.Equal(modified + 1, vm.ModifiedCount);
+        vm.FilterQuery = vm.FindCreditsLabel;
+        Assert.True(vm.ShowPlaybackSection);
+        vm.FilterQuery = "";
+
+        vm.ResetToDefaultsCommand.Execute(null);
+        Assert.True(store.Load().FindCredits);
+        Assert.True(vm.FindCredits);
+    }
+
+    [Fact]
     public void ArchivingDeletedTitles_IsOnByDefault_Saves_AndResets()
     {
         var store = Store;
@@ -1058,6 +1080,7 @@ public sealed class SettingsViewModelTests : IDisposable
             vm.ShowsRatings = !vm.ShowsRatings;
             vm.TmdbIconOn = !vm.TmdbIconOn;
             vm.ImdbIconOn = !vm.ImdbIconOn;
+            vm.FindCredits = !vm.FindCredits;
             vm.FollowOtherPlayers = !vm.FollowOtherPlayers;
             vm.GrowWithWindow = !vm.GrowWithWindow;
             vm.ScrollLongText = !vm.ScrollLongText;
@@ -1083,7 +1106,7 @@ public sealed class SettingsViewModelTests : IDisposable
         static object[] Shown(SettingsViewModel vm) =>
         [
             vm.TmdbRatingsFirst, vm.TmdbRatingsOn, vm.ImdbRatingsOn, vm.ContinueWatchingRatings, vm.RecentlyAddedRatings, vm.MovieRatings,
-            vm.ShowsRatings, vm.TmdbIconOn, vm.ImdbIconOn, vm.FollowOtherPlayers, vm.GrowWithWindow, vm.ScrollLongText,
+            vm.ShowsRatings, vm.TmdbIconOn, vm.ImdbIconOn, vm.FindCredits, vm.FollowOtherPlayers, vm.GrowWithWindow, vm.ScrollLongText,
             vm.LowSpecOn, vm.StillMotion, vm.DisableSmoothScrolling, vm.LightPosters, vm.CheckForUpdates,
             vm.AwakeWhileStreaming, vm.AwakeWhileSharing, vm.AwakeWhilePlaying, vm.AwakeWhileOpen,
             vm.SelectedUiSize!, vm.TileSizePercent,

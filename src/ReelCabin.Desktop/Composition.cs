@@ -4,6 +4,7 @@ using System.Text;
 using ReelCabin.Core;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Credits;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
@@ -280,6 +281,21 @@ public static class Composition
             sp.GetRequiredService<TitleStore>(),
             sp.GetRequiredService<ActivityHub>(),
             sp.GetRequiredService<TimeProvider>()));
+
+        services.AddSingleton(sp => new CreditsStore(sp.GetRequiredService<LibraryDatabase>()));
+        services.AddSingleton<ICreditsLookup>(sp => sp.GetRequiredService<CreditsStore>());
+        services.AddSingleton(sp =>
+        {
+            var hub = sp.GetRequiredService<ActivityHub>();
+            var playback = sp.GetRequiredService<PlaybackService>();
+            var streams = sp.GetRequiredService<StreamRegistry>();
+            return new CreditsBackfill(
+                sp.GetRequiredService<CreditsStore>(),
+                sp.GetRequiredService<SettingsStore>(),
+                hub,
+                () => playback.IsPlaying || streams.Current.Count > 0 || hub.Current.FolderScans.Count > 0,
+                sp.GetRequiredService<TimeProvider>());
+        });
 
         services.AddSingleton(sp =>
         {
