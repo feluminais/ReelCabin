@@ -19,6 +19,8 @@ internal sealed class FakeParties : IPartyService
 
     public event Action? Changed;
 
+    public event Action<PartyState>? StatePushed { add { } remove { } }
+
     public bool Available { get; set; } = true;
 
     /// <summary>Every call about a room fails as a server that can't be reached does.</summary>

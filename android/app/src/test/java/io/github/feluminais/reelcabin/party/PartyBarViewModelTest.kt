@@ -155,8 +155,9 @@ class PartyBarViewModelTest {
     fun OutOfSync_SaysSo_AndHoldsTheRoomsButtons() = runTest(main) {
         val world = World(this).hostOfAStartedRoom()
 
+        // The next status finds no server.
         world.parties.unreachable = true
-        advanceTimeBy(TICK_MS)
+        advanceTimeBy(PartyRules.statusEvery.inWholeMilliseconds + TICK_MS)
         runCurrent()
 
         val bar = checkNotNull(world.viewModel.bar.value)

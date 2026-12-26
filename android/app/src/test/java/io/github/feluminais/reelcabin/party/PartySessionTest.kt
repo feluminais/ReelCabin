@@ -42,6 +42,43 @@ class PartySessionTest {
         assertEquals(PartyStart(110.0, paused = false), world.session.startFor(world.player))
     }
 
+    // The room's news moves the player by itself: no tick comes, and with the state sent along nothing is asked either.
+    @Test
+    fun RoomChange_MovesThePlayer_WithoutATick() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(1)
+        world.parties.hostPauses()
+        world.parties.pushState()
+        runCurrent()
+
+        assertEquals(listOf("pause"), world.player.commands)
+        assertFalse("get" in world.parties.calls)
+
+        // An older server sends no state. The session asks, and moves the player as soon.
+        world.parties.change { it.copy(playing = true, atMs = world.wallMs()) }
+        world.parties.raiseChanged()
+        runCurrent()
+
+        assertEquals(listOf("pause", "play"), world.player.commands)
+        assertTrue("get" in world.parties.calls)
+    }
+
+    @Test
+    fun PushedState_OlderThanTheKnownOne_IsIgnored() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(1)
+        val before = checkNotNull(world.parties.room)
+        world.parties.hostPauses()
+        world.parties.pushState()
+        runCurrent()
+
+        world.parties.pushState(before)
+        runCurrent()
+
+        assertEquals(false, world.session.state.value?.room?.playing)
+        assertEquals(listOf("pause"), world.player.commands)
+    }
+
     @Test
     fun RoomGone_EndsTheSession() = runTest {
         val world = World(this).joinedStartedRoom()
@@ -89,9 +126,9 @@ class PartySessionTest {
         // Meanwhile the host pauses: the player is left alone, and each tick asks to join again.
         world.parties.hostPauses()
         val joins = world.parties.calls.count { it == "join" }
-        world.ticks(3)
+        world.ticks(4)
         assertEquals(emptyList(), world.player.commands)
-        assertEquals(joins + 3, world.parties.calls.count { it == "join" })
+        assertEquals(joins + 4, world.parties.calls.count { it == "join" })
 
         world.parties.unreachable = false
         world.ticks(1)
@@ -99,7 +136,6 @@ class PartySessionTest {
         assertEquals(false, world.session.state.value?.room?.playing)
 
         // The room paused at 112 s. The player ran on alone to 114.5 s, so it goes back there too.
-        world.ticks(1)
         assertEquals(listOf("seek 112.0", "pause"), world.player.commands)
     }
 

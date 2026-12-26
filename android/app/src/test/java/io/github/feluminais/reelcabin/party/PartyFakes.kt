@@ -41,11 +41,16 @@ internal class FakeParties(private val now: () -> Long) : PartyService {
     val commands: MutableList<PartyCommand> = Collections.synchronizedList(mutableListOf())
     val reports: MutableList<PartyStatus> = Collections.synchronizedList(mutableListOf())
 
-    private val _changed = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
-    override val changed: Flow<Unit> = _changed
+    private val _news = MutableSharedFlow<PartyNews>(extraBufferCapacity = 8)
+    override val news: Flow<PartyNews> = _news
 
     fun raiseChanged() {
-        _changed.tryEmit(Unit)
+        _news.tryEmit(PartyNews.Changed)
+    }
+
+    /** Sends this phone the room as it is now, or as it was. */
+    fun pushState(state: PartyState = checkNotNull(room)) {
+        _news.tryEmit(PartyNews.State(state.copy(you = ME, nowMs = now())))
     }
 
     /** A room Anna (the host) started [startedAgoMs] ago at [startS], playing ever since. */

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Dapper;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Party;
@@ -318,20 +319,29 @@ public sealed class EventsTests
     }
 
     [Fact]
-    public async Task PartyChange_SendsPartyChanged()
+    public async Task PartyChange_TellsTheRoomItsState_AndTheOthersThatSomethingChanged()
     {
         await using var world = await World.StartAsync();
         var folder = world.Fixture.AddFolder("open");
         var file = await world.Fixture.AddFileAsync(folder, "Heat (1995).mkv", world.Fixture.Movie("Heat", 101));
         var anna = world.Fixture.Devices.Issue(world.Fixture.NewPerson("Anna").Id, "Phone", "198.51.100.2");
         var annas = await world.ListenAsync(anna.Token);
+        var phone = await world.ListenAsync(world.Phone.Token);
         var laptop = await world.ListenAsync(world.Laptop.Token);
         using var request = world.Fixture.Request("POST", "/api/v1/parties", world.Phone.Token);
         request.Content = JsonContent.Create(new CreatePartyRequest(file), options: ApiJson.Options);
 
-        Assert.Equal(HttpStatusCode.OK, (await world.Fixture.Client.SendAsync(request, Ct)).StatusCode);
+        using var answer = await world.Fixture.Client.SendAsync(request, Ct);
+        var room = await answer.Content.ReadFromJsonAsync<PartyState>(ApiJson.Options, Ct);
 
-        // Straight away, to everyone, and with no data: whoever cares fetches the room.
+        // Straight away. The device in the room needs no request to follow it.
+        Assert.Equal(PartyChanged, await phone.ReadLineAsync(Ct).AsTask().WaitAsync(ReadWithin, Ct));
+        var data = await phone.ReadLineAsync(Ct).AsTask().WaitAsync(ReadWithin, Ct);
+        Assert.StartsWith("data: {", data, StringComparison.Ordinal);
+        var told = JsonSerializer.Deserialize<PartyState>(data!["data: ".Length..], ApiJson.Options)!;
+        Assert.Equal((room!.Id, room.Seq, world.Phone.Device.Id), (told.Id, told.Seq, told.You));
+
+        // Everyone else hears of a change and of no room: they may not reach it.
         Assert.Equal(PartyChanged, await NextAsync(annas));
         world.Fixture.Service.SignOutDevice(world.Laptop.Device.Id);
         Assert.Equal(

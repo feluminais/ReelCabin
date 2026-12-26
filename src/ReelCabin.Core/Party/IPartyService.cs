@@ -7,8 +7,18 @@ namespace ReelCabin.Core.Party;
 /// </summary>
 public interface IPartyService
 {
-    /// <summary>A room changed, or the connection came back after changes may have gone unheard. On a background thread.</summary>
+    /// <summary>
+    /// A room changed, or the connection came back after changes may have gone unheard, and what changed has to be asked
+    /// for. On a background thread.
+    /// </summary>
     event Action? Changed;
+
+    /// <summary>
+    /// The room this device is in changed, and this is its new state. <see cref="Changed"/> isn't raised for it. States can
+    /// arrive out of order, which their Seq tells. A server from before this only raises <see cref="Changed"/>. On a
+    /// background thread.
+    /// </summary>
+    event Action<PartyState>? StatePushed;
 
     /// <summary>False on the sharing PC while sharing is off.</summary>
     bool Available { get; }

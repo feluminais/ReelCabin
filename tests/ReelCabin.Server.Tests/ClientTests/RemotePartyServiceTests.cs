@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Party;
 using ReelCabin.Core.Remote;
@@ -69,7 +70,7 @@ public sealed class RemotePartyServiceTests
     }
 
     [Fact]
-    public async Task PartyChangedEvent_RaisesChanged()
+    public async Task PartyChangedEvent_RaisesChanged_OrBringsTheRoomsState()
     {
         await using var live = await LiveServer.StartAsync(Ct);
         var (film, _) = await live.AddFilmAsync("Heat (1995).mkv", 1024);
@@ -87,12 +88,25 @@ public sealed class RemotePartyServiceTests
         var running = monitor.RunAsync(stop.Token);
         await connected.Task.WaitAsync(Within, Ct);
 
+        // Someone else's room: all this device hears is that something changed.
         var heard = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var told = Channel.CreateUnbounded<PartyState>();
         parties.Changed += () => heard.TrySetResult();
-        live.Fixture.Parties.Create(Owner, film);
-
+        parties.StatePushed += state => told.Writer.TryWrite(state);
+        var room = live.Fixture.Parties.Create(Owner, film)!;
         await heard.Task.WaitAsync(Within, Ct);
+
+        // Once in it, the room comes along with its changes.
+        var joined = (await parties.JoinAsync(room.Id, Ct))!;
+        Assert.Equal((joined.Id, joined.Seq, joined.You), Seen(await told.Reader.ReadAsync(Ct).AsTask().WaitAsync(Within, Ct)));
+        var started = live.Fixture.Parties.Command(Owner, room.Id, new PartyCommand(PartyCommandKind.Start, null, null))!;
+        var pushed = await told.Reader.ReadAsync(Ct).AsTask().WaitAsync(Within, Ct);
+        Assert.Equal((started.Id, started.Seq, joined.You), Seen(pushed));
+        Assert.True(pushed.Playing);
+
         await stop.CancelAsync();
         await running.WaitAsync(Within, Ct);
+
+        static (string, long, int) Seen(PartyState state) => (state.Id, state.Seq, state.You);
     }
 }

@@ -29,6 +29,8 @@ public sealed class LocalPartyService : IPartyService, IDisposable
 
     public event Action? Changed;
 
+    public event Action<PartyState>? StatePushed;
+
     public bool Available => _sharingOn();
 
     public Task<IReadOnlyList<PartySummary>> ListAsync(CancellationToken ct)
@@ -97,11 +99,14 @@ public sealed class LocalPartyService : IPartyService, IDisposable
     private PartyGuest Owner() => new(new PartySeat(OwnerSeatId, LibraryDatabase.OwnerId, _ownerName()), Viewer.Owner);
 
     // The hub raises this on its timer thread or a request's, neither of which may wait for, or fail with, a listener.
-    private void OnHubChanged() => _ = Task.Run(() =>
+    private void OnHubChanged(PartyNews news) => _ = Task.Run(() =>
     {
         try
         {
-            Changed?.Invoke();
+            if (news.States.TryGetValue(OwnerSeatId, out var state))
+                StatePushed?.Invoke(state);
+            else
+                Changed?.Invoke();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

@@ -27,6 +27,9 @@ public sealed class RemotePartyService : IPartyService, IDisposable
     /// <summary>Raised on the monitor's thread.</summary>
     public event Action? Changed;
 
+    /// <inheritdoc cref="Changed"/>
+    public event Action<PartyState>? StatePushed;
+
     /// <summary>A viewer can't turn the server's sharing on or off. One that is off can't be reached.</summary>
     public bool Available => true;
 
@@ -84,9 +87,13 @@ public sealed class RemotePartyService : IPartyService, IDisposable
         }
     }
 
-    private void OnEvent(string name)
+    // A device in the room gets its new state along. Without one, or with one this version can't read, it asks.
+    private void OnEvent(ServerEvent happened)
     {
-        if (name == PartyChangedEvent) Changed?.Invoke();
+        if (happened.Name != PartyChangedEvent) return;
+
+        if (happened.Read<PartyState>() is { Members: not null } state) StatePushed?.Invoke(state);
+        else Changed?.Invoke();
     }
 
     // Whatever changed while the link was down went unheard, so coming back is a change too.

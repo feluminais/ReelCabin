@@ -100,7 +100,7 @@ public class LibraryRepository(
     init {
         scope.launch {
             // The place saved every 10 s of playing comes back as a change. No page shows while a player covers them.
-            monitor.events.filter { it == LIBRARY_CHANGED }.collectLatest {
+            monitor.events.filter { it.name == LIBRARY_CHANGED }.collectLatest {
                 awaitNoPlayer()
                 _changed.tryEmit(Unit)
             }

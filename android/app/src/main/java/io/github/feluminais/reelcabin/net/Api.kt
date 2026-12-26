@@ -130,13 +130,13 @@ public class Api(
     }
 
     /**
-     * The server's events by name, for as long as the connection lasts. The flow ending means the connection dropped
+     * The server's events, for as long as the connection lasts. The flow ending means the connection dropped
      * or went quiet. Only one may be open: the server ends a device's older connection when it opens a new one.
      *
      * [onOpen] runs once the server has taken the connection, before any event: the server sends its headers at once
      * and may then say nothing for a long while.
      */
-    public fun events(onOpen: () -> Unit = {}): Flow<String> = channelFlow {
+    public fun events(onOpen: () -> Unit = {}): Flow<ServerEvent> = channelFlow {
         check(listening.compareAndSet(false, true)) { "Events are already open." }
         try {
             val opened = Opened()
@@ -165,17 +165,21 @@ public class Api(
         }
     }
 
-    private suspend fun readEvents(response: Response, emit: suspend (String) -> Unit) {
+    private suspend fun readEvents(response: Response, emit: suspend (ServerEvent) -> Unit) {
         val source = checkNotNull(response.body).source()
         var name: String? = null
+        var data = ""
         while (true) {
             val line = source.nextLine() ?: break
             if (line.isEmpty()) {
-                val ended = name
+                val ended = name?.let { ServerEvent(it, data) }
                 name = null
+                data = ""
                 if (ended != null) emit(ended)
             } else if (line.startsWith(EVENT_FIELD)) {
                 name = line.substring(EVENT_FIELD.length).trim()
+            } else if (line.startsWith(DATA_FIELD)) {
+                data = line.substring(DATA_FIELD.length).trim()
             }
         }
     }
@@ -384,6 +388,7 @@ public class Api(
         const val SCHEME = "https://"
         const val API_PATH = "/api/v1/"
         const val EVENT_FIELD = "event:"
+        const val DATA_FIELD = "data:"
         const val NOT_MODIFIED = 304
         const val RANGE_NOT_SATISFIABLE = 416
         const val SILENCE_LIMIT_S = 45L

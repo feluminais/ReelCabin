@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using ReelCabin.Core.Library;
 
@@ -5,6 +6,11 @@ namespace ReelCabin.Core.Party;
 
 /// <summary>Who calls the hub: the seat they take and what they may reach as of this call.</summary>
 public sealed record PartyGuest(PartySeat Seat, Viewer Viewer);
+
+/// <summary>What a change to the hub's rooms means for each device.</summary>
+/// <param name="States">By seat id, the new state of the room each seated device is in. A device that isn't here is in no
+/// room that changed, and all it may hear is that something did.</param>
+public sealed record PartyNews(IReadOnlyDictionary<int, PartyState> States);
 
 /// <summary>
 /// Every watch-together room the sharing server holds. Request threads and the hub's own timer call in at once, so one
@@ -28,8 +34,11 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
     private ITimer? _ticker;
     private bool _disposed;
 
-    /// <summary>A room's <see cref="PartyState.Seq"/> moved, or a room came or went.</summary>
-    public event Action? Changed;
+    /// <summary>
+    /// A room's <see cref="PartyState.Seq"/> moved, or a room came or went. Two changes at once can be raised the wrong
+    /// way round, which the Seq tells.
+    /// </summary>
+    public event Action<PartyNews>? Changed;
 
     /// <summary>The rooms whose file the viewer can reach.</summary>
     public IReadOnlyList<PartySummary> List(Viewer viewer)
@@ -57,6 +66,7 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
             startS = 0;
 
         PartyState state;
+        PartyNews news;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -67,9 +77,10 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
             _rooms.Add(room.Party.Id, room);
             _ticker ??= time.CreateTimer(_ => Tick(), null, PartyRules.TickEvery, PartyRules.TickEvery);
             state = StateOf(room, who.Seat.Id, nowMs);
+            news = News(nowMs);
         }
 
-        Changed?.Invoke();
+        Changed?.Invoke(news);
         return state;
     }
 
@@ -105,12 +116,7 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
     public void Leave(int seatId, string id)
     {
         ArgumentNullException.ThrowIfNull(id);
-        bool changed;
-        lock (_gate)
-            changed = _rooms.GetValueOrDefault(id) is { } room && IsMember(room, seatId) && Remove(room, seatId, NowMs());
-
-        if (changed)
-            Changed?.Invoke();
+        Change(nowMs => _rooms.GetValueOrDefault(id) is { } room && IsMember(room, seatId) && Remove(room, seatId, nowMs));
     }
 
     /// <summary>
@@ -172,49 +178,29 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
     }
 
     /// <summary>Takes every device of the account out of its room.</summary>
-    public void RemoveAccount(int userId)
+    public void RemoveAccount(int userId) => Change(nowMs =>
     {
-        bool changed;
-        lock (_gate)
+        var changed = false;
+        foreach (var room in _rooms.Values.ToList())
         {
-            var nowMs = NowMs();
-            changed = false;
-            foreach (var room in _rooms.Values.ToList())
-            {
-                foreach (var seat in room.Party.Seats.Where(s => s.UserId == userId))
-                    changed |= Remove(room, seat.Id, nowMs);
-            }
+            foreach (var seat in room.Party.Seats.Where(s => s.UserId == userId))
+                changed |= Remove(room, seat.Id, nowMs);
         }
 
-        if (changed)
-            Changed?.Invoke();
-    }
+        return changed;
+    });
 
     /// <summary>Takes the device out of whichever room it is in.</summary>
-    public void RemoveDevice(int deviceId)
-    {
-        bool changed;
-        lock (_gate)
-            changed = LeaveAny(deviceId, NowMs());
-
-        if (changed)
-            Changed?.Invoke();
-    }
+    public void RemoveDevice(int deviceId) => Change(nowMs => LeaveAny(deviceId, nowMs));
 
     /// <summary>Closes every room.</summary>
-    public void EndAll()
+    public void EndAll() => Change(_ =>
     {
-        bool changed;
-        lock (_gate)
-        {
-            changed = _rooms.Count > 0;
-            _rooms.Clear();
-            StopTickerIfIdle();
-        }
-
-        if (changed)
-            Changed?.Invoke();
-    }
+        var changed = _rooms.Count > 0;
+        _rooms.Clear();
+        StopTickerIfIdle();
+        return changed;
+    });
 
     public void Dispose()
     {
@@ -227,26 +213,59 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
     }
 
     /// <summary>Runs each room's <see cref="PartyRoom.Tick"/> and drops the rooms it leaves empty.</summary>
-    internal void Tick()
+    internal void Tick() => Change(nowMs =>
     {
         var changed = false;
+        foreach (var room in _rooms.Values.ToList())
+        {
+            if (!room.Party.Tick(nowMs))
+                continue;
+
+            changed = true;
+            foreach (var gone in room.Viewers.Keys.Except(room.Party.Seats.Select(s => s.Id)).ToList())
+                room.Viewers.Remove(gone);
+            DropIfEmpty(room);
+        }
+
+        return changed;
+    });
+
+    // act runs under the lock, given the time, and returns whether it changed anything.
+    private void Change(Func<long, bool> act)
+    {
+        PartyNews? news;
         lock (_gate)
         {
             var nowMs = NowMs();
-            foreach (var room in _rooms.Values.ToList())
-            {
-                if (!room.Party.Tick(nowMs))
-                    continue;
+            news = act(nowMs) ? News(nowMs) : null;
+        }
 
-                changed = true;
-                foreach (var gone in room.Viewers.Keys.Except(room.Party.Seats.Select(s => s.Id)).ToList())
-                    room.Viewers.Remove(gone);
-                DropIfEmpty(room);
+        if (news is not null)
+            Changed?.Invoke(news);
+    }
+
+    // Called with _gate held, after a change: what every seated device sees of each room that moved since it was last told.
+    private PartyNews News(long nowMs)
+    {
+        var states = new Dictionary<int, PartyState>();
+        foreach (var room in _rooms.Values.Where(r => r.ToldSeq != r.Party.Seq))
+        {
+            room.ToldSeq = room.Party.Seq;
+            foreach (var seat in room.Party.Seats)
+            {
+                try
+                {
+                    states[seat.Id] = StateOf(room, seat.Id, nowMs);
+                }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    // Looking for the next file failed. Without a state the device hears that something changed, and asks.
+                    Trace.TraceWarning($"A room's state couldn't be sent along: {e.Message}");
+                }
             }
         }
 
-        if (changed)
-            Changed?.Invoke();
+        return new PartyNews(states);
     }
 
     // act runs under the lock with a room the caller reaches, and returns true when it changed anything beyond that
@@ -257,9 +276,10 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
         ArgumentNullException.ThrowIfNull(id);
 
         PartyState? state = null;
-        var changed = false;
+        PartyNews? news;
         lock (_gate)
         {
+            var changed = false;
             if (_rooms.GetValueOrDefault(id) is not { } room)
                 return null;
 
@@ -287,10 +307,12 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
                 changed = act(room, nowMs) | room.Party.Seq != seq;
                 state = StateOf(room, who.Seat.Id, nowMs);
             }
+
+            news = changed ? News(nowMs) : null;
         }
 
-        if (changed)
-            Changed?.Invoke();
+        if (news is not null)
+            Changed?.Invoke(news);
         return state;
     }
 
@@ -331,27 +353,22 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
 
     // viewer, when given, replaces the stored one of each seat that matches. A seat whose check fails leaves like one
     // that lost its access, and the checks after it still run.
-    private void RemoveWhere(Func<PartySeat, bool> which, Viewer? viewer = null)
+    private void RemoveWhere(Func<PartySeat, bool> which, Viewer? viewer = null) => Change(nowMs =>
     {
         var changed = false;
-        lock (_gate)
+        foreach (var room in _rooms.Values.ToList())
         {
-            var nowMs = NowMs();
-            foreach (var room in _rooms.Values.ToList())
+            foreach (var seat in room.Party.Seats.Where(which))
             {
-                foreach (var seat in room.Party.Seats.Where(which))
-                {
-                    if (viewer is not null)
-                        room.Viewers[seat.Id] = viewer;
-                    if (!StillReaches(room.Viewers[seat.Id], room.Party.File.FileId))
-                        changed |= Remove(room, seat.Id, nowMs);
-                }
+                if (viewer is not null)
+                    room.Viewers[seat.Id] = viewer;
+                if (!StillReaches(room.Viewers[seat.Id], room.Party.File.FileId))
+                    changed |= Remove(room, seat.Id, nowMs);
             }
         }
 
-        if (changed)
-            Changed?.Invoke();
-    }
+        return changed;
+    });
 
     // Called with _gate held.
     private bool LeaveAny(int seatId, long nowMs, Room? except = null)
@@ -418,6 +435,9 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
 
         /// <summary>By seat id, one per member.</summary>
         public Dictionary<int, Viewer> Viewers { get; } = [];
+
+        /// <summary>The Seq its members were last told of.</summary>
+        public long ToldSeq { get; set; }
 
         /// <summary>The Seq, host and host's access <see cref="CanMoveOn"/> was worked out for.</summary>
         public (long Seq, int HostId, Viewer Viewer)? MoveOnAsked { get; set; }

@@ -80,13 +80,14 @@ public interface PartySeat {
 
 /**
  * This phone's seat in one watch-together room at a time. It asks for the room's file in the built-in player through
- * [opens], keeps the seated player in step every [PartyRules.tickEvery] through a [PartyReconciler], and sends the room
- * a status every [PartyRules.statusEvery]. Leaving, or the room going, leaves the player playing on its own.
+ * [opens], keeps the seated player in step through a [PartyReconciler], at every change to the room and every
+ * [PartyRules.tickEvery], and sends the room a status every [PartyRules.statusEvery]. Leaving, or the room going, leaves
+ * the player playing on its own.
  *
- * Only the built-in player joins: another app's player can't be driven. The tick, the fetch after a change and the
- * calls below take turns under one gate. A tick that finds it taken is skipped. A server that can't be reached makes the
- * session out of sync: the player is left alone and each tick asks to rejoin. The app out of sight for more than
- * [LEAVE_IN_BACKGROUND_AFTER] leaves the session.
+ * Only the built-in player joins: another app's player can't be driven. The tick, the wake that a change to the room
+ * gives and the calls below take turns under one gate. A tick that finds it taken is skipped, and a wake waits. A server
+ * that can't be reached makes the session out of sync: the player is left alone and each tick asks to rejoin. The app out
+ * of sight for more than [LEAVE_IN_BACKGROUND_AFTER] leaves the session.
  *
  * Keep in step with PartySession.cs: when it reports, rejoins and ends decides how the room sees this phone.
  *
@@ -114,11 +115,19 @@ public class PartySession(
     private var rewoundAtMs: Long? = null
     private var seen: Seen? = null
 
+    // The room the player last followed.
+    private var followedRoom: PartyState? = null
+
     // The player a person skipped to the end of the file, while it stays there.
     private var personEnd: Player? = null
 
     @Volatile
     private var clock = ServerClock(monotonicMs, wallMs)
+
+    // The newest state the server sent by itself, whichever room it is of: one can come before the join it follows is
+    // answered.
+    @Volatile
+    private var pushedRoom: PartyState? = null
 
     // The seated player, the background timer and when the app went out of sight, taken and read from the main thread
     // and the ticks.
@@ -150,7 +159,15 @@ public class PartySession(
     public val opens: Flow<PartyOpen> = _opens.receiveAsFlow()
 
     init {
-        scope.launch { service.changed.collect { refresh() } }
+        scope.launch {
+            service.news.collect { news ->
+                if (news is PartyNews.State) {
+                    val known = pushedRoom
+                    if (known == null || known.id != news.room.id || news.room.seq > known.seq) pushedRoom = news.room
+                }
+                wake(fetch = news is PartyNews.Changed)
+            }
+        }
     }
 
     /** Opens a room on the file with this phone as host, paused until Start. Null, or why it couldn't. */
@@ -165,7 +182,7 @@ public class PartySession(
         gate.withLock {
             val id = id ?: return
             val now = _state.value ?: return
-            if (!now.outOfSync) ask { service.command(id, PartyCommand(kind, null, now.room.seq)) }
+            if (!now.outOfSync) askAndFollow { service.command(id, PartyCommand(kind, null, now.room.seq)) }
         }
     }
 
@@ -256,8 +273,10 @@ public class PartySession(
         id = room.id
         reconciler = PartyReconciler()
         reported = null
-        requested = room.fileId
+        followedRoom = null
         _state.value = PartySessionState(room, pingMs = fresh.lastTripMs)
+        takePushed()
+        requested = room.fileId
         _opens.trySend(PartyOpen(room.titleId, room.fileId))
         ticker = scope.launch {
             while (isActive) {
@@ -271,26 +290,60 @@ public class PartySession(
     private suspend fun tick() {
         if (!gate.tryLock()) return
         try {
-            val id = id ?: return
-            val now = _state.value ?: return
-            if (now.outOfSync) return rejoin(id)
-
-            val room = now.room
-            val seated = synchronized(seatGate) { seat }
-            if (seated?.fileId != room.fileId && requested != room.fileId) {
-                requested = room.fileId
-                _opens.trySend(PartyOpen(room.titleId, room.fileId))
-            }
-            val player = seated?.takeIf { it.fileId == room.fileId }?.player
-            val snapshot = player?.let { snapshotOf(it, room) }
-
-            for (action in reconciler.step(room, snapshot, clock.nowMs)) {
-                if (!run(id, action, player)) return
-            }
-            report(id, reconciler.reported, snapshot?.positionS)
+            follow()
         } finally {
             gate.unlock()
         }
+    }
+
+    // Unlike a tick it waits its turn: it knows of a change that whatever holds the gate may not.
+    private suspend fun wake(fetch: Boolean) {
+        gate.withLock {
+            val id = id ?: return
+            takePushed()
+            if (fetch && _state.value?.outOfSync == false && !ask { service.get(id) }) return
+
+            // A change to the members alone asks nothing of the player.
+            if (_state.value?.outOfSync == true || !isFollowed()) follow()
+        }
+    }
+
+    // Called with the gate held. For a call that a person made: what the room says to it reaches the player at once.
+    private suspend fun askAndFollow(call: suspend () -> Outcome<PartyState?>) {
+        if (ask(call) && !isFollowed()) follow()
+    }
+
+    private fun isFollowed(): Boolean {
+        val room = _state.value?.room ?: return false
+        return followedRoom?.samePlayback(room) == true
+    }
+
+    // Called with the gate held. A step's own requests can bring a room newer than the one it went by, which gets a step
+    // too. One is enough: a room that keeps changing wakes the session each time.
+    private suspend fun follow() {
+        if (step() && !isFollowed()) step()
+    }
+
+    // Called with the gate held. False when the session ended or is out of step with the server.
+    private suspend fun step(): Boolean {
+        val id = id ?: return false
+        val now = _state.value ?: return false
+        if (now.outOfSync) return rejoin(id)
+
+        val room = now.room
+        followedRoom = room
+        val seated = synchronized(seatGate) { seat }
+        if (seated?.fileId != room.fileId && requested != room.fileId) {
+            requested = room.fileId
+            _opens.trySend(PartyOpen(room.titleId, room.fileId))
+        }
+        val player = seated?.takeIf { it.fileId == room.fileId }?.player
+        val snapshot = player?.let { snapshotOf(it, room) }
+
+        for (action in reconciler.step(room, snapshot, clock.nowMs)) {
+            if (!run(id, action, player)) return false
+        }
+        return report(id, reconciler.reported, snapshot?.positionS)
     }
 
     /**
@@ -329,11 +382,13 @@ public class PartySession(
     }
 
     // Called with the gate held. The reconciler starts afresh: whatever the player did meanwhile was nobody's command.
-    private suspend fun rejoin(id: String) {
-        if (!ask { service.join(id) }) return
+    private suspend fun rejoin(id: String): Boolean {
+        if (!ask { service.join(id) }) return false
         _state.update { it?.copy(outOfSync = false) }
         reconciler = PartyReconciler()
         reported = null
+        followedRoom = null
+        return true
     }
 
     // Called with the gate held. False when the session ended or lost the server.
@@ -352,12 +407,13 @@ public class PartySession(
     }
 
     // Called with the gate held. Silent members are dropped, so the status goes out every StatusEvery whatever happens.
-    private suspend fun report(id: String, state: MemberState, positionS: Double?) {
+    // False when the session ended or lost the server.
+    private suspend fun report(id: String, state: MemberState, positionS: Double?): Boolean {
         val nowMs = monotonicMs()
-        if (state == reported && nowMs - reportedAtMs < PartyRules.statusEvery.inWholeMilliseconds) return
+        if (state == reported && nowMs - reportedAtMs < PartyRules.statusEvery.inWholeMilliseconds) return true
         reported = state
         reportedAtMs = nowMs
-        ask { service.report(id, PartyStatus(state, positionS)) }
+        return ask { service.report(id, PartyStatus(state, positionS)) }
     }
 
     /**
@@ -394,23 +450,28 @@ public class PartySession(
         }
 
         clock.sample(sent, monotonicMs(), reply.nowMs)
-        val current = _state.value ?: return false
+        takeIn(reply)
+        return _state.value != null
+    }
+
+    // Called with the gate held. A state that came by itself says nothing of the clock: how long it was on its way is
+    // unknown.
+    private fun takePushed() {
+        val room = pushedRoom ?: return
+        if (room.id == id && _state.value?.outOfSync == false) takeIn(room)
+    }
+
+    // Called with the gate held. Makes it the session's room, unless that is newer.
+    private fun takeIn(reply: PartyState) {
+        val current = _state.value ?: return
         if (reply.seq < current.room.seq) {
             _state.value = current.copy(pingMs = clock.lastTripMs)
-            return true
+            return
         }
         val notice = current.notice.takeIf {
             reply.control == noticeControl && restricted(reply) == restricted(current.room)
         }
         _state.value = current.copy(room = reply, notice = notice, pingMs = clock.lastTripMs)
-        return true
-    }
-
-    private suspend fun refresh() {
-        gate.withLock {
-            val id = id ?: return
-            if (_state.value?.outOfSync == false) ask { service.get(id) }
-        }
     }
 
     private suspend fun leaveInBackground() {
@@ -437,6 +498,7 @@ public class PartySession(
         id = null
         requested = null
         reported = null
+        followedRoom = null
         _endedWithRoom.value = null
         rewoundAtMs = null
         seen = null

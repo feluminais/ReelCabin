@@ -1,6 +1,7 @@
 package io.github.feluminais.reelcabin.party
 
 import io.github.feluminais.reelcabin.net.PartyCommand
+import io.github.feluminais.reelcabin.net.PartyState
 
 /** What a player does, as the follower reads it. */
 public data class PlayerSnapshot(val playing: Boolean, val positionS: Double)
@@ -25,3 +26,8 @@ public sealed interface PartyAction {
 
     public data class Notice(val notice: PartyNotice) : PartyAction
 }
+
+/** Whether [other] asks the same of a player: it differs in who is in the room at most. */
+internal fun PartyState.samePlayback(other: PartyState): Boolean =
+    id == other.id && fileId == other.fileId && started == other.started && playing == other.playing &&
+        positionS == other.positionS && atMs == other.atMs && ended == other.ended

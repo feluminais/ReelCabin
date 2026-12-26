@@ -71,6 +71,7 @@ public sealed class ApiClient(
     : IDisposable
 {
     private const string EventField = "event:";
+    private const string DataField = "data:";
 
     // Each kind in each order, and the rows of Home, are fewer.
     private const int MostLists = 32;
@@ -233,7 +234,7 @@ public sealed class ApiClient(
     }
 
     /// <summary>
-    /// The server's events by name, for as long as the connection lasts. The sequence ending means the connection
+    /// The server's events, for as long as the connection lasts. The sequence ending means the connection
     /// dropped. <see cref="ConnectionEvent.Listening"/> is reported once the server has taken it.
     /// </summary>
     /// <exception cref="InvalidOperationException">
@@ -241,7 +242,7 @@ public sealed class ApiClient(
     /// ending each other.
     /// </exception>
     /// <inheritdoc cref="Get{T}"/>
-    public async IAsyncEnumerable<string> EventsAsync([EnumeratorCancellation] CancellationToken ct)
+    public async IAsyncEnumerable<ServerEvent> EventsAsync([EnumeratorCancellation] CancellationToken ct)
     {
         if (Interlocked.Exchange(ref _listening, 1) == 1) throw new InvalidOperationException("Events are already open.");
 
@@ -254,17 +255,23 @@ public sealed class ApiClient(
             report(ConnectionEvent.Listening);
 
             string? name = null;
+            var data = "";
             while (await NextLineAsync(reader, read.Token, ct) is { } line)
             {
                 quiet.CancelAfter(SilenceLimit);
                 if (line.Length == 0)
                 {
-                    if (name is not null) yield return name;
+                    if (name is not null) yield return new ServerEvent(name, data);
                     name = null;
+                    data = "";
                 }
                 else if (line.StartsWith(EventField, StringComparison.Ordinal))
                 {
                     name = line[EventField.Length..].Trim();
+                }
+                else if (line.StartsWith(DataField, StringComparison.Ordinal))
+                {
+                    data = line[DataField.Length..].Trim();
                 }
             }
         }

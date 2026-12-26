@@ -19,7 +19,7 @@ import kotlin.time.DurationUnit
  * make it. Anything else follows the room. A player that sits on this app's seek before it runs on is seeked that much
  * further ahead next time the room is playing.
  *
- * A flip to paused is acted on a step late: a player at the end of the file shows paused just before it says it ended.
+ * A flip to paused is acted on a tick late: a player at the end of the file shows paused just before it says it ended.
  * From [playerEnded] on, the player is left alone until it plays on or the room moves to another file. A room that has
  * not ended [PartyRules.endConfirmAfter] after the player did plays on without it: that end was a dropped stream, and the
  * player follows the room again.
@@ -49,8 +49,8 @@ public class PartyReconciler {
     // playerEnded came since the last step, so the snapshot of this step may still be from before the end.
     private var endedJustNow = false
 
-    // The player flipped to paused at the last step and that flip waits for this one.
-    private var pauseHeld = false
+    // The step that saw the player flip to paused, while that flip waits.
+    private var pauseHeldMs: Long? = null
 
     // How long the player last sat on this app's seek before it ran on, capped at SeekGap. Kept across files: it belongs
     // to the player and the stream it reads.
@@ -88,15 +88,8 @@ public class PartyReconciler {
         reported = report(state, player, nowS, serverNowMs)
         bufferingSinceMs = if (reported == MemberState.Buffering) bufferingSinceMs ?: serverNowMs else null
 
-        // At the end of the file a player shows paused just before it says it ended, so a flip to paused waits a step.
-        // Once it ended, nobody paused it.
-        val pausedFlip = flipped && !player.playing
-        if (pausedFlip && !pauseHeld && !ended && !state.ended) {
-            pauseHeld = true
-            return emptyList()
-        }
+        if (holds(pausedFlip = flipped && !player.playing, over = ended || state.ended, serverNowMs)) return emptyList()
 
-        if (!pausedFlip) pauseHeld = false
         last = player
         lastAtMs = serverNowMs
 
@@ -109,10 +102,20 @@ public class PartyReconciler {
         }
     }
 
+    // At the end of the file a player shows paused just before it says it ended, so a flip to paused waits for the next
+    // tick. Once it is [over], nobody paused it. The wait is counted in time, since a room change takes a step of its own
+    // right after another one, and up to half a tick, since a tick can come a little early.
+    private fun holds(pausedFlip: Boolean, over: Boolean, nowMs: Long): Boolean {
+        val heldMs = pauseHeldMs
+        val holds = pausedFlip && !over && (heldMs == null || nowMs - heldMs < PAUSE_HELD_FOR_MS)
+        if (holds) pauseHeldMs = heldMs ?: nowMs else if (!pausedFlip) pauseHeldMs = null
+        return holds
+    }
+
     // What the player did while it couldn't say is nobody's move.
     private fun lost() {
         last = null
-        pauseHeld = false
+        pauseHeldMs = null
         playingSince.clear()
         bufferingSinceMs = null
         reported = if (ended) MemberState.Ended else MemberState.Loading
@@ -271,7 +274,7 @@ public class PartyReconciler {
         endedAtMs = null
         bufferingSinceMs = null
         endedJustNow = false
-        pauseHeld = false
+        pauseHeldMs = null
         playingSince.clear()
     }
 
@@ -297,6 +300,7 @@ public class PartyReconciler {
         private val STALL_AFTER_MS = PartyRules.stallAfter.toDouble(DurationUnit.MILLISECONDS)
         private val STATUS_EVERY_MS = PartyRules.statusEvery.toDouble(DurationUnit.MILLISECONDS)
         private val END_CONFIRM_AFTER_MS = PartyRules.endConfirmAfter.toDouble(DurationUnit.MILLISECONDS)
+        private val PAUSE_HELD_FOR_MS = PartyRules.tickEvery.toDouble(DurationUnit.MILLISECONDS) / 2
 
         /** Where the room's playback is at [nowMs], in seconds. */
         public fun expectedS(state: PartyState, nowMs: Long): Double =

@@ -99,6 +99,11 @@ public sealed record PartyState(
 {
     public bool CanSteer(int memberId) => Members.Any(m => m.Id == memberId &&
         (m.IsHost || Control == PartyControl.Anyone && !m.PlaybackRestricted));
+
+    /// <summary>Whether <paramref name="other"/> asks the same of a player: it differs in who is in the room at most.</summary>
+    internal bool SamePlayback(PartyState other) =>
+        (Id, FileId, Started, Playing, PositionS, AtMs, Ended)
+        == (other.Id, other.FileId, other.Started, other.Playing, other.PositionS, other.AtMs, other.Ended);
 }
 
 /// <summary>A room as the list of rooms shows it.</summary>

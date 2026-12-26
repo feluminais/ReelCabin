@@ -109,7 +109,7 @@ public class PartyBarViewModel(private val session: PartySession, private val se
         viewModelScope.launch {
             roomsVisible.collectLatest { visible ->
                 if (visible) {
-                    merge(flowOf(Unit), service.changed).conflate().collect {
+                    merge(flowOf(PartyNews.Changed), service.news).conflate().collect {
                         _all.value = (service.list() as? Outcome.Ok)?.value.orEmpty()
                     }
                 }

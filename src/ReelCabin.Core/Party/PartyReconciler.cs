@@ -34,7 +34,7 @@ public abstract record PartyAction
 /// move like one a step has seen.
 /// </para>
 /// <para>
-/// A flip to paused is acted on a step late: a player at the end of the file shows paused just before it says it ended.
+/// A flip to paused is acted on a tick late: a player at the end of the file shows paused just before it says it ended.
 /// From <see cref="PlayerEnded"/> on, the player is left alone until it plays on or the room moves to another file. A
 /// room that has not ended <see cref="PartyRules.EndConfirmAfter"/> after the player did plays on without it: that end
 /// was a dropped stream, and the player follows the room again.
@@ -66,8 +66,8 @@ public sealed class PartyReconciler
     // PlayerEnded came since the last step, so the snapshot of this step may still be from before the end.
     private bool _endedJustNow;
 
-    // The player flipped to paused at the last step and that flip waits for this one.
-    private bool _pauseHeld;
+    // The step that saw the player flip to paused, while that flip waits.
+    private long? _pauseHeldMs;
 
     // The player said it plays, or pauses, since the last step that took its snapshot as the one to compare with.
     private bool _playedSince;
@@ -100,7 +100,7 @@ public sealed class PartyReconciler
         {
             // What the player did while it couldn't say is nobody's move.
             _last = null;
-            _pauseHeld = false;
+            _pauseHeldMs = null;
             (_playedSince, _pausedSince) = (false, false);
             _playingSince.Clear();
             _bufferingSinceMs = null;
@@ -140,17 +140,19 @@ public sealed class PartyReconciler
         Reported = Report(state, now, nowS, serverNowMs);
         _bufferingSinceMs = Reported == MemberState.Buffering ? _bufferingSinceMs ?? serverNowMs : null;
 
-        // At the end of the file a player shows paused just before it says it ended, so a flip to paused waits a step.
-        // Once it ended, nobody paused it.
+        // At the end of the file a player shows paused just before it says it ended, so a flip to paused waits for the next
+        // tick. Once it ended, nobody paused it. The wait is counted in time, since a room change takes a step of its own
+        // right after another one, and up to half a tick, since a tick can come a little early.
         var pausedFlip = flipped && !now.Playing;
-        if (pausedFlip && !_pauseHeld && !_ended && !state.Ended)
+        var waited = _pauseHeldMs is { } heldMs && serverNowMs - heldMs >= PartyRules.TickEvery.TotalMilliseconds / 2;
+        if (pausedFlip && !waited && !_ended && !state.Ended)
         {
-            _pauseHeld = true;
+            _pauseHeldMs ??= serverNowMs;
             return [];
         }
 
         if (!pausedFlip)
-            _pauseHeld = false;
+            _pauseHeldMs = null;
         _last = now;
         _lastAtMs = serverNowMs;
         (_playedSince, _pausedSince) = (false, false);
@@ -323,7 +325,7 @@ public sealed class PartyReconciler
         _endedAtMs = null;
         _bufferingSinceMs = null;
         _endedJustNow = false;
-        _pauseHeld = false;
+        _pauseHeldMs = null;
         (_playedSince, _pausedSince) = (false, false);
         _playingSince.Clear();
     }

@@ -19,6 +19,8 @@ import io.github.feluminais.reelcabin.net.testApi
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -79,11 +81,28 @@ class PartyServiceTest {
     fun PartyChanged_RaisesChanged() = runTest {
         routes.on("ping") { ping() }.on("events") { openEvents("event: party-changed\ndata: \n\n") }
         val (service, monitor) = service()
-        val changed = async(start = CoroutineStart.UNDISPATCHED) { service.changed.first() }
+        val news = async(start = CoroutineStart.UNDISPATCHED) { service.news.first() }
 
         backgroundScope.launch { monitor.run() }
 
-        changed.await()
+        assertEquals(PartyNews.Changed, news.await())
+    }
+
+    // The server sends a phone in the room its new state along, so no request follows. One this version can't read is
+    // asked for instead.
+    @Test
+    fun PartyChanged_WithTheRoom_BringsItsState() = runTest {
+        val state = fixture("PartyState").replace("\n", "").replace("\r", "")
+        routes.on("ping") { ping() }
+            .on("events") { openEvents("event: party-changed\ndata: $state\n\nevent: party-changed\ndata: {\"id\":7}\n\n") }
+        val (service, monitor) = service()
+        val news = async(start = CoroutineStart.UNDISPATCHED) { service.news.take(2).toList() }
+
+        backgroundScope.launch { monitor.run() }
+
+        val (first, second) = news.await()
+        assertEquals("room-id", (first as PartyNews.State).room.id)
+        assertEquals(PartyNews.Changed, second)
     }
 
     private fun TestScope.service(): Pair<RemotePartyService, ConnectionMonitor> {

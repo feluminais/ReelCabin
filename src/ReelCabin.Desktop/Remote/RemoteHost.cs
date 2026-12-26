@@ -91,10 +91,10 @@ public sealed class RemoteHost(
     private void OnStreamLost(int fileId, string url, string reason) => _ = playback.AbandonAsync(fileId, url, reason);
 
     // Paused players don't read, so without this one hears nothing until they press play.
-    private void OnEvent(string name)
+    private void OnEvent(ServerEvent happened)
     {
-        if (name == StreamStoppedEvent) _ = playback.AbandonCurrentAsync(source.ReasonFor(ApiErrorCode.StreamStopped));
-        else if (name == AccountChangedEvent) _ = Task.Run(SyncAccountAsync);
+        if (happened.Name == StreamStoppedEvent) _ = playback.AbandonCurrentAsync(source.ReasonFor(ApiErrorCode.StreamStopped));
+        else if (happened.Name == AccountChangedEvent) _ = Task.Run(SyncAccountAsync);
     }
 
     // Only the monitor's own state counts here. A slow request doesn't change it, so it can't cost a viewer the player.
