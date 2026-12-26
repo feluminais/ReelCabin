@@ -168,7 +168,7 @@ public sealed class PlayerPanelsTests
 
         rig.Click(Row(rig, "Name 201"));
         await Ui.WaitUntil(() => rig.Playback.Played.Count == 1);
-        Assert.Equal(201, rig.Playback.Played[0].FileId);
+        Assert.Equal((201, PlayerDetector.BuiltInId), (rig.Playback.Played[0].FileId, rig.Playback.Players[0]));
     }
 
     [AvaloniaFact]

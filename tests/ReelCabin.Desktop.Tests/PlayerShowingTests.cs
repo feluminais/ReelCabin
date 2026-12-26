@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using ReelCabin.Core.Players;
 using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Remote;
 using ReelCabin.Desktop.Player;
@@ -305,7 +306,7 @@ public sealed class PlayerShowingTests
 
         rig.Click(buttons[0]);
         await Ui.WaitUntil(() => rig.Playback.Played.Count == 1);
-        Assert.Equal(7, rig.Playback.Played[0].FileId);
+        Assert.Equal((7, PlayerDetector.BuiltInId), (rig.Playback.Played[0].FileId, rig.Playback.Players[0]));
 
         rig.Click(buttons[1]);
         rig.Click(rig.View.PanelLayer.GetVisualDescendants().OfType<Player.Panels.PanelRow>().Single());

@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Microsoft.Data.Sqlite;
 using ReelCabin.Core.Credits;
+using ReelCabin.Core.Players;
 using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Storage;
@@ -55,7 +56,7 @@ public sealed class PlayerLaterTests
         Assert.NotNull(Card(rig));
         rig.Click(Card(rig)!.Press);
         await Ui.WaitUntil(() => rig.Playback.Played.Count == 1);
-        Assert.Equal(8, rig.Playback.Played[0].FileId);
+        Assert.Equal((8, PlayerDetector.BuiltInId), (rig.Playback.Played[0].FileId, rig.Playback.Players[0]));
     }
 
     [AvaloniaFact]

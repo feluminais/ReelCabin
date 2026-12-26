@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia.Threading;
 using ReelCabin.Core.Party;
+using ReelCabin.Core.Players;
 using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Settings;
@@ -256,9 +257,10 @@ public sealed partial class PlayerModel
         else Player!.Pause();
     }
 
-    private void PlayFile(int? fileId, string? playerId = null) => _ = StartAsync(fileId, playerId);
+    private void PlayFile(int? fileId, string playerId = PlayerDetector.BuiltInId) => _ = StartAsync(fileId, playerId);
 
-    private async Task StartAsync(int? fileId, string? playerId = null)
+    // Here unless another player is asked for: the one chosen in Settings may not be this one.
+    private async Task StartAsync(int? fileId, string playerId = PlayerDetector.BuiltInId)
     {
         if (fileId is not { } id) return;
         SaveNow(); // the next film starts with it
