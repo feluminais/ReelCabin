@@ -68,7 +68,9 @@ public sealed record DataPaths(string Database, string Settings, string Images, 
 /// <param name="RescanAll">The palette's "Rescan library", or null when this PC has nothing to scan.</param>
 /// <param name="Folders">The Folders page, or null when the folders are on someone else's PC.</param>
 /// <param name="Sharing">The Sharing page, which only the owner's PC has.</param>
-internal sealed record ShellParts(Func<Task> IdentifyPending, Func<Task>? RescanAll, FoldersViewModel? Folders, SharingViewModel? Sharing);
+/// <param name="Addons">The Addons page, or null on a joined PC: addons work on the library's files, which are on the owner's.</param>
+internal sealed record ShellParts(
+    Func<Task> IdentifyPending, Func<Task>? RescanAll, FoldersViewModel? Folders, SharingViewModel? Sharing, AddonsViewModel? Addons);
 
 /// <summary>
 /// Builds the service graph. Every Core service is a singleton. Building and resolving starts nothing (no scan, no
@@ -429,12 +431,23 @@ public static class Composition
         });
         services.AddSingleton(sp =>
         {
+            var dialogs = sp.GetRequiredService<Dialogs>();
+            return new AddonsViewModel(
+                sp.GetRequiredService<AddonManager>(),
+                sp.GetRequiredService<ActivityHub>(),
+                dialogs.PickAddonAsync,
+                (prompt, danger) => dialogs.ConfirmAsync(prompt.Question, prompt.Yes, danger, prompt.Detail),
+                FileExplorer.Open);
+        });
+        services.AddSingleton(sp =>
+        {
             var host = sp.GetRequiredService<AppHost>();
             return new ShellParts(
                 () => Task.Run(host.IdentifyPendingAsync),
                 sp.GetRequiredService<FolderActions>().RescanAllAsync,
                 sp.GetRequiredService<FoldersViewModel>(),
-                sp.GetRequiredService<SharingViewModel>());
+                sp.GetRequiredService<SharingViewModel>(),
+                sp.GetRequiredService<AddonsViewModel>());
         });
         services.AddSingleton(sp =>
         {
@@ -674,7 +687,8 @@ public static class Composition
                 sp.GetRequiredService<AppCapabilities>(),
                 sp.GetService<ConnectionPanelViewModel>(),
                 sp.GetService<IFacetSearch>(),
-                guide);
+                guide,
+                parts.Addons);
         });
     }
 

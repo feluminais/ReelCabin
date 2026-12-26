@@ -81,7 +81,7 @@ public static class RemoteComposition
         services.AddSingleton<IPartyService>(sp => new RemotePartyService(sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<ConnectionMonitor>()));
 
         services.AddSingleton(sp => AppCapabilities.Remote(sp.GetRequiredService<ConnectionMonitor>()));
-        services.AddSingleton(new ShellParts(() => Task.CompletedTask, RescanAll: null, Folders: null, Sharing: null));
+        services.AddSingleton(new ShellParts(() => Task.CompletedTask, RescanAll: null, Folders: null, Sharing: null, Addons: null));
         services.AddSingleton(sp => new RemoteHost(
             sp.GetRequiredService<ActivityHub>(),
             sp.GetRequiredService<ConnectionMonitor>(),
