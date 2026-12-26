@@ -154,8 +154,9 @@ alone.
 
 1. Open a title's page and press **Watch together** beside Play, or choose **Watch together** in an episode's right-click
    menu. The file opens paused in your player, where you last stopped, and you are the host.
-2. The **Watch together** window opens with the title, participants and room activity. Close the library window to
-   send it to the tray. Open the room again from the tray menu or the shortcut above the library.
+2. The built-in player shows the participants over the film. With any other player the **Watch together** window opens
+   with the title, participants and room activity. Close the library window to send it to the tray. Open the room again
+   from the tray menu or the shortcut above the library.
 3. The others see a line such as "Anna is watching Dune" on Home and press **Join**. Home lists a room to the people
    whose folders hold its file.
 4. When the participants are ready, the host presses **Start**. Until then every player stays paused.
@@ -178,8 +179,9 @@ When an episode of a show ends and the next episode is there to play, the host g
 next episode for everyone, paused at its start, and the host presses **Start** again. Anyone whose folders don't hold
 that episode leaves the room.
 
-A room has a chat. On the phone, tap the room's status at the top of the player and choose **Chat**. New messages show
-over the video for a few seconds: **Settings > Playback > Chat over the video** turns that off. The sharing PC keeps a
+A room has a chat. In the built-in player on a PC, press **Chat** in the row of controls, or Enter to write a message. On
+the phone, tap the room's status at the top of the player and choose **Chat**. New messages show over the video for a few
+seconds: **Settings > Playback > Chat over the video** turns that off. The sharing PC keeps a
 room's last 200 lines in memory, never on disk, and they are gone when the room ends. Someone the host blocks can no
 longer read or write in it.
 

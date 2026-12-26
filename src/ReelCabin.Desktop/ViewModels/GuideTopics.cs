@@ -505,6 +505,18 @@ public static class GuideTopics
                     "Under Player, pick a player, or choose Other program… for any other.",
                 ], Numbered: true),
                 new("Player capabilities", [], Table: PlayerTable),
+                new("Built-in player",
+                [
+                    "Ends at (in the row of controls): the time the film ends without its credits. Click it to count them in.",
+                    "Audio and subtitles (in the row of controls): a track you pick is kept for the movie or show. To add a subtitle file, choose Add file… or drop the file on the picture.",
+                    "Show after skipping back (in Audio and subtitles, while subtitles are off): skipping back turns them on until the place you skipped from.",
+                    "Next episode: appears when the credits start, or 90 seconds before the end when their start isn't known.",
+                    "Quality (on a film from a shared library): shows when the sharing PC has an addon that converts video.",
+                    "Mini player (in the row of controls, or in More): a small window that stays on top of other programs. Double-click it to go back.",
+                    "More (the three dots, or right-click the picture): chapters, picture fit, sleep timer, playback info and other players.",
+                    "Credits start here (in More, on the PC with the files): sets where the credits start in this file.",
+                    "Keys: see Settings > Shortcuts.",
+                ]),
                 new("Notes",
                 [
                     "Opened yourself (table column): turn on Follow players you start yourself in Settings > Playback > Other players. That section also lists each player's setup.",
@@ -570,7 +582,7 @@ public static class GuideTopics
                 [
                     "On a title's page, choose Watch together beside Play. For an episode, right-click it and choose Watch together.",
                     "The others open the watching tag in the top bar and press Join.",
-                    "When the Watch together window shows everyone Ready, the host presses Start.",
+                    "When everyone is Ready, the host presses Start.",
                 ], Numbered: true),
                 new("Room controls", [], Table: new(
                     ["Button", "Who has it", "What it does"],
@@ -586,8 +598,10 @@ public static class GuideTopics
                 [
                     "Supported players: the Watch together column on Players and progress. A phone uses its built-in player.",
                     "Someone who joins later opens the file where the others are.",
+                    "In the built-in player, a room's film plays at normal speed.",
                     "If the host leaves, the person in the room longest becomes host.",
-                    "Chat (on the phone): tap the room's status at the top of the player, then Chat. Messages are deleted when the room ends.",
+                    "Chat: press Chat in the built-in player's row of controls. On the phone, tap the room's status at the top of the player, then Chat. Messages are deleted when the room ends.",
+                    "Chat over the video (Settings > Playback): shows new messages over the film for a few seconds.",
                     "Close the library window to send it to the tray. Open Watch together from the tray menu to return to the room.",
                     "Turning sharing off ends every room.",
                 ]),
