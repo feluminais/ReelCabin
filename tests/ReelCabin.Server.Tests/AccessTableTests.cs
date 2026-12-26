@@ -67,6 +67,10 @@ public sealed class AccessTableTests
         { "GET", "/api/v1/quality/{f}/0.m4s" },
         { "DELETE", "/api/v1/quality/{f}" },
         { "GET", "/api/v1/speedtest" },
+        { "POST", "/api/v1/files/{f}/smaller" },
+        { "GET", "/api/v1/smaller/{f}" },
+        { "GET", "/api/v1/smaller/{f}/file" },
+        { "DELETE", "/api/v1/smaller/{f}" },
         { "GET", "/api/v1/files/{f}/media-info" },
         { "GET", "/api/v1/files/{f}/extras/0" },
         { "PUT", "/api/v1/files/{f}/progress" },
@@ -134,6 +138,7 @@ public sealed class AccessTableTests
     [InlineData("PUT", "/api/v1/titles/1/watched", "text/plain", "not json")]
     [InlineData("POST", "/api/v1/files/1/quality", "text/plain", "not json")]
     [InlineData("POST", "/api/v1/files/1/quality", "application/json", "{")]
+    [InlineData("POST", "/api/v1/files/1/smaller", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/titles/1/show-watched", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/titles/1/episodes-watched", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/me/password", "text/plain", "not json")]

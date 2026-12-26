@@ -1,8 +1,8 @@
 namespace ReelCabin.Server;
 
 /// <summary>
-/// How many videos are converted at once on the owner's PC, who may be using it. Playing comes first, so a smaller copy
-/// never takes the last place.
+/// How many videos are converted at once on the owner's PC, who may be using it. At most one of them is a smaller copy to
+/// download, so someone can always play one meanwhile.
 /// </summary>
 internal sealed class ConversionSlots
 {

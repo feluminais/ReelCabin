@@ -146,6 +146,17 @@ public enum class RatingSource {
     internal object Serializer : NamedEnumSerializer<RatingSource>("RatingSource", entries, Unknown)
 }
 
+@Serializable(with = SmallerCopyProgress.Serializer::class)
+public enum class SmallerCopyProgress {
+    Working,
+    Ready,
+    Failed,
+    Unknown,
+    ;
+
+    internal object Serializer : NamedEnumSerializer<SmallerCopyProgress>("SmallerCopyProgress", entries, Unknown)
+}
+
 /** The metadata source that answered for a title. Flags on the server. One name per value here. */
 @Serializable(with = TitleSource.Serializer::class)
 public enum class TitleSource {
@@ -407,6 +418,20 @@ public data class OpenQualityReply(
     public val session: String,
     public val playlist: String,
     public val subtitles: List<QualitySubtitleFile> = emptyList(),
+)
+
+/** [choice] is a [QualityOption.id]. */
+@Serializable
+public data class SmallerCopyRequest(public val choice: String)
+
+/** A copy at a lower quality, made to be downloaded. [copy] names it and is the ETag of its bytes. [sizeBytes] is null until it is ready. */
+@Serializable
+public data class SmallerCopyReply(
+    public val copy: String,
+    public val state: SmallerCopyProgress,
+    public val percent: Int,
+    public val sizeBytes: Long? = null,
+    public val fileName: String,
 )
 
 /** [name] stands beside the playlist, such as "0.ass". */

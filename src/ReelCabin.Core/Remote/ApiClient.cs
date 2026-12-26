@@ -348,7 +348,7 @@ public sealed class ApiClient(
 
     /// <summary>
     /// Opens a playback at a lower quality. It waits as long as for a stream: the server may have a drive to wake and
-    /// encoders to try first.
+    /// a conversion to start.
     /// </summary>
     /// <inheritdoc cref="Get{T}"/>
     public async Task<OpenQualityReply> OpenQualityAsync(int fileId, OpenQualityRequest body, CancellationToken ct)

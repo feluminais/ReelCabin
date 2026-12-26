@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 
 namespace ReelCabin.Core.Remote;
 
@@ -27,6 +28,29 @@ public sealed record OpenQualityReply(string Session, string Playlist, IReadOnly
 /// <param name="Default">The video marks it to be shown.</param>
 /// <param name="Forced">It covers only foreign speech and signs.</param>
 public sealed record QualitySubtitleFile(string Name, string? Language, string? Title, bool Default, bool Forced);
+
+/// <param name="Choice">A <see cref="QualityOption.Id"/>.</param>
+public sealed record SmallerCopyRequest(string? Choice);
+
+[JsonConverter(typeof(JsonStringEnumConverter<SmallerCopyProgress>))]
+public enum SmallerCopyProgress
+{
+    /// <summary>It is being made. Ask again.</summary>
+    Working,
+
+    /// <summary>Its bytes can be downloaded.</summary>
+    Ready,
+
+    /// <summary>It could not be made. Asking for it again tries again.</summary>
+    Failed,
+}
+
+/// <summary>A copy of a file at a lower quality, made to be downloaded.</summary>
+/// <param name="Copy">Names it, and is the ETag of its bytes. It belongs to the device that asked, which has one at a time.</param>
+/// <param name="Percent">How much of it is made.</param>
+/// <param name="SizeBytes">Null until it is ready.</param>
+/// <param name="FileName">What to save it as, such as "Heat (1995) (720p).mkv".</param>
+public sealed record SmallerCopyReply(string Copy, SmallerCopyProgress State, int Percent, long? SizeBytes, string FileName);
 
 /// <summary>
 /// The only names a playback at a lower quality is made of. Both ends turn a name into a number or refuse it, so no name

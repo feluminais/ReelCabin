@@ -20,7 +20,7 @@ internal static class Quality
     private const int MostTestBytes = 8 * 1024 * 1024;
     private const int TestsPerMinute = 20;
     private const int MostAudioTracks = 100;
-    private const int LongestChoice = 16;
+    internal const int LongestChoice = 16;
 
     public static void Map(
         IEndpointRouteBuilder api, SharedLibrary shared, StreamRegistry streams, StreamWatch watch, QualitySessions sessions, TimeProvider time)
@@ -36,7 +36,7 @@ internal static class Quality
             if (!File.Exists(file.FullPath)) return ApiResults.Error(FileStreamResult.ProblemWith(file.FullPath));
 
             // The place among the streams comes first, so a device the owner has just stopped starts no conversion.
-            if (Enter(context, who, file, choice, streams, watch, out var lease, out var stop) is { } refused) return refused;
+            if (Enter(context.RequestAborted, who, file, choice, streams, watch, isDownload: false, out var lease, out var stop) is { } refused) return refused;
 
             using (lease)
             {
@@ -123,7 +123,8 @@ internal static class Quality
         }
 
         if (!File.Exists(file.FullPath)) return ApiResults.Error(FileStreamResult.ProblemWith(file.FullPath));
-        if (Enter(context, who, file, session.Choice, streams, watch, out var lease, out var stop) is { } refused) return refused;
+        if (Enter(context.RequestAborted, who, file, session.Choice, streams, watch, isDownload: false, out var lease, out var stop) is { } refused)
+            return refused;
 
         var sending = false;
         try
@@ -149,13 +150,13 @@ internal static class Quality
 
     /// <summary>Takes a place among the streams, with the checks one for the file itself makes.</summary>
     /// <returns>The refusal, or null when the caller has the lease and disposes it.</returns>
-    private static IResult? Enter(
-        HttpContext context, RequestViewer who, ReachableFile file, string choice, StreamRegistry streams, StreamWatch watch,
+    internal static IResult? Enter(
+        CancellationToken aborted, RequestViewer who, ReachableFile file, string choice, StreamRegistry streams, StreamWatch watch, bool isDownload,
         out StreamLease lease, out CancellationToken stop)
     {
         try
         {
-            lease = streams.Open(who, file, context.RequestAborted, out stop, quality: choice);
+            lease = streams.Open(who, file, aborted, out stop, isDownload, choice);
         }
         catch (StreamRefusedException e)
         {
@@ -200,7 +201,7 @@ internal static class Quality
         _ => null,
     };
 
-    private static ApiErrorCode CodeOf(AddonError error, string path) => error switch
+    internal static ApiErrorCode CodeOf(AddonError error, string path) => error switch
     {
         AddonError.Busy => ApiErrorCode.QualityBusy,
         AddonError.Unavailable => ApiErrorCode.NotFound,

@@ -75,6 +75,8 @@ public sealed class ApiFixturesTests
         new OpenQualityRequest("720p", 600.25, 1),
         new OpenQualityReply("session-id", "quality/session-id/index.m3u8", [Embedded]),
         Embedded,
+        new SmallerCopyRequest("720p"),
+        new SmallerCopyReply("copy-id", SmallerCopyProgress.Ready, 100, 2_147_483_648, "Heat (1995) (720p).mkv"),
         new CreateCollectionRequest("Heists", [7, 9]),
         new RenameCollectionRequest("Heists", 4),
         new CollectionTitlesRequest([7, 9], 4),

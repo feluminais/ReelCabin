@@ -93,6 +93,7 @@ public sealed class SharingServer(
     private Task _partyChecks = Task.CompletedTask;
     private StreamWatch? _watch;
     private QualitySessions? _quality;
+    private SmallerCopies? _copies;
 
     /// <summary>The UDP port discovery answers on, or null while stopped or when it couldn't be bound.</summary>
     public int? DiscoveryPort => Volatile.Read(ref _discovery)?.Port;
@@ -162,7 +163,8 @@ public sealed class SharingServer(
                     ? Task.WhenAll(watch.Settled, partyChecks)
                     : partyChecks;
                 var conversions = Volatile.Read(ref _quality)?.Settled ?? Task.CompletedTask;
-                await Task.WhenAll(checks, conversions).WaitAsync(timeout.Token).ConfigureAwait(
+                var copying = Volatile.Read(ref _copies)?.Settled ?? Task.CompletedTask;
+                await Task.WhenAll(checks, conversions, copying).WaitAsync(timeout.Token).ConfigureAwait(
                     ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
                 // The stop-time clears run before Kestrel drains open requests, and one of those can keep the base again
                 // or open a room.
@@ -197,10 +199,14 @@ public sealed class SharingServer(
 
         var watch = new StreamWatch(streams, service, accounts, devices, library);
         Volatile.Write(ref _watch, watch);
-        var quality = new QualitySessions(library.Quality, streams, service, new ConversionSlots(), _time);
+        var slots = new ConversionSlots();
+        var quality = new QualitySessions(library.Quality, streams, service, slots, _time);
         Volatile.Write(ref _quality, quality);
+        var copies = new SmallerCopies(streams, service, slots, _time);
+        Volatile.Write(ref _copies, copies);
         Playback.Map(api, library, streams, watch, log, quality);
         Quality.Map(api, library, streams, watch, quality, _time);
+        Smaller.Map(api, library, streams, watch, quality, copies);
         Extras.Map(api, library);
         MediaInfo.Map(api, library, _time);
         var events = new EventHub(service, streams, library.Owner, parties, _time);
@@ -211,6 +217,7 @@ public sealed class SharingServer(
         {
             watch.Start();
             quality.Start();
+            copies.Start();
             events.Start();
             WatchParties();
             streams.Started += LogStarted;
@@ -225,6 +232,7 @@ public sealed class SharingServer(
             watch.Dispose();
             streams.CloseAll();
             quality.Dispose();
+            copies.Dispose();
             parties.EndAll();
         });
 

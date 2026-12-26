@@ -51,9 +51,54 @@ internal sealed class FakeQuality : IQualityAddon
         return Task.FromResult<IQualityPlayback>(playback);
     }
 
-    public Task<ISmallerCopy> CopyAsync(string path, string choice, CancellationToken ct) => throw new NotSupportedException();
+    public List<FakeCopy> Copies { get; } = [];
+
+    public Task<ISmallerCopy> CopyAsync(string path, string choice, CancellationToken ct)
+    {
+        if (Problem is { } problem) throw problem;
+
+        var copy = new FakeCopy(path, choice);
+        Copies.Add(copy);
+        return Task.FromResult<ISmallerCopy>(copy);
+    }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
+
+/// <summary>A copy that is ready when a test says so.</summary>
+internal sealed class FakeCopy(string path, string choice) : ISmallerCopy
+{
+    public static readonly byte[] Bytes = [.. Enumerable.Range(0, 300_000).Select(i => (byte)(i % 251))];
+
+    public (string Path, string Choice) Request { get; } = (path, choice);
+
+    public SmallerCopyState State { get; set; }
+
+    public double Done { get; set; } = 0.25;
+
+    public string Extension => "mkv";
+
+    public long Length => State == SmallerCopyState.Ready ? Bytes.Length : 0;
+
+    public bool Disposed { get; private set; }
+
+    /// <summary>Holds every read past the first 100,000 bytes up until it is set.</summary>
+    public TaskCompletionSource? ReadsHang { get; set; }
+
+    public async ValueTask<int> ReadAsync(long offset, Memory<byte> buffer, CancellationToken ct)
+    {
+        if (offset >= 100_000 && ReadsHang is { } hang) await hang.Task.WaitAsync(ct);
+
+        var count = Math.Min(Math.Min(buffer.Length, 100_000), Bytes.Length - (int)offset);
+        Bytes.AsMemory((int)offset, count).CopyTo(buffer);
+        return count;
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        Disposed = true;
+        return ValueTask.CompletedTask;
+    }
 }
 
 internal sealed class FakePlayback(QualityRequest request) : IQualityPlayback
