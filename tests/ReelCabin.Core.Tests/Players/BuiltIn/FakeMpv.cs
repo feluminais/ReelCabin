@@ -19,6 +19,9 @@ internal sealed class FakeMpv : IMpv
     /// <summary>What <c>track-list</c> answers.</summary>
     public string TrackList { get; set; } = "[]";
 
+    /// <summary>When set, a subtitle file is still on its way: adding one gets no answer.</summary>
+    public bool HoldsSubtitles { get; set; }
+
     /// <summary>Commands as their words and properties as name=value, in the order they came.</summary>
     public List<string> Sent
     {
@@ -41,7 +44,7 @@ internal sealed class FakeMpv : IMpv
         }
 
         // A seek is answered by the test, which plays the steps after it too.
-        if (id != 0 && args[0] != "seek") Listener.Replied(id, ok: true, null);
+        if (id != 0 && args[0] != "seek" && !(HoldsSubtitles && args[0] == "sub-add")) Listener.Replied(id, ok: true, null);
     }
 
     public void Set(string property, string value)

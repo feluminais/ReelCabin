@@ -282,7 +282,15 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
         }
     }
 
-    public void PickAudio(int id) => Set("aid", id.ToString(CultureInfo.InvariantCulture));
+    public void PickAudio(int id)
+    {
+        lock (_gate)
+        {
+            if (_pickAgain is { } waiting) _pickAgain = waiting with { Audio = id };
+        }
+
+        Set("aid", id.ToString(CultureInfo.InvariantCulture));
+    }
 
     /// <summary>Null turns subtitles off.</summary>
     public void PickSubtitle(int? id)
@@ -290,6 +298,7 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
         lock (_gate)
         {
             _subtitleChosen = true;
+            if (_pickAgain is { } waiting) _pickAgain = waiting with { Subtitle = id };
             SendSubtitle(id);
         }
     }
@@ -358,8 +367,7 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
         {
             if (_mpv is null || _disposed || !_started) return;
 
-            // A second loss can come before the file is open again: the tracks to pick are then still those of the first.
-            if (_state.Open) _pickAgain = MpvLists.Picked(_state.Tracks) ?? _pickAgain;
+            KeepPicked();
             SendOpenAgain();
         }
 
@@ -384,7 +392,7 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_state.Open) _pickAgain = MpvLists.Picked(_state.Tracks) ?? _pickAgain;
+            KeepPicked();
             _change?.TrySetCanceled(CancellationToken.None);
             _change = change;
             _goBack ??= (_source, _pickAgain);
@@ -619,6 +627,13 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
         }
     }
 
+    // Called with _gate held. The file may be opened again before the last time is done, and mpv then has other tracks on
+    // than the viewer picked: those still wait for the subtitle files.
+    private void KeepPicked()
+    {
+        if (_state.Open) _pickAgain ??= MpvLists.Picked(_state.Tracks);
+    }
+
     // The methods below with "Send" in the name are called with _gate held.
     private void SendOpen()
     {
@@ -851,6 +866,7 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
             _change?.TrySetResult();
             (_change, _goBack) = (null, null);
             subtitles = [.. _source.Inside, .. _subtitles];
+            if (MpvOptions.IsStream(_source.File)) _mpv?.Set(MpvOptions.FollowsReferences, "no");
             if (_pickAgain?.Audio is { } audio) _mpv?.Set("aid", audio.ToString(CultureInfo.InvariantCulture));
             if (_seekWhenOpen is { } place) SendSeek(place, exact: true);
             _seekWhenOpen = null;
@@ -866,7 +882,6 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
         lock (_gate)
         {
             if (!_openTaken) return;
-            if (MpvOptions.IsStream(_source.File)) _mpv?.Set(MpvOptions.FollowsReferences, "no");
             _fileLoaded = false;
             if (error is null || _lost) return;
         }

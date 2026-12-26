@@ -308,6 +308,32 @@ public class BuiltInPlayerTests
         Assert.Empty(_log.OfType<PlaybackEvent.Failed>());
     }
 
+    // The film is open before its subtitle files are there, which takes seconds over a slow connection.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Two_quick_changes_keep_the_subtitle(bool anotherIsPickedBetween)
+    {
+        const string Smaller = "http://127.0.0.1:1/a/index.m3u8";
+        await using var player = await OpenAsync(Player());
+        _mpv.Listener.Text(MpvProperty.TrackList, """[{"id":1,"type":"audio","selected":true},{"id":3,"type":"sub","selected":true}]""");
+        _mpv.HoldsSubtitles = true;
+        SubtitleFile[] inside = [new("http://127.0.0.1:1/a/0.ass", null, "eng")];
+        var first = player.ReopenAsync(Smaller, null, inside, Ct);
+        _mpv.Load();
+        await first;
+        _mpv.Listener.Text(MpvProperty.TrackList, """[{"id":1,"type":"audio","selected":true}]""");
+
+        if (anotherIsPickedBetween) player.PickSubtitle(4);
+        _mpv.HoldsSubtitles = false;
+        _mpv.Clear();
+        var second = player.ReopenAsync(Smaller, null, inside, Ct);
+        _mpv.Load();
+        await second;
+        await SentAsync("sid=");
+        Assert.Contains(anotherIsPickedBetween ? "sid=4" : "sid=3", _mpv.Sent);
+    }
+
     [Theory]
     [InlineData("uk", null, 3)]
     [InlineData("de", null, 2)]
