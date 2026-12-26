@@ -154,6 +154,95 @@ public sealed class PartySessionTests : IAsyncLifetime
         Assert.Equal(file, _session.State.FileId);
     }
 
+    // The room's news moves the player by itself: no tick comes, and with the state sent along nothing is asked either.
+    [Fact]
+    public async Task RoomChange_MovesThePlayer_WithoutATick()
+    {
+        await JoinStartedRoomAsync();
+        _clock.Advance(PartyRules.TickEvery);
+        _parties.Room!.Command(HostSeat, new PartyCommand(PartyCommandKind.Pause, null, _parties.Room.Seq), NowMs);
+        _parties.PushState();
+        await UntilAsync(() => _session.State is { Playing: false });
+
+        Assert.Equal(["pause"], Player.Commands);
+        Assert.DoesNotContain("get", _parties.Calls);
+
+        // An older server sends no state. The session asks, and moves the player as soon.
+        _parties.Room.Command(HostSeat, new PartyCommand(PartyCommandKind.Play, null, _parties.Room.Seq), NowMs);
+        Player.Snapshot = () => new PlayerSnapshot(false, TimeSpan.FromSeconds(110.5));
+        _parties.RaiseChanged();
+        await UntilAsync(() => _session.State is { Playing: true });
+
+        Assert.Equal(["pause", "play"], Player.Commands);
+        Assert.Contains("get", _parties.Calls);
+    }
+
+    [Fact]
+    public async Task PushedState_OlderThanTheKnownOne_IsIgnored()
+    {
+        await JoinStartedRoomAsync();
+        _clock.Advance(PartyRules.TickEvery);
+        var before = _parties.Room!.State(0, NowMs);
+        _parties.Room.Command(HostSeat, new PartyCommand(PartyCommandKind.Pause, null, _parties.Room.Seq), NowMs);
+        _parties.PushState();
+        await UntilAsync(() => _session.State is { Playing: false });
+
+        _parties.PushState(before);
+        await _session.WhenWokenAsync();
+
+        Assert.False(_session.State!.Playing);
+        Assert.Equal(["pause"], Player.Commands);
+    }
+
+    [Fact]
+    public async Task ChangeToTheMembersAlone_LeavesThePlayerAlone()
+    {
+        await JoinStartedRoomAsync();
+        _clock.Advance(PartyRules.TickEvery);
+        var looks = 0;
+        Player.Snapshot = () =>
+        {
+            looks++;
+            return new PlayerSnapshot(true, TimeSpan.FromSeconds(110.5));
+        };
+
+        _parties.Room!.Join(new PartySeat(9, 3, "Kim"), NowMs);
+        _parties.PushState();
+        await UntilAsync(() => _session.State!.Members.Count == 3);
+
+        Assert.Equal(0, looks);
+    }
+
+    // The server seats this device, and tells it of the next change, before the answer to the join is taken in.
+    [Fact]
+    public async Task PushedState_AheadOfTheJoin_IsKept()
+    {
+        var file = AddFile("Movie (2020).mkv");
+        _parties.OpenStartedRoom(file, startS: 100, startedAgo: TimeSpan.FromSeconds(10));
+        _parties.AfterJoin = () =>
+        {
+            _parties.Room!.Command(HostSeat, new PartyCommand(PartyCommandKind.Pause, null, _parties.Room.Seq), NowMs);
+            _parties.PushState();
+        };
+
+        Assert.Null(await _session.JoinAsync("r1", Ct));
+
+        Assert.False(_session.State!.Playing);
+        Assert.True(Assert.Single(Player.Starts).Paused);
+    }
+
+    [Fact]
+    public async Task HostsStart_PlaysAtOnce()
+    {
+        var file = AddFile("Movie (2020).mkv");
+        Assert.Null(await _session.StartAsync(file, Ct));
+        Player.Snapshot = () => new PlayerSnapshot(false, TimeSpan.Zero);
+
+        await _session.SendAsync(PartyCommandKind.Start);
+
+        Assert.Equal(["play"], Player.Commands);
+    }
+
     // The session looks at the player every tick. A pause in the half second after the player took this app's Play is
     // paused at the look before and at the look after, and only the player's own events tell it from a Play that did
     // not take.
@@ -211,10 +300,8 @@ public sealed class PartySessionTests : IAsyncLifetime
         PlayersCloseAsTheyStart = true;
         _parties.Room!.MoveTo(HostSeat, new PartyFile(next, 1, "Show", Hour), NowMs);
         _parties.RaiseChanged();
-        await UntilAsync(() => _session.State?.FileId == next);
-        _clock.Advance(PartyRules.TickEvery);
+        await UntilAsync(() => _session.State is null);
 
-        Assert.Null(_session.State);
         Assert.Equal(2, _parties.Calls.Count(c => c == "leave"));
         Assert.Equal([HostSeat], _parties.Room.Seats.Select(s => s.Id));
         var calls = _parties.Calls.Count;
@@ -294,9 +381,9 @@ public sealed class PartySessionTests : IAsyncLifetime
         // Meanwhile the host pauses: the player is left alone, and each tick asks to join again.
         _parties.Room!.Command(HostSeat, new PartyCommand(PartyCommandKind.Pause, null, _parties.Room.Seq), NowMs);
         var joins = _parties.Calls.Count(c => c == "join");
-        _clock.Advance(3 * PartyRules.TickEvery);
+        _clock.Advance(4 * PartyRules.TickEvery);
         Assert.Empty(Player.Commands);
-        Assert.Equal(joins + 3, _parties.Calls.Count(c => c == "join"));
+        Assert.Equal(joins + 4, _parties.Calls.Count(c => c == "join"));
 
         _parties.Unreachable = false;
         _clock.Advance(PartyRules.TickEvery);
@@ -304,7 +391,6 @@ public sealed class PartySessionTests : IAsyncLifetime
         Assert.False(_session.State!.Playing);
 
         // The room paused at 112 s. The player ran on alone to 114.5 s, so it goes back there too.
-        _clock.Advance(PartyRules.TickEvery);
         Assert.Equal(["seek 112", "pause"], Player.Commands);
     }
 
@@ -449,6 +535,10 @@ public sealed class PartySessionTests : IAsyncLifetime
 
         public event Action? Changed;
 
+        public event Action<PartyState>? StatePushed;
+
+        public event Action<PartyLines>? LinesPushed { add { } remove { } }
+
         public PartyRoom? Room { get; set; }
 
         public bool Available { get; set; } = true;
@@ -476,6 +566,12 @@ public sealed class PartySessionTests : IAsyncLifetime
         private long NowMs => clock.GetUtcNow().ToUnixTimeMilliseconds();
 
         public void RaiseChanged() => Changed?.Invoke();
+
+        /// <summary>Sends this device the room as it is now, or as it was.</summary>
+        public void PushState(PartyState? state = null) => StatePushed?.Invoke(state ?? Room!.State(Me, NowMs));
+
+        /// <summary>Runs once the server has seated this device, before the join is answered.</summary>
+        public Action? AfterJoin { get; set; }
 
         public void OpenStartedRoom(int fileId, double startS, TimeSpan startedAgo)
         {
@@ -506,7 +602,7 @@ public sealed class PartySessionTests : IAsyncLifetime
             if (id != "r1") return null;
             Room?.Join(new PartySeat(Me, Owner, "Owner"), NowMs);
             return Room;
-        });
+        }, AfterJoin);
 
         public Task LeaveAsync(string id, CancellationToken ct) => Act("leave", () =>
         {
@@ -543,12 +639,19 @@ public sealed class PartySessionTests : IAsyncLifetime
             return Room;
         });
 
-        private Task<PartyState?> Act(string call, Func<PartyRoom?> act)
+        public Task<PartySaid> SayAsync(string id, string text, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PartyMessage>?> GetMessagesAsync(string id, long after, CancellationToken ct) =>
+            Task.FromResult(Room?.Messages(after));
+
+        private Task<PartyState?> Act(string call, Func<PartyRoom?> act, Action? afterwards = null)
         {
             lock (_calls) _calls.Add(call);
             if (Unreachable) return Task.FromException<PartyState?>(new ServerUnreachableException());
 
-            return Task.FromResult(act()?.State(Me, NowMs) is { You: Me } state ? state : null);
+            var reply = act()?.State(Me, NowMs) is { You: Me } state ? state : null;
+            afterwards?.Invoke();
+            return Task.FromResult(reply);
         }
     }
 }

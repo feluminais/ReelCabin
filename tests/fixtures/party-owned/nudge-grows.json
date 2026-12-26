@@ -1,0 +1,102 @@
+{
+  "about": "A gap that widens is closed faster. One that narrows leaves the speed as it is.",
+  "steps": [
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 100,
+        "atMs": 1800000000000,
+        "seq": 42,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false
+      },
+      "player": {
+        "playing": true,
+        "positionS": 99.8
+      },
+      "nowMs": 1800000000000,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.3
+      },
+      "nowMs": 1800000000500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.8
+      },
+      "nowMs": 1800000001000,
+      "expect": [
+        {
+          "action": "Nudge",
+          "factor": 1.02
+        }
+      ]
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 101.1
+      },
+      "nowMs": 1800000001500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 101.6
+      },
+      "nowMs": 1800000002000,
+      "expect": [
+        {
+          "action": "Nudge",
+          "factor": 1.04
+        }
+      ]
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 102.3
+      },
+      "nowMs": 1800000002500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 102.8
+      },
+      "nowMs": 1800000003000,
+      "expect": []
+    }
+  ]
+}

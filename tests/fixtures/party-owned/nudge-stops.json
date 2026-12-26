@@ -1,0 +1,245 @@
+{
+  "about": "A nudge ends with a seek, a wait for data, a pause and the room's end.",
+  "steps": [
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 100,
+        "atMs": 1800000000000,
+        "seq": 42,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false
+      },
+      "player": {
+        "playing": true,
+        "positionS": 99.5
+      },
+      "nowMs": 1800000000000,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.0
+      },
+      "nowMs": 1800000000500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.5
+      },
+      "nowMs": 1800000001000,
+      "expect": [
+        {
+          "action": "Nudge",
+          "factor": 1.05
+        }
+      ]
+    },
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 200,
+        "atMs": 1800000001000,
+        "seq": 43,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false,
+        "lastActionBy": "Sam",
+        "lastAction": "Seek"
+      },
+      "player": {
+        "playing": true,
+        "positionS": 101.0
+      },
+      "nowMs": 1800000001500,
+      "expect": [
+        {
+          "action": "Seek",
+          "positionS": 200.5
+        },
+        {
+          "action": "Nudge",
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 200.6
+      },
+      "nowMs": 1800000002000,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 201.1
+      },
+      "nowMs": 1800000002500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 201.6
+      },
+      "nowMs": 1800000003000,
+      "expect": [
+        {
+          "action": "Nudge",
+          "factor": 1.04
+        }
+      ]
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 202.0
+      },
+      "feed": {
+        "buffering": true,
+        "aheadS": 0.0
+      },
+      "nowMs": 1800000003500,
+      "expect": [
+        {
+          "action": "Nudge",
+          "factor": 1
+        }
+      ],
+      "reported": "Buffering"
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 202.6
+      },
+      "feed": {
+        "buffering": false,
+        "aheadS": 60.0
+      },
+      "nowMs": 1800000004000,
+      "expect": [],
+      "reported": "Playing"
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 203.1
+      },
+      "nowMs": 1800000004500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 203.6
+      },
+      "nowMs": 1800000005000,
+      "expect": [
+        {
+          "action": "Nudge",
+          "factor": 1.04
+        }
+      ]
+    },
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": false,
+        "positionS": 204.4,
+        "atMs": 1800000005400,
+        "seq": 44,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false,
+        "lastActionBy": "Sam",
+        "lastAction": "Pause"
+      },
+      "player": {
+        "playing": true,
+        "positionS": 204.0
+      },
+      "nowMs": 1800000005500,
+      "expect": [
+        {
+          "action": "Nudge",
+          "factor": 1
+        },
+        {
+          "action": "Pause"
+        }
+      ]
+    }
+  ]
+}

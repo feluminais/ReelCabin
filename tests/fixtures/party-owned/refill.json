@@ -1,0 +1,157 @@
+{
+  "about": "While the room waits, the player is ready once it has read ReadyAhead ahead.",
+  "steps": [
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 100,
+        "atMs": 1800000000000,
+        "seq": 42,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false
+      },
+      "player": {
+        "playing": true,
+        "positionS": 100.0
+      },
+      "nowMs": 1800000000000,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.4
+      },
+      "feed": {
+        "buffering": true,
+        "aheadS": 0.0
+      },
+      "nowMs": 1800000000500,
+      "expect": [],
+      "reported": "Buffering"
+    },
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": false,
+        "positionS": 101,
+        "atMs": 1800000001000,
+        "seq": 43,
+        "waitingFor": "Anna",
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false
+      },
+      "player": {
+        "playing": true,
+        "positionS": 100.4
+      },
+      "feed": {
+        "buffering": false,
+        "aheadS": 0.2
+      },
+      "nowMs": 1800000001000,
+      "expect": [
+        {
+          "action": "Pause"
+        }
+      ],
+      "reported": "Buffering"
+    },
+    {
+      "player": {
+        "playing": false,
+        "positionS": 100.4
+      },
+      "feed": {
+        "buffering": false,
+        "aheadS": 1.5
+      },
+      "nowMs": 1800000003500,
+      "expect": [],
+      "reported": "Buffering"
+    },
+    {
+      "player": {
+        "playing": false,
+        "positionS": 100.4
+      },
+      "feed": {
+        "buffering": false,
+        "aheadS": 2.6
+      },
+      "nowMs": 1800000006000,
+      "expect": [],
+      "reported": "Buffering"
+    },
+    {
+      "player": {
+        "playing": false,
+        "positionS": 100.4
+      },
+      "feed": {
+        "buffering": false,
+        "aheadS": 3.1
+      },
+      "nowMs": 1800000006500,
+      "expect": [],
+      "reported": "Ready"
+    },
+    {
+      "player": {
+        "playing": false,
+        "positionS": 100.4
+      },
+      "feed": {
+        "buffering": false,
+        "aheadS": 2.9
+      },
+      "nowMs": 1800000007000,
+      "expect": [],
+      "reported": "Ready"
+    }
+  ]
+}

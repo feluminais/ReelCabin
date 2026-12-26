@@ -104,8 +104,9 @@ class SettingsViewModelTest {
         vm.onSkipChosen(30)
         vm.onSwipesChanged(false)
         vm.onFloatOnHomeChanged(false)
+        vm.onChatBubblesChanged(false)
 
-        val kept = Gestures(skipSeconds = 30, swipes = false, floatOnHome = false)
+        val kept = Gestures(skipSeconds = 30, swipes = false, floatOnHome = false, chatBubbles = false)
         assertEquals(kept, vm.state.value.gestures)
         assertEquals(kept, settings(test).state.first { it.accountName.isNotEmpty() }.gestures)
     }

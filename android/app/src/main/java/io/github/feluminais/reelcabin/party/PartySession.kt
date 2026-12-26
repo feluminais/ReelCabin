@@ -17,16 +17,21 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -46,12 +51,27 @@ public data class PartySessionState(
     val notice: PartyNotice? = null,
     val outOfSync: Boolean = false,
     val pingMs: Long? = null,
-)
+) {
+    /**
+     * Whether this phone may play, pause and seek now. With the server out of reach the player is the person's own.
+     */
+    val canSteer: Boolean get() = outOfSync || room.started && room.canSteer(room.you)
+}
 
 /** How the built-in player takes its seat in a session. */
 public interface PartySeat {
     /** The player the session follows, or null. */
     public val followed: StateFlow<Player?>
+
+    /** Whether this phone may play, pause and seek the room now. The player's controls follow it. */
+    public val canSteer: StateFlow<Boolean>
+
+    /**
+     * What the viewer pressed in the followed player: play, pause, or a seek to [atS] seconds. Moves the player at once
+     * and tells the room, which has the last word: a press it refuses is undone. Does nothing while [canSteer] is false,
+     * or for Play while the room waits for someone. On the main thread.
+     */
+    public fun press(kind: PartyCommandKind, atS: Double? = null)
 
     /**
      * Seats [player] when the session plays [fileId]. True when it does. A player opening another file while in a
@@ -80,13 +100,14 @@ public interface PartySeat {
 
 /**
  * This phone's seat in one watch-together room at a time. It asks for the room's file in the built-in player through
- * [opens], keeps the seated player in step every [PartyRules.tickEvery] through a [PartyReconciler], and sends the room
- * a status every [PartyRules.statusEvery]. Leaving, or the room going, leaves the player playing on its own.
+ * [opens], keeps the seated player in step through a [PartyFollower], at every change to the room and every
+ * [PartyRules.tickEvery], and sends the room a status every [PartyRules.statusEvery]. Leaving, or the room going, leaves
+ * the player playing on its own.
  *
- * Only the built-in player joins: another app's player can't be driven. The tick, the fetch after a change and the
- * calls below take turns under one gate. A tick that finds it taken is skipped. A server that can't be reached makes the
- * session out of sync: the player is left alone and each tick asks to rejoin. The app out of sight for more than
- * [LEAVE_IN_BACKGROUND_AFTER] leaves the session.
+ * Only the built-in player joins: another app's player can't be driven. The tick, the wake that a change to the room
+ * gives and the calls below take turns under one gate. A tick that finds it taken is skipped, and a wake waits. A server
+ * that can't be reached makes the session out of sync: the player is left alone and each tick asks to rejoin. The app out
+ * of sight for more than [LEAVE_IN_BACKGROUND_AFTER] leaves the session.
  *
  * Keep in step with PartySession.cs: when it reports, rejoins and ends decides how the room sees this phone.
  *
@@ -105,20 +126,31 @@ public class PartySession(
 
     // Guarded by gate.
     private var id: String? = null
-    private var reconciler = PartyReconciler()
     private var ticker: Job? = null
     private var reported: MemberState? = null
     private var reportedAtMs = 0L
-    private var noticeControl: PartyControl? = null
     private var requested: Int? = null
-    private var rewoundAtMs: Long? = null
-    private var seen: Seen? = null
 
-    // The player a person skipped to the end of the file, while it stays there.
-    private var personEnd: Player? = null
+    // The room the player last followed.
+    private var followedRoom: PartyState? = null
+
+    // Main thread only, as the player is: what a person presses waits for nothing but that.
+    private var follower = PartyFollower()
+    private var pressedSeekS: Double? = null
+    private var pressedPlay: Boolean? = null
+    private var telling = false
+    private var atEnd = false
+
+    // The player that the follower's nudge, if any, is on.
+    private var led: Player? = null
 
     @Volatile
     private var clock = ServerClock(monotonicMs, wallMs)
+
+    // The newest state the server sent by itself, whichever room it is of: one can come before the join it follows is
+    // answered.
+    @Volatile
+    private var pushedRoom: PartyState? = null
 
     // The seated player, the background timer and when the app went out of sight, taken and read from the main thread
     // and the ticks.
@@ -132,14 +164,19 @@ public class PartySession(
     /** The session, or null outside one. */
     public val state: StateFlow<PartySessionState?> = _state.asStateFlow()
 
+    override val canSteer: StateFlow<Boolean> =
+        _state.map { it?.canSteer == true }.stateIn(scope, SharingStarted.Eagerly, initialValue = false)
+
     private val _blocked = Channel<Unit>(Channel.CONFLATED)
 
     internal val blocked: Flow<Unit> = _blocked.receiveAsFlow()
 
+    /** What is written and what happens in the room. */
+    public val chat: PartyChat = PartyChat(service, scope, monotonicMs)
+
     private val _followed = MutableStateFlow<Player?>(null)
     override val followed: StateFlow<Player?> = _followed.asStateFlow()
 
-    // Set with the gate held.
     private val _endedWithRoom = MutableStateFlow<Player?>(null)
     override val endedWithRoom: StateFlow<Player?> = _endedWithRoom.asStateFlow()
 
@@ -150,7 +187,25 @@ public class PartySession(
     public val opens: Flow<PartyOpen> = _opens.receiveAsFlow()
 
     init {
-        scope.launch { service.changed.collect { refresh() } }
+        scope.launch {
+            service.news.collect { news ->
+                if (news is PartyNews.Lines) {
+                    chat.take(news.lines)
+                    return@collect
+                }
+                if (news is PartyNews.State) {
+                    val known = pushedRoom
+                    if (known == null || known.id != news.room.id || news.room.seq > known.seq) pushedRoom = news.room
+                }
+                wake(fetch = news is PartyNews.Changed)
+            }
+        }
+        // The room hears before the next tick that the player ended, or runs short of data.
+        scope.launch {
+            _followed.collectLatest { player ->
+                player?.state?.map { it.buffering to it.ended }?.distinctUntilChanged()?.drop(1)?.collect { scope.launch { stepNow() } }
+            }
+        }
     }
 
     /** Opens a room on the file with this phone as host, paused until Start. Null, or why it couldn't. */
@@ -165,7 +220,7 @@ public class PartySession(
         gate.withLock {
             val id = id ?: return
             val now = _state.value ?: return
-            if (!now.outOfSync) ask { service.command(id, PartyCommand(kind, null, now.room.seq)) }
+            if (!now.outOfSync) askAndFollow { service.command(id, PartyCommand(kind, null, now.room.seq)) }
         }
     }
 
@@ -174,6 +229,12 @@ public class PartySession(
             val id = id ?: return
             if (_state.value?.outOfSync == false) ask { service.setControl(id, control) }
         }
+    }
+
+    /** Writes into the room's chat. Waits for nothing else the session does. */
+    public suspend fun say(text: String): SayOutcome {
+        val now = _state.value ?: return SayOutcome.NotSeated
+        return if (now.outOfSync) SayOutcome.Unreachable else chat.say(now.room.id, text)
     }
 
     /** Leaves the room. The player plays on. */
@@ -219,8 +280,38 @@ public class PartySession(
     override fun startFor(player: Player): PartyStart? {
         if (synchronized(seatGate) { seat?.player } !== player) return null
         val room = _state.value?.room ?: return null
-        return PartyStart(max(0.0, PartyReconciler.expectedS(room, clock.nowMs)), paused = !room.playing)
+        return PartyStart(max(0.0, PartyFollower.expectedS(room, clock.nowMs)), paused = !room.playing)
     }
+
+    override fun press(kind: PartyCommandKind, atS: Double?) {
+        require(kind == PartyCommandKind.Play || kind == PartyCommandKind.Pause || kind == PartyCommandKind.Seek && atS != null) {
+            "Only play, pause and a seek to a place are pressed in the player."
+        }
+        val player = _followed.value ?: return
+        val now = _state.value ?: return
+        if (!now.canSteer) {
+            // Before Start nobody steers, so there is nothing to say about who may.
+            if (now.room.started) _state.update { it?.copy(notice = refusalIn(it.room)) }
+            return
+        }
+        if (!now.outOfSync) {
+            if (kind == PartyCommandKind.Play && now.room.waitingFor != null) return
+            follower.pressed(kind, atS, clock.nowMs)
+            if (kind == PartyCommandKind.Seek) pressedSeekS = atS else pressedPlay = kind == PartyCommandKind.Play
+            if (!telling) {
+                telling = true
+                scope.launch { tell() }
+            }
+        }
+        when (kind) {
+            PartyCommandKind.Play -> player.play()
+            PartyCommandKind.Pause -> player.pause()
+            else -> atS?.let(player::seek)
+        }
+    }
+
+    private fun refusalIn(room: PartyState): PartyNotice =
+        if (restricted(room)) PartyNotice.PlaybackRestricted else PartyNotice.HostOnly
 
     override fun detach(player: Player) {
         val left = synchronized(seatGate) {
@@ -239,7 +330,7 @@ public class PartySession(
     }
 
     private fun isRoomsEnd(room: PartyState, durationS: Double): Boolean =
-        room.ended || durationS - PartyReconciler.expectedS(room, clock.nowMs) <= PartyRules.endMargin.inWholeMilliseconds / MS_PER_S
+        room.ended || durationS - PartyFollower.expectedS(room, clock.nowMs) <= PartyRules.endMargin.inWholeMilliseconds / MS_PER_S
 
     private suspend fun enter(missing: PartyProblem, call: suspend () -> Outcome<PartyState?>): PartyProblem? = gate.withLock {
         leaveCore()
@@ -254,10 +345,11 @@ public class PartySession(
         fresh.sample(sent, monotonicMs(), room.nowMs)
         clock = fresh
         id = room.id
-        reconciler = PartyReconciler()
-        reported = null
-        requested = room.fileId
+        followAfresh()
         _state.value = PartySessionState(room, pingMs = fresh.lastTripMs)
+        chat.open(room)
+        takePushed()
+        requested = room.fileId
         _opens.trySend(PartyOpen(room.titleId, room.fileId))
         ticker = scope.launch {
             while (isActive) {
@@ -271,93 +363,157 @@ public class PartySession(
     private suspend fun tick() {
         if (!gate.tryLock()) return
         try {
-            val id = id ?: return
-            val now = _state.value ?: return
-            if (now.outOfSync) return rejoin(id)
-
-            val room = now.room
-            val seated = synchronized(seatGate) { seat }
-            if (seated?.fileId != room.fileId && requested != room.fileId) {
-                requested = room.fileId
-                _opens.trySend(PartyOpen(room.titleId, room.fileId))
-            }
-            val player = seated?.takeIf { it.fileId == room.fileId }?.player
-            val snapshot = player?.let { snapshotOf(it, room) }
-
-            for (action in reconciler.step(room, snapshot, clock.nowMs)) {
-                if (!run(id, action, player)) return
-            }
-            report(id, reconciler.reported, snapshot?.positionS)
+            follow()
         } finally {
             gate.unlock()
         }
     }
 
-    /**
-     * Called with the gate held. What the player shows, or null until it has opened the file. Its end of the file is
-     * told to the reconciler once, when the room has ended or is within [PartyRules.endMargin] of it too. A person who
-     * skipped to the end, seen as a jump, is the reconciler's like any seek. Any other end the room is nowhere near, as
-     * from a stream cut short or a file opened past its end, is no person's move: the player goes back to where the room
-     * is, at most once per [PartyRules.seekGap], and shows nothing meanwhile.
-     */
-    private suspend fun snapshotOf(player: Player, room: PartyState): PlayerSnapshot? {
-        val now = player.state.value
-        if (now.failed || now.durationS <= 0) {
-            // Nothing to compare the player's next place with: it may come back anywhere.
-            seen = null
-            return null
+    // Unlike a tick it waits its turn: it knows of a change that whatever holds the gate may not.
+    private suspend fun wake(fetch: Boolean) {
+        gate.withLock {
+            val id = id ?: return
+            takePushed()
+            if (fetch && _state.value?.outOfSync == false && !ask { service.get(id) }) return
+
+            // A change to the members alone asks nothing of the player.
+            if (_state.value?.outOfSync == true || !isFollowed()) follow()
         }
-        val nowMs = monotonicMs()
-        val jumped = seen?.let { it.player === player && abs(now.positionS - it.predictedS(nowMs)) > DRIFT_LIMIT_S } == true
-        if (!now.ended) personEnd = null else if (jumped) personEnd = player
-        val roomsEnd = now.ended && isRoomsEnd(room, now.durationS)
-        if (now.ended && !roomsEnd && personEnd !== player) {
-            _endedWithRoom.value = null
-            seen = null
-            if (rewoundAtMs?.let { nowMs - it < PartyRules.seekGap.inWholeMilliseconds } != true) {
-                rewoundAtMs = nowMs
-                val expectedS = PartyReconciler.expectedS(room, clock.nowMs)
-                toPlayer(player) { it.seek(max(0.0, expectedS)) }
-            }
-            return null
-        }
-        // A person's skip goes to the room first, as a seek. The reconciler hears of the end once the room is there too.
-        if (roomsEnd && _endedWithRoom.value !== player) reconciler.playerEnded()
-        _endedWithRoom.value = player.takeIf { roomsEnd }
-        seen = Seen(player, now.positionS, now.playing, nowMs)
-        return PlayerSnapshot(now.playing, now.positionS)
     }
 
-    // Called with the gate held. The reconciler starts afresh: whatever the player did meanwhile was nobody's command.
-    private suspend fun rejoin(id: String) {
-        if (!ask { service.join(id) }) return
-        _state.update { it?.copy(outOfSync = false) }
-        reconciler = PartyReconciler()
+    private suspend fun stepNow() {
+        gate.withLock { if (id != null) follow() }
+    }
+
+    // Sends the room what was pressed, one command at a time, as each carries the seq that the one before it left. What is
+    // pressed meanwhile goes together: the last place, then the last play or pause.
+    private suspend fun tell() {
+        while (true) {
+            val (room, command) = withContext(main) { nextPressed() } ?: break
+            val answer = answerOf { service.command(room, command) }
+            gate.withLock { if (id == room && _state.value?.outOfSync == false) takeAnswer(answer) }
+        }
+        // The player goes by the room again, from where the answers left it.
+        stepNow()
+    }
+
+    // On the main thread.
+    private fun nextPressed(): Pair<String, PartyCommand>? {
+        val room = _state.value?.takeIf { !it.outOfSync && it.canSteer }?.room
+        val seekS = pressedSeekS
+        val play = pressedPlay
+        pressedSeekS = null
+        if (room != null && seekS != null) return room.id to PartyCommand(PartyCommandKind.Seek, seekS, room.seq)
+
+        pressedPlay = null
+        if (room != null && play != null && changes(room, play)) {
+            return room.id to PartyCommand(if (play) PartyCommandKind.Play else PartyCommandKind.Pause, null, room.seq)
+        }
+        telling = false
+        follower.settled()
+        return null
+    }
+
+    // Pressed twice while the first was on its way, the room is there already. One that waits for someone stands still
+    // too, and only a pause ends that.
+    private fun changes(room: PartyState, play: Boolean): Boolean {
+        val waits = room.waitingFor != null
+        return if (play) !room.playing && !waits else room.playing || waits
+    }
+
+    // Called with the gate held. Whatever the player did until now was nobody's command.
+    private suspend fun followAfresh() {
         reported = null
+        followedRoom = null
+        letGo()
+        withContext(main) { follower = PartyFollower() }
     }
 
-    // Called with the gate held. False when the session ended or lost the server.
-    private suspend fun run(id: String, action: PartyAction, player: Player?): Boolean {
-        when (action) {
-            PartyAction.Play -> toPlayer(player) { it.play() }
-            PartyAction.Pause -> toPlayer(player) { it.pause() }
-            is PartyAction.Seek -> toPlayer(player) { it.seek(action.positionS) }
-            is PartyAction.Send -> return ask { service.command(id, action.command) }
-            is PartyAction.Notice -> {
-                noticeControl = _state.value?.room?.control
-                _state.update { it?.copy(notice = action.notice) }
-            }
+    // Called with the gate held. The player plays on its own from here.
+    private suspend fun letGo() {
+        val player = synchronized(seatGate) { seat?.player }
+        withContext(main) { follower.letGo()?.let { action -> player?.let { run(action, it) } } }
+    }
+
+    // Called with the gate held. For a call that a person made: what the room says to it reaches the player at once.
+    private suspend fun askAndFollow(call: suspend () -> Outcome<PartyState?>) {
+        if (ask(call) && !isFollowed()) follow()
+    }
+
+    private fun isFollowed(): Boolean {
+        val room = _state.value?.room ?: return false
+        return followedRoom?.samePlayback(room) == true
+    }
+
+    // Called with the gate held. A step's own requests can bring a room newer than the one it went by, which gets a step
+    // too. One is enough: a room that keeps changing wakes the session each time.
+    private suspend fun follow() {
+        if (step() && !isFollowed()) step()
+    }
+
+    // Called with the gate held. False when the session ended or is out of step with the server.
+    private suspend fun step(): Boolean {
+        val id = id ?: return false
+        val now = _state.value ?: return false
+        if (now.outOfSync) return rejoin(id)
+
+        val room = now.room
+        followedRoom = room
+        chat.follow(room)
+        val seated = synchronized(seatGate) { seat }
+        if (seated?.fileId != room.fileId && requested != room.fileId) {
+            requested = room.fileId
+            _opens.trySend(PartyOpen(room.titleId, room.fileId))
         }
+        val player = seated?.takeIf { it.fileId == room.fileId }?.player
+        val (state, positionS) = withContext(main) { lead(player, room) }
+        return report(id, state, positionS)
+    }
+
+    // On the main thread. Has the player do what the follower says, and gives the state and place to report.
+    private fun lead(player: Player?, room: PartyState): Pair<MemberState, Double?> {
+        if (player !== led) follower.letGo()
+        led = player
+        val now = player?.state?.value?.takeUnless { it.failed || it.durationS <= 0 }
+        if (now?.ended == true && !atEnd) follower.playerEnded(now.durationS)
+        atEnd = now?.ended == true
+        val actions = follower.step(
+            room,
+            now?.let { PlayerSnapshot(it.playing, it.positionS) },
+            PlayerFeed(buffering = now?.buffering == true && now.playing, aheadS = now?.bufferedS ?: 0.0),
+            clock.nowMs,
+        )
+        if (player != null) actions.forEach { run(it, player) }
+        _endedWithRoom.value = player.takeIf { now != null && now.ended && isRoomsEnd(room, now.durationS) }
+        return follower.reported to now?.positionS
+    }
+
+    private fun run(action: PartyAction, player: Player) {
+        when (action) {
+            PartyAction.Play -> player.play()
+            PartyAction.Pause -> player.pause()
+            is PartyAction.Seek -> player.seek(action.positionS)
+            // A room plays at the normal speed.
+            is PartyAction.Nudge -> player.setSpeed(action.factor)
+        }
+    }
+
+    // Called with the gate held.
+    private suspend fun rejoin(id: String): Boolean {
+        if (!ask { service.join(id) }) return false
+        followAfresh()
+        _state.update { it?.copy(outOfSync = false) }
         return true
     }
 
     // Called with the gate held. Silent members are dropped, so the status goes out every StatusEvery whatever happens.
-    private suspend fun report(id: String, state: MemberState, positionS: Double?) {
+    // False when the session ended or lost the server.
+    private suspend fun report(id: String, state: MemberState, positionS: Double?): Boolean {
         val nowMs = monotonicMs()
-        if (state == reported && nowMs - reportedAtMs < PartyRules.statusEvery.inWholeMilliseconds) return
+        if (state == reported && nowMs - reportedAtMs < PartyRules.statusEvery.inWholeMilliseconds) return true
         reported = state
         reportedAtMs = nowMs
-        ask { service.report(id, PartyStatus(state, positionS)) }
+        return ask { service.report(id, PartyStatus(state, positionS, exact = true)) }
     }
 
     /**
@@ -367,12 +523,20 @@ public class PartySession(
      *
      * @return whether the session goes on in step.
      */
-    private suspend fun ask(call: suspend () -> Outcome<PartyState?>): Boolean {
+    private suspend fun ask(call: suspend () -> Outcome<PartyState?>): Boolean = takeAnswer(answerOf(call))
+
+    private suspend fun answerOf(call: suspend () -> Outcome<PartyState?>): Answer {
         val sent = monotonicMs()
-        val reply = when (val outcome = call()) {
+        return Answer(call(), sent, monotonicMs())
+    }
+
+    // Called with the gate held. As ask, which says what an answer does.
+    private suspend fun takeAnswer(answer: Answer): Boolean {
+        val reply = when (val outcome = answer.outcome) {
             is Outcome.Err -> {
                 if (outcome.error is AppError.Unreachable) {
                     _state.update { it?.copy(outOfSync = true) }
+                    letGo()
                 } else {
                     Log.w(TAG, "A request was refused: ${outcome.error.javaClass.simpleName}")
                     end()
@@ -393,25 +557,35 @@ public class PartySession(
             return false
         }
 
-        clock.sample(sent, monotonicMs(), reply.nowMs)
-        val current = _state.value ?: return false
-        if (reply.seq < current.room.seq) {
-            _state.value = current.copy(pingMs = clock.lastTripMs)
-            return true
-        }
-        val notice = current.notice.takeIf {
-            reply.control == noticeControl && restricted(reply) == restricted(current.room)
-        }
-        _state.value = current.copy(room = reply, notice = notice, pingMs = clock.lastTripMs)
-        return true
+        clock.sample(answer.sentMs, answer.receivedMs, reply.nowMs)
+        takeIn(reply)
+        return _state.value != null
     }
 
-    private suspend fun refresh() {
-        gate.withLock {
-            val id = id ?: return
-            if (_state.value?.outOfSync == false) ask { service.get(id) }
+    // Called with the gate held. A state that came by itself says nothing of the clock: how long it was on its way is
+    // unknown.
+    private fun takePushed() {
+        val room = pushedRoom ?: return
+        if (room.id == id && _state.value?.outOfSync == false) takeIn(room)
+    }
+
+    // Called with the gate held. Makes it the session's room, unless that is newer.
+    private fun takeIn(reply: PartyState) {
+        _state.update { current ->
+            when {
+                current == null -> null
+                reply.seq < current.room.seq -> current.copy(pingMs = clock.lastTripMs)
+                else -> {
+                    val notice = current.notice?.takeIf { sameRules(reply, current.room) }
+                    current.copy(room = reply, notice = notice, pingMs = clock.lastTripMs)
+                }
+            }
         }
     }
+
+    // Whether what a notice said of who may steer still holds.
+    private fun sameRules(room: PartyState, before: PartyState): Boolean =
+        room.control == before.control && restricted(room) == restricted(before)
 
     private suspend fun leaveInBackground() {
         gate.withLock {
@@ -431,19 +605,19 @@ public class PartySession(
     }
 
     // Called with the gate held. Ends the session here and leaves the player as it is.
-    private fun end() {
+    private suspend fun end() {
+        letGo()
         ticker?.cancel()
         ticker = null
         id = null
         requested = null
         reported = null
+        followedRoom = null
         _endedWithRoom.value = null
-        rewoundAtMs = null
-        seen = null
-        personEnd = null
         synchronized(seatGate) { seat = null }
         _followed.value = null
         _state.value = null
+        chat.close()
     }
 
     private suspend fun toPlayer(player: Player?, command: (Player) -> Unit) {
@@ -454,10 +628,8 @@ public class PartySession(
 
     private class Seat(val fileId: Int, val player: Player)
 
-    /** Where the session last saw [player], at [atMs] on the monotonic clock. */
-    private class Seen(val player: Player, val positionS: Double, val playing: Boolean, val atMs: Long) {
-        fun predictedS(nowMs: Long): Double = if (playing) positionS + (nowMs - atMs) / MS_PER_S else positionS
-    }
+    /** What the server said to a request sent and answered at these times of the monotonic clock. */
+    private class Answer(val outcome: Outcome<PartyState?>, val sentMs: Long, val receivedMs: Long)
 
     public companion object {
         /** How long the app may be out of sight before it leaves the session. */
@@ -465,7 +637,6 @@ public class PartySession(
 
         private const val TAG = "Party"
         private const val MS_PER_S = 1000.0
-        private val DRIFT_LIMIT_S = PartyRules.driftLimit.inWholeMilliseconds / MS_PER_S
         private val HOST_COMMANDS = setOf(PartyCommandKind.Start, PartyCommandKind.Continue, PartyCommandKind.Next)
 
         private fun problemOf(error: AppError): PartyProblem =

@@ -1,7 +1,9 @@
+using System.Text.Json;
 using System.Threading.Channels;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Party;
+using ReelCabin.Core.Remote;
 
 namespace ReelCabin.Server;
 
@@ -12,18 +14,18 @@ namespace ReelCabin.Server;
 internal sealed class EventHub(AccountService service, StreamRegistry streams, LocalLibrary library, PartyHub parties, TimeProvider time)
     : IDisposable
 {
-    // Every frame has a data line, empty as it is: a standard reader drops an event without one.
+    // Every frame has a data line, empty in most: a standard reader drops an event without one.
     private const string LibraryChanged = "event: library-changed\ndata: \n\n";
     private const string StreamStopped = "event: stream-stopped\ndata: \n\n";
     private const string SignedOut = "event: signed-out\ndata: \n\n";
     private const string AccountChanged = "event: account-changed\ndata: \n\n";
 
-    // Names no room: an id would tell everyone of rooms they may not reach.
+    // Without a state it names no room: an id would tell everyone of rooms they may not reach.
     private const string PartyChanged = "event: party-changed\ndata: \n\n";
     private const string KeepAlive = ": keep-alive\n\n";
 
     // Only a client that has stopped reading comes near this. The newest frame must get through, and signed-out is the last.
-    private const int MaxQueued = 16;
+    private const int MaxQueued = 64;
 
     private static readonly TimeSpan LibraryChangedGap = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan KeepAliveEvery = TimeSpan.FromSeconds(20);
@@ -98,8 +100,22 @@ internal sealed class EventHub(AccountService service, StreamRegistry streams, L
 
     private void OnStreamStopped(int deviceId) => Send(StreamStopped, listener => listener.DeviceId == deviceId);
 
-    // Straight away, unlike library-changed: members follow a pause or a seek by it.
-    private void OnPartyChanged() => Send(PartyChanged);
+    // Straight away, unlike library-changed: members follow a pause or a seek by it. A device in a room gets that room's
+    // new state along, which saves it the request. The chat goes first, as the state says how far it has come.
+    private void OnPartyChanged(PartyNews news)
+    {
+        lock (_gate)
+        {
+            foreach (var listener in _listeners)
+            {
+                if (news.Lines.TryGetValue(listener.DeviceId, out var lines)) listener.Send(With("party-chat", lines));
+                if (news.Moved) listener.Send(news.States.TryGetValue(listener.DeviceId, out var state) ? With("party-changed", state) : PartyChanged);
+            }
+        }
+    }
+
+    // JSON escapes its line breaks, so it stays on the one data line.
+    private static string With<T>(string name, T data) => $"event: {name}\ndata: {JsonSerializer.Serialize(data, ApiJson.Options)}\n\n";
 
     private void OnLibraryChanged()
     {

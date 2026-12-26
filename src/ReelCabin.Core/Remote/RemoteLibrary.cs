@@ -229,9 +229,9 @@ public sealed class RemoteLibrary : ICollectionLibrary, IDisposable
 
     private static string Limited(string route, int limit) => string.Create(CultureInfo.InvariantCulture, $"{route}?limit={limit}");
 
-    private void OnEvent(string name)
+    private void OnEvent(ServerEvent happened)
     {
-        if (name == LibraryChangedEvent) Changed?.Invoke();
+        if (happened.Name == LibraryChangedEvent) Changed?.Invoke();
     }
 
     // Whatever changed while the link was down went unheard, so coming back is a change too.

@@ -10,6 +10,7 @@ namespace ReelCabin.Core.Remote;
 public sealed class RemotePartyService : IPartyService, IDisposable
 {
     private const string PartyChangedEvent = "party-changed";
+    private const string PartyChatEvent = "party-chat";
 
     private readonly ApiClient _api;
     private readonly ConnectionMonitor _monitor;
@@ -26,6 +27,12 @@ public sealed class RemotePartyService : IPartyService, IDisposable
 
     /// <summary>Raised on the monitor's thread.</summary>
     public event Action? Changed;
+
+    /// <inheritdoc cref="Changed"/>
+    public event Action<PartyState>? StatePushed;
+
+    /// <inheritdoc cref="Changed"/>
+    public event Action<PartyLines>? LinesPushed;
 
     /// <summary>A viewer can't turn the server's sharing on or off. One that is off can't be reached.</summary>
     public bool Available => true;
@@ -63,6 +70,28 @@ public sealed class RemotePartyService : IPartyService, IDisposable
     public Task<PartyState?> ModerateAsync(string id, int targetId, PartyModeration action, CancellationToken ct) =>
         OrNull(_api.SendAsync<PartyState>(HttpMethod.Put, $"{Route(id, "members")}/{targetId}", new PartyModerationRequest(action), ct));
 
+    public async Task<PartySaid> SayAsync(string id, string text, CancellationToken ct)
+    {
+        try
+        {
+            var message = await _api.SendAsync<PartyMessage>(HttpMethod.Post, Route(id, "messages"), new PartyMessageRequest(text), ct);
+            return new PartySaid(SayOutcome.Said, message);
+        }
+        catch (ApiException e) when (e.Code is ApiErrorCode.NotFound or ApiErrorCode.BadRequest or ApiErrorCode.Busy)
+        {
+            return new PartySaid(e.Code switch
+            {
+                ApiErrorCode.NotFound => SayOutcome.NotSeated,
+                ApiErrorCode.BadRequest => SayOutcome.BadText,
+                _ => SayOutcome.TooFast,
+            });
+        }
+    }
+
+    public async Task<IReadOnlyList<PartyMessage>?> GetMessagesAsync(string id, long after, CancellationToken ct) =>
+        await OrNull(_api.GetAsync<List<PartyMessage>>(
+            Route(id, "messages") + "?after=" + after.ToString(CultureInfo.InvariantCulture), ct));
+
     public void Dispose()
     {
         _monitor.EventReceived -= OnEvent;
@@ -84,9 +113,15 @@ public sealed class RemotePartyService : IPartyService, IDisposable
         }
     }
 
-    private void OnEvent(string name)
+    // A device in the room gets its new state along. Without one, or with one this version can't read, it asks.
+    private void OnEvent(ServerEvent happened)
     {
-        if (name == PartyChangedEvent) Changed?.Invoke();
+        if (happened.Name == PartyChatEvent && happened.Read<PartyLines>() is { Id: not null, Messages: not null } lines)
+            LinesPushed?.Invoke(lines);
+        if (happened.Name != PartyChangedEvent) return;
+
+        if (happened.Read<PartyState>() is { Members: not null } state) StatePushed?.Invoke(state);
+        else Changed?.Invoke();
     }
 
     // Whatever changed while the link was down went unheard, so coming back is a change too.

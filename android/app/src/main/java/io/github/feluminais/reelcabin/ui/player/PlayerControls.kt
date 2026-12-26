@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,6 +100,7 @@ internal fun PlayerControls(
             if (!state.loading) {
                 CenterTransport(
                     playing = playback.playing,
+                    enabled = state.canSteer,
                     skipSeconds = menu.skipSeconds,
                     onSkipBack = {
                         callbacks.onInteract()
@@ -142,7 +144,8 @@ private fun TopGradientBar(
     Box(
         modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = TOP_SCRIM), Color.Transparent))),
+            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = TOP_SCRIM), Color.Transparent)))
+            .onSizeChanged { callbacks.onTopCover(it.height) },
     ) {
         Row(
             Modifier
@@ -157,13 +160,14 @@ private fun TopGradientBar(
                 Text(state.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 state.episode?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f)) }
             }
-            callbacks.partyBar?.let { bar ->
+            callbacks.party?.let { party ->
                 PartyStatusPill(
-                    bar,
+                    party.bar,
                     onClick = {
                         callbacks.onInteract()
-                        callbacks.onPartyClick()
+                        party.onClick()
                     },
+                    unread = party.unread,
                 )
             }
             menu.sleepRemainingMin?.let { mins ->
@@ -255,6 +259,7 @@ private fun SleepBadge(minutes: Int, onClick: () -> Unit) {
 @Composable
 private fun CenterTransport(
     playing: Boolean,
+    enabled: Boolean,
     skipSeconds: Int,
     onSkipBack: () -> Unit,
     onPlayPause: () -> Unit,
@@ -266,9 +271,10 @@ private fun CenterTransport(
         horizontalArrangement = Arrangement.spacedBy(MIDDLE_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SkipButton(skipSeconds, forward = false, onClick = onSkipBack)
+        SkipButton(skipSeconds, forward = false, onClick = onSkipBack, enabled = enabled)
         IconButton(
             onClick = onPlayPause,
+            enabled = enabled,
             modifier = Modifier
                 .size(PLAY_BUTTON)
                 .clip(CircleShape)
@@ -281,7 +287,7 @@ private fun CenterTransport(
                 modifier = Modifier.size(PLAY_ICON),
             )
         }
-        SkipButton(skipSeconds, forward = true, onClick = onSkipForward)
+        SkipButton(skipSeconds, forward = true, onClick = onSkipForward, enabled = enabled)
     }
 }
 
@@ -318,6 +324,7 @@ private fun BottomGradientBar(
                 AboveSeekRow(
                     chapters = if (showChapters) playback.chapters else emptyList(),
                     positionS = playback.positionS,
+                    canSeek = state.canSteer,
                     nextFileId = state.nextFileId.takeIf { showNext },
                     onSeek = { target ->
                         callbacks.onInteract()
@@ -332,6 +339,7 @@ private fun BottomGradientBar(
             }
             SeekRow(
                 playback = playback,
+                canSeek = state.canSteer,
                 chaptersEnabled = menu.chaptersEnabled,
                 showRemaining = showRemaining,
                 onToggleRemaining = onToggleRemaining,
@@ -355,6 +363,7 @@ private fun BottomGradientBar(
 private fun AboveSeekRow(
     chapters: List<Chapter>,
     positionS: Double,
+    canSeek: Boolean,
     nextFileId: Int?,
     onSeek: (Double) -> Unit,
     onChaptersOpen: () -> Unit,
@@ -369,6 +378,7 @@ private fun AboveSeekRow(
             ChapterChip(
                 chapters = chapters,
                 positionS = positionS,
+                canSeek = canSeek,
                 onSeek = onSeek,
                 onOpenList = onChaptersOpen,
                 modifier = Modifier.weight(1f, fill = false),
@@ -387,6 +397,7 @@ private fun AboveSeekRow(
 private fun ChapterChip(
     chapters: List<Chapter>,
     positionS: Double,
+    canSeek: Boolean,
     onSeek: (Double) -> Unit,
     onOpenList: () -> Unit,
     modifier: Modifier = Modifier,
@@ -404,7 +415,7 @@ private fun ChapterChip(
             .border(1.dp, Color.White.copy(alpha = OVERLAY_BORDER_ALPHA), chipShape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { prev?.let(onSeek) }, enabled = prev != null, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = { prev?.let(onSeek) }, enabled = canSeek && prev != null, modifier = Modifier.size(40.dp)) {
             Icon(
                 Icons.Rounded.SkipPrevious,
                 contentDescription = stringResource(R.string.player_chapter_prev),
@@ -420,7 +431,7 @@ private fun ChapterChip(
                 .clickable(onClick = onOpenList)
                 .padding(horizontal = 6.dp, vertical = 8.dp),
         )
-        IconButton(onClick = { next?.let(onSeek) }, enabled = next != null, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = { next?.let(onSeek) }, enabled = canSeek && next != null, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.player_chapter_next), modifier = Modifier.size(20.dp))
         }
     }
@@ -429,6 +440,7 @@ private fun ChapterChip(
 @Composable
 private fun SeekRow(
     playback: PlayerState,
+    canSeek: Boolean,
     chaptersEnabled: Boolean,
     showRemaining: Boolean,
     onToggleRemaining: () -> Unit,
@@ -447,6 +459,7 @@ private fun SeekRow(
             positionS = playback.positionS,
             durationS = playback.durationS,
             onSeek = onSeek,
+            canSeek = canSeek,
             chapters = playback.chapters,
             chaptersEnabled = chaptersEnabled,
             onScrubbingChange = onScrubbingChange,

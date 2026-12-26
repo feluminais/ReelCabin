@@ -1,4 +1,5 @@
 {
   "state": "Ready",
-  "positionS": 600.25
+  "positionS": 600.25,
+  "exact": true
 }

@@ -37,6 +37,7 @@ public sealed class PartyHubTests : IDisposable
     private readonly PartyGuest _kimsPhone;
     private int _tmdbId = 100;
     private int _changes;
+    private PartyNews? _news;
 
     public PartyHubTests()
     {
@@ -76,7 +77,11 @@ public sealed class PartyHubTests : IDisposable
     {
         var hub = new PartyHub(
             _access, nextFile ?? ((viewer, fileId) => _owner.ForViewer(viewer).NextEpisodeFileAfter(fileId)), savedPositionS ?? _progress.ResumeS, _clock);
-        hub.Changed += () => _changes++;
+        hub.Changed += news =>
+        {
+            _changes++;
+            _news = news;
+        };
         return hub;
     }
 
@@ -125,6 +130,43 @@ public sealed class PartyHubTests : IDisposable
         Assert.Null(hub.Create(_sam, 99999));
         Assert.Empty(hub.List(Viewer.Owner));
         Assert.Equal(0, _changes);
+    }
+
+    [Fact]
+    public async Task Say_IsToldToTheRoomAlone_AndMovesNothing()
+    {
+        using var hub = NewHub();
+        var film = await OpenFilm();
+        var room = hub.Create(_host, film)!;
+        hub.Join(_sam, room.Id);
+        var seq = hub.Get(_host, room.Id)!.Seq;
+
+        var said = hub.Say(_sam, room.Id, "Hi");
+
+        Assert.Equal((SayOutcome.Said, "Hi", 7), (said.Outcome, said.Message!.Text, said.Message.From));
+        Assert.False(_news!.Moved);
+        Assert.Empty(_news.States);
+        Assert.Equal([0, 7], _news.Lines.Keys.Order());
+        Assert.Equal([said.Message], _news.Lines[0].Messages);
+        Assert.Equal(seq, hub.Get(_host, room.Id)!.Seq);
+
+        // Someone outside the room can neither write nor read.
+        Assert.Equal(SayOutcome.NotSeated, hub.Say(_kim, room.Id, "Hi").Outcome);
+        Assert.Null(hub.Messages(_kim, room.Id, 0));
+        Assert.Equal([said.Message], hub.Messages(_host, room.Id, said.Message.Id - 1));
+    }
+
+    [Fact]
+    public async Task ChatAndState_ComeTogether_WithACommand()
+    {
+        using var hub = NewHub();
+        var room = hub.Create(_host, await OpenFilm())!;
+
+        hub.Command(_host, room.Id, Send(PartyCommandKind.Start, room));
+
+        Assert.True(_news!.Moved);
+        Assert.Equal("Owner started playback", Assert.Single(_news.Lines[0].Messages).Text);
+        Assert.Equal(_news.Lines[0].Messages[0].Id, _news.States[0].LastMessageId);
     }
 
     [Fact]
@@ -624,6 +666,55 @@ public sealed class PartyHubTests : IDisposable
         Assert.Equal([0], MemberIds(hub.Get(_host, mine.Id)));
         await local.LeaveAsync(mine.Id, Ct);
         Assert.Null(hub.Get(_host, mine.Id));
+    }
+
+    [Fact]
+    public async Task Change_CarriesTheRoom_AsEachOfItsMembersSeesIt_AndNamesNoOther()
+    {
+        using var hub = NewHub();
+        var film = await OpenFilm();
+        var room = hub.Create(_host, film)!;
+        Assert.Equal([_host.Seat.Id], _news!.States.Keys);
+        var kims = hub.Create(_kim, film)!;
+        Assert.Equal([_kim.Seat.Id], _news.States.Keys);
+
+        var joined = hub.Join(_sam, room.Id)!;
+        Assert.Equal([_host.Seat.Id, _sam.Seat.Id], _news.States.Keys.Order());
+        Assert.All(_news.States, told => Assert.Equal((told.Key, room.Id, joined.Seq), (told.Value.You, told.Value.Id, told.Value.Seq)));
+
+        // Joining there leaves the other room, which has nobody left to tell.
+        hub.Join(_kim, room.Id);
+        Assert.Equal([0, 7, 8], _news.States.Keys.Order());
+        Assert.All(_news.States.Values, told => Assert.Equal(room.Id, told.Id));
+        Assert.Null(hub.Get(_kim, kims.Id));
+
+        // Who is gone hears no state, and asks.
+        hub.Moderate(_host, room.Id, _sam.Seat.Id, PartyModeration.Block);
+        Assert.Equal([0, 8], _news.States.Keys.Order());
+        hub.RemoveDevice(_kim.Seat.Id);
+        Assert.Equal([0], _news.States.Keys);
+        hub.EndAll();
+        Assert.Empty(_news.States);
+    }
+
+    // Looking for the next file reads the library, which can fail. The change is told all the same, without a state.
+    [Fact]
+    public async Task Change_WhoseStateCantBeWorkedOut_IsStillTold()
+    {
+        var busy = false;
+        using var hub = NewHub(nextFile: (_, _) => busy ? throw new InvalidOperationException("The library is busy.") : null);
+        var room = hub.Create(_host, await OpenFilm())!;
+        hub.Join(_sam, room.Id);
+        hub.Command(_host, room.Id, new PartyCommand(PartyCommandKind.Start, null, null));
+        Assert.True(hub.Command(_host, room.Id, new PartyCommand(PartyCommandKind.Seek, 5_990, hub.Get(_host, room.Id)!.Seq))!.Playing);
+        Assert.True(hub.Report(_host, room.Id, new PartyStatus(MemberState.Ended, 5_990))!.Ended);
+        var changes = _changes;
+
+        busy = true;
+        hub.RemoveDevice(_sam.Seat.Id);
+
+        Assert.Equal(changes + 1, _changes);
+        Assert.Empty(_news!.States);
     }
 
     // The hub raises Changed on its timer thread or a request's. Neither may wait for whoever listens.

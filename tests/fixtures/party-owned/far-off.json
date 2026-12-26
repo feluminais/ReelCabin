@@ -1,0 +1,94 @@
+{
+  "about": "Further from the room than OwnDriftLimit the player is seeked, at most once per SeekGap. The time the last seek took is what the next one leads by.",
+  "steps": [
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 100,
+        "atMs": 1800000000000,
+        "seq": 42,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false
+      },
+      "player": {
+        "playing": true,
+        "positionS": 98.0
+      },
+      "nowMs": 1800000000000,
+      "expect": [
+        {
+          "action": "Seek",
+          "positionS": 100.0
+        }
+      ]
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.0
+      },
+      "nowMs": 1800000000500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.25
+      },
+      "nowMs": 1800000001000,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 95.0
+      },
+      "nowMs": 1800000001500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 98.0
+      },
+      "nowMs": 1800000004500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 98.5
+      },
+      "nowMs": 1800000005000,
+      "expect": [
+        {
+          "action": "Seek",
+          "positionS": 105.75
+        }
+      ]
+    }
+  ]
+}

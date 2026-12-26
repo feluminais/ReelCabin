@@ -183,7 +183,7 @@ public class LibrarySession(
         }
         scope.launch {
             monitor.events.collect { event ->
-                if (event == AccountProfile.ACCOUNT_CHANGED_EVENT) accountProfile.sync()
+                if (event.name == AccountProfile.ACCOUNT_CHANGED_EVENT) accountProfile.sync()
             }
         }
     }

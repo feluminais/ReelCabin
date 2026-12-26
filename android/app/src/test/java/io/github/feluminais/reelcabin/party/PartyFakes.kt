@@ -6,7 +6,9 @@ import io.github.feluminais.reelcabin.net.MemberState
 import io.github.feluminais.reelcabin.net.PartyCommand
 import io.github.feluminais.reelcabin.net.PartyCommandKind
 import io.github.feluminais.reelcabin.net.PartyControl
+import io.github.feluminais.reelcabin.net.PartyLines
 import io.github.feluminais.reelcabin.net.PartyMember
+import io.github.feluminais.reelcabin.net.PartyMessage
 import io.github.feluminais.reelcabin.net.PartyState
 import io.github.feluminais.reelcabin.net.PartyStatus
 import io.github.feluminais.reelcabin.net.PartySummary
@@ -41,11 +43,42 @@ internal class FakeParties(private val now: () -> Long) : PartyService {
     val commands: MutableList<PartyCommand> = Collections.synchronizedList(mutableListOf())
     val reports: MutableList<PartyStatus> = Collections.synchronizedList(mutableListOf())
 
-    private val _changed = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
-    override val changed: Flow<Unit> = _changed
+    private val _news = MutableSharedFlow<PartyNews>(extraBufferCapacity = 8)
+    override val news: Flow<PartyNews> = _news
+
+    val lines: MutableList<PartyMessage> = Collections.synchronizedList(mutableListOf())
+
+    /** What [say] answers instead of putting the text into the chat. */
+    var refusal: AppError? = null
+
+    /** A new line in the room's chat, which this phone hears of when [told]. */
+    fun write(text: String, name: String? = null, from: Int? = name?.let { HOST_SEAT }, replaces: Long? = null, told: Boolean = true) {
+        val line = add(text, name, from, replaces)
+        if (told) _news.tryEmit(PartyNews.Lines(PartyLines(ROOM_ID, listOf(line))))
+    }
+
+    private fun add(text: String, name: String?, from: Int?, replaces: Long? = null): PartyMessage {
+        val line = PartyMessage((lines.lastOrNull()?.id ?: 0) + 1, now(), text, from, name, replaces)
+        lines += line
+        room = room?.copy(lastMessageId = line.id)
+        return line
+    }
+
+    override suspend fun say(id: String, text: String): Outcome<PartyMessage?> = act("say") {
+        refusal?.let { Outcome.Err(it) } ?: Outcome.Ok(room?.let { add(text, "Phone", ME) })
+    }
+
+    override suspend fun messages(id: String, after: Long): Outcome<List<PartyMessage>?> = act("messages") {
+        Outcome.Ok(room?.let { lines.filter { line -> line.id > after } })
+    }
 
     fun raiseChanged() {
-        _changed.tryEmit(Unit)
+        _news.tryEmit(PartyNews.Changed)
+    }
+
+    /** Sends this phone the room as it is now, or as it was. */
+    fun pushState(state: PartyState = checkNotNull(room)) {
+        _news.tryEmit(PartyNews.State(state.copy(you = ME, nowMs = now())))
     }
 
     /** A room Anna (the host) started [startedAgoMs] ago at [startS], playing ever since. */
@@ -99,12 +132,28 @@ internal class FakeParties(private val now: () -> Long) : PartyService {
         Outcome.Ok(Unit)
     }
 
-    override suspend fun command(id: String, command: PartyCommand): Outcome<PartyState?> = act("command") {
+    /** What a command waits for on its way to the room. */
+    var way: suspend () -> Unit = {}
+
+    override suspend fun command(id: String, command: PartyCommand): Outcome<PartyState?> {
+        way()
+        return take(command)
+    }
+
+    private fun take(command: PartyCommand): Outcome<PartyState?> = act("command") {
         commands += command
-        // A seek moves the room, as the server's would.
-        val to = command.positionS
-        if (command.kind == PartyCommandKind.Seek && to != null) change { it.copy(positionS = to, atMs = now()) }
+        if (command.seq == room?.seq && room?.let { r -> r.canSteer(ME) } == true) obey(command)
         reply()
+    }
+
+    // Moves the room as the server would.
+    private fun obey(command: PartyCommand) {
+        val to = command.positionS
+        when {
+            command.kind == PartyCommandKind.Seek && to != null -> change { it.copy(positionS = to, atMs = now()) }
+            command.kind == PartyCommandKind.Pause -> hostPauses()
+            command.kind == PartyCommandKind.Play -> change { it.copy(playing = true, atMs = now()) }
+        }
     }
 
     override suspend fun setControl(id: String, control: PartyControl): Outcome<PartyState?> = act("control") {
@@ -141,6 +190,8 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
     var closed: Boolean = false
         private set
 
+    val speeds: MutableList<Double> = Collections.synchronizedList(mutableListOf())
+    private var speed = 1.0
     private var anchorS = 0.0
     private var anchorMs = 0L
     private var playing = false
@@ -164,6 +215,11 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
     /** Shows where it has run to by [atMs]. */
     fun runTo(atMs: Long) {
         if (loaded) _state.value = PlayerState(playing = playing, positionS = positionAt(atMs), durationS = HOUR_S, ended = atEnd)
+    }
+
+    /** Has no more data to play. */
+    fun starve() {
+        _state.value = _state.value.copy(buffering = true)
     }
 
     /** Reached the end of the file, where it stays paused until a seek. */
@@ -196,7 +252,12 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
 
     override fun selectSubtitle(id: Int?) = Unit
 
-    override fun setSpeed(speed: Double) = Unit
+    override fun setSpeed(speed: Double) {
+        speeds += speed
+        val at = positionAt(now())
+        this.speed = speed
+        put(at, playing)
+    }
 
     override fun setFit(fit: VideoFit) = Unit
 
@@ -204,7 +265,7 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
         closed = true
     }
 
-    private fun positionAt(atMs: Long): Double = if (playing) anchorS + (atMs - anchorMs) / 1000.0 else anchorS
+    private fun positionAt(atMs: Long): Double = if (playing) anchorS + (atMs - anchorMs) / 1000.0 * speed else anchorS
 
     private fun put(positionS: Double, playing: Boolean) {
         anchorS = positionS

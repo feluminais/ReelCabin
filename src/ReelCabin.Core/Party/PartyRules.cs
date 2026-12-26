@@ -56,4 +56,32 @@ public static class PartyRules
     /// seeked it hasn't moved on from that seek yet.
     /// </summary>
     public static TimeSpan PositionStep { get; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// How far a player inside the app may be from the room before it is seeked. Its position is exact, so this is less
+    /// than <see cref="DriftLimit"/>.
+    /// </summary>
+    public static TimeSpan OwnDriftLimit { get; } = TimeSpan.FromSeconds(1.5);
+
+    /// <summary>How near the room counts as in step with it, for a player inside the app.</summary>
+    public static TimeSpan InStep { get; } = TimeSpan.FromSeconds(0.15);
+
+    /// <summary>
+    /// How near the room a player inside the app has to come before it plays at the normal speed again. Less than
+    /// <see cref="InStep"/>, or it would swing to and fro.
+    /// </summary>
+    public static TimeSpan NudgeUntil { get; } = TimeSpan.FromSeconds(0.04);
+
+    /// <summary>
+    /// How long a member whose status is <see cref="PartyStatus.Exact"/> reports buffering before the room waits for them,
+    /// and is in place again before it plays on. Any other member's buffering is a guess that takes
+    /// <see cref="StallAfter"/> to be sure of.
+    /// </summary>
+    public static TimeSpan ExactStallAfter { get; } = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>How much video a player inside the app has read ahead when it says that it has caught up.</summary>
+    public static TimeSpan ReadyAhead { get; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long a player inside the app may take to show a play or pause before it is told again.</summary>
+    public static TimeSpan CommandTakes { get; } = TimeSpan.FromSeconds(1);
 }

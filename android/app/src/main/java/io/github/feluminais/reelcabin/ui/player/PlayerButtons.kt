@@ -52,7 +52,13 @@ import java.text.DecimalFormat
 
 /** Back or forward [seconds], in a subtle circular container for clear hitbox legibility. */
 @Composable
-internal fun SkipButton(seconds: Int, forward: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SkipButton(
+    seconds: Int,
+    forward: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     val description = pluralStringResource(
         if (forward) R.plurals.player_forward_seconds else R.plurals.player_back_seconds,
         seconds,
@@ -60,6 +66,7 @@ internal fun SkipButton(seconds: Int, forward: Boolean, onClick: () -> Unit, mod
     )
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
             .size(SKIP_BUTTON)
             .clip(CircleShape)

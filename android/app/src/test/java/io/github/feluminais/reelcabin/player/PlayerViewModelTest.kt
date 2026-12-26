@@ -24,6 +24,7 @@ import io.github.feluminais.reelcabin.net.FileReply
 import io.github.feluminais.reelcabin.net.FileView
 import io.github.feluminais.reelcabin.net.MeReply
 import io.github.feluminais.reelcabin.net.NextReply
+import io.github.feluminais.reelcabin.net.PartyCommandKind
 import io.github.feluminais.reelcabin.net.Progress
 import io.github.feluminais.reelcabin.net.ProgressEntry
 import io.github.feluminais.reelcabin.net.TitleDetailsView
@@ -262,6 +263,39 @@ class PlayerViewModelTest {
         vm.state.first { it.ended }
         eventually { world.outbox.waiting(FILE_ID)?.positionS == 6120.0 }
         assertEquals(true, world.outbox.waiting(FILE_ID)?.watched)
+    }
+
+    // The session moves the player itself, together with telling the room.
+    @Test
+    fun InASession_WhatIsPressed_GoesToTheSession() = runTest(main) {
+        val world = world(saved = null)
+        val seat = FakeSeat(PartyStart(0.0, paused = false))
+        val vm = world.viewModel(party = seat)
+        player.opened.filterNotNull().first()
+        player.emit(PlayerState(playing = true, positionS = 100.0, durationS = DURATION))
+        yield()
+
+        vm.onPlayPause()
+        vm.onSkip(10.0)
+        vm.onSeek(DURATION + 50)
+
+        val expected = listOf(PartyCommandKind.Pause to null, PartyCommandKind.Seek to 110.0, PartyCommandKind.Seek to DURATION)
+        assertEquals(expected, seat.presses)
+        assertEquals(0, player.pauses)
+    }
+
+    @Test
+    fun CanSteer_IsTheRoomsToSay_OnlyInASession() = runTest(main) {
+        val world = world(saved = null)
+        val seat = FakeSeat(PartyStart(0.0, paused = false))
+        val vm = world.viewModel(party = seat)
+        assertTrue(vm.state.first { it.inRoom }.canSteer)
+
+        seat.canSteer.value = false
+        vm.state.first { !it.canSteer }
+
+        seat.followed.value = null
+        vm.state.first { it.canSteer }
     }
 
     // The player says it ended once. The room reaches the end after.
@@ -663,7 +697,13 @@ class PlayerViewModelTest {
     private class FakeSeat(private val start: PartyStart) : PartySeat {
         override val followed = MutableStateFlow<Player?>(null)
         override val endedWithRoom = MutableStateFlow<Player?>(null)
+        override val canSteer = MutableStateFlow(true)
         val detached = mutableListOf<Player>()
+        val presses = mutableListOf<Pair<PartyCommandKind, Double?>>()
+
+        override fun press(kind: PartyCommandKind, atS: Double?) {
+            presses += kind to atS
+        }
 
         override fun attach(fileId: Int, player: Player): Boolean {
             if (fileId != FILE_ID) return false

@@ -16,6 +16,7 @@ import io.github.feluminais.reelcabin.net.ServerLocator
 import io.github.feluminais.reelcabin.party.ClockPlayer
 import io.github.feluminais.reelcabin.party.PartySession
 import io.github.feluminais.reelcabin.party.RemotePartyService
+import io.github.feluminais.reelcabin.party.SayOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -133,6 +134,12 @@ class LanE2ETest {
         }
         withTimeout(TIMEOUT_MS) {
             while (!File(dir, "desktop.log").readText().contains("player play")) delay(TICK_MS)
+        }
+
+        assertEquals(SayOutcome.Said, session.say("Hello"))
+        val answer = "Heard: Hello"
+        withTimeout(TIMEOUT_MS) {
+            session.chat.state.first { chat -> chat?.lines?.any { it.name == server.desktopName && it.text == answer } == true }
         }
         session.leave()
     }

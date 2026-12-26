@@ -15,6 +15,7 @@ import io.github.feluminais.reelcabin.net.ApiErrorCode
 import io.github.feluminais.reelcabin.net.ExtraKind
 import io.github.feluminais.reelcabin.net.ExtraReply
 import io.github.feluminais.reelcabin.net.FileReply
+import io.github.feluminais.reelcabin.net.PartyCommandKind
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.party.PartySeat
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -44,7 +46,8 @@ public data class EpisodeChoice(val fileId: Int, val label: String, val name: St
 
 /**
  * [episode] is the episode's label, such as "S01E02", or null for a film. [ended]: the file played out. [nextFileId]:
- * the episode to offer next. [problem]: the player closed, and why.
+ * the episode to offer next. [problem]: the player closed, and why. [canSteer]: false while a watch-together room lets
+ * others play, pause and seek, and not this phone.
  */
 public data class PlayerScreenState(
     val title: String = "",
@@ -57,6 +60,7 @@ public data class PlayerScreenState(
     val holdingSpeed: Double? = null,
     val fit: VideoFit = VideoFit.Fit,
     val inRoom: Boolean = false,
+    val canSteer: Boolean = true,
     val currentFileId: Int = 0,
     val episodes: List<EpisodeChoice> = emptyList(),
     val audioDelayS: Double = 0.0,
@@ -128,18 +132,28 @@ public class PlayerViewModel(
         viewModelScope.launch { start() }
         party?.let { seat ->
             viewModelScope.launch { followParty(seat) }
+            viewModelScope.launch {
+                combine(seat.followed, seat.canSteer) { now, canSteer -> now !== player || canSteer }
+                    .collect { canSteer -> _state.update { it.copy(canSteer = canSteer) } }
+            }
             // An end the room reaches later, as after a person's skip, is this player's end from then on.
             viewModelScope.launch { seat.endedWithRoom.collect { if (it === player) onPlayback(player.state.value) } }
         }
     }
 
+    // In a session the room hears of it at the same moment, and may say no.
     override fun onPlayPause() {
         playAgain = !player.state.value.playing
-        if (playAgain) player.play() else player.pause()
+        when {
+            followed -> party?.press(if (playAgain) PartyCommandKind.Play else PartyCommandKind.Pause)
+            playAgain -> player.play()
+            else -> player.pause()
+        }
     }
 
     override fun onSeek(positionS: Double) {
-        player.seek(positionS.coerceIn(0.0, durationS.coerceAtLeast(0.0)))
+        val at = positionS.coerceIn(0.0, durationS.coerceAtLeast(0.0))
+        if (followed) party?.press(PartyCommandKind.Seek, at) else player.seek(at)
     }
 
     override fun onSkip(deltaS: Double) {
@@ -307,6 +321,7 @@ public class PlayerViewModel(
                 speed = it.speed,
                 fit = it.fit,
                 inRoom = it.inRoom,
+                canSteer = it.canSteer,
                 currentFileId = fileId,
                 episodes = it.episodes,
                 nextFileId = it.nextFileId,

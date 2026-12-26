@@ -94,7 +94,7 @@ class ConnectionMonitorTest {
     fun SignedOutEvent_IsSignedOut() = runTest {
         routes.on("ping") { ping() }.on("events") { openEvents("event: library-changed\ndata: \n\nevent: signed-out\ndata: \n\n") }
         val monitor = running()
-        val heard = mutableListOf<String>()
+        val heard = mutableListOf<ServerEvent>()
         backgroundScope.launch { monitor.events.toList(heard) }
 
         monitor.state.first { it == ConnectionState.SignedOut }
@@ -102,7 +102,7 @@ class ConnectionMonitorTest {
 
         assertEquals(ConnectionState.SignedOut, monitor.state.value)
         assertEquals(1, routes.count("events"))
-        assertFalse("signed-out" in heard)
+        assertFalse(heard.any { it.name == "signed-out" })
     }
 
     @Test

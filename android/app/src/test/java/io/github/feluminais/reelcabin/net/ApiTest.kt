@@ -5,6 +5,7 @@ import io.github.feluminais.reelcabin.core.Outcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -137,18 +138,18 @@ class ApiTest {
         val api = testApi(backgroundScope, server.address)
         val seen = mutableListOf<String>()
 
-        api.events(onOpen = { seen += "open" }).toList(seen)
+        api.events(onOpen = { seen += "open" }).map { it.name }.toList(seen)
 
         assertEquals(listOf("open", "first"), seen)
     }
 
     @Test
-    fun Events_NamesArrive_InOrder() = runTest {
+    fun Events_Arrive_InOrder_WithTheirData() = runTest {
         val server = server()
-        server.enqueue(MockResponse().setBody("event: progress\ndata: {}\n\n: keep-alive\n\nevent: library\ndata: {}\n\n"))
+        server.enqueue(MockResponse().setBody("event: progress\ndata: {\"at\":1}\n\n: keep-alive\n\nevent: library\ndata: \n\n"))
         val api = testApi(backgroundScope, server.address, token = "device-token")
 
-        assertEquals(listOf("progress", "library"), api.events().toList())
+        assertEquals(listOf(ServerEvent("progress", """{"at":1}"""), ServerEvent("library")), api.events().toList())
         assertEquals("Bearer device-token", server.takeRequest().getHeader("Authorization"))
     }
 
@@ -163,8 +164,8 @@ class ApiTest {
 
         withContext(Dispatchers.Default) {
             withTimeout(10.seconds) {
-                assertEquals("hello", api.events().first())
-                assertEquals("again", api.events().first())
+                assertEquals("hello", api.events().first().name)
+                assertEquals("again", api.events().first().name)
             }
         }
     }

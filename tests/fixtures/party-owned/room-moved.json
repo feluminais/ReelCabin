@@ -1,0 +1,148 @@
+{
+  "about": "Somebody else's seek is followed however short it was, and at once after another one.",
+  "steps": [
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 100,
+        "atMs": 1800000000000,
+        "seq": 42,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false
+      },
+      "player": {
+        "playing": true,
+        "positionS": 100.0
+      },
+      "nowMs": 1800000000000,
+      "expect": []
+    },
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 101.5,
+        "atMs": 1800000000500,
+        "seq": 43,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false,
+        "lastActionBy": "Sam",
+        "lastAction": "Seek"
+      },
+      "player": {
+        "playing": true,
+        "positionS": 100.5
+      },
+      "nowMs": 1800000000520,
+      "expect": [
+        {
+          "action": "Seek",
+          "positionS": 101.52
+        }
+      ]
+    },
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 200,
+        "atMs": 1800000001000,
+        "seq": 44,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false,
+        "lastActionBy": "Sam",
+        "lastAction": "Seek"
+      },
+      "player": {
+        "playing": true,
+        "positionS": 102.0
+      },
+      "nowMs": 1800000001020,
+      "expect": [
+        {
+          "action": "Seek",
+          "positionS": 200.02
+        }
+      ]
+    },
+    {
+      "player": {
+        "playing": false,
+        "positionS": 200.5
+      },
+      "nowMs": 1800000001520,
+      "expect": [
+        {
+          "action": "Play"
+        }
+      ]
+    }
+  ]
+}

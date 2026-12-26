@@ -585,6 +585,7 @@ public static class GuideTopics
                     "Supported players: the Watch together column on Players and progress. A phone uses its built-in player.",
                     "Someone who joins later opens the file where the others are.",
                     "If the host leaves, the person in the room longest becomes host.",
+                    "Chat (on the phone): tap the room's status at the top of the player, then Chat. Messages are deleted when the room ends.",
                     "Close the library window to send it to the tray. Open Watch together from the tray menu to return to the room.",
                     "Turning sharing off ends every room.",
                 ]),
