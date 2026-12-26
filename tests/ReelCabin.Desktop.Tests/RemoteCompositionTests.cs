@@ -450,6 +450,9 @@ public sealed class RemoteCompositionTests
         await viewer.ConnectedAsync();
         await viewer.Playback.PlayAsync(file, fromStart: true, Ct);
 
+        var reasons = new List<ApiErrorCode>();
+        viewer.Host.GaveUp += reasons.Add;
+
         // Opened past the proxy, whose copy of a cut stream would speak up: as with a paused player, only the event can.
         await using var body = await world.OpenBodyAsync($"/api/v1/files/{file}/stream", viewer.Token);
         await Wait.UntilAsync(() => world.Streams.Current.Count == 1, Within);
@@ -462,6 +465,7 @@ public sealed class RemoteCompositionTests
             () => viewer.Hub.Recent.Any(entry => entry.Message == $"{owner} stopped this stream"),
             Within);
         Assert.Null(viewer.Playback.CurrentPlayer);
+        Assert.Equal([ApiErrorCode.StreamStopped], reasons);
     }
 
     /// <summary>A viewer with a file open at 115 s, unsent because nothing has asked for a send, whose server has just gone.</summary>
@@ -486,13 +490,17 @@ public sealed class RemoteCompositionTests
         await using var world = new SharingWorld();
         await using var viewer = await Viewer.JoinAsync(world);
         var file = await PlayThenLoseTheServerAsync(viewer);
+        var reasons = new List<ApiErrorCode>();
+        viewer.Host.GaveUp += reasons.Add;
 
         viewer.Grace.Advance(TimeSpan.FromSeconds(59));
 
         Assert.False(viewer.Player.Closed.Task.IsCompleted);
         Assert.NotNull(viewer.Playback.CurrentPlayer);
+        Assert.Empty(reasons);
 
         viewer.Grace.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal([ApiErrorCode.Unreachable], reasons);
 
         // By the time the timer returns, the player's claim counts for nothing.
         viewer.Player.Raise(new PlaybackEvent.Position(TimeSpan.FromSeconds(1000)));
@@ -584,11 +592,14 @@ public sealed class RemoteCompositionTests
         await viewer.ConnectedAsync();
         await viewer.Playback.PlayAsync(file, fromStart: true, Ct);
         File.Delete(Path.Combine(Path.GetDirectoryName(world.Paths.Database)!, "library", "Movie.mkv"));
+        var reasons = new List<ApiErrorCode>();
+        viewer.Host.GaveUp += reasons.Add;
 
         using var player = new HttpClient();
         using var answer = await player.GetAsync(viewer.Player.Locator, HttpCompletionOption.ResponseHeadersRead, Ct);
 
         Assert.Equal(System.Net.HttpStatusCode.BadGateway, answer.StatusCode);
+        Assert.Equal([ApiErrorCode.FileMissing], reasons);
         Assert.Null(viewer.Playback.CurrentPlayer);
         Assert.Contains(viewer.Hub.Recent, entry => entry.Message.StartsWith("File missing", StringComparison.Ordinal));
         Assert.Equal(ConnectionState.Connected, viewer.Monitor.State);
