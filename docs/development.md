@@ -184,6 +184,13 @@ It needs Inno Setup 6 and, the first time, Docker Desktop running: `scripts/Buil
 ships it in `ffprobe/`. The app uses that one unless `FfprobePath` in `settings.json` names another. A build from
 source looks for `ffprobe` on `PATH`. The ffprobe build is kept in `artifacts/ffprobe` and reused.
 
+The release also ships libmpv in `libmpv/`, which the built-in player plays with.
+`scripts/Get-Libmpv.ps1` downloads the LGPL build pinned at its top (30 MB, 100 MB unpacked), checks its SHA-256 and
+keeps it in `artifacts/libmpv`. Run it once to have the player in a build from source: the build copies the library
+beside the app. Without it the app builds, runs and passes its tests, and doesn't offer the built-in player. The
+builds it comes from are deleted after 30 days, so the downloaded archive stays in `artifacts/`.
+`Get-Help scripts/Get-Libmpv.ps1` says how to use a kept copy on another PC or move to a newer build.
+
 Before it writes the zip, `scripts/Publish.ps1` runs the [smoke test](#smoke-test-of-the-published-app) on the
 published folder, and a publish whose app doesn't start fails. Like the tests, the publish runs at below-normal
 priority and waits for any other build or test run to finish first.

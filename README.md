@@ -161,4 +161,6 @@ The Hierophant Green theme uses the colours of [Gruvbox](https://github.com/morh
 licence. The Gruvbox name belongs to that project.
 
 The Windows release includes ffprobe from [FFmpeg](https://ffmpeg.org), under the LGPL 2.1 or later. The `ffprobe`
-folder beside `ReelCabin.Desktop.exe` holds its licence, source link and build settings.
+folder beside `ReelCabin.Desktop.exe` holds its licence, source link and build settings. It also includes libmpv from
+[mpv](https://mpv.io), under the LGPL 2.1 or later, with FFmpeg under the LGPL 3 or later inside it. The `libmpv` folder
+holds both licences and the source links.

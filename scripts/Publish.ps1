@@ -6,9 +6,11 @@
 
 .DESCRIPTION
     Refuses to run when the working tree has uncommitted changes, so a zip always matches a commit. The folder carries
-    .NET and ASP.NET Core (the desktop app hosts the sharing server) and a small ffprobe (Build-Ffprobe.ps1, which needs
-    Docker Desktop the first time and after the FFmpeg version changes). It holds no debug symbols and none of your data:
-    a published app keeps its library, settings and certificate under %LOCALAPPDATA%\ReelCabin, never beside the exe.
+    .NET and ASP.NET Core (the desktop app hosts the sharing server), a small ffprobe (Build-Ffprobe.ps1, which needs
+    Docker Desktop the first time and after the FFmpeg version changes) and libmpv for the built-in player
+    (Get-Libmpv.ps1, which downloads it the first time and after its version changes). It holds no debug
+    symbols and none of your data: a published app keeps its library, settings and certificate under
+    %LOCALAPPDATA%\ReelCabin, never beside the exe.
     Nothing is signed, so Windows SmartScreen warns once on the first start.
 
     Before the zip, Test-Smoke.ps1 starts the published app on a desktop of its own and a new data folder and checks
@@ -67,8 +69,14 @@ $ffprobe = Join-Path $root 'artifacts\ffprobe'
 & (Join-Path $PSScriptRoot 'Build-Ffprobe.ps1') -Output $ffprobe
 Copy-Item -LiteralPath $ffprobe -Destination (Join-Path $folder 'ffprobe') -Recurse
 
+# libmpv plays videos in the built-in player. Kept in artifacts\libmpv, like ffprobe.
+$libmpv = Join-Path $root 'artifacts\libmpv'
+& (Join-Path $PSScriptRoot 'Get-Libmpv.ps1') -Output $libmpv
+Copy-Item -LiteralPath $libmpv -Destination (Join-Path $folder 'libmpv') -Recurse
+
 # The folder must hold the runtimes, and nothing a user or this repository's tooling left behind.
-foreach ($needed in 'ReelCabin.Desktop.exe', 'hostfxr.dll', 'coreclr.dll', 'Microsoft.AspNetCore.dll', 'Microsoft.AspNetCore.Server.Kestrel.Core.dll', 'ffprobe\ffprobe.exe', 'ffprobe\LICENSE.txt') {
+foreach ($needed in 'ReelCabin.Desktop.exe', 'hostfxr.dll', 'coreclr.dll', 'Microsoft.AspNetCore.dll', 'Microsoft.AspNetCore.Server.Kestrel.Core.dll', 'ffprobe\ffprobe.exe', 'ffprobe\LICENSE.txt',
+    'libmpv\libmpv-2.dll', 'libmpv\README.txt', 'libmpv\LGPL-2.1.txt', 'libmpv\LGPL-3.txt', 'libmpv\GPL-3.txt') {
     if (-not (Test-Path -LiteralPath (Join-Path $folder $needed))) { throw "The published folder has no $needed." }
 }
 # A package can bring its own symbols (libHarfBuzzSharp.pdb). The app ships none.
