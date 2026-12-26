@@ -137,9 +137,9 @@
 
             <!-- The graph draws every cell itself. The card is one element moved next to the cell the pointer is on.
                  The -3 margin lets the control own the 3 px ring pad around its cells while keeping cells flush with the headings. -->
-            <controls:EpisodeGraph x:Name="Graph" Grid.Row="2" Grid.Column="2" Margin="-3" Seasons="{Binding PlottedSeasons}" SelectedSeason="{Binding SelectedSeason}"
+            <controls:EpisodeGraph x:Name="Graph" Grid.Row="2" Grid.Column="2" Margin="-3" Seasons="{Binding PlottedSeasons}"
                                    IsChoosable="{Binding IsLibrary}" IsCompact="{Binding IsLibrary}" />
-            <controls:EpisodeGraph x:Name="ProgressPlot" Grid.Row="2" Margin="-3" Seasons="{Binding PlottedSeasons}" Mode="Progress" SelectedSeason="{Binding SelectedSeason}"
+            <controls:EpisodeGraph x:Name="ProgressPlot" Grid.Row="2" Margin="-3" Seasons="{Binding PlottedSeasons}" Mode="Progress"
                                    IsChoosable="True" IsCompact="True" IsVisible="False" />
             <Canvas x:Name="CardHome" Grid.RowSpan="3" Grid.ColumnSpan="3" IsHitTestVisible="False" ZIndex="1">
                 <Border x:Name="CardBox" Classes="floating" Width="380" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True"

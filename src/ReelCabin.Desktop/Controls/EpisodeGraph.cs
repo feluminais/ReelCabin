@@ -36,6 +36,9 @@ public sealed class EpisodeGraph : Control
     /// <summary>How strongly the outline of an episode with no file shows. The legend's swatch uses the same value.</summary>
     public const double NoFileOpacity = 0.7;
 
+    /// <summary>How strongly the line under a season's heading shows, which runs along the cells of that season.</summary>
+    private const double SeasonLineOpacity = 0.5;
+
     /// <summary>Room inside the control's bounds for the hover ring, which inflates 2.5 px past each cell.</summary>
     public const double RingPad = 3;
 
@@ -44,10 +47,6 @@ public sealed class EpisodeGraph : Control
 
     public static readonly StyledProperty<GraphMode> ModeProperty =
         AvaloniaProperty.Register<EpisodeGraph, GraphMode>(nameof(Mode), GraphMode.Ratings);
-
-    /// <summary>The season the page lists below the graph. Its heading is marked.</summary>
-    public static readonly StyledProperty<int?> SelectedSeasonProperty =
-        AvaloniaProperty.Register<EpisodeGraph, int?>(nameof(SelectedSeason));
 
     /// <summary>Cells and headings can be pressed: the pointer becomes a hand over them.</summary>
     public static readonly StyledProperty<bool> IsChoosableProperty =
@@ -68,7 +67,7 @@ public sealed class EpisodeGraph : Control
     private static readonly IPen LightPencil = new ImmutablePen(Brushes.White, 1 / PencilScale);
 
     private readonly Dictionary<(string Text, Ink Ink), FormattedText> _cellText = [];
-    private readonly Dictionary<(string Text, bool Selected), FormattedText> _labels = [];
+    private readonly Dictionary<string, FormattedText> _labels = [];
     private GraphLayout _layout = GraphLayout.Empty;
     private double _layoutWidth = double.NaN;
     private double _viewportHeight;
@@ -85,13 +84,14 @@ public sealed class EpisodeGraph : Control
     private IBrush _warningText = Brushes.Black;
     private IBrush _text = Brushes.Black;
     private IBrush _surfaceAccent = Brushes.Teal;
+    private IBrush _seasonLine = Brushes.Gray;
     private Pen _noFilePen = new(Brushes.Gray, 1);
     private Pen _accentPen = new(Brushes.Teal, 1);
 
     static EpisodeGraph()
     {
         AffectsMeasure<EpisodeGraph>(SeasonsProperty, IsCompactProperty, ModeProperty);
-        AffectsRender<EpisodeGraph>(SeasonsProperty, ModeProperty, SelectedSeasonProperty);
+        AffectsRender<EpisodeGraph>(SeasonsProperty, ModeProperty);
         ModeProperty.Changed.AddClassHandler<EpisodeGraph>((graph, _) => graph.OnModeChanged());
         SeasonsProperty.Changed.AddClassHandler<EpisodeGraph>((graph, _) => graph.OnSeasonsChanged());
         IsCompactProperty.Changed.AddClassHandler<EpisodeGraph>((graph, _) => graph.OnSizesChanged());
@@ -118,12 +118,6 @@ public sealed class EpisodeGraph : Control
     {
         get => GetValue(ModeProperty);
         set => SetValue(ModeProperty, value);
-    }
-
-    public int? SelectedSeason
-    {
-        get => GetValue(SelectedSeasonProperty);
-        set => SetValue(SelectedSeasonProperty, value);
     }
 
     public bool IsCompact
@@ -236,10 +230,8 @@ public sealed class EpisodeGraph : Control
         var m = _layout.Metrics;
         foreach (var (index, bounds) in _layout.Headers)
         {
-            var number = seasons[index].Number;
-            var selected = SelectedSeason == number;
-            DrawText(context, Label($"S{number}", selected), bounds.X, bounds.Y, bounds.Width, bounds.Height - 2);
-            if (selected) context.DrawRectangle(_accent, null, new Rect(bounds.X + 6, bounds.Bottom - 4, bounds.Width - 12, 2), 1, 1);
+            DrawText(context, Label($"S{seasons[index].Number}"), bounds.X, bounds.Y, bounds.Width, bounds.Height - 2);
+            context.DrawRectangle(_seasonLine, null, new Rect(bounds.X + 6, bounds.Bottom - 4, bounds.Width - 12, 2), 1, 1);
         }
 
         foreach (var column in _layout.Columns)
@@ -255,14 +247,14 @@ public sealed class EpisodeGraph : Control
 
                 if (column.Rail)
                 {
-                    DrawText(context, Label($"E{episode.Number}", false), column.CellsX - m.RailWidth - m.Gap, rect.Y,
+                    DrawText(context, Label($"E{episode.Number}"), column.CellsX - m.RailWidth - m.Gap, rect.Y,
                         m.RailWidth, rect.Height);
                 }
             }
 
             // Only sequentially numbered seasons share a rail.
             for (var row = column.Count; row < column.LabelCount; row++)
-                DrawText(context, Label($"E{column.Start + row + 1}", false), column.CellsX - m.RailWidth - m.Gap,
+                DrawText(context, Label($"E{column.Start + row + 1}"), column.CellsX - m.RailWidth - m.Gap,
                     _layout.CellRect(column, row).Y, m.RailWidth, m.CellHeight);
         }
 
@@ -378,12 +370,11 @@ public sealed class EpisodeGraph : Control
         return _cellText[(text, ink)] = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, CellFace, _layout.Metrics.CellFontSize, brush);
     }
 
-    private FormattedText Label(string text, bool selected)
+    private FormattedText Label(string text)
     {
-        if (_labels.TryGetValue((text, selected), out var cached)) return cached;
+        if (_labels.TryGetValue(text, out var cached)) return cached;
 
-        return _labels[(text, selected)] = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            selected ? CellFace : LabelFace, 12, selected ? _accentText : _labelBrush);
+        return _labels[text] = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFace, 12, _labelBrush);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -404,9 +395,12 @@ public sealed class EpisodeGraph : Control
         _divider = FindBrush("DividerBrush") ?? Brushes.Gray;
         _warningSurface = FindBrush("WarningSurfaceBrush") ?? Brushes.Gold;
         _warningText = FindBrush("WarningTextBrush") ?? Brushes.Black;
-        _noFilePen = new Pen(_labelBrush is ISolidColorBrush muted ? new SolidColorBrush(muted.Color, NoFileOpacity) : _labelBrush, 1);
+        _noFilePen = new Pen(Muted(NoFileOpacity), 1);
+        _seasonLine = Muted(SeasonLineOpacity);
         _accentPen = new Pen(_accent, 1);
         _surfaceAccent = _accent is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, 0.45) : _accent;
+
+        IBrush Muted(double opacity) => _labelBrush is ISolidColorBrush muted ? new SolidColorBrush(muted.Color, opacity) : _labelBrush;
     }
 
     private IBrush? FindBrush(string key) =>
