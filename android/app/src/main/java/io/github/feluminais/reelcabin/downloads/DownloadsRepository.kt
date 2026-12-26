@@ -80,6 +80,8 @@ public class DownloadsRepository(
             positionS = place?.positionS ?: 0.0,
             durationS = place?.durationS ?: 0.0,
             watched = place?.watched ?: false,
+            creditsStartS = row.creditsStartS,
+            version = row.version,
         )
     }
 
@@ -408,6 +410,7 @@ public class DownloadsRepository(
         fingerprint = owner.fingerprint,
         fileName = file.fileName,
         queuedAt = clock(),
+        creditsStartS = file.creditsStartS,
     )
 
     private class Running(val fileId: Int, val job: Job)

@@ -1,5 +1,6 @@
 package io.github.feluminais.reelcabin.downloads
 
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -7,12 +8,17 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
 
@@ -53,7 +59,7 @@ abstract class DownloadDbContract {
         val states = DownloadState.entries
         val rows = DownloadProblem.entries.mapIndexed { i, problem ->
             download(fileId = i + 1, state = states[i % states.size], localName = "${i + 1}.mkv", queuedAt = i.toLong())
-                .copy(reason = problem, episodeLabel = null)
+                .copy(reason = problem, episodeLabel = null, creditsStartS = i + 0.25)
         } + download(fileId = 100, sizeBytes = 5_000_000_000, doneBytes = 4_999_999_999, queuedAt = 100)
             .copy(title = "Amélie", fileName = "Amélie (2001) «VO».mkv", account = "Ånna", version = "")
 
@@ -274,5 +280,38 @@ class RoomDownloadDbContractTest : DownloadDbContract() {
     @After
     fun close() {
         database?.close()
+    }
+}
+
+/** An update of the app keeps what is on the phone. */
+@RunWith(RobolectricTestRunner::class)
+class DownloadDatabaseMigrationTest {
+    @Test
+    fun FromVersion1_KeepsEveryDownload() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        // The app under test has its own open already.
+        val file = context.getDatabasePath("before.db").also { it.parentFile?.mkdirs() }
+        val schema = Json.parseToJsonElement(File("schemas/${DownloadDatabase::class.java.name}/1.json").readText())
+        val database = schema.jsonObject.getValue("database").jsonObject
+        val table = database.getValue("entities").jsonArray.single().jsonObject.getValue("createSql").jsonPrimitive.content
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            old.execSQL(table.replace("\${TABLE_NAME}", "downloads"))
+            database.getValue("setupQueries").jsonArray.forEach { old.execSQL(it.jsonPrimitive.content) }
+            old.execSQL(
+                "INSERT INTO downloads VALUES " +
+                    "(7, 3, 'The Wire', 'S01E02', 1000, 1000, 'v1', 'Done', NULL, ?, ?, 'The Wire S01E02.mkv', '7.mkv', 5)",
+                arrayOf(ANNA.account, ANNA.fingerprint),
+            )
+            old.version = 1
+        }
+
+        val now = Room.databaseBuilder(context, DownloadDatabase::class.java, file.name).build()
+        val rows = try {
+            now.downloads().list()
+        } finally {
+            now.close()
+        }
+
+        assertEquals(listOf(download(state = DownloadState.Done, doneBytes = 1000, localName = "7.mkv", queuedAt = 5)), rows)
     }
 }

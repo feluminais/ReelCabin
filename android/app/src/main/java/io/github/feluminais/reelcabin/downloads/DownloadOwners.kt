@@ -22,7 +22,8 @@ public class DownloadSource(public val api: Api, private val ownerProvider: () -
 
 /**
  * A downloaded video that may play, with the subtitle files kept beside it. [positionS], [durationS] and [watched] are
- * the place saved with the download, from the title's details as they were last kept.
+ * the place saved with the download, from the title's details as they were last kept. [creditsStartS] is where the closing
+ * credits start, and [version] the server's stamp of the file, both from when it was queued.
  */
 public data class LocalVideo(
     val file: File,
@@ -32,6 +33,8 @@ public data class LocalVideo(
     val positionS: Double = 0.0,
     val durationS: Double = 0.0,
     val watched: Boolean = false,
+    val creditsStartS: Double? = null,
+    val version: String? = null,
 )
 
 /** Finds a file on the phone, so it plays from there with no connection. */

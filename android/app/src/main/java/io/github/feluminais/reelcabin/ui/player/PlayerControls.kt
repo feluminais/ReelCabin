@@ -69,7 +69,6 @@ import io.github.feluminais.reelcabin.player.Chapter
 import io.github.feluminais.reelcabin.player.PlaybackActions
 import io.github.feluminais.reelcabin.player.PlayerScreenState
 import io.github.feluminais.reelcabin.player.PlayerState
-import io.github.feluminais.reelcabin.player.WatchRules
 import io.github.feluminais.reelcabin.ui.library.BackButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinDropdownMenu
@@ -633,12 +632,13 @@ private fun TimeLabel(text: String) {
 private fun Modifier.clearOfSystemBars(): Modifier =
     windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout))
 
+/** From where the closing credits start, or in the last [EARLY_NEXT_WINDOW_S] when that isn't known. */
 internal fun shouldShowNextEpisode(state: PlayerScreenState, playback: PlayerState): Boolean {
     if (state.nextFileId == null || state.inRoom) return false
     if (state.ended) return true
     val dur = playback.durationS
     if (dur <= 0.0) return false
-    return (dur - playback.positionS) <= EARLY_NEXT_WINDOW_S || WatchRules.isWatched(playback.positionS, dur)
+    return playback.positionS >= (state.creditsStartS?.takeIf { it < dur } ?: (dur - EARLY_NEXT_WINDOW_S))
 }
 
 private const val TOP_SCRIM = 0.65f

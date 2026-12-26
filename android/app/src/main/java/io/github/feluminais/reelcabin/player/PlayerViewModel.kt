@@ -343,6 +343,8 @@ public class PlayerViewModel(
         video = local.file.path
         val startS = if (file != null) resumeAt(file, outbox.waiting(fileId)) else resumeAt(local, outbox.waiting(fileId))
         subtitles = local.subtitles.map(File::getPath)
+        // Found by the server since, for the same file.
+        creditsStartS = local.creditsStartS ?: file?.takeIf { it.version == local.version }?.creditsStartS
         play(local.title, local.episodeLabel, file?.durationS ?: local.durationS, startS) { load(FilmSource(local.file.path)) }
     }
 

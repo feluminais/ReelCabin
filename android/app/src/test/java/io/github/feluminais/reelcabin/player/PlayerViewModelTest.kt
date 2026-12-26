@@ -503,6 +503,18 @@ class PlayerViewModelTest {
         assertEquals(0, world.test.routes.count("files/$FILE_ID"))
     }
 
+    @Test
+    fun Credits_ComeWithTheFile_AndStayWithADownload() = runTest(main) {
+        val world = world(saved = null)
+        world.test.routes.replace("files/$FILE_ID", { json(file(null).copy(creditsStartS = 3_000.0)) })
+        assertEquals(3_000.0, world.viewModel().state.first { !it.loading }.creditsStartS)
+
+        val downloads = downloaded(world)
+        world.test.server.shutdown()
+
+        assertEquals(3_000.0, world.viewModel(downloads).state.first { !it.loading }.creditsStartS)
+    }
+
     // A place played offline since is newer than the one saved with the download.
     @Test
     fun Offline_OutboxPlaceWins() = runTest(main) {
