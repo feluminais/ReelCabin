@@ -73,8 +73,9 @@ public sealed class PlayerViewTests : IDisposable
         var player = Play();
         await Task.Delay(afterMs, TestContext.Current.CancellationToken);
         Ui.Flush();
+        var isShown = _covered;
         _window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-        if (afterMs == 0) player.Close(); // Escape came before there was anything to close
+        if (!isShown) player.Close(); // Escape came before there was anything to close
 
         await Ui.WaitUntil(() => _players.Current is null && !_covered);
         await player.DisposeAsync();
