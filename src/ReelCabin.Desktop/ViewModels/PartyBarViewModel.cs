@@ -19,6 +19,10 @@ public sealed partial class PartyPerson(int id, string name, Func<int, PartyMode
     [ObservableProperty]
     public partial string StateText { get; set; } = "";
 
+    /// <summary>Their player waits for data, which the room waits for too.</summary>
+    [ObservableProperty]
+    public partial bool IsBuffering { get; set; }
+
     [ObservableProperty]
     public partial string Stats { get; set; } = "";
 
@@ -466,6 +470,7 @@ public sealed partial class PartyBarViewModel : ObservableObject, IDisposable
 
             person.Role = member.IsHost ? member.Id == state.You ? "Host · You" : "Host" : member.Id == state.You ? "You" : null;
             person.StateText = StateText(member.State);
+            person.IsBuffering = member.State == MemberState.Buffering;
             person.PlaybackRestricted = member.PlaybackRestricted;
             person.CanModerate = !outOfSync && _details?.ModerationTargets?.Contains(member.Id) == true;
             people.Add(person);
