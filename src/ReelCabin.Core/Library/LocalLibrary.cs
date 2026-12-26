@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Text;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Parsing;
@@ -728,11 +729,31 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     // "S01E03 · Pilot", "S01E03-E04".
     private static string EpisodeLabel(IReadOnlyList<EpisodeDetails> episodes)
     {
-        static string Number(EpisodeDetails e) =>
-            $"S{e.Season.ToString("00", CultureInfo.InvariantCulture)}E{e.Number.ToString("00", CultureInfo.InvariantCulture)}";
-
-        var label = episodes.Count == 1 ? Number(episodes[0]) : $"{Number(episodes[0])}-{Number(episodes[^1])[3..]}";
+        var label = NumbersLabel([.. episodes.Select(e => (e.Season, e.Number))]);
         return episodes.Count == 1 && !string.IsNullOrWhiteSpace(episodes[0].Name) ? $"{label} \u00b7 {episodes[0].Name}" : label;
+    }
+
+    /// <summary>
+    /// The numbers of a file's episodes, given in order: "S01E03", "S01E03-E05" for a run, "S09E03, E07" with a gap and
+    /// "S08E50, S09E01" across seasons.
+    /// </summary>
+    internal static string NumbersLabel(IReadOnlyList<(int Season, int Number)> episodes)
+    {
+        var label = new StringBuilder();
+        for (var i = 0; i < episodes.Count; i++)
+        {
+            // Of a run only the ends are written.
+            if (Follows(i) && Follows(i + 1)) continue;
+
+            var (season, number) = episodes[i];
+            if (i > 0) label.Append(Follows(i) ? "-" : ", ");
+            if (i == 0 || episodes[i - 1].Season != season) label.Append(CultureInfo.InvariantCulture, $"S{season:00}");
+            label.Append(CultureInfo.InvariantCulture, $"E{number:00}");
+        }
+
+        return label.ToString();
+
+        bool Follows(int i) => i > 0 && i < episodes.Count && episodes[i] == (episodes[i - 1].Season, episodes[i - 1].Number + 1);
     }
 
     private static string WhyNone(ParsedMedia parsed)

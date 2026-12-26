@@ -852,8 +852,44 @@ public class EpisodeGraphTests
         {
             window.Close();
         }
+    }
 
-        static int Distance(SKColor a, SKColor b) => Math.Abs(a.Red - b.Red) + Math.Abs(a.Green - b.Green) + Math.Abs(a.Blue - b.Blue);
+    [AvaloniaTheory]
+    [InlineData(GraphMode.Ratings)]
+    [InlineData(GraphMode.Progress)]
+    public void EverySeason_HasTheSameLineUnderItsHeading_AlongItsCells(GraphMode mode)
+    {
+        static GraphSeason Plotted(int number, int episodes) => new(number,
+            [.. Enumerable.Range(1, episodes).Select(e => new GraphEpisode(number, e, "", null, 0, null, null, EpisodeState.Unwatched))]);
+
+        var graph = new EpisodeGraph { Mode = mode, IsCompact = true, Seasons = [Plotted(1, 40), Plotted(2, 5), Plotted(3, 30)] };
+        var window = new Window { Width = 900, Height = 700, Content = graph };
+        window.Show();
+        try
+        {
+            using var pixels = Frame(window);
+            Assert.Equal(3, graph.Layout.Headers.Count);
+            var page = pixels.GetPixel(1, 1);
+            var lines = graph.Layout.Headers.Select(h =>
+            {
+                var left = At(new Point(h.Bounds.X + 8, h.Bounds.Bottom - 3));
+                Assert.Equal(left, At(new Point(h.Bounds.Right - 8, h.Bounds.Bottom - 3)));
+                return left;
+            }).ToList();
+
+            Assert.All(lines, line => Assert.True(Distance(line, lines[0]) <= 6, $"One season's line is {line}, the first one's {lines[0]}"));
+            Assert.True(Distance(lines[0], page) > 100, $"The line shows: {lines[0]} against the page {page}");
+
+            SKColor At(Point point)
+            {
+                var at = graph.TranslatePoint(point + new Point(EpisodeGraph.RingPad, EpisodeGraph.RingPad), window)!.Value;
+                return pixels.GetPixel((int)at.X, (int)at.Y);
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // The progress graph hides when the page is too narrow for both. Avalonia draws a hidden control without measuring it.
@@ -1375,6 +1411,8 @@ public class EpisodeGraphTests
         png.Position = 0;
         return SKBitmap.Decode(png);
     }
+
+    private static int Distance(SKColor a, SKColor b) => Math.Abs(a.Red - b.Red) + Math.Abs(a.Green - b.Green) + Math.Abs(a.Blue - b.Blue);
 
     // WCAG 2 contrast ratio of two opaque colours.
     private static double Contrast(SKColor a, SKColor b)

@@ -6,7 +6,7 @@ namespace ReelCabin.Core.Identification;
 public static class TitleNormalizer
 {
     /// <summary>
-    /// Lowercases, folds Latin diacritics (é to e), turns "&amp;" into "and", drops apostrophes,
+    /// Lowercases, folds Latin diacritics (é to e), turns "&amp;" into "and" and "♥" into "heart", drops apostrophes,
     /// treats every other non-letter, non-digit as a space, collapses whitespace and drops a leading "the ".
     /// Cyrillic and other scripts are kept as they are.
     /// </summary>
@@ -26,10 +26,10 @@ public static class TitleNormalizer
                 continue;
             }
 
-            if (ch == '&')
+            if (ch is '&' or '♥')
             {
                 pendingSpace = true;
-                AppendSeparated(sb, "and", ref pendingSpace);
+                AppendSeparated(sb, ch == '&' ? "and" : "heart", ref pendingSpace);
                 pendingSpace = true;
                 lastBaseIsAscii = false;
             }

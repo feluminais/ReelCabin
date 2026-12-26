@@ -19,8 +19,12 @@ When the name gives no match, the title stored inside the file is tried, or its 
 from iTunes. That helps with ripped discs named `VTS_01_1.mkv` or `title_t00.mkv`. A title with a website address in
 it is skipped.
 
-One file can hold several episodes, and a movie inside a show folder is identified as a movie. Folders with no video, partial
-downloads and sample files are ignored, and the Folders view says why.
+An episode title in the name decides over the number, because releases and TMDB often count differently. One file can hold
+several episodes: `S09E01.Extreme Spots-Squirrel Record.mkv` is both episodes with those titles, whatever joins the two and
+whichever season TMDB lists them in.
+
+A movie inside a show folder is identified as a movie. Folders with no video, partial downloads and sample files are
+ignored, and the Folders view says why.
 
 New files get a title from their name while offline and are identified when the connection returns.
 

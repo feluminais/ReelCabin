@@ -376,7 +376,7 @@ public sealed partial class EpisodeGraphViewModel : ObservableObject
     [RelayCommand]
     private void ShowRatings() => Mode = GraphMode.Ratings;
 
-    /// <summary>The season whose episodes the page lists under the graph (library shows). Drawn as chosen in the graph.</summary>
+    /// <summary>The season whose episodes the page lists under the graph (library shows). The season picker follows it.</summary>
     [ObservableProperty]
     public partial int? SelectedSeason { get; set; }
 
