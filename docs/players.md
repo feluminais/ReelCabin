@@ -77,7 +77,8 @@ when you move the mouse. Point at a button to see its key. **Settings > Shortcut
 - **Next episode:** appears when the credits start, or 90 seconds before the end when their start isn't known. The next
   episode starts only when you click it.
 - **Quality:** for a film from someone else's library, when their PC can [convert it](sharing.md). **Auto** picks what
-  your connection can carry, and **Original** plays the file as it is.
+  your connection can carry, once at the start or when you choose it, and **Original** plays the file as it is. A file
+  that is already small has no **Quality**.
 - **Mini player:** a small window that stays on top of other programs. Drag it to any corner of the screen, and
   double-click it to go back to ReelCabin.
 - **More:** the chapters, how the picture fits the window, a sleep timer, **Playback info**, and your other players. On the

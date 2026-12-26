@@ -428,7 +428,7 @@
                                     <CheckBox Content="Leave credits out of the end time" IsChecked="{Binding EndsAtCredits}" />
                                     <CheckBox Content="Chat over the video" IsChecked="{Binding ChatBubbles}"
                                               ToolTip.Tip="Show new messages for a few seconds in a Watch together room" />
-                                    <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+                                    <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16">
                                         <SelectableTextBlock IsTabStop="False" Text="Skip length" VerticalAlignment="Center" />
                                         <ComboBox x:Name="SkipLengthBox" Grid.Column="1" Width="180" ItemsSource="{Binding SkipOptions}"
                                                   SelectedItem="{Binding SelectedSkip}" AutomationProperties.Name="Skip length">
@@ -449,6 +449,8 @@
                                                 </DataTemplate>
                                             </ComboBox.ItemTemplate>
                                         </ComboBox>
+                                        <SelectableTextBlock x:Name="QualityHint" IsTabStop="False" Classes="hint" Grid.Row="2" Grid.Column="1" Margin="0,6,0,0"
+                                                             Text="Needs an addon on the sharing PC." IsVisible="{Binding ShowQuality}" />
                                     </Grid>
                                 </StackPanel>
 

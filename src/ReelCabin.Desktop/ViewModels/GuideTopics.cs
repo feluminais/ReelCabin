@@ -511,7 +511,7 @@ public static class GuideTopics
                     "Audio and subtitles (in the row of controls): a track you pick is kept for the movie or show. To add a subtitle file, choose Add file… or drop the file on the picture.",
                     "Show after skipping back (in Audio and subtitles, while subtitles are off): skipping back turns them on until the place you skipped from.",
                     "Next episode: appears when the credits start, or 90 seconds before the end when their start isn't known.",
-                    "Quality (on a film from a shared library): shows when the sharing PC has an addon that converts video.",
+                    "Quality (on a film from a shared library): shows when the sharing PC has an addon that converts video, unless the file is already small. Auto picks once, when the film starts or when you choose it.",
                     "Mini player (in the row of controls, or in More): a small window that stays on top of other programs. Double-click it to go back.",
                     "More (the three dots, or right-click the picture): chapters, picture fit, sleep timer, playback info and other players.",
                     "Credits start here (in More, on the PC with the files): sets where the credits start in this file.",
@@ -634,7 +634,8 @@ public static class GuideTopics
                 [
                     "Ends at (above the seek bar): the time the film ends. When the start of the credits is known, tap it to leave them out or count them in.",
                     "Next episode: appears when the credits start, or 90 seconds before the end when their start isn't known.",
-                    "Quality (the height in the bottom row, such as 1080p): shows when the sharing PC has an addon that converts video. Test speed, in it, measures the connection.",
+                    "Quality (the height in the bottom row, such as 1080p): shows when the sharing PC has an addon that converts video, unless the film is downloaded or its file is already small. Auto picks once, when the film starts or when you choose it.",
+                    "Test speed (in Quality): measures the connection and marks the quality that fits it as Recommended.",
                     "Quality and connection (Settings > Playback): shows Quality in the player. Quality on the home network, Quality away from home (under it, while it's on): the quality films start at.",
                 ]),
                 new("Find a title",

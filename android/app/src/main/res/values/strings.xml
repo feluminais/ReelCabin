@@ -580,7 +580,7 @@
     <string name="settings_volume_boost">Volume boost</string>
     <string name="settings_volume_boost_detail">Allow volume above 100%.</string>
     <string name="settings_quality">Quality and connection</string>
-    <string name="settings_quality_detail">Choose the quality of a film and see the connection while watching.</string>
+    <string name="settings_quality_detail">Choose the quality of a film and see the connection while watching. Needs an addon on the PC.</string>
     <string name="settings_quality_at_home">Quality on the home network</string>
     <string name="settings_quality_away">Quality away from home</string>
     <string name="settings_float_on_home">Enter picture-in-picture on Home press</string>

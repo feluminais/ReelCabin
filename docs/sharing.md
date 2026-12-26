@@ -138,8 +138,9 @@ code goes. The scanner comes from Google Play services. On a phone without them,
   closing credits start, tap it to switch between the end with and without them.
 - **Next episode** appears when the closing credits start, or in the last 90 seconds where that isn't known.
 - With a quality [addon](features.md#addons) on this PC, the height in the player's bottom row, such as **1080p**, opens
-  **Quality**: **Auto**, **Original** or a lower one. It shows how fast the film arrives, and **Test speed** measures the
-  connection. Downloads and files that are small already have no **Quality**.
+  **Quality**: **Auto**, **Original** or a lower one. **Auto** picks once, when the film starts or when you choose it.
+  **Quality** also shows how fast the film arrives, and **Test speed** measures the connection. Downloads and files that
+  are already small have no **Quality**.
 - **Settings > Playback > Quality and connection** turns **Quality** off. The two rows under it set the quality films start at
   on the home network and away from home.
 - **Download** on a movie or episode, or **Download season** on a show, saves a copy on the phone when the person's
