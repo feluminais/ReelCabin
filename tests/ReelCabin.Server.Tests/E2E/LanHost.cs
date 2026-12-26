@@ -12,7 +12,8 @@ namespace ReelCabin.Server.Tests.E2E;
 /// Not part of a normal run: the PC side of the end-to-end tests that <c>scripts/Test-E2E.ps1</c> runs. It starts the real
 /// sharing server over TLS on 127.0.0.1, which stands in for the home network, with one film on disk and one account
 /// signed in on a phone, and a desktop seat: this PC's own <see cref="PartySession"/> over <see cref="LocalPartyService"/>
-/// with a player that only pretends. The seat joins any room someone else opens, as a person pressing Join would.
+/// with a player that only pretends. The seat joins any room someone else opens, as a person pressing Join would, and
+/// answers what the others write there.
 /// <para>
 /// What a phone needs to connect goes to <c>server.json</c> in <c>REELCABIN_E2E_DIR</c>, and an invite for the app on an
 /// Android emulator to <c>emulator-invite.txt</c>. What the desktop seat did goes to <c>desktop.log</c> there. It serves
@@ -119,6 +120,7 @@ public sealed class LanHost
         private readonly StreamWriter _log;
         private readonly Lock _logGate = new();
         private int _joining;
+        private long _answered;
 
         public DesktopSeat(PartyHub hub, string logPath)
         {
@@ -127,6 +129,7 @@ public sealed class LanHost
             _playback = new PretendPlayback(Log);
             _session = new PartySession(_service, _playback, TimeProvider.System);
             _session.Changed += () => Log($"room {Describe(_session.State)}");
+            _session.Chat.Changed += () => _ = AnswerAsync();
             _service.Changed += () => _ = JoinAnyAsync();
         }
 
@@ -155,6 +158,17 @@ public sealed class LanHost
             finally
             {
                 Volatile.Write(ref _joining, 0);
+            }
+        }
+
+        private async Task AnswerAsync()
+        {
+            if (_session.State is not { } room || _session.Chat.State is not { } chat) return;
+            foreach (var line in chat.Messages.Where(line => line.Name is not null && line.From != room.You))
+            {
+                var answered = Volatile.Read(ref _answered);
+                if (line.Id <= answered || Interlocked.CompareExchange(ref _answered, line.Id, answered) != answered) continue;
+                Log($"heard {line.Name}: {line.Text}, answer {await _session.SayAsync($"Heard: {line.Text}", CancellationToken.None)}");
             }
         }
 

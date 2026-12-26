@@ -171,6 +171,11 @@ When an episode of a show ends and the next episode is there to play, the host g
 next episode for everyone, paused at its start, and the host presses **Start** again. Anyone whose folders don't hold
 that episode leaves the room.
 
+A room has a chat. On the phone, tap the room's status at the top of the player and choose **Chat**. New messages show
+over the video for a few seconds: **Settings > Playback > Chat over the video** turns that off. The sharing PC keeps a
+room's last 200 lines in memory, never on disk, and they are gone when the room ends. Someone the host blocks can no
+longer read or write in it.
+
 To leave, press **Leave**, close the player or play another file. After **Leave** the player stays open and
 stops following the others. If the host leaves, the person who has been in the room longest becomes host. Turning
 sharing off ends every room.

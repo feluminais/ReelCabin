@@ -515,6 +515,17 @@ private fun PlaybackSection(gestures: Gestures, actions: PlaybackSettingsActions
                 onChange = actions.onFloatOnHomeChange,
             )
         }
+        SwitchRow(
+            stringResource(R.string.settings_chat_bubbles),
+            checked = gestures.chatBubbles,
+            onChange = actions.onChatBubblesChange,
+        ) {
+            Text(
+                stringResource(R.string.settings_chat_bubbles_detail),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

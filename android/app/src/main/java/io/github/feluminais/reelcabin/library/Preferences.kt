@@ -41,6 +41,7 @@ public enum class PlayerChoice { BuiltIn, AnotherPlayer, Ask }
  * - [volumeBoost]: allow software volume boost past 100%
  * - [subtitleScale]: subtitle size multiplier (1.0 is default)
  * - [floatOnHome]: going home while a film plays puts it in picture-in-picture
+ * - [chatBubbles]: in a watch-together room, what others write and do appears over the video for a few seconds
  */
 public data class Gestures(
     val skipSeconds: Int = DEFAULT_SKIP_S,
@@ -51,6 +52,7 @@ public data class Gestures(
     val volumeBoost: Boolean = false,
     val subtitleScale: Double = DEFAULT_SUBTITLE_SCALE,
     val floatOnHome: Boolean = true,
+    val chatBubbles: Boolean = true,
 ) {
     public companion object {
         public const val DEFAULT_SKIP_S: Int = 10
@@ -117,6 +119,7 @@ public class Preferences(private val file: File, private val io: CoroutineDispat
                     volumeBoost = saved.volumeBoost,
                     subtitleScale = saved.subtitleScale.coerceIn(Gestures.MIN_SUBTITLE_SCALE, Gestures.MAX_SUBTITLE_SCALE),
                     floatOnHome = saved.floatOnHome,
+                    chatBubbles = saved.chatBubbles,
                 )
             }
         }
@@ -138,6 +141,8 @@ public class Preferences(private val file: File, private val io: CoroutineDispat
         change { it.copy(subtitleScale = scale.coerceIn(Gestures.MIN_SUBTITLE_SCALE, Gestures.MAX_SUBTITLE_SCALE)) }
 
     public suspend fun setFloatOnHome(on: Boolean): Outcome<Unit> = change { it.copy(floatOnHome = on) }
+
+    public suspend fun setChatBubbles(on: Boolean): Outcome<Unit> = change { it.copy(chatBubbles = on) }
 
     private suspend fun change(edit: (Saved) -> Saved): Outcome<Unit> = ioCall {
         withContext(io) {
@@ -172,6 +177,7 @@ public class Preferences(private val file: File, private val io: CoroutineDispat
         val volumeBoost: Boolean = false,
         val subtitleScale: Double = Gestures.DEFAULT_SUBTITLE_SCALE,
         val floatOnHome: Boolean = true,
+        val chatBubbles: Boolean = true,
         val tracks: PlaybackTracks = PlaybackTracks(),
     )
 

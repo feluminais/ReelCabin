@@ -61,6 +61,7 @@ public class PlaybackSettingsActions(
     public val onChaptersChange: (Boolean) -> Unit = {},
     public val onVolumeBoostChange: (Boolean) -> Unit = {},
     public val onFloatOnHomeChange: (Boolean) -> Unit = {},
+    public val onChatBubblesChange: (Boolean) -> Unit = {},
     public val onAudioLanguageChange: (String?) -> Unit = {},
     public val onSubtitlesChange: (String?) -> Unit = {},
 )
@@ -223,6 +224,13 @@ public class SettingsViewModel(
         _state.update { it.copy(gestures = it.gestures.copy(floatOnHome = on)) }
         viewModelScope.launch {
             if (preferences.setFloatOnHome(on) is Outcome.Err) _events.tryEmit(SettingsEvent.GestureNotSaved)
+        }
+    }
+
+    public fun onChatBubblesChanged(on: Boolean) {
+        _state.update { it.copy(gestures = it.gestures.copy(chatBubbles = on)) }
+        viewModelScope.launch {
+            if (preferences.setChatBubbles(on) is Outcome.Err) _events.tryEmit(SettingsEvent.GestureNotSaved)
         }
     }
 

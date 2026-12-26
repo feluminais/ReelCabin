@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -143,7 +144,8 @@ private fun TopGradientBar(
     Box(
         modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = TOP_SCRIM), Color.Transparent))),
+            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = TOP_SCRIM), Color.Transparent)))
+            .onSizeChanged { callbacks.onTopCover(it.height) },
     ) {
         Row(
             Modifier
@@ -158,13 +160,14 @@ private fun TopGradientBar(
                 Text(state.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 state.episode?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f)) }
             }
-            callbacks.partyBar?.let { bar ->
+            callbacks.party?.let { party ->
                 PartyStatusPill(
-                    bar,
+                    party.bar,
                     onClick = {
                         callbacks.onInteract()
-                        callbacks.onPartyClick()
+                        party.onClick()
                     },
+                    unread = party.unread,
                 )
             }
             menu.sleepRemainingMin?.let { mins ->

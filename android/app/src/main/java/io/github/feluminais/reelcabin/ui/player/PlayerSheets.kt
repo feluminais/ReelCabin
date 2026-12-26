@@ -5,11 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -19,8 +21,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -41,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +69,7 @@ import io.github.feluminais.reelcabin.player.EpisodeChoice
 import io.github.feluminais.reelcabin.player.PlayerState
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
+import io.github.feluminais.reelcabin.ui.theme.ReelCabinModeChip
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinSecondaryButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
@@ -71,8 +79,11 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 
-/** Active watch-together room data and actions for the in-player status pill and details sheet. */
-public class PartyOverlay(public val bar: PartyBar, public val actions: PartyBarActions)
+/**
+ * Active watch-together room data and actions for the in-player status pill and details sheet. [chat] is null on a
+ * server without one.
+ */
+public class PartyOverlay(public val bar: PartyBar, public val actions: PartyBarActions, public val chat: PartyChatOverlay? = null)
 
 /** Sleep timer choice: off, fixed countdown in minutes, or pause at the end of the episode. */
 internal sealed interface SleepMode {
@@ -146,12 +157,14 @@ internal fun rememberSleepTimer(playing: Boolean, ended: Boolean, onExpire: () -
 internal fun PlayerBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    opensWhole: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = opensWhole),
         shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
         containerColor = colors.surfaceContainer,
         contentColor = colors.onSurface,
@@ -333,11 +346,18 @@ internal fun SleepTimerSheet(
     }
 }
 
-/** Compact tappable watch-together status chip: group icon, member count, and current status/last action. */
+/**
+ * Compact tappable watch-together status chip: group icon, member count, current status/last action, and how many messages
+ * are [unread].
+ */
 @Composable
-internal fun PartyStatusPill(bar: PartyBar, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PartyStatusPill(bar: PartyBar, onClick: () -> Unit, modifier: Modifier = Modifier, unread: Int = 0) {
     val summary = partyShortStatus(bar)
-    val description = stringResource(R.string.player_party_details)
+    val description = if (unread > 0) {
+        pluralStringResource(R.plurals.player_party_details_unread, unread, unread)
+    } else {
+        stringResource(R.string.player_party_details)
+    }
     val bgColor = if (bar.line == PartyLine.OutOfSync) {
         MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f)
     } else {
@@ -366,63 +386,122 @@ internal fun PartyStatusPill(bar: PartyBar, onClick: () -> Unit, modifier: Modif
                 color = fgColor.copy(alpha = 0.9f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
+        }
+        if (unread > 0) {
+            val accent = if (bar.line == PartyLine.OutOfSync) fgColor else MaterialTheme.colorScheme.secondary
+            Icon(Icons.Rounded.ChatBubble, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+            Text(unread.toString(), style = MaterialTheme.typography.labelLarge, color = accent)
+        }
+    }
+}
+
+/** The room's sheet: its people, and its chat on a server that has one. */
+@Composable
+internal fun PartyDetailsSheet(
+    party: PartyOverlay,
+    playback: PlayerState,
+    chatShown: Boolean,
+    onChatShownChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PlayerBottomSheet(onDismissRequest = onDismiss, modifier = modifier, opensWhole = party.chat != null) {
+        PartySheetContent(party, playback, chatShown, onChatShownChange, onDismiss)
+    }
+}
+
+/** What is in the sheet. With a chat, both of its views are as tall, so switching between them moves nothing. */
+@Composable
+internal fun PartySheetContent(
+    party: PartyOverlay,
+    playback: PlayerState,
+    chatShown: Boolean,
+    onChatShownChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val chat = party.chat
+    BoxWithConstraints(modifier.navigationBarsPadding()) {
+        // The keyboard over a phone on its side leaves room for the box and a line or two.
+        val tight = maxHeight < TIGHT_SHEET
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .then(if (chat == null) Modifier else Modifier.heightIn(max = CHAT_SHEET).fillMaxHeight())
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (chat == null || !chatShown || !tight) {
+                PartySheetHeader(party, chatShown, onChatShownChange, onDismiss)
+                party.bar.line?.let { PartySheetLine(it) }
+            }
+            if (chat != null && chatShown) ChatPane(chat) else PartyPeople(party, playback, onDismiss)
         }
     }
 }
 
 @Composable
-internal fun PartyDetailsSheet(
-    bar: PartyBar,
-    playback: PlayerState,
-    actions: PartyBarActions,
+private fun PartySheetHeader(
+    party: PartyOverlay,
+    chatShown: Boolean,
+    onChatShownChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        val people = party.bar.people.size
+        val chat = party.chat
+        if (chat == null) {
+            Text(
+                "${stringResource(R.string.party_watch_together)} ($people)",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            ReelCabinModeChip(stringResource(R.string.party_people, people), !chatShown, onClick = { onChatShownChange(false) })
+            val unread = chat.view.unread
+            val label = if (unread > 0) stringResource(R.string.party_chat_unread, unread) else stringResource(R.string.party_chat)
+            ReelCabinModeChip(label, chatShown, onClick = { onChatShownChange(true) })
+            Spacer(Modifier.weight(1f))
+        }
+        ReelCabinTextLink(
+            onClick = {
+                party.actions.onLeave()
+                onDismiss()
+            },
+            danger = true,
+        ) {
+            Text(stringResource(R.string.party_leave))
+        }
+    }
+}
+
+@Composable
+private fun PartySheetLine(line: PartyLine) {
+    Text(
+        partyLineLabel(line),
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (line == PartyLine.OutOfSync) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+    )
+}
+
+@Composable
+private fun PartyPeople(party: PartyOverlay, playback: PlayerState, onDismiss: () -> Unit) {
+    val bar = party.bar
     val lastAction = partyLastActionText(bar)
     val networkStats = partyNetworkStatsText(bar.pingMs, playback.cacheSpeedBytesPerS, playback.bufferedS)
-    PlayerBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${stringResource(R.string.party_watch_together)} (${bar.people.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                ReelCabinTextLink(
-                    onClick = {
-                        actions.onLeave()
-                        onDismiss()
-                    },
-                    danger = true,
-                ) {
-                    Text(stringResource(R.string.party_leave))
-                }
-            }
-            bar.line?.let { line ->
-                Text(
-                    partyLineLabel(line),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (line == PartyLine.OutOfSync) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
-                )
-            }
-            if (lastAction != null) {
-                Text(lastAction, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (networkStats != null) {
-                Text(networkStats, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            ReelCabinRule()
-            bar.people.forEach { person -> PartyMemberRow(person) }
-            PartySheetButtons(bar, actions, onDismiss)
-            Spacer(Modifier.height(16.dp))
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (lastAction != null) {
+            Text(lastAction, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (networkStats != null) {
+            Text(networkStats, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ReelCabinRule()
+        bar.people.forEach { person -> PartyMemberRow(person) }
+        PartySheetButtons(bar, party.actions, onDismiss)
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -564,6 +643,8 @@ private fun memberStateLabel(state: MemberState): String? = when (state) {
     MemberState.Unknown -> null
 }
 
+private val CHAT_SHEET = 440.dp
+private val TIGHT_SHEET = 240.dp
 private const val SECONDS_PER_MIN = 60L
 private const val PILL_SHADE = 0.65f
 private const val BYTES_PER_KB = 1024L
