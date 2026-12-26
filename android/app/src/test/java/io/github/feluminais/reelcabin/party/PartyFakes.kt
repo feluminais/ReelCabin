@@ -104,12 +104,28 @@ internal class FakeParties(private val now: () -> Long) : PartyService {
         Outcome.Ok(Unit)
     }
 
-    override suspend fun command(id: String, command: PartyCommand): Outcome<PartyState?> = act("command") {
+    /** What a command waits for on its way to the room. */
+    var way: suspend () -> Unit = {}
+
+    override suspend fun command(id: String, command: PartyCommand): Outcome<PartyState?> {
+        way()
+        return take(command)
+    }
+
+    private fun take(command: PartyCommand): Outcome<PartyState?> = act("command") {
         commands += command
-        // A seek moves the room, as the server's would.
-        val to = command.positionS
-        if (command.kind == PartyCommandKind.Seek && to != null) change { it.copy(positionS = to, atMs = now()) }
+        if (command.seq == room?.seq && room?.let { r -> r.canSteer(ME) } == true) obey(command)
         reply()
+    }
+
+    // Moves the room as the server would.
+    private fun obey(command: PartyCommand) {
+        val to = command.positionS
+        when {
+            command.kind == PartyCommandKind.Seek && to != null -> change { it.copy(positionS = to, atMs = now()) }
+            command.kind == PartyCommandKind.Pause -> hostPauses()
+            command.kind == PartyCommandKind.Play -> change { it.copy(playing = true, atMs = now()) }
+        }
     }
 
     override suspend fun setControl(id: String, control: PartyControl): Outcome<PartyState?> = act("control") {
@@ -169,6 +185,11 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
     /** Shows where it has run to by [atMs]. */
     fun runTo(atMs: Long) {
         if (loaded) _state.value = PlayerState(playing = playing, positionS = positionAt(atMs), durationS = HOUR_S, ended = atEnd)
+    }
+
+    /** Has no more data to play. */
+    fun starve() {
+        _state.value = _state.value.copy(buffering = true)
     }
 
     /** Reached the end of the file, where it stays paused until a seek. */

@@ -56,4 +56,16 @@ public static class PartyRules
     /// seeked it hasn't moved on from that seek yet.
     /// </summary>
     public static TimeSpan PositionStep { get; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// How far a player inside the app may be from the room before it is seeked. Its position is exact, so this is less
+    /// than <see cref="DriftLimit"/>.
+    /// </summary>
+    public static TimeSpan OwnDriftLimit { get; } = TimeSpan.FromSeconds(1.5);
+
+    /// <summary>How near the room counts as in step with it, for a player inside the app.</summary>
+    public static TimeSpan InStep { get; } = TimeSpan.FromSeconds(0.15);
+
+    /// <summary>How long a player inside the app may take to show a play or pause before it is told again.</summary>
+    public static TimeSpan CommandTakes { get; } = TimeSpan.FromSeconds(1);
 }

@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 /**
  * Where the film is, and where a finger takes it: a thin line at rest, lit in the accent up to the knob. While a finger
  * is on it the line thickens, the knob grows and the time (and chapter, when enabled) shows above the knob. The seek
- * goes when the finger lifts. A tap seeks to where it lands.
+ * goes when the finger lifts. A tap seeks to where it lands. Without [canSeek] it only shows the place, with no knob.
  */
 @Composable
 internal fun SeekBar(
@@ -52,6 +52,7 @@ internal fun SeekBar(
     durationS: Double,
     onSeek: (Double) -> Unit,
     modifier: Modifier = Modifier,
+    canSeek: Boolean = true,
     chapters: List<Chapter> = emptyList(),
     chaptersEnabled: Boolean = false,
     onScrubbingChange: (Boolean) -> Unit = {},
@@ -59,9 +60,9 @@ internal fun SeekBar(
     var dragS by remember { mutableStateOf<Double?>(null) }
     val seek by rememberUpdatedState(onSeek)
     val onScrub by rememberUpdatedState(onScrubbingChange)
-    val enabled = durationS > 0
+    val enabled = canSeek && durationS > 0
     val shownS = dragS ?: positionS.coerceIn(0.0, durationS.coerceAtLeast(0.0))
-    val fraction = if (enabled) (shownS / durationS).toFloat().coerceIn(0f, 1f) else 0f
+    val fraction = if (durationS > 0) (shownS / durationS).toFloat().coerceIn(0f, 1f) else 0f
     val active = dragS != null
     val thickness by animateDpAsState(if (active) TRACK_ACTIVE else TRACK_REST, label = "seek track")
     val knob by animateDpAsState(if (active) KNOB_ACTIVE else KNOB_REST, label = "seek knob")
@@ -158,7 +159,7 @@ private fun SeekCanvas(
             val fill = Brush.horizontalGradient(listOf(accent.copy(alpha = FILL_START_ALPHA), accent), start.x, head.x)
             drawLine(fill, start, head, stroke, StrokeCap.Round)
         }
-        if (enabled && chapters.size > 1) {
+        if (durationS > 0 && chapters.size > 1) {
             val tickHalf = stroke * 0.85f
             chapters.drop(1).forEach { chapter ->
                 val pos = (chapter.timeS / durationS).toFloat().coerceIn(0f, 1f)

@@ -180,6 +180,7 @@ private fun PlayerBody(
                 ),
                 locked = lock.locked,
                 inRoom = state.inRoom,
+                canSteer = state.canSteer,
             )
             wiring.party?.takeIf { shouldShowFloatingPartyPill(shown, lock.locked, it) }?.let { party ->
                 PartyStatusPill(
@@ -259,7 +260,8 @@ private fun PlayerActiveSheet(
             wiring.tuning,
             onDismiss,
         )
-        PlayerSheet.Chapters -> ChaptersSheet(playback.chapters, playback.positionS, wiring.actions::onSeek, onDismiss)
+        PlayerSheet.Chapters ->
+            ChaptersSheet(playback.chapters, playback.positionS, wiring.actions::onSeek, onDismiss, canSeek = state.canSteer)
         PlayerSheet.Episodes -> EpisodesSheet(state.episodes, state.currentFileId, wiring.exits.onPlayNext, onDismiss)
         PlayerSheet.Sleep -> SleepTimerSheet(sleep.mode, sleep::select, onDismiss)
         PlayerSheet.Party -> wiring.party?.let { PartyDetailsSheet(it.bar, playback, it.actions, onDismiss) }

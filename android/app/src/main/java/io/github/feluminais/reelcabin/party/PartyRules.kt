@@ -54,6 +54,15 @@ public object PartyRules {
     /** The coarsest step a player reports its position in. A player within this of where it was seeked hasn't moved on yet. */
     public val positionStep: Duration = 1.seconds
 
+    /** How far a player inside the app may be from the room before it is seeked. Its position is exact, so this is less than [driftLimit]. */
+    public val ownDriftLimit: Duration = 1.5.seconds
+
+    /** How near the room counts as in step with it, for a player inside the app. */
+    public val inStep: Duration = 0.15.seconds
+
+    /** How long a player inside the app may take to show a play or pause before it is told again. */
+    public val commandTakes: Duration = 1.seconds
+
     /** Each rule by its name in PartyRules.cs. */
     internal val byName: Map<String, Duration> = mapOf(
         "DriftLimit" to driftLimit,
@@ -70,5 +79,8 @@ public object PartyRules {
         "StallWindow" to stallWindow,
         "StallProgress" to stallProgress,
         "PositionStep" to positionStep,
+        "OwnDriftLimit" to ownDriftLimit,
+        "InStep" to inStep,
+        "CommandTakes" to commandTakes,
     )
 }

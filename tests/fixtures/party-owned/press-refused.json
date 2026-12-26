@@ -1,0 +1,76 @@
+{
+  "about": "A pause that the room refused is undone at once and with no seek.",
+  "steps": [
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 100,
+        "atMs": 1800000000000,
+        "seq": 42,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false
+      },
+      "player": {
+        "playing": true,
+        "positionS": 100.0
+      },
+      "nowMs": 1800000000000,
+      "expect": []
+    },
+    {
+      "pressed": {
+        "kind": "Pause"
+      },
+      "player": {
+        "playing": false,
+        "positionS": 100.3
+      },
+      "nowMs": 1800000000300,
+      "expect": []
+    },
+    {
+      "settled": true,
+      "player": {
+        "playing": false,
+        "positionS": 100.3
+      },
+      "nowMs": 1800000000360,
+      "expect": [
+        {
+          "action": "Play"
+        }
+      ]
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.8
+      },
+      "nowMs": 1800000000860,
+      "expect": []
+    }
+  ]
+}

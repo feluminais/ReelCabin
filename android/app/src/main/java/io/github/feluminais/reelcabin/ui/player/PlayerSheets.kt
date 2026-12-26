@@ -176,6 +176,7 @@ internal fun ChaptersSheet(
     onPick: (Double) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    canSeek: Boolean = true,
 ) {
     val activeIndex = chapterIndexAt(chapters, positionS)
     val colors = MaterialTheme.colorScheme
@@ -197,7 +198,7 @@ internal fun ChaptersSheet(
                         .heightIn(min = 48.dp)
                         .clip(MaterialTheme.shapes.small)
                         .background(if (selected) colors.surfaceContainerHighest else Color.Transparent)
-                        .clickable {
+                        .clickable(enabled = canSeek) {
                             onPick(chapter.timeS)
                             onDismiss()
                         }

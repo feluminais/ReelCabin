@@ -5,7 +5,8 @@ using ReelCabin.Core.Players;
 namespace ReelCabin.Server.Tests;
 
 /// <summary>Opens every file in a <see cref="PretendPlayer"/> and says so, as the playback service does.</summary>
-internal sealed class PretendPlayback(Action<string> log) : IPlaybackService
+/// <param name="inside">The player is one inside the app, a <see cref="PretendOwnedPlayer"/>.</param>
+internal sealed class PretendPlayback(Action<string> log, bool inside = false) : IPlaybackService
 {
     public event Action<int, string>? AskFinished { add { } remove { } }
 
@@ -37,13 +38,13 @@ internal sealed class PretendPlayback(Action<string> log) : IPlaybackService
     {
         log(string.Create(CultureInfo.InvariantCulture, $"player opens file {fileId} at {startAt.TotalSeconds:0.0}s paused={paused}"));
         NowPlayingChanged?.Invoke(fileId);
-        Player = new PretendPlayer(startAt, playing: !paused, log);
+        Player = inside ? new PretendOwnedPlayer(startAt, playing: !paused, log) : new PretendPlayer(startAt, playing: !paused, log);
         return Task.FromResult<IControllablePlayer?>(Player);
     }
 }
 
 /// <summary>A player that keeps time the way a real one would, and writes down what it was told.</summary>
-internal sealed class PretendPlayer(TimeSpan start, bool playing, Action<string> log) : IControllablePlayer
+internal class PretendPlayer(TimeSpan start, bool playing, Action<string> log) : IControllablePlayer
 {
     private readonly Lock _gate = new();
     private TimeSpan _at = start;
@@ -58,7 +59,7 @@ internal sealed class PretendPlayer(TimeSpan start, bool playing, Action<string>
 
     public Task StartAsync(string filePath, TimeSpan? startAt, bool paused, CancellationToken ct) => Task.CompletedTask;
 
-    public Task<TimeSpan?> GetPositionAsync(CancellationToken ct) => Task.FromResult<TimeSpan?>(Now().Position);
+    public Task<TimeSpan?> GetPositionAsync(CancellationToken ct) => Task.FromResult<TimeSpan?>(Look().Position);
 
     public Task PlayAsync(CancellationToken ct) => Set(true, null, "play");
 
@@ -67,7 +68,7 @@ internal sealed class PretendPlayer(TimeSpan start, bool playing, Action<string>
     public Task SeekAsync(TimeSpan at, CancellationToken ct) =>
         Set(null, at, string.Create(CultureInfo.InvariantCulture, $"seek {at.TotalSeconds:0.0}s"));
 
-    public Task<PlayerSnapshot?> SnapshotAsync(CancellationToken ct) => Task.FromResult<PlayerSnapshot?>(Now());
+    public Task<PlayerSnapshot?> SnapshotAsync(CancellationToken ct) => Task.FromResult<PlayerSnapshot?>(Look());
 
     /// <summary>A person presses play or pause in the player itself.</summary>
     public void Press(bool playing) => Change(playing, null);
@@ -78,7 +79,7 @@ internal sealed class PretendPlayer(TimeSpan start, bool playing, Action<string>
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private PlayerSnapshot Now()
+    protected PlayerSnapshot Look()
     {
         lock (_gate)
             return new PlayerSnapshot(_playing, _playing ? _at + (DateTime.UtcNow - _since) : _at);
@@ -95,11 +96,24 @@ internal sealed class PretendPlayer(TimeSpan start, bool playing, Action<string>
     {
         lock (_gate)
         {
-            _at = at ?? Now().Position;
+            _at = at ?? Look().Position;
             _since = DateTime.UtcNow;
             if (playing is { } now) _playing = now;
         }
 
         if (playing is { } raised) Event?.Invoke(raised ? new PlaybackEvent.Playing() : new PlaybackEvent.Paused());
     }
+}
+
+/// <summary>A <see cref="PretendPlayer"/> inside the app, with data to spare.</summary>
+internal sealed class PretendOwnedPlayer(TimeSpan start, bool playing, Action<string> log)
+    : PretendPlayer(start, playing, log), IOwnedPlayer
+{
+    public event Action? FeedChanged { add { } remove { } }
+
+    public PlayerSnapshot? Now => Look();
+
+    public PlayerFeed Feed => new(Buffering: false, AheadS: 60, BytesPerSecond: 0);
+
+    public Task NudgeAsync(double factor, CancellationToken ct) => Task.CompletedTask;
 }

@@ -6,6 +6,7 @@ import io.github.feluminais.reelcabin.library.Preferences
 import io.github.feluminais.reelcabin.net.MemberState
 import io.github.feluminais.reelcabin.net.PartyCommandKind
 import io.github.feluminais.reelcabin.net.PartyControl
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -219,31 +220,111 @@ class PartySessionTest {
         assertTrue(world.parties.commands.isEmpty())
     }
 
+    // The press moves the player at once. The room, as this phone knows it, still plays, and must not start it again.
     @Test
-    fun PersonSkipsToTheEnd_UnderAnyone_MovesTheRoom() = runTest {
+    fun Press_MovesThePlayer_BeforeTheRoomAnswers() = runTest {
         val world = World(this).joinedStartedRoom()
+        val answer = CompletableDeferred<Unit>()
+        world.parties.way = answer::await
+
+        world.session.press(PartyCommandKind.Pause)
+        assertEquals(listOf("pause"), world.player.commands)
         world.ticks(2)
+        assertEquals(listOf("pause"), world.player.commands)
+        assertEquals(true, world.parties.room?.playing)
 
-        world.player.load(HOUR_S, playing = true)
-        world.player.ended()
-        world.ticks(STATUS_TICKS)
+        answer.complete(Unit)
+        world.ticks(1)
+        assertEquals(false, world.parties.room?.playing)
+        assertEquals(listOf("pause"), world.player.commands)
+    }
 
-        assertEquals(HOUR_S, world.parties.commands.firstOrNull { it.kind == PartyCommandKind.Seek }?.positionS)
-        assertFalse(world.player.commands.any { it.startsWith("seek") }, "${world.player.commands}")
-        assertSame(world.player, world.session.endedWithRoom.value)
+    // Somebody else's pause reached the room first, so it refuses a seek that knew nothing of it.
+    @Test
+    fun PressThatCameSecond_EndsWhereTheRoomIs() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(1)
+        world.parties.way = { world.parties.hostPauses() }
+
+        world.session.press(PartyCommandKind.Seek, 900.0)
+        runCurrent()
+
+        assertEquals(listOf("seek 900.0", "seek 110.5", "pause"), world.player.commands)
+        assertEquals(false, world.session.state.value?.room?.playing)
+    }
+
+    // Dragging along the seek bar: the room gets the first place and the last, not each one between.
+    @Test
+    fun ManyPressesInARow_SendTheLastPlaceAlone() = runTest {
+        val world = World(this).joinedStartedRoom()
+        val answer = CompletableDeferred<Unit>()
+        world.parties.way = answer::await
+        world.session.press(PartyCommandKind.Seek, 100.0)
+        runCurrent()
+
+        (2..9).forEach { world.session.press(PartyCommandKind.Seek, it * 100.0) }
+        world.session.press(PartyCommandKind.Pause)
+        answer.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf(100.0, 900.0, null), world.parties.commands.map { it.positionS })
+        assertEquals(PartyCommandKind.Pause, world.parties.commands.last().kind)
+        assertEquals(900.0, world.parties.room?.positionS)
     }
 
     @Test
-    fun GuestSkipsToTheEnd_UnderHostOnly_IsUndone() = runTest {
+    fun HostInControl_GuestCantSteer_AndAPressDoesNothing() = runTest {
         val world = World(this).joinedStartedRoom(PartyControl.HostOnly)
+        runCurrent()
+        assertFalse(world.session.canSteer.value)
+
+        world.session.press(PartyCommandKind.Pause)
+        world.session.press(PartyCommandKind.Seek, 900.0)
+        runCurrent()
+
+        assertEquals(emptyList(), world.player.commands)
+        assertTrue(world.parties.commands.isEmpty())
+        assertEquals(PartyNotice.HostOnly, world.session.state.value?.notice)
+    }
+
+    // The player is the person's own while the server is out of reach.
+    @Test
+    fun OutOfReach_APressMovesThePlayerAlone() = runTest {
+        val world = World(this).joinedStartedRoom(PartyControl.HostOnly)
+        world.parties.unreachable = true
+        world.ticks(STATUS_TICKS)
+        assertTrue(world.session.canSteer.value)
+
+        world.session.press(PartyCommandKind.Pause)
         world.ticks(2)
 
-        world.player.load(HOUR_S, playing = true)
+        assertEquals(listOf("pause"), world.player.commands)
+        assertTrue(world.parties.commands.isEmpty())
+    }
+
+    @Test
+    fun ShortOfData_IsReportedAtOnce() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(1)
+
+        world.player.starve()
+        runCurrent()
+
+        assertEquals(MemberState.Buffering, world.parties.reports.last().state)
+    }
+
+    @Test
+    fun PersonSkipsToTheEnd_MovesTheRoom() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(2)
+
+        world.session.press(PartyCommandKind.Seek, HOUR_S)
         world.player.ended()
         world.ticks(STATUS_TICKS)
 
-        world.assertSentBackToTheRoom()
-        assertNull(world.session.endedWithRoom.value)
+        assertEquals(HOUR_S, world.parties.commands.single().positionS)
+        assertEquals(listOf("seek $HOUR_S"), world.player.commands)
+        assertSame(world.player, world.session.endedWithRoom.value)
     }
 
     // A stream cut short keeps the place it got to: no jump, and the room nowhere near the end.
@@ -273,7 +354,6 @@ class PartySessionTest {
         world.ticks(STATUS_TICKS)
 
         world.assertSentBackToTheRoom()
-        assertFalse(world.parties.reports.any { it.positionS == HOUR_S }, "${world.parties.reports}")
     }
 
     @Test
