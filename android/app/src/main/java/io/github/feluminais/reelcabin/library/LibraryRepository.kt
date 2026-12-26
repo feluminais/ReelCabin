@@ -18,6 +18,8 @@ import io.github.feluminais.reelcabin.net.ExtraReply
 import io.github.feluminais.reelcabin.net.FileReply
 import io.github.feluminais.reelcabin.net.MediaInfoReply
 import io.github.feluminais.reelcabin.net.NextReply
+import io.github.feluminais.reelcabin.net.OpenQualityReply
+import io.github.feluminais.reelcabin.net.OpenQualityRequest
 import io.github.feluminais.reelcabin.net.PersonCredits
 import io.github.feluminais.reelcabin.net.PersonDetails
 import io.github.feluminais.reelcabin.net.RenameCollectionRequest
@@ -100,7 +102,7 @@ public class LibraryRepository(
     init {
         scope.launch {
             // The place saved every 10 s of playing comes back as a change. No page shows while a player covers them.
-            monitor.events.filter { it == LIBRARY_CHANGED }.collectLatest {
+            monitor.events.filter { it.name == LIBRARY_CHANGED }.collectLatest {
                 awaitNoPlayer()
                 _changed.tryEmit(Unit)
             }
@@ -261,6 +263,10 @@ public class LibraryRepository(
         val outcome = online<MediaInfoReply>("files/$fileId/media-info") { api.get(it) }
         return if (outcome.isNotFound()) Outcome.Ok(null) else outcome
     }
+
+    /** Has the server play a file at a lower quality. The playback stays open until the proxy that relays it closes it. */
+    public suspend fun openQuality(fileId: Int, request: OpenQualityRequest): Outcome<OpenQualityReply> =
+        told(apiCall { api.send("POST", "files/$fileId/quality", request) })
 
     /** Forgets that the title was watched and where it stopped. */
     public suspend fun resetProgress(titleId: Int): Outcome<Unit> {

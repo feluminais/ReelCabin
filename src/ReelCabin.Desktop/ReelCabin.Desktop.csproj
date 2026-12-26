@@ -30,6 +30,15 @@
     <ProjectReference Include="..\ReelCabin.Core\ReelCabin.Core.csproj" />
     <ProjectReference Include="..\ReelCabin.Server\ReelCabin.Server.csproj" />
   </ItemGroup>
+  <!-- libmpv for the built-in player, once scripts/Get-Libmpv.ps1 has fetched it. Without it the app builds and doesn't
+       offer that player. Linked where the disk allows it, so each output folder doesn't hold its own 100 MB. A publish
+       gets its copy from Publish.ps1. -->
+  <Target Name="LinkLibmpv" AfterTargets="Build" Condition="Exists('$(MSBuildProjectDirectory)\..\..\artifacts\libmpv\libmpv-2.dll')">
+    <ItemGroup>
+      <LibmpvFile Include="$(MSBuildProjectDirectory)\..\..\artifacts\libmpv\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LibmpvFile)" DestinationFolder="$(OutDir)libmpv" SkipUnchangedFiles="true" UseHardlinksIfPossible="true" />
+  </Target>
   <!-- A ReelCabin shortcut on the desktop follows the latest build (Debug or Release). Skipped on CI, in a linked
        git worktree (where .git is a file), or when ReelCabinNoShortcut=true. A failure never fails the build. -->
   <Target Name="UpdateDesktopShortcut" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT' And '$(CI)' == '' And '$(ReelCabinNoShortcut)' != 'true' And !$([System.IO.File]::Exists('$(MSBuildProjectDirectory)\..\..\.git'))">

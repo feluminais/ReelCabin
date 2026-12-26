@@ -21,6 +21,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 // setMain and UnconfinedTestDispatcher are the test library's way to run viewModelScope. Both are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -63,6 +64,47 @@ class DownloadsViewModelTest {
         assertEquals(listOf<DownloadsEvent>(DownloadsEvent.AskNotifications), events)
         assertEquals(DownloadState.Queued, db.now.single().state)
         assertEquals(1, starts)
+    }
+
+    @Test
+    fun Download_WaitsForItsQuality_AndClosingTheSheetDownloadsNothing() = runTest(main) {
+        val test = library()
+        test.routes.replace("files/7", { json(fileReply().copy(quality = OFFER)) })
+        val db = FakeDownloadDb()
+        val vm = viewModels.add(
+            DownloadsViewModel(repository(db), source(test.api), notifications = { true }, io = main),
+        )
+        val events = events(vm)
+
+        vm.onDownload(TITLE_ID, listOf(7))
+        val choices = vm.choices.first { it.isNotEmpty() }
+        vm.onQualityPicked(null)
+        vm.choices.first { it.isEmpty() }
+        assertEquals(emptyList(), db.now)
+
+        vm.onDownload(TITLE_ID, listOf(7))
+        vm.choices.first { it.isNotEmpty() }
+        vm.onQualityPicked(choices.last())
+
+        vm.byFile.first { 7 in it }
+        assertEquals("720p", db.now.single().quality)
+        eventually { events.isNotEmpty() }
+        assertEquals(listOf<DownloadsEvent>(DownloadsEvent.AskNotifications), events)
+    }
+
+    @Test
+    fun QualityOff_DownloadsTheFileAsItIs() = runTest(main) {
+        val test = library()
+        test.routes.replace("files/7", { json(fileReply().copy(quality = OFFER)) })
+        val db = FakeDownloadDb()
+        val vm = viewModels.add(
+            DownloadsViewModel(repository(db), source(test.api), notifications = { true }, io = main, offersQuality = { false }),
+        )
+
+        vm.onDownload(TITLE_ID, listOf(7))
+
+        vm.byFile.first { 7 in it }
+        assertNull(db.now.single().quality)
     }
 
     @Test

@@ -13,23 +13,30 @@ public interface ISleepBlocker
 /// <summary>
 /// Windows ties this state to the thread that set it, and it lasts only as long as that thread does. A thread-pool
 /// thread could never clear it from elsewhere and might take it away early, so a hold gets a thread of its own.
-/// The screen may still turn off. Windows drops the state of a process that ends, also in a crash.
+/// Windows drops the state of a process that ends, also in a crash.
 /// </summary>
 public sealed partial class SleepBlocker : ISleepBlocker
 {
     private const uint Continuous = 0x80000000;
     private const uint SystemRequired = 0x00000001;
+    private const uint DisplayRequired = 0x00000002;
 
     private readonly Func<uint, uint> _setState;
+    private readonly uint _held;
     private readonly Lock _gate = new();
     private ManualResetEventSlim? _released;
 
-    public SleepBlocker()
-        : this(SetThreadExecutionState)
+    /// <param name="screen">Keeps the screen on too. Without it the screen may still turn off.</param>
+    public SleepBlocker(bool screen = false)
+        : this(SetThreadExecutionState, screen)
     {
     }
 
-    internal SleepBlocker(Func<uint, uint> setState) => _setState = setState;
+    internal SleepBlocker(Func<uint, uint> setState, bool screen = false)
+    {
+        _setState = setState;
+        _held = Continuous | SystemRequired | (screen ? DisplayRequired : 0);
+    }
 
     public void Hold()
     {
@@ -57,7 +64,7 @@ public sealed partial class SleepBlocker : ISleepBlocker
 
     private void HoldUntil(ManualResetEventSlim released)
     {
-        _setState(Continuous | SystemRequired);
+        _setState(_held);
         released.Wait();
         _setState(Continuous);
         released.Dispose();

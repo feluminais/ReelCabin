@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -109,7 +110,7 @@ public class PartyBarViewModel(private val session: PartySession, private val se
         viewModelScope.launch {
             roomsVisible.collectLatest { visible ->
                 if (visible) {
-                    merge(flowOf(Unit), service.changed).conflate().collect {
+                    merge(flowOf(PartyNews.Changed), service.news.filter { it !is PartyNews.Lines }).conflate().collect {
                         _all.value = (service.list() as? Outcome.Ok)?.value.orEmpty()
                     }
                 }

@@ -7,9 +7,9 @@ using ReelCabin.Core.Tests.Support;
 namespace ReelCabin.Core.Tests.Party;
 
 /// <summary>
-/// The reconciler's scenarios in tests/fixtures/party, which the Android app's follower runs too, so both follow a room
-/// alike. Each file is { about, steps }. A step is { state?, player, nowMs, expect, reported?, fresh? }: state is the room
-/// as the member heard it, the previous step's when left out. Player is { playing, positionS } or null. Expect lists the
+/// The reconciler's scenarios in tests/fixtures/party. Each file is { about, steps }. A step is
+/// { state?, player, nowMs, expect, reported?, fresh? }: state is the room as the member heard it, the previous step's when
+/// left out. Player is { playing, positionS } or null. Expect lists the
 /// actions in order, each { action: Play | Pause | Seek (positionS) | Send (command) | Notice (notice: HostOnly) }.
 /// Reported is the state the next status says. Fresh starts a new reconciler before the step.
 /// </summary>

@@ -631,6 +631,70 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TheBuiltInPlayersChoices_AreSaved_CountedAndReset()
+    {
+        var store = Store;
+        var vm = Create(store);
+        var modified = vm.ModifiedCount;
+        Assert.True(vm.EndsAtCredits);
+        Assert.Equal("10 seconds", vm.SelectedSkip?.Label);
+        Assert.Equal(["5 seconds", "10 seconds", "15 seconds", "30 seconds"], vm.SkipOptions.Select(o => o.Label));
+        Assert.False(vm.ShowQuality); // the films are on this PC
+
+        Assert.True(vm.ChatBubbles);
+        vm.ChatBubbles = false;
+        Assert.False(store.Load().ChatBubbles);
+        Assert.Equal(modified + 1, vm.ModifiedCount);
+
+        vm.EndsAtCredits = false;
+        vm.SelectedSkip = vm.SkipOptions[3];
+        Assert.Equal((false, 30), (store.Load().Player.EndsAtCredits, store.Load().Player.SkipSeconds));
+        Assert.Equal(modified + 1, vm.ModifiedCount);
+        vm.FilterQuery = "Skip length";
+        Assert.True(vm.ShowPlaybackSection);
+
+        // Its volume isn't a choice of this page.
+        store.Update(s => s with { Player = s.Player with { Volume = 40 } });
+        vm.ResetToDefaultsCommand.Execute(null);
+        Assert.Equal(new PlayerSettings { Volume = 40 }, store.Load().Player);
+        Assert.Equal((true, 10, true), (vm.EndsAtCredits, vm.SelectedSkip!.Seconds, vm.ChatBubbles));
+        Assert.True(store.Load().ChatBubbles);
+    }
+
+    [AvaloniaFact]
+    public async Task TheEndTimeSwitchedInThePlayer_ShowsWhenThePageOpens()
+    {
+        var store = Store;
+        var vm = Create(store);
+        store.Update(s => s with { Player = s.Player with { EndsAtCredits = false } });
+        vm.Opened();
+        Assert.False(vm.EndsAtCredits);
+        await LoadAsync(vm);
+    }
+
+    [Fact]
+    public void DetectingCredits_IsOnByDefault_Saves_IsFoundBySearch_AndResets()
+    {
+        var store = Store;
+        var vm = Create(store);
+        Assert.True(vm.ShowFindCredits);
+        Assert.True(vm.FindCredits);
+        var modified = vm.ModifiedCount;
+
+        vm.FindCredits = false;
+        Assert.False(store.Load().FindCredits);
+        Assert.False(Create(store).FindCredits);
+        Assert.Equal(modified + 1, vm.ModifiedCount);
+        vm.FilterQuery = vm.FindCreditsLabel;
+        Assert.True(vm.ShowPlaybackSection);
+        vm.FilterQuery = "";
+
+        vm.ResetToDefaultsCommand.Execute(null);
+        Assert.True(store.Load().FindCredits);
+        Assert.True(vm.FindCredits);
+    }
+
+    [Fact]
     public void ArchivingDeletedTitles_IsOnByDefault_Saves_AndResets()
     {
         var store = Store;
@@ -1058,6 +1122,7 @@ public sealed class SettingsViewModelTests : IDisposable
             vm.ShowsRatings = !vm.ShowsRatings;
             vm.TmdbIconOn = !vm.TmdbIconOn;
             vm.ImdbIconOn = !vm.ImdbIconOn;
+            vm.FindCredits = !vm.FindCredits;
             vm.FollowOtherPlayers = !vm.FollowOtherPlayers;
             vm.GrowWithWindow = !vm.GrowWithWindow;
             vm.ScrollLongText = !vm.ScrollLongText;
@@ -1083,7 +1148,7 @@ public sealed class SettingsViewModelTests : IDisposable
         static object[] Shown(SettingsViewModel vm) =>
         [
             vm.TmdbRatingsFirst, vm.TmdbRatingsOn, vm.ImdbRatingsOn, vm.ContinueWatchingRatings, vm.RecentlyAddedRatings, vm.MovieRatings,
-            vm.ShowsRatings, vm.TmdbIconOn, vm.ImdbIconOn, vm.FollowOtherPlayers, vm.GrowWithWindow, vm.ScrollLongText,
+            vm.ShowsRatings, vm.TmdbIconOn, vm.ImdbIconOn, vm.FindCredits, vm.FollowOtherPlayers, vm.GrowWithWindow, vm.ScrollLongText,
             vm.LowSpecOn, vm.StillMotion, vm.DisableSmoothScrolling, vm.LightPosters, vm.CheckForUpdates,
             vm.AwakeWhileStreaming, vm.AwakeWhileSharing, vm.AwakeWhilePlaying, vm.AwakeWhileOpen,
             vm.SelectedUiSize!, vm.TileSizePercent,

@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Net;
 using ReelCabin.Core.Accounts;
+using ReelCabin.Core.Credits;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Storage;
@@ -16,20 +18,41 @@ namespace ReelCabin.Server.Endpoints;
 /// </summary>
 internal static class Playback
 {
-    public static void Map(IEndpointRouteBuilder api, SharedLibrary shared, StreamRegistry streams, StreamWatch watch, SharingLog log)
+    public static void Map(IEndpointRouteBuilder api, SharedLibrary shared, StreamRegistry streams, StreamWatch watch, SharingLog log,
+        QualitySessions quality)
     {
-        api.MapGet("files/{id:int}", (HttpContext context, int id) =>
+        api.MapGet("files/{id:int}", async (HttpContext context, int id) =>
         {
             var viewer = DeviceAuth.Viewer(context).Viewer;
             if (Reachable(shared, viewer, id) is not { } file) return ApiResults.Error(ApiErrorCode.NotFound);
 
             // Spelled out field by field: ReachableFile holds the full path, which must never be serialised.
             var onDisk = new FileInfo(file.FullPath);
+            var version = onDisk.Exists ? FileStreamResult.VersionOf(onDisk.Length, onDisk.LastWriteTimeUtc) : null;
             return ApiResults.Ok(new FileReply(
                 file.FileId, file.FileName, file.TitleName, file.EpisodeLabel, file.DurationS,
                 shared.Progress.Get(viewer.UserId, id), file.Missing || !onDisk.Exists,
                 onDisk.Exists ? onDisk.Length : null,
-                onDisk.Exists ? FileStreamResult.VersionOf(onDisk.Length, onDisk.LastWriteTimeUtc) : null));
+                version,
+                shared.Credits?.StartOf(id),
+                version is null ? null : await quality.OfferAsync(file.FullPath, version, context.RequestAborted),
+                file.TitleId));
+        });
+
+        api.MapPut("files/{id:int}/credits", async (HttpContext context, int id) =>
+        {
+            if (OwnCredits(context, shared, id) is not { } credits) return ApiResults.Error(ApiErrorCode.NotFound);
+
+            var body = await ApiResults.ReadJson<CreditsRequest>(context);
+            return body is { StartS: { } startS } && credits.SetOwn(id, startS) ? Results.NoContent() : ApiResults.Error(ApiErrorCode.BadRequest);
+        });
+
+        api.MapDelete("files/{id:int}/credits", (HttpContext context, int id) =>
+        {
+            if (OwnCredits(context, shared, id) is not { } credits) return ApiResults.Error(ApiErrorCode.NotFound);
+
+            credits.SetOwn(id, null);
+            return Results.NoContent();
         });
 
         api.MapGet("files/{id:int}/stream", (HttpContext context, int id) =>
@@ -207,6 +230,15 @@ internal static class Playback
         });
     }
 
+    // The time is one for the whole library, so only the owner sets it, and only on the PC the library is on. Anyone
+    // else is told what they are told about a file that isn't there.
+    private static CreditsStore? OwnCredits(HttpContext context, SharedLibrary shared, int id) =>
+        DeviceAuth.Viewer(context).Account.Id == LibraryDatabase.OwnerId
+        && context.Connection.RemoteIpAddress is { } caller && IPAddress.IsLoopback(caller)
+        && shared.Files.Get(id) is not null
+            ? shared.Credits
+            : null;
+
     // The viewer's change is already saved, so a log that can't be written must not answer as if it failed.
     private static void LogFinished(SharingLog log, int userId, string title)
     {
@@ -285,7 +317,7 @@ internal static class Playback
     }
 
     // The saved progress has the length only once this viewer has played the file. The probed one covers the rest.
-    private static ReachableFile? Reachable(SharedLibrary shared, Viewer viewer, int id)
+    internal static ReachableFile? Reachable(SharedLibrary shared, Viewer viewer, int id)
     {
         if (shared.Access.File(viewer, id) is not { } file) return null;
 

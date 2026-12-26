@@ -1,0 +1,120 @@
+{
+  "about": "A person skips to the end: the player is there before the room is, and stays.",
+  "steps": [
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 100,
+        "atMs": 1800000000000,
+        "seq": 42,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false
+      },
+      "player": {
+        "playing": true,
+        "positionS": 100.0
+      },
+      "nowMs": 1800000000000,
+      "expect": []
+    },
+    {
+      "pressed": {
+        "kind": "Seek",
+        "positionS": 5999.0
+      },
+      "player": {
+        "playing": true,
+        "positionS": 100.3
+      },
+      "nowMs": 1800000000300,
+      "expect": []
+    },
+    {
+      "ended": {
+        "durationS": 6000.0
+      },
+      "player": {
+        "playing": false,
+        "positionS": 6000.0
+      },
+      "nowMs": 1800000000400,
+      "expect": [],
+      "reported": "Ended"
+    },
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 5999,
+        "atMs": 1800000000320,
+        "seq": 43,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false,
+        "lastActionBy": "Anna",
+        "lastAction": "Seek"
+      },
+      "settled": true,
+      "player": {
+        "playing": false,
+        "positionS": 6000.0
+      },
+      "nowMs": 1800000000500,
+      "expect": [],
+      "reported": "Ended"
+    },
+    {
+      "player": {
+        "playing": false,
+        "positionS": 6000.0
+      },
+      "nowMs": 1800000001500,
+      "expect": [],
+      "reported": "Ended"
+    }
+  ]
+}

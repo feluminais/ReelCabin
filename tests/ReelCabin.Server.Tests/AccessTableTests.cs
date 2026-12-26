@@ -62,10 +62,21 @@ public sealed class AccessTableTests
         { "GET", "/api/v1/files/{f}/stream" },
         { "GET", "/api/v1/files/{f}/download" },
         { "GET", "/api/v1/files/{f}/extras" },
+        { "POST", "/api/v1/files/{f}/quality" },
+        { "GET", "/api/v1/quality/{f}/index.m3u8" },
+        { "GET", "/api/v1/quality/{f}/0.m4s" },
+        { "DELETE", "/api/v1/quality/{f}" },
+        { "GET", "/api/v1/speedtest" },
+        { "POST", "/api/v1/files/{f}/smaller" },
+        { "GET", "/api/v1/smaller/{f}" },
+        { "GET", "/api/v1/smaller/{f}/file" },
+        { "DELETE", "/api/v1/smaller/{f}" },
         { "GET", "/api/v1/files/{f}/media-info" },
         { "GET", "/api/v1/files/{f}/extras/0" },
         { "PUT", "/api/v1/files/{f}/progress" },
         { "PUT", "/api/v1/files/{f}/watched" },
+        { "PUT", "/api/v1/files/{f}/credits" },
+        { "DELETE", "/api/v1/files/{f}/credits" },
         { "PUT", "/api/v1/titles/{f}/watched" },
         { "DELETE", "/api/v1/files/{f}/progress" },
         { "DELETE", "/api/v1/titles/{f}/progress" },
@@ -82,6 +93,8 @@ public sealed class AccessTableTests
         { "PUT", "/api/v1/parties/{f}/control" },
         { "PUT", "/api/v1/parties/{f}/status" },
         { "PUT", "/api/v1/parties/{f}/members/1" },
+        { "GET", "/api/v1/parties/{f}/messages" },
+        { "POST", "/api/v1/parties/{f}/messages" },
     };
 
     [Theory, MemberData(nameof(Protected))]
@@ -126,7 +139,11 @@ public sealed class AccessTableTests
     [InlineData("PUT", "/api/v1/files/1/progress", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/files/1/progress", "application/json", "{\"positionS\":-1}")]
     [InlineData("PUT", "/api/v1/files/1/watched", "text/plain", "not json")]
+    [InlineData("PUT", "/api/v1/files/1/credits", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/titles/1/watched", "text/plain", "not json")]
+    [InlineData("POST", "/api/v1/files/1/quality", "text/plain", "not json")]
+    [InlineData("POST", "/api/v1/files/1/quality", "application/json", "{")]
+    [InlineData("POST", "/api/v1/files/1/smaller", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/titles/1/show-watched", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/titles/1/episodes-watched", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/me/password", "text/plain", "not json")]
@@ -147,6 +164,7 @@ public sealed class AccessTableTests
     [InlineData("PUT", "/api/v1/parties/1/control", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/parties/1/status", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/parties/1/members/1", "text/plain", "not json")]
+    [InlineData("POST", "/api/v1/parties/1/messages", "text/plain", "not json")]
     public async Task NoToken_WithABody_401(string m, string r, string type, string body)
     {
         await using var fixture = await ServerFixture.StartTestHostAsync();

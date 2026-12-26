@@ -56,6 +56,13 @@ Each person's row on the Sharing page has a **Can download** switch under their 
 devices save a copy of a file to watch later. With it off they can still play everything they see. A download shows in
 **Watching now** as "Downloading" and counts as one of the person's streams.
 
+An [addon](features.md#addons) can let their devices play your files at a lower quality, for a connection too slow for
+the original. This PC converts the video while they watch, at most two at a time, and keeps nothing on its disk.
+**Watching now** shows the quality after the position. Players outside the app always get the original file.
+
+A download can be smaller too, for people who may download. This PC first makes the smaller copy, one at a time, in a
+temporary file that goes away after the download, and at the latest half an hour after the device last asked for it.
+
 Without internet they can still browse, play and keep their progress. This PC fetches posters and episode pictures ahead
 of time, for the seasons it already knows. Searching outside your library needs internet.
 Files that a symbolic link or junction brings into a folder are skipped, and the Sharing page counts them. Replacing your
@@ -127,10 +134,21 @@ code goes. The scanner comes from Google Play services. On a phone without them,
   the file to VLC, mpv-android or another video player on the phone.
   VLC, mpv-android, MX Player, Just Player and Next Player tell the app where you stopped. With any other player the
   app asks "Did you finish?".
+- **Ends at**, in the built-in player, is the time the film ends at the playing speed. Where this PC knows when the
+  closing credits start, tap it to switch between the end with and without them.
+- **Next episode** appears when the closing credits start, or in the last 90 seconds where that isn't known.
+- With a quality [addon](features.md#addons) on this PC, the height in the player's bottom row, such as **1080p**, opens
+  **Quality**: **Auto**, **Original** or a lower one. **Auto** picks once, when the film starts or when you choose it.
+  **Quality** also shows how fast the film arrives, and **Test speed** measures the connection. Downloads and files that
+  are already small have no **Quality**.
+- **Settings > Playback > Quality and connection** turns **Quality** off. The two rows under it set the quality films start at
+  on the home network and away from home.
 - **Download** on a movie or episode, or **Download season** on a show, saves a copy on the phone when the person's
   **Can download** switch is on. Turning **Can download** off blocks new downloads. Copies already saved stay on the
   phone. **Downloads** plays those files with no connection, and the progress reaches this PC
   the next time the phone connects. Signing out on the phone asks first, then deletes the downloads.
+  With a quality addon and **Quality and connection** on, **Download quality** asks for the quality first. For a lower one
+  the phone shows "Preparing on the PC" until this PC has made the copy, then downloads it.
 - **Episode ratings** on a show's page opens a page with every episode's rating. Tap one for its votes, air date and
   description.
 - The three-dot menu of a title, an episode or a file has **Media info** and **Set audio & subtitles**. The second picks
@@ -147,8 +165,9 @@ alone.
 
 1. Open a title's page and press **Watch together** beside Play, or choose **Watch together** in an episode's right-click
    menu. The file opens paused in your player, where you last stopped, and you are the host.
-2. The **Watch together** window opens with the title, participants and room activity. Close the library window to
-   send it to the tray. Open the room again from the tray menu or the shortcut above the library.
+2. The built-in player shows the participants over the film. With any other player the **Watch together** window opens
+   with the title, participants and room activity. Close the library window to send it to the tray. Open the room again
+   from the tray menu or the shortcut above the library.
 3. The others see a line such as "Anna is watching Dune" on Home and press **Join**. Home lists a room to the people
    whose folders hold its file.
 4. When the participants are ready, the host presses **Start**. Until then every player stays paused.
@@ -160,13 +179,22 @@ Use the menu beside a participant to restrict their playback controls or block t
 removes all of that account's devices from the room until the host presses **Unblock**. Manage library streaming access
 in **Sharing**.
 
-If someone's player buffers for 3 seconds, the room can pause for them. Playback resumes when their player has
-caught up for 3 seconds, they leave, 30 seconds pass, or the host presses **Continue**. The room can wait for them
-again after they've played in sync for 30 seconds.
+If someone's player runs out of video, the room can pause for them: after about a second when they use the built-in
+player, after 3 seconds with any other. Playback resumes when they have caught up, they leave, 30 seconds pass, or the
+host presses **Continue**. The room can wait for them again after they've played in sync for 30 seconds.
+
+The built-in player stays in step by playing a little faster or slower for a while. Any other player skips once it is more
+than 2 seconds off.
 
 When an episode of a show ends and the next episode is there to play, the host gets **Next episode**. It opens the
 next episode for everyone, paused at its start, and the host presses **Start** again. Anyone whose folders don't hold
 that episode leaves the room.
+
+A room has a chat. In the built-in player on a PC, press **Chat** in the row of controls, or Enter to write a message. On
+the phone, tap the room's status at the top of the player and choose **Chat**. New messages show over the video for a few
+seconds: **Settings > Playback > Chat over the video** turns that off. The sharing PC keeps a
+room's last 200 lines in memory, never on disk, and they are gone when the room ends. Someone the host blocks can no
+longer read or write in it.
 
 To leave, press **Leave**, close the player or play another file. After **Leave** the player stays open and
 stops following the others. If the host leaves, the person who has been in the room longest becomes host. Turning

@@ -114,6 +114,18 @@ public class WindowSizeTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void FullScreenOfAFilm_IsNotKept_AndTheWindowIsStillMaximizedNextTime()
+    {
+        var window = Open();
+        window.WindowState = WindowState.Maximized;
+        Ui.Flush();
+        window.WindowState = WindowState.FullScreen;
+        Ui.Flush();
+        window.Close();
+        Assert.Equal(new WindowSettings { Maximized = true }, _store.Load().Window);
+    }
+
+    [AvaloniaFact]
     public void Maximized_OpensMaximized_AndKeepsTheFittedSizeUnderneath()
     {
         var window = Open();

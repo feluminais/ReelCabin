@@ -27,6 +27,7 @@ public enum GuidePage
     WatchTogether,
     Android,
     Settings,
+    Addons,
 }
 
 /// <summary>What the guide shows for one page.</summary>
@@ -143,6 +144,7 @@ public static class GuideTopics
     public static GuideTable PlayerTable { get; } = new(
         ["Player", "Position saved", "Opened yourself", "Joined library", "Watch together"],
         [
+            new("Built-in player", ["Yes", "No", "Yes", "Yes"], [PlayerDetector.BuiltInId]),
             new("MPC-HC, MPC-BE", ["Yes", "Yes (web interface on)", "Yes", "Yes"], ["mpc-hc", "mpc-be"], "PlayerIconMpc"),
             new("mpv, mpv.net", ["Yes", "Yes (after editing mpv.conf)", "Yes", "Yes"], ["mpv", PlayerDetector.MpvNetId], "PlayerIconMpv"),
             new("VLC", ["Yes", "Yes (web interface on, password set)", "Yes", "Yes"], ["vlc"], "PlayerIconVlc"),
@@ -503,6 +505,18 @@ public static class GuideTopics
                     "Under Player, pick a player, or choose Other program… for any other.",
                 ], Numbered: true),
                 new("Player capabilities", [], Table: PlayerTable),
+                new("Built-in player",
+                [
+                    "Ends at (in the row of controls): the time the film ends without its credits. Click it to count them in.",
+                    "Audio and subtitles (in the row of controls): a track you pick is kept for the movie or show. To add a subtitle file, choose Add file… or drop the file on the picture.",
+                    "Show after skipping back (in Audio and subtitles, while subtitles are off): skipping back turns them on until the place you skipped from.",
+                    "Next episode: appears when the credits start, or 90 seconds before the end when their start isn't known.",
+                    "Quality (on a film from a shared library): shows when the sharing PC has an addon that converts video, unless the file is already small. Auto picks once, when the film starts or when you choose it.",
+                    "Mini player (in the row of controls, or in More): a small window that stays on top of other programs. Double-click it to go back.",
+                    "More (the three dots, or right-click the picture): chapters, picture fit, sleep timer, playback info and other players.",
+                    "Credits start here (in More, on the PC with the files): sets where the credits start in this file.",
+                    "Keys: see Settings > Shortcuts.",
+                ]),
                 new("Notes",
                 [
                     "Opened yourself (table column): turn on Follow players you start yourself in Settings > Playback > Other players. That section also lists each player's setup.",
@@ -568,7 +582,7 @@ public static class GuideTopics
                 [
                     "On a title's page, choose Watch together beside Play. For an episode, right-click it and choose Watch together.",
                     "The others open the watching tag in the top bar and press Join.",
-                    "When the Watch together window shows everyone Ready, the host presses Start.",
+                    "When everyone is Ready, the host presses Start.",
                 ], Numbered: true),
                 new("Room controls", [], Table: new(
                     ["Button", "Who has it", "What it does"],
@@ -584,7 +598,10 @@ public static class GuideTopics
                 [
                     "Supported players: the Watch together column on Players and progress. A phone uses its built-in player.",
                     "Someone who joins later opens the file where the others are.",
+                    "In the built-in player, a room's film plays at normal speed.",
                     "If the host leaves, the person in the room longest becomes host.",
+                    "Chat: press Chat in the built-in player's row of controls. On the phone, tap the room's status at the top of the player, then Chat. Messages are deleted when the room ends.",
+                    "Chat over the video (Settings > Playback): shows new messages over the film for a few seconds.",
                     "Close the library window to send it to the tray. Open Watch together from the tray menu to return to the room.",
                     "Turning sharing off ends every room.",
                 ]),
@@ -613,6 +630,14 @@ public static class GuideTopics
                         new("Another player", ["The app asks whether you finished."]),
                     ],
                     [16, 14])),
+                new("Built-in player on the phone",
+                [
+                    "Ends at (above the seek bar): the time the film ends. When the start of the credits is known, tap it to leave them out or count them in.",
+                    "Next episode: appears when the credits start, or 90 seconds before the end when their start isn't known.",
+                    "Quality (the height in the bottom row, such as 1080p): shows when the sharing PC has an addon that converts video, unless the film is downloaded or its file is already small. Auto picks once, when the film starts or when you choose it.",
+                    "Test speed (in Quality): measures the connection and marks the quality that fits it as Recommended.",
+                    "Quality and connection (Settings > Playback): shows Quality in the player. Quality on the home network, Quality away from home (under it, while it's on): the quality films start at.",
+                ]),
                 new("Find a title",
                 [
                     "Director, Year, Years (in Search): type a director, a year or two years, then tap Add. Tap Browse results to see every match on one page.",
@@ -642,6 +667,7 @@ public static class GuideTopics
                 [
                     "Away from your network, send an invite instead. The phone takes it under Paste the invite.",
                     "Download (on a movie or episode): saves a copy on the phone when the person's Can download switch, in Sharing, is on. Play it offline from Downloads. Turning Can download off blocks new downloads; copies already saved stay on the phone.",
+                    "Download quality (after you tap Download, when the sharing PC has an addon that converts video): choose Original or a smaller copy. The PC makes the copy before the download starts.",
                 ]),
             ],
             new("Open Sharing", MainWindowViewModel.SharingPage)),
@@ -654,6 +680,7 @@ public static class GuideTopics
                     "Theme, UI size (Display), Tile size (Title cards): set the look.",
                     "In Low-spec mode, choose No animations or shadows, Disable smooth scrolling, or Use less memory for posters. You can turn on more than one.",
                     "Don't sleep while (Performance): keeps the PC awake in the cases you turn on.",
+                    "Detect when credits start (Playback): reads the MKV files of your library in the background, while nothing plays.",
                     "Close to tray (title bar): keeps the app running without a window, so sharing continues.",
                     "Ask again (Display, shown after you tick Don't ask again): brings those questions back.",
                     "Check for new versions: asks GitHub once a day. The status bar announces a newer version, and you install it yourself.",
@@ -661,5 +688,31 @@ public static class GuideTopics
                 ]),
             ],
             new("Open Settings", MainWindowViewModel.SettingsPage)),
+
+        new(GuidePage.Addons, "Settings", "Addons",
+            "An addon is an .rcmod file that adds a feature.",
+            [
+                new(null,
+                [
+                    "In Addons, click Add addon (the plus at the top right).",
+                    "Pick the file.",
+                    "Choose Add. The addon gets full access to this PC, so only add one from someone you trust.",
+                ], Numbered: true),
+                new("An addon's buttons", [], Table: new(
+                    ["Button", "What it does"],
+                    [
+                        new("Disable", ["Stops the addon. Enable starts it again."]),
+                        new("Remove", ["Deletes the addon's file and its settings."], FallbackIcon: "IconRemoveFromLibrary"),
+                    ],
+                    [8, 26])),
+                new("Notes",
+                [
+                    "Update an addon: add the newer file. It replaces the old one.",
+                    "Open addons folder (the folder icon at the top right): shows the addon files. One you put there yourself is listed after a restart and stays disabled until you choose Enable.",
+                    "Stopped working (on an addon's row): choose Enable to start it again.",
+                    "Addons run on the PC that holds the library. A PC that joined one has no Addons page.",
+                ]),
+            ],
+            new("Open Addons", MainWindowViewModel.AddonsPage)),
     ];
 }

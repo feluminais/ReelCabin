@@ -28,6 +28,19 @@ public interface IStreamUrls
     void Release(string url);
 
     /// <summary>
+    /// A URL for one of the server's playbacks at a lower quality, ending in a slash: its playlist, parts and subtitles
+    /// are under it. A failure behind it is raised for <paramref name="url"/>.
+    /// </summary>
+    /// <param name="url">The file's own, from <see cref="UrlFor"/>. Releasing that one releases this one too.</param>
+    /// <param name="session">The server's name for the playback.</param>
+    /// <param name="request">What opened it. A server that restarted has lost the playback, and the same is opened again behind the URL.</param>
+    /// <exception cref="StreamUnavailableException">It can't be served.</exception>
+    string QualityUrlFor(string url, string session, OpenQualityRequest request);
+
+    /// <summary>Nothing will use this URL from <see cref="QualityUrlFor"/> again. Completes when the server has heard, and never fails.</summary>
+    Task ReleaseQualityAsync(string folder);
+
+    /// <summary>
     /// A file's stream can't go on, which a player won't show: it plays out its buffer and reports the file as finished.
     /// Gives the file, the URL, which says which session it was, and the code. Raised on a request's thread, and again by
     /// every request that meets the same failure.
@@ -39,30 +52,27 @@ public interface IStreamUrls
 /// The server's files, as <see cref="PlaybackService"/> sees them. The network is used only in
 /// <see cref="ResolveAsync"/>, before a session starts. What it finds there is kept for <see cref="FindByLocator"/>.
 /// </summary>
-public sealed class RemotePlaybackSource : IPlaybackSource
+public sealed class RemotePlaybackSource : IPlaybackSource, IQualitySource
 {
     private readonly ApiClient _api;
     private readonly IStreamUrls _urls;
     private readonly ProgressOutbox _outbox;
+    private readonly ConnectionSpeedTest _test;
     private readonly ConcurrentDictionary<int, PlayTarget> _targets = new();
+    private readonly ConcurrentDictionary<int, QualityOffer> _offers = new();
     private volatile string? _ownerName;
 
     /// <param name="api">Where files are looked up.</param>
     /// <param name="urls">Makes the URLs players open.</param>
     /// <param name="outbox">Holds progress the server may not have yet.</param>
-    public RemotePlaybackSource(ApiClient api, IStreamUrls urls, ProgressOutbox outbox)
+    /// <param name="test">Knows the connection, or null for one of its own.</param>
+    public RemotePlaybackSource(ApiClient api, IStreamUrls urls, ProgressOutbox outbox, ConnectionSpeedTest? test = null)
     {
+        _test = test ?? new ConnectionSpeedTest(api);
         _api = api;
         _urls = urls;
         _outbox = outbox;
-        urls.StreamFailed += OnStreamFailed;
     }
-
-    /// <summary>
-    /// A stream failed: the file, its URL and what to tell the viewer. This goes to <see cref="PlaybackService.AbandonAsync"/>.
-    /// Raised on a request's thread.
-    /// </summary>
-    public event Action<int, string, string>? StreamLost;
 
     /// <exception cref="ServerUnreachableException">No answer.</exception>
     /// <exception cref="IdentityChangedException">The server's certificate changed.</exception>
@@ -91,8 +101,10 @@ public sealed class RemotePlaybackSource : IPlaybackSource
         // Asked now, not when a stream fails: by then the server may be why.
         _ownerName ??= (await _api.GetAsync<MeReply>("me", ct).ConfigureAwait(false)).OwnerName;
 
-        var target = new PlayTarget(fileId, _urls.UrlFor(fileId, file.FileName), file.Title, file.DurationS, saved, Missing: false);
+        var target = new PlayTarget(fileId, _urls.UrlFor(fileId, file.FileName), file.Title, file.DurationS, saved, Missing: false,
+            TitleId: file.TitleId, CreditsStartS: file.CreditsStartS);
         _targets[fileId] = target;
+        Keep(fileId, file.Quality);
         return target;
     }
 
@@ -111,6 +123,28 @@ public sealed class RemotePlaybackSource : IPlaybackSource
 
     public void Released(string locator) => _urls.Release(locator);
 
+    public async Task<IPlaybackQuality?> QualityOfAsync(string url, IQualityPlayer player, CancellationToken ct)
+    {
+        if (_urls.FileOf(url) is not { } fileId) return null;
+
+        if (!_offers.ContainsKey(fileId))
+        {
+            // The server leaves it out while the drive is slow to answer, and that is over by now.
+            try
+            {
+                Keep(fileId, (await _api.GetAsync<FileReply>(string.Create(CultureInfo.InvariantCulture, $"files/{fileId}"), ct).ConfigureAwait(false)).Quality);
+            }
+            catch (Exception e) when (e is ApiException or ServerUnreachableException or IdentityChangedException)
+            {
+                // The film plays on, or its stream says what is wrong.
+            }
+        }
+
+        return _offers.TryGetValue(fileId, out var offer)
+            ? new PlaybackQuality(_api, _urls, _test, fileId, url, offer, player, await _test.IsNearbyAsync().ConfigureAwait(false))
+            : null;
+    }
+
     /// <summary>What to tell the viewer when a stream ends for this reason. The file's title goes in when it's known.</summary>
     /// <param name="code">Why it ended.</param>
     /// <param name="fileId">The file, when the news names one.</param>
@@ -121,8 +155,15 @@ public sealed class RemotePlaybackSource : IPlaybackSource
         ApiErrorCode.DriveUnavailable => "The drive with this file isn't available",
         ApiErrorCode.Unreachable => "Can't reach the server",
         ApiErrorCode.TooManyStreams => "Too many streams on this account",
+        ApiErrorCode.QualityBusy => "The server can't convert this video right now. Play the original file instead",
         _ => "The stream ended",
     };
+
+    private void Keep(int fileId, QualityOffer? offer)
+    {
+        if (offer is { Choices.Count: > 0 }) _offers[fileId] = offer;
+        else _offers.TryRemove(fileId, out _);
+    }
 
     /// <summary>The server settles two devices by the newest entry, so an entry older than its answer has lost already.</summary>
     private static Progress? Overlay(Progress? saved, PendingProgress? waiting)
@@ -136,6 +177,4 @@ public sealed class RemotePlaybackSource : IPlaybackSource
         var duration = waiting.DurationS > 0 ? waiting.DurationS : saved?.DurationS ?? 0;
         return new Progress(waiting.FileId, position, duration, waiting.Watched ?? saved?.Watched ?? false, at);
     }
-
-    private void OnStreamFailed(int fileId, string url, ApiErrorCode code) => StreamLost?.Invoke(fileId, url, ReasonFor(code, fileId));
 }

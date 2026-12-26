@@ -761,6 +761,46 @@ public sealed class StreamProxyTests
     }
 
     [Fact]
+    public async Task SubtitleFiles_AreReadThroughTheProxy_UntilTheFilmIsReleased()
+    {
+        await using var world = await Fake.StartAsync((context, _) => context.Request.Path.Value!.Split("/files/7/")[^1] switch
+        {
+            "extras" => Results.Json(
+                new ExtraReply[]
+                {
+                    new(0, ExtraKind.Audio, "Heat (1995).commentary.mka", 9),
+                    new(1, ExtraKind.Subtitle, "Heat (1995).forced.en.srt", 9),
+                    new(2, ExtraKind.Subtitle, "Heat (1995).uk.ASS", 9),
+                    new(3, ExtraKind.Subtitle, "Heat (1995).m3u8", 9),
+                },
+                ApiJson.Options).ExecuteAsync(context),
+            "extras/2" => Results.Bytes("Привіт"u8.ToArray(), "text/html").ExecuteAsync(context),
+            _ => RefuseAsync(context, ApiErrorCode.NotFound),
+        });
+        var film = world.Url("Heat (1995).mkv");
+
+        var found = await world.Proxy.SubtitlesOfAsync(film, Ct);
+
+        Assert.Equal([("Forced", "en"), (null, "uk")], found.Select(file => (file.Title, file.Language)));
+        Assert.EndsWith("/2/subtitle.ass", found[1].Url, StringComparison.Ordinal);
+        Assert.Empty(await world.Proxy.SubtitlesOfAsync(film + "x", Ct));
+        using (var read = await world.PlayAsync(found[1].Url))
+        {
+            Assert.Equal("Привіт", System.Text.Encoding.UTF8.GetString(await read.Content.ReadAsByteArrayAsync(Ct)));
+            Assert.Equal("application/octet-stream", read.Content.Headers.ContentType!.MediaType);
+        }
+
+        using (var gone = await world.PlayAsync(found[0].Url)) Assert.Equal(HttpStatusCode.BadGateway, gone.StatusCode);
+        Assert.Empty(world.Failures);
+
+        var other = world.Url();
+        world.Proxy.Release(film);
+        using var after = await world.PlayAsync(found[1].Url);
+        Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
+        world.Proxy.Release(other);
+    }
+
+    [Fact]
     public async Task LastUrlReleased_StopsListening_TheNextPlayListensAgain()
     {
         await using var world = await Fake.StartAsync((context, _) => ServeAsync(context));

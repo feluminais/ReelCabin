@@ -7,13 +7,17 @@ namespace ReelCabin.Core.Party;
 
 /// <summary>
 /// This app's seat in one watch-together room at a time: it opens the room's file in the chosen player, keeps that player
-/// in step every <see cref="PartyRules.TickEvery"/> through a <see cref="PartyReconciler"/>, and sends the room a status
-/// every <see cref="PartyRules.StatusEvery"/>. Leaving, or the room going, leaves the player playing on its own.
+/// in step at every change to the room and every <see cref="PartyRules.TickEvery"/>, and sends the room a status every
+/// <see cref="PartyRules.StatusEvery"/>. Leaving, or the room going, leaves the player playing on its own.
 /// </summary>
 /// <remarks>
-/// The tick, the fetch after <see cref="IPartyService.Changed"/> and the calls below take turns under one gate. A tick
-/// that finds it taken is skipped. Nothing the player or the server does throws out of a tick. A server that can't be
+/// A player inside this app follows through a <see cref="PartyFollower"/>, and what a person presses in it comes through
+/// <see cref="PressAsync"/>. Any other player is read and led through a <see cref="PartyReconciler"/>.
+/// <para>
+/// The tick, the wake that a change to the room gives and the calls below take turns under one gate. A tick that finds it
+/// taken is skipped, and a wake waits. Nothing the player or the server does throws out of either. A server that can't be
 /// reached makes the session <see cref="OutOfSync"/>: the player is left alone and each tick asks to rejoin.
+/// </para>
 /// </remarks>
 public sealed class PartySession : IAsyncDisposable
 {
@@ -39,6 +43,19 @@ public sealed class PartySession : IAsyncDisposable
     private ITimer? _ticker;
     private MemberState? _reported;
     private long _reportedStamp;
+
+    // The state the player last followed.
+    private PartyState? _followed;
+
+    // Held for moments only, and never while the server or a player is waited for: what a person presses waits for
+    // nothing but this. Guards the fields below, writing _state, and in which order the app's own player is told things.
+    private readonly Lock _pressGate = new();
+    private PartyFollower _follower = new();
+    private IOwnedPlayer? _owned;
+    private double? _ownedDurationS;
+    private double? _pressedSeekS;
+    private bool? _pressedPlay;
+    private bool _telling;
     private PartyControl _noticeControl;
     private bool _noticeRestricted;
 
@@ -51,7 +68,17 @@ public sealed class PartySession : IAsyncDisposable
     // The player said it plays, or pauses, since the last tick read these.
     private int _playerPlayed;
     private int _playerPaused;
-    private int _refreshQueued;
+
+    private int _wakeQueued;
+    private Task? _waking;
+    private Task? _told;
+    private int _fetchAsked;
+    private int _stepAsked;
+
+    // The newest state the server sent by itself, whichever room it is of: one can come before the join it follows is
+    // answered.
+    private readonly Lock _pushGate = new();
+    private PartyState? _pushed;
 
     // The file the playback service last said plays, or NothingPlays. Heard while opening too.
     private int _nowPlaying = NothingPlays;
@@ -62,7 +89,10 @@ public sealed class PartySession : IAsyncDisposable
         _playback = playback;
         _time = time;
         _clock = new ServerClock(time);
+        Chat = new PartyChat(service.GetMessagesAsync, time);
         service.Changed += OnServiceChanged;
+        service.StatePushed += OnStatePushed;
+        service.LinesPushed += OnLinesPushed;
         playback.NowPlayingChanged += OnNowPlayingChanged;
     }
 
@@ -82,7 +112,16 @@ public sealed class PartySession : IAsyncDisposable
 
     public long RoundTripMs => _clock.LastTripMs;
 
+    /// <summary>What is written and what happens in the room.</summary>
+    public PartyChat Chat { get; }
+
     public event Action? Blocked;
+
+    /// <summary>
+    /// Whether this seat may play, pause and seek now. The player's controls follow it. False outside a room. With the
+    /// server out of reach the player is the person's own.
+    /// </summary>
+    public bool CanSteer => _state is { } state && (_outOfSync || state.Started && state.CanSteer(state.You));
 
     /// <summary>Opens a room on the file with this device as host and plays it, paused until Start.</summary>
     /// <returns>Null, or why it couldn't start. A refused switch keeps the current session. The reason a
@@ -102,7 +141,7 @@ public sealed class PartySession : IAsyncDisposable
         return UnderGateAsync(async () =>
         {
             if (_id is { } id && _state is { } state && !_outOfSync)
-                await AskAsync(ct => _service.CommandAsync(id, new PartyCommand(kind, null, state.Seq), ct));
+                await AskAndFollowAsync(ct => _service.CommandAsync(id, new PartyCommand(kind, null, state.Seq), ct));
         });
     }
 
@@ -112,15 +151,108 @@ public sealed class PartySession : IAsyncDisposable
             await AskAsync(ct => _service.SetControlAsync(id, control, ct));
     });
 
-    public Task SetPlayingAsync(bool playing) => UnderGateAsync(async () =>
+    public Task SetPlayingAsync(bool playing)
+    {
+        lock (_pressGate)
+        {
+            if (_owned is not null)
+                return PressAsync(playing ? PartyCommandKind.Play : PartyCommandKind.Pause, null, _disposing.Token);
+        }
+
+        return UnderGateAsync(() => AskToPlayAsync(playing));
+    }
+
+    /// <summary>What the viewer pressed in the app's own player. Moves the player at once and tells the room.</summary>
+    /// <remarks>
+    /// Does nothing while <see cref="CanSteer"/> is false, for Play while the room waits for someone, and for a player
+    /// outside this app. A press the room refuses is undone.
+    /// </remarks>
+    /// <param name="at">Where a seek goes. Only a seek reads it.</param>
+    /// <returns>Finishes when the player has taken it, whatever the room says to it later.</returns>
+    public Task PressAsync(PartyCommandKind kind, TimeSpan? at, CancellationToken ct)
+    {
+        if (kind is not (PartyCommandKind.Play or PartyCommandKind.Pause or PartyCommandKind.Seek))
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Only play, pause and seek are pressed in a player.");
+        if (kind == PartyCommandKind.Seek && at is null)
+            throw new ArgumentException("A seek needs a place to go to.", nameof(at));
+
+        ct.ThrowIfCancellationRequested();
+        lock (_pressGate)
+        {
+            if (_owned is not { } player || _state is not { } state)
+                return Task.CompletedTask;
+
+            if (!CanSteer)
+            {
+                // Before Start nobody steers, so there is nothing to say about who may.
+                if (state.Started)
+                {
+                    SetNotice(IsRestricted(state) ? PartyReconciler.RestrictedNotice : PartyReconciler.HostOnlyNotice);
+                    _ = Task.Run(RaiseChanged, CancellationToken.None);
+                }
+
+                return Task.CompletedTask;
+            }
+
+            if (!_outOfSync)
+            {
+                if (kind == PartyCommandKind.Play && state.WaitingFor is not null)
+                    return Task.CompletedTask;
+
+                _follower.Pressed(kind, at?.TotalSeconds, _clock.NowMs);
+                if (kind == PartyCommandKind.Seek)
+                    _pressedSeekS = at?.TotalSeconds;
+                else
+                    _pressedPlay = kind == PartyCommandKind.Play;
+                if (!_telling)
+                {
+                    _telling = true;
+                    Volatile.Write(ref _told, Task.Run(TellAsync, CancellationToken.None));
+                }
+            }
+
+            return DriveAsync(player, kind switch
+            {
+                PartyCommandKind.Play => new PartyAction.Play(),
+                PartyCommandKind.Pause => new PartyAction.Pause(),
+                _ => new PartyAction.Seek(at.GetValueOrDefault().TotalSeconds),
+            }, ct);
+        }
+    }
+
+    // Called with _gate held.
+    private async Task AskToPlayAsync(bool playing)
     {
         if (_state is { Started: true, Ended: false } state && !_outOfSync &&
             state.WaitingFor is null && state.Playing != playing && state.CanSteer(state.You))
         {
             var command = new PartyCommand(playing ? PartyCommandKind.Play : PartyCommandKind.Pause, null, state.Seq);
-            await AskAsync(ct => _service.CommandAsync(state.Id, command, ct));
+            await AskAndFollowAsync(ct => _service.CommandAsync(state.Id, command, ct));
         }
-    });
+    }
+
+    /// <summary>Writes into the room's chat. Waits for nothing else the session does.</summary>
+    /// <returns><see cref="SayOutcome.Unreachable"/> while out of sync, and <see cref="SayOutcome.NotSeated"/> outside a room.</returns>
+    public async Task<SayOutcome> SayAsync(string text, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (_state is not { } state)
+            return SayOutcome.NotSeated;
+        if (_outOfSync)
+            return SayOutcome.Unreachable;
+
+        try
+        {
+            var said = await _service.SayAsync(state.Id, text, ct);
+            if (said.Message is { } message)
+                Chat.Take(new PartyLines(state.Id, [message]), _disposing.Token);
+            return said.Outcome;
+        }
+        catch (Exception e) when (e is ServerUnreachableException or ApiException or IdentityChangedException)
+        {
+            return SayOutcome.Unreachable;
+        }
+    }
 
     public Task ModerateAsync(string roomId, int targetId, PartyModeration action) => UnderGateAsync(async () =>
     {
@@ -141,10 +273,24 @@ public sealed class PartySession : IAsyncDisposable
     /// </summary>
     internal Task WhenIdleAsync() => UnderGateAsync(() => Task.CompletedTask);
 
+    /// <summary>
+    /// Finishes once the room has answered what was pressed, and the last change the service told of has been taken in
+    /// and followed.
+    /// </summary>
+    internal async Task WhenWokenAsync()
+    {
+        if (Volatile.Read(ref _told) is { } told)
+            await told;
+        if (Volatile.Read(ref _waking) is { } waking)
+            await waking;
+    }
+
     /// <summary>Stops following without telling the room, which lets the member go after <see cref="PartyRules.SilentAfter"/>.</summary>
     public async ValueTask DisposeAsync()
     {
         _service.Changed -= OnServiceChanged;
+        _service.StatePushed -= OnStatePushed;
+        _service.LinesPushed -= OnLinesPushed;
         _playback.NowPlayingChanged -= OnNowPlayingChanged;
         await _disposing.CancelAsync();
         await _gate.WaitAsync();
@@ -190,9 +336,12 @@ public sealed class PartySession : IAsyncDisposable
             clock.Sample(sent, _time.GetTimestamp(), state.NowMs);
             _clock = clock;
             _id = state.Id;
-            _reconciler = new PartyReconciler();
-            _reported = null;
-            _state = state;
+            FollowAfresh();
+            lock (_pressGate)
+                _state = state;
+            Chat.Open(state, _disposing.Token);
+            TakePushed();
+            state = _state ?? state;
             var startS = Math.Max(0, PartyReconciler.ExpectedS(state, clock.NowMs));
             if (!await OpenAsync(state.FileId, TimeSpan.FromSeconds(startS), paused: !state.Playing))
             {
@@ -217,47 +366,7 @@ public sealed class PartySession : IAsyncDisposable
 
         try
         {
-            if (_id is not { } id || _state is not { } state)
-                return;
-
-            if (_outOfSync)
-            {
-                await RejoinAsync(id);
-                return;
-            }
-
-            if (_playerFileId != state.FileId && !await OpenAsync(state.FileId, TimeSpan.Zero, paused: true))
-            {
-                await LeaveCoreAsync();
-                return;
-            }
-
-            // Read before the snapshot is taken: what the player said after it belongs to the next tick.
-            var played = Interlocked.Exchange(ref _playerPlayed, 0) == 1;
-            var paused = Interlocked.Exchange(ref _playerPaused, 0) == 1;
-            var snapshot = await SnapshotAsync();
-            if (Interlocked.Exchange(ref _playerEnded, 0) == 1)
-                _reconciler.PlayerEnded();
-            if (played)
-                _reconciler.PlayerShowed(playing: true);
-            if (paused)
-                _reconciler.PlayerShowed(playing: false);
-
-            foreach (var action in _reconciler.Step(state, snapshot, _clock.NowMs))
-            {
-                if (!await RunAsync(id, action))
-                    return;
-            }
-
-            await ReportAsync(id, _reconciler.Reported, snapshot?.Position.TotalSeconds);
-        }
-        catch (OperationCanceledException) when (_disposing.IsCancellationRequested)
-        {
-            // Disposed mid-tick.
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            Trace.TraceWarning($"A party tick failed: {e}");
+            await FollowAsync();
         }
         finally
         {
@@ -265,16 +374,231 @@ public sealed class PartySession : IAsyncDisposable
         }
     }
 
-    // Called with _gate held. The reconciler starts afresh: whatever the player did meanwhile was nobody's command.
-    private async Task RejoinAsync(string id)
+    // Unlike a tick it waits its turn: it knows of a change that whatever holds the gate may not.
+    private Task WakeAsync() => UnderGateAsync(async () =>
     {
-        if (!await AskAsync(ct => _service.JoinAsync(id, ct)))
+        // From here on a change queues one more wake behind the gate.
+        Volatile.Write(ref _wakeQueued, 0);
+        var fetch = Interlocked.Exchange(ref _fetchAsked, 0) == 1;
+        var step = Interlocked.Exchange(ref _stepAsked, 0) == 1;
+        if (_id is not { } id)
             return;
 
-        _outOfSync = false;
+        TakePushed();
+        if (fetch && !_outOfSync && !await AskAsync(ct => _service.GetAsync(id, ct)))
+            return;
+
+        // A change to the members alone asks nothing of the player.
+        if (_outOfSync || step || !IsFollowed())
+            await FollowAsync();
+    });
+
+    // Sends the room what was pressed, one command at a time, as each carries the Seq that the one before it left. What
+    // is pressed meanwhile goes together: the last place, then the last play or pause.
+    private async Task TellAsync()
+    {
+        try
+        {
+            while (NextPressed() is var (id, command))
+            {
+                try
+                {
+                    var answer = await CallAsync(ct => _service.CommandAsync(id, command, ct));
+                    await UnderGateAsync(async () =>
+                    {
+                        if (string.Equals(_id, id, StringComparison.Ordinal) && !_outOfSync)
+                            await TakeAnswerAsync(answer);
+                    });
+                }
+                catch (Exception e) when (e is not (OutOfMemoryException or OperationCanceledException))
+                {
+                    // The sharing PC's own library couldn't be read, for example. The room never heard of the press, so
+                    // it is undone like a refused one.
+                    Trace.TraceWarning($"Telling a party what was pressed failed: {e}");
+                }
+            }
+        }
+        catch (OperationCanceledException) when (_disposing.IsCancellationRequested)
+        {
+            // Disposed mid-call.
+        }
+
+        // The player goes by the room again, from where the answers left it.
+        Volatile.Write(ref _stepAsked, 1);
+        Wake();
+    }
+
+    private (string Id, PartyCommand Command)? NextPressed()
+    {
+        lock (_pressGate)
+        {
+            if (_state is { } state && !_outOfSync && CanSteer)
+            {
+                if (_pressedSeekS is { } seekS)
+                {
+                    _pressedSeekS = null;
+                    return (state.Id, new PartyCommand(PartyCommandKind.Seek, seekS, state.Seq));
+                }
+
+                // Pressed twice while the first was on its way, the room is there already. One that waits for someone
+                // stands still too, and only a pause ends that.
+                if (_pressedPlay is { } play && (play ? !state.Playing && state.WaitingFor is null : state.Playing || state.WaitingFor is not null))
+                {
+                    _pressedPlay = null;
+                    return (state.Id, new PartyCommand(play ? PartyCommandKind.Play : PartyCommandKind.Pause, null, state.Seq));
+                }
+            }
+
+            ForgetPressed();
+            _telling = false;
+            _follower.Settled();
+            return null;
+        }
+    }
+
+    // Called with _pressGate held.
+    private void ForgetPressed()
+    {
+        _pressedSeekS = null;
+        _pressedPlay = null;
+    }
+
+    // Called with _gate held. Whatever the player did until now was nobody's command.
+    private void FollowAfresh()
+    {
         _reconciler = new PartyReconciler();
         _reported = null;
+        _followed = null;
+        lock (_pressGate)
+        {
+            LetGo();
+            _follower = new PartyFollower();
+        }
+    }
+
+    // Called with _pressGate held. The player plays on its own from here.
+    private void LetGo()
+    {
+        if (_owned is { } player && _follower.LetGo() is { } action)
+            _ = DriveAsync(player, action, CancellationToken.None);
+    }
+
+    // Called with _gate held. For a call that a person made: what the room says to it reaches the player at once.
+    private async Task AskAndFollowAsync(Func<CancellationToken, Task<PartyState?>> call)
+    {
+        if (await AskAsync(call) && !IsFollowed())
+            await FollowAsync();
+    }
+
+    private bool IsFollowed() => _state is { } state && _followed is { } followed && state.SamePlayback(followed);
+
+    // Called with _gate held. A step's own requests can bring a state newer than the one it went by, which gets a step
+    // too. One is enough: a room that keeps changing wakes the session each time.
+    private async Task FollowAsync()
+    {
+        try
+        {
+            if (await StepAsync() && !IsFollowed())
+                await StepAsync();
+        }
+        catch (OperationCanceledException) when (_disposing.IsCancellationRequested)
+        {
+            // Disposed mid-step.
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Trace.TraceWarning($"Following a party failed: {e}");
+        }
+    }
+
+    // Called with _gate held. False when the session ended or is out of step with the server.
+    private async Task<bool> StepAsync()
+    {
+        if (_id is not { } id || _state is not { } state)
+            return false;
+
+        if (_outOfSync)
+            return await RejoinAsync(id);
+
+        _followed = state;
+        Chat.Follow(state, _disposing.Token);
+        if (_playerFileId != state.FileId && !await OpenAsync(state.FileId, TimeSpan.Zero, paused: true))
+        {
+            await LeaveCoreAsync();
+            return false;
+        }
+
+        if (LeadOwned(state) is var (reported, positionS))
+            return await ReportAsync(id, reported, positionS);
+
+        // Read before the snapshot is taken: what the player said after it belongs to the next step.
+        var played = Interlocked.Exchange(ref _playerPlayed, 0) == 1;
+        var paused = Interlocked.Exchange(ref _playerPaused, 0) == 1;
+        var snapshot = await SnapshotAsync();
+        if (Interlocked.Exchange(ref _playerEnded, 0) == 1)
+            _reconciler.PlayerEnded();
+        if (played)
+            _reconciler.PlayerShowed(playing: true);
+        if (paused)
+            _reconciler.PlayerShowed(playing: false);
+
+        foreach (var action in _reconciler.Step(state, snapshot, _clock.NowMs))
+        {
+            if (!await RunAsync(id, action))
+                return false;
+        }
+
+        return await ReportAsync(id, _reconciler.Reported, snapshot?.Position.TotalSeconds);
+    }
+
+    // Called with _gate held. The app's own player is told without waiting for it: it can take seconds over a seek, and a
+    // person's press comes next in line. Null for any other player.
+    private (MemberState Reported, double? PositionS)? LeadOwned(PartyState state)
+    {
+        lock (_pressGate)
+        {
+            if (_owned is not { } player)
+                return null;
+
+            if (Interlocked.Exchange(ref _playerEnded, 0) == 1)
+                _follower.PlayerEnded(_ownedDurationS);
+            var now = player.Now;
+            foreach (var action in _follower.Step(state, now, player.Feed, _clock.NowMs))
+                _ = DriveAsync(player, action, _disposing.Token);
+            return (_follower.Reported, now?.Position.TotalSeconds);
+        }
+    }
+
+    // A player that is gone, or going, does nothing. The session hears that it closed on its own.
+    private static async Task DriveAsync(IOwnedPlayer player, PartyAction action, CancellationToken ct)
+    {
+        try
+        {
+            await (action switch
+            {
+                PartyAction.Play => player.PlayAsync(ct),
+                PartyAction.Pause => player.PauseAsync(ct),
+                PartyAction.Seek seek => player.SeekAsync(TimeSpan.FromSeconds(seek.PositionS), ct),
+                PartyAction.Nudge nudge => player.NudgeAsync(nudge.Factor, ct),
+                _ => Task.CompletedTask,
+            });
+        }
+        catch (Exception e) when (e is not (OutOfMemoryException or OperationCanceledException))
+        {
+            Trace.TraceWarning($"A command to the player failed: {e.Message}");
+        }
+    }
+
+    // Called with _gate held.
+    private async Task<bool> RejoinAsync(string id)
+    {
+        if (!await AskAsync(ct => _service.JoinAsync(id, ct)))
+            return false;
+
+        FollowAfresh();
+        _outOfSync = false;
         RaiseChanged();
+        return true;
     }
 
     // Called with _gate held. False when the session ended or lost the server.
@@ -298,9 +622,8 @@ public sealed class PartySession : IAsyncDisposable
                 return await AskAsync(ct => _service.CommandAsync(id, send.Command, ct));
 
             case PartyAction.Notice notice:
-                _notice = notice.Text;
-                _noticeControl = _state?.Control ?? default;
-                _noticeRestricted = IsRestricted(_state);
+                lock (_pressGate)
+                    SetNotice(notice.Text);
                 RaiseChanged();
                 return true;
 
@@ -309,15 +632,15 @@ public sealed class PartySession : IAsyncDisposable
         }
     }
 
-    // Called with _gate held.
-    private async Task ReportAsync(string id, MemberState state, double? positionS)
+    // Called with _gate held. False when the session ended or lost the server.
+    private async Task<bool> ReportAsync(string id, MemberState state, double? positionS)
     {
         if (state == _reported && _time.GetElapsedTime(_reportedStamp) < PartyRules.StatusEvery)
-            return;
+            return true;
 
         _reported = state;
         _reportedStamp = _time.GetTimestamp();
-        await AskAsync(ct => _service.ReportAsync(id, new PartyStatus(state, positionS), ct));
+        return await AskAsync(ct => _service.ReportAsync(id, new PartyStatus(state, positionS, Exact: _player is IOwnedPlayer), ct));
     }
 
     /// <summary>
@@ -326,32 +649,48 @@ public sealed class PartySession : IAsyncDisposable
     /// makes it out of sync.
     /// </summary>
     /// <returns>Whether the session goes on in step.</returns>
-    private async Task<bool> AskAsync(Func<CancellationToken, Task<PartyState?>> call, bool endOnMissing = true)
+    private async Task<bool> AskAsync(Func<CancellationToken, Task<PartyState?>> call, bool endOnMissing = true) =>
+        await TakeAnswerAsync(await CallAsync(call), endOnMissing);
+
+    private async Task<Answer> CallAsync(Func<CancellationToken, Task<PartyState?>> call)
     {
         var sent = _time.GetTimestamp();
-        PartyState? reply;
         try
         {
-            reply = await call(_disposing.Token);
+            var reply = await call(_disposing.Token);
+            return new Answer(reply, null, sent, _time.GetTimestamp());
         }
-        catch (ServerUnreachableException)
+        catch (Exception e) when (e is ServerUnreachableException or ApiException or IdentityChangedException)
+        {
+            return new Answer(null, e, sent, sent);
+        }
+    }
+
+    // Called with _gate held. As AskAsync, which says what an answer does.
+    private async Task<bool> TakeAnswerAsync(Answer answer, bool endOnMissing = true)
+    {
+        if (answer.Failure is ServerUnreachableException)
         {
             if (!_outOfSync)
             {
                 _outOfSync = true;
+                lock (_pressGate)
+                    LetGo();
                 RaiseChanged();
             }
 
             return false;
         }
-        catch (Exception e) when (e is ApiException or IdentityChangedException)
+
+        if (answer.Failure is { } refusal)
         {
-            Trace.TraceWarning($"A party request was refused: {e.Message}");
-            if (endOnMissing || e is IdentityChangedException)
+            Trace.TraceWarning($"A party request was refused: {refusal.Message}");
+            if (endOnMissing || refusal is IdentityChangedException)
                 End();
             return false;
         }
 
+        var reply = answer.Reply;
         if (reply is { Blocked: true })
         {
             await ToPlayerAsync((player, ct) => player.PauseAsync(ct));
@@ -367,17 +706,47 @@ public sealed class PartySession : IAsyncDisposable
             return false;
         }
 
-        _clock.Sample(sent, _time.GetTimestamp(), reply.NowMs);
-        var current = _state;
-        if (current is not null && reply.Seq < current.Seq)
-            return true;
+        _clock.Sample(answer.Sent, answer.Received, reply.NowMs);
+        TakeIn(reply);
+        return true;
+    }
 
-        if (_notice is not null && (reply.Control != _noticeControl || IsRestricted(reply) != _noticeRestricted))
-            _notice = null;
-        _state = reply;
+    // Called with _gate held. A state that came by itself says nothing of the clock: how long it was on its way is unknown.
+    private void TakePushed()
+    {
+        PartyState? pushed;
+        lock (_pushGate)
+            pushed = _pushed;
+
+        if (pushed is not null && !_outOfSync && string.Equals(pushed.Id, _id, StringComparison.Ordinal))
+            TakeIn(pushed);
+    }
+
+    // Called with _gate held. Makes it the State, unless that is newer.
+    private void TakeIn(PartyState reply)
+    {
+        PartyState? current;
+        lock (_pressGate)
+        {
+            current = _state;
+            if (current is not null && reply.Seq < current.Seq)
+                return;
+
+            if (_notice is not null && (reply.Control != _noticeControl || IsRestricted(reply) != _noticeRestricted))
+                _notice = null;
+            _state = reply;
+        }
+
         if (current?.Seq != reply.Seq)
             RaiseChanged();
-        return true;
+    }
+
+    // Called with _pressGate held.
+    private void SetNotice(string text)
+    {
+        _notice = text;
+        _noticeControl = _state?.Control ?? default;
+        _noticeRestricted = IsRestricted(_state);
     }
 
     private static bool IsRestricted(PartyState? state) =>
@@ -413,6 +782,12 @@ public sealed class PartySession : IAsyncDisposable
             {
                 case PlaybackEvent.Ended:
                     Interlocked.Exchange(ref _playerEnded, 1);
+                    if (player is IOwnedPlayer)
+                        StepSoon();
+                    break;
+                case PlaybackEvent.Loaded { Duration: var duration } when duration > TimeSpan.Zero:
+                    lock (_pressGate)
+                        _ownedDurationS = duration.TotalSeconds;
                     break;
                 case PlaybackEvent.Playing:
                     Interlocked.Exchange(ref _playerPlayed, 1);
@@ -423,6 +798,13 @@ public sealed class PartySession : IAsyncDisposable
             }
         };
         player.Event += _onPlayerEvent;
+        if (player is IOwnedPlayer owned)
+        {
+            lock (_pressGate)
+                _owned = owned;
+            owned.FeedChanged += StepSoon;
+        }
+
         return true;
     }
 
@@ -431,6 +813,14 @@ public sealed class PartySession : IAsyncDisposable
     {
         if (_player is { } player && _onPlayerEvent is { } handler)
             player.Event -= handler;
+        lock (_pressGate)
+        {
+            LetGo();
+            _owned?.FeedChanged -= StepSoon;
+            _owned = null;
+            _ownedDurationS = null;
+            ForgetPressed();
+        }
 
         _player = null;
         _onPlayerEvent = null;
@@ -499,9 +889,14 @@ public sealed class PartySession : IAsyncDisposable
         DropPlayer();
         var had = _id is not null;
         _id = null;
-        _state = null;
-        _notice = null;
+        lock (_pressGate)
+        {
+            _state = null;
+            _notice = null;
+        }
+
         _outOfSync = false;
+        Chat.Close();
         if (had)
             RaiseChanged();
     }
@@ -534,17 +929,40 @@ public sealed class PartySession : IAsyncDisposable
     // On whichever thread the service raised it, which must not wait here.
     private void OnServiceChanged()
     {
-        if (_state is not null && Interlocked.Exchange(ref _refreshQueued, 1) == 0)
-            _ = Task.Run(RefreshAsync);
+        if (_state is null)
+            return;
+
+        Volatile.Write(ref _fetchAsked, 1);
+        Wake();
     }
 
-    private Task RefreshAsync() => UnderGateAsync(async () =>
+    // As OnServiceChanged.
+    private void OnStatePushed(PartyState state)
     {
-        // Changes during this fetch can queue one more fetch behind the gate.
-        Volatile.Write(ref _refreshQueued, 0);
-        if (_id is { } id && !_outOfSync)
-            await AskAsync(ct => _service.GetAsync(id, ct));
-    });
+        lock (_pushGate)
+        {
+            if (_pushed is null || !string.Equals(_pushed.Id, state.Id, StringComparison.Ordinal) || state.Seq > _pushed.Seq)
+                _pushed = state;
+        }
+
+        if (_state is not null)
+            Wake();
+    }
+
+    private void OnLinesPushed(PartyLines lines) => Chat.Take(lines, _disposing.Token);
+
+    // The app's own player ended, or runs short of data: the room hears of it before the next tick.
+    private void StepSoon()
+    {
+        Volatile.Write(ref _stepAsked, 1);
+        Wake();
+    }
+
+    private void Wake()
+    {
+        if (Interlocked.Exchange(ref _wakeQueued, 1) == 0)
+            Volatile.Write(ref _waking, Task.Run(WakeAsync));
+    }
 
     // The player closed, or moved to a file other than the room's. A move this session makes itself is expected.
     private void OnNowPlayingChanged(int? fileId)
@@ -565,4 +983,7 @@ public sealed class PartySession : IAsyncDisposable
             Trace.TraceWarning($"A party session listener failed: {e}");
         }
     }
+
+    /// <summary>What the server said to a request, or why it didn't. The stamps are from the clock's.</summary>
+    private readonly record struct Answer(PartyState? Reply, Exception? Failure, long Sent, long Received);
 }

@@ -1,0 +1,78 @@
+{
+  "about": "A seek that the room refused is undone, however short it was.",
+  "steps": [
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 100,
+        "atMs": 1800000000000,
+        "seq": 42,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false
+      },
+      "player": {
+        "playing": true,
+        "positionS": 100.0
+      },
+      "nowMs": 1800000000000,
+      "expect": []
+    },
+    {
+      "pressed": {
+        "kind": "Seek",
+        "positionS": 101.3
+      },
+      "player": {
+        "playing": true,
+        "positionS": 101.3
+      },
+      "nowMs": 1800000000300,
+      "expect": []
+    },
+    {
+      "settled": true,
+      "player": {
+        "playing": true,
+        "positionS": 101.4
+      },
+      "nowMs": 1800000000400,
+      "expect": [
+        {
+          "action": "Seek",
+          "positionS": 100.4
+        }
+      ]
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.9
+      },
+      "nowMs": 1800000000900,
+      "expect": []
+    }
+  ]
+}

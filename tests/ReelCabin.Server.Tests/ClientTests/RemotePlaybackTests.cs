@@ -94,6 +94,10 @@ public sealed class RemotePlaybackTests
 
         public void Release(string url) => Released.Add(url);
 
+        public string QualityUrlFor(string url, string session, OpenQualityRequest request) => throw new NotSupportedException();
+
+        public Task ReleaseQualityAsync(string folder) => Task.CompletedTask;
+
         /// <summary>The stream behind the newest URL failed.</summary>
         public void Fail(int fileId, ApiErrorCode code) => Fail(fileId, Handed[^1], code);
 
@@ -122,7 +126,7 @@ public sealed class RemotePlaybackTests
                 Players.Add(player);
                 return player;
             });
-            Source.StreamLost += (fileId, url, reason) => _ = Service.AbandonAsync(fileId, url, reason);
+            Urls.StreamFailed += (fileId, url, code) => _ = Service.AbandonAsync(fileId, url, Source.ReasonFor(code, fileId));
         }
 
         public LiveServer Live { get; }
@@ -260,6 +264,20 @@ public sealed class RemotePlaybackTests
         Assert.Equal(world.File, found?.FileId);
         Assert.Equal("Heat", found?.Title);
         Assert.Null(world.Source.FindByLocator(locator + "x"));
+    }
+
+    [Fact]
+    public async Task FindByLocator_KeepsTheTitleAndTheCreditsStart()
+    {
+        await using var world = await World.StartAsync();
+        world.Live.Fixture.Credits.SetOwn(world.File, 5400);
+        await world.PlayAsync();
+
+        var found = world.Source.FindByLocator(world.Player.Starts[0].Locator);
+
+        Assert.Equal(new FileStore(world.Live.Fixture.Db).TitleOf(world.File), found?.TitleId);
+        Assert.NotNull(found?.TitleId);
+        Assert.Equal(5400, found.CreditsStartS);
     }
 
     // ---- The outbox over the server's progress ----

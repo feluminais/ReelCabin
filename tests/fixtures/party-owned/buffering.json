@@ -1,0 +1,102 @@
+{
+  "about": "The room waits for a player short of data, which a seek would only delay. Once it plays on without this member, the player is seeked to it.",
+  "steps": [
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 100,
+        "atMs": 1800000000000,
+        "seq": 42,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false
+      },
+      "player": {
+        "playing": true,
+        "positionS": 100.0
+      },
+      "nowMs": 1800000000000,
+      "expect": [],
+      "reported": "Playing"
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.1
+      },
+      "feed": {
+        "buffering": true,
+        "aheadS": 0.0
+      },
+      "nowMs": 1800000000500,
+      "expect": [],
+      "reported": "Buffering"
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.1
+      },
+      "feed": {
+        "buffering": true,
+        "aheadS": 0.0
+      },
+      "nowMs": 1800000003000,
+      "expect": [],
+      "reported": "Buffering"
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.1
+      },
+      "feed": {
+        "buffering": true,
+        "aheadS": 0.0
+      },
+      "nowMs": 1800000005000,
+      "expect": [],
+      "reported": "Buffering"
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.1
+      },
+      "feed": {
+        "buffering": true,
+        "aheadS": 0.0
+      },
+      "nowMs": 1800000005500,
+      "expect": [
+        {
+          "action": "Seek",
+          "positionS": 105.5
+        }
+      ],
+      "reported": "Buffering"
+    }
+  ]
+}

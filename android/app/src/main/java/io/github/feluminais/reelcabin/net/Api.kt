@@ -28,6 +28,7 @@ import okhttp3.Response
 import okio.BufferedSource
 import java.io.Closeable
 import java.io.IOException
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
@@ -89,6 +90,10 @@ public class Api(
     @Volatile
     private var working: String? = null
 
+    /** Where the server last answered, or null before it has or when that is a name and not an address. */
+    public val serverAddress: InetAddress?
+        get() = working?.toHttpUrlOrNull()?.host?.takeIf(ADDRESS::matches)?.let(InetAddress::getByName)
+
     private val listening = AtomicBoolean(false)
 
     /**
@@ -129,14 +134,21 @@ public class Api(
         }) { it }
     }
 
+    /** Has [read] take what it wants of an answer's body, on OkHttp's thread. Cancelling ends its read. Throws as [get]. */
+    public suspend fun <T> readStream(route: String, read: (BufferedSource) -> T): T = logged(GET, route) {
+        exchange(http, STREAM_HEADERS_TIMEOUT, { root -> request(GET, root + route, null) }) { response ->
+            response.use { read(checkNotNull(it.body).source()) }
+        }
+    }
+
     /**
-     * The server's events by name, for as long as the connection lasts. The flow ending means the connection dropped
+     * The server's events, for as long as the connection lasts. The flow ending means the connection dropped
      * or went quiet. Only one may be open: the server ends a device's older connection when it opens a new one.
      *
      * [onOpen] runs once the server has taken the connection, before any event: the server sends its headers at once
      * and may then say nothing for a long while.
      */
-    public fun events(onOpen: () -> Unit = {}): Flow<String> = channelFlow {
+    public fun events(onOpen: () -> Unit = {}): Flow<ServerEvent> = channelFlow {
         check(listening.compareAndSet(false, true)) { "Events are already open." }
         try {
             val opened = Opened()
@@ -165,17 +177,21 @@ public class Api(
         }
     }
 
-    private suspend fun readEvents(response: Response, emit: suspend (String) -> Unit) {
+    private suspend fun readEvents(response: Response, emit: suspend (ServerEvent) -> Unit) {
         val source = checkNotNull(response.body).source()
         var name: String? = null
+        var data = ""
         while (true) {
             val line = source.nextLine() ?: break
             if (line.isEmpty()) {
-                val ended = name
+                val ended = name?.let { ServerEvent(it, data) }
                 name = null
+                data = ""
                 if (ended != null) emit(ended)
             } else if (line.startsWith(EVENT_FIELD)) {
                 name = line.substring(EVENT_FIELD.length).trim()
+            } else if (line.startsWith(DATA_FIELD)) {
+                data = line.substring(DATA_FIELD.length).trim()
             }
         }
     }
@@ -384,6 +400,7 @@ public class Api(
         const val SCHEME = "https://"
         const val API_PATH = "/api/v1/"
         const val EVENT_FIELD = "event:"
+        const val DATA_FIELD = "data:"
         const val NOT_MODIFIED = 304
         const val RANGE_NOT_SATISFIABLE = 416
         const val SILENCE_LIMIT_S = 45L
@@ -393,6 +410,9 @@ public class Api(
         val STREAM_HEADERS_TIMEOUT = 30.seconds
         val JSON = "application/json; charset=utf-8".toMediaType()
         val EMPTY: RequestBody = ByteArray(0).toRequestBody(null)
+
+        // An IPv4 or IPv6 address, which needs no name lookup.
+        val ADDRESS = Regex("""[\d.]+|[\da-f:.]*:[\da-f:.]*""")
         val RANGE = Regex("""bytes=(\d+-\d*|-\d+)(, ?(\d+-\d*|-\d+))*""")
     }
 }

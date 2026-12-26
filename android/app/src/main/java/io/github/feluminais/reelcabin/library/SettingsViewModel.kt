@@ -15,6 +15,7 @@ import io.github.feluminais.reelcabin.downloads.Download
 import io.github.feluminais.reelcabin.external.ExternalPlayer
 import io.github.feluminais.reelcabin.external.InstalledPlayers
 import io.github.feluminais.reelcabin.player.PlaybackTracks
+import io.github.feluminais.reelcabin.player.QualitySettings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +41,7 @@ public data class SettingsState(
     val player: PlayerChoice = PlayerChoice.BuiltIn,
     val gestures: Gestures = Gestures(),
     val tracks: PlaybackTracks = PlaybackTracks(),
+    val quality: QualitySettings = QualitySettings(),
     val anotherPlayer: String? = null,
     val picking: List<ExternalPlayer>? = null,
     val serverName: String = "",
@@ -61,8 +63,13 @@ public class PlaybackSettingsActions(
     public val onChaptersChange: (Boolean) -> Unit = {},
     public val onVolumeBoostChange: (Boolean) -> Unit = {},
     public val onFloatOnHomeChange: (Boolean) -> Unit = {},
+    public val onChatBubblesChange: (Boolean) -> Unit = {},
+    public val onEndSkipsCreditsChange: (Boolean) -> Unit = {},
     public val onAudioLanguageChange: (String?) -> Unit = {},
     public val onSubtitlesChange: (String?) -> Unit = {},
+    public val onQualityShownChange: (Boolean) -> Unit = {},
+    public val onQualityAtHomeChange: (String) -> Unit = {},
+    public val onQualityAwayChange: (String) -> Unit = {},
 )
 
 public sealed interface SettingsEvent {
@@ -130,6 +137,7 @@ public class SettingsViewModel(
             val another = (preferences.anotherPlayer() as? Outcome.Ok)?.value
             val gestures = (preferences.gestures() as? Outcome.Ok)?.value ?: Gestures()
             val tracks = (preferences.tracks() as? Outcome.Ok)?.value ?: PlaybackTracks()
+            val quality = (preferences.quality() as? Outcome.Ok)?.value ?: QualitySettings()
             val saved = if (accountProfile == null) (account.saved() as? Outcome.Ok)?.value else null
             val label = another?.let { name -> installed().firstOrNull { it.packageName == name }?.label }
             _state.update {
@@ -138,6 +146,7 @@ public class SettingsViewModel(
                     player = player,
                     gestures = gestures,
                     tracks = tracks,
+                    quality = quality,
                     anotherPlayer = label,
                     serverName = saved?.endpoint?.serverName ?: it.serverName,
                     address = saved?.endpoint?.addresses?.firstOrNull() ?: it.address,
@@ -226,6 +235,20 @@ public class SettingsViewModel(
         }
     }
 
+    public fun onChatBubblesChanged(on: Boolean) {
+        _state.update { it.copy(gestures = it.gestures.copy(chatBubbles = on)) }
+        viewModelScope.launch {
+            if (preferences.setChatBubbles(on) is Outcome.Err) _events.tryEmit(SettingsEvent.GestureNotSaved)
+        }
+    }
+
+    public fun onEndSkipsCreditsChanged(on: Boolean) {
+        _state.update { it.copy(gestures = it.gestures.copy(endSkipsCredits = on)) }
+        viewModelScope.launch {
+            if (preferences.setEndSkipsCredits(on) is Outcome.Err) _events.tryEmit(SettingsEvent.GestureNotSaved)
+        }
+    }
+
     public fun onAudioLanguageChosen(language: String?) {
         viewModelScope.launch {
             if (preferences.setAudioLanguage(language) is Outcome.Ok) {
@@ -243,6 +266,27 @@ public class SettingsViewModel(
             } else {
                 _events.tryEmit(SettingsEvent.GestureNotSaved)
             }
+        }
+    }
+
+    public fun onQualityShownChanged(on: Boolean) {
+        _state.update { it.copy(quality = it.quality.copy(shown = on)) }
+        viewModelScope.launch {
+            if (preferences.setQualityShown(on) is Outcome.Err) _events.tryEmit(SettingsEvent.GestureNotSaved)
+        }
+    }
+
+    public fun onQualityAtHomeChosen(pick: String) {
+        _state.update { it.copy(quality = it.quality.copy(atHome = pick)) }
+        viewModelScope.launch {
+            if (preferences.setQualityAtHome(pick) is Outcome.Err) _events.tryEmit(SettingsEvent.GestureNotSaved)
+        }
+    }
+
+    public fun onQualityAwayChosen(pick: String) {
+        _state.update { it.copy(quality = it.quality.copy(away = pick)) }
+        viewModelScope.launch {
+            if (preferences.setQualityAway(pick) is Outcome.Err) _events.tryEmit(SettingsEvent.GestureNotSaved)
         }
     }
 

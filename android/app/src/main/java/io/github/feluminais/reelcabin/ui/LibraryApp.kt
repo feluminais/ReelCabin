@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -111,10 +112,14 @@ import io.github.feluminais.reelcabin.library.TitleKey
 import io.github.feluminais.reelcabin.library.TitleViewModel
 import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.party.PartyBarViewModel
+import io.github.feluminais.reelcabin.party.PartyChatViewModel
 import io.github.feluminais.reelcabin.party.PartyRoomRow
 import io.github.feluminais.reelcabin.player.MpvPlayer
 import io.github.feluminais.reelcabin.player.PlaybackTracks
 import io.github.feluminais.reelcabin.player.PlayerViewModel
+import io.github.feluminais.reelcabin.player.QualityChoices
+import io.github.feluminais.reelcabin.player.QualitySettings
+import io.github.feluminais.reelcabin.ui.downloads.DownloadQualitySheet
 import io.github.feluminais.reelcabin.ui.downloads.problemText
 import io.github.feluminais.reelcabin.ui.library.CardMenu
 import io.github.feluminais.reelcabin.ui.library.CardTitle
@@ -126,6 +131,7 @@ import io.github.feluminais.reelcabin.ui.party.PartyBarView
 import io.github.feluminais.reelcabin.ui.party.PartyEvents
 import io.github.feluminais.reelcabin.ui.party.PartyInBackground
 import io.github.feluminais.reelcabin.ui.party.PartyOpens
+import io.github.feluminais.reelcabin.ui.player.PartyChatOverlay
 import io.github.feluminais.reelcabin.ui.player.PartyOverlay
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
@@ -302,6 +308,15 @@ private fun externalPlayback(
     ),
 )
 
+private fun downloadsFactory(session: LibrarySession, access: DownloadAccess): ViewModelProvider.Factory = DownloadsViewModel.factory(
+    session.downloads,
+    session.downloadSource,
+    access.notifications,
+    titleDetails = session.cache::readTitle,
+    detailsRevision = session.cache.detailsRevision,
+    offersQuality = { (session.preferences.quality() as? Outcome.Ok)?.value?.shown != false },
+)
+
 @Composable
 private fun Pages(
     navController: NavHostController,
@@ -319,16 +334,9 @@ private fun Pages(
     val players = remember(context) { ExternalPlayers(context) }
     // The session's, so a page that hands a file over and the answer that comes back share it.
     val external = externalPlayback(session, players, access)
-    val downloads: DownloadsViewModel = viewModel(
-        factory = DownloadsViewModel.factory(
-            session.downloads,
-            session.downloadSource,
-            access.notifications,
-            titleDetails = session.cache::readTitle,
-            detailsRevision = session.cache.detailsRevision,
-        ),
-    )
+    val downloads: DownloadsViewModel = viewModel(factory = downloadsFactory(session, access))
     val party: PartyBarViewModel = viewModel(factory = PartyBarViewModel.factory(session.party, session.parties))
+    val chat: PartyChatViewModel = viewModel(factory = PartyChatViewModel.factory(session.party))
     val bar by party.bar.collectAsStateWithLifecycle()
     val watching = rememberWatching(party.rooms, party::showRooms, party::onJoin)
     val snackbars = remember { SnackbarHostState() }
@@ -370,7 +378,7 @@ private fun Pages(
                 .padding(padding)
                 .consumeWindowInsets(padding),
         ) {
-            val shared = Shared(external, downloads, party, menu, collections, collectionEdits, saved)
+            val shared = Shared(external, downloads, party, chat, menu, collections, collectionEdits, saved)
             tabs(navController, session, players, shared, shareLog, current, watching)
             searchPage(navController, session, shared)
             browsePages(navController, session, shared)
@@ -692,14 +700,20 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
             trackDefaults = {
                 session.titleTracks.over(route.titleId, (session.preferences.tracks() as? Outcome.Ok)?.value ?: PlaybackTracks())
             },
+            quality = QualityChoices(session.speedTest, session.streams) {
+                (session.preferences.quality() as? Outcome.Ok)?.value ?: QualitySettings()
+            },
         ) { MpvPlayer(context) },
     )
     val state by player.state.collectAsStateWithLifecycle()
     val playback by player.playback.collectAsStateWithLifecycle()
     val bar by shared.party.bar.collectAsStateWithLifecycle()
-    val gestures by produceState(Gestures(), session.preferences) {
-        value = (session.preferences.gestures() as? Outcome.Ok)?.value ?: Gestures()
+    val chat by shared.chat.view.collectAsStateWithLifecycle()
+    var gestures by remember { mutableStateOf(Gestures()) }
+    LaunchedEffect(session.preferences) {
+        gestures = (session.preferences.gestures() as? Outcome.Ok)?.value ?: Gestures()
     }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(state.subtitleScale) {
         if (!state.loading && state.subtitleScale != gestures.subtitleScale) {
             session.preferences.setSubtitleScale(state.subtitleScale)
@@ -726,8 +740,14 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
         },
         onBack = { navController.navigateUp() },
         tuning = player,
-        party = bar?.let { shown -> PartyOverlay(shown, shared.party) },
+        party = bar?.let { shown -> PartyOverlay(shown, shared.party, chat?.let { PartyChatOverlay(it, shared.chat) }) },
         gestures = gestures,
+        connection = player,
+        quality = player,
+        onEndSkipsCreditsChange = { on ->
+            gestures = gestures.copy(endSkipsCredits = on)
+            scope.launch { session.preferences.setEndSkipsCredits(on) }
+        },
     )
 }
 
@@ -751,6 +771,7 @@ private class Shared(
     val external: ExternalPlaybackViewModel,
     val downloads: DownloadsViewModel,
     val party: PartyBarViewModel,
+    val chat: PartyChatViewModel,
     val menu: State<CardMenu>,
     val collections: CollectionsViewModel,
     val collectionEdits: State<CollectionEdits>,
@@ -764,6 +785,10 @@ private fun DownloadEvents(downloads: DownloadsViewModel, snackbars: SnackbarHos
     val notRemoved = stringResource(R.string.downloads_not_removed)
     // The answer changes nothing: without the permission the download runs with its notification out of sight.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val choices by downloads.choices.collectAsStateWithLifecycle()
+    if (choices.isNotEmpty()) {
+        DownloadQualitySheet(choices, onPick = downloads::onQualityPicked, onDismiss = { downloads.onQualityPicked(null) })
+    }
     LaunchedEffect(downloads) {
         downloads.events.collect { event ->
             when (event) {
@@ -937,6 +962,11 @@ private fun SettingsPage(
             onChaptersChange = settings::onChaptersChanged,
             onVolumeBoostChange = settings::onVolumeBoostChanged,
             onFloatOnHomeChange = settings::onFloatOnHomeChanged,
+            onChatBubblesChange = settings::onChatBubblesChanged,
+            onEndSkipsCreditsChange = settings::onEndSkipsCreditsChanged,
+            onQualityShownChange = settings::onQualityShownChanged,
+            onQualityAtHomeChange = settings::onQualityAtHomeChosen,
+            onQualityAwayChange = settings::onQualityAwayChosen,
         ),
         onShareLog = {
             scope.launch {

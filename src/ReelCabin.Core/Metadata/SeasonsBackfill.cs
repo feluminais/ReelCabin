@@ -1,4 +1,5 @@
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Playback;
 using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Metadata;
@@ -17,12 +18,14 @@ public sealed class SeasonsBackfill : IDisposable
     private readonly TitleStore _titles;
     private readonly ActivityHub _hub;
     private readonly LimitedRun _runs;
+    private readonly WorkPause? _pause;
     private readonly HashSet<(int Key, int Season)> _failed = []; // read and written by the one run only
 
-    public SeasonsBackfill(MetadataCache cache, TitleStore titles, ActivityHub hub, TimeProvider? time = null)
+    public SeasonsBackfill(MetadataCache cache, TitleStore titles, ActivityHub hub, TimeProvider? time = null, WorkPause? pause = null)
     {
         _cache = cache;
         _titles = titles;
+        _pause = pause;
         _hub = hub;
         _runs = new LimitedRun(FetchAsync, "Couldn't load show seasons", hub, time ?? TimeProvider.System);
     }
@@ -55,6 +58,7 @@ public sealed class SeasonsBackfill : IDisposable
         var streak = new ErrorStreak();
         foreach (var (titleId, key) in _titles.KeyedShows())
         {
+            if (_pause is not null) await _pause.WaitAsync(ct).ConfigureAwait(false);
             var (added, stopped) = await FillShowAsync(titleId, key, streak, _failed, ct).ConfigureAwait(false);
             if (added) done++;
             if (stopped is not null) return (done, stopped);

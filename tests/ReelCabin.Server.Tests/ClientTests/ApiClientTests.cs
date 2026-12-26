@@ -741,19 +741,19 @@ public sealed class ApiClientTests
     // ---- Events ----
 
     [Fact]
-    public async Task Events_YieldNames_AndSkipCommentsAndDataLines()
+    public async Task Events_YieldNamesAndData_AndSkipComments()
     {
         await using var fixture = new ServerFixture();
         await using var api = await FakeApi.StartAsync(fixture.NewCertificate(), async context =>
         {
             await FakeApi.OpenEventsAsync(context);
-            await FakeApi.SendAsync(context, ": keep-alive\n\nevent: library-changed\ndata: \n\n: keep-alive\n\nevent: stream-stopped\ndata: \n\n");
+            await FakeApi.SendAsync(context, ": keep-alive\n\nevent: library-changed\ndata: \n\n: keep-alive\n\nevent: party-changed\ndata: {\"id\":\"r1\"}\n\nevent: stream-stopped\ndata: \n\n");
         });
         using var client = NewClient(api, FingerprintOf(fixture));
 
-        var names = await client.EventsAsync(Ct).ToListAsync(Ct);
+        var events = await client.EventsAsync(Ct).ToListAsync(Ct);
 
-        Assert.Equal(["library-changed", "stream-stopped"], names);
+        Assert.Equal([new("library-changed", ""), new("party-changed", """{"id":"r1"}"""), new("stream-stopped", "")], events);
     }
 
     [Fact]
@@ -766,7 +766,7 @@ public sealed class ApiClientTests
             if (happened == ConnectionEvent.Listening) listening.TrySetResult();
         });
 
-        var names = client.EventsAsync(Ct).ToListAsync(Ct).AsTask();
+        var names = client.EventsAsync(Ct).Select(happened => happened.Name).ToListAsync(Ct).AsTask();
         await listening.Task.WaitAsync(Within, Ct);
         live.Fixture.Service.SignOutDevice(live.Phone.Device.Id);
 
@@ -791,7 +791,7 @@ public sealed class ApiClientTests
 
         await using var events = client.EventsAsync(Ct).GetAsyncEnumerator(Ct);
         Assert.True(await events.MoveNextAsync());
-        Assert.Equal("library-changed", events.Current);
+        Assert.Equal("library-changed", events.Current.Name);
         heard.SetResult();
 
         Assert.False(await events.MoveNextAsync().AsTask().WaitAsync(Within, Ct));
@@ -837,7 +837,7 @@ public sealed class ApiClientTests
         var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var client = new ApiClient(Endpoint(FingerprintOf(fixture), api.Address), () => Token, _ => listening.TrySetResult(), clock);
 
-        var names = client.EventsAsync(Ct).ToListAsync(Ct).AsTask();
+        var names = client.EventsAsync(Ct).Select(happened => happened.Name).ToListAsync(Ct).AsTask();
         await listening.Task.WaitAsync(Within, Ct);
         clock.Advance(TimeSpan.FromSeconds(30));
         release.SetResult();
@@ -858,7 +858,7 @@ public sealed class ApiClientTests
         var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var client = new ApiClient(Endpoint(FingerprintOf(fixture), api.Address), () => Token, _ => listening.TrySetResult(), clock);
 
-        var names = client.EventsAsync(Ct).ToListAsync(Ct).AsTask();
+        var names = client.EventsAsync(Ct).Select(happened => happened.Name).ToListAsync(Ct).AsTask();
         await listening.Task.WaitAsync(Within, Ct);
 
         clock.Advance(TimeSpan.FromSeconds(44));
@@ -888,7 +888,7 @@ public sealed class ApiClientTests
         var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var client = new ApiClient(Endpoint(FingerprintOf(fixture), api.Address), () => Token, _ => listening.TrySetResult(), clock);
 
-        var names = client.EventsAsync(Ct).ToListAsync(Ct).AsTask();
+        var names = client.EventsAsync(Ct).Select(happened => happened.Name).ToListAsync(Ct).AsTask();
         await listening.Task.WaitAsync(Within, Ct);
         clock.Advance(TimeSpan.FromSeconds(30));
         keepAlive.SetResult();
@@ -1159,7 +1159,7 @@ public sealed class ApiClientTests
         using (client)
         {
             var heard = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-            monitor.EventReceived += name => heard.TrySetResult(name);
+            monitor.EventReceived += happened => heard.TrySetResult(happened.Name);
 
             await using var running = new Running(monitor);
 
@@ -1340,9 +1340,9 @@ public sealed class ApiClientTests
         using (client)
         {
             var heardTwo = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            monitor.EventReceived += name =>
+            monitor.EventReceived += happened =>
             {
-                if (name == "two") heardTwo.TrySetResult();
+                if (happened.Name == "two") heardTwo.TrySetResult();
                 throw new InvalidOperationException("Broken.");
             };
 

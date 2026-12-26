@@ -24,6 +24,7 @@ import io.github.feluminais.reelcabin.net.FileReply
 import io.github.feluminais.reelcabin.net.FileView
 import io.github.feluminais.reelcabin.net.MeReply
 import io.github.feluminais.reelcabin.net.NextReply
+import io.github.feluminais.reelcabin.net.PartyCommandKind
 import io.github.feluminais.reelcabin.net.Progress
 import io.github.feluminais.reelcabin.net.ProgressEntry
 import io.github.feluminais.reelcabin.net.TitleDetailsView
@@ -264,6 +265,39 @@ class PlayerViewModelTest {
         assertEquals(true, world.outbox.waiting(FILE_ID)?.watched)
     }
 
+    // The session moves the player itself, together with telling the room.
+    @Test
+    fun InASession_WhatIsPressed_GoesToTheSession() = runTest(main) {
+        val world = world(saved = null)
+        val seat = FakeSeat(PartyStart(0.0, paused = false))
+        val vm = world.viewModel(party = seat)
+        player.opened.filterNotNull().first()
+        player.emit(PlayerState(playing = true, positionS = 100.0, durationS = DURATION))
+        yield()
+
+        vm.onPlayPause()
+        vm.onSkip(10.0)
+        vm.onSeek(DURATION + 50)
+
+        val expected = listOf(PartyCommandKind.Pause to null, PartyCommandKind.Seek to 110.0, PartyCommandKind.Seek to DURATION)
+        assertEquals(expected, seat.presses)
+        assertEquals(0, player.pauses)
+    }
+
+    @Test
+    fun CanSteer_IsTheRoomsToSay_OnlyInASession() = runTest(main) {
+        val world = world(saved = null)
+        val seat = FakeSeat(PartyStart(0.0, paused = false))
+        val vm = world.viewModel(party = seat)
+        assertTrue(vm.state.first { it.inRoom }.canSteer)
+
+        seat.canSteer.value = false
+        vm.state.first { !it.canSteer }
+
+        seat.followed.value = null
+        vm.state.first { it.canSteer }
+    }
+
     // The player says it ended once. The room reaches the end after.
     @Test
     fun InASession_SkippedToTheEnd_EndsOnceTheRoomIsThere() = runTest(main) {
@@ -469,6 +503,18 @@ class PlayerViewModelTest {
         assertEquals(0, world.test.routes.count("files/$FILE_ID"))
     }
 
+    @Test
+    fun Credits_ComeWithTheFile_AndStayWithADownload() = runTest(main) {
+        val world = world(saved = null)
+        world.test.routes.replace("files/$FILE_ID", { json(file(null).copy(creditsStartS = 3_000.0)) })
+        assertEquals(3_000.0, world.viewModel().state.first { !it.loading }.creditsStartS)
+
+        val downloads = downloaded(world)
+        world.test.server.shutdown()
+
+        assertEquals(3_000.0, world.viewModel(downloads).state.first { !it.loading }.creditsStartS)
+    }
+
     // A place played offline since is newer than the one saved with the download.
     @Test
     fun Offline_OutboxPlaceWins() = runTest(main) {
@@ -627,9 +673,11 @@ class PlayerViewModelTest {
             _state.value = next
         }
 
-        override fun open(url: String, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) {
-            opened.value = Opened(url, startS, paused, subtitleUrls)
+        override fun open(source: FilmSource, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) {
+            opened.value = Opened(source.url, startS, paused, subtitleUrls)
         }
+
+        override fun change(source: FilmSource, startS: Double, paused: Boolean) = Unit
 
         override fun reopen(startS: Double, paused: Boolean) {
             _state.value = _state.value.copy(ended = false, failed = false)
@@ -654,6 +702,8 @@ class PlayerViewModelTest {
 
         override fun setFit(fit: VideoFit) = Unit
 
+        override suspend fun readConnectionStats(): ConnectionStats? = null
+
         override fun close() {
             closed = true
         }
@@ -663,7 +713,13 @@ class PlayerViewModelTest {
     private class FakeSeat(private val start: PartyStart) : PartySeat {
         override val followed = MutableStateFlow<Player?>(null)
         override val endedWithRoom = MutableStateFlow<Player?>(null)
+        override val canSteer = MutableStateFlow(true)
         val detached = mutableListOf<Player>()
+        val presses = mutableListOf<Pair<PartyCommandKind, Double?>>()
+
+        override fun press(kind: PartyCommandKind, atS: Double?) {
+            presses += kind to atS
+        }
 
         override fun attach(fileId: Int, player: Player): Boolean {
             if (fileId != FILE_ID) return false

@@ -29,6 +29,10 @@ public sealed class LocalPartyService : IPartyService, IDisposable
 
     public event Action? Changed;
 
+    public event Action<PartyState>? StatePushed;
+
+    public event Action<PartyLines>? LinesPushed;
+
     public bool Available => _sharingOn();
 
     public Task<IReadOnlyList<PartySummary>> ListAsync(CancellationToken ct)
@@ -92,16 +96,33 @@ public sealed class LocalPartyService : IPartyService, IDisposable
         return Task.FromResult(_hub.Moderate(Owner(), id, targetId, action));
     }
 
+    public Task<PartySaid> SayAsync(string id, string text, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(_hub.Say(Owner(), id, text));
+    }
+
+    public Task<IReadOnlyList<PartyMessage>?> GetMessagesAsync(string id, long after, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(_hub.Messages(Owner(), id, after));
+    }
+
     public void Dispose() => _hub.Changed -= OnHubChanged;
 
     private PartyGuest Owner() => new(new PartySeat(OwnerSeatId, LibraryDatabase.OwnerId, _ownerName()), Viewer.Owner);
 
     // The hub raises this on its timer thread or a request's, neither of which may wait for, or fail with, a listener.
-    private void OnHubChanged() => _ = Task.Run(() =>
+    private void OnHubChanged(PartyNews news) => _ = Task.Run(() =>
     {
         try
         {
-            Changed?.Invoke();
+            if (news.Lines.TryGetValue(OwnerSeatId, out var lines))
+                LinesPushed?.Invoke(lines);
+            if (news.States.TryGetValue(OwnerSeatId, out var state))
+                StatePushed?.Invoke(state);
+            else if (news.Moved)
+                Changed?.Invoke();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

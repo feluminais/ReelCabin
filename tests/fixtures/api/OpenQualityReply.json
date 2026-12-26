@@ -1,0 +1,13 @@
+{
+  "session": "session-id",
+  "playlist": "quality/session-id/index.m3u8",
+  "subtitles": [
+    {
+      "name": "0.ass",
+      "language": "eng",
+      "title": "Signs",
+      "default": true,
+      "forced": false
+    }
+  ]
+}

@@ -16,6 +16,7 @@ import io.github.feluminais.reelcabin.net.PartyMember
 import io.github.feluminais.reelcabin.party.FILE_ID
 import io.github.feluminais.reelcabin.party.FakeParties
 import io.github.feluminais.reelcabin.party.PartyBarViewModel
+import io.github.feluminais.reelcabin.party.PartyRules
 import io.github.feluminais.reelcabin.party.PartySession
 import io.github.feluminais.reelcabin.party.T0
 import io.github.feluminais.reelcabin.ui.party.PartyBarView
@@ -123,8 +124,9 @@ class PartyBarTest {
     fun OutOfSync_SaysSo_AndHoldsTheRoomsButtons() {
         startedRoomHostedHere()
 
+        // The next status finds no server.
         parties.unreachable = true
-        scope.advanceTimeBy(TICK_MS)
+        scope.advanceTimeBy(PartyRules.statusEvery.inWholeMilliseconds + TICK_MS)
         settle()
 
         compose.onNodeWithText(text(R.string.party_out_of_sync)).assertExists()

@@ -3,6 +3,7 @@ using Dapper;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Parsing;
+using ReelCabin.Core.Playback;
 using ReelCabin.Core.Storage;
 using Microsoft.Data.Sqlite;
 
@@ -45,8 +46,11 @@ public sealed class LibraryScanner(LibraryDatabase db, ActivityHub hub, TimeProv
         lock (_unavailableGate) return _unavailable.Keys.ToList();
     }
 
-    public Task<ScanResult> ScanAsync(LibraryFolder folder, CancellationToken ct) =>
-        Task.Run(() => Scan(folder, ct), ct);
+    /// <param name="folder">What to scan.</param>
+    /// <param name="ct">Ends the scan. The library stays as it was.</param>
+    /// <param name="pause">For a scan nobody asked for: it waits here while something plays.</param>
+    public Task<ScanResult> ScanAsync(LibraryFolder folder, CancellationToken ct, WorkPause? pause = null) =>
+        Task.Run(() => ScanCoreAsync(folder, pause, ct), ct);
 
     /// <summary>
     /// Drops what the scanner remembers about a folder that was removed or switched off, so the status bar stops
@@ -60,14 +64,16 @@ public sealed class LibraryScanner(LibraryDatabase db, ActivityHub hub, TimeProv
         hub.Resolve(UnreadableKey(folderId));
     }
 
-    private ScanResult Scan(LibraryFolder folder, CancellationToken ct)
+    private async Task<ScanResult> ScanCoreAsync(LibraryFolder folder, WorkPause? pause, CancellationToken ct)
     {
+        // Here as well as below, so a folder isn't shown as scanning through a whole film.
+        if (pause is not null) await pause.WaitAsync(ct).ConfigureAwait(false);
         var name = DisplayName(folder.Path);
         try
         {
             // Inside the try: a status subscriber that throws here must not leave the folder "scanning" for good.
             hub.BeginScan(folder.Id, name);
-            var listing = Enumerate(folder.Path, ct);
+            var listing = await EnumerateAsync(folder.Path, pause, ct).ConfigureAwait(false);
             if (listing is null) return MarkUnavailable(folder, name);
 
             SetAvailable(folder.Id);
@@ -81,7 +87,7 @@ public sealed class LibraryScanner(LibraryDatabase db, ActivityHub hub, TimeProv
         }
     }
 
-    private static Listing? Enumerate(string root, CancellationToken ct)
+    private static async Task<Listing?> EnumerateAsync(string root, WorkPause? pause, CancellationToken ct)
     {
         if (!Directory.Exists(root)) return null;
 
@@ -97,6 +103,8 @@ public sealed class LibraryScanner(LibraryDatabase db, ActivityHub hub, TimeProv
             while (waiting.TryPop(out var directory))
             {
                 ct.ThrowIfCancellationRequested();
+                if (pause is not null) await pause.WaitAsync(ct).ConfigureAwait(false);
+
                 // The library folder itself failing is the folder being unavailable, which the outer catch reports.
                 var isRoot = ReferenceEquals(directory, top);
                 FileInfo[] files;

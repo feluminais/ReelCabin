@@ -1,3 +1,4 @@
+using ReelCabin.Core.Playback;
 using ReelCabin.Core.Probing;
 using ReelCabin.Core.Storage;
 
@@ -11,8 +12,9 @@ namespace ReelCabin.Core.Metadata;
 /// its place, and the found one is the default to go back to.
 /// </summary>
 /// <param name="toPoster">Makes a picture into a poster (PNG). Null for bytes that are no picture it can read.</param>
-public sealed class FilePosters(FilePosterStore store, FileStore files, IFileProbe probe, CustomPosters kept, Func<byte[], byte[]?> toPoster)
-    : IDisposable
+/// <param name="pause">Where the search for posters waits while something plays.</param>
+public sealed class FilePosters(
+    FilePosterStore store, FileStore files, IFileProbe probe, CustomPosters kept, Func<byte[], byte[]?> toPoster, WorkPause? pause = null) : IDisposable
 {
     /// <summary>A larger picture file is left alone.</summary>
     public const long MaxPictureBytes = 20 * 1024 * 1024;
@@ -40,6 +42,7 @@ public sealed class FilePosters(FilePosterStore store, FileStore files, IFilePro
             foreach (var title in store.Posterless())
             {
                 ct.ThrowIfCancellationRequested();
+                if (pause is not null) await pause.WaitAsync(ct).ConfigureAwait(false);
                 var poster = await BesideAsync(title, owners, ct).ConfigureAwait(false) ?? await InsideAsync(title, ct).ConfigureAwait(false);
                 if (poster is null) continue;
 

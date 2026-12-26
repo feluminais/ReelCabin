@@ -73,6 +73,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * - Double tap center (35%..65%): play/pause.
  * - Hold anywhere (unlocked, outside watch-together): temporary hold-to-speed until release.
  * - Horizontal drag: velocity-scaled seek with center time + delta HUD.
+ *   Without [canSteer], as for a guest whose host has the controls, neither skips nor seeks do anything.
  * - Vertical drag left/right: brightness / volume (extending into software boost when enabled).
  */
 @Composable
@@ -87,6 +88,7 @@ internal fun PlayerGestures(
     modifier: Modifier = Modifier,
     locked: Boolean = false,
     inRoom: Boolean = false,
+    canSteer: Boolean = true,
 ) {
     val window = LocalActivity.current?.window
     val audio = LocalContext.current.getSystemService(AudioManager::class.java)
@@ -97,6 +99,7 @@ internal fun PlayerGestures(
     val currentBoost by rememberUpdatedState(volumeBoost)
     val currentGestures by rememberUpdatedState(gestures)
     val currentInRoom by rememberUpdatedState(inRoom)
+    val currentCanSteer by rememberUpdatedState(canSteer)
 
     var skipped by remember { mutableStateOf<Skipped?>(null) }
     var level by remember { mutableStateOf<Level?>(null) }
@@ -131,6 +134,7 @@ internal fun PlayerGestures(
                         durationS = { currentDur },
                         volumeBoost = { currentBoost },
                         inRoom = { currentInRoom },
+                        canSteer = { currentCanSteer },
                         callbacks = { currentCallbacks },
                     ),
                     hud = GestureHudSink(
@@ -171,6 +175,7 @@ private class GestureStateAccess(
     val durationS: () -> Double,
     val volumeBoost: () -> Int,
     val inRoom: () -> Boolean,
+    val canSteer: () -> Boolean,
     val callbacks: () -> GestureCallbacks,
 )
 
@@ -274,6 +279,7 @@ private suspend fun AwaitPointerEventScope.handleTap(position: Offset, env: Gest
 }
 
 private fun applySkip(zone: TapZone, skipSeconds: Int, env: GestureEnv) {
+    if (!env.state.canSteer()) return
     val delta = if (zone == TapZone.Left) -skipSeconds else skipSeconds
     env.state.callbacks().onSkip(delta.toDouble())
     env.hud.onSkipped(delta)
@@ -302,7 +308,7 @@ private suspend fun AwaitPointerEventScope.runDrag(
     val dy = firstMove.position.y - startPos.y
     val g = env.state.gestures()
     if (abs(dx) > abs(dy)) {
-        if (g.horizontalSeek && env.state.durationS() > 0.0) runHorizontalSeek(pointerId, startPos, firstMove, env)
+        if (g.horizontalSeek && env.state.canSteer() && env.state.durationS() > 0.0) runHorizontalSeek(pointerId, startPos, firstMove, env)
     } else {
         if (g.swipes) runVerticalLevel(pointerId, startPos, firstMove, env)
     }

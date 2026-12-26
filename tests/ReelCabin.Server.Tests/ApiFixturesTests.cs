@@ -35,7 +35,7 @@ public sealed class ApiFixturesTests
     ];
 
     // Android's tests want a class for every file in the folder, so what only the desktop app reads is one folder further in.
-    private static readonly HashSet<Type> DesktopOnly = [typeof(TitleExtras), typeof(StudioRef)];
+    private static readonly HashSet<Type> DesktopOnly = [typeof(TitleExtras), typeof(StudioRef), typeof(CreditsRequest)];
 
     // Names Android has no use for, and reads as Unknown. The source of a title is never sent as Wikidata.
     private static readonly HashSet<Enum> NotInFixtures = [ApiService.Wikimedia, TitleSource.Wikidata];
@@ -52,11 +52,17 @@ public sealed class ApiFixturesTests
     private static readonly TitleCard Card1 = new(
         7, TitleKind.Movie, "Heat", 1995, null, "/heat.jpg", 8.3, false, false, false, When, Facts, true, 949, Card, RatingSource.Imdb, 7.9, 8.3);
 
+    private static readonly PartyMessage ChatLine = new(9, 1_796_236_200_000, "Hi", 3, "Anna", 8);
+
     private static readonly MediaVideoTrack Video = new("H.264", 1920, 1080, 23.976, 3_000_000, "yuv420p");
 
     private static readonly MediaAudioTrack Audio = new(0, "en", "Commentary", "AC3", 6, "5.1(side)", 448_000, true, false, "Heat (1995).en.ac3");
 
     private static readonly MediaSubtitleTrack Subtitle = new(0, "uk", "Forced", "SRT", true, true, true, "Heat (1995).uk.srt");
+
+    private static readonly QualityOffer Offer = new(2160, 18_400_000, [new QualityOption("1080p", 1080, 8_000_000), new QualityOption("720p", 720, 4_000_000)]);
+
+    private static readonly QualitySubtitleFile Embedded = new("0.ass", "eng", "Signs", true, false);
 
     private static readonly object[] Samples =
     [
@@ -64,7 +70,17 @@ public sealed class ApiFixturesTests
         new NextReply(12),
         new WatchedRequest(true, WhenOffset),
         new TitleWatchedRequest(true, [12, 13]),
-        new FileReply(12, "Heat (1995).mkv", "Heat", "S01E02", 6120.5, new Progress(12, 600.25, 6120.5, false, When), false, 4_294_967_296, "100000000-8dd31d0f0c4a000"),
+        new FileReply(12, "Heat (1995).mkv", "Heat", "S01E02", 6120.5, new Progress(12, 600.25, 6120.5, false, When), false, 4_294_967_296, "100000000-8dd31d0f0c4a000",
+            5710.25,
+            Offer),
+        new CreditsRequest(5710.25),
+        Offer,
+        Offer.Choices[0],
+        new OpenQualityRequest("720p", 600.25, 1),
+        new OpenQualityReply("session-id", "quality/session-id/index.m3u8", [Embedded]),
+        Embedded,
+        new SmallerCopyRequest("720p"),
+        new SmallerCopyReply("copy-id", SmallerCopyProgress.Ready, 100, 2_147_483_648, "Heat (1995) (720p).mkv"),
         new CreateCollectionRequest("Heists", [7, 9]),
         new RenameCollectionRequest("Heists", 4),
         new CollectionTitlesRequest([7, 9], 4),
@@ -98,18 +114,21 @@ public sealed class ApiFixturesTests
         new PartyState(
             "room-id", 12, 7, "Heat", PartyControl.HostOnly, true, true, 600.25, 1_796_236_200_000, 5, "Sam", false,
             [new PartyMember(3, "Anna", MemberState.Playing, true), new PartyMember(0, "Owner", MemberState.Buffering, false, PlaybackRestricted: true)],
-            3, 1_796_236_200_500, true, "Anna", PartyCommandKind.Pause),
+            3, 1_796_236_200_500, true, "Anna", PartyCommandKind.Pause, LastMessageId: 9),
         new PartySummary("room-id", 12, 7, "Heat", "Anna", 2),
         new PartyCommand(PartyCommandKind.Seek, 610.5, 5),
-        new PartyStatus(MemberState.Ready, 600.25),
+        new PartyStatus(MemberState.Ready, 600.25, Exact: true),
+        ChatLine,
+        new PartyLines("room-id", [ChatLine]),
+        new PartyMessageRequest("Hi"),
         new CreatePartyRequest(12),
         new PartyControlRequest(PartyControl.Anyone),
         new PartyModerationRequest(PartyModeration.Block),
         new PartyMemberStats(3, 600.25, -0.5, WhenOffset.ToUnixTimeMilliseconds(), "Phone"),
-        new PartyActivity(WhenOffset.ToUnixTimeMilliseconds(), "Anna paused playback"),
+        new PartyActivity(WhenOffset.ToUnixTimeMilliseconds(), "Anna paused"),
         new PartyBlockedMember(5, "Sam"),
         new PartyDetails(6120.5, [new PartyMemberStats(3, 600.25, -0.5, WhenOffset.ToUnixTimeMilliseconds(), "Phone")], 2,
-            [new PartyActivity(WhenOffset.ToUnixTimeMilliseconds(), "Anna paused playback")], [3], [new PartyBlockedMember(5, "Sam")]),
+            [new PartyActivity(WhenOffset.ToUnixTimeMilliseconds(), "Anna paused")], [3], [new PartyBlockedMember(5, "Sam")]),
 
         // Errors and progress
         new ApiErrorBody(ApiErrorCode.NotFound, true, new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb, WhenOffset)),

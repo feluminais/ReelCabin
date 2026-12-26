@@ -8,6 +8,7 @@ namespace ReelCabin.Core.Players;
 /// <summary>Finds installed media players and picks the one to play with.</summary>
 public sealed class PlayerDetector
 {
+    public const string BuiltInId = "built-in";
     public const string CustomId = "custom";
     public const string MpvNetId = "mpv.net";
     public const string PotPlayerId = "potplayer";
@@ -21,7 +22,9 @@ public sealed class PlayerDetector
 
     private sealed record Known(string Id, string Name, string DisplayNamePrefix, string[] ExeNames);
 
-    // Order matters: it is the "first detected" order, and MPC-HC comes first as the default.
+    private const string BuiltInName = "Built-in player";
+
+    // Order matters: it is the "first detected" order. The built-in player comes before all of these.
     private static readonly Known[] Players =
     [
         new(MpcHcId, "MPC-HC", "MPC-HC", ["mpc-hc64.exe", "mpc-hc.exe"]),
@@ -43,6 +46,7 @@ public sealed class PlayerDetector
     private readonly Func<StoreApp, bool> _storeAppInstalled;
     private readonly Func<string, IEnumerable<string>> _appPaths;
     private readonly TimeProvider _time;
+    private readonly Func<bool> _builtIn;
     private RegistryPaths? _registry;
 
     private sealed record RegistryPaths(IReadOnlyList<(string Id, string Path)> Candidates, long ReadAt);
@@ -50,13 +54,16 @@ public sealed class PlayerDetector
     /// <param name="uninstallEntries">Programs from the Uninstall keys, with the folder each is installed in.</param>
     /// <param name="storeAppInstalled">Whether a Microsoft Store player is installed (default: none is).</param>
     /// <param name="appPaths">The paths registered for a program file name under App Paths (default: none).</param>
+    /// <param name="time">Times how long what the registry said is kept.</param>
+    /// <param name="builtIn">Whether the app's own player can play here (default: it can't).</param>
     public PlayerDetector(
         Func<string, bool> fileExists,
         Func<IEnumerable<(string DisplayName, string? InstallLocation)>> uninstallEntries,
         ActivityHub hub,
         Func<StoreApp, bool>? storeAppInstalled = null,
         Func<string, IEnumerable<string>>? appPaths = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        Func<bool>? builtIn = null)
     {
         _fileExists = fileExists;
         _uninstallEntries = uninstallEntries;
@@ -64,19 +71,22 @@ public sealed class PlayerDetector
         _storeAppInstalled = storeAppInstalled ?? (_ => false);
         _appPaths = appPaths ?? (_ => []);
         _time = time ?? TimeProvider.System;
+        _builtIn = builtIn ?? (() => false);
     }
 
     /// <summary>A detector wired to the real file system, the registry's Uninstall and App Paths keys and the installed store apps.</summary>
-    public static PlayerDetector CreateDefault(ActivityHub hub) =>
-        new(File.Exists, ReadUninstallEntries, hub, StoreAppHost.Instance.IsInstalled, ReadAppPaths);
+    /// <param name="hub">Told when no player is found.</param>
+    /// <param name="builtIn">Whether the app's own player can play here.</param>
+    public static PlayerDetector CreateDefault(ActivityHub hub, Func<bool> builtIn) =>
+        new(File.Exists, ReadUninstallEntries, hub, StoreAppHost.Instance.IsInstalled, ReadAppPaths, builtIn: builtIn);
 
     /// <summary>Makes the next detection read the registry again, for a player installed or removed since the last read.</summary>
     public void Refresh() => _registry = null;
 
     /// <summary>
-    /// Detected players, one per player id: known install paths first, then the registry's Uninstall and App Paths
-    /// keys, then PATH, then Kodi from the Microsoft Store when no other Kodi is found. Media Player and Movies & TV
-    /// come last, so a player the viewer installed is the one picked by default.
+    /// The players that can play here, one per player id. The app's own comes first. The others are looked for in the known
+    /// install paths, then the registry's Uninstall and App Paths keys, then PATH, then Kodi in the Microsoft Store when
+    /// no other Kodi is found. Media Player and Movies & TV come last, so a player the viewer installed is picked before them.
     /// </summary>
     public IReadOnlyList<PlayerInfo> Detect()
     {
@@ -120,7 +130,11 @@ public sealed class PlayerDetector
 
         if (_storeAppInstalled(StoreApp.Kodi)) Add(KodiId, StoreApp.Kodi.ShellPath);
 
-        var players = found.OrderBy(p => Array.FindIndex(Players, k => k.Id == p.Id)).ToList();
+        var players = new List<PlayerInfo>();
+
+        // It has no program of its own. The app's gives it an icon.
+        if (_builtIn()) players.Add(new PlayerInfo(BuiltInId, BuiltInName, Environment.ProcessPath ?? "", TracksProgress: true));
+        players.AddRange(found.OrderBy(p => Array.FindIndex(Players, k => k.Id == p.Id)));
         players.AddRange(StoreApp.All.Where(_storeAppInstalled).Select(app => new PlayerInfo(app.Id, app.Name, app.ShellPath, TracksProgress: true)));
         return players;
     }
@@ -162,7 +176,8 @@ public sealed class PlayerDetector
         var chosen = string.IsNullOrEmpty(settings.DefaultPlayerId) ? null : detected.FirstOrDefault(p => p.Id == settings.DefaultPlayerId);
         if (chosen is null && !string.IsNullOrEmpty(settings.DefaultPlayerId))
         {
-            var name = Players.FirstOrDefault(p => p.Id == settings.DefaultPlayerId)?.Name
+            var name = (settings.DefaultPlayerId == BuiltInId ? BuiltInName : null)
+                ?? Players.FirstOrDefault(p => p.Id == settings.DefaultPlayerId)?.Name
                 ?? StoreApp.ById(settings.DefaultPlayerId)?.Name
                 ?? settings.DefaultPlayerId;
             _hub.Log(ActivityLevel.Warning, $"Player not found: {name}", "Choose another player in Settings", ChosenMissingKey);
@@ -172,7 +187,7 @@ public sealed class PlayerDetector
             _hub.Resolve(ChosenMissingKey);
         }
 
-        var player = chosen ?? detected.FirstOrDefault(p => p.Id == MpcHcId) ?? detected.FirstOrDefault();
+        var player = chosen ?? detected.FirstOrDefault();
         if (player is null)
         {
             _hub.Log(ActivityLevel.Warning, "No media player found", "Install MPC-HC or choose a player in Settings", NoPlayerKey);

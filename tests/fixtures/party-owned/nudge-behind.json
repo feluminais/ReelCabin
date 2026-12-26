@@ -1,0 +1,134 @@
+{
+  "about": "Behind by more than InStep on three looks, the player plays faster, and at its own speed again once within NudgeUntil. Two looks close together are one.",
+  "steps": [
+    {
+      "state": {
+        "id": "r1",
+        "fileId": 10,
+        "titleId": 20,
+        "title": "The Film",
+        "control": "Anyone",
+        "started": true,
+        "playing": true,
+        "positionS": 100,
+        "atMs": 1800000000000,
+        "seq": 42,
+        "waitingFor": null,
+        "ended": false,
+        "members": [
+          {
+            "id": 0,
+            "name": "Sam",
+            "state": "Playing",
+            "isHost": true
+          },
+          {
+            "id": 7,
+            "name": "Anna",
+            "state": "Playing",
+            "isHost": false
+          }
+        ],
+        "you": 7,
+        "nowMs": 1800000000000,
+        "canMoveOn": false
+      },
+      "player": {
+        "playing": true,
+        "positionS": 99.7
+      },
+      "nowMs": 1800000000000,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 99.8
+      },
+      "nowMs": 1800000000100,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.2
+      },
+      "nowMs": 1800000000500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 100.7
+      },
+      "nowMs": 1800000001000,
+      "expect": [
+        {
+          "action": "Nudge",
+          "factor": 1.03
+        }
+      ]
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 101.22
+      },
+      "nowMs": 1800000001500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 110.45
+      },
+      "nowMs": 1800000010500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 110.97
+      },
+      "nowMs": 1800000011000,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 111.49
+      },
+      "nowMs": 1800000011500,
+      "expect": [
+        {
+          "action": "Nudge",
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 111.9
+      },
+      "nowMs": 1800000012000,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 112.4
+      },
+      "nowMs": 1800000012500,
+      "expect": []
+    },
+    {
+      "player": {
+        "playing": true,
+        "positionS": 112.9
+      },
+      "nowMs": 1800000013000,
+      "expect": []
+    }
+  ]
+}

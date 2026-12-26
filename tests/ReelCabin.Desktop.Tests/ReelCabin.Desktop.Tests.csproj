@@ -15,6 +15,8 @@
     <Compile Include="..\Shared\FastRefusal.cs" Link="Shared\FastRefusal.cs" />
     <Compile Include="..\Shared\ClosedPort.cs" Link="Shared\ClosedPort.cs" />
     <Compile Include="..\Shared\SteppedClock.cs" Link="Shared\SteppedClock.cs" />
+    <Compile Include="..\Shared\AddonPackages.cs" Link="Shared\AddonPackages.cs" />
+    <Compile Include="..\ReelCabin.Core.Tests\Players\BuiltIn\FakeMpv.cs" Link="Support\FakeMpv.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.4" />
@@ -29,5 +31,10 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ReelCabin.Desktop\ReelCabin.Desktop.csproj" />
+    <!-- Built beside the tests, which load it as a module. -->
+    <ProjectReference Include="..\ReelCabin.TestAddon\ReelCabin.TestAddon.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <Target Name="CopyTestAddon" AfterTargets="Build">
+    <Copy SourceFiles="..\ReelCabin.TestAddon\bin\$(Configuration)\net10.0\ReelCabin.TestAddon.dll" DestinationFolder="$(OutDir)TestAddon" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

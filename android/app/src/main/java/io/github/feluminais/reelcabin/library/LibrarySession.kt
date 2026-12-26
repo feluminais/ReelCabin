@@ -13,6 +13,7 @@ import io.github.feluminais.reelcabin.downloads.DownloadsRepository
 import io.github.feluminais.reelcabin.downloads.Owner
 import io.github.feluminais.reelcabin.net.Api
 import io.github.feluminais.reelcabin.net.ConnectionMonitor
+import io.github.feluminais.reelcabin.net.ConnectionSpeedTest
 import io.github.feluminais.reelcabin.net.ConnectionState
 import io.github.feluminais.reelcabin.net.ServerLocator
 import io.github.feluminais.reelcabin.party.PartyService
@@ -125,6 +126,7 @@ public class LibrarySession(
             playing(it)
         },
     )
+    public val speedTest: ConnectionSpeedTest = ConnectionSpeedTest(api, SystemClock::elapsedRealtimeNanos)
     public val downloadSource: DownloadSource = DownloadSource(api) { Owner(accountProfile.state.value.accountName, fingerprint) }
     public val parties: PartyService = RemotePartyService(api, monitor, scope)
     public val browseFilters: KeptFilters = KeptFilters(SystemClock::elapsedRealtime)
@@ -183,7 +185,7 @@ public class LibrarySession(
         }
         scope.launch {
             monitor.events.collect { event ->
-                if (event == AccountProfile.ACCOUNT_CHANGED_EVENT) accountProfile.sync()
+                if (event.name == AccountProfile.ACCOUNT_CHANGED_EVENT) accountProfile.sync()
             }
         }
     }

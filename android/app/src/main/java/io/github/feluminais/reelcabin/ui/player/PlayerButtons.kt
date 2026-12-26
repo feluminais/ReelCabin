@@ -52,7 +52,13 @@ import java.text.DecimalFormat
 
 /** Back or forward [seconds], in a subtle circular container for clear hitbox legibility. */
 @Composable
-internal fun SkipButton(seconds: Int, forward: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SkipButton(
+    seconds: Int,
+    forward: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     val description = pluralStringResource(
         if (forward) R.plurals.player_forward_seconds else R.plurals.player_back_seconds,
         seconds,
@@ -60,6 +66,7 @@ internal fun SkipButton(seconds: Int, forward: Boolean, onClick: () -> Unit, mod
     )
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
             .size(SKIP_BUTTON)
             .clip(CircleShape)
@@ -139,6 +146,20 @@ internal fun SpeedButton(
     }
 }
 
+/** The height of the picture that arrives now ("1080p"). Tapping opens the film's qualities. */
+@Composable
+internal fun QualityButton(height: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.player_quality)
+    TextButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+        modifier = modifier.semantics { contentDescription = label },
+    ) {
+        Text(stringResource(R.string.player_quality_height, height), style = MaterialTheme.typography.labelLarge)
+    }
+}
+
 /** "1×", "1.25×". */
 @Composable
 internal fun speedText(speed: Double): String = stringResource(R.string.player_speed_value, DecimalFormat("0.##").format(speed))
@@ -165,7 +186,7 @@ internal fun fitLabelRes(fit: VideoFit): Int = when (fit) {
     VideoFit.Stretch -> R.string.player_stretch
 }
 
-private val SPEEDS = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
+internal val SPEEDS = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
 private val SKIP_BUTTON = 52.dp
 private val SKIP_ICON = 28.dp
 private val NUMBER_DROP = 2.dp

@@ -77,6 +77,44 @@ public sealed class StreamRegistryTests
     }
 
     [Fact]
+    public void Ended_RaisedOnce_WhateverEndsTheSession()
+    {
+        var ended = new List<int>();
+        _streams.Ended += _ => throw new InvalidOperationException("Nobody catches this one.");
+        _streams.Ended += session => ended.Add(session.FileId);
+
+        _streams.Stop(Open(Who(), File(1)).Session);
+        _streams.Close(Open(Who(), File(2)).Session);
+        Open(Who(deviceId: 11), File(3));
+        _streams.CloseDevice(11);
+        Open(Who(), File(4)).Dispose();
+        Assert.Equal([1, 2, 3], ended);
+
+        _time.Advance(JustUnderQuiet + Second);
+
+        Assert.Equal([1, 2, 3, 4], ended);
+    }
+
+    [Fact]
+    public void Quality_FollowsTheLatestRequest()
+    {
+        var changes = 0;
+        using var first = _streams.Open(Who(), File(), CancellationToken.None, out _, quality: "720p");
+        _streams.Changed += () => changes++;
+        Assert.Equal("720p", Assert.Single(_streams.Current).Quality);
+
+        using var same = _streams.Open(Who(), File(), CancellationToken.None, out _, quality: "720p");
+        Assert.Equal(0, changes);
+
+        using var lower = _streams.Open(Who(), File(), CancellationToken.None, out _, quality: "480p");
+        Assert.Equal("480p", Assert.Single(_streams.Current).Quality);
+
+        using var original = Open(Who(), File());
+        Assert.Null(Assert.Single(_streams.Current).Quality);
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
     public void Stop_SaysWhetherItStoppedAnything()
     {
         var lease = Open(Who(), File());
@@ -461,11 +499,12 @@ public sealed class StreamRegistryTests
         Assert.DoesNotContain("library", line, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Blocker_HoldsAndClearsOnOneThreadOfItsOwn()
+    [Theory]
+    [InlineData(false, 0x80000001)]
+    [InlineData(true, 0x80000003)] // and the screen
+    public void Blocker_HoldsAndClearsOnOneThreadOfItsOwn(bool screen, uint held)
     {
         const uint Continuous = 0x80000000;
-        const uint SystemRequired = 0x00000001;
         var calls = new System.Collections.Concurrent.ConcurrentQueue<(int Thread, uint Flags)>();
         using var cleared = new ManualResetEventSlim();
         var blocker = new SleepBlocker(flags =>
@@ -473,7 +512,7 @@ public sealed class StreamRegistryTests
             calls.Enqueue((Environment.CurrentManagedThreadId, flags));
             if (flags == Continuous) cleared.Set();
             return 0;
-        });
+        }, screen);
 
         blocker.Hold();
         blocker.Hold();
@@ -481,7 +520,7 @@ public sealed class StreamRegistryTests
         blocker.Release();
 
         Assert.True(cleared.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
-        Assert.Equal([Continuous | SystemRequired, Continuous], calls.Select(call => call.Flags));
+        Assert.Equal([held, Continuous], calls.Select(call => call.Flags));
 
         // The state belongs to the calling thread, so a release from any other thread would clear nothing.
         var thread = Assert.Single(calls.Select(call => call.Thread).Distinct());

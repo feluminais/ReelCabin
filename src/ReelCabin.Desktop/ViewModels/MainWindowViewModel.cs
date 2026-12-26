@@ -38,6 +38,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public const string ReviewPage = "Review";
     public const string FoldersPage = "Folders";
     public const string SharingPage = "Sharing";
+    public const string AddonsPage = "Addons";
     public const string SettingsPage = "Settings";
 
     /// <summary>How long after a results page is left the next one opens with its filters.</summary>
@@ -78,7 +79,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         AppCapabilities? capabilities = null,
         ConnectionPanelViewModel? connection = null,
         IFacetSearch? facets = null,
-        GuideViewModel? guide = null)
+        GuideViewModel? guide = null,
+        AddonsViewModel? addons = null)
     {
         Guide = guide;
         _capabilities = capabilities ?? AppCapabilities.Local;
@@ -169,6 +171,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
             sidebar.Add(new NavItem(SharingPage, "Sharing"));
         }
 
+        if (addons is not null)
+        {
+            _pages[AddonsPage] = addons;
+            sidebar.Add(new NavItem(AddonsPage, "Addons"));
+        }
+
         sidebar.Add(new NavItem(SettingsPage, "Settings"));
         NavItems = sidebar;
         if (guide is not null)
@@ -244,6 +252,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>The title whose page was opened last. Null until one was.</summary>
     public int? OpenTitleId { get; private set; }
+
+    /// <summary>The built-in player covers the whole window. The pages wait under it, and take no keys.</summary>
+    [ObservableProperty]
+    public partial bool IsFilmOpen { get; set; }
 
     /// <summary>The Ctrl+F palette is open.</summary>
     [ObservableProperty]
@@ -322,6 +334,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public void OpenTitle(int titleId)
     {
         ShowTitle(titleId, push: true);
+    }
+
+    /// <summary>Opens a library title's page unless it is the one that is open.</summary>
+    public void OpenTitleBehind(int titleId)
+    {
+        if (CurrentPage is not TitleViewModel open || !open.ShowsLibraryTitle(titleId)) OpenTitle(titleId);
     }
 
     /// <summary>
@@ -454,7 +472,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenSearch() => IsSearchOpen = true;
+    private void OpenSearch() => IsSearchOpen = !IsFilmOpen;
 
     [RelayCommand]
     private void CloseSearch() => IsSearchOpen = false;

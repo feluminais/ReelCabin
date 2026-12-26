@@ -169,6 +169,8 @@ three errors in a row and goes on later.
   changed and removed files while the app is open. While a folder keeps changing, as during a long copy, the app rescans
   it every five minutes. A file still being copied at the first of those rescans is also picked up as soon as the copy
   finishes. **Rescan library** on the status bar scans at once.
+- While something plays, the scans that start by themselves wait, and so does the fetching of seasons, details, posters
+  and episode pictures in the background.
 - If a drive is unplugged or a file moves, the title keeps its progress and edits and recovers when the file returns. A file
   with the same name and size that turns up elsewhere in a library folder is relinked automatically.
 - A title whose files were deleted moves to the Archive with its watch history, and Activity says so. It comes back when a
@@ -180,7 +182,16 @@ three errors in a row and goes on later.
 - **Delete from disk** is a separate, explicit action, for one title or a selection. It names the files, asks first and
   sends them to the Recycle Bin when Windows allows it (network, removable or oversized files may be deleted permanently).
   The question also says whether the title moves to the Archive or is deleted with its watch history.
+- After a scan, the app looks in the background for where the closing credits of each `.mkv` file start. It reads the
+  file's index, a few parts of it, and decodes no video. It waits while something plays, is streamed or is scanned, and
+  doesn't wake a sleeping drive. **Settings > Playback > Detect when credits start** turns it off.
 - The status bar shows what the app is doing, such as scanning, identifying, offline or key missing.
 - The PC stays awake while someone streams or downloads from it. **Settings > Performance**, under **Don't sleep while**,
   turns that off, or also keeps it awake while sharing is on, something is playing, or ReelCabin is open or in the tray.
-  The screen can still turn off.
+  The screen can still turn off, except while the built-in player plays.
+
+## Addons
+
+- **Addons** in the sidebar adds features from `.rcmod` files. An addon gets full access to the PC, so ReelCabin asks before
+  it runs one for the first time. Each can be disabled or removed, and one that fails is turned off while the app goes on.
+- A PC that joined someone's library has no Addons page: addons run where the files are.

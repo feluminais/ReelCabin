@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\Wait.cs" Link="Shared\Wait.cs" />
     <Compile Include="..\Shared\SteppedClock.cs" Link="Shared\SteppedClock.cs" />
+    <Compile Include="..\Shared\AddonPackages.cs" Link="Shared\AddonPackages.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
@@ -25,6 +26,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ReelCabin.Core\ReelCabin.Core.csproj" />
+    <!-- Built beside the tests, which load it as a module. -->
+    <ProjectReference Include="..\ReelCabin.TestAddon\ReelCabin.TestAddon.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Corpus\torrent-downloads.paths.txt" LogicalName="torrent-downloads.paths.txt" />
@@ -33,4 +36,7 @@
     <None Include="Fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\Media\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="CopyTestAddon" AfterTargets="Build">
+    <Copy SourceFiles="..\ReelCabin.TestAddon\bin\$(Configuration)\net10.0\ReelCabin.TestAddon.dll" DestinationFolder="$(OutDir)TestAddon" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

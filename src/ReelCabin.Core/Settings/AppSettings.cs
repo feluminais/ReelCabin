@@ -131,6 +131,15 @@ public sealed record AppSettings
     /// </summary>
     public bool FollowOtherPlayers { get; init; } = true;
 
+    /// <summary>In a watch-together room, what others write and do appears over the picture for a few seconds.</summary>
+    public bool ChatBubbles { get; init; } = true;
+
+    /// <summary>What the built-in player keeps from one film to the next.</summary>
+    public PlayerSettings Player { get; init; } = new();
+
+    /// <summary>Look in the background for where the closing credits of each video start.</summary>
+    public bool FindCredits { get; init; } = true;
+
     /// <summary>The port of the web interface of the viewer's own MPC-HC or MPC-BE (their default).</summary>
     public int MpcWebPort { get; init; } = 13579;
 
@@ -200,6 +209,9 @@ public sealed record AppSettings
     public KeepAwakeSettings KeepAwake { get; init; } = new();
 
     public SharingSettings Sharing { get; init; } = new();
+
+    /// <summary>The modules on the Addons page, by their id.</summary>
+    public IReadOnlyDictionary<string, AddonSettings>? Addons { get; init; }
 
     /// <summary>Whose library this PC shows. Unset until someone chooses. A PC that already has a library then stays local.</summary>
     public AppMode Mode { get; init; }

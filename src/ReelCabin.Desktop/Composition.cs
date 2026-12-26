@@ -4,6 +4,8 @@ using System.Text;
 using ReelCabin.Core;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Addons;
+using ReelCabin.Core.Credits;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
@@ -14,11 +16,14 @@ using ReelCabin.Core.Metadata.Tmdb;
 using ReelCabin.Core.Party;
 using ReelCabin.Core.Playback;
 using ReelCabin.Core.Players;
+using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Probing;
+using ReelCabin.Core.Remote;
 using ReelCabin.Core.Scanning;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
 using ReelCabin.Core.Updates;
+using ReelCabin.Desktop.Player;
 using ReelCabin.Desktop.Remote;
 using ReelCabin.Desktop.Sharing;
 using ReelCabin.Desktop.ViewModels;
@@ -48,6 +53,9 @@ public sealed record DataPaths(string Database, string Settings, string Images, 
     /// <summary>Pictures chosen for people, next to the settings file. Like <see cref="Posters"/>, nothing here can be fetched again.</summary>
     public string People => Path.Combine(Path.GetDirectoryName(Settings) ?? ".", "people");
 
+    /// <summary>The modules added on the Addons page, next to the settings file.</summary>
+    public string Addons => Path.Combine(Path.GetDirectoryName(Settings) ?? ".", "addons");
+
     /// <summary>
     /// A viewer's unsent progress, next to the settings file. It holds bare file ids that mean nothing on another server or
     /// to another account, so each pair has its own file. The name is a hash because an account name can be anything.
@@ -64,7 +72,9 @@ public sealed record DataPaths(string Database, string Settings, string Images, 
 /// <param name="RescanAll">The palette's "Rescan library", or null when this PC has nothing to scan.</param>
 /// <param name="Folders">The Folders page, or null when the folders are on someone else's PC.</param>
 /// <param name="Sharing">The Sharing page, which only the owner's PC has.</param>
-internal sealed record ShellParts(Func<Task> IdentifyPending, Func<Task>? RescanAll, FoldersViewModel? Folders, SharingViewModel? Sharing);
+/// <param name="Addons">The Addons page, or null on a joined PC: addons work on the library's files, which are on the owner's.</param>
+internal sealed record ShellParts(
+    Func<Task> IdentifyPending, Func<Task>? RescanAll, FoldersViewModel? Folders, SharingViewModel? Sharing, AddonsViewModel? Addons);
 
 /// <summary>
 /// Builds the service graph. Every Core service is a singleton. Building and resolving starts nothing (no scan, no
@@ -192,7 +202,8 @@ public static class Composition
             var images = sp.GetRequiredService<ImageCache>();
             return new PosterLoader(images.GetAsync);
         });
-        services.AddSingleton(_ => new EpisodeFrames(Path.Combine(paths.Images, "frames")));
+        services.AddSingleton<WorkPause>();
+        services.AddSingleton(sp => new EpisodeFrames(Path.Combine(paths.Images, "frames"), pause: sp.GetRequiredService<WorkPause>()));
 
         services.AddSingleton(sp => new FolderStore(sp.GetRequiredService<LibraryDatabase>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new FileStore(sp.GetRequiredService<LibraryDatabase>()));
@@ -204,7 +215,7 @@ public static class Composition
             sp.GetRequiredService<LibraryDatabase>(), sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new LibraryWatcher(
             sp.GetRequiredService<LibraryScanner>(), sp.GetRequiredService<FolderStore>(), sp.GetRequiredService<ActivityHub>(),
-            time: sp.GetRequiredService<TimeProvider>()));
+            time: sp.GetRequiredService<TimeProvider>(), pause: sp.GetRequiredService<WorkPause>()));
 
         services.AddSingleton<IFileProbe>(sp =>
         {
@@ -248,20 +259,23 @@ public static class Composition
             sp.GetRequiredService<MetadataRefresher>(),
             sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<WorkPause>()));
 
         services.AddSingleton(sp => new FilePosters(
             new FilePosterStore(sp.GetRequiredService<LibraryDatabase>()),
             sp.GetRequiredService<FileStore>(),
             sp.GetRequiredService<IFileProbe>(),
             sp.GetRequiredService<CustomPosters>(),
-            PosterPhoto.FromPicture));
+            PosterPhoto.FromPicture,
+            sp.GetRequiredService<WorkPause>()));
 
         services.AddSingleton(sp => new FieldsBackfill(
             sp.GetRequiredService<MetadataCache>(),
             sp.GetRequiredService<TitleStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<WorkPause>()));
 
         services.AddSingleton(sp =>
         {
@@ -272,14 +286,31 @@ public static class Composition
                 sp.GetRequiredService<TitleStore>(),
                 () => settings.Load().HasTmdbKey,
                 sp.GetRequiredService<ActivityHub>(),
-                sp.GetRequiredService<TimeProvider>());
+                sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<WorkPause>());
         });
 
         services.AddSingleton(sp => new SeasonsBackfill(
             sp.GetRequiredService<MetadataCache>(),
             sp.GetRequiredService<TitleStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<WorkPause>()));
+
+        services.AddSingleton(sp => new CreditsStore(sp.GetRequiredService<LibraryDatabase>()));
+        services.AddSingleton<ICreditsLookup>(sp => sp.GetRequiredService<CreditsStore>());
+        services.AddSingleton(sp =>
+        {
+            var hub = sp.GetRequiredService<ActivityHub>();
+            var playback = sp.GetRequiredService<PlaybackService>();
+            var streams = sp.GetRequiredService<StreamRegistry>();
+            return new CreditsBackfill(
+                sp.GetRequiredService<CreditsStore>(),
+                sp.GetRequiredService<SettingsStore>(),
+                hub,
+                () => playback.IsPlaying || streams.Current.Count > 0 || hub.Current.FolderScans.Count > 0,
+                sp.GetRequiredService<TimeProvider>());
+        });
 
         services.AddSingleton(sp =>
         {
@@ -346,14 +377,19 @@ public static class Composition
         services.AddSingleton(sp => new LocalPlaybackSource(
             sp.GetRequiredService<FileStore>(),
             sp.GetRequiredService<ProgressStore>(),
-            sp.GetRequiredService<TitleTracksStore>()));
+            sp.GetRequiredService<TitleTracksStore>(),
+            sp.GetRequiredService<ICreditsLookup>()));
+        services.AddSingleton<IPlaybackSource>(sp => sp.GetRequiredService<LocalPlaybackSource>());
+        services.AddSingleton(_ => new BuiltInPlayers(AppContext.BaseDirectory));
         services.AddSingleton(sp => new PlaybackService(
             sp.GetRequiredService<LocalPlaybackSource>(),
             sp.GetRequiredService<LocalPlaybackSource>(),
             sp.GetRequiredService<PlayerDetector>(),
             sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            (player, tracks) => PlayerSessionFactory.Create(player, tracks, sp.GetRequiredService<FileStore>().PathByName),
+            (player, tracks) => player.Id == PlayerDetector.BuiltInId
+                ? sp.GetRequiredService<BuiltInPlayers>().Create(tracks)
+                : PlayerSessionFactory.Create(player, tracks, sp.GetRequiredService<FileStore>().PathByName),
             sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IPlaybackService>(sp => sp.GetRequiredService<PlaybackService>());
         services.AddSingleton(sp =>
@@ -364,6 +400,8 @@ public static class Composition
                 findByTitle: sp.GetRequiredService<FileStore>().PathByName);
         });
 
+        services.AddSingleton(sp => new AddonManager(
+            paths.Addons, sp.GetRequiredService<SettingsStore>(), AppVersion.Running, sp.GetRequiredService<ActivityHub>()));
         AddSharing(services, paths);
 
         services.AddSingleton(FolderRecheck.Default);
@@ -408,7 +446,8 @@ public static class Composition
         });
 
         services.AddSingleton(sp => new PlayerExitPrompt(
-            sp.GetRequiredService<IPlaybackService>(), sp.GetRequiredService<Dialogs>().AskClosePlayerAsync));
+            sp.GetRequiredService<IPlaybackService>(), sp.GetRequiredService<Dialogs>().AskClosePlayerAsync,
+            () => sp.GetRequiredService<BuiltInPlayers>().Current is not null));
         services.AddSingleton(sp =>
         {
             var dialogs = sp.GetRequiredService<Dialogs>();
@@ -423,12 +462,23 @@ public static class Composition
         });
         services.AddSingleton(sp =>
         {
+            var dialogs = sp.GetRequiredService<Dialogs>();
+            return new AddonsViewModel(
+                sp.GetRequiredService<AddonManager>(),
+                sp.GetRequiredService<ActivityHub>(),
+                dialogs.PickAddonAsync,
+                (prompt, danger) => dialogs.ConfirmAsync(prompt.Question, prompt.Yes, danger, prompt.Detail),
+                FileExplorer.Open);
+        });
+        services.AddSingleton(sp =>
+        {
             var host = sp.GetRequiredService<AppHost>();
             return new ShellParts(
                 () => Task.Run(host.IdentifyPendingAsync),
                 sp.GetRequiredService<FolderActions>().RescanAllAsync,
                 sp.GetRequiredService<FoldersViewModel>(),
-                sp.GetRequiredService<SharingViewModel>());
+                sp.GetRequiredService<SharingViewModel>(),
+                sp.GetRequiredService<AddonsViewModel>());
         });
         services.AddSingleton(sp =>
         {
@@ -448,7 +498,7 @@ public static class Composition
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
-    /// <summary>What every run of the app has, whoever's library it shows.</summary>
+    /// <summary>What every run of the app has, whoever's library it shows. Each adds its own <see cref="BuiltInPlayers"/>.</summary>
     internal static void AddBasics(IServiceCollection services, DataPaths paths, AppRestart? restart)
     {
         services.AddSingleton(TimeProvider.System);
@@ -472,7 +522,8 @@ public static class Composition
                 () => settings.Load().TmdbKey,
                 omdbKey: () => settings.Load().OmdbKey);
         });
-        services.AddSingleton(sp => PlayerDetector.CreateDefault(sp.GetRequiredService<ActivityHub>()));
+        services.AddSingleton(sp => PlayerDetector.CreateDefault(
+            sp.GetRequiredService<ActivityHub>(), () => sp.GetRequiredService<BuiltInPlayers>().IsAvailable));
         // One client for TMDB, the connectivity probe, images and the release check. It is created by hand, not through
         // IHttpClientFactory, whose default logging would write request URLs (with api_key) to the log.
         services.AddSingleton(_ => CreateHttpClient());
@@ -494,6 +545,9 @@ public static class Composition
             sp.GetRequiredService<IPartyService>(), sp.GetRequiredService<IPlaybackService>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new PartyBarViewModel(
             sp.GetRequiredService<PartySession>(), sp.GetRequiredService<IPartyService>(), sp.GetRequiredService<ActivityHub>()));
+        services.AddSingleton(sp => new PartyChatViewModel(
+            sp.GetRequiredService<PartySession>(), sp.GetRequiredService<PartyBarViewModel>(), sp.GetRequiredService<SettingsStore>(),
+            sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp =>
         {
             var dialogs = sp.GetRequiredService<Dialogs>();
@@ -640,6 +694,8 @@ public static class Composition
             };
         });
 
+        services.AddSingleton(sp => new PlayerModel(PartsOf(sp)));
+
         services.AddSingleton(sp => new StatusBarViewModel(
             sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<Dialogs>().OpenUrl, sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new ActivityPanelViewModel(
@@ -668,8 +724,43 @@ public static class Composition
                 sp.GetRequiredService<AppCapabilities>(),
                 sp.GetService<ConnectionPanelViewModel>(),
                 sp.GetService<IFacetSearch>(),
-                guide);
+                guide,
+                parts.Addons);
         });
+    }
+
+    private static PlayerParts PartsOf(IServiceProvider sp)
+    {
+        var titles = sp.GetRequiredService<TitleServices>();
+        var (source, library) = (sp.GetRequiredService<IPlaybackSource>(), sp.GetRequiredService<ILibrary>());
+        var (tracks, credits) = (sp.GetService<TitleTracksStore>(), sp.GetService<CreditsStore>());
+        async Task<string?> StillAsync(int fileId, CancellationToken ct) =>
+            titles.ShowEpisodeFrames() ? await titles.FrameOfFileAsync(fileId, ct) : null;
+
+        return new PlayerParts(
+            sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<IPlaybackService>(),
+            sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<TimeProvider>())
+        {
+            Find = film => FilmFacts.Find(film, source, library) is { } facts
+                ? facts with { HasOwnCredits = credits?.HasOwn(facts.FileId) == true }
+                : null,
+            Still = StillAsync,
+            Cover = async (film, ct) => (film.EpisodeLine is null ? null : await StillAsync(film.FileId, ct))
+                ?? (film.PosterPath is { } poster ? await titles.Posters.LoadAsync(poster, ct) : null),
+            Previews = sp.GetService<IQualitySource>() is null ? sp.GetRequiredService<BuiltInPlayers>().Previews : null,
+            OtherPlayers = () => titles.Players().Where(p => p.Id != PlayerDetector.BuiltInId).ToList(),
+            UsualTracks = titles.GlobalTracks,
+            KeepTracks = tracks is null ? null : (title, kept) =>
+            {
+                tracks.Set(title, kept);
+                _ = titles.RefreshEditedTracksAsync();
+            },
+            Credits = credits,
+            Party = sp.GetRequiredService<PartySession>(),
+            People = sp.GetRequiredService<PartyBarViewModel>(),
+            Chat = sp.GetRequiredService<PartyChatViewModel>(),
+            Quality = sp.GetService<IQualitySource>(),
+        };
     }
 
     // The controller asks for the server only when sharing first comes on, so a single-user run never builds it.
@@ -724,7 +815,9 @@ public static class Composition
                 sp.GetRequiredService<ImageCache>(),
                 sp.GetRequiredService<Connectivity>(),
                 sp.GetRequiredService<TimeProvider>()),
-            sp.GetRequiredService<IMediaInfoProbe>()));
+            sp.GetRequiredService<IMediaInfoProbe>(),
+            sp.GetRequiredService<CreditsStore>(),
+            () => sp.GetRequiredService<AddonManager>().Quality));
         services.AddSingleton(sp =>
         {
             var owner = sp.GetRequiredService<LocalLibrary>();

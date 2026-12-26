@@ -262,6 +262,53 @@ public sealed class PartyEndpointTests
         Assert.Equal(["Sam"], (await world.StateAsync("GET", $"parties/{first.Id}", world.Sams)).Members.Select(m => m.Name));
     }
 
+    [Fact]
+    public async Task Chat_IsForThoseInTheRoom()
+    {
+        await using var world = await World.StartAsync();
+        var room = await world.CreateAsync(world.Sams, world.Film);
+
+        // Anna reaches the film, and isn't in the room.
+        Assert.Equal(HttpStatusCode.NotFound, (await world.SendAsync("GET", $"parties/{room.Id}/messages", world.Annas)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SayAsync(world, room.Id, world.Annas, "Hi")).StatusCode);
+
+        await world.StateAsync("POST", $"parties/{room.Id}/join", world.Annas);
+        var said = await SayAsync(world, room.Id, world.Annas, "Hi");
+        Assert.Equal(HttpStatusCode.OK, said.StatusCode);
+        var line = (await said.Content.ReadFromJsonAsync<PartyMessage>(ApiJson.Options, Ct))!;
+        Assert.Equal(("Hi", "Anna", world.Annas.Device.Id), (line.Text, line.Name, line.From));
+        Assert.Equal(["Sam opened the room", "Anna joined", "Hi"], (await ReadAsync(world, room.Id, world.Sams)).Select(m => m.Text));
+        Assert.Equal([line], await ReadAsync(world, room.Id, world.Sams, after: line.Id - 1));
+
+        await world.StateAsync(
+            "PUT", $"parties/{room.Id}/members/{world.Annas.Device.Id}", world.Sams, new PartyModerationRequest(PartyModeration.Block));
+        Assert.Equal(HttpStatusCode.NotFound, (await world.SendAsync("GET", $"parties/{room.Id}/messages", world.Annas)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SayAsync(world, room.Id, world.Annas, "Hi")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Chat_RefusesTooLongAndTooMuch()
+    {
+        await using var world = await World.StartAsync();
+        var room = await world.CreateAsync(world.Sams, world.Film);
+
+        var tooLong = await SayAsync(world, room.Id, world.Sams, new string('a', PartyText.LongestMessage + 1));
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+
+        for (var i = 0; i < 10; i++) Assert.Equal(HttpStatusCode.OK, (await SayAsync(world, room.Id, world.Sams, "Hi")).StatusCode);
+        Assert.Equal(ApiErrorCode.Busy, await ServerFixture.CodeOf(await SayAsync(world, room.Id, world.Sams, "Hi")));
+    }
+
+    private static Task<HttpResponseMessage> SayAsync(World world, string id, IssuedDevice who, string text) =>
+        world.SendAsync("POST", $"parties/{id}/messages", who, new PartyMessageRequest(text));
+
+    private static async Task<List<PartyMessage>> ReadAsync(World world, string id, IssuedDevice who, long after = 0)
+    {
+        var response = await world.SendAsync("GET", $"parties/{id}/messages?after={after}", who);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<List<PartyMessage>>(ApiJson.Options, Ct))!;
+    }
+
     private static async Task AssertEveryRoomRouteIs404(World world, string id, IssuedDevice who)
     {
         (string Method, string Route, object? Body)[] routes =
@@ -273,6 +320,8 @@ public sealed class PartyEndpointTests
             ("PUT", $"parties/{id}/control", new PartyControlRequest(PartyControl.HostOnly)),
             ("PUT", $"parties/{id}/members/1", new PartyModerationRequest(PartyModeration.Block)),
             ("PUT", $"parties/{id}/status", new PartyStatus(MemberState.Ready, 0)),
+            ("GET", $"parties/{id}/messages", null),
+            ("POST", $"parties/{id}/messages", new PartyMessageRequest("Hi")),
         ];
         foreach (var (method, route, body) in routes)
         {
@@ -296,6 +345,9 @@ public sealed class PartyEndpointTests
     [InlineData("PUT", "parties/{id}/status", "{}")]
     [InlineData("PUT", "parties/{id}/status", "{\"state\":\"Dancing\",\"positionS\":3}")]
     [InlineData("PUT", "parties/{id}/status", "[]")]
+    [InlineData("POST", "parties/{id}/messages", "{}")]
+    [InlineData("POST", "parties/{id}/messages", "{\"text\":7}")]
+    [InlineData("POST", "parties/{id}/messages", "{\"text\":\" \\n\"}")]
     public async Task BadBodies_400(string method, string route, string body)
     {
         await using var world = await World.StartAsync();

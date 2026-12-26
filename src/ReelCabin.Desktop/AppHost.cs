@@ -1,5 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Addons;
+using ReelCabin.Core.Credits;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
@@ -45,7 +47,10 @@ public sealed class AppHost(
     FilePosters? filePosters = null,
     KeepAwake? awake = null,
     FieldsBackfill? fields = null,
-    MetadataRenewal? renewal = null)
+    MetadataRenewal? renewal = null,
+    CreditsBackfill? credits = null,
+    AddonManager? addons = null,
+    WorkPause? pause = null)
 {
     // "Rescan library" scans every enabled folder again, and a scan that works clears the failure.
     private const string RescanHint = "Press Rescan library in the status bar to scan it again.";
@@ -67,6 +72,7 @@ public sealed class AppHost(
     private Task _startup = Task.CompletedTask;
     private Task _backfill = Task.CompletedTask;
     private Task _renewing = Task.CompletedTask;
+    private Task _addons = Task.CompletedTask;
     private int _lastPending;
     private int _lastSource;
     private int _lastService;
@@ -98,6 +104,7 @@ public sealed class AppHost(
         watcher.Rescanned += OnRescanned;
         watcher.RescanFailed += ShowScanFailed; // the watcher logs it
         playback.ProgressChanged += OnProgressChanged;
+        playback.PlayingChanged += OnPlayingChanged;
         library.Changed += OnLibraryChanged;
         library.TitlesMoved += _archive.Add;
         identification.TitlesReturned += library.ReportReturned;
@@ -109,6 +116,8 @@ public sealed class AppHost(
 
         updates?.Start(); // needs no library
         awake?.Start(playback, sharing);
+        pause?.Follow(playback);
+        if (addons is not null) _addons = Task.Run(() => addons.StartAsync(_stopping.Token)); // beside startup: a module can take its time
         _startup = Task.Run(() => RunStartupAsync(_stopping.Token));
     }
 
@@ -125,6 +134,7 @@ public sealed class AppHost(
         watcher.Rescanned -= OnRescanned;
         watcher.RescanFailed -= ShowScanFailed;
         playback.ProgressChanged -= OnProgressChanged;
+        playback.PlayingChanged -= OnPlayingChanged;
         library.Changed -= OnLibraryChanged;
         library.TitlesMoved -= _archive.Add;
         identification.TitlesReturned -= library.ReportReturned;
@@ -142,8 +152,16 @@ public sealed class AppHost(
         lock (_backfillGate) backfill = _backfill;
         await backfill.ConfigureAwait(false); // never throws either
         await _renewing.ConfigureAwait(false); // started by startup, and the same
+        if (credits is not null)
+        {
+            credits.Dispose();
+            await credits.WhenIdleAsync().ConfigureAwait(false);
+        }
+
         if (_recheckTimer is { } timer) await timer.DisposeAsync().ConfigureAwait(false); // after startup, which creates it
         await sharing.StopForExitAsync().ConfigureAwait(false); // after startup, which may be resuming it
+        await _addons.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (addons is not null) await addons.DisposeAsync().ConfigureAwait(false); // after sharing, whose viewers use them
         watcher.Dispose();
         identification.Dispose();
         connectivity.Dispose();
@@ -292,7 +310,7 @@ public sealed class AppHost(
     public async Task<bool> ScanFolderAsync(LibraryFolder folder, CancellationToken ct)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _stopping.Token);
-        return await ScanAsync(folder, linked.Token).ConfigureAwait(false);
+        return await ScanAsync(folder, waits: null, linked.Token).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -329,11 +347,11 @@ public sealed class AppHost(
     }
 
     /// <returns>True when the scan worked.</returns>
-    private async Task<bool> ScanAsync(LibraryFolder folder, CancellationToken ct)
+    private async Task<bool> ScanAsync(LibraryFolder folder, WorkPause? waits, CancellationToken ct)
     {
         try
         {
-            var result = await scanner.ScanAsync(folder, ct).ConfigureAwait(false);
+            var result = await scanner.ScanAsync(folder, ct, waits).ConfigureAwait(false);
             library.RecordScan(folder.Id, result);
         }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -434,6 +452,7 @@ public sealed class AppHost(
         if (filePosters is not null) await BackfillOneAsync(filePosters.RunAsync, "Couldn't read posters from the video files", ct).ConfigureAwait(false);
         await BackfillOneAsync(seasons.RunAsync, "Couldn't load show seasons", ct).ConfigureAwait(false);
         if (fields is not null) await BackfillOneAsync(fields.RunAsync, FieldsFailure, ct).ConfigureAwait(false);
+        if (!ct.IsCancellationRequested) credits?.FillMissing(); // goes on by itself: 1,200 files take it about 12 minutes
     }
 
     private const string FieldsFailure = "Couldn't load title details";
@@ -543,7 +562,7 @@ public sealed class AppHost(
         {
             ct.ThrowIfCancellationRequested();
             var folder = ReadAgain(line.Folders[i]);
-            var worked = folder is { Enabled: true } && await ScanAsync(folder, ct).ConfigureAwait(false);
+            var worked = folder is { Enabled: true } && await ScanAsync(folder, pause, ct).ConfigureAwait(false);
             line.Leave(i);
             if (worked) scanned(folder!);
         }
@@ -593,6 +612,12 @@ public sealed class AppHost(
 
     // Watched marks and resume positions show on Home, the grids and the title page.
     private void OnProgressChanged() => library.NotifyProgressChanged();
+
+    // The drive of the file that was just played is awake.
+    private void OnPlayingChanged()
+    {
+        if (!playback.IsPlaying) credits?.FillMissing();
+    }
 
     // Identification also runs by itself when the connection returns, the key changes or the request limit frees up.
     // When its queue empties, the library has new matches to show. When what it waits for changes, the titles

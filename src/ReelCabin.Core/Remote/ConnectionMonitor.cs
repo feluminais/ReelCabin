@@ -44,10 +44,10 @@ public sealed class ConnectionMonitor(ApiClient client, TimeProvider? time = nul
     public event Action? Changed;
 
     /// <summary>
-    /// The server's events by name, on the monitor's own thread. This is the only way to hear them, since a device gets
+    /// The server's events, on the monitor's own thread. This is the only way to hear them, since a device gets
     /// one connection. <c>signed-out</c> goes to <see cref="State"/> instead.
     /// </summary>
-    public event Action<string>? EventReceived;
+    public event Action<ServerEvent>? EventReceived;
 
     public ConnectionState State
     {
@@ -159,15 +159,15 @@ public sealed class ConnectionMonitor(ApiClient client, TimeProvider? time = nul
                 return;
             }
 
-            await foreach (var name in client.EventsAsync(hold.Token))
+            await foreach (var happened in client.EventsAsync(hold.Token))
             {
-                if (name == SignedOutEvent)
+                if (happened.Name == SignedOutEvent)
                 {
                     Move(ConnectionState.SignedOut);
                     return;
                 }
 
-                Safely(() => EventReceived?.Invoke(name));
+                Safely(() => EventReceived?.Invoke(happened));
             }
 
             if (!hold.IsCancellationRequested) Move(ConnectionState.Unreachable);

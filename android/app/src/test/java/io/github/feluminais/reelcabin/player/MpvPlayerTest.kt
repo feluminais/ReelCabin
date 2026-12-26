@@ -44,6 +44,70 @@ class MpvPlayerTest {
         )
     }
 
+    // At a lower quality the film's own subtitles come as files, which mpv would name after their addresses.
+    @Test
+    fun TrackList_AFilmsOwnSubtitle_KeepsItsTitle() {
+        val trackList = """
+            [
+              {"id":1,"type":"sub","lang":"eng","title":"Signs","external":true,"external-filename":"http://127.0.0.1:1/a/0.ass"},
+              {"id":2,"type":"sub","lang":"ukr","title":"1.srt","external":true,"external-filename":"http://127.0.0.1:1/a/1.srt"},
+              {"id":3,"type":"sub","title":"Heat.en.srt","external":true,"external-filename":"http://127.0.0.1:1/0/Heat.en.srt"}
+            ]
+        """.trimIndent()
+        val inside = listOf(
+            InsideSubtitle("http://127.0.0.1:1/a/0.ass", "eng", "Signs"),
+            InsideSubtitle("http://127.0.0.1:1/a/1.srt", "ukr"),
+        )
+
+        assertEquals(listOf("Signs", null, "Heat.en.srt"), tracksOf(trackList, inside).map(Track::title))
+    }
+
+    // Only the playlist the proxy has checked may name other addresses.
+    @Test
+    fun Load_OnlyAPlaylistMayOpenOtherAddresses() {
+        assertEquals(listOf("loadfile", FILM), loadCommand(FILM, null).toList())
+        assertEquals(listOf("loadfile", PLAYLIST, "replace", "-1", "access-references=yes"), loadCommand(PLAYLIST, null).toList())
+        assertEquals("no", MPV_OPTIONS.toMap()["access-references"])
+    }
+
+    @Test
+    fun Load_TurnsThePickedTracksOnFromTheStart() {
+        assertEquals("aid=2,sid=no", loadCommand(FILM, PickedTracks(audio = 2, subtitle = null)).last())
+        assertEquals("access-references=yes,aid=auto,sid=3", loadCommand(PLAYLIST, PickedTracks(audio = null, subtitle = 3)).last())
+    }
+
+    // Found on the emulator: a subtitle picked on pause stayed invisible until the film moved.
+    @Test
+    fun SubtitlePickedOnPause_IsDrawnByGoingToTheSamePlace() {
+        assertEquals(listOf("seek", "12.500", "absolute+exact"), redrawOnPause(paused = true, ended = false, positionS = 12.5)?.toList())
+        assertEquals(null, redrawOnPause(paused = false, ended = false, positionS = 12.5))
+        assertEquals(null, redrawOnPause(paused = true, ended = true, positionS = 12.5))
+        assertEquals(null, redrawOnPause(paused = true, ended = false, positionS = null))
+    }
+
+    // What mpv would pick from inside the file, when the film starts at a quality that has none inside.
+    @Test
+    fun SubtitleAmong_IsWhatTheLanguagesAskFor() {
+        val inside = listOf(
+            InsideSubtitle("0", "eng"),
+            InsideSubtitle("1", "fre"),
+            InsideSubtitle("2", "ukr"),
+            InsideSubtitle("3", "eng", "Signs", isDefault = true),
+        )
+        fun among(subtitles: String?, tracks: List<InsideSubtitle> = inside) = PlaybackTracks(subtitles = subtitles).subtitleAmong(tracks)
+
+        assertEquals(3, among("uk"))
+        assertEquals(2, among("fr"))
+        assertEquals(4, among("de"))
+        assertEquals(1, among("de", inside.take(3)))
+        assertEquals(4, among(PlaybackTracks.ON))
+        assertEquals(1, among(PlaybackTracks.ON, inside.take(3)))
+        assertEquals(null, among(PlaybackTracks.OFF))
+        assertEquals(4, among(null))
+        assertEquals(null, among(null, inside.take(3)))
+        assertEquals(null, among(PlaybackTracks.ON, emptyList()))
+    }
+
     @Test
     fun TrackList_NothingOrUnreadable_IsNoTracks() {
         assertEquals(emptyList(), tracksOf(null))
@@ -149,5 +213,10 @@ class MpvPlayerTest {
         assertEquals(22 + 180, subtitleMarginY(coveredPx = 270, heightPx = 1080))
         assertEquals(22, subtitleMarginY(coveredPx = 270, heightPx = 0))
         assertEquals(600, subtitleMarginY(coveredPx = 1080, heightPx = 1080))
+    }
+
+    private companion object {
+        const val FILM = "http://127.0.0.1:1/0/Heat.mkv"
+        const val PLAYLIST = "http://127.0.0.1:1/a/index.m3u8"
     }
 }

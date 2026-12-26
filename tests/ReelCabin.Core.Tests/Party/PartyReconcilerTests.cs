@@ -259,6 +259,19 @@ public sealed class PartyReconcilerTests
         Is(reconciler.Step(Room(), Player(false, 100.4), T0 + 2 * Tick), Sent(PartyCommandKind.Pause));
     }
 
+    // A change to the room takes a look of its own, which may come right after the one that saw the player pause. At the
+    // end of a file the player says it ended only a moment later, so that look must not settle what the pause was.
+    [Fact]
+    public void PersonPause_WaitsATick_HoweverSoonTheNextLookComes()
+    {
+        var reconciler = new PartyReconciler();
+        Is(reconciler.Step(Room(), Player(true, 100), T0));
+        Is(reconciler.Step(Room(), Player(false, 100.5), T0 + Tick));
+        Is(reconciler.Step(Room(), Player(false, 100.5), T0 + Tick + 20));
+
+        Is(reconciler.Step(Room(), Player(false, 100.5), T0 + 2 * Tick), Sent(PartyCommandKind.Pause));
+    }
+
     [Fact]
     public void PauseBetweenTwoLooks_AfterThisAppsPlay_SendsACommand()
     {
@@ -788,7 +801,12 @@ public sealed class PartyReconcilerTests
 
             public void Take(PartyState reply)
             {
-                if (reply.Seq >= _state.Seq) _state = reply;
+                if (reply.Seq < _state.Seq) return;
+
+                // As the session does: a change to the playback is followed at once, one to the members alone is not.
+                var same = reply.SamePlayback(_state);
+                _state = reply;
+                if (!same) Tick();
             }
 
             public void Tick()

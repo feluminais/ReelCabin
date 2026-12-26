@@ -1,0 +1,22 @@
+<!-- In place of the film until the host starts it. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:player="using:ReelCabin.Desktop.Player"
+             x:Class="ReelCabin.Desktop.Player.LobbyCard"
+             x:DataType="vm:PartyBarViewModel" Focusable="False"
+             AutomationProperties.Name="Watch together">
+    <Border Classes="floating filmLobby">
+        <StackPanel>
+            <TextBlock Classes="filmHeading" Text="Watch together" Margin="0,0,0,6" />
+            <ScrollViewer MaxHeight="140" HorizontalScrollBarVisibility="Disabled">
+                <player:RoomPeople />
+            </ScrollViewer>
+            <TextBlock Classes="filmMeta" Margin="0,10,0,0" Text="Waiting to start" IsVisible="{Binding !ShowStart}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+                <Button x:Name="StartButton" Classes="accent" Content="Start" Command="{Binding StartCommand}" IsVisible="{Binding ShowStart}" />
+                <Button x:Name="ChatButton" Content="Chat" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

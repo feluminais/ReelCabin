@@ -166,15 +166,55 @@ then runs it on the release APK it has just built, before anything is committed 
 
 ## Projects
 
-The solution has three projects under `src/`, each with a test project in `tests/`:
+The solution has four projects under `src/`. The first three have a test project each in `tests/`:
 
 | Project | Covers |
 | --- | --- |
 | `ReelCabin.Desktop` | The Avalonia app. |
 | `ReelCabin.Core` | The UI-free core: scanning, parsing, identification, TMDB, storage, player adapters. |
 | `ReelCabin.Server` | The ASP.NET Core server behind [Sharing](../README.md#share), which the desktop app hosts. |
+| `ReelCabin.Addons.Contracts` | The interfaces an [addon](#addons) is built against. |
 
 The app reaches the library through an interface, so a shared library on another PC can stand in for the local one.
+
+## Addons
+
+An addon is a module the desktop app loads from the `addons` folder in its data folder
+(`%LOCALAPPDATA%\ReelCabin`, or `REELCABIN_DATA_DIR`). `Core/Addons` loads them, and the **Addons** page adds and
+removes them.
+
+A package is a zip named `.rcmod` with `manifest.json` at its root:
+
+```json
+{
+  "id": "example",
+  "name": "Example",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "minAppVersion": "0.9.0",
+  "description": "What it adds, in one line",
+  "entryAssembly": "Example.dll"
+}
+```
+
+The entry assembly has one public class that implements `IAddon` from `ReelCabin.Addons.Contracts`. The other
+interfaces it implements are its hooks. `IQualityAddon` is the only hook so far. An addon can't add routes to the
+server: the server signs the caller in, checks access and applies its limits, then calls the hook with a file path.
+
+- Each module has its own `AssemblyLoadContext`. The contracts assembly always comes from the app, and any other DLL
+  from the package first.
+- A module has the same rights as the app, so nothing runs until someone agrees to that exact file. Its SHA-256 is kept
+  in `settings.json`, and a changed file asks again.
+- `apiVersion` must equal `AddonApi.Version`. Raise that number when a contract changes in a way that breaks modules
+  built for the old one.
+- A module that doesn't start within 30 seconds, or throws anything but an `AddonException`, is marked as failed and not
+  called again until someone enables it. If the app goes down while a module starts, the next launch leaves that module
+  off.
+- A module's own settings are strings under `addons.<id>.options` in `settings.json`.
+
+`tests/ReelCabin.TestAddon` is a small module the tests pack and load. `RealAddonTests` plays a video through the real
+server with a real quality module, and runs only when `REELCABIN_QUALITY_ADDON` names a package and
+`REELCABIN_QUALITY_FILM` a video.
 
 ## Windows release
 
@@ -183,6 +223,13 @@ It needs Inno Setup 6 and, the first time, Docker Desktop running: `scripts/Buil
 (about 6 MB, LGPL) from the FFmpeg release pinned at its top, with only the parts ReelCabin reads, and the release
 ships it in `ffprobe/`. The app uses that one unless `FfprobePath` in `settings.json` names another. A build from
 source looks for `ffprobe` on `PATH`. The ffprobe build is kept in `artifacts/ffprobe` and reused.
+
+The release also ships libmpv in `libmpv/`, which the built-in player plays with.
+`scripts/Get-Libmpv.ps1` downloads the LGPL build pinned at its top (30 MB, 100 MB unpacked), checks its SHA-256 and
+keeps it in `artifacts/libmpv`. Run it once to have the player in a build from source: the build copies the library
+beside the app. Without it the app builds, runs and passes its tests, and doesn't offer the built-in player. The
+builds it comes from are deleted after 30 days, so the downloaded archive stays in `artifacts/`.
+`Get-Help scripts/Get-Libmpv.ps1` says how to use a kept copy on another PC or move to a newer build.
 
 Before it writes the zip, `scripts/Publish.ps1` runs the [smoke test](#smoke-test-of-the-published-app) on the
 published folder, and a publish whose app doesn't start fails. Like the tests, the publish runs at below-normal

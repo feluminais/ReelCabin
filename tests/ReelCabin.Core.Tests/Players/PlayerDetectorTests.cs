@@ -17,11 +17,12 @@ public class PlayerDetectorTests
     private static PlayerDetector Create(
         ActivityHub hub,
         IEnumerable<string>? existing = null,
-        IEnumerable<(string DisplayName, string? InstallLocation)>? entries = null)
+        IEnumerable<(string DisplayName, string? InstallLocation)>? entries = null,
+        Func<bool>? builtIn = null)
     {
         var files = new HashSet<string>(existing ?? [], StringComparer.OrdinalIgnoreCase);
         var uninstall = (entries ?? []).ToArray();
-        return new PlayerDetector(files.Contains, () => uninstall, hub);
+        return new PlayerDetector(files.Contains, () => uninstall, hub, builtIn: builtIn);
     }
 
     [Fact]
@@ -229,6 +230,26 @@ public class PlayerDetectorTests
 
         Assert.NotNull(player);
         Assert.Equal("mpc-hc", player.Id);
+    }
+
+    [Fact]
+    public void BuiltInPlayer_ComesFirst_AndPlaysWhenNothingWasChosen()
+    {
+        var detector = Create(new ActivityHub(), existing: [Vlc, MpcHc], builtIn: () => true);
+
+        Assert.Equal(["built-in", "mpc-hc", "vlc"], detector.Detect().Select(p => p.Id));
+        Assert.Equal("Built-in player", detector.Resolve(new AppSettings())?.Name);
+        Assert.Equal("vlc", detector.Resolve(new AppSettings { DefaultPlayerId = "vlc" })?.Id);
+    }
+
+    [Fact]
+    public void BuiltInPlayer_ThatCannotPlayHere_IsNotListed_AndIsNamedWhenItWasChosen()
+    {
+        var hub = new ActivityHub();
+        var detector = Create(hub, existing: [MpcHc], builtIn: () => false);
+
+        Assert.Equal("mpc-hc", detector.Resolve(new AppSettings { DefaultPlayerId = "built-in" })?.Id);
+        Assert.Equal("Player not found: Built-in player", Assert.Single(hub.Recent).Message);
     }
 
     [Fact]

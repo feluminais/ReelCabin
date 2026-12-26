@@ -37,15 +37,20 @@ import io.github.feluminais.reelcabin.downloads.Download
 import io.github.feluminais.reelcabin.downloads.DownloadBadge
 import io.github.feluminais.reelcabin.downloads.DownloadProblem
 import io.github.feluminais.reelcabin.downloads.DownloadState
+import io.github.feluminais.reelcabin.downloads.percent
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 
 /** Where a file's download stands, in a few words. */
 @Composable
 internal fun downloadText(download: Download): String = when (download.state) {
     DownloadState.Queued -> stringResource(R.string.downloads_queued)
-    DownloadState.Running -> stringResource(R.string.downloads_running, percentOf(download))
+    DownloadState.Running -> {
+        stringResource(if (download.copyPercent == null) R.string.downloads_running else R.string.downloads_preparing, download.percent)
+    }
     DownloadState.Paused -> stringResource(R.string.downloads_paused)
-    DownloadState.Done -> stringResource(R.string.downloads_done)
+    DownloadState.Done -> {
+        download.quality?.let { stringResource(R.string.downloads_done_quality, it) } ?: stringResource(R.string.downloads_done)
+    }
     DownloadState.Failed -> problemText(download.reason ?: DownloadProblem.Failed)
     DownloadState.Locked -> stringResource(R.string.downloads_locked)
 }
@@ -183,7 +188,7 @@ internal fun DownloadButton(download: Download?, onDownload: () -> Unit, modifie
         DownloadState.Queued, DownloadState.Running -> {
             val progress: @Composable () -> Unit = {
                 if (download.state == DownloadState.Running) {
-                    CircularProgressIndicator(progress = { percentOf(download) / PERCENT }, Modifier.size(24.dp))
+                    CircularProgressIndicator(progress = { download.percent / PERCENT }, Modifier.size(24.dp))
                 } else {
                     CircularProgressIndicator(Modifier.size(24.dp))
                 }
@@ -208,9 +213,6 @@ internal fun DownloadButton(download: Download?, onDownload: () -> Unit, modifie
         }
     }
 }
-
-private fun percentOf(download: Download): Int =
-    if (download.sizeBytes > 0) (download.doneBytes * PERCENT / download.sizeBytes).toInt().coerceIn(0, PERCENT.toInt()) else 0
 
 private const val PERCENT = 100f
 private val BADGE_SIZE = 26.dp

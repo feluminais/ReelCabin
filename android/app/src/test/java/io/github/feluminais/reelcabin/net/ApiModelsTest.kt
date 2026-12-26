@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 import java.math.BigDecimal
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.fail
 
 class ApiModelsTest {
@@ -57,7 +58,10 @@ class ApiModelsTest {
         Record("PairRound2Request", PairRound2Request.serializer()),
         Record("PartyCommand", PartyCommand.serializer()),
         Record("PartyControlRequest", PartyControlRequest.serializer()),
+        Record("PartyLines", PartyLines.serializer()),
         Record("PartyMember", PartyMember.serializer()),
+        Record("PartyMessage", PartyMessage.serializer()),
+        Record("PartyMessageRequest", PartyMessageRequest.serializer()),
         Record("PartyState", PartyState.serializer()),
         Record("PartyStatus", PartyStatus.serializer()),
         Record("PartySummary", PartySummary.serializer()),
@@ -68,12 +72,19 @@ class ApiModelsTest {
         Record("PingReply", PingReply.serializer()),
         Record("Progress", Progress.serializer()),
         Record("ProgressEntry", ProgressEntry.serializer()),
+        Record("QualityOffer", QualityOffer.serializer()),
+        Record("QualityOption", QualityOption.serializer()),
+        Record("QualitySubtitleFile", QualitySubtitleFile.serializer()),
         Record("RedeemRequest", RedeemRequest.serializer()),
         Record("RenameAccountRequest", RenameAccountRequest.serializer()),
         Record("RenameCollectionRequest", RenameCollectionRequest.serializer()),
         Record("SavedRef", SavedRef.serializer()),
         Record("SavedPlaces", SavedPlaces.serializer()),
         Record("CollectionPlace", CollectionPlace.serializer()),
+        Record("OpenQualityReply", OpenQualityReply.serializer()),
+        Record("OpenQualityRequest", OpenQualityRequest.serializer()),
+        Record("SmallerCopyRequest", SmallerCopyRequest.serializer()),
+        Record("SmallerCopyReply", SmallerCopyReply.serializer()),
         Record("WatchlistEntry", WatchlistEntry.serializer()),
         Record("SearchCandidate", SearchCandidate.serializer()),
         Record("SearchResults", SearchResults.serializer()),
@@ -100,6 +111,7 @@ class ApiModelsTest {
         EnumType("PartyControl", PartyControl.serializer()),
         EnumType("RatingSource", RatingSource.serializer()),
         EnumType("SeasonRatingsIssue", SeasonRatingsIssue.serializer()),
+        EnumType("SmallerCopyProgress", SmallerCopyProgress.serializer()),
         EnumType("TitleKind", TitleKind.serializer()),
         EnumType("TitleSource", TitleSource.serializer()),
         EnumType("UnavailableReason", UnavailableReason.serializer()),
@@ -136,6 +148,13 @@ class ApiModelsTest {
 
         val body = ApiJson.decodeFromString<ApiErrorBody>("""{"code":"SomethingNew","addedLater":true}""")
         assertEquals(ApiErrorCode.Unknown, body.code)
+    }
+
+    // Also what a PC from before the field sends.
+    @Test
+    fun AFileWithNoKnownCredits_HasNoStart() {
+        val file = ApiJson.decodeFromString<FileReply>("""{"fileId":12,"fileName":"Heat.mkv","title":"Heat","missing":false}""")
+        assertNull(file.creditsStartS)
     }
 
     private inner class Record<T>(val name: String, private val serializer: KSerializer<T>) {

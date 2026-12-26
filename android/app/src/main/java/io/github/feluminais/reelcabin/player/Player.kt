@@ -21,10 +21,22 @@ public data class Track(
 public data class Chapter(val title: String? = null, val timeS: Double)
 
 /**
- * What the player is doing. [ended]: it reached the end of the file and holds the last frame. [failed]: the file
- * couldn't be opened or played at all, before any of it was shown.
+ * What a player opens of a film: the file itself, or a playback of it at a lower quality.
+ *
+ * @param audio the number of the audio track to turn on, or null to leave it to the languages the film started with.
+ * @param inside the subtitles inside the film, in its order, for a source that has them as files.
+ */
+public data class FilmSource(val url: String, val audio: Int? = null, val inside: List<InsideSubtitle> = emptyList())
+
+/** A subtitle from inside a film, as a file. [language] is as the film gives it, and [isDefault] means it asks to be shown. */
+public data class InsideSubtitle(val url: String, val language: String? = null, val title: String? = null, val isDefault: Boolean = false)
+
+/**
+ * What the player is doing. [open]: the URL it has open, or null while it opens one. [ended]: it reached the end of the
+ * file and holds the last frame. [failed]: the file couldn't be opened or played at all, before any of it was shown.
  */
 public data class PlayerState(
+    val open: String? = null,
     val playing: Boolean = false,
     val positionS: Double = 0.0,
     val durationS: Double = 0.0,
@@ -33,9 +45,16 @@ public data class PlayerState(
     val failed: Boolean = false,
     val tracks: List<Track> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
-    val cacheSpeedBytesPerS: Long = 0L,
-    val bufferedS: Double = 0.0,
 )
+
+/** How the film is arriving now. [bufferedS]: how much of it is read ahead of what plays. */
+public data class ConnectionStats(val bytesPerS: Long = 0L, val bufferedS: Double = 0.0)
+
+/** Says how the film is arriving, each time it is asked and never by itself. Ask only while somebody looks at it. */
+public fun interface ConnectionReader {
+    /** Null when there is no player left to ask. Waits off the caller's thread. */
+    public suspend fun readConnectionStats(): ConnectionStats?
+}
 
 /** How the picture, sound and subtitles play. */
 public interface PlaybackTuning {
@@ -55,18 +74,33 @@ public interface PlaybackTuning {
     public fun setVolumeBoost(percent: Int) {}
 }
 
-/** Plays one file at a time from a URL. Kept as an interface so everything that drives it is tested on the JVM. */
-public interface Player : PlaybackTuning {
-    public val state: StateFlow<PlayerState>
-
-    /** Opens [url] at [startS] seconds, with [subtitleUrls] offered as extra subtitle tracks. */
-    public fun open(url: String, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks = PlaybackTracks())
+/** What the player plays: a film from a URL, and the same film again or from another one. */
+public interface FilmOpener {
+    /** Opens a film at [startS] seconds, with [subtitleUrls] offered as extra subtitle tracks. */
+    public fun open(
+        source: FilmSource,
+        startS: Double,
+        paused: Boolean,
+        subtitleUrls: List<String>,
+        tracks: PlaybackTracks = PlaybackTracks(),
+    )
 
     /**
-     * Opens the file already open again, at [startS] seconds on the same URLs and with the same tracks picked, after the
+     * Opens the source already open again, at [startS] seconds on the same URLs and with the same tracks picked, after the
      * stream behind it broke. Does nothing before [open].
      */
     public fun reopen(startS: Double, paused: Boolean)
+
+    /**
+     * Goes on with another source of the open film, at [startS] seconds, with the audio it names and the same subtitle and
+     * tuning. The picture stays until the new one is there. Does nothing before [open].
+     */
+    public fun change(source: FilmSource, startS: Double, paused: Boolean)
+}
+
+/** Plays one file at a time from a URL. Kept as an interface so everything that drives it is tested on the JVM. */
+public interface Player : FilmOpener, PlaybackTuning, ConnectionReader {
+    public val state: StateFlow<PlayerState>
 
     public fun play()
 

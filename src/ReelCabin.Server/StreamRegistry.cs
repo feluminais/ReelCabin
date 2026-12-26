@@ -8,9 +8,11 @@ namespace ReelCabin.Server;
 /// <summary>One row of Watching now.</summary>
 /// <param name="StartedAt">In UTC.</param>
 /// <param name="IsDownload">The device is saving the file to keep, so it has no position.</param>
+/// <param name="Quality">The lower quality it gets, such as "720p", or null for the file as it is.</param>
 public sealed record StreamSession(
     Guid Id, int UserId, string UserName, int DeviceId, string DeviceName,
-    int FileId, string Title, double PositionS, double DurationS, double MbitPerSecond, DateTime StartedAt, bool IsDownload = false);
+    int FileId, string Title, double PositionS, double DurationS, double MbitPerSecond, DateTime StartedAt, bool IsDownload = false,
+    string? Quality = null);
 
 /// <summary>A stream that may not start. <see cref="Code"/> is what the client is told.</summary>
 public sealed class StreamRefusedException(ApiErrorCode code) : Exception($"The stream was refused: {code}.")
@@ -74,6 +76,9 @@ public sealed partial class StreamRegistry(TimeProvider time, ISleepBlocker slee
     /// </summary>
     public event Action<StreamSession>? Started;
 
+    /// <summary>Raised off the lock once for each session that ended, whatever ended it.</summary>
+    public event Action<StreamSession>? Ended;
+
     public IReadOnlyList<StreamSession> Current
     {
         get
@@ -92,15 +97,18 @@ public sealed partial class StreamRegistry(TimeProvider time, ISleepBlocker slee
     /// <param name="requestAborted">The request's own token.</param>
     /// <param name="stop">Fires when the session ends or this request is aborted. Live until the lease is disposed.</param>
     /// <param name="isDownload">A download, which is a session of its own beside a playback of the same file.</param>
+    /// <param name="quality">The lower quality this request is for, which the row shows from now on. Null for the file as it is.</param>
     /// <exception cref="StreamRefusedException">The owner stopped this stream a moment ago, or the account is at its limit.</exception>
     public StreamLease Open(
-        RequestViewer who, ReachableFile file, CancellationToken requestAborted, out CancellationToken stop, bool isDownload = false)
+        RequestViewer who, ReachableFile file, CancellationToken requestAborted, out CancellationToken stop, bool isDownload = false,
+        string? quality = null)
     {
         ArgumentNullException.ThrowIfNull(who);
         ArgumentNullException.ThrowIfNull(file);
 
         StreamLease lease;
         StreamSession? started = null;
+        var relabelled = false;
         lock (_gate)
         {
             var now = time.GetTimestamp();
@@ -116,11 +124,13 @@ public sealed partial class StreamRegistry(TimeProvider time, ISleepBlocker slee
 
             if (live is null)
             {
-                live = new Live(who, file, isDownload, time.GetUtcNow().UtcDateTime, now);
+                live = new Live(who, file, isDownload, time.GetUtcNow().UtcDateTime, now) { Quality = quality };
                 Add(live);
                 started = live.ToSession(time, now);
             }
 
+            relabelled = live.Quality != quality;
+            live.Quality = quality;
             live.LastActivity = now;
             live.OpenRequests++;
             var linked = CancellationTokenSource.CreateLinkedTokenSource(live.Stop.Token, requestAborted);
@@ -135,7 +145,11 @@ public sealed partial class StreamRegistry(TimeProvider time, ISleepBlocker slee
         if (started is not null)
         {
             RaiseChanged();
-            RaiseStarted(started);
+            Raise(Started, started);
+        }
+        else if (relabelled)
+        {
+            RaiseChanged();
         }
 
         return lease;
@@ -250,9 +264,9 @@ public sealed partial class StreamRegistry(TimeProvider time, ISleepBlocker slee
         }
     }
 
-    private void RaiseStarted(StreamSession session)
+    private void Raise(Action<StreamSession>? listeners, StreamSession session)
     {
-        if (Started is not { } handlers) return;
+        if (listeners is not { } handlers) return;
 
         foreach (var handler in handlers.GetInvocationList().Cast<Action<StreamSession>>())
         {
@@ -294,6 +308,8 @@ public sealed partial class StreamRegistry(TimeProvider time, ISleepBlocker slee
         {
             live.Stop.Cancel();
             live.Stop.Dispose();
+            // Nobody else touches a session once it is out of the list.
+            Raise(Ended, live.ToSession(time, time.GetTimestamp()));
         }
 
         RaiseChanged();
@@ -372,6 +388,8 @@ public sealed partial class StreamRegistry(TimeProvider time, ISleepBlocker slee
 
         public CancellationTokenSource Stop { get; } = new();
 
+        public string? Quality { get; set; }
+
         public long LastActivity { get; set; }
 
         public int OpenRequests { get; set; }
@@ -401,7 +419,8 @@ public sealed partial class StreamRegistry(TimeProvider time, ISleepBlocker slee
             var seconds = Math.Clamp(time.GetElapsedTime(started, now).TotalSeconds, 1, RateWindow.TotalSeconds);
             return new StreamSession(
                 Id, UserId, who.Account.Name, DeviceId, who.Device.Name, FileId, file.Title,
-                PositionS, DurationS, SentBytes * 8 / 1_000_000.0 / seconds, startedAt, IsDownload);
+                PositionS, DurationS, SentBytes * 8 / 1_000_000.0 / seconds, startedAt, IsDownload,
+                Quality);
         }
     }
 }

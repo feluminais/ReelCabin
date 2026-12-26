@@ -5,7 +5,10 @@ using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Parsing;
+using ReelCabin.Core.Players.BuiltIn;
+using ReelCabin.Core.Probing;
 using ReelCabin.Core.Remote;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -26,19 +29,27 @@ namespace ReelCabin.Desktop.Remote;
 /// <param name="api">The server.</param>
 /// <param name="port">The loopback port, or 0 for any free one.</param>
 /// <param name="time">The clock, or null for the real one.</param>
-public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time = null) : IStreamUrls, IAsyncDisposable
+public sealed partial class StreamProxy(ApiClient api, int port = 0, TimeProvider? time = null) : IStreamUrls, IAsyncDisposable
 {
     private const int BufferBytes = 64 * 1024;
+
+    // Text, or pictures of text. The largest seen for a film is about 60 MB.
+    private const int MostSubtitleBytes = 128 * 1024 * 1024;
 
     // Leaving the app ends both, so an open response gets a moment and no more.
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(1);
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private readonly ConcurrentDictionary<string, int> _files = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, SharedFile> _files = new(StringComparer.Ordinal);
+
+    // The routes behind the subtitle files of each film's URL. They go when it does.
+    private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> _subtitles = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private WebApplication? _app;
     private string _origin = "";
     private bool _disposed;
+
+    private readonly record struct SharedFile(int Id, string Name);
 
     public event Action<int, string, ApiErrorCode>? StreamFailed;
 
@@ -65,10 +76,45 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
         return Task.Run(() => HandOutAsync(fileId, fileName)).GetAwaiter().GetResult();
     }
 
-    public int? FileOf(string locator) => _files.TryGetValue(locator, out var fileId) ? fileId : null;
+    public int? FileOf(string locator) =>
+        _files.TryGetValue(locator, out var file) ? file.Id
+        : _folders.TryGetValue(FolderOf(locator), out var folder) ? folder.FileId
+        : null;
+
+    /// <summary>The subtitle files beside a film on the server, for a player to read from here as long as the film's own URL answers.</summary>
+    /// <param name="url">What <see cref="UrlFor"/> gave for the film. Any other has none.</param>
+    /// <param name="ct">Stops asking the server.</param>
+    /// <inheritdoc cref="ApiClient.GetAsync{T}"/>
+    public async Task<IReadOnlyList<SubtitleFile>> SubtitlesOfAsync(string url, CancellationToken ct)
+    {
+        if (!_files.TryGetValue(url, out var film)) return [];
+
+        var extras = await api.GetAsync<IReadOnlyList<ExtraReply>>(string.Create(CultureInfo.InvariantCulture, $"files/{film.Id}/extras"), ct);
+        var folder = url[..url.LastIndexOf('/')];
+        var routes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var found = new List<SubtitleFile>();
+        foreach (var extra in extras)
+        {
+            // The name comes from the server, and only a subtitle's may reach the player.
+            if (FileExtras.KindOf(extra.Name) != ExtraKind.Subtitle) continue;
+
+            var address = string.Create(CultureInfo.InvariantCulture, $"{folder}/{extra.N}/subtitle{Path.GetExtension(extra.Name).ToLowerInvariant()}");
+            routes[address] = string.Create(CultureInfo.InvariantCulture, $"files/{film.Id}/extras/{extra.N}");
+            var (language, title, forced) = FfprobeMediaInfoProbe.ParseSidecarTags(Path.GetFileNameWithoutExtension(film.Name), extra.Name);
+            found.Add(new SubtitleFile(address, title ?? (forced ? "Forced" : null), language));
+        }
+
+        // A film released while the server answered has none, and nothing would take these away again.
+        _subtitles[url] = routes;
+        if (_files.ContainsKey(url)) return found;
+        _subtitles.TryRemove(url, out _);
+        return [];
+    }
 
     public void Release(string url)
     {
+        foreach (var folder in _folders.Values.Where(folder => folder.Url == url)) _ = ReleaseQualityAsync(folder.Address);
+        _subtitles.TryRemove(url, out _);
         if (_files.TryRemove(url, out _) && _files.IsEmpty) _ = Task.Run(StopIfUnusedAsync);
     }
 
@@ -133,7 +179,9 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
     /// drops its request on every seek, so nothing that happens on its side may read as the stream breaking.
     /// </summary>
     /// <returns>The bytes copied, and whether the server cut the body.</returns>
-    private static async Task<(long Copied, bool Cut)> CopyAsync(HttpResponseMessage from, HttpResponse to, byte[] buffer, CancellationToken player)
+    /// <param name="skip">How many bytes at the start to leave out.</param>
+    private static async Task<(long Copied, bool Cut)> CopyAsync(
+        HttpResponseMessage from, HttpResponse to, byte[] buffer, CancellationToken player, long skip = 0)
     {
         var copied = 0L;
         try
@@ -141,9 +189,11 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
             await using var body = await from.Content.ReadAsStreamAsync(player);
             while (await body.ReadAsync(buffer, player) is var read and > 0)
             {
+                var left = (int)Math.Min(skip, read);
+                skip -= left;
                 try
                 {
-                    await to.Body.WriteAsync(buffer.AsMemory(0, read), player);
+                    await to.Body.WriteAsync(buffer.AsMemory(left, read - left), player);
                 }
                 catch (Exception e) when (e is IOException or OperationCanceledException)
                 {
@@ -171,7 +221,7 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
             // Under the gate, so a stop that found nothing left can't run past a URL handed out behind it.
             var segment = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
             var url = string.Create(CultureInfo.InvariantCulture, $"{_origin}/{segment}/{fileId}/{SafeName(fileName)}");
-            _files[url] = fileId;
+            _files[url] = new SharedFile(fileId, fileName);
             return url;
         }
         finally
@@ -249,25 +299,65 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
     private async Task ServeAsync(HttpContext context, CancellationToken stopping)
     {
         var url = _origin + context.Request.Path;
-        if (!_files.TryGetValue(url, out var fileId))
+        if (_folders.TryGetValue(FolderOf(url), out var folder) && HttpMethods.IsGet(context.Request.Method))
+        {
+            await ServeQualityAsync(context, folder, url[folder.Address.Length..], stopping);
+        }
+        else if (SubtitleRoute(url) is { } route)
+        {
+            await AnswerSubtitleAsync(context, route);
+        }
+        else if (!_files.TryGetValue(url, out var file))
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
         }
         else if (HttpMethods.IsHead(context.Request.Method))
         {
-            await AnswerHeadAsync(context, url, fileId);
+            await AnswerHeadAsync(context, url, file.Id);
         }
         else if (!HttpMethods.IsGet(context.Request.Method))
         {
             context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
         }
-        else if (await OpenAsync(url, fileId, context.Request.Headers.Range.ToString(), null, context.RequestAborted) is { } upstream)
+        else if (await OpenAsync(url, file.Id, context.Request.Headers.Range.ToString(), null, context.RequestAborted) is { } upstream)
         {
-            await RelayAsync(context, url, fileId, upstream, stopping);
+            await RelayAsync(context, url, file.Id, upstream, stopping);
         }
         else
         {
             context.Response.StatusCode = StatusCodes.Status502BadGateway;
+        }
+    }
+
+    private string? SubtitleRoute(string url)
+    {
+        foreach (var routes in _subtitles.Values)
+        {
+            if (routes.TryGetValue(url, out var route)) return route;
+        }
+
+        return null;
+    }
+
+    // Small enough to be read whole, so a server that breaks off gives the player an error and not half a file.
+    private async Task AnswerSubtitleAsync(HttpContext context, string route)
+    {
+        try
+        {
+            var bytes = await api.GetBytesAsync(route, MostSubtitleBytes, context.RequestAborted);
+            context.Response.ContentType = "application/octet-stream";
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+            context.Response.ContentLength = bytes.Length;
+            if (HttpMethods.IsGet(context.Request.Method)) await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+        }
+        catch (Exception e) when (e is ApiException or ServerUnreachableException or IdentityChangedException)
+        {
+            // The film plays on without them, so it isn't said.
+            context.Response.StatusCode = StatusCodes.Status502BadGateway;
+        }
+        catch (OperationCanceledException)
+        {
+            // The player left.
         }
     }
 

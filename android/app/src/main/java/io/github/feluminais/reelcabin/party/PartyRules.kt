@@ -54,6 +54,30 @@ public object PartyRules {
     /** The coarsest step a player reports its position in. A player within this of where it was seeked hasn't moved on yet. */
     public val positionStep: Duration = 1.seconds
 
+    /** How far a player inside the app may be from the room before it is seeked. Its position is exact, so this is less than [driftLimit]. */
+    public val ownDriftLimit: Duration = 1.5.seconds
+
+    /** How near the room counts as in step with it, for a player inside the app. */
+    public val inStep: Duration = 0.15.seconds
+
+    /**
+     * How near the room a player inside the app has to come before it plays at the normal speed again. Less than [inStep],
+     * or it would swing to and fro.
+     */
+    public val nudgeUntil: Duration = 0.04.seconds
+
+    /**
+     * How long a member whose status is exact reports buffering before the room waits for them, and is in place again
+     * before it plays on. Any other member's buffering is a guess that takes [stallAfter] to be sure of.
+     */
+    public val exactStallAfter: Duration = 0.5.seconds
+
+    /** How much video a player inside the app has read ahead when it says that it has caught up. */
+    public val readyAhead: Duration = 3.seconds
+
+    /** How long a player inside the app may take to show a play or pause before it is told again. */
+    public val commandTakes: Duration = 1.seconds
+
     /** Each rule by its name in PartyRules.cs. */
     internal val byName: Map<String, Duration> = mapOf(
         "DriftLimit" to driftLimit,
@@ -70,5 +94,11 @@ public object PartyRules {
         "StallWindow" to stallWindow,
         "StallProgress" to stallProgress,
         "PositionStep" to positionStep,
+        "OwnDriftLimit" to ownDriftLimit,
+        "InStep" to inStep,
+        "NudgeUntil" to nudgeUntil,
+        "ExactStallAfter" to exactStallAfter,
+        "ReadyAhead" to readyAhead,
+        "CommandTakes" to commandTakes,
     )
 }

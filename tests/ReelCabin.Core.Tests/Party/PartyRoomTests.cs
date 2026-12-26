@@ -65,7 +65,7 @@ public sealed class PartyRoomTests
         var activity = room.Details(HostId, details.ActivityVersion).Activity;
         Assert.NotNull(activity);
         Assert.Equal(50, activity.Count);
-        Assert.Equal("Sam resumed playback", activity[0].Text);
+        Assert.Equal("Sam resumed", activity[0].Text);
     }
 
     // From fromMs up to toMs: every member reports each StatusEvery (those listed buffering, the rest ready) and the
@@ -327,6 +327,35 @@ public sealed class PartyRoomTests
         Assert.Equal("Anna", state.WaitingFor);
         Assert.Equal(100 + (heldAt - T0) / 1000.0, state.PositionS, 3);
         Assert.Equal(heldAt, state.AtMs);
+    }
+
+    // A player inside the app knows that it waits for data, and that it has enough again.
+    [Fact]
+    public void ExactStall_HoldsAndEnds_AfterExactStallAfter()
+    {
+        var room = StartedRoom();
+        room.Report(GuestId, new PartyStatus(MemberState.Buffering, 100, Exact: true), T0);
+
+        Assert.False(room.Tick(T0 + Ms(PartyRules.ExactStallAfter) - 1));
+        var heldAt = T0 + Ms(PartyRules.ExactStallAfter);
+        Assert.True(room.Tick(heldAt));
+        Assert.Equal("Anna", Look(room, heldAt).WaitingFor);
+
+        room.Report(GuestId, new PartyStatus(MemberState.Ready, 100, Exact: true), heldAt + 1_000);
+        Assert.False(room.Tick(heldAt + 1_000 + Ms(PartyRules.ExactStallAfter) - 1));
+        Assert.True(room.Tick(heldAt + 1_000 + Ms(PartyRules.ExactStallAfter)));
+        Assert.True(Look(room, heldAt).Playing);
+    }
+
+    [Fact]
+    public void ExactStall_LeavesTheOthersTheirTime()
+    {
+        var room = StartedRoomWithKim();
+        room.Report(KimId, new PartyStatus(MemberState.Playing, 100, Exact: true), T0);
+        room.Report(GuestId, new PartyStatus(MemberState.Buffering, 100), T0);
+
+        Assert.False(room.Tick(T0 + Ms(PartyRules.StallAfter) - 1));
+        Assert.True(room.Tick(T0 + Ms(PartyRules.StallAfter)));
     }
 
     [Fact]

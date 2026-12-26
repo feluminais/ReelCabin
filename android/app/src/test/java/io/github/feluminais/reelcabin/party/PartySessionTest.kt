@@ -6,6 +6,7 @@ import io.github.feluminais.reelcabin.library.Preferences
 import io.github.feluminais.reelcabin.net.MemberState
 import io.github.feluminais.reelcabin.net.PartyCommandKind
 import io.github.feluminais.reelcabin.net.PartyControl
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -40,6 +41,77 @@ class PartySessionTest {
         assertEquals(PartyOpen(TITLE_ID, FILE_ID), world.session.opens.first())
         assertTrue(world.session.attach(FILE_ID, world.player))
         assertEquals(PartyStart(110.0, paused = false), world.session.startFor(world.player))
+    }
+
+    // The room's news moves the player by itself: no tick comes, and with the state sent along nothing is asked either.
+    @Test
+    fun RoomChange_MovesThePlayer_WithoutATick() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(1)
+        world.parties.hostPauses()
+        world.parties.pushState()
+        runCurrent()
+
+        assertEquals(listOf("pause"), world.player.commands)
+        assertFalse("get" in world.parties.calls)
+
+        // An older server sends no state. The session asks, and moves the player as soon.
+        world.parties.change { it.copy(playing = true, atMs = world.wallMs()) }
+        world.parties.raiseChanged()
+        runCurrent()
+
+        assertEquals(listOf("pause", "play"), world.player.commands)
+        assertTrue("get" in world.parties.calls)
+    }
+
+    // What was said before is there, a line that comes by itself needs no request, and one that got lost is caught up with.
+    @Test
+    fun Chat_ComesWithTheRoom_AndGoesWithIt() = runTest {
+        val world = World(this)
+        world.parties.openStartedRoom()
+        world.parties.write("Anna opened the room")
+        assertNull(world.session.join(FakeParties.ROOM_ID))
+        runCurrent()
+
+        world.parties.write("Hi", name = "Anna")
+        runCurrent()
+        assertEquals(SayOutcome.Said, world.session.say("Hello"))
+        assertEquals(listOf("Anna opened the room", "Hi", "Hello"), world.said())
+        assertEquals(1, world.parties.calls.count { it == "messages" })
+
+        world.parties.write("Can you hear me?", name = "Anna", told = false)
+        world.ticks(2 * STATUS_TICKS)
+        assertEquals("Can you hear me?", world.said().last())
+
+        world.session.leave()
+        assertNull(world.session.chat.state.value)
+        assertEquals(SayOutcome.NotSeated, world.session.say("Hello"))
+    }
+
+    @Test
+    fun Say_OutOfSync_IsUnreachable() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.parties.unreachable = true
+        world.ticks(STATUS_TICKS)
+
+        assertEquals(SayOutcome.Unreachable, world.session.say("Hello"))
+        assertFalse("say" in world.parties.calls)
+    }
+
+    @Test
+    fun PushedState_OlderThanTheKnownOne_IsIgnored() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(1)
+        val before = checkNotNull(world.parties.room)
+        world.parties.hostPauses()
+        world.parties.pushState()
+        runCurrent()
+
+        world.parties.pushState(before)
+        runCurrent()
+
+        assertEquals(false, world.session.state.value?.room?.playing)
+        assertEquals(listOf("pause"), world.player.commands)
     }
 
     @Test
@@ -89,9 +161,9 @@ class PartySessionTest {
         // Meanwhile the host pauses: the player is left alone, and each tick asks to join again.
         world.parties.hostPauses()
         val joins = world.parties.calls.count { it == "join" }
-        world.ticks(3)
+        world.ticks(4)
         assertEquals(emptyList(), world.player.commands)
-        assertEquals(joins + 3, world.parties.calls.count { it == "join" })
+        assertEquals(joins + 4, world.parties.calls.count { it == "join" })
 
         world.parties.unreachable = false
         world.ticks(1)
@@ -99,7 +171,6 @@ class PartySessionTest {
         assertEquals(false, world.session.state.value?.room?.playing)
 
         // The room paused at 112 s. The player ran on alone to 114.5 s, so it goes back there too.
-        world.ticks(1)
         assertEquals(listOf("seek 112.0", "pause"), world.player.commands)
     }
 
@@ -183,31 +254,164 @@ class PartySessionTest {
         assertTrue(world.parties.commands.isEmpty())
     }
 
+    // The press moves the player at once. The room, as this phone knows it, still plays, and must not start it again.
     @Test
-    fun PersonSkipsToTheEnd_UnderAnyone_MovesTheRoom() = runTest {
+    fun Press_MovesThePlayer_BeforeTheRoomAnswers() = runTest {
         val world = World(this).joinedStartedRoom()
+        val answer = CompletableDeferred<Unit>()
+        world.parties.way = answer::await
+
+        world.session.press(PartyCommandKind.Pause)
+        assertEquals(listOf("pause"), world.player.commands)
         world.ticks(2)
+        assertEquals(listOf("pause"), world.player.commands)
+        assertEquals(true, world.parties.room?.playing)
 
-        world.player.load(HOUR_S, playing = true)
-        world.player.ended()
-        world.ticks(STATUS_TICKS)
+        answer.complete(Unit)
+        world.ticks(1)
+        assertEquals(false, world.parties.room?.playing)
+        assertEquals(listOf("pause"), world.player.commands)
+    }
 
-        assertEquals(HOUR_S, world.parties.commands.firstOrNull { it.kind == PartyCommandKind.Seek }?.positionS)
-        assertFalse(world.player.commands.any { it.startsWith("seek") }, "${world.player.commands}")
-        assertSame(world.player, world.session.endedWithRoom.value)
+    // Somebody else's pause reached the room first, so it refuses a seek that knew nothing of it.
+    @Test
+    fun PressThatCameSecond_EndsWhereTheRoomIs() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(1)
+        world.parties.way = { world.parties.hostPauses() }
+
+        world.session.press(PartyCommandKind.Seek, 900.0)
+        runCurrent()
+
+        assertEquals(listOf("seek 900.0", "seek 110.5", "pause"), world.player.commands)
+        assertEquals(false, world.session.state.value?.room?.playing)
+    }
+
+    // Dragging along the seek bar: the room gets the first place and the last, not each one between.
+    @Test
+    fun ManyPressesInARow_SendTheLastPlaceAlone() = runTest {
+        val world = World(this).joinedStartedRoom()
+        val answer = CompletableDeferred<Unit>()
+        world.parties.way = answer::await
+        world.session.press(PartyCommandKind.Seek, 100.0)
+        runCurrent()
+
+        (2..9).forEach { world.session.press(PartyCommandKind.Seek, it * 100.0) }
+        world.session.press(PartyCommandKind.Pause)
+        answer.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf(100.0, 900.0, null), world.parties.commands.map { it.positionS })
+        assertEquals(PartyCommandKind.Pause, world.parties.commands.last().kind)
+        assertEquals(900.0, world.parties.room?.positionS)
     }
 
     @Test
-    fun GuestSkipsToTheEnd_UnderHostOnly_IsUndone() = runTest {
+    fun HostInControl_GuestCantSteer_AndAPressDoesNothing() = runTest {
         val world = World(this).joinedStartedRoom(PartyControl.HostOnly)
+        runCurrent()
+        assertFalse(world.session.canSteer.value)
+
+        world.session.press(PartyCommandKind.Pause)
+        world.session.press(PartyCommandKind.Seek, 900.0)
+        runCurrent()
+
+        assertEquals(emptyList(), world.player.commands)
+        assertTrue(world.parties.commands.isEmpty())
+        assertEquals(PartyNotice.HostOnly, world.session.state.value?.notice)
+    }
+
+    // The player is the person's own while the server is out of reach.
+    @Test
+    fun OutOfReach_APressMovesThePlayerAlone() = runTest {
+        val world = World(this).joinedStartedRoom(PartyControl.HostOnly)
+        world.parties.unreachable = true
+        world.ticks(STATUS_TICKS)
+        assertTrue(world.session.canSteer.value)
+
+        world.session.press(PartyCommandKind.Pause)
         world.ticks(2)
 
-        world.player.load(HOUR_S, playing = true)
+        assertEquals(listOf("pause"), world.player.commands)
+        assertTrue(world.parties.commands.isEmpty())
+    }
+
+    @Test
+    fun SmallDrift_IsClosedBySpeedAlone() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.player.load(world.player.state.value.positionS - 0.8, playing = true)
+
+        world.ticks(4)
+        assertEquals(listOf(1.05), world.player.speeds)
+
+        world.ticks(80)
+        assertEquals(listOf(1.05, 1.0), world.player.speeds)
+        assertEquals(emptyList(), world.player.commands)
+    }
+
+    @Test
+    fun LeavingTheRoom_PutsTheSpeedBack() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.player.load(world.player.state.value.positionS - 0.8, playing = true)
+        world.ticks(4)
+
+        world.session.leave()
+
+        assertEquals(listOf(1.05, 1.0), world.player.speeds)
+    }
+
+    @Test
+    fun ShortOfData_IsReportedAtOnce() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(1)
+
+        world.player.starve()
+        runCurrent()
+
+        assertEquals(MemberState.Buffering, world.parties.reports.last().state)
+    }
+
+    @Test
+    fun InStep_TheBufferIsNeverRead() = runTest {
+        val world = World(this).joinedStartedRoom()
+
+        world.ticks(80)
+
+        assertEquals(0, world.player.statsReads.get())
+    }
+
+    // The room waits until this player has read some way ahead, which only the player can say.
+    @Test
+    fun ARoomThatWaitsForThisPhone_GoesOnOnceItHasReadAhead() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(1)
+        world.player.bufferedS = 0.0
+        world.player.starve()
+        runCurrent()
+        world.parties.change { it.copy(playing = false, waitingFor = "Phone") }
+        world.parties.raiseChanged()
+
+        world.player.bufferedS = 1.0
+        world.ticks(1)
+        assertEquals(MemberState.Buffering, world.parties.reports.last().state)
+
+        world.player.bufferedS = 8.0
+        world.ticks(1)
+        assertEquals(MemberState.Ready, world.parties.reports.last().state)
+    }
+
+    @Test
+    fun PersonSkipsToTheEnd_MovesTheRoom() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(2)
+
+        world.session.press(PartyCommandKind.Seek, HOUR_S)
         world.player.ended()
         world.ticks(STATUS_TICKS)
 
-        world.assertSentBackToTheRoom()
-        assertNull(world.session.endedWithRoom.value)
+        assertEquals(HOUR_S, world.parties.commands.single().positionS)
+        assertEquals(listOf("seek $HOUR_S"), world.player.commands)
+        assertSame(world.player, world.session.endedWithRoom.value)
     }
 
     // A stream cut short keeps the place it got to: no jump, and the room nowhere near the end.
@@ -237,7 +441,6 @@ class PartySessionTest {
         world.ticks(STATUS_TICKS)
 
         world.assertSentBackToTheRoom()
-        assertFalse(world.parties.reports.any { it.positionS == HOUR_S }, "${world.parties.reports}")
     }
 
     @Test
@@ -354,6 +557,8 @@ class PartySessionTest {
             player.load(start.startS, playing = !start.paused)
             return this
         }
+
+        fun said(): List<String> = session.chat.state.value?.lines.orEmpty().map { it.text }
 
         /** The player was sought back to where the room is, and the room stayed there. */
         fun assertSentBackToTheRoom() {

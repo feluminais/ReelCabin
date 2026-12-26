@@ -1,0 +1,42 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:player="using:ReelCabin.Desktop.Player"
+        x:Class="ReelCabin.Desktop.Player.MiniPlayer"
+        Title="ReelCabin" Width="400" Height="225" CanResize="False" WindowDecorations="None" Topmost="True" ShowInTaskbar="False"
+        ShowActivated="False" WindowStartupLocation="Manual" Background="Black" Focusable="True" FocusAdorner="{x:Null}"
+        Win32Properties.WindowCornerPreference="Round">
+    <Window.Styles>
+        <StyleInclude Source="/Player/PlayerStyles.axaml" />
+    </Window.Styles>
+    <ThemeVariantScope x:Name="DarkScope" RequestedThemeVariant="Dark">
+        <Panel x:Name="Root" Background="Black" TextElement.Foreground="White" TextOptions.TextRenderingMode="Antialias">
+            <player:VideoSurface x:Name="Surface" />
+            <player:Aloud x:Name="Heard" />
+            <LayoutTransformControl x:Name="Scaled">
+                <Panel>
+                    <player:WaitMark x:Name="Busy" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock x:Name="NoteText" Margin="44" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" IsHitTestVisible="False" />
+                    <Panel x:Name="Overlay" IsVisible="False" Background="#73000000">
+                        <Button x:Name="BackButton" Classes="film" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Click="OnBack">
+                            <Panel>
+                                <player:Glyph Icon="{x:Static player:FilmIcon.Return}" />
+                                <Ellipse x:Name="ChatDot" Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-1,-2,0"
+                                         Fill="{DynamicResource AccentTextBrush}" IsVisible="False" />
+                            </Panel>
+                        </Button>
+                        <Button x:Name="CloseButton" Classes="film" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Click="OnClose">
+                            <player:Glyph Icon="{x:Static player:FilmIcon.Close}" />
+                        </Button>
+                        <Button x:Name="PlayButton" Classes="film" Width="48" Height="48" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Click="OnPlay">
+                            <player:Glyph x:Name="PlayGlyph" Size="28" Icon="{x:Static player:FilmIcon.Play}" />
+                        </Button>
+                    </Panel>
+                    <player:NewsLine x:Name="News" Margin="8,0,8,14" HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                    <player:ThinLine x:Name="Line" VerticalAlignment="Bottom" Fill="{DynamicResource AccentTextBrush}" />
+                </Panel>
+            </LayoutTransformControl>
+        </Panel>
+    </ThemeVariantScope>
+</Window>

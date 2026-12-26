@@ -59,10 +59,10 @@ public class ConnectionMonitor(private val api: Api, private val time: TimeSourc
     public val state: StateFlow<ConnectionState> = _state.asStateFlow()
 
     // Held up for a slow collector rather than dropped: a later event can depend on an earlier one.
-    private val _events = MutableSharedFlow<String>(extraBufferCapacity = EVENT_BUFFER)
+    private val _events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = EVENT_BUFFER)
 
-    /** The server's events by name. A device gets one connection, so this is the only way to hear them. */
-    public val events: SharedFlow<String> = _events.asSharedFlow()
+    /** The server's events. A device gets one connection, so this is the only way to hear them. */
+    public val events: SharedFlow<ServerEvent> = _events.asSharedFlow()
 
     private val _serverVersion = MutableStateFlow<Int?>(null)
 
@@ -176,8 +176,8 @@ public class ConnectionMonitor(private val api: Api, private val time: TimeSourc
         }
 
         val listened = apiCall {
-            api.events(onOpen = { move(ConnectionState.Connected) }).collect { name ->
-                if (name == SIGNED_OUT_EVENT) move(ConnectionState.SignedOut) else _events.emit(name)
+            api.events(onOpen = { move(ConnectionState.Connected) }).collect { event ->
+                if (event.name == SIGNED_OUT_EVENT) move(ConnectionState.SignedOut) else _events.emit(event)
             }
         }
         // The stream ended on its own, or failed. A final state reached meanwhile stays: move leaves it alone.

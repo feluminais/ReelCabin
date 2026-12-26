@@ -498,6 +498,18 @@ public sealed class SharingViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task WatchingNow_ALowerQuality_NamesIt()
+    {
+        await using var world = new SharingWorld();
+        var page = Open(world);
+
+        world.OpenStream(quality: "720p");
+
+        await Ui.WaitUntil(() => page.Watching.Count == 1);
+        Assert.Equal("0:00 · 720p", page.Watching[0].Position);
+    }
+
+    [AvaloniaFact]
     public async Task WatchingNow_RegistryBurst_RefreshesOnceASecond()
     {
         await using var world = new SharingWorld();

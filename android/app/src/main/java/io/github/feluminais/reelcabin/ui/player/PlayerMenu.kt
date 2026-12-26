@@ -7,6 +7,7 @@ import io.github.feluminais.reelcabin.party.PartyBar
  */
 internal class PlayerMenu(
     val onTracks: () -> Unit,
+    val onQuality: () -> Unit,
     val onEpisodes: () -> Unit,
     val onChapters: () -> Unit,
     val onSleepTimer: () -> Unit,
@@ -17,6 +18,8 @@ internal class PlayerMenu(
     val chaptersEnabled: Boolean = true,
     val sleepRemainingMin: Int? = null,
     val onPictureInPicture: (() -> Unit)? = null,
+    val endSkipsCredits: Boolean = true,
+    val onEndSkipsCreditsChange: (Boolean) -> Unit = {},
 )
 
 /** Overlay lifecycle and navigation callbacks shared across [PlayerControls] sub-bars. */
@@ -27,9 +30,12 @@ internal class ControlsCallbacks(
     val onInteract: () -> Unit,
     val onHoldOpenChange: (Boolean) -> Unit,
     val onFitToast: (Int) -> Unit,
-    val partyBar: PartyBar? = null,
-    val onPartyClick: () -> Unit = {},
+    val onTopCover: (Int) -> Unit = {},
+    val party: PartyPill? = null,
 )
+
+/** What the watch-together chip shows and opens. */
+internal class PartyPill(val bar: PartyBar, val unread: Int, val onClick: () -> Unit)
 
 /** Callbacks from the video gesture surface to playback and the screen. */
 internal class GestureCallbacks(

@@ -28,6 +28,9 @@ public static class FileExplorer
         return true;
     }
 
+    /// <summary>Opens a folder that is there.</summary>
+    public static void Open(string folder) => Start($"\"{folder}\"");
+
     // The deepest folder that holds every path. The first one's folder when they share none (different drives).
     internal static string? CommonFolder(IReadOnlyList<string> paths)
     {

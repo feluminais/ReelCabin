@@ -23,6 +23,9 @@ public static class FileExtras
         [".mp3"] = ExtraKind.Audio,
     };
 
+    /// <summary>What a file with this name holds, or null when it is neither subtitles nor sound.</summary>
+    public static ExtraKind? KindOf(string name) => Kinds.TryGetValue(Path.GetExtension(name), out var kind) ? kind : null;
+
     /// <summary>
     /// Files in the video's own folder named after it and a dot ("Heat.en.srt" for "Heat.mkv"), sorted by name. A file
     /// that is a link is left out: it could lead outside the library folder. A folder that can't be read has none.

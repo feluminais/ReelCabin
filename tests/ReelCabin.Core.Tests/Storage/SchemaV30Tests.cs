@@ -18,18 +18,22 @@ public sealed class SchemaV30Tests : IDisposable
     }
 
     /// <summary>Takes the tables of a new library back to what version 29 had.</summary>
-    internal static void DowngradeToV29(SqliteConnection connection) => connection.Execute(
-        """
-        DROP INDEX ix_watchlist_title;
-        ALTER TABLE watchlist RENAME TO watchlist_v30;
-        CREATE TABLE watchlist (
-            title_id INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
-            added_at TEXT    NOT NULL
-        );
-        INSERT INTO watchlist(title_id, added_at) SELECT title_id, added_at FROM watchlist_v30 WHERE user_id = 1;
-        DROP TABLE watchlist_v30;
-        PRAGMA user_version = 29;
-        """);
+    internal static void DowngradeToV29(SqliteConnection connection)
+    {
+        SchemaV31Tests.DowngradeToV30(connection);
+        connection.Execute(
+            """
+            DROP INDEX ix_watchlist_title;
+            ALTER TABLE watchlist RENAME TO watchlist_v30;
+            CREATE TABLE watchlist (
+                title_id INTEGER PRIMARY KEY REFERENCES titles(id) ON DELETE CASCADE,
+                added_at TEXT    NOT NULL
+            );
+            INSERT INTO watchlist(title_id, added_at) SELECT title_id, added_at FROM watchlist_v30 WHERE user_id = 1;
+            DROP TABLE watchlist_v30;
+            PRAGMA user_version = 29;
+            """);
+    }
 
     [Fact]
     public void SchemaV30_Upgrade_GivesTheOwnerEverySavedTitle_AndNobodyElseAny()
@@ -49,7 +53,7 @@ public sealed class SchemaV30Tests : IDisposable
         SqliteConnection.ClearAllPools();
 
         var upgraded = new LibraryDatabase(DbPath);
-        using (var connection = upgraded.Open()) Assert.Equal(30, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        using (var connection = upgraded.Open()) Assert.Equal(31, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(
             [
                 new SavedTitle(20, TitleKind.Show, new DateTime(2026, 4, 2, 0, 0, 0, DateTimeKind.Utc)),

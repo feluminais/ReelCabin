@@ -1,6 +1,7 @@
 package io.github.feluminais.reelcabin.downloads
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -31,7 +32,12 @@ public enum class DownloadProblem { DownloadsOff, NoSpace, NotShared, Missing, U
  * server may play it. [version] is the server's stamp of the bytes when it was queued.
  *
  * [fileName] is the name on the server, which gives the kept file its extension. [localName] is the kept file's name in
- * the downloads folder once it is whole. [queuedAt] orders the queue.
+ * the downloads folder once it is whole. [queuedAt] orders the queue. [creditsStartS] is where the closing credits start,
+ * as the server knew it when it was queued.
+ *
+ * [quality] is the lower quality it is downloaded at, by the server's id of it, and null for the file as it is.
+ * [copyPercent] is how far the PC is with the copy at that quality, and null while it isn't making one. Until the copy is
+ * made, [sizeBytes] is an estimate.
  */
 @Entity(tableName = "downloads")
 public data class Download(
@@ -49,7 +55,16 @@ public data class Download(
     val fileName: String,
     val localName: String? = null,
     val queuedAt: Long = 0,
+    val creditsStartS: Double? = null,
+    val quality: String? = null,
+    val copyPercent: Int? = null,
 )
+
+/** How far the PC is with the copy it makes first, or else how much of the file is on the phone. */
+internal val Download.percent: Int
+    get() = copyPercent ?: if (sizeBytes > 0) (doneBytes * WHOLE / sizeBytes).toInt().coerceIn(0, WHOLE) else 0
+
+private const val WHOLE = 100
 
 /**
  * The table of downloads. The rules for what changes live in [DownloadsRepository], which reads and writes whole rows,
@@ -77,7 +92,7 @@ public interface DownloadDb {
     public suspend fun deleteAll()
 }
 
-@Database(entities = [Download::class], version = 1, exportSchema = true)
+@Database(entities = [Download::class], version = 2, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2)])
 public abstract class DownloadDatabase : RoomDatabase() {
     public abstract fun downloads(): DownloadDb
 
