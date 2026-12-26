@@ -94,11 +94,12 @@ function Get-DotnetBuildCaps([switch]$Full) {
 }
 
 # Arguments for gradlew. The Gradle daemon is a separate long-lived process that does not inherit this priority:
-# --priority low gives it, and every process it starts, low priority, and it stops after 10 idle minutes instead of 3
-# hours. Test forks need no cap: Gradle runs one fork (maxParallelForks 1) with a 512 MB heap unless told otherwise.
+# --priority low gives it, and every process it starts, low priority. It and the Kotlin daemon hold about 6 GB, so they
+# stop after 1 idle minute instead of 3 hours. Test forks need no cap: Gradle runs one fork (maxParallelForks 1) with a
+# 512 MB heap unless told otherwise.
 function Get-GradleCaps([switch]$Full) {
     if (Test-HostedRunner) { return @() }
-    $caps = @('--priority', 'low', '-Dorg.gradle.daemon.idletimeout=600000')
+    $caps = @('--priority', 'low', '-Dorg.gradle.daemon.idletimeout=60000')
     if (-not $Full) { $caps += '--max-workers=6' }
     return $caps
 }
