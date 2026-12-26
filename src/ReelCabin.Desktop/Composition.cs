@@ -4,6 +4,7 @@ using System.Text;
 using ReelCabin.Core;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Addons;
 using ReelCabin.Core.Credits;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Library;
@@ -49,6 +50,9 @@ public sealed record DataPaths(string Database, string Settings, string Images, 
     /// <summary>Pictures chosen for people, next to the settings file. Like <see cref="Posters"/>, nothing here can be fetched again.</summary>
     public string People => Path.Combine(Path.GetDirectoryName(Settings) ?? ".", "people");
 
+    /// <summary>The modules added on the Addons page, next to the settings file.</summary>
+    public string Addons => Path.Combine(Path.GetDirectoryName(Settings) ?? ".", "addons");
+
     /// <summary>
     /// A viewer's unsent progress, next to the settings file. It holds bare file ids that mean nothing on another server or
     /// to another account, so each pair has its own file. The name is a hash because an account name can be anything.
@@ -65,7 +69,9 @@ public sealed record DataPaths(string Database, string Settings, string Images, 
 /// <param name="RescanAll">The palette's "Rescan library", or null when this PC has nothing to scan.</param>
 /// <param name="Folders">The Folders page, or null when the folders are on someone else's PC.</param>
 /// <param name="Sharing">The Sharing page, which only the owner's PC has.</param>
-internal sealed record ShellParts(Func<Task> IdentifyPending, Func<Task>? RescanAll, FoldersViewModel? Folders, SharingViewModel? Sharing);
+/// <param name="Addons">The Addons page, or null on a joined PC: addons work on the library's files, which are on the owner's.</param>
+internal sealed record ShellParts(
+    Func<Task> IdentifyPending, Func<Task>? RescanAll, FoldersViewModel? Folders, SharingViewModel? Sharing, AddonsViewModel? Addons);
 
 /// <summary>
 /// Builds the service graph. Every Core service is a singleton. Building and resolving starts nothing (no scan, no
@@ -380,6 +386,8 @@ public static class Composition
                 findByTitle: sp.GetRequiredService<FileStore>().PathByName);
         });
 
+        services.AddSingleton(sp => new AddonManager(
+            paths.Addons, sp.GetRequiredService<SettingsStore>(), AppVersion.Running, sp.GetRequiredService<ActivityHub>()));
         AddSharing(services, paths);
 
         services.AddSingleton(FolderRecheck.Default);
@@ -439,12 +447,23 @@ public static class Composition
         });
         services.AddSingleton(sp =>
         {
+            var dialogs = sp.GetRequiredService<Dialogs>();
+            return new AddonsViewModel(
+                sp.GetRequiredService<AddonManager>(),
+                sp.GetRequiredService<ActivityHub>(),
+                dialogs.PickAddonAsync,
+                (prompt, danger) => dialogs.ConfirmAsync(prompt.Question, prompt.Yes, danger, prompt.Detail),
+                FileExplorer.Open);
+        });
+        services.AddSingleton(sp =>
+        {
             var host = sp.GetRequiredService<AppHost>();
             return new ShellParts(
                 () => Task.Run(host.IdentifyPendingAsync),
                 sp.GetRequiredService<FolderActions>().RescanAllAsync,
                 sp.GetRequiredService<FoldersViewModel>(),
-                sp.GetRequiredService<SharingViewModel>());
+                sp.GetRequiredService<SharingViewModel>(),
+                sp.GetRequiredService<AddonsViewModel>());
         });
         services.AddSingleton(sp =>
         {
@@ -687,7 +706,8 @@ public static class Composition
                 sp.GetRequiredService<AppCapabilities>(),
                 sp.GetService<ConnectionPanelViewModel>(),
                 sp.GetService<IFacetSearch>(),
-                guide);
+                guide,
+                parts.Addons);
         });
     }
 
@@ -744,7 +764,8 @@ public static class Composition
                 sp.GetRequiredService<Connectivity>(),
                 sp.GetRequiredService<TimeProvider>()),
             sp.GetRequiredService<IMediaInfoProbe>(),
-            sp.GetRequiredService<CreditsStore>()));
+            sp.GetRequiredService<CreditsStore>(),
+            () => sp.GetRequiredService<AddonManager>().Quality));
         services.AddSingleton(sp =>
         {
             var owner = sp.GetRequiredService<LocalLibrary>();

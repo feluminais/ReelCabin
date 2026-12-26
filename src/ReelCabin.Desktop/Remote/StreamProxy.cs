@@ -26,7 +26,7 @@ namespace ReelCabin.Desktop.Remote;
 /// <param name="api">The server.</param>
 /// <param name="port">The loopback port, or 0 for any free one.</param>
 /// <param name="time">The clock, or null for the real one.</param>
-public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time = null) : IStreamUrls, IAsyncDisposable
+public sealed partial class StreamProxy(ApiClient api, int port = 0, TimeProvider? time = null) : IStreamUrls, IAsyncDisposable
 {
     private const int BufferBytes = 64 * 1024;
 
@@ -65,10 +65,14 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
         return Task.Run(() => HandOutAsync(fileId, fileName)).GetAwaiter().GetResult();
     }
 
-    public int? FileOf(string locator) => _files.TryGetValue(locator, out var fileId) ? fileId : null;
+    public int? FileOf(string locator) =>
+        _files.TryGetValue(locator, out var fileId) ? fileId
+        : _folders.TryGetValue(FolderOf(locator), out var folder) ? folder.FileId
+        : null;
 
     public void Release(string url)
     {
+        foreach (var folder in _folders.Values.Where(folder => folder.Url == url)) _ = ReleaseQualityAsync(folder.Address);
         if (_files.TryRemove(url, out _) && _files.IsEmpty) _ = Task.Run(StopIfUnusedAsync);
     }
 
@@ -133,7 +137,9 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
     /// drops its request on every seek, so nothing that happens on its side may read as the stream breaking.
     /// </summary>
     /// <returns>The bytes copied, and whether the server cut the body.</returns>
-    private static async Task<(long Copied, bool Cut)> CopyAsync(HttpResponseMessage from, HttpResponse to, byte[] buffer, CancellationToken player)
+    /// <param name="skip">How many bytes at the start to leave out.</param>
+    private static async Task<(long Copied, bool Cut)> CopyAsync(
+        HttpResponseMessage from, HttpResponse to, byte[] buffer, CancellationToken player, long skip = 0)
     {
         var copied = 0L;
         try
@@ -141,9 +147,11 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
             await using var body = await from.Content.ReadAsStreamAsync(player);
             while (await body.ReadAsync(buffer, player) is var read and > 0)
             {
+                var left = (int)Math.Min(skip, read);
+                skip -= left;
                 try
                 {
-                    await to.Body.WriteAsync(buffer.AsMemory(0, read), player);
+                    await to.Body.WriteAsync(buffer.AsMemory(left, read - left), player);
                 }
                 catch (Exception e) when (e is IOException or OperationCanceledException)
                 {
@@ -249,7 +257,11 @@ public sealed class StreamProxy(ApiClient api, int port = 0, TimeProvider? time 
     private async Task ServeAsync(HttpContext context, CancellationToken stopping)
     {
         var url = _origin + context.Request.Path;
-        if (!_files.TryGetValue(url, out var fileId))
+        if (_folders.TryGetValue(FolderOf(url), out var folder) && HttpMethods.IsGet(context.Request.Method))
+        {
+            await ServeQualityAsync(context, folder, url[folder.Address.Length..], stopping);
+        }
+        else if (!_files.TryGetValue(url, out var fileId))
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
         }

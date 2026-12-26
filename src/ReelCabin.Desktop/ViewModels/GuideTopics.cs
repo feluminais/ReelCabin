@@ -27,6 +27,7 @@ public enum GuidePage
     WatchTogether,
     Android,
     Settings,
+    Addons,
 }
 
 /// <summary>What the guide shows for one page.</summary>
@@ -663,5 +664,31 @@ public static class GuideTopics
                 ]),
             ],
             new("Open Settings", MainWindowViewModel.SettingsPage)),
+
+        new(GuidePage.Addons, "Settings", "Addons",
+            "An addon is an .rcmod file that adds a feature.",
+            [
+                new(null,
+                [
+                    "In Addons, click Add addon (the plus at the top right).",
+                    "Pick the file.",
+                    "Choose Add. The addon gets full access to this PC, so only add one from someone you trust.",
+                ], Numbered: true),
+                new("An addon's buttons", [], Table: new(
+                    ["Button", "What it does"],
+                    [
+                        new("Disable", ["Stops the addon. Enable starts it again."]),
+                        new("Remove", ["Deletes the addon's file and its settings."], FallbackIcon: "IconRemoveFromLibrary"),
+                    ],
+                    [8, 26])),
+                new("Notes",
+                [
+                    "Update an addon: add the newer file. It replaces the old one.",
+                    "Open addons folder (the folder icon at the top right): shows the addon files. One you put there yourself is listed after a restart and stays disabled until you choose Enable.",
+                    "Stopped working (on an addon's row): choose Enable to start it again.",
+                    "Addons run on the PC that holds the library. A PC that joined one has no Addons page.",
+                ]),
+            ],
+            new("Open Addons", MainWindowViewModel.AddonsPage)),
     ];
 }

@@ -51,6 +51,9 @@
         <DataTemplate DataType="vm:SharingViewModel">
             <views:SharingView />
         </DataTemplate>
+        <DataTemplate DataType="vm:AddonsViewModel">
+            <views:AddonsView />
+        </DataTemplate>
         <DataTemplate DataType="vm:SettingsViewModel">
             <views:SettingsView />
         </DataTemplate>
@@ -143,6 +146,9 @@
         </Style>
         <Style Selector="Path.icon[Tag=Sharing]">
             <Setter Property="Data" Value="{StaticResource IconSharing}" />
+        </Style>
+        <Style Selector="Path.icon[Tag=Addons]">
+            <Setter Property="Data" Value="{StaticResource IconAddons}" />
         </Style>
         <Style Selector="Path.icon[Tag=Settings]">
             <Setter Property="Data" Value="M3.5 6.5 H16.5 M3.5 13.5 H16.5 M7 4.5 V8.5 M13 11.5 V15.5" />

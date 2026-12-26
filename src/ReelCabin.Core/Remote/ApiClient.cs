@@ -39,6 +39,7 @@ public sealed class ApiException(ApiErrorCode code, MetadataProblem? problem = n
         ApiErrorCode.Unreachable => "The server can't be reached.",
         ApiErrorCode.NameTaken => "That name is already taken.",
         ApiErrorCode.CollectionChanged => "The collection was changed elsewhere.",
+        ApiErrorCode.QualityBusy => "The server can't convert this video right now. Play the original file instead.",
         _ => "The server turned this down.",
     };
 }
@@ -98,6 +99,10 @@ public sealed class ApiClient(
 
     private string? _working;
     private int _listening;
+
+    /// <summary>Where the server last answered, or null before it has or when that is a name and not an address.</summary>
+    public IPAddress? ServerAddress =>
+        Volatile.Read(ref _working) is { } root && IPAddress.TryParse(new Uri(root).IdnHost, out var address) ? address : null;
 
     /// <summary>Blocks the caller. Safe on the UI thread, where a wait on an async call could deadlock.</summary>
     /// <exception cref="ApiException">The server refused.</exception>
@@ -341,6 +346,24 @@ public sealed class ApiClient(
         }
 
         return false;
+    }
+
+    /// <summary>As <see cref="OpenStreamAsync"/>, for any route that sends bytes.</summary>
+    /// <inheritdoc cref="OpenStreamAsync"/>
+    public Task<HttpResponseMessage> OpenAsync(string route, CancellationToken ct) =>
+        ExchangeAsync(root => Request(HttpMethod.Get, root + route), HttpCompletionOption.ResponseHeadersRead, blocking: false, ct, StreamHeadersTimeout);
+
+    /// <summary>
+    /// Opens a playback at a lower quality. It waits as long as for a stream: the server may have a drive to wake and
+    /// a conversion to start.
+    /// </summary>
+    /// <inheritdoc cref="Get{T}"/>
+    public async Task<OpenQualityReply> OpenQualityAsync(int fileId, OpenQualityRequest body, CancellationToken ct)
+    {
+        using var response = await ExchangeAsync(
+            root => Request(HttpMethod.Post, FormattableString.Invariant($"{root}files/{fileId}/quality"), body),
+            HttpCompletionOption.ResponseContentRead, blocking: false, ct, StreamHeadersTimeout);
+        return Read<OpenQualityReply>(response);
     }
 
     private static ApiErrorBody? ErrorIn(HttpResponseMessage response)

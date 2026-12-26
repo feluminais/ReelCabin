@@ -14,5 +14,21 @@
   "missing": false,
   "sizeBytes": 4294967296,
   "version": "100000000-8dd31d0f0c4a000",
-  "creditsStartS": 5710.25
+  "creditsStartS": 5710.25,
+  "quality": {
+    "sourceHeight": 2160,
+    "sourceBitsPerSecond": 18400000,
+    "choices": [
+      {
+        "id": "1080p",
+        "height": 1080,
+        "bitsPerSecond": 8000000
+      },
+      {
+        "id": "720p",
+        "height": 720,
+        "bitsPerSecond": 4000000
+      }
+    ]
+  }
 }

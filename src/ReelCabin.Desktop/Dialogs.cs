@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
+using ReelCabin.Core.Addons;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Players;
@@ -14,12 +15,13 @@ using ReelCabin.Desktop.Views;
 namespace ReelCabin.Desktop;
 
 /// <summary>
-/// The system dialogs the pages need: folder, program and picture pickers, yes or no questions (including the delete confirmation and "did you finish?"), the dialogs of a card's menu, and the default browser.
+/// The system dialogs the pages need: folder, program, addon and picture pickers, yes or no questions (including the delete confirmation and "did you finish?"), the dialogs of a card's menu, and the default browser.
 /// The main window sets <see cref="Owner"/> once it exists. Until then (and in tests) every dialog answers "no".
 /// </summary>
 public sealed class Dialogs
 {
     private static readonly FilePickerFileType Programs = new("Programs") { Patterns = ["*.exe"] };
+    private static readonly FilePickerFileType Addons = new("Addons") { Patterns = ["*" + AddonPackage.Extension] };
     private static readonly FilePickerFileType Pictures = new("Pictures") { Patterns = ["*.jpg", "*.jpeg", "*.png", "*.webp", "*.bmp"] };
     private static readonly FilePickerFileType TextFiles = new("Text files") { Patterns = ["*.txt"] };
 
@@ -47,15 +49,20 @@ public sealed class Dialogs
     }
 
     /// <summary>The program (an .exe) the user picked, or null when they cancelled.</summary>
-    public async Task<string?> PickProgramAsync()
+    public Task<string?> PickProgramAsync() => PickFileAsync("Choose a player", Programs);
+
+    /// <summary>The addon file the user picked, or null when they cancelled.</summary>
+    public Task<string?> PickAddonAsync() => PickFileAsync("Choose an addon", Addons);
+
+    private async Task<string?> PickFileAsync(string title, FilePickerFileType type)
     {
         if (Owner?.StorageProvider is not { } storage) return null;
 
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Choose a player",
+            Title = title,
             AllowMultiple = false,
-            FileTypeFilter = [Programs],
+            FileTypeFilter = [type],
         });
         return files.Count == 0 ? null : files[0].TryGetLocalPath();
     }

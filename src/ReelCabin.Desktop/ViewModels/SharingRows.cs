@@ -23,7 +23,7 @@ public sealed partial class WatchingRow(StreamSession session) : ObservableObjec
     /// <summary>Stop has been pressed, so another press has nothing to do.</summary>
     internal bool Stopping { get; set; }
 
-    /// <summary>"12:05 of 1:30:00", "12:05" while the length isn't known, or "Downloading".</summary>
+    /// <summary>"12:05 of 1:30:00", "12:05" while the length isn't known, or "Downloading". A lower quality follows: "12:05 · 720p".</summary>
     [ObservableProperty]
     public partial string Position { get; private set; } = "";
 
@@ -36,6 +36,7 @@ public sealed partial class WatchingRow(StreamSession session) : ObservableObjec
         Position = now.IsDownload ? "Downloading"
             : now.DurationS > 0 ? $"{TimeText.Format(now.PositionS)} of {TimeText.Format(now.DurationS)}"
             : TimeText.Format(now.PositionS);
+        if (now.Quality is { } quality) Position += $" · {quality}";
         Speed = string.Create(CultureInfo.InvariantCulture, $"{now.MbitPerSecond:0.0} Mbit/s");
     }
 }

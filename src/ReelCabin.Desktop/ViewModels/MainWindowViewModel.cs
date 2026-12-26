@@ -38,6 +38,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public const string ReviewPage = "Review";
     public const string FoldersPage = "Folders";
     public const string SharingPage = "Sharing";
+    public const string AddonsPage = "Addons";
     public const string SettingsPage = "Settings";
 
     /// <summary>How long after a results page is left the next one opens with its filters.</summary>
@@ -78,7 +79,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         AppCapabilities? capabilities = null,
         ConnectionPanelViewModel? connection = null,
         IFacetSearch? facets = null,
-        GuideViewModel? guide = null)
+        GuideViewModel? guide = null,
+        AddonsViewModel? addons = null)
     {
         Guide = guide;
         _capabilities = capabilities ?? AppCapabilities.Local;
@@ -167,6 +169,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             _pages[SharingPage] = sharing;
             sidebar.Add(new NavItem(SharingPage, "Sharing"));
+        }
+
+        if (addons is not null)
+        {
+            _pages[AddonsPage] = addons;
+            sidebar.Add(new NavItem(AddonsPage, "Addons"));
         }
 
         sidebar.Add(new NavItem(SettingsPage, "Settings"));

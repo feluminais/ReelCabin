@@ -290,7 +290,7 @@ public sealed class RemoteCompositionTests
 
         var shell = viewer.Services.GetRequiredService<MainWindowViewModel>();
 
-        Assert.DoesNotContain(shell.NavItems, item => item.Key == MainWindowViewModel.SharingPage);
+        Assert.DoesNotContain(shell.NavItems, item => item.Key is MainWindowViewModel.SharingPage or MainWindowViewModel.AddonsPage);
         Assert.Null(shell.Guide); // the owner's keys answer for a viewer
         Assert.NotNull(viewer.Services.GetRequiredService<ReelCabin.Core.Updates.UpdateChecker>()); // viewers hear of releases too
         Assert.False(viewer.Services.GetRequiredService<SettingsViewModel>().CanOpenKeyGuide);
@@ -304,7 +304,8 @@ public sealed class RemoteCompositionTests
         var shell = world.Services.GetRequiredService<MainWindowViewModel>();
 
         Assert.Contains(shell.NavItems, item => item.Key == MainWindowViewModel.FoldersPage);
-        Assert.Contains(shell.NavItems, item => item.Key == MainWindowViewModel.SharingPage);
+        Assert.Equal([MainWindowViewModel.SharingPage, MainWindowViewModel.AddonsPage, MainWindowViewModel.SettingsPage],
+            shell.NavItems.Select(item => item.Key).TakeLast(3));
         Assert.NotNull(world.Services.GetRequiredService<AppHost>());
         Assert.NotNull(world.Services.GetRequiredService<LibraryScanner>());
         Assert.NotNull(world.Services.GetRequiredService<PlayerExitPrompt>());

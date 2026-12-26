@@ -68,8 +68,12 @@ public static class RemoteComposition
             sp.GetRequiredService<TimeProvider>(),
             () => !ConnectionMonitor.IsFinal(sp.GetRequiredService<ConnectionMonitor>().State),
             sp.GetRequiredService<ActivityHub>()));
+        services.AddSingleton(sp => new ConnectionSpeedTest(sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new RemotePlaybackSource(
-            sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<StreamProxy>(), sp.GetRequiredService<ProgressOutbox>()));
+            sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<StreamProxy>(), sp.GetRequiredService<ProgressOutbox>(),
+            sp.GetRequiredService<ConnectionSpeedTest>()));
+        // Only here: a PC with its own library plays its files as they are.
+        services.AddSingleton<IQualitySource>(sp => sp.GetRequiredService<RemotePlaybackSource>());
         services.AddSingleton(sp => new PlaybackService(
             sp.GetRequiredService<RemotePlaybackSource>(),
             sp.GetRequiredService<ProgressOutbox>(),
@@ -81,7 +85,7 @@ public static class RemoteComposition
         services.AddSingleton<IPartyService>(sp => new RemotePartyService(sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<ConnectionMonitor>()));
 
         services.AddSingleton(sp => AppCapabilities.Remote(sp.GetRequiredService<ConnectionMonitor>()));
-        services.AddSingleton(new ShellParts(() => Task.CompletedTask, RescanAll: null, Folders: null, Sharing: null));
+        services.AddSingleton(new ShellParts(() => Task.CompletedTask, RescanAll: null, Folders: null, Sharing: null, Addons: null));
         services.AddSingleton(sp => new RemoteHost(
             sp.GetRequiredService<ActivityHub>(),
             sp.GetRequiredService<ConnectionMonitor>(),

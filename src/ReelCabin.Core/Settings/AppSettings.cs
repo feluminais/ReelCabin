@@ -207,6 +207,9 @@ public sealed record AppSettings
 
     public SharingSettings Sharing { get; init; } = new();
 
+    /// <summary>The modules on the Addons page, by their id.</summary>
+    public IReadOnlyDictionary<string, AddonSettings>? Addons { get; init; }
+
     /// <summary>Whose library this PC shows. Unset until someone chooses. A PC that already has a library then stays local.</summary>
     public AppMode Mode { get; init; }
 

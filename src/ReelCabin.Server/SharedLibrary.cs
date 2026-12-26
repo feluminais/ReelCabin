@@ -1,3 +1,4 @@
+using ReelCabin.Addons;
 using ReelCabin.Core.Credits;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
@@ -17,7 +18,8 @@ namespace ReelCabin.Server;
 /// <param name="Prefetch">Fetches images ahead while the server listens, or null to fetch them only as viewers ask.</param>
 /// <param name="Probe">Reads what is in a video file. Null answers no Media info.</param>
 /// <param name="Credits">Where the credits of each file start. Null answers that for none.</param>
+/// <param name="Quality">The module that plays files at a lower quality, asked for per request: it can be turned off at any time.</param>
 public sealed record SharedLibrary(
     LocalLibrary Owner, ViewerAccess Access, FileStore Files, ProgressStore Progress, Func<Viewer, ISearchService> SearchFor, ImageCache Images,
     Func<Viewer, Watchlist> SavedFor, ImagePrefetch? Prefetch = null, IMediaInfoProbe? Probe = null,
-    CreditsStore? Credits = null);
+    CreditsStore? Credits = null, Func<IQualityAddon?>? Quality = null);

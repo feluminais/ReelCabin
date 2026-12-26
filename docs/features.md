@@ -187,3 +187,9 @@ three errors in a row and goes on later.
 - The PC stays awake while someone streams or downloads from it. **Settings > Performance**, under **Don't sleep while**,
   turns that off, or also keeps it awake while sharing is on, something is playing, or ReelCabin is open or in the tray.
   The screen can still turn off.
+
+## Addons
+
+- **Addons** in the sidebar adds features from `.rcmod` files. An addon gets full access to the PC, so ReelCabin asks before
+  it runs one for the first time. Each can be disabled or removed, and one that fails is turned off while the app goes on.
+- A PC that joined someone's library has no Addons page: addons run where the files are.

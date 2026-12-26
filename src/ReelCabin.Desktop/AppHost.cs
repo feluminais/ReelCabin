@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Addons;
 using ReelCabin.Core.Credits;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Library;
@@ -47,7 +48,8 @@ public sealed class AppHost(
     KeepAwake? awake = null,
     FieldsBackfill? fields = null,
     MetadataRenewal? renewal = null,
-    CreditsBackfill? credits = null)
+    CreditsBackfill? credits = null,
+    AddonManager? addons = null)
 {
     // "Rescan library" scans every enabled folder again, and a scan that works clears the failure.
     private const string RescanHint = "Press Rescan library in the status bar to scan it again.";
@@ -69,6 +71,7 @@ public sealed class AppHost(
     private Task _startup = Task.CompletedTask;
     private Task _backfill = Task.CompletedTask;
     private Task _renewing = Task.CompletedTask;
+    private Task _addons = Task.CompletedTask;
     private int _lastPending;
     private int _lastSource;
     private int _lastService;
@@ -112,6 +115,7 @@ public sealed class AppHost(
 
         updates?.Start(); // needs no library
         awake?.Start(playback, sharing);
+        if (addons is not null) _addons = Task.Run(() => addons.StartAsync(_stopping.Token)); // beside startup: a module can take its time
         _startup = Task.Run(() => RunStartupAsync(_stopping.Token));
     }
 
@@ -154,6 +158,8 @@ public sealed class AppHost(
 
         if (_recheckTimer is { } timer) await timer.DisposeAsync().ConfigureAwait(false); // after startup, which creates it
         await sharing.StopForExitAsync().ConfigureAwait(false); // after startup, which may be resuming it
+        await _addons.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (addons is not null) await addons.DisposeAsync().ConfigureAwait(false); // after sharing, whose viewers use them
         watcher.Dispose();
         identification.Dispose();
         connectivity.Dispose();

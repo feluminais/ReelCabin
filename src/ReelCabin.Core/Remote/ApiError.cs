@@ -42,6 +42,11 @@ public enum ApiErrorCode
 
     /// <summary>The collection was changed on another device since the revision the edit names. Nothing was saved.</summary>
     CollectionChanged,
+
+    /// <summary>
+    /// The PC converts as many videos as it can at once, or this one is too slow to convert. The file itself still plays.
+    /// </summary>
+    QualityBusy,
 }
 
 /// <param name="Code">Required, because an enum left out would read as its first member.</param>

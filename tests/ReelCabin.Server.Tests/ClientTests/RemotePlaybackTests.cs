@@ -94,6 +94,10 @@ public sealed class RemotePlaybackTests
 
         public void Release(string url) => Released.Add(url);
 
+        public string QualityUrlFor(string url, string session) => throw new NotSupportedException();
+
+        public Task ReleaseQualityAsync(string folder) => Task.CompletedTask;
+
         /// <summary>The stream behind the newest URL failed.</summary>
         public void Fail(int fileId, ApiErrorCode code) => Fail(fileId, Handed[^1], code);
 
