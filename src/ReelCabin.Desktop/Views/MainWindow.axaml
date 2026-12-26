@@ -5,6 +5,7 @@
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:controls="using:ReelCabin.Desktop.Controls"
         xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+        xmlns:player="using:ReelCabin.Desktop.Player"
         xmlns:views="using:ReelCabin.Desktop.Views"
         mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="760"
         x:Class="ReelCabin.Desktop.Views.MainWindow"
@@ -264,7 +265,8 @@
 
     <!-- Root takes the focus from a text box when the viewer presses empty space (it is no tab stop). -->
     <Panel x:Name="Root" Background="Transparent" Focusable="True" IsTabStop="False" PointerPressed="OnRootPressed">
-        <DockPanel>
+        <!-- Out of sight while a film covers it, so nothing in it is drawn or takes keys. -->
+        <DockPanel IsVisible="{Binding !IsFilmOpen}">
             <!-- Status bar: always visible. The button at the left rescans the library. The key segment opens Settings and
                  the sharing segment opens Sharing. The rest toggles the activity panel. A problem segment (red) shows
                  warnings and errors logged since the panel was last open. -->
@@ -537,5 +539,7 @@
             <views:SearchPalette x:Name="Palette" DataContext="{Binding Search}"
                                  Width="600" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,80,0,24" />
         </Border>
+
+        <player:PlayerView x:Name="Film" IsVisible="{Binding IsFilmOpen}" />
     </Panel>
 </Window>

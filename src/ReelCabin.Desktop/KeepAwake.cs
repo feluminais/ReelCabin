@@ -8,7 +8,7 @@ namespace ReelCabin.Desktop;
 /// <summary>
 /// Holds the PC awake while one of the cases chosen in <see cref="KeepAwakeSettings"/> applies, and lets go as soon as
 /// none does. <see cref="StreamRegistry"/> reports its streams as holds. Only sleep is held back: the players keep the
-/// screen on themselves while a video plays.
+/// screen on themselves while a video plays, and <see cref="Player.FilmHost"/> does for the built-in one.
 /// </summary>
 public sealed class KeepAwake : ISleepBlocker
 {

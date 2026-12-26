@@ -143,6 +143,7 @@ public static class GuideTopics
     public static GuideTable PlayerTable { get; } = new(
         ["Player", "Position saved", "Opened yourself", "Joined library", "Watch together"],
         [
+            new("Built-in player", ["Yes", "No", "Yes", "Yes"], [PlayerDetector.BuiltInId]),
             new("MPC-HC, MPC-BE", ["Yes", "Yes (web interface on)", "Yes", "Yes"], ["mpc-hc", "mpc-be"], "PlayerIconMpc"),
             new("mpv, mpv.net", ["Yes", "Yes (after editing mpv.conf)", "Yes", "Yes"], ["mpv", PlayerDetector.MpvNetId], "PlayerIconMpv"),
             new("VLC", ["Yes", "Yes (web interface on, password set)", "Yes", "Yes"], ["vlc"], "PlayerIconVlc"),

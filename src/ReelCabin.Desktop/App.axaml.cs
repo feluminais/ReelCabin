@@ -3,13 +3,16 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Settings;
+using ReelCabin.Desktop.Player;
 using ReelCabin.Desktop.Remote;
 using ReelCabin.Desktop.Sharing;
 using ReelCabin.Desktop.Sizing;
 using ReelCabin.Desktop.ViewModels;
 using ReelCabin.Desktop.Views;
+using ReelCabin.Server;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ReelCabin.Desktop;
@@ -126,7 +129,8 @@ public partial class App : Application
             _settingsKept = null;
         }
 
-        var window = new MainWindow { DataContext = services.GetRequiredService<MainWindowViewModel>() };
+        var shell = services.GetRequiredService<MainWindowViewModel>();
+        var window = new MainWindow { DataContext = shell };
         // Both are kept alive by the window and settings events they listen to.
         _ = new WindowSize(window, services.GetRequiredService<SettingsStore>());
         _ = new UiSizeController(window, services.GetRequiredService<SettingsStore>(), Resources);
@@ -156,6 +160,9 @@ public partial class App : Application
         _tray = tray;
         TrayIcon.SetIcons(this, [tray.Icon]);
         window.ToTrayRequested += tray.HideToTray;
+        var players = services.GetRequiredService<BuiltInPlayers>();
+        _ = new FilmHost(players, window, window.Film, open => shell.IsFilmOpen = open, tray.ShowWindow, new SleepBlocker(screen: true));
+        _ = Task.Run(players.Warm);
         var closing = new ShellClosing(tray, services.GetService<PlayerExitPrompt>(), services.GetRequiredService<Core.Playback.IPlaybackService>());
         window.Closing += (sender, e) =>
         {

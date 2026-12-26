@@ -461,11 +461,12 @@ public sealed class StreamRegistryTests
         Assert.DoesNotContain("library", line, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Blocker_HoldsAndClearsOnOneThreadOfItsOwn()
+    [Theory]
+    [InlineData(false, 0x80000001)]
+    [InlineData(true, 0x80000003)] // and the screen
+    public void Blocker_HoldsAndClearsOnOneThreadOfItsOwn(bool screen, uint held)
     {
         const uint Continuous = 0x80000000;
-        const uint SystemRequired = 0x00000001;
         var calls = new System.Collections.Concurrent.ConcurrentQueue<(int Thread, uint Flags)>();
         using var cleared = new ManualResetEventSlim();
         var blocker = new SleepBlocker(flags =>
@@ -473,7 +474,7 @@ public sealed class StreamRegistryTests
             calls.Enqueue((Environment.CurrentManagedThreadId, flags));
             if (flags == Continuous) cleared.Set();
             return 0;
-        });
+        }, screen);
 
         blocker.Hold();
         blocker.Hold();
@@ -481,7 +482,7 @@ public sealed class StreamRegistryTests
         blocker.Release();
 
         Assert.True(cleared.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
-        Assert.Equal([Continuous | SystemRequired, Continuous], calls.Select(call => call.Flags));
+        Assert.Equal([held, Continuous], calls.Select(call => call.Flags));
 
         // The state belongs to the calling thread, so a release from any other thread would clear nothing.
         var thread = Assert.Single(calls.Select(call => call.Thread).Distinct());

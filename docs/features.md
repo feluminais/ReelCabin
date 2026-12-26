@@ -185,4 +185,4 @@ three errors in a row and goes on later.
 - The status bar shows what the app is doing, such as scanning, identifying, offline or key missing.
 - The PC stays awake while someone streams or downloads from it. **Settings > Performance**, under **Don't sleep while**,
   turns that off, or also keeps it awake while sharing is on, something is playing, or ReelCabin is open or in the tray.
-  The screen can still turn off.
+  The screen can still turn off, except while the built-in player plays.

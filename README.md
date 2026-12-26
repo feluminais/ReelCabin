@@ -9,7 +9,8 @@ and lets you share your library with family on Windows or Android.
 
 ## Why ReelCabin
 
-- Keep using your usual player. ReelCabin can track supported players you open yourself.
+- Play films in the built-in player, or keep using your usual one. ReelCabin can track supported players you open
+  yourself.
 - Rename titles or fix a match in ReelCabin without changing your files or interrupting torrents.
 - Browse your library, watch local files and save your progress offline.
 
@@ -29,7 +30,7 @@ To watch someone else's library, choose **Join a shared library** when you open 
 2. Enter a free [TMDB or OMDb key](docs/api-keys.md) in the **API keys** guide that opens, or choose **Start without a key**
    there. **Add key** on **Home** opens it again.
 3. Choose **Add folder** again and select the folders that contain your movies and shows.
-4. ReelCabin picks an installed player. You can change it in **Settings**.
+4. Press **Play** on a title. It opens in the built-in player, and **Settings** has the other players on your PC.
 
 ## Identify
 
@@ -47,8 +48,9 @@ title, preview the file with **Play**, or leave it unmatched.
   <img src="docs/screenshots/episodes.webp" alt="Episode grids for Stranger Things, coloured by watch progress on the left and by ratings on the right" width="860">
 </p>
 
-ReelCabin resumes where you stopped in nine supported players: MPC-HC, MPC-BE, mpv, mpv.net, VLC, PotPlayer, Kodi,
-Media Player and Movies & TV. It marks a movie or episode as watched at 90%. [Supported players and setup](docs/players.md)
+ReelCabin resumes where you stopped, in its built-in player and in nine others: MPC-HC, MPC-BE, mpv, mpv.net, VLC,
+PotPlayer, Kodi, Media Player and Movies & TV. It marks a movie or episode as watched at 90%.
+[Supported players and setup](docs/players.md)
 
 Keep ReelCabin running on Windows to track progress or [share your library](#share). Use **Close to tray** to hide
 the window while it runs.

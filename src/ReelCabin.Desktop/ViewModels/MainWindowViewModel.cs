@@ -245,6 +245,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The title whose page was opened last. Null until one was.</summary>
     public int? OpenTitleId { get; private set; }
 
+    /// <summary>The built-in player covers the whole window. The pages wait under it, and take no keys.</summary>
+    [ObservableProperty]
+    public partial bool IsFilmOpen { get; set; }
+
     /// <summary>The Ctrl+F palette is open.</summary>
     [ObservableProperty]
     public partial bool IsSearchOpen { get; set; }
@@ -454,7 +458,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenSearch() => IsSearchOpen = true;
+    private void OpenSearch() => IsSearchOpen = !IsFilmOpen;
 
     [RelayCommand]
     private void CloseSearch() => IsSearchOpen = false;

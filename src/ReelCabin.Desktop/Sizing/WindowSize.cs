@@ -88,7 +88,8 @@ public sealed class WindowSize
 
     private void Note()
     {
-        if (!_window.IsVisible || _window.WindowState == WindowState.Minimized) return;
+        // Full screen is a film's. The window goes back to what it was before.
+        if (!_window.IsVisible || _window.WindowState is WindowState.Minimized or WindowState.FullScreen) return;
 
         _maximized = _window.WindowState == WindowState.Maximized;
         if (_window.WindowState == WindowState.Normal) _size = _window.ClientSize;

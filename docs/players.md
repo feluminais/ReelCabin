@@ -1,11 +1,12 @@
 # Players
 
-ReelCabin detects MPC-HC, MPC-BE, mpv, mpv.net, VLC, PotPlayer, Kodi, Media Player and Movies & TV, and tracks
-progress and resumes in those supported players. You can also browse to any `.exe` to launch files without
-progress tracking.
+ReelCabin has a player of its own, the built-in player, which plays a film inside its window. It also detects MPC-HC,
+MPC-BE, mpv, mpv.net, VLC, PotPlayer, Kodi, Media Player and Movies & TV, and tracks progress and resumes in all of
+them. You can also browse to any `.exe` to launch files without progress tracking.
 
 | Player | Play from ReelCabin | Resume | Progress saved while you watch | Followed when you open it yourself | Watch together | Tested with |
 | --- | --- | --- | --- | --- | --- | --- |
+| Built-in player | Yes | Yes | Yes | No | Yes | libmpv 0.42.0-303, 2026-12-26 |
 | MPC-HC | Yes | Yes | Yes | With its web interface on | Yes | 2.8.5, 2026-12-03 |
 | MPC-BE | Yes | Yes | Yes | With its web interface on | Yes | 1.9.3, 2026-12-03 |
 | mpv | Yes | Yes | Yes | With `input-ipc-server` set | Yes | 0.42.0, 2026-12-03 |
@@ -26,6 +27,7 @@ How ReelCabin talks to each player it starts:
 
 | Player | Through |
 | --- | --- |
+| Built-in player | libmpv, inside ReelCabin. Your `mpv.conf` is not read. |
 | MPC-HC | Its remote-control messages (slave mode). Default settings work. |
 | MPC-BE | The same messages as MPC-HC, which it is a fork of |
 | mpv | JSON IPC over a named pipe |
@@ -36,8 +38,12 @@ How ReelCabin talks to each player it starts:
 | Media Player, Movies & TV | Windows media controls, on Windows 10 1809 and later |
 
 Players are found in the standard install folders, the registry's uninstall entries and `PATH`; Media Player, Movies
-& TV and Kodi from the Microsoft Store are found among the installed Microsoft Store apps. You install the player yourself. When none is found,
-**Settings** and the status panel say so.
+& TV and Kodi from the Microsoft Store are found among the installed Microsoft Store apps. You install those players
+yourself.
+
+The built-in player plays until you pick another one in **Settings**. A player picked there stays picked. A build from
+source has the built-in player once [libmpv is fetched](development.md#windows-release). When no player is found, **Settings** and
+the status panel say so.
 
 Position is saved every few seconds, on pause, at the end of the stream and when the player closes. A file counts as
 watched at 90% of its duration. A file stopped before that point stays in progress.
@@ -47,6 +53,8 @@ that it reported no progress, and ReelCabin asks whether you finished.
 
 ## What each player does differently
 
+- **The built-in player** offers the subtitle files beside a film as tracks, also when the film comes from someone
+  else's library.
 - **mpv.net** opens the other files of the folder as a playlist and plays the next one when a file ends.
 - **PotPlayer** moves to the keyframe before the position you seek to, so it can land a few seconds early.
 - **Kodi** runs once per PC. A Kodi that is open takes the file, and stays open when ReelCabin stops playing.

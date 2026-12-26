@@ -426,7 +426,7 @@
                                 <StackPanel Spacing="12" HorizontalAlignment="Left">
                                     <StackPanel Spacing="8">
                                         <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Playback defaults" />
-                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="For MPC-HC, MPC-BE, mpv, mpv.net and VLC." TextWrapping="Wrap" />
+                                        <SelectableTextBlock IsTabStop="False" Classes="hint" Text="For the built-in player, MPC-HC, MPC-BE, mpv, mpv.net and VLC." TextWrapping="Wrap" />
                                     </StackPanel>
                                     <views:TrackPreferencesView DataContext="{Binding TrackPreferences}" />
                                 </StackPanel>
