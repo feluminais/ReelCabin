@@ -189,7 +189,9 @@ public sealed class FilmHost
         _model.Unfollow();
         if (player.State.Failed || _model.Problem is not null) return; // the page says why, until the viewer leaves it
 
-        await Task.Delay(NextFilmWait);
+        // A film whose stream or drive is slow takes longer to close, and the next one waits for that.
+        do await Task.Delay(NextFilmWait);
+        while (_player == player && _model.IsStarting);
         if (_player == player) Hide();
     }
 

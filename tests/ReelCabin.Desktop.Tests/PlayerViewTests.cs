@@ -192,6 +192,27 @@ public sealed class PlayerViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task ANextFilmThatIsSlowToStart_KeepsFullScreen()
+    {
+        Open();
+        var first = Play();
+        await Ui.WaitUntil(() => first.State.Open);
+        _window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.None);
+        var starts = new TaskCompletionSource();
+        _playback.PlayGate = starts.Task;
+        _model.PlayEpisode(new FilmEpisode(9, "Season 1", 2, "S1 E2", "The next one", false));
+        await first.DisposeAsync();
+        await Task.Delay(1000, TestContext.Current.CancellationToken);
+        Ui.Flush();
+        Assert.True(_covered);
+        Assert.Equal(WindowState.FullScreen, _window.WindowState);
+
+        starts.SetResult(); // and it couldn't start after all
+        await Ui.WaitUntil(() => !_covered);
+        Assert.Equal(WindowState.Normal, _window.WindowState);
+    }
+
+    [AvaloniaFact]
     public async Task ThePictureUnderThePointer_ShowsOverTheSeekBar_AndGoesWithTheFilm()
     {
         Open();
