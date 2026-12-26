@@ -20,6 +20,12 @@ public interface IPartyService
     /// </summary>
     event Action<PartyState>? StatePushed;
 
+    /// <summary>
+    /// There are new lines in the chat of the room this device is in. They can arrive out of order, or not at all, which
+    /// their ids tell. On a background thread.
+    /// </summary>
+    event Action<PartyLines>? LinesPushed;
+
     /// <summary>False on the sharing PC while sharing is off.</summary>
     bool Available { get; }
 
@@ -45,4 +51,10 @@ public interface IPartyService
     Task<PartyState?> ModerateAsync(string id, int targetId, PartyModeration action, CancellationToken ct);
 
     Task<PartyState?> ReportAsync(string id, PartyStatus status, CancellationToken ct);
+
+    /// <summary>Writes into the room's chat.</summary>
+    Task<PartySaid> SayAsync(string id, string text, CancellationToken ct);
+
+    /// <summary>The lines of the room's chat after <paramref name="after"/>, oldest first. Null for someone not in the room.</summary>
+    Task<IReadOnlyList<PartyMessage>?> GetMessagesAsync(string id, long after, CancellationToken ct);
 }

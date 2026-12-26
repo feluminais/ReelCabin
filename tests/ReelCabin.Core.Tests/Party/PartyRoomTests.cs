@@ -65,7 +65,7 @@ public sealed class PartyRoomTests
         var activity = room.Details(HostId, details.ActivityVersion).Activity;
         Assert.NotNull(activity);
         Assert.Equal(50, activity.Count);
-        Assert.Equal("Sam resumed playback", activity[0].Text);
+        Assert.Equal("Sam resumed", activity[0].Text);
     }
 
     // From fromMs up to toMs: every member reports each StatusEvery (those listed buffering, the rest ready) and the

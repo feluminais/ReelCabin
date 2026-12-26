@@ -1,3 +1,5 @@
+using System.Globalization;
+using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Party;
@@ -47,11 +49,23 @@ public enum CommandOutcome
 public sealed class PartyRoom
 {
     private const int ActivityLimit = 50;
+    private const int ChatLimit = 200;
+
+    // As many messages as one device may send within this time.
+    private const int MessagesAtOnce = 10;
+    private static readonly TimeSpan MessagesWithin = TimeSpan.FromSeconds(10);
+
+    // A member's skips closer together than this are one line in the chat.
+    private static readonly TimeSpan SkipsAreOne = TimeSpan.FromSeconds(5);
+
     private readonly List<Member> _members = [];
     private readonly Dictionary<int, PartyBlockedMember> _blocked = [];
     private readonly HashSet<int> _restricted = [];
     private readonly Queue<PartyActivity> _activity = new(ActivityLimit);
     private long _activityVersion;
+    private readonly List<PartyMessage> _chat = [];
+    private readonly Dictionary<int, Queue<long>> _saidMs = [];
+    private (long MessageId, int SeatId, long AtMs)? _lastSkip;
     private Member? _host;
     private Member? _holdFor;
     private long _holdSinceMs;
@@ -74,13 +88,14 @@ public sealed class PartyRoom
         ArgumentNullException.ThrowIfNull(host);
         Id = id;
         File = file;
+        host = Shown(host);
         _positionS = startS;
         _atMs = nowMs;
         _host = new Member(host, nowMs, leftBehind: false);
         _members.Add(_host);
         Seq = 1;
         _steeredSeq = 1;
-        Log(nowMs, $"{host.Name} opened the room");
+        Log(nowMs, $"{host.Name} opened the room", by: host.Id);
     }
 
     public string Id { get; }
@@ -88,6 +103,9 @@ public sealed class PartyRoom
     public PartyFile File { get; private set; }
 
     public long Seq { get; private set; }
+
+    /// <summary>The id of the newest line in the chat.</summary>
+    public long LastMessageId { get; private set; }
 
     public bool IsEmpty => _members.Count == 0;
 
@@ -112,7 +130,33 @@ public sealed class PartyRoom
         _holdFor?.Seat.Name, _ended,
         [.. _members.Select(m => new PartyMember(m.Seat.Id, m.Seat.Name, m.State, m == _host, Restricted(m)))],
         Find(you) is null ? -1 : you, nowMs,
-        LastActionBy: _lastActionBy, LastAction: _lastAction);
+        LastActionBy: _lastActionBy, LastAction: _lastAction, LastMessageId: LastMessageId);
+
+    /// <summary>The lines of the chat after <paramref name="after"/>, oldest first. It keeps the last <see cref="ChatLimit"/>.</summary>
+    public IReadOnlyList<PartyMessage> Messages(long after) => [.. _chat.Where(line => line.Id > after)];
+
+    /// <summary>Puts what a member wrote into the chat, as <see cref="PartyText.Clean"/> leaves it.</summary>
+    public PartySaid Say(int seatId, string text, long nowMs)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (Find(seatId) is not { } member)
+            return new PartySaid(SayOutcome.NotSeated);
+
+        var clean = PartyText.Clean(text);
+        if (clean.Length is 0 or > PartyText.LongestMessage)
+            return new PartySaid(SayOutcome.BadText);
+
+        // By device and not by member, who could leave and join again to start over.
+        if (!_saidMs.TryGetValue(seatId, out var said))
+            _saidMs.Add(seatId, said = new Queue<long>(MessagesAtOnce));
+        while (said.TryPeek(out var oldest) && Past(oldest, nowMs, MessagesWithin))
+            said.Dequeue();
+        if (said.Count == MessagesAtOnce)
+            return new PartySaid(SayOutcome.TooFast);
+
+        said.Enqueue(nowMs);
+        return new PartySaid(SayOutcome.Said, AddLine(nowMs, clean, seatId, member.Seat.Name));
+    }
 
     public PartySummary Summary() =>
         new(Id, File.FileId, File.TitleId, File.Title, _host?.Seat.Name ?? "", _members.Count);
@@ -125,8 +169,9 @@ public sealed class PartyRoom
             return false;
 
         var before = Look();
+        seat = Shown(seat);
         _members.Add(new Member(seat, nowMs, leftBehind: _started));
-        Log(nowMs, $"{seat.Name} joined");
+        Log(nowMs, $"{seat.Name} joined", by: seat.Id);
         return Moved(before);
     }
 
@@ -160,13 +205,14 @@ public sealed class PartyRoom
             var text = command.Kind switch
             {
                 PartyCommandKind.Start => $"{member.Seat.Name} started playback",
-                PartyCommandKind.Play => $"{member.Seat.Name} resumed playback",
-                PartyCommandKind.Pause => $"{member.Seat.Name} paused playback",
-                PartyCommandKind.Seek => $"{member.Seat.Name} skipped to {TimeSpan.FromSeconds(_positionS):h\\:mm\\:ss}",
+                PartyCommandKind.Play => $"{member.Seat.Name} resumed",
+                PartyCommandKind.Pause => $"{member.Seat.Name} paused",
+                PartyCommandKind.Seek => $"{member.Seat.Name} went to {TimeText(_positionS)}",
                 _ => $"{member.Seat.Name} continued without waiting",
             };
-            Log(nowMs, text);
+            Log(nowMs, text, by: seatId, skip: command.Kind == PartyCommandKind.Seek);
         }
+
         Moved(before);
         return outcome;
     }
@@ -223,7 +269,7 @@ public sealed class PartyRoom
                 _blocked.Add(target.UserId, new PartyBlockedMember(target.Id, target.Name));
                 foreach (var member in _members.Where(m => m.Seat.UserId == target.UserId).ToList())
                     Remove(member, nowMs, logDeparture: false);
-                Log(nowMs, $"{host.Seat.Name} blocked {target.Name}");
+                Log(nowMs, $"{host.Seat.Name} blocked {target.Name}", by: seatId);
                 break;
             default:
                 return false;
@@ -315,7 +361,7 @@ public sealed class PartyRoom
             member.SteadyMs = 0;
         }
 
-        Log(nowMs, $"{_lastActionBy} opened the next episode");
+        Log(nowMs, $"{_lastActionBy} opened the next episode", by: seatId);
         return Moved(before);
     }
 
@@ -391,12 +437,12 @@ public sealed class PartyRoom
     {
         _members.Remove(member);
         if (logDeparture)
-            Log(nowMs, timedOut ? $"{member.Seat.Name} stopped responding" : $"{member.Seat.Name} left");
+            Log(nowMs, timedOut ? $"{member.Seat.Name} stopped responding" : $"{member.Seat.Name} left", by: member.Seat.Id);
         if (member == _host)
         {
             _host = _members.FirstOrDefault();
             if (_host is { } host)
-                Log(nowMs, $"{host.Seat.Name} became host");
+                Log(nowMs, $"{host.Seat.Name} became host", by: host.Seat.Id);
         }
         if (member == _holdFor)
             Resume(nowMs, leaveBehind: false);
@@ -523,20 +569,59 @@ public sealed class PartyRoom
 
     private bool Restricted(Member member) => member != _host && _restricted.Contains(member.Seat.UserId);
 
-    private void Log(long nowMs, string text)
+    /// <param name="by">Whose doing it is. What people do goes into the chat too, and how their players fare doesn't.</param>
+    private void Log(long nowMs, string text, int? by = null, bool skip = false)
     {
         if (_activity.Count == ActivityLimit)
             _activity.Dequeue();
         _activity.Enqueue(new PartyActivity(nowMs, text));
         _activityVersion++;
+        if (by is not { } seatId)
+            return;
+
+        long? replaces = null;
+        if (skip && _lastSkip is { } last && (last.MessageId, last.SeatId) == (LastMessageId, seatId) && !Past(last.AtMs, nowMs, SkipsAreOne))
+        {
+            replaces = last.MessageId;
+            _chat.RemoveAt(_chat.Count - 1);
+        }
+
+        AddLine(nowMs, text, seatId, name: null, replaces);
+        if (skip)
+            _lastSkip = (LastMessageId, seatId, nowMs);
+    }
+
+    /// <param name="name">The writer's, or null for an event.</param>
+    private PartyMessage AddLine(long nowMs, string text, int from, string? name, long? replaces = null)
+    {
+        var line = new PartyMessage(++LastMessageId, nowMs, text, from, name, replaces);
+        if (_chat.Count == ChatLimit)
+            _chat.RemoveAt(0);
+        _chat.Add(line);
+        return line;
+    }
+
+    // Everything a room says of its members carries the name in this form.
+    private static PartySeat Shown(PartySeat seat) => seat with
+    {
+        Name = PlainName.Strip(seat.Name) is { Length: > 0 } name ? name : "Guest",
+        DeviceName = seat.DeviceName is { } device ? PlainName.Strip(device) : null,
+    };
+
+    private static string TimeText(double positionS)
+    {
+        var at = TimeSpan.FromSeconds(positionS);
+        return at.TotalHours < 1
+            ? at.ToString(@"m\:ss", CultureInfo.InvariantCulture)
+            : string.Create(CultureInfo.InvariantCulture, $"{(int)at.TotalHours}:{at:mm\\:ss}");
     }
 
     private Member? Find(int seatId) => _members.Find(m => m.Seat.Id == seatId);
 
     private static bool Past(long sinceMs, long nowMs, TimeSpan span) => nowMs - sinceMs >= span.TotalMilliseconds;
 
-    // The state as anyone sees it, to tell whether a call changed it.
-    private PartyState Look() => State(-1, 0);
+    // The state as anyone sees it, to tell whether a call changed it. A line in the chat doesn't.
+    private PartyState Look() => State(-1, 0) with { LastMessageId = 0 };
 
     private bool Moved(PartyState before)
     {

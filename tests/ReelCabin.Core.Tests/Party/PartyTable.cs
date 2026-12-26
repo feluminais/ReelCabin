@@ -77,18 +77,19 @@ internal sealed class PartyTable : IAsyncDisposable
     public PartyState? Change(int seat, Action<PartyRoom> change)
     {
         PartyState? reply;
-        List<(PartyPlace Place, PartyState State)> news = [];
+        List<(PartyPlace Place, PartyState? State, PartyLines Lines)> news = [];
         lock (_gate)
         {
             if (Room is not { } room) return null;
             var before = room.Seq;
+            var lastMessageId = room.LastMessageId;
             change(room);
             reply = room.State(seat, NowMs);
-            if (room.Seq != before)
-                news = [.. _places.Where(p => room.Seats.Any(s => s.Id == p.Id)).Select(p => (p, room.State(p.Id, NowMs)))];
+            news = [.. _places.Where(p => room.Seats.Any(s => s.Id == p.Id)).Select(p =>
+                (p, room.Seq != before ? room.State(p.Id, NowMs) : null, new PartyLines(room.Id, room.Messages(lastMessageId))))];
         }
 
-        foreach (var (place, state) in news) place.Tell(state);
+        foreach (var (place, state, lines) in news) place.Tell(state, lines);
         return reply.You < 0 ? null : reply;
     }
 
@@ -120,6 +121,8 @@ internal sealed class PartyPlace : IPartyService, IPlaybackService
 
     public event Action<PartyState>? StatePushed;
 
+    public event Action<PartyLines>? LinesPushed;
+
     public int Id => _seat.Id;
 
     public PartySession Session { get; }
@@ -135,11 +138,16 @@ internal sealed class PartyPlace : IPartyService, IPlaybackService
 
     public bool Unreachable { get; set; }
 
+    /// <summary>New lines in the chat don't arrive.</summary>
+    public bool Deaf { get; set; }
+
     public bool Available => true;
 
-    public void Tell(PartyState state)
+    public void Tell(PartyState? state, PartyLines lines)
     {
-        if (!Unreachable) StatePushed?.Invoke(state);
+        if (Unreachable) return;
+        if (!Deaf && lines.Messages.Count > 0) LinesPushed?.Invoke(lines);
+        if (state is not null) StatePushed?.Invoke(state);
     }
 
     public Task<PartyState?> CreateAsync(int fileId, CancellationToken ct)
@@ -168,6 +176,19 @@ internal sealed class PartyPlace : IPartyService, IPlaybackService
     {
         Reports.Add(status);
         return ActAsync(room => room.Report(Id, status, _table.NowMs));
+    }
+
+    public async Task<PartySaid> SayAsync(string id, string text, CancellationToken ct)
+    {
+        var said = new PartySaid(SayOutcome.NotSeated);
+        await ActAsync(room => said = room.Say(Id, text, _table.NowMs));
+        return said;
+    }
+
+    public async Task<IReadOnlyList<PartyMessage>?> GetMessagesAsync(string id, long after, CancellationToken ct)
+    {
+        IReadOnlyList<PartyMessage>? lines = null;
+        return await ActAsync(room => lines = room.Messages(after)) is null ? null : lines;
     }
 
     public Task<IReadOnlyList<PartySummary>> ListAsync(CancellationToken ct) => throw new NotSupportedException();

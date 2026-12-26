@@ -171,6 +171,9 @@ public class PartySession(
 
     internal val blocked: Flow<Unit> = _blocked.receiveAsFlow()
 
+    /** What is written and what happens in the room. */
+    public val chat: PartyChat = PartyChat(service, scope, monotonicMs)
+
     private val _followed = MutableStateFlow<Player?>(null)
     override val followed: StateFlow<Player?> = _followed.asStateFlow()
 
@@ -186,6 +189,10 @@ public class PartySession(
     init {
         scope.launch {
             service.news.collect { news ->
+                if (news is PartyNews.Lines) {
+                    chat.take(news.lines)
+                    return@collect
+                }
                 if (news is PartyNews.State) {
                     val known = pushedRoom
                     if (known == null || known.id != news.room.id || news.room.seq > known.seq) pushedRoom = news.room
@@ -222,6 +229,12 @@ public class PartySession(
             val id = id ?: return
             if (_state.value?.outOfSync == false) ask { service.setControl(id, control) }
         }
+    }
+
+    /** Writes into the room's chat. Waits for nothing else the session does. */
+    public suspend fun say(text: String): SayOutcome {
+        val now = _state.value ?: return SayOutcome.NotSeated
+        return if (now.outOfSync) SayOutcome.Unreachable else chat.say(now.room.id, text)
     }
 
     /** Leaves the room. The player plays on. */
@@ -334,6 +347,7 @@ public class PartySession(
         id = room.id
         followAfresh()
         _state.value = PartySessionState(room, pingMs = fresh.lastTripMs)
+        chat.open(room)
         takePushed()
         requested = room.fileId
         _opens.trySend(PartyOpen(room.titleId, room.fileId))
@@ -445,6 +459,7 @@ public class PartySession(
 
         val room = now.room
         followedRoom = room
+        chat.follow(room)
         val seated = synchronized(seatGate) { seat }
         if (seated?.fileId != room.fileId && requested != room.fileId) {
             requested = room.fileId
@@ -602,6 +617,7 @@ public class PartySession(
         synchronized(seatGate) { seat = null }
         _followed.value = null
         _state.value = null
+        chat.close()
     }
 
     private suspend fun toPlayer(player: Player?, command: (Player) -> Unit) {

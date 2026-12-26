@@ -802,7 +802,35 @@ public data class PartyState(
     public val lastAction: PartyCommandKind? = null,
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     public val blocked: Boolean = false,
+    /** The newest line of the room's chat, which moves without [seq]. 0 is a server without a chat. */
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    public val lastMessageId: Long = 0,
 )
+
+/**
+ * A line of a room's chat: what the member [from], called [name], wrote, or an event of their doing such as "Anna
+ * paused", which has no [name]. Ids go up by one from 1. [replaces] is the line that this one takes the place of.
+ */
+@Serializable
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+public data class PartyMessage(
+    public val id: Long,
+    public val atMs: Long,
+    public val text: String,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    public val from: Int? = null,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    public val name: String? = null,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    public val replaces: Long? = null,
+)
+
+/** New lines in the chat of room [id], oldest first. */
+@Serializable
+public data class PartyLines(public val id: String, public val messages: List<PartyMessage>)
+
+@Serializable
+public data class PartyMessageRequest(public val text: String? = null)
 
 @Serializable
 public data class PartySummary(

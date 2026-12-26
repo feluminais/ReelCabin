@@ -539,6 +539,8 @@ public sealed class PartySessionTests : IAsyncLifetime
 
         public event Action<PartyState>? StatePushed;
 
+        public event Action<PartyLines>? LinesPushed { add { } remove { } }
+
         public PartyRoom? Room { get; set; }
 
         public bool Available { get; set; } = true;
@@ -638,6 +640,11 @@ public sealed class PartySessionTests : IAsyncLifetime
             Room?.Report(Me, status, NowMs);
             return Room;
         });
+
+        public Task<PartySaid> SayAsync(string id, string text, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PartyMessage>?> GetMessagesAsync(string id, long after, CancellationToken ct) =>
+            Task.FromResult(Room?.Messages(after));
 
         private Task<PartyState?> Act(string call, Func<PartyRoom?> act, Action? afterwards = null)
         {

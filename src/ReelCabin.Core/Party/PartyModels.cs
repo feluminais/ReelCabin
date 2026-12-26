@@ -90,12 +90,15 @@ public sealed record PartyModerationRequest(PartyModeration? Action);
 /// this one and is there to play. False from a server that doesn't send it.</param>
 /// <param name="LastActionBy">Name of the member who last changed playback (start, play, pause, seek, continue, next), or null.</param>
 /// <param name="LastAction">The last playback command applied to the room, or null.</param>
+/// <param name="LastMessageId">The id of the newest line in the room's chat. It moves without <paramref name="Seq"/>. 0 is a
+/// server without a chat.</param>
 public sealed record PartyState(
     string Id, int FileId, int TitleId, string Title, PartyControl Control, bool Started, bool Playing,
     double PositionS, long AtMs, long Seq, string? WaitingFor, bool Ended,
     IReadOnlyList<PartyMember> Members, int You, long NowMs, bool CanMoveOn = false,
     string? LastActionBy = null, PartyCommandKind? LastAction = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Blocked = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Blocked = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] long LastMessageId = 0)
 {
     public bool CanSteer(int memberId) => Members.Any(m => m.Id == memberId &&
         (m.IsHost || Control == PartyControl.Anyone && !m.PlaybackRestricted));
@@ -121,6 +124,23 @@ public sealed record PartyCommand(PartyCommandKind? Kind, double? PositionS, lon
 /// false, as by a sender from before this.</param>
 public sealed record PartyStatus(MemberState? State, double? PositionS,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Exact = false);
+
+/// <summary>A line of a room's chat: what a member wrote, or an event such as "Anna paused".</summary>
+/// <param name="Id">Goes up by one with each line in the room, from 1.</param>
+/// <param name="AtMs">Server time of the line, in Unix milliseconds.</param>
+/// <param name="From">The member who wrote it, or whose doing the event is.</param>
+/// <param name="Name">The writer's name, or null for an event.</param>
+/// <param name="Replaces">The line that this one takes the place of, or null: a member who skips again right after a skip
+/// has one line for both.</param>
+public sealed record PartyMessage(long Id, long AtMs, string Text,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? From = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Replaces = null);
+
+/// <summary>New lines in the chat of room <paramref name="Id"/>, oldest first, as its members are told of them.</summary>
+public sealed record PartyLines(string Id, IReadOnlyList<PartyMessage> Messages);
+
+public sealed record PartyMessageRequest(string? Text);
 
 public sealed record CreatePartyRequest(int? FileId);
 

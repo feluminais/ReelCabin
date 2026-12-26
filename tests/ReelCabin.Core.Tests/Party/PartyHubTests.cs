@@ -133,6 +133,43 @@ public sealed class PartyHubTests : IDisposable
     }
 
     [Fact]
+    public async Task Say_IsToldToTheRoomAlone_AndMovesNothing()
+    {
+        using var hub = NewHub();
+        var film = await OpenFilm();
+        var room = hub.Create(_host, film)!;
+        hub.Join(_sam, room.Id);
+        var seq = hub.Get(_host, room.Id)!.Seq;
+
+        var said = hub.Say(_sam, room.Id, "Hi");
+
+        Assert.Equal((SayOutcome.Said, "Hi", 7), (said.Outcome, said.Message!.Text, said.Message.From));
+        Assert.False(_news!.Moved);
+        Assert.Empty(_news.States);
+        Assert.Equal([0, 7], _news.Lines.Keys.Order());
+        Assert.Equal([said.Message], _news.Lines[0].Messages);
+        Assert.Equal(seq, hub.Get(_host, room.Id)!.Seq);
+
+        // Someone outside the room can neither write nor read.
+        Assert.Equal(SayOutcome.NotSeated, hub.Say(_kim, room.Id, "Hi").Outcome);
+        Assert.Null(hub.Messages(_kim, room.Id, 0));
+        Assert.Equal([said.Message], hub.Messages(_host, room.Id, said.Message.Id - 1));
+    }
+
+    [Fact]
+    public async Task ChatAndState_ComeTogether_WithACommand()
+    {
+        using var hub = NewHub();
+        var room = hub.Create(_host, await OpenFilm())!;
+
+        hub.Command(_host, room.Id, Send(PartyCommandKind.Start, room));
+
+        Assert.True(_news!.Moved);
+        Assert.Equal("Owner started playback", Assert.Single(_news.Lines[0].Messages).Text);
+        Assert.Equal(_news.Lines[0].Messages[0].Id, _news.States[0].LastMessageId);
+    }
+
+    [Fact]
     public async Task Create_ReturnsTheRoom_AsTheHostSeesIt()
     {
         using var hub = NewHub();

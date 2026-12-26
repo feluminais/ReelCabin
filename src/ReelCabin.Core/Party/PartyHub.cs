@@ -10,7 +10,10 @@ public sealed record PartyGuest(PartySeat Seat, Viewer Viewer);
 /// <summary>What a change to the hub's rooms means for each device.</summary>
 /// <param name="States">By seat id, the new state of the room each seated device is in. A device that isn't here is in no
 /// room that changed, and all it may hear is that something did.</param>
-public sealed record PartyNews(IReadOnlyDictionary<int, PartyState> States);
+/// <param name="Lines">By seat id, what is new in the chat of the room the device is in.</param>
+/// <param name="Moved">A room changed, came or went. False when all that is new is something somebody wrote, which is
+/// nobody's business outside that room.</param>
+public sealed record PartyNews(IReadOnlyDictionary<int, PartyState> States, IReadOnlyDictionary<int, PartyLines> Lines, bool Moved);
 
 /// <summary>
 /// Every watch-together room the sharing server holds. Request threads and the hub's own timer call in at once, so one
@@ -35,8 +38,8 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
     private bool _disposed;
 
     /// <summary>
-    /// A room's <see cref="PartyState.Seq"/> moved, or a room came or went. Two changes at once can be raised the wrong
-    /// way round, which the Seq tells.
+    /// A room's <see cref="PartyState.Seq"/> moved, a room came or went, or somebody wrote in one. Two changes at once can
+    /// be raised the wrong way round, which the Seq and the lines' ids tell.
     /// </summary>
     public event Action<PartyNews>? Changed;
 
@@ -77,7 +80,7 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
             _rooms.Add(room.Party.Id, room);
             _ticker ??= time.CreateTimer(_ => Tick(), null, PartyRules.TickEvery, PartyRules.TickEvery);
             state = StateOf(room, who.Seat.Id, nowMs);
-            news = News(nowMs);
+            news = News(nowMs, moved: true);
         }
 
         Changed?.Invoke(news);
@@ -164,6 +167,32 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
         });
     }
 
+    /// <summary>Puts what the caller wrote into the room's chat. Only members can write, so nobody the host blocked can.</summary>
+    public PartySaid Say(PartyGuest who, string id, string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var said = new PartySaid(SayOutcome.NotSeated);
+        Act(who, id, membersOnly: true, (room, nowMs) =>
+        {
+            said = room.Party.Say(who.Seat.Id, text, nowMs);
+            return false;
+        });
+        return said;
+    }
+
+    /// <summary>The lines of the room's chat after <paramref name="after"/>, oldest first.</summary>
+    /// <returns>Null unless the caller is a member.</returns>
+    public IReadOnlyList<PartyMessage>? Messages(PartyGuest who, string id, long after)
+    {
+        IReadOnlyList<PartyMessage>? lines = null;
+        Act(who, id, membersOnly: true, (room, _) =>
+        {
+            lines = room.Party.Messages(after);
+            return false;
+        });
+        return lines;
+    }
+
     /// <summary>Lets go of every member who can no longer reach their room's file, as they could at their last call.</summary>
     public void RemoveUnreachable() => RemoveWhere(_ => true);
 
@@ -237,7 +266,7 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
         lock (_gate)
         {
             var nowMs = NowMs();
-            news = act(nowMs) ? News(nowMs) : null;
+            news = act(nowMs) ? News(nowMs, moved: true) : null;
         }
 
         if (news is not null)
@@ -245,8 +274,17 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
     }
 
     // Called with _gate held, after a change: what every seated device sees of each room that moved since it was last told.
-    private PartyNews News(long nowMs)
+    private PartyNews News(long nowMs, bool moved)
     {
+        var lines = new Dictionary<int, PartyLines>();
+        foreach (var room in _rooms.Values.Where(r => r.ToldMessageId != r.Party.LastMessageId))
+        {
+            var fresh = new PartyLines(room.Party.Id, room.Party.Messages(room.ToldMessageId));
+            room.ToldMessageId = room.Party.LastMessageId;
+            foreach (var seat in room.Party.Seats)
+                lines[seat.Id] = fresh;
+        }
+
         var states = new Dictionary<int, PartyState>();
         foreach (var room in _rooms.Values.Where(r => r.ToldSeq != r.Party.Seq))
         {
@@ -265,11 +303,11 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
             }
         }
 
-        return new PartyNews(states);
+        return new PartyNews(states, lines, moved);
     }
 
     // act runs under the lock with a room the caller reaches, and returns true when it changed anything beyond that
-    // room's Seq, which is watched here.
+    // room's Seq and chat, which are watched here.
     private PartyState? Act(PartyGuest who, string id, bool membersOnly, Func<Room, long, bool> act, bool hostOnly = false)
     {
         ArgumentNullException.ThrowIfNull(who);
@@ -308,7 +346,7 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
                 state = StateOf(room, who.Seat.Id, nowMs);
             }
 
-            news = changed ? News(nowMs) : null;
+            news = changed || room.ToldMessageId != room.Party.LastMessageId ? News(nowMs, changed) : null;
         }
 
         if (news is not null)
@@ -438,6 +476,9 @@ public sealed class PartyHub(ViewerAccess access, Func<Viewer, int, int?> nextFi
 
         /// <summary>The Seq its members were last told of.</summary>
         public long ToldSeq { get; set; }
+
+        /// <summary>The newest line of the chat its members were told of.</summary>
+        public long ToldMessageId { get; set; }
 
         /// <summary>The Seq, host and host's access <see cref="CanMoveOn"/> was worked out for.</summary>
         public (long Seq, int HostId, Viewer Viewer)? MoveOnAsked { get; set; }

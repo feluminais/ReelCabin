@@ -6,7 +6,9 @@ import io.github.feluminais.reelcabin.net.MemberState
 import io.github.feluminais.reelcabin.net.PartyCommand
 import io.github.feluminais.reelcabin.net.PartyCommandKind
 import io.github.feluminais.reelcabin.net.PartyControl
+import io.github.feluminais.reelcabin.net.PartyLines
 import io.github.feluminais.reelcabin.net.PartyMember
+import io.github.feluminais.reelcabin.net.PartyMessage
 import io.github.feluminais.reelcabin.net.PartyState
 import io.github.feluminais.reelcabin.net.PartyStatus
 import io.github.feluminais.reelcabin.net.PartySummary
@@ -43,6 +45,32 @@ internal class FakeParties(private val now: () -> Long) : PartyService {
 
     private val _news = MutableSharedFlow<PartyNews>(extraBufferCapacity = 8)
     override val news: Flow<PartyNews> = _news
+
+    val lines: MutableList<PartyMessage> = Collections.synchronizedList(mutableListOf())
+
+    /** What [say] answers instead of putting the text into the chat. */
+    var refusal: AppError? = null
+
+    /** A new line in the room's chat, which this phone hears of when [told]. */
+    fun write(text: String, name: String? = null, from: Int? = name?.let { HOST_SEAT }, replaces: Long? = null, told: Boolean = true) {
+        val line = add(text, name, from, replaces)
+        if (told) _news.tryEmit(PartyNews.Lines(PartyLines(ROOM_ID, listOf(line))))
+    }
+
+    private fun add(text: String, name: String?, from: Int?, replaces: Long? = null): PartyMessage {
+        val line = PartyMessage((lines.lastOrNull()?.id ?: 0) + 1, now(), text, from, name, replaces)
+        lines += line
+        room = room?.copy(lastMessageId = line.id)
+        return line
+    }
+
+    override suspend fun say(id: String, text: String): Outcome<PartyMessage?> = act("say") {
+        refusal?.let { Outcome.Err(it) } ?: Outcome.Ok(room?.let { add(text, "Phone", ME) })
+    }
+
+    override suspend fun messages(id: String, after: Long): Outcome<List<PartyMessage>?> = act("messages") {
+        Outcome.Ok(room?.let { lines.filter { line -> line.id > after } })
+    }
 
     fun raiseChanged() {
         _news.tryEmit(PartyNews.Changed)

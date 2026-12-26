@@ -89,8 +89,10 @@ public sealed class PartySession : IAsyncDisposable
         _playback = playback;
         _time = time;
         _clock = new ServerClock(time);
+        Chat = new PartyChat(service.GetMessagesAsync, time);
         service.Changed += OnServiceChanged;
         service.StatePushed += OnStatePushed;
+        service.LinesPushed += OnLinesPushed;
         playback.NowPlayingChanged += OnNowPlayingChanged;
     }
 
@@ -109,6 +111,9 @@ public sealed class PartySession : IAsyncDisposable
     public long ServerNowMs => _clock.NowMs;
 
     public long RoundTripMs => _clock.LastTripMs;
+
+    /// <summary>What is written and what happens in the room.</summary>
+    public PartyChat Chat { get; }
 
     public event Action? Blocked;
 
@@ -226,6 +231,29 @@ public sealed class PartySession : IAsyncDisposable
         }
     }
 
+    /// <summary>Writes into the room's chat. Waits for nothing else the session does.</summary>
+    /// <returns><see cref="SayOutcome.Unreachable"/> while out of sync, and <see cref="SayOutcome.NotSeated"/> outside a room.</returns>
+    public async Task<SayOutcome> SayAsync(string text, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (_state is not { } state)
+            return SayOutcome.NotSeated;
+        if (_outOfSync)
+            return SayOutcome.Unreachable;
+
+        try
+        {
+            var said = await _service.SayAsync(state.Id, text, ct);
+            if (said.Message is { } message)
+                Chat.Take(new PartyLines(state.Id, [message]), _disposing.Token);
+            return said.Outcome;
+        }
+        catch (Exception e) when (e is ServerUnreachableException or ApiException or IdentityChangedException)
+        {
+            return SayOutcome.Unreachable;
+        }
+    }
+
     public Task ModerateAsync(string roomId, int targetId, PartyModeration action) => UnderGateAsync(async () =>
     {
         if (_state is { } state && string.Equals(state.Id, roomId, StringComparison.Ordinal) && !_outOfSync &&
@@ -262,6 +290,7 @@ public sealed class PartySession : IAsyncDisposable
     {
         _service.Changed -= OnServiceChanged;
         _service.StatePushed -= OnStatePushed;
+        _service.LinesPushed -= OnLinesPushed;
         _playback.NowPlayingChanged -= OnNowPlayingChanged;
         await _disposing.CancelAsync();
         await _gate.WaitAsync();
@@ -310,6 +339,7 @@ public sealed class PartySession : IAsyncDisposable
             FollowAfresh();
             lock (_pressGate)
                 _state = state;
+            Chat.Open(state, _disposing.Token);
             TakePushed();
             state = _state ?? state;
             var startS = Math.Max(0, PartyReconciler.ExpectedS(state, clock.NowMs));
@@ -482,6 +512,7 @@ public sealed class PartySession : IAsyncDisposable
             return await RejoinAsync(id);
 
         _followed = state;
+        Chat.Follow(state, _disposing.Token);
         if (_playerFileId != state.FileId && !await OpenAsync(state.FileId, TimeSpan.Zero, paused: true))
         {
             await LeaveCoreAsync();
@@ -856,6 +887,7 @@ public sealed class PartySession : IAsyncDisposable
         }
 
         _outOfSync = false;
+        Chat.Close();
         if (had)
             RaiseChanged();
     }
@@ -907,6 +939,8 @@ public sealed class PartySession : IAsyncDisposable
         if (_state is not null)
             Wake();
     }
+
+    private void OnLinesPushed(PartyLines lines) => Chat.Take(lines, _disposing.Token);
 
     // The app's own player ended, or runs short of data: the room hears of it before the next tick.
     private void StepSoon()

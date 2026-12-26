@@ -10,6 +10,9 @@ import io.github.feluminais.reelcabin.net.CreatePartyRequest
 import io.github.feluminais.reelcabin.net.PartyCommand
 import io.github.feluminais.reelcabin.net.PartyControl
 import io.github.feluminais.reelcabin.net.PartyControlRequest
+import io.github.feluminais.reelcabin.net.PartyLines
+import io.github.feluminais.reelcabin.net.PartyMessage
+import io.github.feluminais.reelcabin.net.PartyMessageRequest
 import io.github.feluminais.reelcabin.net.PartyState
 import io.github.feluminais.reelcabin.net.PartyStatus
 import io.github.feluminais.reelcabin.net.PartySummary
@@ -32,13 +35,16 @@ public sealed interface PartyNews {
      * before this says [Changed] instead.
      */
     public data class State(val room: PartyState) : PartyNews
+
+    /** What is new in the chat of the room this phone is in. The room itself is as it was. */
+    public data class Lines(val lines: PartyLines) : PartyNews
 }
 
 /**
  * The watch-together rooms of the server this phone joined. A room that isn't there, or whose file this account can't
  * reach, reads as null.
  */
-public interface PartyService {
+public interface PartyService : PartyChatService {
     /** What the server tells by itself. */
     public val news: Flow<PartyNews>
 
@@ -79,10 +85,14 @@ public class RemotePartyService(private val api: Api, private val monitor: Conne
     init {
         scope.launch {
             monitor.events.collect { event ->
-                if (event.name != PARTY_CHANGED) return@collect
-                // A phone in the room gets its new state along. Without one, or with one this version can't read, it asks.
-                val state = event.read(PartyState.serializer())
-                _news.tryEmit(if (state != null) PartyNews.State(state) else PartyNews.Changed)
+                when (event.name) {
+                    // A phone in the room gets its new state along. Without one, or with one this version can't read, it asks.
+                    PARTY_CHANGED -> {
+                        val state = event.read(PartyState.serializer())
+                        _news.tryEmit(if (state != null) PartyNews.State(state) else PartyNews.Changed)
+                    }
+                    PARTY_CHAT -> event.read(PartyLines.serializer())?.let { _news.tryEmit(PartyNews.Lines(it)) }
+                }
             }
         }
         scope.launch {
@@ -120,7 +130,13 @@ public class RemotePartyService(private val api: Api, private val monitor: Conne
     override suspend fun report(id: String, status: PartyStatus): Outcome<PartyState?> =
         orNull { api.send<PartyState>(PUT, route(id, "status"), status) }
 
-    private suspend fun orNull(call: suspend () -> PartyState): Outcome<PartyState?> {
+    override suspend fun say(id: String, text: String): Outcome<PartyMessage?> =
+        orNull { api.send<PartyMessage>(POST, route(id, "messages"), PartyMessageRequest(text)) }
+
+    override suspend fun messages(id: String, after: Long): Outcome<List<PartyMessage>?> =
+        orNull { api.get<List<PartyMessage>>(route(id, "messages") + "?after=$after") }
+
+    private suspend fun <T : Any> orNull(call: suspend () -> T): Outcome<T?> {
         val outcome = told(apiCall { call() })
         return if ((outcome as? Outcome.Err)?.error == AppError.Api(ApiErrorCode.NotFound)) Outcome.Ok(null) else outcome
     }
@@ -132,6 +148,7 @@ public class RemotePartyService(private val api: Api, private val monitor: Conne
 
     private companion object {
         const val PARTY_CHANGED = "party-changed"
+        const val PARTY_CHAT = "party-chat"
         const val NEWS_KEPT = 16
         const val ROOMS = "parties"
         const val POST = "POST"

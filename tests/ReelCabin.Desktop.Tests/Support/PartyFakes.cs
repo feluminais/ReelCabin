@@ -21,6 +21,8 @@ internal sealed class FakeParties : IPartyService
 
     public event Action<PartyState>? StatePushed { add { } remove { } }
 
+    public event Action<PartyLines>? LinesPushed;
+
     public bool Available { get; set; } = true;
 
     /// <summary>Every call about a room fails as a server that can't be reached does.</summary>
@@ -91,6 +93,42 @@ internal sealed class FakeParties : IPartyService
         Task.FromResult(Details);
 
     public Task<PartyState?> ReportAsync(string id, PartyStatus status, CancellationToken ct) => Answer("status");
+
+    /// <summary>The room's chat, which <see cref="WriteAsync"/> adds to.</summary>
+    public List<PartyMessage> Lines { get; } = [];
+
+    /// <summary>What <see cref="SayAsync"/> answers instead of putting the text into the chat.</summary>
+    public SayOutcome? Refusal { get; set; }
+
+    /// <summary>A new line in the room's chat, told of as <see cref="RaiseChangedAsync"/> does.</summary>
+    public Task WriteAsync(string text, int? from = null, string? name = null, long? replaces = null)
+    {
+        var line = Add(text, from, name, replaces);
+        return Task.Run(() => LinesPushed?.Invoke(new PartyLines(Room!.Id, [line])));
+    }
+
+    public Task<PartySaid> SayAsync(string id, string text, CancellationToken ct)
+    {
+        Record($"say {text}");
+        if (Unreachable) return Task.FromException<PartySaid>(new ServerUnreachableException());
+        return Task.FromResult(Refusal is { } refusal ? new PartySaid(refusal) : new PartySaid(SayOutcome.Said, Add(text, Room!.You, "Me")));
+    }
+
+    public Task<IReadOnlyList<PartyMessage>?> GetMessagesAsync(string id, long after, CancellationToken ct)
+    {
+        lock (Lines) return Task.FromResult<IReadOnlyList<PartyMessage>?>(Lines.Where(line => line.Id > after).ToList());
+    }
+
+    private PartyMessage Add(string text, int? from, string? name, long? replaces = null)
+    {
+        lock (Lines)
+        {
+            var line = new PartyMessage(Lines.Count == 0 ? 1 : Lines[^1].Id + 1, 1_800_000_000_000, text, from, name, replaces);
+            Lines.Add(line);
+            Room = Room! with { LastMessageId = line.Id };
+            return line;
+        }
+    }
 
     private Task<PartyState?> Answer(string call)
     {

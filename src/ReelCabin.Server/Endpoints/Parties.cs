@@ -69,6 +69,27 @@ internal static class Parties
             return Reply(hub.Report(who, id, body));
         });
 
+        api.MapGet("parties/{id}/messages", (HttpContext context, string id, long? after) =>
+            hub.Messages(Guest(context), id, after ?? 0) is { } lines
+                ? ApiResults.Ok(lines)
+                : ApiResults.Error(ApiErrorCode.NotFound));
+
+        api.MapPost("parties/{id}/messages", async (HttpContext context, string id) =>
+        {
+            var who = Guest(context);
+            var body = await ApiResults.ReadJson<PartyMessageRequest>(context);
+            if (body is not { Text: { } text }) return ApiResults.Error(ApiErrorCode.BadRequest);
+
+            var said = hub.Say(who, id, text);
+            return said.Outcome switch
+            {
+                SayOutcome.Said => ApiResults.Ok(said.Message),
+                SayOutcome.BadText => ApiResults.Error(ApiErrorCode.BadRequest),
+                SayOutcome.TooFast => ApiResults.Error(ApiErrorCode.Busy),
+                _ => ApiResults.Error(ApiErrorCode.NotFound),
+            };
+        });
+
         api.MapPut("parties/{id}/members/{targetId:int}", async (HttpContext context, string id, int targetId) =>
         {
             var who = Guest(context);

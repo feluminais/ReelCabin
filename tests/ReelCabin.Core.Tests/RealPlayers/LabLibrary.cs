@@ -101,6 +101,8 @@ public sealed class SeatPartyService : IPartyService, IDisposable
 
     public event Action<PartyState>? StatePushed;
 
+    public event Action<PartyLines>? LinesPushed;
+
     public bool Available => true;
 
     public Task<IReadOnlyList<PartySummary>> ListAsync(CancellationToken ct) => Task.FromResult(_hub.List(_who.Viewer));
@@ -132,13 +134,20 @@ public sealed class SeatPartyService : IPartyService, IDisposable
     public Task<PartyState?> ReportAsync(string id, PartyStatus status, CancellationToken ct) =>
         Task.FromResult(_hub.Report(_who, id, status));
 
+    public Task<PartySaid> SayAsync(string id, string text, CancellationToken ct) => Task.FromResult(_hub.Say(_who, id, text));
+
+    public Task<IReadOnlyList<PartyMessage>?> GetMessagesAsync(string id, long after, CancellationToken ct) =>
+        Task.FromResult(_hub.Messages(_who, id, after));
+
     public void Dispose() => _hub.Changed -= OnHubChanged;
 
     private void OnHubChanged(PartyNews news)
     {
+        if (news.Lines.TryGetValue(_who.Seat.Id, out var lines))
+            LinesPushed?.Invoke(lines);
         if (news.States.TryGetValue(_who.Seat.Id, out var state))
             StatePushed?.Invoke(state);
-        else
+        else if (news.Moved)
             Changed?.Invoke();
     }
 }

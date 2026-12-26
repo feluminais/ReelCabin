@@ -64,6 +64,40 @@ class PartySessionTest {
         assertTrue("get" in world.parties.calls)
     }
 
+    // What was said before is there, a line that comes by itself needs no request, and one that got lost is caught up with.
+    @Test
+    fun Chat_ComesWithTheRoom_AndGoesWithIt() = runTest {
+        val world = World(this)
+        world.parties.openStartedRoom()
+        world.parties.write("Anna opened the room")
+        assertNull(world.session.join(FakeParties.ROOM_ID))
+        runCurrent()
+
+        world.parties.write("Hi", name = "Anna")
+        runCurrent()
+        assertEquals(SayOutcome.Said, world.session.say("Hello"))
+        assertEquals(listOf("Anna opened the room", "Hi", "Hello"), world.said())
+        assertEquals(1, world.parties.calls.count { it == "messages" })
+
+        world.parties.write("Can you hear me?", name = "Anna", told = false)
+        world.ticks(2 * STATUS_TICKS)
+        assertEquals("Can you hear me?", world.said().last())
+
+        world.session.leave()
+        assertNull(world.session.chat.state.value)
+        assertEquals(SayOutcome.NotSeated, world.session.say("Hello"))
+    }
+
+    @Test
+    fun Say_OutOfSync_IsUnreachable() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.parties.unreachable = true
+        world.ticks(STATUS_TICKS)
+
+        assertEquals(SayOutcome.Unreachable, world.session.say("Hello"))
+        assertFalse("say" in world.parties.calls)
+    }
+
     @Test
     fun PushedState_OlderThanTheKnownOne_IsIgnored() = runTest {
         val world = World(this).joinedStartedRoom()
@@ -494,6 +528,8 @@ class PartySessionTest {
             player.load(start.startS, playing = !start.paused)
             return this
         }
+
+        fun said(): List<String> = session.chat.state.value?.lines.orEmpty().map { it.text }
 
         /** The player was sought back to where the room is, and the room stayed there. */
         fun assertSentBackToTheRoom() {

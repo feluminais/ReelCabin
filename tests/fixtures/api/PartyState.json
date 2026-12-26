@@ -30,5 +30,6 @@
   "nowMs": 1796236200500,
   "canMoveOn": true,
   "lastActionBy": "Anna",
-  "lastAction": "Pause"
+  "lastAction": "Pause",
+  "lastMessageId": 9
 }

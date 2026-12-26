@@ -52,6 +52,8 @@ public sealed class ApiFixturesTests
     private static readonly TitleCard Card1 = new(
         7, TitleKind.Movie, "Heat", 1995, null, "/heat.jpg", 8.3, false, false, false, When, Facts, true, 949, Card, RatingSource.Imdb, 7.9, 8.3);
 
+    private static readonly PartyMessage ChatLine = new(9, 1_796_236_200_000, "Hi", 3, "Anna", 8);
+
     private static readonly MediaVideoTrack Video = new("H.264", 1920, 1080, 23.976, 3_000_000, "yuv420p");
 
     private static readonly MediaAudioTrack Audio = new(0, "en", "Commentary", "AC3", 6, "5.1(side)", 448_000, true, false, "Heat (1995).en.ac3");
@@ -98,18 +100,21 @@ public sealed class ApiFixturesTests
         new PartyState(
             "room-id", 12, 7, "Heat", PartyControl.HostOnly, true, true, 600.25, 1_796_236_200_000, 5, "Sam", false,
             [new PartyMember(3, "Anna", MemberState.Playing, true), new PartyMember(0, "Owner", MemberState.Buffering, false, PlaybackRestricted: true)],
-            3, 1_796_236_200_500, true, "Anna", PartyCommandKind.Pause),
+            3, 1_796_236_200_500, true, "Anna", PartyCommandKind.Pause, LastMessageId: 9),
         new PartySummary("room-id", 12, 7, "Heat", "Anna", 2),
         new PartyCommand(PartyCommandKind.Seek, 610.5, 5),
         new PartyStatus(MemberState.Ready, 600.25, Exact: true),
+        ChatLine,
+        new PartyLines("room-id", [ChatLine]),
+        new PartyMessageRequest("Hi"),
         new CreatePartyRequest(12),
         new PartyControlRequest(PartyControl.Anyone),
         new PartyModerationRequest(PartyModeration.Block),
         new PartyMemberStats(3, 600.25, -0.5, WhenOffset.ToUnixTimeMilliseconds(), "Phone"),
-        new PartyActivity(WhenOffset.ToUnixTimeMilliseconds(), "Anna paused playback"),
+        new PartyActivity(WhenOffset.ToUnixTimeMilliseconds(), "Anna paused"),
         new PartyBlockedMember(5, "Sam"),
         new PartyDetails(6120.5, [new PartyMemberStats(3, 600.25, -0.5, WhenOffset.ToUnixTimeMilliseconds(), "Phone")], 2,
-            [new PartyActivity(WhenOffset.ToUnixTimeMilliseconds(), "Anna paused playback")], [3], [new PartyBlockedMember(5, "Sam")]),
+            [new PartyActivity(WhenOffset.ToUnixTimeMilliseconds(), "Anna paused")], [3], [new PartyBlockedMember(5, "Sam")]),
 
         // Errors and progress
         new ApiErrorBody(ApiErrorCode.NotFound, true, new MetadataProblem(UnavailableReason.RateLimited, ApiService.Tmdb, WhenOffset)),

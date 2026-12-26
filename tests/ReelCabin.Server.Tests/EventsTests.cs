@@ -334,15 +334,23 @@ public sealed class EventsTests
         using var answer = await world.Fixture.Client.SendAsync(request, Ct);
         var room = await answer.Content.ReadFromJsonAsync<PartyState>(ApiJson.Options, Ct);
 
-        // Straight away. The device in the room needs no request to follow it.
+        // Straight away. The device in the room needs no request to follow it, nor for what is new in its chat.
+        Assert.Equal("event: party-chat", await phone.ReadLineAsync(Ct).AsTask().WaitAsync(ReadWithin, Ct));
+        var chat = await phone.ReadLineAsync(Ct).AsTask().WaitAsync(ReadWithin, Ct);
+        var lines = JsonSerializer.Deserialize<PartyLines>(chat!["data: ".Length..], ApiJson.Options)!;
+        Assert.Equal((room!.Id, 1L), (lines.Id, Assert.Single(lines.Messages).Id));
+        Assert.Equal("", await phone.ReadLineAsync(Ct).AsTask().WaitAsync(ReadWithin, Ct));
         Assert.Equal(PartyChanged, await phone.ReadLineAsync(Ct).AsTask().WaitAsync(ReadWithin, Ct));
         var data = await phone.ReadLineAsync(Ct).AsTask().WaitAsync(ReadWithin, Ct);
         Assert.StartsWith("data: {", data, StringComparison.Ordinal);
         var told = JsonSerializer.Deserialize<PartyState>(data!["data: ".Length..], ApiJson.Options)!;
-        Assert.Equal((room!.Id, room.Seq, world.Phone.Device.Id), (told.Id, told.Seq, told.You));
+        Assert.Equal((room.Id, room.Seq, world.Phone.Device.Id), (told.Id, told.Seq, told.You));
 
-        // Everyone else hears of a change and of no room: they may not reach it.
+        // Everyone else hears of a change and of no room: they may not reach it. What is written there they don't hear of.
         Assert.Equal(PartyChanged, await NextAsync(annas));
+        using var message = world.Fixture.Request("POST", $"/api/v1/parties/{room.Id}/messages", world.Phone.Token);
+        message.Content = JsonContent.Create(new PartyMessageRequest("Hi"), options: ApiJson.Options);
+        (await world.Fixture.Client.SendAsync(message, Ct)).EnsureSuccessStatusCode();
         world.Fixture.Service.SignOutDevice(world.Laptop.Device.Id);
         Assert.Equal(
             "event: party-changed\ndata: \n\nevent: signed-out\ndata: \n\n", await laptop.ReadToEndAsync(Ct).WaitAsync(ReadWithin, Ct));

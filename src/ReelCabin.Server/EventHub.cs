@@ -101,19 +101,21 @@ internal sealed class EventHub(AccountService service, StreamRegistry streams, L
     private void OnStreamStopped(int deviceId) => Send(StreamStopped, listener => listener.DeviceId == deviceId);
 
     // Straight away, unlike library-changed: members follow a pause or a seek by it. A device in a room gets that room's
-    // new state along, which saves it the request.
+    // new state along, which saves it the request. The chat goes first, as the state says how far it has come.
     private void OnPartyChanged(PartyNews news)
     {
         lock (_gate)
         {
             foreach (var listener in _listeners)
-                listener.Send(news.States.TryGetValue(listener.DeviceId, out var state) ? PartyChangedTo(state) : PartyChanged);
+            {
+                if (news.Lines.TryGetValue(listener.DeviceId, out var lines)) listener.Send(With("party-chat", lines));
+                if (news.Moved) listener.Send(news.States.TryGetValue(listener.DeviceId, out var state) ? With("party-changed", state) : PartyChanged);
+            }
         }
     }
 
     // JSON escapes its line breaks, so it stays on the one data line.
-    private static string PartyChangedTo(PartyState state) =>
-        $"event: party-changed\ndata: {JsonSerializer.Serialize(state, ApiJson.Options)}\n\n";
+    private static string With<T>(string name, T data) => $"event: {name}\ndata: {JsonSerializer.Serialize(data, ApiJson.Options)}\n\n";
 
     private void OnLibraryChanged()
     {
