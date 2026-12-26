@@ -661,9 +661,11 @@ class PlayerViewModelTest {
             _state.value = next
         }
 
-        override fun open(url: String, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) {
-            opened.value = Opened(url, startS, paused, subtitleUrls)
+        override fun open(source: FilmSource, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) {
+            opened.value = Opened(source.url, startS, paused, subtitleUrls)
         }
+
+        override fun change(source: FilmSource, startS: Double, paused: Boolean) = Unit
 
         override fun reopen(startS: Double, paused: Boolean) {
             _state.value = _state.value.copy(ended = false, failed = false)

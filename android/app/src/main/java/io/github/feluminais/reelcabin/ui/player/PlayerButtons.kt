@@ -146,6 +146,20 @@ internal fun SpeedButton(
     }
 }
 
+/** The height of the picture that arrives now ("1080p"). Tapping opens the film's qualities. */
+@Composable
+internal fun QualityButton(height: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.player_quality)
+    TextButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+        modifier = modifier.semantics { contentDescription = label },
+    ) {
+        Text(stringResource(R.string.player_quality_height, height), style = MaterialTheme.typography.labelLarge)
+    }
+}
+
 /** "1×", "1.25×". */
 @Composable
 internal fun speedText(speed: Double): String = stringResource(R.string.player_speed_value, DecimalFormat("0.##").format(speed))

@@ -348,6 +348,24 @@
     </plurals>
     <string name="player_speed">Speed</string>
     <string name="player_speed_value">%1$s×</string>
+    <string name="player_quality">Quality</string>
+    <string name="player_quality_auto">Auto</string>
+    <!-- The height of the picture Auto picked: "Auto (720p)". -->
+    <string name="player_quality_auto_height">Auto (%1$dp)</string>
+    <string name="player_quality_original">Original</string>
+    <string name="player_quality_height">%1$dp</string>
+    <string name="player_quality_recommended">Recommended</string>
+    <string name="player_quality_mbps">%1$s Mbps</string>
+    <!-- How fast the film arrives now, and how many seconds of it are read ahead. -->
+    <string name="player_quality_arriving">%1$s Mbps · Buffer %2$d s</string>
+    <string name="player_quality_test">Test speed</string>
+    <string name="player_quality_testing">Testing…</string>
+    <!-- What the connection carries, and how long the server takes to answer. -->
+    <string name="player_quality_tested">%1$s Mbps · %2$d ms</string>
+    <string name="player_quality_cancel">Cancel</string>
+    <string name="player_quality_busy">Too many videos are being converted. Try again later.</string>
+    <string name="player_quality_tested_often">Tested too often. Try again in a minute.</string>
+    <string name="player_quality_failed">This quality can\'t be played. Pick another one.</string>
     <string name="player_fit">Fit</string>
     <string name="player_crop">Crop</string>
     <string name="player_stretch">Stretch</string>

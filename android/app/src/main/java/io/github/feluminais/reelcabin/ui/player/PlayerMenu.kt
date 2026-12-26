@@ -7,6 +7,7 @@ import io.github.feluminais.reelcabin.party.PartyBar
  */
 internal class PlayerMenu(
     val onTracks: () -> Unit,
+    val onQuality: () -> Unit,
     val onEpisodes: () -> Unit,
     val onChapters: () -> Unit,
     val onSleepTimer: () -> Unit,

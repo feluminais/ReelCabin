@@ -116,6 +116,8 @@ import io.github.feluminais.reelcabin.party.PartyRoomRow
 import io.github.feluminais.reelcabin.player.MpvPlayer
 import io.github.feluminais.reelcabin.player.PlaybackTracks
 import io.github.feluminais.reelcabin.player.PlayerViewModel
+import io.github.feluminais.reelcabin.player.QualityChoices
+import io.github.feluminais.reelcabin.player.QualitySettings
 import io.github.feluminais.reelcabin.ui.downloads.problemText
 import io.github.feluminais.reelcabin.ui.library.CardMenu
 import io.github.feluminais.reelcabin.ui.library.CardTitle
@@ -695,6 +697,7 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
             trackDefaults = {
                 session.titleTracks.over(route.titleId, (session.preferences.tracks() as? Outcome.Ok)?.value ?: PlaybackTracks())
             },
+            quality = QualityChoices(session.speedTest, session.streams) { QualitySettings() },
         ) { MpvPlayer(context) },
     )
     val state by player.state.collectAsStateWithLifecycle()
@@ -733,6 +736,7 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
         party = bar?.let { shown -> PartyOverlay(shown, shared.party, chat?.let { PartyChatOverlay(it, shared.chat) }) },
         gestures = gestures,
         connection = player,
+        quality = player,
     )
 }
 

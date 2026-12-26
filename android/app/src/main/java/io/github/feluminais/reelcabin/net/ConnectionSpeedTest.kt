@@ -19,6 +19,21 @@ import kotlin.time.Duration.Companion.nanoseconds
  */
 public data class ConnectionSpeed(val bitsPerSecond: Long, val delayMs: Long)
 
+/** What is known of the connection to the server, and a test for the rest. */
+public interface ConnectionTest {
+    /** The last measurement, or null when there is none, it is over five minutes old or the phone changed networks since. */
+    public suspend fun latest(): ConnectionSpeed?
+
+    /** Whether the server is on a network this phone is on, which carries any film. */
+    public suspend fun isNearby(): Boolean
+
+    /**
+     * @return null when the server has no test: it is older, or has no addon for it.
+     * @throws ApiException the server refused: too many tests in a minute. The rest as [Api.get].
+     */
+    public suspend fun measure(): ConnectionSpeed?
+}
+
 /**
  * Measures the connection to the server when someone asks, and never by itself. A slow connection costs about 1.5 s of
  * its data, and a fast one 8 MB. Cancelling ends it at once.
@@ -33,7 +48,7 @@ public class ConnectionSpeedTest(
     private val nanoTime: () -> Long,
     private val networks: () -> Set<LocalAddress> = LocalNetworks::addresses,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-) {
+) : ConnectionTest {
     private class Measured(val speed: ConnectionSpeed, val atNanos: Long, val networks: Set<LocalAddress>)
 
     private val one = Mutex()
@@ -41,22 +56,16 @@ public class ConnectionSpeedTest(
     @Volatile
     private var last: Measured? = null
 
-    /** The last measurement, or null when there is none, it is over five minutes old or the phone changed networks since. */
-    public suspend fun latest(): ConnectionSpeed? {
+    override suspend fun latest(): ConnectionSpeed? {
         val last = last?.takeIf { (nanoTime() - it.atNanos).nanoseconds < FRESH } ?: return null
         return last.speed.takeIf { withContext(io) { networks() } == last.networks }
     }
 
-    /** Whether the server is on a network this phone is on, which carries any film. */
-    public suspend fun isNearby(): Boolean = withContext(io) {
+    override suspend fun isNearby(): Boolean = withContext(io) {
         api.serverAddress?.let { LocalNetworks.isNearby(it, networks()) } == true
     }
 
-    /**
-     * @return null when the server has no test: it is older, or has no addon for it.
-     * @throws ApiException the server refused: too many tests in a minute. The rest as [Api.get].
-     */
-    public suspend fun measure(): ConnectionSpeed? = one.withLock {
+    override suspend fun measure(): ConnectionSpeed? = one.withLock {
         val on = withContext(io) { networks() }
         val asked = nanoTime()
         val speed = try {

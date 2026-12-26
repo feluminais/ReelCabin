@@ -3,15 +3,21 @@ package io.github.feluminais.reelcabin.player
 import android.content.Context
 import android.view.Surface
 import dev.jdtech.mpv.MPVLib
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Where a player draws its picture. The screen hands over its surface as it comes and goes. */
 public interface VideoOutput {
@@ -27,28 +33,43 @@ public interface VideoOutput {
 
 /**
  * [Player] over libmpv, which brings FFmpeg and libass: DTS, TrueHD and styled subtitles play with no help from the
- * phone's own decoders. Commands come from the main thread; mpv tells what happens on its own thread, which lands in
- * [state]. Files come from the loopback proxy only.
+ * phone's own decoders. Commands come from the main thread and go to mpv on another, since mpv's core can be busy; mpv
+ * tells what happens on its own thread, which lands in [state]. Files come from the loopback proxy only.
  *
  * Hardware decoding is auto-safe: mpv picks a MediaCodec decoder it trusts and falls back to software on its own.
  */
 public class MpvPlayer(context: Context) : Player, VideoOutput {
+    // Held for a moment, and never while mpv is asked something: the main thread takes it too.
     private val gate = Any()
+
+    // Held while mpv is asked on its own thread, so a close can't destroy it then.
+    private val reading = Any()
     private val _state = MutableStateFlow(PlayerState())
     override val state: StateFlow<PlayerState> = _state.asStateFlow()
 
-    // Added once the file has loaded: mpv adds a subtitle to the file it is playing.
+    // One command at a time and in the order they were given. The subtitle files have a line of their own: mpv reads each
+    // before it answers, over the network.
+    private val commands = Dispatchers.IO.limitedParallelism(1)
+    private val files = Dispatchers.IO.limitedParallelism(1)
+    private val scope = CoroutineScope(SupervisorJob())
+
+    // What is open, or is being opened, and the subtitle files beside the film. mpv adds a subtitle to the file it plays,
+    // so they come once that has loaded.
+    @Volatile
+    private var source: FilmSource? = null
+
     @Volatile
     private var subtitles: List<String> = emptyList()
+    private var wanted = PlaybackTracks()
 
-    @Volatile
-    private var loaded = false
-
-    // The file open now, and the tracks to pick again once it has loaded: null lets mpv pick.
-    private var url: String? = null
-
-    @Volatile
+    // The tracks to pick once the source has them all, or null when mpv picks. Set until then: what mpv says is picked
+    // meanwhile isn't what the viewer did. Under the gate.
     private var picked: PickedTracks? = null
+
+    // Counts what was asked to be opened. Then, on the line of commands, the last one mpv was told of and the last it opened.
+    private val asked = AtomicInteger()
+    private var told = 0
+    private var opened = 0
 
     // Whether mpv holds a surface, and the video track playing when it last gave one back. Main thread only, as are
     // attach, detach and close.
@@ -86,119 +107,140 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
 
         override fun event(eventId: Int) {
             when (eventId) {
-                MPVLib.MpvEvent.MPV_EVENT_START_FILE -> loaded = false
-                MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> {
-                    loaded = true
-                    addSubtitles()
-                    pickTracks()
-                }
-                // A file that ends before it loaded never played.
-                MPVLib.MpvEvent.MPV_EVENT_END_FILE -> if (!loaded) _state.update { it.copy(failed = true) }
+                MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> send(::noteLoaded)
+                MPVLib.MpvEvent.MPV_EVENT_END_FILE -> send(::noteFailure)
             }
         }
     }
 
+    // The subtitle files of the last load on their way. Under the gate.
+    private var adding: Job? = null
+    private var destroyed = false
+
     // Null once closed, or when libmpv couldn't start on this phone.
+    @Volatile
     private var mpv: MPVLib? = MPVLib.create(context.applicationContext)?.also(::setUp)
 
-    override fun open(url: String, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) {
-        val lib = mpv
-        if (lib == null) {
+    override fun open(source: FilmSource, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) {
+        if (mpv == null) {
             _state.update { it.copy(failed = true) }
             return
         }
-        this.url = url
         subtitles = subtitleUrls
-        picked = null
-        tracks.mpvOptions().forEach { (name, value) -> lib.setOptionString(name, value) }
-        load(lib, url, startS, paused)
+        wanted = tracks
+        synchronized(gate) {
+            picked = if (source.inside.isEmpty()) null else PickedTracks(source.audio, tracks.subtitleAmong(source.inside))
+        }
+        send { lib -> tracks.mpvOptions().forEach { (name, value) -> lib.setOptionString(name, value) } }
+        load(source, startS, paused)
     }
 
     override fun reopen(startS: Double, paused: Boolean) {
-        val lib = mpv ?: return
-        val file = url ?: return
-        // A second loss can come before the file has loaded again: the tracks are then still those of the first.
-        pickedTracks(_state.value.tracks)?.let { picked = it }
-        // mpv says neither of these again for the new load.
-        _state.update { it.copy(ended = false, failed = false) }
-        load(lib, file, startS, paused)
+        val source = source ?: return
+        keepPicks()
+        load(source, startS, paused)
     }
 
-    private fun load(lib: MPVLib, url: String, startS: Double, paused: Boolean) {
-        lib.setOptionString("start", seconds(startS))
-        lib.setPropertyBoolean(PAUSE, paused)
-        lib.command(arrayOf("loadfile", url))
+    override fun change(source: FilmSource, startS: Double, paused: Boolean) {
+        if (this.source == null) return
+        keepPicks()
+        synchronized(gate) {
+            picked = picked?.copy(audio = source.audio)
+                ?: PickedTracks(source.audio, wanted.subtitleAmong(source.inside)).takeIf { source.inside.isNotEmpty() }
+        }
+        load(source, startS, paused)
     }
 
-    override fun play() {
-        mpv?.setPropertyBoolean(PAUSE, false)
+    // Another load can come before all tracks of the last are there. Those to pick are then still the same.
+    private fun keepPicks() {
+        synchronized(gate) { if (picked == null) picked = pickedTracks(_state.value.tracks) }
     }
 
-    override fun pause() {
-        mpv?.setPropertyBoolean(PAUSE, true)
+    private fun load(source: FilmSource, startS: Double, paused: Boolean) {
+        val (number, tracks) = synchronized(gate) {
+            this.source = source
+            // mpv says none of these again for the new load.
+            _state.update { it.copy(open = null, ended = false, failed = false) }
+            asked.incrementAndGet() to picked
+        }
+        send { lib ->
+            told = number
+            lib.setOptionString("start", seconds(startS))
+            lib.setPropertyBoolean(PAUSE, paused)
+            lib.command(loadCommand(source.url, tracks))
+        }
     }
 
-    override fun seek(positionS: Double) {
-        mpv?.command(arrayOf("seek", seconds(positionS), "absolute"))
+    // Off the main thread, in order, and never on a player already closed.
+    private fun send(command: (MPVLib) -> Unit) {
+        synchronized(gate) {
+            val lib = mpv ?: return
+            scope.launch(commands) { command(lib) }
+        }
     }
+
+    override fun play(): Unit = send { it.setPropertyBoolean(PAUSE, false) }
+
+    override fun pause(): Unit = send { it.setPropertyBoolean(PAUSE, true) }
+
+    override fun seek(positionS: Double): Unit = send { it.command(arrayOf("seek", seconds(positionS), "absolute")) }
 
     override fun selectAudio(id: Int) {
-        mpv?.setPropertyInt("aid", id)
+        synchronized(gate) { picked = picked?.copy(audio = id) }
+        send { it.setPropertyInt("aid", id) }
     }
 
     override fun selectSubtitle(id: Int?) {
-        if (id == null) mpv?.setPropertyString("sid", "no") else mpv?.setPropertyInt("sid", id)
+        synchronized(gate) { picked = picked?.copy(subtitle = id) }
+        send { it.pickSubtitle(id) }
     }
 
-    override fun setSpeed(speed: Double) {
-        mpv?.setPropertyString("speed", speed.toString())
-    }
+    override fun setSpeed(speed: Double): Unit = send { it.setPropertyString("speed", speed.toString()) }
 
-    override fun setFit(fit: VideoFit) {
-        val lib = mpv ?: return
+    override fun setFit(fit: VideoFit): Unit = send { lib ->
         lib.setPropertyString("keepaspect", if (fit == VideoFit.Stretch) "no" else "yes")
         lib.setPropertyString("panscan", if (fit == VideoFit.Crop) "1.0" else "0.0")
     }
 
-    override fun setAudioDelay(seconds: Double) {
-        mpv?.setPropertyString("audio-delay", String.format(Locale.ROOT, "%.2f", seconds))
+    override fun setAudioDelay(seconds: Double): Unit = send {
+        it.setPropertyString("audio-delay", String.format(Locale.ROOT, "%.2f", seconds))
     }
 
-    override fun setSubtitleDelay(seconds: Double) {
-        mpv?.setPropertyString("sub-delay", String.format(Locale.ROOT, "%.2f", seconds))
+    override fun setSubtitleDelay(seconds: Double): Unit = send {
+        it.setPropertyString("sub-delay", String.format(Locale.ROOT, "%.2f", seconds))
     }
 
-    override fun setSubtitleScale(scale: Double) {
-        mpv?.setPropertyString("sub-scale", String.format(Locale.ROOT, "%.2f", scale.coerceIn(MIN_SUB_SCALE, MAX_SUB_SCALE)))
+    override fun setSubtitleScale(scale: Double): Unit = send {
+        it.setPropertyString("sub-scale", String.format(Locale.ROOT, "%.2f", scale.coerceIn(MIN_SUB_SCALE, MAX_SUB_SCALE)))
     }
 
-    override fun setSubtitlePos(pos: Int) {
-        mpv?.setPropertyInt("sub-pos", pos.coerceIn(0, MAX_SUB_POS))
-    }
+    override fun setSubtitlePos(pos: Int): Unit = send { it.setPropertyInt("sub-pos", pos.coerceIn(0, MAX_SUB_POS)) }
 
-    override fun setVolumeBoost(percent: Int) {
-        mpv?.setPropertyInt("volume", percent.coerceIn(NORMAL_VOLUME, MAX_VOLUME))
-    }
+    override fun setVolumeBoost(percent: Int): Unit = send { it.setPropertyInt("volume", percent.coerceIn(NORMAL_VOLUME, MAX_VOLUME)) }
 
-    // Under the gate, as every read off the main thread is.
-    override suspend fun readConnectionStats(): ConnectionStats? = withContext(Dispatchers.IO) {
-        synchronized(gate) {
-            mpv?.let { lib ->
-                ConnectionStats(
-                    bytesPerS = (lib.getPropertyDouble("cache-speed") ?: 0.0).toLong().coerceAtLeast(0L),
-                    bufferedS = (lib.getPropertyDouble("demuxer-cache-duration") ?: 0.0).coerceAtLeast(0.0),
-                )
-            }
+    override suspend fun readConnectionStats(): ConnectionStats? = withContext(commands) {
+        mpv?.let { lib ->
+            ConnectionStats(
+                bytesPerS = (lib.getPropertyDouble("cache-speed") ?: 0.0).toLong().coerceAtLeast(0L),
+                bufferedS = (lib.getPropertyDouble("demuxer-cache-duration") ?: 0.0).coerceAtLeast(0.0),
+            )
         }
     }
 
     // A surface still held is taken back first, in the order that can't hang, so destroy has no decoder on it to wait for.
+    // The rest waits for what is under way: a stop ends a subtitle file that is being read.
     override fun close() {
-        val lib = synchronized(gate) { mpv.also { mpv = null } } ?: return
+        val (lib, lastFiles) = synchronized(gate) { mpv.also { mpv = null } to adding }
+        if (lib == null) return
         if (attached) SurfaceOf(lib).takeBack()
         attached = false
         lib.removeObserver(events)
-        lib.destroy()
+        scope.launch(commands) {
+            lib.command(arrayOf("stop"))
+            lastFiles?.join()
+            synchronized(reading) { destroyed = true }
+            lib.destroy()
+        }
     }
 
     override fun attach(surface: Surface) {
@@ -208,7 +250,7 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
     }
 
     override fun resize(width: Int, height: Int) {
-        mpv?.setPropertyString("android-surface-size", "${width}x$height")
+        send { it.setPropertyString("android-surface-size", "${width}x$height") }
         heightPx = height
         placeSubtitles()
     }
@@ -247,45 +289,64 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
         MPV_OBSERVED.forEach { (name, format) -> lib.observeProperty(name, format) }
     }
 
-    // On mpv's thread. Under the gate, so a close can't destroy mpv while it is asked.
-    private fun addSubtitles() {
+    // On mpv's thread. Null once mpv is closed.
+    private fun <T> read(ask: (MPVLib) -> T?): T? = synchronized(reading) { mpv?.takeUnless { destroyed }?.let(ask) }
+
+    // The event doesn't say which file loaded, and after another was asked for it can be an older one.
+    private fun noteLoaded(lib: MPVLib) {
+        if (opened == told || lib.getPropertyInt("playlist-playing-pos") != 0 || (lib.getPropertyInt("track-list/count") ?: 0) == 0) return
+        opened = told
+        val number = told
         synchronized(gate) {
-            val lib = mpv ?: return
-            subtitles.forEach { lib.command(arrayOf("sub-add", it, "auto")) }
+            val source = source
+            if (source == null || asked.get() != number) return
+            _state.update { it.copy(open = source.url) }
+            adding = scope.launch(files) { complete(lib, source, number) }
         }
     }
 
-    // On mpv's thread, after the subtitle files are back, under their old numbers.
-    private fun pickTracks() {
+    // Has the source just loaded take what else belongs to the film, unless another one is asked for meanwhile.
+    private fun complete(lib: MPVLib, source: FilmSource, number: Int) {
+        // Only a playlist of ours needs it, to open its parts. A subtitle file could name any address.
+        lib.setPropertyString(FOLLOWS_REFERENCES, "no")
+        val inside = source.inside.map { arrayOf("sub-add", it.url, "auto", it.title.orEmpty(), it.language.orEmpty()) }
+        (inside + subtitles.map { arrayOf("sub-add", it, "auto") }).forEach { if (asked.get() == number) lib.command(it) }
         synchronized(gate) {
-            val lib = mpv ?: return
-            val tracks = picked ?: return
+            if (asked.get() != number) return
+            picked.also { picked = null }
+        }?.let { tracks ->
             tracks.audio?.let { lib.setPropertyInt("aid", it) }
-            if (tracks.subtitle == null) lib.setPropertyString("sid", "no") else lib.setPropertyInt("sid", tracks.subtitle)
+            lib.pickSubtitle(tracks.subtitle)
         }
+    }
+
+    private fun MPVLib.pickSubtitle(id: Int?) {
+        if (id == null) setPropertyString("sid", "no") else setPropertyInt("sid", id)
+    }
+
+    // A file that couldn't be opened leaves mpv with nothing to do. Asked in turn with the loads: one that was only
+    // replaced has the next behind it.
+    private fun noteFailure(lib: MPVLib) {
+        val over = told > 0 && told == asked.get() && lib.getPropertyBoolean(IDLE) == true
+        if (over) _state.update { if (it.open == null) it.copy(failed = true) else it }
     }
 
     // On mpv's thread, once per change of the list or of the tracks picked.
     private fun readTracks() {
-        val trackList = synchronized(gate) {
-            val lib = mpv ?: return
-            lib.getPropertyString(TRACK_LIST)
-        }
-        _state.update { it.copy(tracks = tracksOf(trackList)) }
+        val trackList = read { it.getPropertyString(TRACK_LIST) } ?: return
+        _state.update { it.copy(tracks = tracksOf(trackList, source?.inside.orEmpty())) }
     }
 
-    // On mpv's thread, when the file's chapter list changes.
+    // On mpv's thread, when the file's chapter list changes. A lower quality has none, and stays the same film.
     private fun readChapters() {
-        val chapterList = synchronized(gate) {
-            val lib = mpv ?: return
-            lib.getPropertyString(CHAPTER_LIST)
-        }
-        _state.update { it.copy(chapters = chaptersOf(chapterList)) }
+        val chapters = chaptersOf(read { it.getPropertyString(CHAPTER_LIST) } ?: return)
+        if (chapters.isNotEmpty()) _state.update { it.copy(chapters = chapters) }
     }
 
     // Called on the main thread, as are attach and resize.
     private fun placeSubtitles() {
-        mpv?.setPropertyString("sub-margin-y", subtitleMarginY(coveredPx, heightPx).toString())
+        val margin = subtitleMarginY(coveredPx, heightPx).toString()
+        send { it.setPropertyString("sub-margin-y", margin) }
     }
 }
 
@@ -308,6 +369,8 @@ internal val MPV_OPTIONS = listOf(
     "hwdec" to "auto-safe",
     // Without it a file that fails to open spends seconds trying to start yt-dlp.
     "ytdl" to "no",
+    // What arrives is a server's word for a film: it can't make the player open other files or addresses.
+    FOLLOWS_REFERENCES to "no",
     // Holds the last frame at the end, so the end is a state the screen can show and offer the next episode from.
     "keep-open" to "yes",
     "idle" to "yes",
@@ -325,6 +388,8 @@ private const val PAUSED_FOR_CACHE = "paused-for-cache"
 private const val EOF_REACHED = "eof-reached"
 private const val TRACK_LIST = "track-list"
 private const val CHAPTER_LIST = "chapter-list"
+private const val IDLE = "idle-active"
+private const val FOLLOWS_REFERENCES = "access-references"
 private val TRACK_PROPERTIES = setOf(TRACK_LIST, "aid", "sid")
 
 // Nothing here changes every second but the place: what a sheet shows of the connection, readConnectionStats reads.
@@ -339,6 +404,21 @@ internal val MPV_OBSERVED = listOf(
     "aid" to MPVLib.MpvFormat.MPV_FORMAT_NONE,
     "sid" to MPVLib.MpvFormat.MPV_FORMAT_NONE,
 )
+
+/**
+ * The command that opens [url] with [tracks] on from the start, or with those mpv picks. An HLS playlist has to open other
+ * addresses, and is told by its name: only the proxy gives one that name, once it has checked every line.
+ */
+internal fun loadCommand(url: String, tracks: PickedTracks?): Array<String> {
+    val options = buildList {
+        if (url.endsWith(".m3u8")) add("$FOLLOWS_REFERENCES=yes")
+        if (tracks != null) {
+            add("aid=${tracks.audio ?: "auto"}")
+            add("sid=${tracks.subtitle ?: "no"}")
+        }
+    }
+    return if (options.isEmpty()) arrayOf("loadfile", url) else arrayOf("loadfile", url, "replace", "-1", options.joinToString(","))
+}
 
 internal fun seconds(value: Double): String = String.format(Locale.ROOT, "%.3f", value.coerceAtLeast(0.0))
 
@@ -383,8 +463,11 @@ internal fun SurfaceCalls<*>.takeBack(): String? {
 private const val VIDEO_OUTPUT = "gpu"
 private const val VID = "vid"
 
-/** mpv's `track-list` read as one JSON value. Asking for a field a track lacks, such as its language, logs an error. */
-internal fun tracksOf(trackList: String?): List<Track> {
+/**
+ * mpv's `track-list` read as one JSON value. Asking for a field a track lacks, such as its language, logs an error. One of
+ * [inside] keeps the title it has in the film, where mpv would name it after its file.
+ */
+internal fun tracksOf(trackList: String?, inside: List<InsideSubtitle> = emptyList()): List<Track> {
     val entries = try {
         TRACK_JSON.decodeFromString<List<MpvTrack>>(trackList ?: return emptyList())
     } catch (_: IllegalArgumentException) {
@@ -397,7 +480,8 @@ internal fun tracksOf(trackList: String?): List<Track> {
             "sub" -> TrackKind.Subtitle
             else -> return@mapNotNull null
         }
-        Track(track.id, kind, track.lang, track.title, track.codec, track.selected)
+        val file = track.file?.let { url -> inside.firstOrNull { it.url == url } }
+        Track(track.id, kind, track.lang, if (file != null) file.title else track.title, track.codec, track.selected)
     }
 }
 
@@ -446,6 +530,7 @@ private data class MpvTrack(
     val title: String? = null,
     val codec: String? = null,
     val selected: Boolean = false,
+    @SerialName("external-filename") val file: String? = null,
 )
 
 @Serializable

@@ -137,7 +137,7 @@ private object NoPlayback : PlaybackActions {
 }
 
 @Composable
-private fun Player(state: PlayerScreenState, playback: PlayerState = paused) {
+internal fun Player(state: PlayerScreenState, playback: PlayerState = paused) {
     ReelCabinTheme {
         PlayerScreen(
             state,

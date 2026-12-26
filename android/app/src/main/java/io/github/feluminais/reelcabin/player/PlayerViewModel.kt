@@ -18,6 +18,7 @@ import io.github.feluminais.reelcabin.net.FileReply
 import io.github.feluminais.reelcabin.net.PartyCommandKind
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.party.PartySeat
+import io.github.feluminais.reelcabin.party.PartyStart
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,7 +48,8 @@ public data class EpisodeChoice(val fileId: Int, val label: String, val name: St
 /**
  * [episode] is the episode's label, such as "S01E02", or null for a film. [ended]: the file played out. [nextFileId]:
  * the episode to offer next. [problem]: the player closed, and why. [canSteer]: false while a watch-together room lets
- * others play, pause and seek, and not this phone.
+ * others play, pause and seek, and not this phone. [quality] is null where the film has only one. [ownAudio]: the film's
+ * audio tracks while what plays holds only the one that is on.
  */
 public data class PlayerScreenState(
     val title: String = "",
@@ -68,18 +70,22 @@ public data class PlayerScreenState(
     val subtitleScale: Double = 1.0,
     val subtitlePos: Int = DEFAULT_SUBTITLE_POS,
     val volumeBoost: Int = NORMAL_VOLUME,
+    val quality: QualityMenu? = null,
+    val ownAudio: List<Track>? = null,
 )
 
 /**
- * Plays one file, from the phone when it was downloaded and through the stream proxy when not, and keeps its progress: it resumes where the viewer stopped unless the file
- * was watched, saves the place every 10 s of playing, on a pause, when the screen is left and at the end, and marks the
- * file watched at 90%. A stream that fails closes the player with its reason and never counts as the end. One that
+ * Plays one file, from the phone when it was downloaded and through the stream proxy when not, and keeps its progress: it
+ * resumes where the viewer stopped unless the file was watched, saves the place every 10 s of playing, on a pause, when the
+ * screen is left and at the end, and marks the file watched at 90%. A stream that fails closes the player with its reason and never counts as the end. One that
  * only lost the connection, as while the phone slept, opens again where it was once the server answers.
  *
  * A downloaded file plays with no connection. Its place then goes to the outbox, which sends it when the server is back.
  *
  * In a watch-together session on this file the player takes its seat in [party]: it opens where the room is, the room
  * offers the next episode, and it plays on out of sight until the session lets it go.
+ *
+ * With [quality], a film the server has at lower qualities starts in the one the settings ask for and can change it.
  *
  * @param output where the screen hands the picture, when the player draws one.
  */
@@ -95,7 +101,8 @@ public class PlayerViewModel(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val party: PartySeat? = null,
     private val trackDefaults: suspend () -> PlaybackTracks = { PlaybackTracks() },
-) : ViewModel(), PlaybackActions, PlaybackTuningActions, ConnectionReader by player {
+    private val quality: QualityChoices? = null,
+) : ViewModel(), PlaybackActions, PlaybackTuningActions, QualityActions, ConnectionReader by player {
     private val _state = MutableStateFlow(PlayerScreenState(currentFileId = fileId))
     public val state: StateFlow<PlayerScreenState> = _state.asStateFlow()
 
@@ -104,6 +111,18 @@ public class PlayerViewModel(
 
     private val urls = mutableListOf<String>()
     private var video: String? = null
+    private var tracks = PlaybackTracks()
+    private var subtitles = emptyList<String>()
+
+    // Null where the film has no other quality. The player has the film open once started.
+    private var film: FilmQuality? = null
+    private var started = false
+    private val place = object : FilmPlace {
+        override val positionS: Double get() = placeNow(party?.startFor(player))
+        override val audioLanguage: String? get() = tracks.audioLanguage
+
+        override fun load(source: FilmSource) = this@PlayerViewModel.load(source)
+    }
     private var durationS = 0.0
     private var positionS: Double? = null
     private var savedAtS = 0.0
@@ -117,11 +136,12 @@ public class PlayerViewModel(
     // False while the screen is out of sight.
     private val inSight = MutableStateFlow(true)
 
-    // Set while a stream that lost its connection waits to open again, with how often in a row it did and whether the
-    // film then plays or stays paused.
+    // Set while a stream that lost its connection waits to open again, with how often in a row it did.
     private var reconnecting: Job? = null
     private var reconnects = 0
-    private var playAgain = false
+
+    // Whether a film that isn't open yet, or not again, then plays or stays paused.
+    private var playAgain = true
 
     private val followed: Boolean get() = party?.followed?.value === player
 
@@ -161,7 +181,8 @@ public class PlayerViewModel(
     }
 
     override fun onAudioPicked(id: Int) {
-        player.selectAudio(id)
+        val lower = film?.quality?.takeUnless { it.isOriginal }
+        if (lower != null) lower.pickAudio(id - 1) else player.selectAudio(id)
     }
 
     override fun onSubtitlePicked(id: Int?) {
@@ -219,6 +240,28 @@ public class PlayerViewModel(
             player.setSpeed(base)
             _state.update { it.copy(holdingSpeed = null) }
         }
+    }
+
+    override fun onQualityShown(shown: Boolean) {
+        val quality = film?.quality ?: return
+        if (shown) {
+            quality.refresh()
+        } else {
+            quality.endTest()
+            quality.forgetProblem()
+        }
+    }
+
+    override fun onQualityPicked(pick: String) {
+        if (!closed) film?.quality?.pick(pick)
+    }
+
+    override fun onSpeedTest() {
+        film?.quality?.startTest()
+    }
+
+    override fun onSpeedTestCancelled() {
+        film?.quality?.endTest()
     }
 
     /**
@@ -282,12 +325,12 @@ public class PlayerViewModel(
         }
         // Without them the file still plays, with the subtitles inside it.
         val extras = (library.extras(fileId) as? Outcome.Ok)?.value.orEmpty()
-        val subtitles = when (val handed = ioCall { withContext(io) { handOut(file, extras) } }) {
+        subtitles = when (val handed = ioCall { withContext(io) { handOut(file, extras) } }) {
             is Outcome.Err -> return close(PlayerProblem.NoPlayer)
             is Outcome.Ok -> handed.value
         }
 
-        play(file, checkNotNull(video), subtitles)
+        play(file, checkNotNull(video))
     }
 
     // The server's saved place is asked for only while it can answer. With no connection, the outbox's place, or else the
@@ -296,28 +339,38 @@ public class PlayerViewModel(
         val file = if (library.connected) (library.file(fileId) as? Outcome.Ok)?.value else null
         video = local.file.path
         val startS = if (file != null) resumeAt(file, outbox.waiting(fileId)) else resumeAt(local, outbox.waiting(fileId))
-        val subtitles = local.subtitles.map(File::getPath)
-        play(local.title, local.episodeLabel, file?.durationS ?: local.durationS, startS, local.file.path, subtitles)
+        subtitles = local.subtitles.map(File::getPath)
+        play(local.title, local.episodeLabel, file?.durationS ?: local.durationS, startS) { load(FilmSource(local.file.path)) }
     }
 
-    private suspend fun play(file: FileReply, url: String, subtitles: List<String>) =
-        play(file.title, file.episodeLabel, file.durationS ?: 0.0, resumeAt(file, outbox.waiting(fileId)), url, subtitles)
+    private suspend fun play(file: FileReply, url: String) {
+        val choices = quality
+        val settings = choices?.settings?.invoke()?.takeIf { it.shown }
+        val offer = file.quality
+        val film = if (choices != null && settings != null && offer != null) {
+            FilmQuality(offer, url, fileId, player, place, library, choices, viewModelScope)
+        } else {
+            null
+        }
+        this.film = film
+        play(file.title, file.episodeLabel, file.durationS ?: 0.0, resumeAt(file, outbox.waiting(fileId))) {
+            if (film == null || settings == null) load(FilmSource(url)) else startAt(film, settings)
+        }
+    }
 
     // In a session the room says where, and whether to wait for Start.
-    private suspend fun play(title: String, episode: String?, durationS: Double, startS: Double, url: String, subtitles: List<String>) {
-        val tracks = trackDefaults()
+    private suspend fun play(title: String, episode: String?, durationS: Double, startS: Double, open: suspend () -> Unit) {
+        tracks = trackDefaults()
         if (closed) return
 
-        val room = party?.startFor(player)
-        val at = room?.startS ?: startS
         this.durationS = durationS
-        savedAtS = at
+        savedAtS = party?.startFor(player)?.startS ?: startS
         // A new file starts clean. The viewer's speed, fit, subtitle scale, boost and room carry over.
         _state.update {
             PlayerScreenState(
                 title = title,
                 episode = episode,
-                loading = false,
+                loading = film != null,
                 speed = it.speed,
                 fit = it.fit,
                 inRoom = it.inRoom,
@@ -332,7 +385,25 @@ public class PlayerViewModel(
         }
         viewModelScope.launch { player.state.collect(::onPlayback) }
         viewModelScope.launch { loadEpisodes() }
-        player.open(url, at, paused = room?.paused ?: false, subtitleUrls = subtitles, tracks = tracks)
+        open()
+        started = true
+    }
+
+    private suspend fun startAt(film: FilmQuality, settings: QualitySettings) {
+        viewModelScope.launch { film.shown.collect { (menu, audio) -> _state.update { it.copy(quality = menu, ownAudio = audio) } } }
+        film.start(settings)
+        _state.update { it.copy(loading = reconnecting != null) }
+        // What the player said while the start was under way didn't count.
+        onPlayback(player.state.value)
+    }
+
+    private fun placeNow(room: PartyStart?): Double = room?.startS ?: positionS ?: savedAtS
+
+    private fun load(source: FilmSource) {
+        if (closed) return
+        val room = party?.startFor(player)
+        val paused = room?.paused ?: !(if (started && reconnecting == null) player.state.value.playing else playAgain)
+        if (started) player.change(source, placeNow(room), paused) else player.open(source, placeNow(room), paused, subtitles, tracks)
     }
 
     private suspend fun loadEpisodes() {
@@ -354,17 +425,23 @@ public class PlayerViewModel(
     }
 
     private fun onStreamFailed(code: ApiErrorCode) {
+        val film = film
+        val isForgotten = film?.isForgotten(code) == true
         when {
             closed || marked && ended -> Unit
-            code != ApiErrorCode.Unreachable -> close(problemOf(code))
+            // The film goes on as it was.
+            film?.onFailed(code) == true -> Unit
+            code != ApiErrorCode.Unreachable && !isForgotten -> close(problemOf(code))
             // One loss fails every request the player had open.
             reconnecting != null -> Unit
             reconnects >= MOST_RECONNECTS -> close(problemOf(code))
-            else -> reconnect()
+            film != null && isForgotten -> goOn { openAgain(film) }
+            else -> goOn(::reconnect)
         }
     }
 
-    private fun reconnect() {
+    /** Has a film whose stream broke go on by [again], once there is someone to watch it. */
+    private fun goOn(again: suspend () -> Unit) {
         reconnects++
         // The player may have taken the broken stream for the end of the file already, and stopped there.
         playAgain = ended || player.state.value.playing
@@ -374,10 +451,14 @@ public class PlayerViewModel(
         reconnecting = viewModelScope.launch {
             // Out of sight the phone may have no network, and nobody is waiting. The room waits for a player it drives.
             if (!followed) inSight.first { it }
-            when (val outcome = fileOnceReachable(RECONNECT_TRIES)) {
-                is Outcome.Err -> close(problemOf(outcome.error))
-                is Outcome.Ok -> if (outcome.value == null) close(PlayerProblem.NotShared) else reopen()
-            }
+            again()
+        }
+    }
+
+    private suspend fun reconnect() {
+        when (val outcome = fileOnceReachable(RECONNECT_TRIES)) {
+            is Outcome.Err -> close(problemOf(outcome.error))
+            is Outcome.Ok -> if (outcome.value == null) close(PlayerProblem.NotShared) else reopen()
         }
     }
 
@@ -386,7 +467,17 @@ public class PlayerViewModel(
         reconnecting = null
         val room = party?.startFor(player)
         _state.update { it.copy(loading = false) }
-        player.reopen(room?.startS ?: positionS ?: savedAtS, paused = room?.paused ?: !playAgain)
+        player.reopen(placeNow(room), paused = room?.paused ?: !playAgain)
+    }
+
+    private suspend fun openAgain(film: FilmQuality) {
+        val problem = film.openAgain()
+        reconnecting = null
+        when (problem) {
+            null -> _state.update { it.copy(loading = false) }
+            QualityProblem.Unreachable -> onStreamFailed(ApiErrorCode.Unreachable)
+            else -> close(PlayerProblem.CantPlay)
+        }
     }
 
     /** The file from the server, asked for up to [tries] times while it is out of reach. */
@@ -412,8 +503,8 @@ public class PlayerViewModel(
             _state.update { it.copy(ended = false, nextFileId = null) }
         }
         if (ended || closed || isFalseEnd(now)) return
-        // What the player makes of the stream it lost.
-        if (reconnecting != null && (now.ended || now.failed)) return
+        // What the player makes of the stream it lost, or of one it only tries.
+        if ((reconnecting != null || film?.isMoving == true) && (now.ended || now.failed)) return
         if (now.failed) return close(PlayerProblem.CantPlay)
         if (now.durationS > 0) {
             durationS = now.durationS
@@ -506,13 +597,14 @@ public class PlayerViewModel(
             downloads: LocalDownloads,
             party: PartySeat,
             trackDefaults: suspend () -> PlaybackTracks,
+            quality: QualityChoices,
             makePlayer: () -> MpvPlayer,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val player = makePlayer()
                 PlayerViewModel(
                     library, streams, outbox, player, titleId, fileId, downloads,
-                    output = player, party = party, trackDefaults = trackDefaults,
+                    output = player, party = party, trackDefaults = trackDefaults, quality = quality,
                 )
             }
         }

@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -87,7 +88,7 @@ internal fun PlayerControls(
     callbacks: ControlsCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    var showRemaining by rememberSaveable { mutableStateOf(false) }
+    var episodesFit by remember { mutableStateOf(true) }
 
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Box(modifier.fillMaxSize()) {
@@ -95,6 +96,7 @@ internal fun PlayerControls(
                 state = state,
                 menu = menu,
                 callbacks = callbacks,
+                episodesInMenu = !episodesFit,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             if (!state.loading) {
@@ -123,11 +125,7 @@ internal fun PlayerControls(
                 actions = actions,
                 menu = menu,
                 callbacks = callbacks,
-                showRemaining = showRemaining,
-                onToggleRemaining = {
-                    callbacks.onInteract()
-                    showRemaining = !showRemaining
-                },
+                onEpisodesFit = { episodesFit = it },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
@@ -139,6 +137,7 @@ private fun TopGradientBar(
     state: PlayerScreenState,
     menu: PlayerMenu,
     callbacks: ControlsCallbacks,
+    episodesInMenu: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -192,6 +191,7 @@ private fun TopGradientBar(
             MoreMenuButton(
                 loading = state.loading,
                 menu = menu,
+                onEpisodes = menu.onEpisodes.takeIf { episodesInMenu && state.offersEpisodes },
                 onMenuOpenChange = callbacks.onHoldOpenChange,
             )
         }
@@ -199,7 +199,7 @@ private fun TopGradientBar(
 }
 
 @Composable
-private fun MoreMenuButton(loading: Boolean, menu: PlayerMenu, onMenuOpenChange: (Boolean) -> Unit) {
+private fun MoreMenuButton(loading: Boolean, menu: PlayerMenu, onEpisodes: (() -> Unit)?, onMenuOpenChange: (Boolean) -> Unit) {
     var moreOpen by remember { mutableStateOf(false) }
     val setMore: (Boolean) -> Unit = { open ->
         moreOpen = open
@@ -210,6 +210,16 @@ private fun MoreMenuButton(loading: Boolean, menu: PlayerMenu, onMenuOpenChange:
             Icon(Icons.Rounded.MoreHoriz, contentDescription = stringResource(R.string.player_more))
         }
         ReelCabinDropdownMenu(expanded = moreOpen, onDismissRequest = { setMore(false) }) {
+            onEpisodes?.let { open ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.player_episodes)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null) },
+                    onClick = {
+                        setMore(false)
+                        open()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.player_sleep_timer)) },
                 leadingIcon = { Icon(Icons.Rounded.Bedtime, contentDescription = null) },
@@ -298,10 +308,10 @@ private fun BottomGradientBar(
     actions: PlaybackActions,
     menu: PlayerMenu,
     callbacks: ControlsCallbacks,
-    showRemaining: Boolean,
-    onToggleRemaining: () -> Unit,
+    onEpisodesFit: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showRemaining by rememberSaveable { mutableStateOf(false) }
     val showChapters = menu.chaptersEnabled && playback.chapters.size > 1
     val showNext = shouldShowNextEpisode(state, playback)
     Box(
@@ -342,7 +352,10 @@ private fun BottomGradientBar(
                 canSeek = state.canSteer,
                 chaptersEnabled = menu.chaptersEnabled,
                 showRemaining = showRemaining,
-                onToggleRemaining = onToggleRemaining,
+                onToggleRemaining = {
+                    callbacks.onInteract()
+                    showRemaining = !showRemaining
+                },
                 onSeek = { target ->
                     callbacks.onInteract()
                     actions.onSeek(target)
@@ -354,6 +367,7 @@ private fun BottomGradientBar(
                 actions = actions,
                 menu = menu,
                 callbacks = callbacks,
+                onEpisodesFit = onEpisodesFit,
             )
         }
     }
@@ -484,62 +498,85 @@ private fun BottomActionsRow(
     actions: PlaybackActions,
     menu: PlayerMenu,
     callbacks: ControlsCallbacks,
+    onEpisodesFit: (Boolean) -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        IconButton(onClick = menu.onLock) {
-            Icon(Icons.Rounded.Lock, contentDescription = stringResource(R.string.player_lock))
-        }
-        IconButton(
-            onClick = {
-                callbacks.onInteract()
-                menu.onTracks()
-            },
-        ) {
-            Icon(Icons.Rounded.Subtitles, contentDescription = stringResource(R.string.player_tracks))
-        }
-        if (!state.inRoom) {
-            SpeedButton(
-                speed = state.speed,
-                onPick = { picked ->
-                    callbacks.onInteract()
-                    actions.onSpeedPicked(picked)
-                },
-                onMenuOpenChange = callbacks.onHoldOpenChange,
-            )
-        }
-        if (state.episodes.size > 1 && !state.inRoom) {
-            IconButton(
-                onClick = {
-                    callbacks.onInteract()
-                    menu.onEpisodes()
-                },
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = stringResource(R.string.player_episodes))
+    val press: (() -> Unit) -> Unit = { action ->
+        callbacks.onInteract()
+        action()
+    }
+    RowWithSpare(
+        onSpareFits = onEpisodesFit,
+        start = {
+            IconButton(onClick = menu.onLock) {
+                Icon(Icons.Rounded.Lock, contentDescription = stringResource(R.string.player_lock))
             }
+            IconButton(onClick = { press(menu.onTracks) }) {
+                Icon(Icons.Rounded.Subtitles, contentDescription = stringResource(R.string.player_tracks))
+            }
+            if (!state.inRoom) {
+                SpeedButton(
+                    speed = state.speed,
+                    onPick = { picked -> press { actions.onSpeedPicked(picked) } },
+                    onMenuOpenChange = callbacks.onHoldOpenChange,
+                )
+            }
+        },
+        spare = {
+            if (state.offersEpisodes) {
+                IconButton(onClick = { press(menu.onEpisodes) }) {
+                    Icon(Icons.AutoMirrored.Rounded.List, contentDescription = stringResource(R.string.player_episodes))
+                }
+            }
+        },
+        end = {
+            state.quality?.let { quality -> QualityButton(quality.height, onClick = { press(menu.onQuality) }) }
+            FitButton(
+                fit = state.fit,
+                onPick = { picked ->
+                    press { actions.onFitPicked(picked) }
+                    callbacks.onFitToast(fitLabelRes(picked))
+                },
+            )
+            IconButton(onClick = { press(menu.onRotate) }) {
+                Icon(Icons.Rounded.ScreenRotation, contentDescription = stringResource(R.string.player_rotate))
+            }
+        },
+    )
+}
+
+/**
+ * [start] and [end] at the two sides of a row, and [spare] after [start] where there is room for it too. [onSpareFits] hears
+ * whether there is.
+ */
+@Composable
+private fun RowWithSpare(
+    onSpareFits: (Boolean) -> Unit,
+    start: @Composable () -> Unit,
+    spare: @Composable () -> Unit,
+    end: @Composable () -> Unit,
+) {
+    val sides = listOf(start, spare, end).map { buttons ->
+        @Composable {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP)) { buttons() }
         }
-        Spacer(Modifier.weight(1f))
-        FitButton(
-            fit = state.fit,
-            onPick = { picked ->
-                callbacks.onInteract()
-                actions.onFitPicked(picked)
-                callbacks.onFitToast(fitLabelRes(picked))
-            },
-        )
-        IconButton(
-            onClick = {
-                callbacks.onInteract()
-                menu.onRotate()
-            },
-        ) {
-            Icon(Icons.Rounded.ScreenRotation, contentDescription = stringResource(R.string.player_rotate))
+    }
+    Layout(contents = sides, modifier = Modifier.fillMaxWidth()) { (first, middle, last), constraints ->
+        val gap = BUTTON_GAP.roundToPx()
+        val right = last.single().measure(constraints.copy(minWidth = 0))
+        val left = first.single().measure(constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth - right.width).coerceAtLeast(0)))
+        val extra = middle.single().measure(constraints.copy(minWidth = 0))
+        val fits = left.width + gap + extra.width + gap + right.width <= constraints.maxWidth
+        onSpareFits(fits)
+        val height = maxOf(left.height, extra.height, right.height)
+        layout(constraints.maxWidth, height) {
+            left.placeRelative(0, (height - left.height) / 2)
+            if (fits) extra.placeRelative(left.width + gap, (height - extra.height) / 2)
+            right.placeRelative(constraints.maxWidth - right.width, (height - right.height) / 2)
         }
     }
 }
+
+private val PlayerScreenState.offersEpisodes: Boolean get() = episodes.size > 1 && !inRoom
 
 @Composable
 private fun TimeLabel(text: String) {
@@ -572,4 +609,5 @@ private const val OVERLAY_BORDER_ALPHA = 0.16f
 private val PLAY_BUTTON = 64.dp
 private val PLAY_ICON = 36.dp
 private val MIDDLE_GAP = 20.dp
+private val BUTTON_GAP = 4.dp
 internal const val EARLY_NEXT_WINDOW_S = 90.0

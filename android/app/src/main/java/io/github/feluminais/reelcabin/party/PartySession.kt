@@ -481,7 +481,7 @@ public class PartySession(
     private fun lead(player: Player?, room: PartyState, aheadS: Double): Pair<MemberState, Double?> {
         if (player !== led) follower.letGo()
         led = player
-        val now = player?.state?.value?.takeUnless { it.failed || it.durationS <= 0 }
+        val now = player?.state?.value?.takeUnless { it.open == null || it.failed || it.durationS <= 0 }
         if (now?.ended == true && !atEnd) follower.playerEnded(now.durationS)
         atEnd = now?.ended == true
         val actions = follower.step(

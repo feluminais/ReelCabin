@@ -13,6 +13,7 @@ import io.github.feluminais.reelcabin.net.PartyState
 import io.github.feluminais.reelcabin.net.PartyStatus
 import io.github.feluminais.reelcabin.net.PartySummary
 import io.github.feluminais.reelcabin.player.ConnectionStats
+import io.github.feluminais.reelcabin.player.FilmSource
 import io.github.feluminais.reelcabin.player.PlaybackTracks
 import io.github.feluminais.reelcabin.player.Player
 import io.github.feluminais.reelcabin.player.PlayerState
@@ -221,7 +222,8 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
 
     /** Shows where it has run to by [atMs]. */
     fun runTo(atMs: Long) {
-        if (loaded) _state.value = PlayerState(playing = playing, positionS = positionAt(atMs), durationS = HOUR_S, ended = atEnd)
+        if (!loaded) return
+        _state.value = PlayerState(open = "film", playing = playing, positionS = positionAt(atMs), durationS = HOUR_S, ended = atEnd)
     }
 
     /** Has no more data to play. */
@@ -235,9 +237,11 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
         put(positionAt(now()), playing = false)
     }
 
-    override fun open(url: String, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) = Unit
+    override fun open(source: FilmSource, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) = Unit
 
     override fun reopen(startS: Double, paused: Boolean) = Unit
+
+    override fun change(source: FilmSource, startS: Double, paused: Boolean) = Unit
 
     override fun play() {
         commands += "play"
