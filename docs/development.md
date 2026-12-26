@@ -212,7 +212,9 @@ server: the server signs the caller in, checks access and applies its limits, th
   off.
 - A module's own settings are strings under `addons.<id>.options` in `settings.json`.
 
-`tests/ReelCabin.TestAddon` is a small module the tests pack and load.
+`tests/ReelCabin.TestAddon` is a small module the tests pack and load. `RealAddonTests` plays a video through the real
+server with a real quality module, and runs only when `REELCABIN_QUALITY_ADDON` names a package and
+`REELCABIN_QUALITY_FILM` a video.
 
 ## Windows release
 

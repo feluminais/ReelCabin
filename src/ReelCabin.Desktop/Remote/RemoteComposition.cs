@@ -68,8 +68,12 @@ public static class RemoteComposition
             sp.GetRequiredService<TimeProvider>(),
             () => !ConnectionMonitor.IsFinal(sp.GetRequiredService<ConnectionMonitor>().State),
             sp.GetRequiredService<ActivityHub>()));
+        services.AddSingleton(sp => new ConnectionSpeedTest(sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new RemotePlaybackSource(
-            sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<StreamProxy>(), sp.GetRequiredService<ProgressOutbox>()));
+            sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<StreamProxy>(), sp.GetRequiredService<ProgressOutbox>(),
+            sp.GetRequiredService<ConnectionSpeedTest>()));
+        // Only here: a PC with its own library plays its files as they are.
+        services.AddSingleton<IQualitySource>(sp => sp.GetRequiredService<RemotePlaybackSource>());
         services.AddSingleton(sp => new PlaybackService(
             sp.GetRequiredService<RemotePlaybackSource>(),
             sp.GetRequiredService<ProgressOutbox>(),

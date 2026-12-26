@@ -10,7 +10,9 @@ internal sealed class FakeQuality : IQualityAddon
 
     private readonly List<FakePlayback> _playbacks = [];
 
-    public QualitySource? Source { get; set; } = new(2160, 18_400_000, [new("1080p", 1080, 8_000_000), new("720p", 720, 4_000_000)]);
+    public static QualitySource Film { get; } = new(2160, 18_400_000, [new("1080p", 1080, 8_000_000), new("720p", 720, 4_000_000)]);
+
+    public QualitySource? Source { get; set; } = Film;
 
     /// <summary>Held up by a test, as by a drive that is spinning up.</summary>
     public TaskCompletionSource? InspectionHangs { get; set; }

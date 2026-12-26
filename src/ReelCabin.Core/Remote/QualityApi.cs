@@ -40,8 +40,12 @@ public static class QualityNames
 
     private const string PartExtension = "m4s";
     private const int MostDigits = 6;
+    private const int MostSessionLetters = 64;
 
     private static readonly string[] SubtitleFormats = ["ass", "srt", "sup", "mks"];
+
+    /// <summary>Whether this can be the name of a playback: letters and digits, so it is only ever one part of a route.</summary>
+    public static bool IsSession(string? name) => name is { Length: > 0 and <= MostSessionLetters } && name.All(char.IsAsciiLetterOrDigit);
 
     /// <summary>The number in a part's name ("12.m4s"), or null for any other name.</summary>
     public static int? PartOf(string name) => Split(name) is ({ } number, PartExtension) ? number : null;
