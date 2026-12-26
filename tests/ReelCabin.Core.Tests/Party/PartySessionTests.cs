@@ -300,10 +300,8 @@ public sealed class PartySessionTests : IAsyncLifetime
         PlayersCloseAsTheyStart = true;
         _parties.Room!.MoveTo(HostSeat, new PartyFile(next, 1, "Show", Hour), NowMs);
         _parties.RaiseChanged();
-        await UntilAsync(() => _session.State?.FileId == next);
-        _clock.Advance(PartyRules.TickEvery);
+        await UntilAsync(() => _session.State is null);
 
-        Assert.Null(_session.State);
         Assert.Equal(2, _parties.Calls.Count(c => c == "leave"));
         Assert.Equal([HostSeat], _parties.Room.Seats.Select(s => s.Id));
         var calls = _parties.Calls.Count;
