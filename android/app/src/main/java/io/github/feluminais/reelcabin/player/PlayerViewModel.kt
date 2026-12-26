@@ -95,7 +95,7 @@ public class PlayerViewModel(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val party: PartySeat? = null,
     private val trackDefaults: suspend () -> PlaybackTracks = { PlaybackTracks() },
-) : ViewModel(), PlaybackActions, PlaybackTuningActions {
+) : ViewModel(), PlaybackActions, PlaybackTuningActions, ConnectionReader by player {
     private val _state = MutableStateFlow(PlayerScreenState(currentFileId = fileId))
     public val state: StateFlow<PlayerScreenState> = _state.asStateFlow()
 

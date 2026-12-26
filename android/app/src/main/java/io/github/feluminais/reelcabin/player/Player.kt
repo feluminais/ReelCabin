@@ -33,9 +33,16 @@ public data class PlayerState(
     val failed: Boolean = false,
     val tracks: List<Track> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
-    val cacheSpeedBytesPerS: Long = 0L,
-    val bufferedS: Double = 0.0,
 )
+
+/** How the film is arriving now. [bufferedS]: how much of it is read ahead of what plays. */
+public data class ConnectionStats(val bytesPerS: Long = 0L, val bufferedS: Double = 0.0)
+
+/** Says how the film is arriving, each time it is asked and never by itself. Ask only while somebody looks at it. */
+public fun interface ConnectionReader {
+    /** Null when there is no player left to ask. Waits off the caller's thread. */
+    public suspend fun readConnectionStats(): ConnectionStats?
+}
 
 /** How the picture, sound and subtitles play. */
 public interface PlaybackTuning {
@@ -56,7 +63,7 @@ public interface PlaybackTuning {
 }
 
 /** Plays one file at a time from a URL. Kept as an interface so everything that drives it is tested on the JVM. */
-public interface Player : PlaybackTuning {
+public interface Player : PlaybackTuning, ConnectionReader {
     public val state: StateFlow<PlayerState>
 
     /** Opens [url] at [startS] seconds, with [subtitleUrls] offered as extra subtitle tracks. */

@@ -3,10 +3,12 @@ package io.github.feluminais.reelcabin.player
 import android.content.Context
 import android.view.Surface
 import dev.jdtech.mpv.MPVLib
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Locale
@@ -63,15 +65,12 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
             if (property == CHAPTER_LIST) readChapters()
         }
 
-        override fun eventProperty(property: String, value: Long) {
-            if (property == CACHE_SPEED) _state.update { it.copy(cacheSpeedBytesPerS = value.coerceAtLeast(0L)) }
-        }
+        override fun eventProperty(property: String, value: Long) = Unit
 
         override fun eventProperty(property: String, value: Double) {
             when (property) {
                 TIME_POS -> _state.update { it.copy(positionS = value) }
                 DURATION -> _state.update { it.copy(durationS = value) }
-                DEMUXER_CACHE_DURATION -> _state.update { it.copy(bufferedS = value.coerceAtLeast(0.0)) }
             }
         }
 
@@ -179,6 +178,18 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
 
     override fun setVolumeBoost(percent: Int) {
         mpv?.setPropertyInt("volume", percent.coerceIn(NORMAL_VOLUME, MAX_VOLUME))
+    }
+
+    // Under the gate, as every read off the main thread is.
+    override suspend fun readConnectionStats(): ConnectionStats? = withContext(Dispatchers.IO) {
+        synchronized(gate) {
+            mpv?.let { lib ->
+                ConnectionStats(
+                    bytesPerS = (lib.getPropertyDouble("cache-speed") ?: 0.0).toLong().coerceAtLeast(0L),
+                    bufferedS = (lib.getPropertyDouble("demuxer-cache-duration") ?: 0.0).coerceAtLeast(0.0),
+                )
+            }
+        }
     }
 
     // A surface still held is taken back first, in the order that can't hang, so destroy has no decoder on it to wait for.
@@ -314,10 +325,9 @@ private const val PAUSED_FOR_CACHE = "paused-for-cache"
 private const val EOF_REACHED = "eof-reached"
 private const val TRACK_LIST = "track-list"
 private const val CHAPTER_LIST = "chapter-list"
-private const val CACHE_SPEED = "cache-speed"
-private const val DEMUXER_CACHE_DURATION = "demuxer-cache-duration"
 private val TRACK_PROPERTIES = setOf(TRACK_LIST, "aid", "sid")
 
+// Nothing here changes every second but the place: what a sheet shows of the connection, readConnectionStats reads.
 internal val MPV_OBSERVED = listOf(
     TIME_POS to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
     DURATION to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
@@ -326,8 +336,6 @@ internal val MPV_OBSERVED = listOf(
     EOF_REACHED to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
     TRACK_LIST to MPVLib.MpvFormat.MPV_FORMAT_NONE,
     CHAPTER_LIST to MPVLib.MpvFormat.MPV_FORMAT_NONE,
-    CACHE_SPEED to MPVLib.MpvFormat.MPV_FORMAT_INT64,
-    DEMUXER_CACHE_DURATION to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
     "aid" to MPVLib.MpvFormat.MPV_FORMAT_NONE,
     "sid" to MPVLib.MpvFormat.MPV_FORMAT_NONE,
 )

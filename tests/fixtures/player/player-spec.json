@@ -18,9 +18,7 @@
     "paused-for-cache",
     "eof-reached",
     "track-list",
-    "chapter-list",
-    "cache-speed",
-    "demuxer-cache-duration"
+    "chapter-list"
   ],
   "trackOptions": [
     {

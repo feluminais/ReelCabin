@@ -732,6 +732,7 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
         tuning = player,
         party = bar?.let { shown -> PartyOverlay(shown, shared.party, chat?.let { PartyChatOverlay(it, shared.chat) }) },
         gestures = gestures,
+        connection = player,
     )
 }
 

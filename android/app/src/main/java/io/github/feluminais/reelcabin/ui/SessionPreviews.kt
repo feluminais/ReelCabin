@@ -296,7 +296,7 @@ private fun RoomSheet(chat: PartyChatView, chatShown: Boolean = true) {
     ReelCabinTheme {
         PlayerTheme {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                PartySheetContent(room(chat), paused, chatShown, onChatShownChange = {}, onDismiss = {})
+                PartySheetContent(room(chat), connection = { null }, chatShown, onChatShownChange = {}, onDismiss = {})
             }
         }
     }

@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.feluminais.reelcabin.library.Gestures
 import io.github.feluminais.reelcabin.party.PartyBar
 import io.github.feluminais.reelcabin.party.PartyChatLine
+import io.github.feluminais.reelcabin.player.ConnectionReader
 import io.github.feluminais.reelcabin.player.PlaybackActions
 import io.github.feluminais.reelcabin.player.PlaybackTuningActions
 import io.github.feluminais.reelcabin.player.PlayerScreenState
@@ -105,6 +106,7 @@ public fun PlayerScreen(
     tuning: PlaybackTuningActions = object : PlaybackTuningActions {},
     party: PartyOverlay? = null,
     gestures: Gestures = Gestures(),
+    connection: ConnectionReader = ConnectionReader { null },
 ) {
     val pip = rememberPictureInPicture(playback.playing, gestures.floatOnHome, actions::onPlayPause)
     val problem = state.problem
@@ -117,7 +119,7 @@ public fun PlayerScreen(
         state = state,
         playback = playback,
         output = output,
-        wiring = PlayerWiring(actions, tuning, Exits(onPlayNext, onOpenElsewhere, onBack, pip), party),
+        wiring = PlayerWiring(actions, tuning, Exits(onPlayNext, onOpenElsewhere, onBack, pip), party, connection),
         gestures = gestures,
         modifier = modifier,
     )
@@ -141,6 +143,7 @@ private class PlayerWiring(
     val tuning: PlaybackTuningActions,
     val exits: Exits,
     val party: PartyOverlay?,
+    val connection: ConnectionReader,
 )
 
 @Composable
@@ -336,7 +339,7 @@ private fun PlayerActiveSheet(
         PlayerSheet.Party, PlayerSheet.Chat -> wiring.party?.let { party ->
             PartyDetailsSheet(
                 party,
-                playback,
+                wiring.connection,
                 chatShown = sheet == PlayerSheet.Chat,
                 onChatShownChange = { onSheet(if (it) PlayerSheet.Chat else PlayerSheet.Party) },
                 onDismiss,

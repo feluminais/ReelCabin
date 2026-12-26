@@ -65,8 +65,9 @@ import io.github.feluminais.reelcabin.party.PartyLine
 import io.github.feluminais.reelcabin.party.PartyNotice
 import io.github.feluminais.reelcabin.party.PartyPerson
 import io.github.feluminais.reelcabin.player.Chapter
+import io.github.feluminais.reelcabin.player.ConnectionReader
+import io.github.feluminais.reelcabin.player.ConnectionStats
 import io.github.feluminais.reelcabin.player.EpisodeChoice
-import io.github.feluminais.reelcabin.player.PlayerState
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinButton
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinModeChip
@@ -401,14 +402,14 @@ internal fun PartyStatusPill(bar: PartyBar, onClick: () -> Unit, modifier: Modif
 @Composable
 internal fun PartyDetailsSheet(
     party: PartyOverlay,
-    playback: PlayerState,
+    connection: ConnectionReader,
     chatShown: Boolean,
     onChatShownChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     PlayerBottomSheet(onDismissRequest = onDismiss, modifier = modifier, opensWhole = party.chat != null) {
-        PartySheetContent(party, playback, chatShown, onChatShownChange, onDismiss)
+        PartySheetContent(party, connection, chatShown, onChatShownChange, onDismiss)
     }
 }
 
@@ -416,7 +417,7 @@ internal fun PartyDetailsSheet(
 @Composable
 internal fun PartySheetContent(
     party: PartyOverlay,
-    playback: PlayerState,
+    connection: ConnectionReader,
     chatShown: Boolean,
     onChatShownChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -437,7 +438,7 @@ internal fun PartySheetContent(
                 PartySheetHeader(party, chatShown, onChatShownChange, onDismiss)
                 party.bar.line?.let { PartySheetLine(it) }
             }
-            if (chat != null && chatShown) ChatPane(chat) else PartyPeople(party, playback, onDismiss)
+            if (chat != null && chatShown) ChatPane(chat) else PartyPeople(party, connection, onDismiss)
         }
     }
 }
@@ -487,10 +488,11 @@ private fun PartySheetLine(line: PartyLine) {
 }
 
 @Composable
-private fun PartyPeople(party: PartyOverlay, playback: PlayerState, onDismiss: () -> Unit) {
+private fun PartyPeople(party: PartyOverlay, connection: ConnectionReader, onDismiss: () -> Unit) {
     val bar = party.bar
     val lastAction = partyLastActionText(bar)
-    val networkStats = partyNetworkStatsText(bar.pingMs, playback.cacheSpeedBytesPerS, playback.bufferedS)
+    val stats = rememberConnectionStats(connection) ?: ConnectionStats()
+    val networkStats = partyNetworkStatsText(bar.pingMs, stats.bytesPerS, stats.bufferedS)
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (lastAction != null) {
             Text(lastAction, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

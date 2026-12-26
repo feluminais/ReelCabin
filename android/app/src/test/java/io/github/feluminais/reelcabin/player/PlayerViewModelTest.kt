@@ -688,6 +688,8 @@ class PlayerViewModelTest {
 
         override fun setFit(fit: VideoFit) = Unit
 
+        override suspend fun readConnectionStats(): ConnectionStats? = null
+
         override fun close() {
             closed = true
         }
