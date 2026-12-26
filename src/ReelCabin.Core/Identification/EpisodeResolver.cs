@@ -25,7 +25,6 @@ public sealed record EpisodeMatch(IReadOnlyList<EpisodeDetails> Episodes, int? P
 public static class EpisodeResolver
 {
     private const string SegmentSeparator = " & ";
-    private const string CommaSeparator = ", ";
     private const double TieTolerance = 1e-9;
 
     // A file's "Title. Part 1", "Title Part II", "Title - part two": the title and the part.
@@ -64,12 +63,13 @@ public static class EpisodeResolver
     /// <summary>
     /// <see cref="Resolve"/>, then the whole show when the title names an episode the season does not hold at
     /// the file's number: a release numbered differently from TMDB (Amazon's Futurama "S04E13 Bend Her" is
-    /// TMDB's S05E13), a file of segments TMDB lists one by one (SpongeBob "A &amp; B &amp; C"), or one part of
-    /// a story ("Imaginationland. Part 2" is TMDB's "Imaginationland, Episode II"). A number the title agrees
-    /// with is never replaced. A part of a film TMDB lists whole ("Bender's Big Score. Part 1") is that episode
-    /// with its part number. When the title names another episode and none is found, the file gets no
-    /// episode (an empty list) rather than the wrong one. Null means the episodes cannot be told: a number TMDB
-    /// does not have with no title found, or a title that fits several episodes equally.
+    /// TMDB's S05E13), a file of episodes TMDB lists one by one (SpongeBob "A &amp; B &amp; C" or "A-B", see
+    /// <see cref="JoinedNames"/>), or one part of a story ("Imaginationland. Part 2" is TMDB's "Imaginationland,
+    /// Episode II"). A number the title agrees with is never replaced: the other episodes the title names are added
+    /// to it. A part of a film TMDB lists whole ("Bender's Big Score. Part 1") is that episode with its part number.
+    /// When the title names another episode and none is found, the file gets no episode (an empty list) rather than
+    /// the wrong one. Null means the episodes cannot be told: a number TMDB does not have with no title found, or a
+    /// title that fits several episodes equally.
     /// <paramref name="season"/> returns null for a season the show does not have.
     /// <paramref name="seasonNumbers"/> is asked only when the other seasons are needed.
     /// </summary>
@@ -138,6 +138,14 @@ public static class EpisodeResolver
 
             if (byTitle || !TitleDisagrees(parsed, episodes))
             {
+                // The episode at the number may be only one of those the title names, with the others in another season.
+                if (!byTitle && NamesMore(parsed, episodes)
+                    && ResolveJoined(parsed, own, await OthersAsync(specials).ConfigureAwait(false)) is { } all
+                    && episodes.All(all.Contains))
+                {
+                    return new EpisodeMatch(all);
+                }
+
                 var merged = byTitle && episodes.Count < parsed.Episodes.Distinct().Count()
                              && episodes.All(e => e.Season == own.Season && parsed.Episodes.Contains(e.Number));
                 return new EpisodeMatch(episodes) { Reason = merged ? MergedReason : null };
@@ -147,14 +155,15 @@ public static class EpisodeResolver
             return await ElsewhereAsync(specials).ConfigureAwait(false) ?? EpisodeMatch.None;
         }
 
-        // The title in the whole show: as it is, else segment by segment, else as one part of a story.
+        // The title in the whole show: as it is, else name by name, else as one part of a story.
         async Task<EpisodeMatch?> ElsewhereAsync(SeasonDetails? specials)
         {
             if (!HasTitles(parsed)) return null;
 
             var others = await OthersAsync(specials).ConfigureAwait(false);
-            return (ResolveAcrossSeasons(parsed, others) ?? ResolveSegments(parsed, own, others)) is { } found
-                ? new EpisodeMatch(found)
+            var named = ResolveAcrossSeasons(parsed, others) ?? ResolveJoined(parsed, own, others) ?? ResolveSegments(parsed, own, others);
+            return named is not null
+                ? new EpisodeMatch(named)
                 : ResolvePart(parsed, own is null ? others : [own, .. others]);
         }
 
@@ -219,13 +228,28 @@ public static class EpisodeResolver
     /// </summary>
     private static bool Agrees(string title, string episodeName)
     {
-        if (TitleSimilarity.Score(title, episodeName) >= ScoringWeights.EpisodeTitleDisagreeThreshold) return true;
-
-        var a = $" {TitleNormalizer.Normalize(title)} ";
-        var b = $" {TitleNormalizer.Normalize(episodeName)} ";
-        return a.Trim().Length > 0 && b.Trim().Length > 0
-               && (a.Contains(b, StringComparison.Ordinal) || b.Contains(a, StringComparison.Ordinal));
+        var (a, b) = (TitleNormalizer.Normalize(title), TitleNormalizer.Normalize(episodeName));
+        return NameScore(a, b) >= ScoringWeights.EpisodeTitleDisagreeThreshold || Holds(a, b) || Holds(b, a);
     }
+
+    /// <summary>One normalized name holds the other word for word.</summary>
+    private static bool Holds(string name, string part) =>
+        name.Length > 0 && part.Length > 0 && $" {name} ".Contains($" {part} ", StringComparison.Ordinal);
+
+    /// <summary>The title holds the name of one of these episodes, and other words too.</summary>
+    private static bool NamesMore(ParsedMedia parsed, IReadOnlyList<EpisodeDetails> episodes) =>
+        Titles(parsed).Select(TitleNormalizer.Normalize).Any(title => episodes
+            .Select(e => TitleNormalizer.Normalize(e.Name))
+            .Any(name => name.Length < title.Length && Holds(title, name)));
+
+    /// <summary>
+    /// Similarity of two normalized episode names. Names that differ only in where the words are split are the same
+    /// ("Pre-Hibernation Week" and "Prehibernation Week", "20000 Patties" and "20,000 Patties").
+    /// </summary>
+    private static double NameScore(string a, string b) => SameName(a, b) ? 1.0 : TitleSimilarity.ScoreNormalized(a, b);
+
+    private static bool SameName(string a, string b) =>
+        a.Length > 0 && a.Replace(" ", "", StringComparison.Ordinal) == b.Replace(" ", "", StringComparison.Ordinal);
 
     /// <summary>
     /// The title and part number of a file's "Story. Part 2" ("Part II", "part two"), or null when the title
@@ -268,10 +292,26 @@ public static class EpisodeResolver
         && title.Where(char.IsLetter).All(c => c <= 'ɏ' || c is >= 'Ḁ' and <= 'ỿ');
 
     /// <summary>
-    /// Each segment of the title links the one episode its name matches: in the file's season, else in the
-    /// others. A segment that finds nothing, or several, is left out. A ", " separates segments only when every
-    /// piece is an episode name ("Back to the Past, The Bad Guy Club for Villains"). Null when the title has
-    /// no segments or none finds anything.
+    /// The episodes a title names one after another (see <see cref="JoinedNames"/>), each found in the file's season,
+    /// else in the others. Null unless the whole title is such names.
+    /// </summary>
+    private static IReadOnlyList<EpisodeDetails>? ResolveJoined(ParsedMedia parsed, SeasonDetails? own, IReadOnlyList<SeasonDetails> others) =>
+        Titles(parsed) is [var title] ? ResolveJoined(title, own is null ? [others] : [[own], others]) : null;
+
+    /// <param name="pools">Where a name is looked up: the first pool that has it decides.</param>
+    private static IReadOnlyList<EpisodeDetails>? ResolveJoined(string title, IReadOnlyList<IReadOnlyList<SeasonDetails>> pools)
+    {
+        var names = pools.Select(NamesOf).ToList();
+        return JoinedNames.Read(title, Find) is { } all ? Ordered([.. all]) : null;
+
+        EpisodeDetails? Find(string name) =>
+            names.Select(pool => NameMatches(name, pool)).FirstOrDefault(found => found.Count > 0) is [var only] ? only : null;
+    }
+
+    /// <summary>
+    /// Each segment of the title ("A &amp; B") links the one episode its name matches: in the file's season, else in
+    /// the others. A segment of several names links each of them ("A &amp; B, C"). One that finds nothing, or
+    /// several, is left out. Null when the title has no segments or none finds anything.
     /// </summary>
     private static IReadOnlyList<EpisodeDetails>? ResolveSegments(
         ParsedMedia parsed, SeasonDetails? own, IReadOnlyList<SeasonDetails> others)
@@ -279,20 +319,13 @@ public static class EpisodeResolver
         var segments = Titles(parsed)
             .SelectMany(t => t.Split(SegmentSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .ToList();
-        if (segments.Count < 2 && !segments.Any(s => s.Contains(CommaSeparator, StringComparison.Ordinal))) return null;
+        if (segments.Count < 2) return null;
 
         var found = new List<EpisodeDetails>();
         foreach (var segment in segments)
         {
-            if (Find(segment) is { } episode)
-            {
-                found.Add(episode);
-                continue;
-            }
-
-            var pieces = segment.Split(CommaSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            var byPiece = pieces.Select(Find).ToList();
-            if (pieces.Length > 1 && byPiece.All(e => e is not null)) found.AddRange(byPiece.OfType<EpisodeDetails>());
+            if (Find(segment) is { } episode) found.Add(episode);
+            else if (ResolveJoined(segment, own is null ? [others] : [[own], others]) is { } joined) found.AddRange(joined);
         }
 
         return found.Count == 0 ? null : Ordered([.. found.Distinct()]);
@@ -401,39 +434,38 @@ public static class EpisodeResolver
         return total is > 0 and <= 20 ? total : null;
     }
 
-    /// <summary>Episodes whose name is at least <see cref="ScoringWeights.OtherSeasonTitleThreshold"/> like <paramref name="title"/>.</summary>
-    private static List<EpisodeDetails> CloseMatches(string title, IEnumerable<SeasonDetails> seasons) =>
-    [
-        .. seasons
-            .SelectMany(s => s.Episodes)
-            .Where(e => TitleSimilarity.Score(title, e.Name) >= ScoringWeights.OtherSeasonTitleThreshold),
-    ];
+    private static List<(EpisodeDetails Episode, string Name)> NamesOf(IEnumerable<SeasonDetails> seasons) =>
+        [.. seasons.SelectMany(s => s.Episodes).Select(e => (e, TitleNormalizer.Normalize(e.Name)))];
+
+    /// <summary>Episodes whose name is at least <see cref="ScoringWeights.OtherSeasonTitleThreshold"/> like this normalized one.</summary>
+    private static List<EpisodeDetails> CloseMatches(string name, IEnumerable<(EpisodeDetails Episode, string Name)> names) =>
+        [.. names.Where(n => NameScore(name, n.Name) >= ScoringWeights.OtherSeasonTitleThreshold).Select(n => n.Episode)];
 
     /// <summary>
-    /// <see cref="CloseMatches"/> for one segment of a title. A one-word segment ("Gone", "Fire") needs the
+    /// The episodes with this normalized name, else its <see cref="CloseMatches"/>. One word ("Gone", "Fire") needs the
     /// exact name: a near miss on a short common word is too often another episode.
     /// </summary>
+    private static List<EpisodeDetails> NameMatches(string name, IReadOnlyList<(EpisodeDetails Episode, string Name)> names)
+    {
+        List<EpisodeDetails> same = [.. names.Where(n => SameName(name, n.Name)).Select(n => n.Episode)];
+        return same.Count > 0 || !name.Contains(' ', StringComparison.Ordinal) ? same : CloseMatches(name, names);
+    }
+
+    /// <summary><see cref="NameMatches"/> for one segment of a title, else the episodes whose name holds all its words.</summary>
     private static List<EpisodeDetails> SegmentMatches(string segment, IEnumerable<SeasonDetails> seasons)
     {
-        if (!IsOneWord(segment))
-        {
-            var close = CloseMatches(segment, seasons);
-            return close.Count > 0 ? close : Containing(segment, seasons);
-        }
-
         var name = TitleNormalizer.Normalize(segment);
-        return [.. seasons.SelectMany(s => s.Episodes).Where(e => TitleNormalizer.Normalize(e.Name) == name)];
+        var names = NamesOf(seasons);
+        var matches = NameMatches(name, names);
+        return matches.Count > 0 || !name.Contains(' ', StringComparison.Ordinal) ? matches : Containing(name, names);
     }
 
     /// <summary>
     /// Episodes whose name holds the segment word for word: a release that drops the show's name from a segment
     /// ("vs.The Patty Gadget" for "SpongeBob vs. The Patty Gadget").
     /// </summary>
-    private static List<EpisodeDetails> Containing(string segment, IEnumerable<SeasonDetails> seasons)
-    {
-        var words = $" {TitleNormalizer.Normalize(segment)} ";
-        return [.. seasons.SelectMany(s => s.Episodes).Where(e => $" {TitleNormalizer.Normalize(e.Name)} ".Contains(words, StringComparison.Ordinal))];
-    }
+    private static List<EpisodeDetails> Containing(string segment, IEnumerable<(EpisodeDetails Episode, string Name)> names) =>
+        [.. names.Where(n => Holds(n.Name, segment)).Select(n => n.Episode)];
 
     private static bool IsOneWord(string title)
     {
@@ -571,6 +603,12 @@ public static class EpisodeResolver
 
         var whole = PickBest(title, parsedNumbers, pools, []);
         if (whole.Ambiguous) return TitleResult.Tie;
+
+        // A long name and a short one together are close to the long one alone, so names that account for every word
+        // go before a close match.
+        var isName = whole.Episode is { } named && SameName(TitleNormalizer.Normalize(title), TitleNormalizer.Normalize(named.Name));
+        if (!isName && ResolveJoined(title, [.. pools.Select(p => (IReadOnlyList<SeasonDetails>)[p])]) is { } joined)
+            return new TitleResult(joined, false);
         if (whole.Episode is not null) return new TitleResult([whole.Episode], false);
 
         var segments = title.Split(SegmentSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -595,13 +633,12 @@ public static class EpisodeResolver
     private static Pick PickBest(
         string title, IReadOnlyList<int> parsedNumbers, SeasonDetails[] pools, List<EpisodeDetails> exclude, bool exact = false)
     {
+        var name = TitleNormalizer.Normalize(title);
         foreach (var pool in pools)
         {
-            var scored = pool.Episodes
-                .Where(e => !exclude.Contains(e))
-                .Select(e => (Episode: e, Score: exact
-                    ? TitleNormalizer.Normalize(title) == TitleNormalizer.Normalize(e.Name) ? 1.0 : 0.0
-                    : TitleSimilarity.Score(title, e.Name)))
+            var scored = NamesOf([pool])
+                .Where(n => !exclude.Contains(n.Episode))
+                .Select(n => (n.Episode, Score: !exact ? NameScore(name, n.Name) : SameName(name, n.Name) ? 1.0 : 0.0))
                 .Where(x => x.Score >= ScoringWeights.EpisodeTitleThreshold)
                 .ToList();
             if (scored.Count == 0) continue;
@@ -627,10 +664,11 @@ public static class EpisodeResolver
         var titles = parsed.EpisodeTitles.Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
         if (titles.Count == 0) return null;
 
+        var names = NamesOf(seasons);
         var found = new List<EpisodeDetails>();
         foreach (var title in titles)
         {
-            var matches = CloseMatches(title, seasons);
+            var matches = CloseMatches(TitleNormalizer.Normalize(title), names);
             if (matches.Count != 1) return null;
             if (!found.Contains(matches[0])) found.Add(matches[0]);
         }

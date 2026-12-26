@@ -307,14 +307,14 @@ public class EpisodeResolverTests
     }
 
     [Fact]
-    public async Task Segments_TitleAgreeingWithTheNumber_KeepsIt()
+    public async Task Segments_OneAtTheFilesNumber_KeepsIt_AndAddsTheOtherFromItsSeason()
     {
         var six = SeasonWith(6, (1, "Krabby Road"));
         var seven = SeasonWith(7, (1, "Tentacle-Vision"), (2, "Growth Spout"));
 
         var result = await ResolveAsync(Parsed(7, [1], "Tentacle-Vision & Krabby Road"), six, seven);
 
-        Assert.Equal([(7, 1)], Keys(result));
+        Assert.Equal([(6, 1), (7, 1)], Keys(result));
     }
 
     [Fact]
@@ -380,6 +380,77 @@ public class EpisodeResolverTests
         var result = await ResolveAsync(Parsed(1, [1], "Hello, Goodbye"), one);
 
         Assert.Empty(result!);
+    }
+
+    // ---- Joined names: a release joins them with anything, or with nothing but a space ----
+
+    private static readonly SeasonDetails[] TwoStoriesAFile =
+    [
+        SeasonWith(8, (41, "Extreme Spots"), (42, "Squirrel Record"), (46, "Gary's New Toy")),
+        SeasonWith(9, (1, "Patrick-Man!"), (2, "Eek, an Urchin!"), (3, "Bumper to Bumper"), (5, "Squid Defense"), (7, "Little Yellow Book"),
+            (35, "Sold!"), (36, "Lame and Fortune")),
+        SeasonWith(10, (3, "Snooze You Lose"), (4, "Krusty Katering"), (17, "Spot Returns"), (18, "The Check-Up"), (19, "Sportz?")),
+        SeasonWith(11, (2, "The Clam Whisperer"), (8, "Krabby Patty Creature Feature"), (9, "Teacher's Pests"),
+            (16, "The Incredible Shrinking Sponge"), (43, "Bubble Town"), (46, "Girls' Night Out")),
+    ];
+
+    [Theory]
+    [InlineData(9, 1, "Extreme Spots-Squirrel Record", "8x41 8x42")]
+    [InlineData(9, 1, "Extreme Spots - Squirrel Record", "8x41 8x42")]
+    [InlineData(9, 1, "Extreme Spots + Squirrel Record", "8x41 8x42")]
+    [InlineData(9, 1, "Extreme Spots, Squirrel Record", "8x41 8x42")]
+    [InlineData(9, 1, "Extreme Spots and Squirrel Record", "8x41 8x42")]
+    [InlineData(9, 1, "Extreme Spots Squirrel Record", "8x41 8x42")]
+    [InlineData(9, 2, "Patrick Man-Garys New Toy", "8x46 9x1")] // one from the file's season, one from another
+    [InlineData(9, 4, "Little Yellow Boo-Bumper to Bumper", "9x3 9x7")] // a letter short
+    [InlineData(9, 5, "Eek An Urchin-Squids Defense", "9x2 9x5")]
+    [InlineData(9, 21, "Sold-Lame and Fortune", "9x35 9x36")] // the "and" belongs to a name
+    [InlineData(10, 4, "Snooze You Lose-Krusty Katering", "10x3 10x4")] // the second is at the file's number
+    [InlineData(10, 8, "The Incredible Shrinking Sponge-Sportz", "10x19 11x16")]
+    [InlineData(11, 2, "Spot Returns-The Check-Up", "10x17 10x18")] // a hyphen in a name as well
+    [InlineData(11, 7, "Krabby Patty Creature Feature-Teachers Pests", "11x8 11x9")]
+    [InlineData(11, 25, "Bubbletown-Girls' Night Out", "11x43 11x46")] // TMDB writes one word as two
+    [InlineData(9, 40, "Sold-The Clam Whisperer-Sportz", "9x35 10x19 11x2")]
+    public async Task JoinedNames_LinkEveryEpisodeTheyName(int season, int number, string title, string expected)
+    {
+        var result = await ResolveAsync(Parsed(season, [number], title), TwoStoriesAFile);
+
+        Assert.Equal(expected, string.Join(' ', Keys(result).Select(e => $"{e.Season}x{e.Number}")));
+    }
+
+    [Theory]
+    [InlineData("Extreme Spots-Something Else")] // half of it names nothing
+    [InlineData("Extreme Spots-Extreme Spots")]
+    [InlineData("Sold Squirrel Record")] // a one-word name counts only between separators
+    public async Task JoinedNames_ThatDoNotCoverTheTitle_LinkNothing(string title)
+    {
+        var result = await ResolveAsync(Parsed(9, [1], title), TwoStoriesAFile);
+
+        Assert.NotNull(result);
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public async Task JoinedNames_WhenTheWholeTitleIsAnEpisode_AreNotSplit()
+    {
+        var one = SeasonWith(1, (1, "Dunces"), (2, "Dragons"), (3, "Dunces and Dragons"));
+
+        var result = await ResolveAsync(Parsed(1, [1], "Dunces-and-Dragons"), one);
+
+        Assert.Equal([(1, 3)], Keys(result));
+    }
+
+    [Theory]
+    [InlineData("Pre-Hibernation Week", "Prehibernation Week")]
+    [InlineData("20000 Patties Under The Sea", "20,000 Patties Under the Sea")]
+    [InlineData("Shuffleboarding", "Shuffle-Boarding")]
+    [InlineData("I Heart Dancing", "I ♥ Dancing")]
+    public async Task ANameSpacedDifferently_IsTheSameName(string title, string tmdbName)
+    {
+        var two = SeasonWith(2, (7, "Something Else"), (23, tmdbName), (24, "Life of Crime"));
+
+        Assert.Equal([(2, 23), (2, 24)], Keys(await ResolveAsync(Parsed(2, [7], $"{title} & Life of Crime"), two)));
+        Assert.Equal([(2, 23)], Keys(await ResolveAsync(Parsed(2, [7], title), two)));
     }
 
     // ---- Parts ("Story. Part 2") ----
