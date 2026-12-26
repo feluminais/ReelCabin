@@ -117,7 +117,10 @@ public sealed record PartyCommand(PartyCommandKind? Kind, double? PositionS, lon
 
 /// <summary>What a member's player does, sent every <see cref="PartyRules.StatusEvery"/>.</summary>
 /// <param name="PositionS">Where the player is, in seconds, or null when it doesn't know yet.</param>
-public sealed record PartyStatus(MemberState? State, double? PositionS);
+/// <param name="Exact">The player is one inside the app, which knows for itself when it waits for data. Left out when
+/// false, as by a sender from before this.</param>
+public sealed record PartyStatus(MemberState? State, double? PositionS,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Exact = false);
 
 public sealed record CreatePartyRequest(int? FileId);
 

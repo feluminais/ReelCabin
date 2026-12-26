@@ -162,6 +162,8 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
     var closed: Boolean = false
         private set
 
+    val speeds: MutableList<Double> = Collections.synchronizedList(mutableListOf())
+    private var speed = 1.0
     private var anchorS = 0.0
     private var anchorMs = 0L
     private var playing = false
@@ -222,7 +224,12 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
 
     override fun selectSubtitle(id: Int?) = Unit
 
-    override fun setSpeed(speed: Double) = Unit
+    override fun setSpeed(speed: Double) {
+        speeds += speed
+        val at = positionAt(now())
+        this.speed = speed
+        put(at, playing)
+    }
 
     override fun setFit(fit: VideoFit) = Unit
 
@@ -230,7 +237,7 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
         closed = true
     }
 
-    private fun positionAt(atMs: Long): Double = if (playing) anchorS + (atMs - anchorMs) / 1000.0 else anchorS
+    private fun positionAt(atMs: Long): Double = if (playing) anchorS + (atMs - anchorMs) / 1000.0 * speed else anchorS
 
     private fun put(positionS: Double, playing: Boolean) {
         anchorS = positionS

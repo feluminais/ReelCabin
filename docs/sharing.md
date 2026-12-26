@@ -160,9 +160,12 @@ Use the menu beside a participant to restrict their playback controls or block t
 removes all of that account's devices from the room until the host presses **Unblock**. Manage library streaming access
 in **Sharing**.
 
-If someone's player buffers for 3 seconds, the room can pause for them. Playback resumes when their player has
-caught up for 3 seconds, they leave, 30 seconds pass, or the host presses **Continue**. The room can wait for them
-again after they've played in sync for 30 seconds.
+If someone's player runs out of video, the room can pause for them: after about a second when they use the built-in
+player, after 3 seconds with any other. Playback resumes when they have caught up, they leave, 30 seconds pass, or the
+host presses **Continue**. The room can wait for them again after they've played in sync for 30 seconds.
+
+The built-in player stays in step by playing a little faster or slower for a while. Any other player skips once it is more
+than 2 seconds off.
 
 When an episode of a show ends and the next episode is there to play, the host gets **Next episode**. It opens the
 next episode for everyone, paused at its start, and the host presses **Start** again. Anyone whose folders don't hold

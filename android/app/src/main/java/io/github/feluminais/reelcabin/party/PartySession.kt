@@ -141,6 +141,9 @@ public class PartySession(
     private var telling = false
     private var atEnd = false
 
+    // The player that the follower's nudge, if any, is on.
+    private var led: Player? = null
+
     @Volatile
     private var clock = ServerClock(monotonicMs, wallMs)
 
@@ -408,7 +411,14 @@ public class PartySession(
     private suspend fun followAfresh() {
         reported = null
         followedRoom = null
+        letGo()
         withContext(main) { follower = PartyFollower() }
+    }
+
+    // Called with the gate held. The player plays on its own from here.
+    private suspend fun letGo() {
+        val player = synchronized(seatGate) { seat?.player }
+        withContext(main) { follower.letGo()?.let { action -> player?.let { run(action, it) } } }
     }
 
     // Called with the gate held. For a call that a person made: what the room says to it reaches the player at once.
@@ -447,6 +457,8 @@ public class PartySession(
 
     // On the main thread. Has the player do what the follower says, and gives the state and place to report.
     private fun lead(player: Player?, room: PartyState): Pair<MemberState, Double?> {
+        if (player !== led) follower.letGo()
+        led = player
         val now = player?.state?.value?.takeUnless { it.failed || it.durationS <= 0 }
         if (now?.ended == true && !atEnd) follower.playerEnded(now.durationS)
         atEnd = now?.ended == true
@@ -466,6 +478,8 @@ public class PartySession(
             PartyAction.Play -> player.play()
             PartyAction.Pause -> player.pause()
             is PartyAction.Seek -> player.seek(action.positionS)
+            // A room plays at the normal speed.
+            is PartyAction.Nudge -> player.setSpeed(action.factor)
         }
     }
 
@@ -484,7 +498,7 @@ public class PartySession(
         if (state == reported && nowMs - reportedAtMs < PartyRules.statusEvery.inWholeMilliseconds) return true
         reported = state
         reportedAtMs = nowMs
-        return ask { service.report(id, PartyStatus(state, positionS)) }
+        return ask { service.report(id, PartyStatus(state, positionS, exact = true)) }
     }
 
     /**
@@ -507,6 +521,7 @@ public class PartySession(
             is Outcome.Err -> {
                 if (outcome.error is AppError.Unreachable) {
                     _state.update { it?.copy(outOfSync = true) }
+                    letGo()
                 } else {
                     Log.w(TAG, "A request was refused: ${outcome.error.javaClass.simpleName}")
                     end()
@@ -575,7 +590,8 @@ public class PartySession(
     }
 
     // Called with the gate held. Ends the session here and leaves the player as it is.
-    private fun end() {
+    private suspend fun end() {
+        letGo()
         ticker?.cancel()
         ticker = null
         id = null

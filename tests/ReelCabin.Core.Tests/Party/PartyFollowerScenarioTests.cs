@@ -12,7 +12,7 @@ namespace ReelCabin.Core.Tests.Party;
 /// room as the member heard it, and feed is { buffering, aheadS }, both the previous step's when left out. Player is
 /// { playing, positionS } or null. Before the step, a person pressed { kind, positionS? }, the player ended a file of
 /// { durationS? }, and the room had answered what was pressed (settled), in that order. Expect lists the actions in order,
-/// each { action: Play | Pause | Seek (positionS) }. Reported is the state the next status says.
+/// each { action: Play | Pause | Seek (positionS) | Nudge (factor) }. Reported is the state the next status says.
 /// </summary>
 public sealed class PartyFollowerScenarioTests
 {
@@ -65,6 +65,7 @@ public sealed class PartyFollowerScenarioTests
         "Play" => new PartyAction.Play(),
         "Pause" => new PartyAction.Pause(),
         "Seek" => new PartyAction.Seek(node["positionS"]!.GetValue<double>()),
+        "Nudge" => new PartyAction.Nudge(node["factor"]!.GetValue<double>()),
         var other => throw new InvalidDataException($"No action is called {other}."),
     };
 

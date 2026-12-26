@@ -303,6 +303,30 @@ class PartySessionTest {
     }
 
     @Test
+    fun SmallDrift_IsClosedBySpeedAlone() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.player.load(world.player.state.value.positionS - 0.8, playing = true)
+
+        world.ticks(4)
+        assertEquals(listOf(1.05), world.player.speeds)
+
+        world.ticks(80)
+        assertEquals(listOf(1.05, 1.0), world.player.speeds)
+        assertEquals(emptyList(), world.player.commands)
+    }
+
+    @Test
+    fun LeavingTheRoom_PutsTheSpeedBack() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.player.load(world.player.state.value.positionS - 0.8, playing = true)
+        world.ticks(4)
+
+        world.session.leave()
+
+        assertEquals(listOf(1.05, 1.0), world.player.speeds)
+    }
+
+    @Test
     fun ShortOfData_IsReportedAtOnce() = runTest {
         val world = World(this).joinedStartedRoom()
         world.ticks(1)

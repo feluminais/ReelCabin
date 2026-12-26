@@ -78,6 +78,7 @@ class PartyFollowerTest {
             "Play" -> PartyAction.Play
             "Pause" -> PartyAction.Pause
             "Seek" -> PartyAction.Seek(action.getValue("positionS").jsonPrimitive.double)
+            "Nudge" -> PartyAction.Nudge(action.getValue("factor").jsonPrimitive.double)
             else -> fail("No action is called $kind.")
         }
     }

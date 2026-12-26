@@ -14,6 +14,7 @@ internal sealed class FakeOwnedPlayer(TimeProvider clock, TimeSpan start, bool p
     private long _since = clock.GetTimestamp();
     private bool _playing = playing;
     private bool _starved;
+    private double _speed = 1;
 
     public bool TracksProgress => true;
 
@@ -24,7 +25,7 @@ internal sealed class FakeOwnedPlayer(TimeProvider clock, TimeSpan start, bool p
     /// <summary>What a command returns, instead of a finished task.</summary>
     public Func<Task>? Taking { get; set; }
 
-    /// <summary>"play", "pause" and "seek {seconds}", in order.</summary>
+    /// <summary>"play", "pause", "seek {seconds}" and "nudge {factor}", in order.</summary>
     public IReadOnlyList<string> Commands
     {
         get
@@ -81,7 +82,8 @@ internal sealed class FakeOwnedPlayer(TimeProvider clock, TimeSpan start, bool p
     public Task SeekAsync(TimeSpan at, CancellationToken ct) =>
         Do(FormattableString.Invariant($"seek {at.TotalSeconds:0.##}"), () => _atS = at.TotalSeconds);
 
-    public Task NudgeAsync(double factor, CancellationToken ct) => Task.CompletedTask;
+    public Task NudgeAsync(double factor, CancellationToken ct) =>
+        Do(FormattableString.Invariant($"nudge {factor}"), () => _speed = factor);
 
     public void Detach()
     {
@@ -89,7 +91,7 @@ internal sealed class FakeOwnedPlayer(TimeProvider clock, TimeSpan start, bool p
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private double PositionS() => _playing && !_starved ? _atS + clock.GetElapsedTime(_since).TotalSeconds : _atS;
+    private double PositionS() => _playing && !_starved ? _atS + clock.GetElapsedTime(_since).TotalSeconds * _speed : _atS;
 
     private Task Do(string command, Action change)
     {

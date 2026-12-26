@@ -23,6 +23,9 @@ public sealed interface PartyAction {
     public data object Pause : PartyAction
 
     public data class Seek(val positionS: Double) : PartyAction
+
+    /** Plays at [factor] times the speed, to fall in step. 1 ends that. */
+    public data class Nudge(val factor: Double) : PartyAction
 }
 
 /** Whether [other] asks the same of a player: it differs in who is in the room at most. */

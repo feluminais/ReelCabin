@@ -15,9 +15,30 @@ namespace ReelCabin.Core.Party;
 /// followed: what is known of it is from before the press. After that the room's word is final. A play or pause it
 /// refused is undone where the player stands, with no seek, so nothing visibly jumps.
 /// </para>
+/// <para>
+/// Up to <see cref="PartyRules.OwnDriftLimit"/> from the room the player closes the gap by playing a little faster or
+/// slower, and further off by a seek. It starts past <see cref="PartyRules.InStep"/> and ends within
+/// <see cref="PartyRules.NudgeUntil"/>, or once past the room, so it doesn't swing to and fro.
+/// </para>
 /// </remarks>
 public sealed class PartyFollower
 {
+    // A nudge closes the gap in about this many seconds, within speeds nobody hears the difference of.
+    private const double NudgeClosesInS = 10;
+    private const double LeastNudge = 0.015;
+    private const double MostNudge = 0.05;
+
+    // How many looks at the player a nudge is judged on, so a single odd one does nothing, and the least time between them.
+    private const int Looks = 3;
+    private const long LookGapMs = 200;
+
+    // What a player has to have read ahead more than before to count as still reading.
+    private const double ReadsAheadS = 0.1;
+
+    private readonly Queue<double> _drifts = new(Looks);
+    private long _lookedAtMs;
+    private double _nudge = 1;
+
     private PartyState? _room;
 
     // The last play or pause the player was given, by a person or from here.
@@ -42,8 +63,11 @@ public sealed class PartyFollower
     private Ending? _endedJustNow;
     private End? _end;
 
-    // The first step of the player's present wait for data.
+    // The first step of the player's present wait for data in a playing room.
     private long? _bufferingSinceMs;
+
+    // The player ran short of data and hasn't been reported ready since.
+    private Refill? _refill;
 
     /// <summary>What the next status says.</summary>
     public MemberState Reported { get; private set; } = MemberState.Loading;
@@ -60,6 +84,8 @@ public sealed class PartyFollower
         {
             _seeking = null;
             _bufferingSinceMs = null;
+            _refill = null;
+            _drifts.Clear();
             Reported = _end is null ? MemberState.Loading : MemberState.Ended;
             return [];
         }
@@ -68,17 +94,28 @@ public sealed class PartyFollower
         var expectedS = ExpectedS(state, nowMs);
         TakeEnd(state, nowS, expectedS, nowMs);
         TakeAnswer(state, expectedS, nowMs);
-        Reported = Report(state, now, feed);
-        _bufferingSinceMs = Reported == MemberState.Buffering ? _bufferingSinceMs ?? nowMs : null;
-        if (_pressing || state.Ended || _end is not null)
+        if (!_pressing)
+            _seeking = Watch(state, now, feed, nowS, nowMs);
+        Reported = Report(state, now, feed, nowMs);
+        if (_pressing)
             return [];
 
         var actions = new List<PartyAction>();
-        _seeking = Watch(state, now, feed, nowS, nowMs);
-        if (NeedsSeek(state, Math.Abs(nowS - expectedS), nowMs))
+        if (state.Ended || _end is not null)
+        {
+            NudgeBy(1, actions);
+            return actions;
+        }
+
+        if (NeedsSeek(Math.Abs(nowS - expectedS), nowMs))
             actions.Add(SeekTo(state, expectedS, nowMs));
 
         var playing = RoomPlays(state);
+        if (_seeking is not null || !playing || !now.Playing || _bufferingSinceMs is not null)
+            _drifts.Clear();
+        else
+            Look(nowS - expectedS, nowMs);
+        NudgeBy(Nudge(), actions);
         if (now.Playing != playing && !(_given is { } given && given.Playing == playing && Recent(given.AtMs, nowMs, PartyRules.CommandTakes)))
         {
             _given = new Given(playing, nowMs);
@@ -121,6 +158,15 @@ public sealed class PartyFollower
     /// <param name="durationS">The file's length in seconds, or null when unknown.</param>
     public void PlayerEnded(double? durationS) => _endedJustNow = new Ending(durationS);
 
+    /// <summary>What it takes to leave the player playing on its own, or null: the end of a nudge.</summary>
+    public PartyAction? LetGo()
+    {
+        var nudged = _nudge != 1;
+        _nudge = 1;
+        _drifts.Clear();
+        return nudged ? new PartyAction.Nudge(1) : null;
+    }
+
     /// <summary>Where the room's playback is at <paramref name="nowMs"/>, in seconds.</summary>
     internal static double ExpectedS(PartyState state, long nowMs) =>
         state.Playing ? state.PositionS + (nowMs - state.AtMs) / 1000.0 : state.PositionS;
@@ -137,6 +183,7 @@ public sealed class PartyFollower
         if (before is null || state.SamePlayback(before))
             return;
 
+        _drifts.Clear();
         if (state.FileId != before.FileId)
         {
             _given = null;
@@ -201,16 +248,78 @@ public sealed class PartyFollower
         _end = null;
     }
 
-    private MemberState Report(PartyState state, PlayerSnapshot now, PlayerFeed feed)
+    private MemberState Report(PartyState state, PlayerSnapshot now, PlayerFeed feed, long nowMs)
     {
+        // A seek that takes its time is waiting for data too.
+        var slowSeek = !_pressing && _seeking is { } seeking && !Recent(seeking.SentMs, nowMs, PartyRules.ExactStallAfter);
+        var shortOfData = RoomPlays(state) && now.Playing && (feed.Buffering || slowSeek);
+        _bufferingSinceMs = shortOfData ? _bufferingSinceMs ?? nowMs : null;
         if (_end is not null)
             return MemberState.Ended;
-        if (!state.Started || !now.Playing)
-            return MemberState.Ready;
-        return RoomPlays(state) && feed.Buffering ? MemberState.Buffering : MemberState.Playing;
+        if (shortOfData)
+        {
+            _refill = new Refill(feed.AheadS, nowMs);
+            return MemberState.Buffering;
+        }
+
+        if (Refills(state, feed, nowMs))
+            return MemberState.Buffering;
+        return state.Started && now.Playing ? MemberState.Playing : MemberState.Ready;
     }
 
-    private bool NeedsSeek(PartyState state, double driftS, long nowMs)
+    // The room that waits for this member plays on as soon as it says it is ready, so it reads some way ahead first. A
+    // player that reads no further has all there is to read.
+    private bool Refills(PartyState state, PlayerFeed feed, long nowMs)
+    {
+        if (state.WaitingFor is null || feed.AheadS >= PartyRules.ReadyAhead.TotalSeconds)
+            _refill = null;
+        else if (_refill is { } before && feed.AheadS > before.AheadS + ReadsAheadS)
+            _refill = new Refill(feed.AheadS, nowMs);
+        else if (!Recent(_refill?.AtMs, nowMs, PartyRules.StallAfter))
+            _refill = null;
+        return _refill is not null;
+    }
+
+    private void Look(double driftS, long nowMs)
+    {
+        if (_drifts.Count > 0 && nowMs - _lookedAtMs < LookGapMs)
+            return;
+
+        if (_drifts.Count == Looks)
+            _drifts.Dequeue();
+        _drifts.Enqueue(driftS);
+        _lookedAtMs = nowMs;
+    }
+
+    // How fast to play now, going by the looks since the player last had to be left to itself.
+    private double Nudge()
+    {
+        if (_drifts.Count == 0)
+            return 1;
+        if (_drifts.Count < Looks)
+            return _nudge;
+
+        var driftS = _drifts.Order().ElementAt(Looks / 2);
+        var offS = Math.Abs(driftS);
+        var past = driftS < 0 ? _nudge < 1 : _nudge > 1;
+        if (past || offS > PartyRules.OwnDriftLimit.TotalSeconds || offS <= (_nudge == 1 ? PartyRules.InStep : PartyRules.NudgeUntil).TotalSeconds)
+            return 1;
+
+        // One that is on keeps its speed, or gains: changing it as the gap closes would only be heard.
+        var by = Math.Max(Math.Round(Math.Clamp(offS / NudgeClosesInS, LeastNudge, MostNudge), 3), Math.Abs(_nudge - 1));
+        return driftS < 0 ? 1 + by : 1 - by;
+    }
+
+    private void NudgeBy(double factor, List<PartyAction> actions)
+    {
+        if (factor == _nudge)
+            return;
+
+        _nudge = factor;
+        actions.Add(new PartyAction.Nudge(factor));
+    }
+
+    private bool NeedsSeek(double driftS, long nowMs)
     {
         if (_place)
         {
@@ -226,8 +335,7 @@ public sealed class PartyFollower
         // A player short of data is the room's to wait for: a seek would start its wait over. Once the wait outlasts
         // StallAfter and one status more, a room that still plays goes on without this member, and the player is seeked
         // to it.
-        var waitedFor = Reported == MemberState.Buffering
-            && Recent(_bufferingSinceMs, nowMs, PartyRules.StallAfter + PartyRules.StatusEvery);
+        var waitedFor = Recent(_bufferingSinceMs, nowMs, PartyRules.StallAfter + PartyRules.StatusEvery);
         return driftS > PartyRules.OwnDriftLimit.TotalSeconds && _seeking is null && !waitedFor
             && !Recent(_seekSentMs, nowMs, PartyRules.SeekGap);
     }
@@ -268,6 +376,9 @@ public sealed class PartyFollower
 
     /// <param name="Pressed">A person asked for it, here.</param>
     private readonly record struct Seeking(double TargetS, long SentMs, bool Pressed);
+
+    /// <summary>The most the player had read ahead, and since when.</summary>
+    private readonly record struct Refill(double AheadS, long AtMs);
 
     private readonly record struct Ending(double? DurationS);
 

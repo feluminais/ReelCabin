@@ -821,8 +821,13 @@ public data class PartyCommand(
     public val seq: Long? = null,
 )
 
+/** [exact]: the player is one inside the app, which knows for itself when it waits for data. */
 @Serializable
-public data class PartyStatus(public val state: MemberState? = null, public val positionS: Double? = null)
+public data class PartyStatus(
+    public val state: MemberState? = null,
+    public val positionS: Double? = null,
+    public val exact: Boolean = false,
+)
 
 @Serializable
 public data class CreatePartyRequest(public val fileId: Int? = null)

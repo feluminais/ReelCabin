@@ -329,6 +329,35 @@ public sealed class PartyRoomTests
         Assert.Equal(heldAt, state.AtMs);
     }
 
+    // A player inside the app knows that it waits for data, and that it has enough again.
+    [Fact]
+    public void ExactStall_HoldsAndEnds_AfterExactStallAfter()
+    {
+        var room = StartedRoom();
+        room.Report(GuestId, new PartyStatus(MemberState.Buffering, 100, Exact: true), T0);
+
+        Assert.False(room.Tick(T0 + Ms(PartyRules.ExactStallAfter) - 1));
+        var heldAt = T0 + Ms(PartyRules.ExactStallAfter);
+        Assert.True(room.Tick(heldAt));
+        Assert.Equal("Anna", Look(room, heldAt).WaitingFor);
+
+        room.Report(GuestId, new PartyStatus(MemberState.Ready, 100, Exact: true), heldAt + 1_000);
+        Assert.False(room.Tick(heldAt + 1_000 + Ms(PartyRules.ExactStallAfter) - 1));
+        Assert.True(room.Tick(heldAt + 1_000 + Ms(PartyRules.ExactStallAfter)));
+        Assert.True(Look(room, heldAt).Playing);
+    }
+
+    [Fact]
+    public void ExactStall_LeavesTheOthersTheirTime()
+    {
+        var room = StartedRoomWithKim();
+        room.Report(KimId, new PartyStatus(MemberState.Playing, 100, Exact: true), T0);
+        room.Report(GuestId, new PartyStatus(MemberState.Buffering, 100), T0);
+
+        Assert.False(room.Tick(T0 + Ms(PartyRules.StallAfter) - 1));
+        Assert.True(room.Tick(T0 + Ms(PartyRules.StallAfter)));
+    }
+
     [Fact]
     public void Stall_IsSeenOnTheReport_ThatCrossesStallAfter()
     {

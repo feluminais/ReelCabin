@@ -431,7 +431,17 @@ public sealed class PartySession : IAsyncDisposable
         _reported = null;
         _followed = null;
         lock (_pressGate)
+        {
+            LetGo();
             _follower = new PartyFollower();
+        }
+    }
+
+    // Called with _pressGate held. The player plays on its own from here.
+    private void LetGo()
+    {
+        if (_owned is { } player && _follower.LetGo() is { } action)
+            _ = DriveAsync(player, action, CancellationToken.None);
     }
 
     // Called with _gate held. For a call that a person made: what the room says to it reaches the player at once.
@@ -529,6 +539,7 @@ public sealed class PartySession : IAsyncDisposable
                 PartyAction.Play => player.PlayAsync(ct),
                 PartyAction.Pause => player.PauseAsync(ct),
                 PartyAction.Seek seek => player.SeekAsync(TimeSpan.FromSeconds(seek.PositionS), ct),
+                PartyAction.Nudge nudge => player.NudgeAsync(nudge.Factor, ct),
                 _ => Task.CompletedTask,
             });
         }
@@ -589,7 +600,7 @@ public sealed class PartySession : IAsyncDisposable
 
         _reported = state;
         _reportedStamp = _time.GetTimestamp();
-        return await AskAsync(ct => _service.ReportAsync(id, new PartyStatus(state, positionS), ct));
+        return await AskAsync(ct => _service.ReportAsync(id, new PartyStatus(state, positionS, Exact: _player is IOwnedPlayer), ct));
     }
 
     /// <summary>
@@ -623,6 +634,8 @@ public sealed class PartySession : IAsyncDisposable
             if (!_outOfSync)
             {
                 _outOfSync = true;
+                lock (_pressGate)
+                    LetGo();
                 RaiseChanged();
             }
 
@@ -762,6 +775,7 @@ public sealed class PartySession : IAsyncDisposable
             player.Event -= handler;
         lock (_pressGate)
         {
+            LetGo();
             _owned?.FeedChanged -= StepSoon;
             _owned = null;
             _ownedDurationS = null;

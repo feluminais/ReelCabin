@@ -33,7 +33,8 @@ public enum CommandOutcome
 /// While the room plays, a member who reports buffering for <see cref="PartyRules.StallAfter"/> holds it: playback stops
 /// for everyone until they catch up or leave, <see cref="PartyRules.HoldLimit"/> passes, or the host continues. Catching
 /// up is reporting ready or playing within <see cref="PartyRules.DriftLimit"/> of where the room stopped, without
-/// buffering, for <see cref="PartyRules.StallAfter"/>. After <see cref="PartyRules.HoldLimit"/> or Continue the member,
+/// buffering, for <see cref="PartyRules.StallAfter"/>. Both are <see cref="PartyRules.ExactStallAfter"/> for a member
+/// whose player knows for itself how it is fed. After <see cref="PartyRules.HoldLimit"/> or Continue the member,
 /// and anyone else stalled as long, is left behind, and so is anyone who joins a started room.
 /// <para>
 /// A member left behind holds no one, and a member whose hold ended by catching up who stalls again is left behind
@@ -241,6 +242,7 @@ public sealed class PartyRoom
 
         var before = Look();
         member.HeardMs = nowMs;
+        member.StallAfter = status.Exact ? PartyRules.ExactStallAfter : PartyRules.StallAfter;
         member.ReportedAtMs = nowMs;
         member.PositionS = status.PositionS is >= 0 and <= ProgressEntry.MaxSeconds ? status.PositionS : null;
         member.DriftS = member.PositionS - Expected(nowMs);
@@ -422,7 +424,7 @@ public sealed class PartyRoom
 
     private void EndHoldIfCaughtUp(long nowMs)
     {
-        if (_holdFor is not { InPlaceSinceMs: { } since } member || !Past(since, nowMs, PartyRules.StallAfter))
+        if (_holdFor is not { InPlaceSinceMs: { } since } member || !Past(since, nowMs, member.StallAfter))
             return;
 
         member.WaitedLately = true;
@@ -515,7 +517,7 @@ public sealed class PartyRoom
         File.DurationS is not { } durationS || durationS <= 0 || durationS - Expected(nowMs) <= PartyRules.EndMargin.TotalSeconds;
 
     private static bool Stalled(Member member, long nowMs) =>
-        member.BufferingSinceMs is { } since && Past(since, nowMs, PartyRules.StallAfter);
+        member.BufferingSinceMs is { } since && Past(since, nowMs, member.StallAfter);
 
     internal bool IsHost(int seatId) => _host?.Seat.Id == seatId;
 
@@ -557,6 +559,9 @@ public sealed class PartyRoom
 
         /// <summary>When the member last sent a status, or joined.</summary>
         public long HeardMs { get; set; } = nowMs;
+
+        /// <summary>How long this member's buffering, or being in place again, lasts before it counts.</summary>
+        public TimeSpan StallAfter { get; set; } = PartyRules.StallAfter;
 
         public long? ReportedAtMs { get; set; }
 

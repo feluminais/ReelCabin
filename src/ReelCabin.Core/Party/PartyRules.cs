@@ -66,6 +66,22 @@ public static class PartyRules
     /// <summary>How near the room counts as in step with it, for a player inside the app.</summary>
     public static TimeSpan InStep { get; } = TimeSpan.FromSeconds(0.15);
 
+    /// <summary>
+    /// How near the room a player inside the app has to come before it plays at the normal speed again. Less than
+    /// <see cref="InStep"/>, or it would swing to and fro.
+    /// </summary>
+    public static TimeSpan NudgeUntil { get; } = TimeSpan.FromSeconds(0.04);
+
+    /// <summary>
+    /// How long a member whose status is <see cref="PartyStatus.Exact"/> reports buffering before the room waits for them,
+    /// and is in place again before it plays on. Any other member's buffering is a guess that takes
+    /// <see cref="StallAfter"/> to be sure of.
+    /// </summary>
+    public static TimeSpan ExactStallAfter { get; } = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>How much video a player inside the app has read ahead when it says that it has caught up.</summary>
+    public static TimeSpan ReadyAhead { get; } = TimeSpan.FromSeconds(3);
+
     /// <summary>How long a player inside the app may take to show a play or pause before it is told again.</summary>
     public static TimeSpan CommandTakes { get; } = TimeSpan.FromSeconds(1);
 }

@@ -20,9 +20,17 @@ import kotlin.time.DurationUnit
  * is known of it is from before the press. After that the room's word is final. A play or pause it refused is undone
  * where the player stands, with no seek, so nothing visibly jumps.
  *
+ * Up to [PartyRules.ownDriftLimit] from the room the player closes the gap by playing a little faster or slower, and
+ * further off by a seek. It starts past [PartyRules.inStep] and ends within [PartyRules.nudgeUntil], or once past the
+ * room, so it doesn't swing to and fro.
+ *
  * Keep in step with PartyFollower.cs, rule for rule: tests/fixtures/party-owned holds the scenarios both run.
  */
 public class PartyFollower {
+    private val drifts = ArrayDeque<Double>(LOOKS)
+    private var lookedAtMs = 0L
+    private var nudge = 1.0
+
     private var room: PartyState? = null
 
     // The last play or pause the player was given, by a person or from here.
@@ -47,8 +55,11 @@ public class PartyFollower {
     private var endedJustNow: Ending? = null
     private var end: End? = null
 
-    // The first step of the player's present wait for data.
+    // The first step of the player's present wait for data in a playing room.
     private var bufferingSinceMs: Long? = null
+
+    // The player ran short of data and hasn't been reported ready since.
+    private var refill: Refill? = null
 
     /** What the next status says. */
     public var reported: MemberState = MemberState.Loading
@@ -65,6 +76,8 @@ public class PartyFollower {
         if (player == null) {
             seeking = null
             bufferingSinceMs = null
+            refill = null
+            drifts.clear()
             reported = if (end == null) MemberState.Loading else MemberState.Ended
             return emptyList()
         }
@@ -72,13 +85,19 @@ public class PartyFollower {
         val expectedS = expectedS(state, nowMs)
         takeEnd(state, player.positionS, expectedS, nowMs)
         takeAnswer(expectedS, nowMs)
-        reported = report(state, player, feed)
-        bufferingSinceMs = if (reported == MemberState.Buffering) bufferingSinceMs ?: nowMs else null
-        if (pressing || state.ended || end != null) return emptyList()
+        if (!pressing) seeking = seeking?.let { watch(it, state, player, feed, nowMs) }
+        reported = report(state, player, feed, nowMs)
+        if (pressing) return emptyList()
+        if (state.ended || end != null) return listOfNotNull(nudgeBy(1.0))
 
-        seeking = seeking?.let { watch(it, state, player, feed, nowMs) }
         return buildList {
             if (needsSeek(abs(player.positionS - expectedS), nowMs)) add(seekTo(state, expectedS, nowMs))
+            if (seeking == null && bufferingSinceMs == null && player.playing && roomPlays(state)) {
+                look(player.positionS - expectedS, nowMs)
+            } else {
+                drifts.clear()
+            }
+            nudgeBy(nudgeNow())?.let(::add)
             playOrPause(player, roomPlays(state), nowMs)?.let(::add)
         }
     }
@@ -112,12 +131,19 @@ public class PartyFollower {
         endedJustNow = Ending(durationS)
     }
 
+    /** What it takes to leave the player playing on its own, or null: the end of a nudge. */
+    public fun letGo(): PartyAction? {
+        drifts.clear()
+        return nudgeBy(1.0)
+    }
+
     // What changed in the room since the last step.
     private fun takeRoom(state: PartyState) {
         val before = room
         room = state
         if (before == null || state.samePlayback(before)) return
 
+        drifts.clear()
         if (state.fileId != before.fileId) {
             given = null
             seekSentMs = null
@@ -176,11 +202,59 @@ public class PartyFollower {
         evenThere = false
     }
 
-    private fun report(state: PartyState, now: PlayerSnapshot, feed: PlayerFeed): MemberState = when {
-        end != null -> MemberState.Ended
-        !state.started || !now.playing -> MemberState.Ready
-        roomPlays(state) && feed.buffering -> MemberState.Buffering
-        else -> MemberState.Playing
+    private fun report(state: PartyState, now: PlayerSnapshot, feed: PlayerFeed, nowMs: Long): MemberState {
+        // A seek that takes its time is waiting for data too.
+        val slowSeek = !pressing && seeking?.let { !recent(it.sentMs, nowMs, EXACT_STALL_AFTER_MS) } == true
+        val shortOfData = roomPlays(state) && now.playing && (feed.buffering || slowSeek)
+        bufferingSinceMs = if (shortOfData) bufferingSinceMs ?: nowMs else null
+        if (end != null) return MemberState.Ended
+        if (shortOfData) refill = Refill(feed.aheadS, nowMs)
+        return when {
+            shortOfData || refills(state, feed, nowMs) -> MemberState.Buffering
+            state.started && now.playing -> MemberState.Playing
+            else -> MemberState.Ready
+        }
+    }
+
+    // The room that waits for this member plays on as soon as it says it is ready, so it reads some way ahead first. A
+    // player that reads no further has all there is to read.
+    private fun refills(state: PartyState, feed: PlayerFeed, nowMs: Long): Boolean {
+        val before = refill
+        refill = when {
+            before == null || state.waitingFor == null || feed.aheadS >= READY_AHEAD_S -> null
+            feed.aheadS > before.aheadS + READS_AHEAD_S -> Refill(feed.aheadS, nowMs)
+            else -> before.takeIf { recent(it.atMs, nowMs, STALL_AFTER_MS) }
+        }
+        return refill != null
+    }
+
+    private fun look(driftS: Double, nowMs: Long) {
+        if (drifts.isNotEmpty() && nowMs - lookedAtMs < LOOK_GAP_MS) return
+        if (drifts.size == LOOKS) drifts.removeFirst()
+        drifts.addLast(driftS)
+        lookedAtMs = nowMs
+    }
+
+    // How fast to play now, going by the looks since the player last had to be left to itself.
+    private fun nudgeNow(): Double {
+        if (drifts.isEmpty()) return 1.0
+        if (drifts.size < LOOKS) return nudge
+
+        val driftS = drifts.sorted()[LOOKS / 2]
+        val past = if (driftS < 0) nudge < 1 else nudge > 1
+        val nearEnough = if (nudge == 1.0) IN_STEP_S else NUDGE_UNTIL_S
+        if (past || abs(driftS) > OWN_DRIFT_LIMIT_S || abs(driftS) <= nearEnough) return 1.0
+
+        // One that is on keeps its speed, or gains: changing it as the gap closes would only be heard.
+        val needed = Math.round((abs(driftS) / NUDGE_CLOSES_IN_S).coerceIn(LEAST_NUDGE, MOST_NUDGE) * THOUSAND) / THOUSAND
+        val by = max(needed, abs(nudge - 1))
+        return if (driftS < 0) 1 + by else 1 - by
+    }
+
+    private fun nudgeBy(factor: Double): PartyAction? {
+        if (factor == nudge) return null
+        nudge = factor
+        return PartyAction.Nudge(factor)
     }
 
     private fun needsSeek(driftS: Double, nowMs: Long): Boolean {
@@ -197,7 +271,7 @@ public class PartyFollower {
         // A player short of data is the room's to wait for: a seek would start its wait over. Once the wait outlasts
         // StallAfter and one status more, a room that still plays goes on without this member, and the player is seeked
         // to it.
-        val waitedFor = reported == MemberState.Buffering && recent(bufferingSinceMs, nowMs, STALL_AFTER_MS + STATUS_EVERY_MS)
+        val waitedFor = recent(bufferingSinceMs, nowMs, STALL_AFTER_MS + STATUS_EVERY_MS)
         return driftS > OWN_DRIFT_LIMIT_S && seeking == null && !waitedFor && !sentLately
     }
 
@@ -238,6 +312,9 @@ public class PartyFollower {
     /** [pressed]: a person asked for it, here. */
     private data class Seeking(val targetS: Double, val sentMs: Long, val pressed: Boolean)
 
+    /** The most the player had read ahead, and since when. */
+    private data class Refill(val aheadS: Double, val atMs: Long)
+
     private data class Ending(val durationS: Double?)
 
     /** Where the player stands at the end of the file, and since when. */
@@ -245,11 +322,29 @@ public class PartyFollower {
 
     public companion object {
         private const val MS_PER_S = 1000.0
+        private const val THOUSAND = 1000.0
+
+        // A nudge closes the gap in about this many seconds, within speeds nobody hears the difference of.
+        private const val NUDGE_CLOSES_IN_S = 10.0
+        private const val LEAST_NUDGE = 0.015
+        private const val MOST_NUDGE = 0.05
+
+        // How many looks at the player a nudge is judged on, so a single odd one does nothing, and the least time between
+        // them.
+        private const val LOOKS = 3
+        private const val LOOK_GAP_MS = 200L
+
+        // What a player has to have read ahead more than before to count as still reading.
+        private const val READS_AHEAD_S = 0.1
+
         private val IN_STEP_S = seconds(PartyRules.inStep)
+        private val NUDGE_UNTIL_S = seconds(PartyRules.nudgeUntil)
+        private val READY_AHEAD_S = seconds(PartyRules.readyAhead)
         private val OWN_DRIFT_LIMIT_S = seconds(PartyRules.ownDriftLimit)
         private val POSITION_STEP_S = seconds(PartyRules.positionStep)
         private val END_MARGIN_S = seconds(PartyRules.endMargin)
         private val SEEK_GAP_MS = millis(PartyRules.seekGap)
+        private val EXACT_STALL_AFTER_MS = millis(PartyRules.exactStallAfter)
         private val STALL_AFTER_MS = millis(PartyRules.stallAfter)
         private val STATUS_EVERY_MS = millis(PartyRules.statusEvery)
         private val COMMAND_TAKES_MS = millis(PartyRules.commandTakes)

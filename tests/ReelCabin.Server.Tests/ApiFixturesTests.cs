@@ -101,7 +101,7 @@ public sealed class ApiFixturesTests
             3, 1_796_236_200_500, true, "Anna", PartyCommandKind.Pause),
         new PartySummary("room-id", 12, 7, "Heat", "Anna", 2),
         new PartyCommand(PartyCommandKind.Seek, 610.5, 5),
-        new PartyStatus(MemberState.Ready, 600.25),
+        new PartyStatus(MemberState.Ready, 600.25, Exact: true),
         new CreatePartyRequest(12),
         new PartyControlRequest(PartyControl.Anyone),
         new PartyModerationRequest(PartyModeration.Block),

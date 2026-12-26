@@ -11,6 +11,9 @@ public abstract record PartyAction
 
     public sealed record Seek(double PositionS) : PartyAction;
 
+    /// <summary>Plays at <paramref name="Factor"/> times the speed, to fall in step. 1 ends that.</summary>
+    public sealed record Nudge(double Factor) : PartyAction;
+
     /// <summary>A person moved their own player and may: the room hears it.</summary>
     public sealed record Send(PartyCommand Command) : PartyAction;
 
