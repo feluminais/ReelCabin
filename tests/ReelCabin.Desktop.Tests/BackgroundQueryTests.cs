@@ -41,20 +41,25 @@ public class BackgroundQueryTests
         }
     }
 
+    // A query that is done before the run awaits it is applied at once, with nothing left to replace.
+    private static T After<T>(ManualResetEventSlim gate, T result)
+    {
+        gate.Wait(TimeSpan.FromSeconds(10));
+        return result;
+    }
+
     [AvaloniaFact]
     public async Task SupersededRun_CompletesOnlyAfterTheNewerRunApplied()
     {
         var query = new BackgroundQuery(_hub, "the folders");
         var applied = new List<int>();
         using var release = new ManualResetEventSlim();
+        using var replaced = new ManualResetEventSlim();
 
         var back = new PostCounter(SynchronizationContext.Current!);
-        var older = StartCounted(back, () => query.RunAsync(() => 1, applied.Add));
-        var newer = query.RunAsync(() =>
-        {
-            release.Wait(TimeSpan.FromSeconds(10));
-            return 2;
-        }, applied.Add);
+        var older = StartCounted(back, () => query.RunAsync(() => After(replaced, 1), applied.Add));
+        var newer = query.RunAsync(() => After(release, 2), applied.Add);
+        replaced.Set();
         await Ui.WaitUntil(() => back.Posts > 0); // the older query is back, and stale
         Ui.Flush();
 
@@ -79,14 +84,12 @@ public class BackgroundQueryTests
         var query = new BackgroundQuery(_hub, "the folders");
         var applied = new List<int>();
         using var release = new ManualResetEventSlim();
+        using var replaced = new ManualResetEventSlim();
 
         var back = new PostCounter(SynchronizationContext.Current!);
-        var older = StartCounted(back, () => query.RunAsync<int>(() => throw new IOException("drive asleep"), applied.Add));
-        _ = query.RunAsync(() =>
-        {
-            release.Wait(TimeSpan.FromSeconds(10));
-            return 2;
-        }, applied.Add);
+        var older = StartCounted(back, () => query.RunAsync<int>(() => throw After(replaced, new IOException("drive asleep")), applied.Add));
+        _ = query.RunAsync(() => After(release, 2), applied.Add);
+        replaced.Set();
         await Ui.WaitUntil(() => back.Posts > 0);
         Ui.Flush();
 
@@ -109,9 +112,11 @@ public class BackgroundQueryTests
     {
         var query = new BackgroundQuery(_hub, "search");
         var applied = new List<int>();
+        using var replaced = new ManualResetEventSlim();
 
-        var run = query.RunAsync(() => 1, applied.Add);
+        var run = query.RunAsync(() => After(replaced, 1), applied.Add);
         query.Discard();
+        replaced.Set();
 
         await run.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Empty(applied);
