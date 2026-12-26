@@ -367,3 +367,16 @@ CREATE TABLE source_answers (
     fetched_at TEXT    NOT NULL,
     PRIMARY KEY (kind, key, source)
 );
+
+-- Where the closing credits of a file start. The file is read again when its size, its date or the reader changed.
+CREATE TABLE credits (
+    file_id    INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+    own_s      REAL,    -- the time a person set. It wins, and reading the file again leaves it alone
+    size       INTEGER, -- the file's size and date when it was read. Null until then
+    mtime      INTEGER,
+    reader     INTEGER, -- which version of the reader read it (CreditsStore.Reader)
+    signs      TEXT,    -- what the read found, as JSON (Credits.CreditsMeasurement). Null for a file with no index
+    start_s    REAL,    -- the answer: when, and how it was found. Null when there is none
+    method     TEXT,
+    confidence TEXT     -- how sure it is: High, Low, or None for no answer. Null until the signs were judged
+);

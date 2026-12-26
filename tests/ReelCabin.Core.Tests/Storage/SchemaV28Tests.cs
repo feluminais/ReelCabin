@@ -75,7 +75,7 @@ public sealed class SchemaV28Tests : IDisposable
         SqliteConnection.ClearAllPools();
 
         using var migrated = new LibraryDatabase(DbPath).Open();
-        Assert.Equal(30, migrated.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(31, migrated.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v27.bak")));
 
         var saved = migrated.Query<(string Kind, long Key, string AddedAt)>(

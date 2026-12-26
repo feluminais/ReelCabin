@@ -396,6 +396,15 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
                     hidden = MAX(file_overrides.hidden, excluded.hidden)
                 """,
                 args, transaction);
+            // The time a person set for the credits fits the same video only, and another release has another size.
+            connection.Execute(
+                """
+                INSERT INTO credits(file_id, own_s)
+                SELECT @fileId, c.own_s FROM credits c JOIN files old ON old.id = c.file_id JOIN files new ON new.id = @fileId
+                WHERE c.file_id = @oldId AND c.own_s IS NOT NULL AND old.size = new.size
+                ON CONFLICT(file_id) DO UPDATE SET own_s = COALESCE(credits.own_s, excluded.own_s)
+                """,
+                args, transaction);
             connection.Execute("DELETE FROM files WHERE id = @oldId", args, transaction);
             replaced++;
         }

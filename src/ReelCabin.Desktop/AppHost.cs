@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Credits;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
@@ -45,7 +46,8 @@ public sealed class AppHost(
     FilePosters? filePosters = null,
     KeepAwake? awake = null,
     FieldsBackfill? fields = null,
-    MetadataRenewal? renewal = null)
+    MetadataRenewal? renewal = null,
+    CreditsBackfill? credits = null)
 {
     // "Rescan library" scans every enabled folder again, and a scan that works clears the failure.
     private const string RescanHint = "Press Rescan library in the status bar to scan it again.";
@@ -98,6 +100,7 @@ public sealed class AppHost(
         watcher.Rescanned += OnRescanned;
         watcher.RescanFailed += ShowScanFailed; // the watcher logs it
         playback.ProgressChanged += OnProgressChanged;
+        playback.PlayingChanged += OnPlayingChanged;
         library.Changed += OnLibraryChanged;
         library.TitlesMoved += _archive.Add;
         identification.TitlesReturned += library.ReportReturned;
@@ -125,6 +128,7 @@ public sealed class AppHost(
         watcher.Rescanned -= OnRescanned;
         watcher.RescanFailed -= ShowScanFailed;
         playback.ProgressChanged -= OnProgressChanged;
+        playback.PlayingChanged -= OnPlayingChanged;
         library.Changed -= OnLibraryChanged;
         library.TitlesMoved -= _archive.Add;
         identification.TitlesReturned -= library.ReportReturned;
@@ -142,6 +146,12 @@ public sealed class AppHost(
         lock (_backfillGate) backfill = _backfill;
         await backfill.ConfigureAwait(false); // never throws either
         await _renewing.ConfigureAwait(false); // started by startup, and the same
+        if (credits is not null)
+        {
+            credits.Dispose();
+            await credits.WhenIdleAsync().ConfigureAwait(false);
+        }
+
         if (_recheckTimer is { } timer) await timer.DisposeAsync().ConfigureAwait(false); // after startup, which creates it
         await sharing.StopForExitAsync().ConfigureAwait(false); // after startup, which may be resuming it
         watcher.Dispose();
@@ -434,6 +444,7 @@ public sealed class AppHost(
         if (filePosters is not null) await BackfillOneAsync(filePosters.RunAsync, "Couldn't read posters from the video files", ct).ConfigureAwait(false);
         await BackfillOneAsync(seasons.RunAsync, "Couldn't load show seasons", ct).ConfigureAwait(false);
         if (fields is not null) await BackfillOneAsync(fields.RunAsync, FieldsFailure, ct).ConfigureAwait(false);
+        if (!ct.IsCancellationRequested) credits?.FillMissing(); // goes on by itself: 1,200 files take it about 12 minutes
     }
 
     private const string FieldsFailure = "Couldn't load title details";
@@ -593,6 +604,12 @@ public sealed class AppHost(
 
     // Watched marks and resume positions show on Home, the grids and the title page.
     private void OnProgressChanged() => library.NotifyProgressChanged();
+
+    // The drive of the file that was just played is awake.
+    private void OnPlayingChanged()
+    {
+        if (!playback.IsPlaying) credits?.FillMissing();
+    }
 
     // Identification also runs by itself when the connection returns, the key changes or the request limit frees up.
     // When its queue empties, the library has new matches to show. When what it waits for changes, the titles

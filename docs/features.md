@@ -180,6 +180,9 @@ three errors in a row and goes on later.
 - **Delete from disk** is a separate, explicit action, for one title or a selection. It names the files, asks first and
   sends them to the Recycle Bin when Windows allows it (network, removable or oversized files may be deleted permanently).
   The question also says whether the title moves to the Archive or is deleted with its watch history.
+- After a scan, the app looks in the background for where the closing credits of each `.mkv` file start. It reads the
+  file's index, a few parts of it, and decodes no video. It waits while something plays, is streamed or is scanned, and
+  doesn't wake a sleeping drive. **Settings > Playback > Detect when credits start** turns it off.
 - The status bar shows what the app is doing, such as scanning, identifying, offline or key missing.
 - The PC stays awake while someone streams or downloads from it. **Settings > Performance**, under **Don't sleep while**,
   turns that off, or also keeps it awake while sharing is on, something is playing, or ReelCabin is open or in the tray.

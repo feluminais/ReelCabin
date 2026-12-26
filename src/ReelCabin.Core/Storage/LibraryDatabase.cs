@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 30;
+    private const int CurrentVersion = 31;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -234,6 +234,7 @@ public sealed class LibraryDatabase
             if (version < 28) MigrateToV28(connection);
             if (version < 29) MigrateToV29(connection);
             if (version < 30) MigrateToV30(connection);
+            if (version < 31) MigrateToV31(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -588,6 +589,22 @@ public sealed class LibraryDatabase
         CREATE INDEX ix_watchlist_title ON watchlist(title_id);
         INSERT INTO watchlist(user_id, title_id, added_at) SELECT 1, title_id, added_at FROM watchlist_v29;
         DROP TABLE watchlist_v29;
+        """);
+
+    // To v31: where the closing credits of each file start. Same text as Schema.sql.
+    private static void MigrateToV31(SqliteConnection connection) => Execute(connection,
+        """
+        CREATE TABLE credits (
+            file_id    INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+            own_s      REAL,
+            size       INTEGER,
+            mtime      INTEGER,
+            reader     INTEGER,
+            signs      TEXT,
+            start_s    REAL,
+            method     TEXT,
+            confidence TEXT
+        );
         """);
 
     private static long ReadVersion(SqliteConnection connection)

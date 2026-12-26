@@ -1,3 +1,4 @@
+using ReelCabin.Core.Credits;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Probing;
@@ -15,6 +16,8 @@ namespace ReelCabin.Server;
 /// <param name="SavedFor">This viewer's own watchlist, on the viewer's own library.</param>
 /// <param name="Prefetch">Fetches images ahead while the server listens, or null to fetch them only as viewers ask.</param>
 /// <param name="Probe">Reads what is in a video file. Null answers no Media info.</param>
+/// <param name="Credits">Where the credits of each file start. Null answers that for none.</param>
 public sealed record SharedLibrary(
     LocalLibrary Owner, ViewerAccess Access, FileStore Files, ProgressStore Progress, Func<Viewer, ISearchService> SearchFor, ImageCache Images,
-    Func<Viewer, Watchlist> SavedFor, ImagePrefetch? Prefetch = null, IMediaInfoProbe? Probe = null);
+    Func<Viewer, Watchlist> SavedFor, ImagePrefetch? Prefetch = null, IMediaInfoProbe? Probe = null,
+    CreditsStore? Credits = null);

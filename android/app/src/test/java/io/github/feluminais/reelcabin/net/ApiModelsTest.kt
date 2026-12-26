@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 import java.math.BigDecimal
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.fail
 
 class ApiModelsTest {
@@ -139,6 +140,13 @@ class ApiModelsTest {
 
         val body = ApiJson.decodeFromString<ApiErrorBody>("""{"code":"SomethingNew","addedLater":true}""")
         assertEquals(ApiErrorCode.Unknown, body.code)
+    }
+
+    // Also what a PC from before the field sends.
+    @Test
+    fun AFileWithNoKnownCredits_HasNoStart() {
+        val file = ApiJson.decodeFromString<FileReply>("""{"fileId":12,"fileName":"Heat.mkv","title":"Heat","missing":false}""")
+        assertNull(file.creditsStartS)
     }
 
     private inner class Record<T>(val name: String, private val serializer: KSerializer<T>) {

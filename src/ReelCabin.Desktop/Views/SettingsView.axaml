@@ -431,6 +431,9 @@
                                     <views:TrackPreferencesView DataContext="{Binding TrackPreferences}" />
                                 </StackPanel>
 
+                                <CheckBox HorizontalAlignment="Left" Content="{Binding FindCreditsLabel}" IsChecked="{Binding FindCredits}"
+                                          IsVisible="{Binding ShowFindCredits}" />
+
                                 <StackPanel x:Name="OtherPlayersBlock" Spacing="10" IsVisible="{Binding ShowOtherPlayers}">
                                     <Button x:Name="OtherPlayersHeading" Classes="headingLink" HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left" Command="{Binding ToggleOtherPlayersCommand}"

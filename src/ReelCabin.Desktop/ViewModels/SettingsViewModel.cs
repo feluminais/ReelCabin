@@ -790,6 +790,17 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public string VlcHint => "VLC: in all settings, enable Interface › Main interfaces › Web and set a Lua password. Enter the port and password here.";
 
+    /// <summary>A shared library's credits are found on its owner's PC.</summary>
+    public bool ShowFindCredits => ShowsOwnerParts;
+
+    public string FindCreditsLabel => "Detect when credits start";
+
+    [ObservableProperty]
+    public partial bool FindCredits { get; set; }
+
+    partial void OnFindCreditsChanged(bool value) =>
+        SaveChoice(s => s with { FindCredits = value }, v => FindCredits = v, value, !value);
+
     [ObservableProperty]
     public partial bool FollowOtherPlayers { get; set; }
 
@@ -1232,6 +1243,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 KeepAwake = choices.KeepAwake,
                 CheckForUpdates = choices.CheckForUpdates,
                 PlaybackTracks = choices.PlaybackTracks,
+                FindCredits = choices.FindCredits,
                 FollowOtherPlayers = choices.FollowOtherPlayers,
                 MpcWebPort = choices.MpcWebPort,
                 VlcWebPort = choices.VlcWebPort,
@@ -1275,6 +1287,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             ColoredIconsOn = saved.Ratings.ColoredIcons;
             ShowVoteCounts = saved.Ratings.ShowVoteCounts;
             SelectedGrid = GridOptions.First(o => o.Value == saved.GridRatings);
+            FindCredits = saved.FindCredits;
             FollowOtherPlayers = saved.FollowOtherPlayers;
             MpcPort = saved.MpcWebPort.ToString(CultureInfo.InvariantCulture);
             VlcPort = saved.VlcWebPort.ToString(CultureInfo.InvariantCulture);

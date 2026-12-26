@@ -23,9 +23,14 @@ public sealed record TitleWatchedRequest(bool? Watched, IReadOnlyList<int>? File
 /// The file's size and last write time, as <c>"{size:x}-{lastWriteUtcTicks:x}"</c>: the stream sends it as its ETag, so a
 /// download can tell whether the bytes it kept are still this file's. Null as <paramref name="SizeBytes"/> is.
 /// </param>
+/// <param name="CreditsStartS">Where the closing credits start. Left out when that isn't known for certain.</param>
 public sealed record FileReply(
     int FileId, string FileName, string Title, string? EpisodeLabel, double? DurationS, Progress? Saved, bool Missing,
-    long? SizeBytes = null, string? Version = null);
+    long? SizeBytes = null, string? Version = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? CreditsStartS = null);
+
+/// <summary>Sets a person's own time for where a file's closing credits start.</summary>
+public sealed record CreditsRequest(double? StartS);
 
 /// <summary>Sent by name, so a kind keeps its meaning if the list changes.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ExtraKind>))]

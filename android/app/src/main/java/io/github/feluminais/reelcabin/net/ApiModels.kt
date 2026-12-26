@@ -362,7 +362,7 @@ public data class ProgressEntry(
     public val at: String,
 )
 
-/** [version] is "{size:x}-{lastWriteUtcTicks:x}", sent as the stream's ETag. */
+/** [version] is "{size:x}-{lastWriteUtcTicks:x}", sent as the stream's ETag. [creditsStartS] is null when it isn't known. */
 @Serializable
 public data class FileReply(
     public val fileId: Int,
@@ -374,6 +374,7 @@ public data class FileReply(
     public val missing: Boolean,
     public val sizeBytes: Long? = null,
     public val version: String? = null,
+    public val creditsStartS: Double? = null,
 )
 
 @Serializable
