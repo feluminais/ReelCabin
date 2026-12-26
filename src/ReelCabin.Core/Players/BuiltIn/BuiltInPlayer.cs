@@ -323,10 +323,6 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
     /// <summary>The part of the picture's height, 0 to 1, that controls cover at the bottom. Subtitles go above it.</summary>
     public void CoverBottom(double part) => Retune(() => _coveredBottom = part);
 
-    /// <summary>Saves the picture as it was filmed. The file type follows the name (png, jpg or webp). False when it couldn't be written.</summary>
-    public async Task<bool> SaveScreenshotAsync(string path, bool withSubtitles) =>
-        (await AskAsync((mpv, id) => mpv.Command(id, "screenshot-to-file", path, withSubtitles ? "subtitles" : "video")).ConfigureAwait(false)).Ok;
-
     /// <summary>The sound devices of this PC, for <see cref="PlayerTuning.AudioDevice"/>.</summary>
     public async Task<IReadOnlyList<AudioDevice>> AudioDevicesAsync() =>
         MpvLists.AudioDevices((await AskAsync((mpv, id) => mpv.Get(id, "audio-device-list")).ConfigureAwait(false)).Value);

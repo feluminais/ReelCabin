@@ -129,7 +129,7 @@ public sealed class LibmpvTests : IDisposable
     }
 
     [Fact]
-    public async Task Says_how_the_film_plays_and_saves_the_picture()
+    public async Task Says_how_the_film_plays()
     {
         await using var player = await OpenAsync(Shown(out var screen), startS: 5, paused: false);
         await Wait.UntilAsync(() => player.Position.TotalSeconds > 5.5);
@@ -139,11 +139,6 @@ public sealed class LibmpvTests : IDisposable
             (stats.VideoCodec, stats.Width, stats.Height, stats.FramesPerSecond, stats.AudioCodec, stats.AudioChannels));
         Assert.Null(stats.HardwareDecoder);
         Assert.False(stats.Hdr);
-
-        var shot = Path.Combine(_folder, "Знімок.png");
-        Assert.True(await player.SaveScreenshotAsync(shot, withSubtitles: false));
-        Assert.True(new FileInfo(shot).Length > 1000);
-        Assert.False(await player.SaveScreenshotAsync(Path.Combine(_folder, "missing", "x.png"), withSubtitles: false));
         Assert.Equal(320 / 180.0, player.State.Shape!.Value, 0.01);
         Assert.NotEmpty(screen.Last);
     }

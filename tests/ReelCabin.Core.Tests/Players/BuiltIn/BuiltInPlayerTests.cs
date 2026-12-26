@@ -441,7 +441,6 @@ public class BuiltInPlayerTests
         await player.DisposeAsync();
         Assert.Empty(await player.AudioDevicesAsync());
         Assert.Equal(new PlayerStats(), await player.StatsAsync());
-        Assert.False(await player.SaveScreenshotAsync(@"D:\shot.png", withSubtitles: true));
         player.Play();
         player.Seek(TimeSpan.FromSeconds(5));
         player.Close();
