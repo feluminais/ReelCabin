@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Modules are built against this assembly on its own, so it needs nothing of the app and nothing of Windows. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <RootNamespace>ReelCabin.Addons</RootNamespace>
+    <!-- Fixed: a module names the version it was built with. AddonApi.Version says whether the two fit. -->
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+  </PropertyGroup>
+</Project>

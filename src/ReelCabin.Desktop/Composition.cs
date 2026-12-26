@@ -4,6 +4,7 @@ using System.Text;
 using ReelCabin.Core;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Addons;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
@@ -47,6 +48,9 @@ public sealed record DataPaths(string Database, string Settings, string Images, 
 
     /// <summary>Pictures chosen for people, next to the settings file. Like <see cref="Posters"/>, nothing here can be fetched again.</summary>
     public string People => Path.Combine(Path.GetDirectoryName(Settings) ?? ".", "people");
+
+    /// <summary>The modules added on the Addons page, next to the settings file.</summary>
+    public string Addons => Path.Combine(Path.GetDirectoryName(Settings) ?? ".", "addons");
 
     /// <summary>
     /// A viewer's unsent progress, next to the settings file. It holds bare file ids that mean nothing on another server or
@@ -364,6 +368,8 @@ public static class Composition
                 findByTitle: sp.GetRequiredService<FileStore>().PathByName);
         });
 
+        services.AddSingleton(sp => new AddonManager(
+            paths.Addons, sp.GetRequiredService<SettingsStore>(), AppVersion.Running, sp.GetRequiredService<ActivityHub>()));
         AddSharing(services, paths);
 
         services.AddSingleton(FolderRecheck.Default);
