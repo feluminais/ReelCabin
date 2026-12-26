@@ -112,7 +112,21 @@ internal sealed class GuardedQuality(IQualityAddon inner, Action<Exception> brok
 
     private sealed class GuardedCopy(GuardedQuality owner, ISmallerCopy copy) : ISmallerCopy
     {
-        public SmallerCopyState State => owner._closed ? SmallerCopyState.Failed : owner.Guard(() => copy.State);
+        // The server also asks on a timer, where nothing would catch an exception.
+        public SmallerCopyState State
+        {
+            get
+            {
+                try
+                {
+                    return owner.Guard(() => copy.State);
+                }
+                catch (AddonException)
+                {
+                    return SmallerCopyState.Failed;
+                }
+            }
+        }
 
         public double Done => owner.Guard(() => copy.Done);
 

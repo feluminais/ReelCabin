@@ -281,6 +281,18 @@ public sealed class AddonManagerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ACopyThatThrowsWhenAskedForItsState_CountsAsFailed()
+    {
+        var manager = await StartedAsync();
+        await AddAsync(manager, Pack("throw-copy-state"));
+        await using var copy = await manager.Quality!.CopyAsync("film.mkv", "720p", Ct);
+
+        Assert.Equal(SmallerCopyState.Failed, copy.State);
+
+        Assert.Equal(AddonState.Failed, Assert.Single(manager.All).State);
+    }
+
+    [Fact]
     public async Task AProblemTheModuleKnows_LeavesItOn()
     {
         var manager = await StartedAsync();

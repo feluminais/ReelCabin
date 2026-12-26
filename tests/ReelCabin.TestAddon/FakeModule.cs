@@ -31,13 +31,29 @@ public sealed class FakeModule : IQualityAddon
     public Task<IQualityPlayback> OpenAsync(QualityRequest request, CancellationToken ct) =>
         Task.FromResult<IQualityPlayback>(new BrokenPlayback());
 
-    public Task<ISmallerCopy> CopyAsync(string path, string choice, CancellationToken ct) =>
-        throw new AddonException(AddonError.Busy);
+    public Task<ISmallerCopy> CopyAsync(string path, string choice, CancellationToken ct) => _behaviour == "throw-copy-state"
+        ? Task.FromResult<ISmallerCopy>(new BrokenCopy())
+        : throw new AddonException(AddonError.Busy);
 
     public async ValueTask DisposeAsync()
     {
         if (_behaviour == "throw-dispose") throw new InvalidOperationException("The test module does not stop.");
         if (_host is { } host) await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(host.TempFolder)!, "stopped.txt"), "");
+    }
+
+    private sealed class BrokenCopy : ISmallerCopy
+    {
+        public SmallerCopyState State => throw new InvalidOperationException("The test copy breaks.");
+
+        public double Done => 0;
+
+        public string Extension => "mkv";
+
+        public long Length => 0;
+
+        public ValueTask<int> ReadAsync(long offset, Memory<byte> buffer, CancellationToken ct) => ValueTask.FromResult(0);
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class BrokenPlayback : IQualityPlayback
