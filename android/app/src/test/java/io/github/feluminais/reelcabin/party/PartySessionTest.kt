@@ -372,6 +372,35 @@ class PartySessionTest {
     }
 
     @Test
+    fun InStep_TheBufferIsNeverRead() = runTest {
+        val world = World(this).joinedStartedRoom()
+
+        world.ticks(80)
+
+        assertEquals(0, world.player.statsReads.get())
+    }
+
+    // The room waits until this player has read some way ahead, which only the player can say.
+    @Test
+    fun ARoomThatWaitsForThisPhone_GoesOnOnceItHasReadAhead() = runTest {
+        val world = World(this).joinedStartedRoom()
+        world.ticks(1)
+        world.player.bufferedS = 0.0
+        world.player.starve()
+        runCurrent()
+        world.parties.change { it.copy(playing = false, waitingFor = "Phone") }
+        world.parties.raiseChanged()
+
+        world.player.bufferedS = 1.0
+        world.ticks(1)
+        assertEquals(MemberState.Buffering, world.parties.reports.last().state)
+
+        world.player.bufferedS = 8.0
+        world.ticks(1)
+        assertEquals(MemberState.Ready, world.parties.reports.last().state)
+    }
+
+    @Test
     fun PersonSkipsToTheEnd_MovesTheRoom() = runTest {
         val world = World(this).joinedStartedRoom()
         world.ticks(2)

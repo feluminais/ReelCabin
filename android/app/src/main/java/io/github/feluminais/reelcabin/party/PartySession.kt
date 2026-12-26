@@ -466,21 +466,28 @@ public class PartySession(
             _opens.trySend(PartyOpen(room.titleId, room.fileId))
         }
         val player = seated?.takeIf { it.fileId == room.fileId }?.player
-        val (state, positionS) = withContext(main) { lead(player, room) }
+        val aheadS = readAhead(player, room)
+        val (state, positionS) = withContext(main) { lead(player, room, aheadS) }
         return report(id, state, positionS)
     }
 
+    // How far ahead the player has read counts only while it runs short, or while the room waits for somebody.
+    private suspend fun readAhead(player: Player?, room: PartyState): Double {
+        if (player == null || !player.state.value.buffering && room.waitingFor == null) return 0.0
+        return player.readConnectionStats()?.bufferedS ?: 0.0
+    }
+
     // On the main thread. Has the player do what the follower says, and gives the state and place to report.
-    private fun lead(player: Player?, room: PartyState): Pair<MemberState, Double?> {
+    private fun lead(player: Player?, room: PartyState, aheadS: Double): Pair<MemberState, Double?> {
         if (player !== led) follower.letGo()
         led = player
-        val now = player?.state?.value?.takeUnless { it.failed || it.durationS <= 0 }
+        val now = player?.state?.value?.takeUnless { it.open == null || it.failed || it.durationS <= 0 }
         if (now?.ended == true && !atEnd) follower.playerEnded(now.durationS)
         atEnd = now?.ended == true
         val actions = follower.step(
             room,
             now?.let { PlayerSnapshot(it.playing, it.positionS) },
-            PlayerFeed(buffering = now?.buffering == true && now.playing, aheadS = now?.bufferedS ?: 0.0),
+            PlayerFeed(buffering = now?.buffering == true && now.playing, aheadS),
             clock.nowMs,
         )
         if (player != null) actions.forEach { run(it, player) }

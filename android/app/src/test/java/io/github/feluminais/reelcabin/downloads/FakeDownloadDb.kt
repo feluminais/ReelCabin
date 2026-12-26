@@ -1,12 +1,18 @@
 package io.github.feluminais.reelcabin.downloads
 
+import io.github.feluminais.reelcabin.library.json
 import io.github.feluminais.reelcabin.net.Api
 import io.github.feluminais.reelcabin.net.FileReply
+import io.github.feluminais.reelcabin.net.QualityOffer
+import io.github.feluminais.reelcabin.net.QualityOption
+import io.github.feluminais.reelcabin.net.SmallerCopyProgress
+import io.github.feluminais.reelcabin.net.SmallerCopyReply
 import io.github.feluminais.reelcabin.net.TestCertificate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import okhttp3.mockwebserver.MockResponse
 
 /** The downloads table as a list, ordered as the Room query orders it. DownloadDbContract holds it to Room's behaviour. */
 internal open class FakeDownloadDb(vararg rows: Download) : DownloadDb {
@@ -57,6 +63,8 @@ internal fun download(
     owner: Owner = ANNA,
     localName: String? = null,
     queuedAt: Long = 0,
+    quality: String? = null,
+    copyPercent: Int? = null,
 ) = Download(
     fileId = fileId,
     titleId = titleId,
@@ -72,6 +80,8 @@ internal fun download(
     fileName = "The Wire S01E02.mkv",
     localName = localName,
     queuedAt = queuedAt,
+    quality = quality,
+    copyPercent = copyPercent,
 )
 
 internal fun fileReply(fileId: Int = 7, sizeBytes: Long = 1000, version: String = "v1", episodeLabel: String? = "S01E02") = FileReply(
@@ -85,6 +95,17 @@ internal fun fileReply(fileId: Int = 7, sizeBytes: Long = 1000, version: String 
     sizeBytes = sizeBytes,
     version = version,
 )
+
+/** Two lower qualities, for an hour at 0.8 and 0.4 Mbps: 360 and 180 MB. */
+internal val OFFER = QualityOffer(
+    sourceHeight = 2160,
+    sourceBitsPerSecond = 18_000_000,
+    choices = listOf(QualityOption("1080p", 1080, 800_000), QualityOption("720p", 720, 400_000)),
+)
+
+/** What the PC says of the copy [name]. */
+internal fun copyReply(state: SmallerCopyProgress, percent: Int = 100, sizeBytes: Long? = null, name: String = "c1"): MockResponse =
+    json(SmallerCopyReply(name, state, percent, sizeBytes, "The Wire S01E02 (720p).mkv"))
 
 /** [size] bytes that differ with [seed], so two versions of a file never read alike. */
 internal fun bytes(size: Int, seed: Int = 1): ByteArray = ByteArray(size) { ((it * seed + seed) % 251).toByte() }

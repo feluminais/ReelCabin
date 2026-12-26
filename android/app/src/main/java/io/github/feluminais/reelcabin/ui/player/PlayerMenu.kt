@@ -7,6 +7,7 @@ import io.github.feluminais.reelcabin.party.PartyBar
  */
 internal class PlayerMenu(
     val onTracks: () -> Unit,
+    val onQuality: () -> Unit,
     val onEpisodes: () -> Unit,
     val onChapters: () -> Unit,
     val onSleepTimer: () -> Unit,
@@ -17,6 +18,8 @@ internal class PlayerMenu(
     val chaptersEnabled: Boolean = true,
     val sleepRemainingMin: Int? = null,
     val onPictureInPicture: (() -> Unit)? = null,
+    val endSkipsCredits: Boolean = true,
+    val onEndSkipsCreditsChange: (Boolean) -> Unit = {},
 )
 
 /** Overlay lifecycle and navigation callbacks shared across [PlayerControls] sub-bars. */

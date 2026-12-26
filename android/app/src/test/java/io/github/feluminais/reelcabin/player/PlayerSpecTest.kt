@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -35,6 +36,13 @@ class PlayerSpecTest {
         spec.of("options").jsonObject.forEach { (name, value) -> assertEquals(value.jsonPrimitive.content, set[name], name) }
         val followed = MPV_OBSERVED.map { it.first }
         spec.list("observed").forEach { assertTrue(it.jsonPrimitive.content in followed, "$it isn't followed") }
+    }
+
+    // They change every second all film long. The desktop follows them, and the phone asks while a sheet shows them.
+    @Test
+    fun TheConnection_IsNeverFollowed() {
+        val followed = MPV_OBSERVED.map { it.first }
+        listOf("cache-speed", "demuxer-cache-duration").forEach { assertFalse(it in followed, "$it is followed") }
     }
 
     @Test

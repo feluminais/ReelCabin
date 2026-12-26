@@ -19,6 +19,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.feluminais.reelcabin.R
+import io.github.feluminais.reelcabin.downloads.DownloadState
+import io.github.feluminais.reelcabin.downloads.download
+import io.github.feluminais.reelcabin.library.FileStatus
 import io.github.feluminais.reelcabin.library.TestLibrary
 import io.github.feluminais.reelcabin.library.TitleViewModel
 import io.github.feluminais.reelcabin.library.json
@@ -28,6 +31,8 @@ import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.fixture
 import io.github.feluminais.reelcabin.net.notFound
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
+import io.github.feluminais.reelcabin.ui.title.FileRow
+import io.github.feluminais.reelcabin.ui.title.RowActions
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -120,6 +125,21 @@ class TitleScreenTest {
         compose.onNodeWithText("Time After Time").assertDoesNotExist()
         compose.onNodeWithText("The Detail").performClick()
         assertEquals(listOf(12), played)
+    }
+
+    // A narrow row cuts the end of the line, and the tile already shows how far the file was watched.
+    @Test
+    fun AnEpisodeBeingDownloaded_SaysSoBeforeWhereItWasStopped() {
+        val actions = RowActions({ _, _ -> }, onPlay = null, onOpenElsewhere = null, onWatchTogether = null, onDownload = {})
+        val waiting = download(fileId = 12, state = DownloadState.Queued)
+        compose.setContent {
+            ReelCabinTheme {
+                FileRow(2, "The Detail", FileStatus.StoppedAt("0:10"), 12, false, 0.2f, actions, detail = "45 min", download = waiting)
+            }
+        }
+
+        val line = listOf(text(R.string.downloads_queued), text(R.string.title_stopped_at, "0:10"), "45 min")
+        compose.onNodeWithText(line.joinToString(" · ")).assertExists()
     }
 
     @Test

@@ -61,6 +61,8 @@ import io.github.feluminais.reelcabin.library.PlaybackSettingsActions
 import io.github.feluminais.reelcabin.library.PlayerChoice
 import io.github.feluminais.reelcabin.library.RenameError
 import io.github.feluminais.reelcabin.library.SettingsState
+import io.github.feluminais.reelcabin.player.QualityPick
+import io.github.feluminais.reelcabin.player.QualitySettings
 import io.github.feluminais.reelcabin.ui.library.ConnectionStatus
 import io.github.feluminais.reelcabin.ui.library.TabBar
 import io.github.feluminais.reelcabin.ui.library.WatchingStatus
@@ -125,7 +127,7 @@ public fun SettingsScreen(
                 TrackDefaults(state.tracks, playback)
                 SectionRule()
             }
-            PlaybackSection(state.gestures, playback)
+            PlaybackSection(state.gestures, state.quality, playback)
             SectionRule()
             AccountSection(state, onRenameClick = onRenameStart, onSignOutClick = { confirming = true })
             SectionRule()
@@ -467,7 +469,12 @@ private fun PlayerOption(choice: PlayerChoice, selected: Boolean, detail: String
 }
 
 @Composable
-private fun PlaybackSection(gestures: Gestures, actions: PlaybackSettingsActions, modifier: Modifier = Modifier) {
+private fun PlaybackSection(
+    gestures: Gestures,
+    quality: QualitySettings,
+    actions: PlaybackSettingsActions,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier) {
         Heading(stringResource(R.string.settings_playback))
         SkipChoice(gestures.skipSeconds, actions.onSkipChange)
@@ -498,6 +505,11 @@ private fun PlaybackSection(gestures: Gestures, actions: PlaybackSettingsActions
             )
         }
         SwitchRow(
+            stringResource(R.string.settings_end_skips_credits),
+            checked = gestures.endSkipsCredits,
+            onChange = actions.onEndSkipsCreditsChange,
+        )
+        SwitchRow(
             stringResource(R.string.settings_volume_boost),
             checked = gestures.volumeBoost,
             onChange = actions.onVolumeBoostChange,
@@ -508,6 +520,7 @@ private fun PlaybackSection(gestures: Gestures, actions: PlaybackSettingsActions
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        QualityDefaults(quality, actions)
         if (canFloatOnHome(LocalContext.current)) {
             SwitchRow(
                 stringResource(R.string.settings_float_on_home),
@@ -525,6 +538,47 @@ private fun PlaybackSection(gestures: Gestures, actions: PlaybackSettingsActions
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/** The switch for the player's quality button, and under it what films start at while it is on. */
+@Composable
+private fun QualityDefaults(quality: QualitySettings, actions: PlaybackSettingsActions, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        SwitchRow(stringResource(R.string.settings_quality), checked = quality.shown, onChange = actions.onQualityShownChange) {
+            Text(
+                stringResource(R.string.settings_quality_detail),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (quality.shown) {
+            QualityChoice(stringResource(R.string.settings_quality_at_home), quality.atHome, actions.onQualityAtHomeChange)
+            QualityChoice(stringResource(R.string.settings_quality_away), quality.away, actions.onQualityAwayChange)
+        }
+    }
+}
+
+/** [title] over one boxed tab per quality. */
+@Composable
+private fun QualityChoice(title: String, pick: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        FlowRow(
+            Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            QualityPick.DEFAULTS.forEach { choice ->
+                val label = when (choice) {
+                    QualityPick.AUTO -> stringResource(R.string.player_quality_auto)
+                    QualityPick.ORIGINAL -> stringResource(R.string.player_quality_original)
+                    // The id of a lower quality is its name.
+                    else -> choice
+                }
+                ReelCabinModeChip(label, selected = choice == pick, onClick = { onChange(choice) })
+            }
         }
     }
 }

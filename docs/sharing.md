@@ -134,10 +134,20 @@ code goes. The scanner comes from Google Play services. On a phone without them,
   the file to VLC, mpv-android or another video player on the phone.
   VLC, mpv-android, MX Player, Just Player and Next Player tell the app where you stopped. With any other player the
   app asks "Did you finish?".
+- **Ends at**, in the built-in player, is the time the film ends at the playing speed. Where this PC knows when the
+  closing credits start, tap it to switch between the end with and without them.
+- **Next episode** appears when the closing credits start, or in the last 90 seconds where that isn't known.
+- With a quality [addon](features.md#addons) on this PC, the height in the player's bottom row, such as **1080p**, opens
+  **Quality**: **Auto**, **Original** or a lower one. It shows how fast the film arrives, and **Test speed** measures the
+  connection. Downloads and files that are small already have no **Quality**.
+- **Settings > Playback > Quality and connection** turns **Quality** off. The two rows under it set the quality films start at
+  on the home network and away from home.
 - **Download** on a movie or episode, or **Download season** on a show, saves a copy on the phone when the person's
   **Can download** switch is on. Turning **Can download** off blocks new downloads. Copies already saved stay on the
   phone. **Downloads** plays those files with no connection, and the progress reaches this PC
   the next time the phone connects. Signing out on the phone asks first, then deletes the downloads.
+  With a quality addon and **Quality and connection** on, **Download quality** asks for the quality first. For a lower one
+  the phone shows "Preparing on the PC" until this PC has made the copy, then downloads it.
 - **Episode ratings** on a show's page opens a page with every episode's rating. Tap one for its votes, air date and
   description.
 - The three-dot menu of a title, an episode or a file has **Media info** and **Set audio & subtitles**. The second picks

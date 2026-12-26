@@ -25,6 +25,7 @@ import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.core.AppError
 import io.github.feluminais.reelcabin.library.Gestures
 import io.github.feluminais.reelcabin.net.ApiErrorCode
+import io.github.feluminais.reelcabin.party.BYTES_PER_S
 import io.github.feluminais.reelcabin.party.FakeParties
 import io.github.feluminais.reelcabin.party.HOST_SEAT
 import io.github.feluminais.reelcabin.party.PartyBarViewModel
@@ -32,6 +33,8 @@ import io.github.feluminais.reelcabin.party.PartyChatLine
 import io.github.feluminais.reelcabin.party.PartyChatViewModel
 import io.github.feluminais.reelcabin.party.PartySession
 import io.github.feluminais.reelcabin.party.T0
+import io.github.feluminais.reelcabin.player.ConnectionReader
+import io.github.feluminais.reelcabin.player.ConnectionStats
 import io.github.feluminais.reelcabin.player.PlaybackActions
 import io.github.feluminais.reelcabin.player.PlayerScreenState
 import io.github.feluminais.reelcabin.player.PlayerState
@@ -70,6 +73,7 @@ class PartyChatTest {
         wallMs = { T0 + scope.testScheduler.currentTime },
         main = UnconfinedTestDispatcher(scope.testScheduler),
     )
+    private val connection = CountedConnection()
     private val store = ViewModelStore()
     private val party = store.make { PartyBarViewModel(session, parties) }
     private val chat = store.make { PartyChatViewModel(session) }
@@ -208,6 +212,31 @@ class PartyChatTest {
         compose.onNodeWithText(text(R.string.party_chat)).assertDoesNotExist()
     }
 
+    // Asked once a second while the room's people show, and by nothing before or after.
+    @Test
+    fun TheConnection_IsReadOnlyWhileThePeopleShow() {
+        join()
+        passTime()
+        assertEquals(0, connection.reads)
+
+        openRoom()
+        compose.onNodeWithText("Speed 1.4 MB/s · Buffer 34 s", substring = true).assertExists()
+        passTime()
+        val shown = connection.reads
+        assertTrue(shown in 3..5, "$shown reads")
+
+        compose.onNodeWithText(text(R.string.party_chat)).performClick()
+        settle()
+        val hidden = connection.reads
+        passTime()
+        assertEquals(hidden, connection.reads)
+    }
+
+    private fun passTime() {
+        compose.mainClock.advanceTimeBy(THREE_SECONDS_MS)
+        settle()
+    }
+
     private fun openRoom() {
         compose.onNodeWithContentDescription(text(R.string.player_party_details)).performClick()
         settle()
@@ -236,6 +265,7 @@ class PartyChatTest {
                     onBack = {},
                     party = bar?.let { shown -> PartyOverlay(shown, party, view?.let { PartyChatOverlay(it, chat) }) },
                     gestures = gestures,
+                    connection = connection,
                 )
             }
         }
@@ -252,8 +282,18 @@ class PartyChatTest {
     private companion object {
         const val CONTROLS_GONE_MS = 4_000L
         const val HALF_FADED_MS = 150L
+        const val THREE_SECONDS_MS = 3_100L
         val OLDER = PartyChatLine(1, "Anna", "Ready when you are")
         val NEWER = PartyChatLine(2, "Sam", "The lamps are different")
+    }
+
+    private class CountedConnection : ConnectionReader {
+        var reads = 0
+
+        override suspend fun readConnectionStats(): ConnectionStats {
+            reads++
+            return ConnectionStats(BYTES_PER_S, bufferedS = 34.0)
+        }
     }
 
     private object NoActions : PlaybackActions {

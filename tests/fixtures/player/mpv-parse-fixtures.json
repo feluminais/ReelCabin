@@ -48,6 +48,14 @@
       "text": "[{\"title\":\"Before\",\"time\":-1.0},{\"title\":\"Start\"}]",
       "chapters": [{ "title": "Start", "timeS": 0.0 }]
     },
+    {
+      "name": "mpv's own word for a chapter without a title",
+      "text": "[{\"title\":\"(unnamed)\",\"time\":0.0},{\"title\":\"The (unnamed) hour\",\"time\":60.0}]",
+      "chapters": [
+        { "title": null, "timeS": 0.0 },
+        { "title": "The (unnamed) hour", "timeS": 60.0 }
+      ]
+    },
     { "name": "no chapters", "text": "[]", "chapters": [] },
     { "name": "no value", "text": null, "chapters": [] },
     { "name": "not JSON", "text": "[{", "chapters": [] }

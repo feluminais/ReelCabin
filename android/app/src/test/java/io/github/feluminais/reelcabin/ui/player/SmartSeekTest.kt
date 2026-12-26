@@ -59,6 +59,21 @@ public class SmartSeekTest {
         assertFalse(shouldShowNextEpisode(state, PlayerState(positionS = 100.0, durationS = 1200.0)))
         assertTrue(shouldShowNextEpisode(state, PlayerState(positionS = 1120.0, durationS = 1200.0)))
         assertFalse(shouldShowNextEpisode(state.copy(inRoom = true), PlayerState(positionS = 1150.0, durationS = 1200.0)))
+        // A long episode counts as watched well before its end, and nothing is offered for that.
+        assertFalse(shouldShowNextEpisode(state, PlayerState(positionS = 5500.0, durationS = 6000.0)))
+    }
+
+    @Test
+    public fun earlyNextEpisode_startsWithTheCredits_whereTheyAreKnown() {
+        val state = PlayerScreenState(nextFileId = 42, creditsStartS = 1000.0)
+        assertFalse(shouldShowNextEpisode(state, PlayerState(positionS = 999.0, durationS = 1200.0)))
+        assertTrue(shouldShowNextEpisode(state, PlayerState(positionS = 1000.0, durationS = 1200.0)))
+        // Short credits: nothing in the 90 seconds before them.
+        assertFalse(shouldShowNextEpisode(state.copy(creditsStartS = 1180.0), PlayerState(positionS = 1150.0, durationS = 1200.0)))
+        // A film has no next episode.
+        assertFalse(shouldShowNextEpisode(state.copy(nextFileId = null), PlayerState(positionS = 1100.0, durationS = 1200.0)))
+        // Past the end, as for a file replaced by a shorter one.
+        assertTrue(shouldShowNextEpisode(state.copy(creditsStartS = 1500.0), PlayerState(positionS = 1120.0, durationS = 1200.0)))
     }
 
     @Test

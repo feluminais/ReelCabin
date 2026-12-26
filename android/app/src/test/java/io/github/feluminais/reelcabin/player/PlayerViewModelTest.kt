@@ -503,6 +503,18 @@ class PlayerViewModelTest {
         assertEquals(0, world.test.routes.count("files/$FILE_ID"))
     }
 
+    @Test
+    fun Credits_ComeWithTheFile_AndStayWithADownload() = runTest(main) {
+        val world = world(saved = null)
+        world.test.routes.replace("files/$FILE_ID", { json(file(null).copy(creditsStartS = 3_000.0)) })
+        assertEquals(3_000.0, world.viewModel().state.first { !it.loading }.creditsStartS)
+
+        val downloads = downloaded(world)
+        world.test.server.shutdown()
+
+        assertEquals(3_000.0, world.viewModel(downloads).state.first { !it.loading }.creditsStartS)
+    }
+
     // A place played offline since is newer than the one saved with the download.
     @Test
     fun Offline_OutboxPlaceWins() = runTest(main) {
@@ -661,9 +673,11 @@ class PlayerViewModelTest {
             _state.value = next
         }
 
-        override fun open(url: String, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) {
-            opened.value = Opened(url, startS, paused, subtitleUrls)
+        override fun open(source: FilmSource, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) {
+            opened.value = Opened(source.url, startS, paused, subtitleUrls)
         }
+
+        override fun change(source: FilmSource, startS: Double, paused: Boolean) = Unit
 
         override fun reopen(startS: Double, paused: Boolean) {
             _state.value = _state.value.copy(ended = false, failed = false)
@@ -687,6 +701,8 @@ class PlayerViewModelTest {
         }
 
         override fun setFit(fit: VideoFit) = Unit
+
+        override suspend fun readConnectionStats(): ConnectionStats? = null
 
         override fun close() {
             closed = true

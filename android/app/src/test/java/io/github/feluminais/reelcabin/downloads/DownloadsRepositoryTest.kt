@@ -1,12 +1,14 @@
 package io.github.feluminais.reelcabin.downloads
 
 import io.github.feluminais.reelcabin.library.TestLibrary
+import io.github.feluminais.reelcabin.library.eventually
 import io.github.feluminais.reelcabin.library.json
 import io.github.feluminais.reelcabin.net.ApiJson
 import io.github.feluminais.reelcabin.net.ExtraKind
 import io.github.feluminais.reelcabin.net.ExtraReply
 import io.github.feluminais.reelcabin.net.FileView
 import io.github.feluminais.reelcabin.net.MeReply
+import io.github.feluminais.reelcabin.net.SmallerCopyProgress
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
 import kotlinx.coroutines.flow.first
@@ -240,6 +242,112 @@ class DownloadsRepositoryTest {
         assertTrue(!local.watched)
     }
 
+    // Asked once for a season, with the sum of each quality. An episode that has no lower quality comes as it is.
+    @Test
+    fun Quality_IsChosenOnce_AndEachFileKeepsWhatItCanHave() = runTest {
+        val test = library()
+        test.routes.on("files/11") { json(fileReply(fileId = 11, sizeBytes = GB).copy(quality = OFFER)) }
+            .on("files/12") { json(fileReply(fileId = 12, sizeBytes = 1000)) }
+        val db = FakeDownloadDb()
+        val asked = mutableListOf<List<DownloadChoice>>()
+
+        val refused = repository(db).enqueue(source(test.api), TITLE_ID, listOf(11, 12)) { choices ->
+            asked += choices
+            choices.last()
+        }
+
+        assertNull(refused)
+        val choices = listOf(
+            DownloadChoice(null, null, GB + 1000),
+            DownloadChoice("1080p", 1080, 360_000_000L + 1000),
+            DownloadChoice("720p", 720, 180_000_000L + 1000),
+        )
+        assertEquals(listOf(choices), asked)
+        assertEquals(listOf("720p", null), db.now.map { it.quality })
+        assertEquals(listOf(180_000_000L, 1000L), db.now.map { it.sizeBytes })
+    }
+
+    @Test
+    fun NoAnswerToTheQuality_QueuesNothing() = runTest {
+        val test = library()
+        test.routes.on("files/11") { json(fileReply(fileId = 11).copy(quality = OFFER)) }
+        val db = FakeDownloadDb()
+
+        assertNull(repository(db).enqueue(source(test.api), TITLE_ID, listOf(11)) { null })
+
+        assertEquals(emptyList(), db.now)
+        assertEquals(0, starts)
+    }
+
+    // The queue may finish a paused episode of the season while the question about the others is still open.
+    @Test
+    fun OneThatIsWholeByTheTimeOfTheAnswer_StaysAsItIs() = runTest {
+        val test = library()
+        test.routes.on("files/11") { json(fileReply(fileId = 11).copy(quality = OFFER)) }
+            .on("files/12") { json(fileReply(fileId = 12)) }
+        val db = FakeDownloadDb(download(fileId = 12, state = DownloadState.Paused, doneBytes = 500))
+        val whole = download(fileId = 12, state = DownloadState.Done, doneBytes = 1000, localName = "12.mkv")
+
+        repository(db).enqueue(source(test.api), TITLE_ID, listOf(11, 12)) { choices ->
+            db.update(listOf(whole))
+            choices.first()
+        }
+
+        assertEquals(whole, db.now.single { it.fileId == 12 })
+        assertEquals(DownloadState.Queued, db.now.single { it.fileId == 11 }.state)
+    }
+
+    @Test
+    fun OneThatStopped_GoesOnAtItsQuality_Unasked() = runTest {
+        val test = library()
+        test.routes.on("files/11") { json(fileReply(fileId = 11, sizeBytes = GB).copy(quality = OFFER)) }
+        val db = FakeDownloadDb(download(fileId = 11, state = DownloadState.Failed, doneBytes = 500, quality = "720p"))
+
+        repository(db).enqueue(source(test.api), TITLE_ID, listOf(11)) { error("Nothing to choose.") }
+
+        val again = db.now.single()
+        assertEquals(listOf(DownloadState.Queued, "720p", 500L), listOf(again.state, again.quality, again.doneBytes))
+    }
+
+    @Test
+    fun SmallerCopy_TakesItsRealSize_AndThePcIsToldOnceItIsSaved() = runTest {
+        val test = library()
+        test.routes.on("files/11") { json(fileReply(fileId = 11, sizeBytes = GB).copy(quality = OFFER)) }
+            .on("files/11/smaller") { copyReply(SmallerCopyProgress.Ready, sizeBytes = SIZE.toLong()) }
+            .on("smaller/c1/file") { MockResponse().setHeader("ETag", "\"c1\"").setBody(Buffer().write(bytes(SIZE))) }
+            .on("smaller/c1") { MockResponse().setResponseCode(NO_CONTENT) }
+        val db = FakeDownloadDb(download(fileId = 11, sizeBytes = 180_000_000, quality = "720p"))
+
+        repository(db).runQueue(source(test.api))
+
+        val saved = db.now.single()
+        assertEquals(listOf(DownloadState.Done, SIZE.toLong(), SIZE.toLong()), listOf(saved.state, saved.sizeBytes, saved.doneBytes))
+        assertNull(saved.copyPercent)
+        eventually { test.routes.count("smaller/c1") == 1 }
+        assertEquals("DELETE", test.routes.last("smaller/c1").method)
+    }
+
+    // Nobody waits for the copy any more, so the PC needn't finish it.
+    @Test
+    fun Stop_WhileThePcMakesTheCopy_EndsIt() = runTest {
+        val test = library()
+        test.routes.on("files/11") { json(fileReply(fileId = 11).copy(quality = OFFER)) }
+            .on("files/11/smaller") { copyReply(SmallerCopyProgress.Working, percent = 34) }
+            .on("smaller/c1") { copyReply(SmallerCopyProgress.Working, percent = 34) }
+        val db = FakeDownloadDb(download(fileId = 11, quality = "720p"))
+        val downloads = repository(db)
+        val queue = backgroundScope.launch { downloads.runQueue(source(test.api)) }
+        assertEquals(34, db.all().first { rows -> rows.any { it.copyPercent == 34 } }.single().percent)
+
+        downloads.stopDownload(11)
+        queue.join()
+
+        val stopped = db.now.single()
+        assertEquals(DownloadProblem.Stopped, stopped.reason)
+        assertNull(stopped.copyPercent)
+        eventually { test.routes.requests.any { it.method == "DELETE" && it.path == "/api/v1/smaller/c1" } }
+    }
+
     // Stop ends the file under way. The next in the queue goes on, and Download asks for the stopped one again.
     @Test
     fun Stop_EndsTheRunningFile_AndTheQueueGoesOn() = runTest {
@@ -292,6 +400,8 @@ class DownloadsRepositoryTest {
     private companion object {
         const val TITLE_ID = 3
         const val SIZE = 100_000
+        const val GB = 1_000_000_000L
+        const val NO_CONTENT = 204
         const val FORBIDDEN = 403
         const val GIVE_IN = 3
         const val SUBTITLE = "1\n00:00:01,000 --> 00:00:02,000\nHello\n"

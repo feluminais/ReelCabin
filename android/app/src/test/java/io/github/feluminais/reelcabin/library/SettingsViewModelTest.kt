@@ -6,6 +6,7 @@ import io.github.feluminais.reelcabin.connect.ConnectionStore
 import io.github.feluminais.reelcabin.connect.Joined
 import io.github.feluminais.reelcabin.connect.MemoryTokenStore
 import io.github.feluminais.reelcabin.core.AppError
+import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.downloads.DownloadState
 import io.github.feluminais.reelcabin.downloads.DownloadsRepository
 import io.github.feluminais.reelcabin.downloads.FakeDownloadDb
@@ -19,6 +20,8 @@ import io.github.feluminais.reelcabin.net.MeReply
 import io.github.feluminais.reelcabin.net.ServerEndpoint
 import io.github.feluminais.reelcabin.net.TestCertificate
 import io.github.feluminais.reelcabin.player.PlaybackTracks
+import io.github.feluminais.reelcabin.player.QualityPick
+import io.github.feluminais.reelcabin.player.QualitySettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -105,10 +108,38 @@ class SettingsViewModelTest {
         vm.onSwipesChanged(false)
         vm.onFloatOnHomeChanged(false)
         vm.onChatBubblesChanged(false)
+        vm.onEndSkipsCreditsChanged(false)
 
-        val kept = Gestures(skipSeconds = 30, swipes = false, floatOnHome = false, chatBubbles = false)
+        val kept = Gestures(skipSeconds = 30, swipes = false, floatOnHome = false, chatBubbles = false, endSkipsCredits = false)
         assertEquals(kept, vm.state.value.gestures)
         assertEquals(kept, settings(test).state.first { it.accountName.isNotEmpty() }.gestures)
+    }
+
+    @Test
+    fun Quality_StartsAsTheFileAtHomeAndAutoAway_AndIsKept() = runTest(main) {
+        val test = joined()
+        val vm = settings(test)
+        assertEquals(
+            QualitySettings(shown = true, atHome = QualityPick.ORIGINAL, away = QualityPick.AUTO),
+            vm.state.first { it.accountName.isNotEmpty() }.quality,
+        )
+
+        vm.onQualityAtHomeChosen("1080p")
+        vm.onQualityAwayChosen("480p")
+        vm.onQualityShownChanged(false)
+
+        val kept = QualitySettings(shown = false, atHome = "1080p", away = "480p")
+        assertEquals(kept, vm.state.value.quality)
+        assertEquals(kept, settings(test).state.first { it.accountName.isNotEmpty() }.quality)
+        assertEquals(Outcome.Ok(kept), preferences.quality())
+    }
+
+    // Saved by a version that offers it, and shown here as no choice at all otherwise.
+    @Test
+    fun AQualityThisVersionDoesNotOffer_IsTheStandardOne() = runTest(main) {
+        folder.root.resolve("preferences.json").writeText("""{"quality":{"atHome":"8k","away":"240p"}}""")
+
+        assertEquals(Outcome.Ok(QualitySettings()), preferences.quality())
     }
 
     @Test

@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.downloads.Download
+import io.github.feluminais.reelcabin.downloads.DownloadChoice
 import io.github.feluminais.reelcabin.downloads.DownloadProblem
 import io.github.feluminais.reelcabin.downloads.DownloadState
 import io.github.feluminais.reelcabin.downloads.DownloadsRepository
@@ -17,6 +18,7 @@ import io.github.feluminais.reelcabin.downloads.FakeDownloadDb
 import io.github.feluminais.reelcabin.downloads.download
 import io.github.feluminais.reelcabin.downloads.source
 import io.github.feluminais.reelcabin.library.TestLibrary
+import io.github.feluminais.reelcabin.ui.downloads.DownloadQualityPanel
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -88,6 +90,33 @@ class DownloadsScreenTest {
         compose.onNodeWithText(text(R.string.downloads_running, 50)).assertExists()
         compose.onNodeWithText(text(R.string.downloads_failed)).assertExists()
         compose.onNodeWithText(text(R.string.library_no_downloads)).assertDoesNotExist()
+    }
+
+    @Test
+    fun ASmallerCopy_SaysThePcPreparesIt_AndItsQualityOnceItIsHere() {
+        show(
+            FakeDownloadDb(
+                download(fileId = 7, state = DownloadState.Running, quality = "720p", copyPercent = 34),
+                download(fileId = 8, state = DownloadState.Done, doneBytes = 1000, quality = "480p", queuedAt = 1),
+            ),
+        )
+
+        compose.waitForText(text(R.string.downloads_preparing, 34))
+        compose.onNodeWithText(text(R.string.downloads_done_quality, "480p")).assertExists()
+    }
+
+    @Test
+    fun DownloadQuality_ListsEachWithItsSize_AndATapPicksIt() {
+        val original = DownloadChoice(null, null, 8_200_000_000)
+        val smaller = DownloadChoice("720p", 720, 1_700_000_000)
+        val picked = mutableListOf<DownloadChoice>()
+        compose.setContent { ReelCabinTheme { DownloadQualityPanel(listOf(original, smaller), onPick = { picked += it }) } }
+
+        compose.onNodeWithText("8.2 GB").assertExists()
+        compose.onNodeWithText(text(R.string.downloads_about_size, "1.7 GB")).assertExists()
+        compose.onNodeWithText("720p").performClick()
+
+        assertEquals(listOf(smaller), picked)
     }
 
     @Test

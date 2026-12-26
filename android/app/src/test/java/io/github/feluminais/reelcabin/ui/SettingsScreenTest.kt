@@ -37,6 +37,7 @@ import io.github.feluminais.reelcabin.library.SignOut
 import io.github.feluminais.reelcabin.library.TestLibrary
 import io.github.feluminais.reelcabin.net.ServerEndpoint
 import io.github.feluminais.reelcabin.net.TestCertificate
+import io.github.feluminais.reelcabin.player.QualitySettings
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -140,6 +141,23 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun Quality_OffersWhatFilmsStartAt_OnlyWhileItIsOn() {
+        show()
+        compose.waitForText("Anna's PC")
+        val quality = compose.onNode(hasText(text(R.string.settings_quality)) and hasClickAction())
+        quality.performScrollTo().assertIsOn()
+
+        compose.onAllNodes(hasText("480p"))[1].performScrollTo().performClick()
+        compose.onAllNodes(hasText("480p"))[1].assertIsSelected()
+        assertEquals(Outcome.Ok(QualitySettings(away = "480p")), runBlocking { preferences.quality() })
+
+        quality.performScrollTo().performClick()
+        quality.assertIsOff()
+        compose.onNodeWithText(text(R.string.settings_quality_at_home)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.settings_quality_away)).assertDoesNotExist()
+    }
+
+    @Test
     fun FloatOnHome_IsOffered_OnlyWhereThePhoneHasPictureInPicture() {
         val packages = shadowOf(RuntimeEnvironment.getApplication().packageManager)
         packages.setSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE, false)
@@ -232,6 +250,9 @@ class SettingsScreenTest {
                         onSkipChange = settings::onSkipChosen,
                         onSwipesChange = settings::onSwipesChanged,
                         onFloatOnHomeChange = settings::onFloatOnHomeChanged,
+                        onQualityShownChange = settings::onQualityShownChanged,
+                        onQualityAtHomeChange = settings::onQualityAtHomeChosen,
+                        onQualityAwayChange = settings::onQualityAwayChosen,
                     ),
                 )
             }

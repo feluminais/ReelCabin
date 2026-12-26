@@ -348,6 +348,28 @@
     </plurals>
     <string name="player_speed">Speed</string>
     <string name="player_speed_value">%1$s×</string>
+    <string name="player_ends_at">Ends at %1$s</string>
+    <!-- What a tap on "Ends at" does, for TalkBack. The time is the one that shows then. -->
+    <string name="player_end_with_credits">Show end time with credits, %1$s</string>
+    <string name="player_end_without_credits">Show end time without credits, %1$s</string>
+    <string name="player_quality">Quality</string>
+    <string name="player_quality_auto">Auto</string>
+    <!-- The height of the picture Auto picked: "Auto (720p)". -->
+    <string name="player_quality_auto_height">Auto (%1$dp)</string>
+    <string name="player_quality_original">Original</string>
+    <string name="player_quality_height">%1$dp</string>
+    <string name="player_quality_recommended">Recommended</string>
+    <string name="player_quality_mbps">%1$s Mbps</string>
+    <!-- How fast the film arrives now, and how many seconds of it are read ahead. -->
+    <string name="player_quality_arriving">%1$s Mbps · Buffer %2$d s</string>
+    <string name="player_quality_test">Test speed</string>
+    <string name="player_quality_testing">Testing…</string>
+    <!-- What the connection carries, and how long the server takes to answer. -->
+    <string name="player_quality_tested">%1$s Mbps · %2$d ms</string>
+    <string name="player_quality_cancel">Cancel</string>
+    <string name="player_quality_busy">Too many videos are being converted. Try again later.</string>
+    <string name="player_quality_tested_often">Tested too often. Try again in a minute.</string>
+    <string name="player_quality_failed">This quality can\'t be played. Pick another one.</string>
     <string name="player_fit">Fit</string>
     <string name="player_crop">Crop</string>
     <string name="player_stretch">Stretch</string>
@@ -470,11 +492,15 @@
     <!-- Downloads -->
     <string name="downloads_download">Download</string>
     <string name="downloads_season">Download season</string>
+    <string name="downloads_quality">Download quality</string>
+    <string name="downloads_about_size">About %1$s</string>
     <string name="downloads_delete">Delete download</string>
     <string name="downloads_queued">Waiting to download</string>
+    <string name="downloads_preparing">Preparing on the PC, %1$d%%</string>
     <string name="downloads_running">Downloading, %1$d%%</string>
     <string name="downloads_paused">Paused until the server answers</string>
     <string name="downloads_done">Downloaded</string>
+    <string name="downloads_done_quality">Downloaded, %1$s</string>
     <string name="downloads_partial">Partly downloaded</string>
     <string name="downloads_locked">Sign in again to play this</string>
     <string name="downloads_off">Downloads are off for this account</string>
@@ -488,6 +514,7 @@
     <!-- Download notification -->
     <string name="downloads_channel">Downloads</string>
     <string name="downloads_notification">Downloading %1$s</string>
+    <string name="downloads_notification_preparing">Preparing %1$s on the PC</string>
     <string name="downloads_notification_starting">Getting ready to download</string>
 
     <!-- Playback notification -->
@@ -549,8 +576,13 @@
     <string name="settings_horizontal_seek_detail">Drag left or right on the video to seek.</string>
     <string name="settings_chapters">Chapters</string>
     <string name="settings_chapters_detail">Show chapter marks and jump controls.</string>
+    <string name="settings_end_skips_credits">Leave credits out of the end time</string>
     <string name="settings_volume_boost">Volume boost</string>
     <string name="settings_volume_boost_detail">Allow volume above 100%.</string>
+    <string name="settings_quality">Quality and connection</string>
+    <string name="settings_quality_detail">Choose the quality of a film and see the connection while watching.</string>
+    <string name="settings_quality_at_home">Quality on the home network</string>
+    <string name="settings_quality_away">Quality away from home</string>
     <string name="settings_float_on_home">Enter picture-in-picture on Home press</string>
     <string name="settings_chat_bubbles">Chat over the video</string>
     <string name="settings_chat_bubbles_detail">In a Watch together room, new messages show for a few seconds.</string>

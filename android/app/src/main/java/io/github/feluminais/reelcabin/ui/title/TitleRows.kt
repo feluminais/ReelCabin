@@ -361,7 +361,7 @@ internal fun FileRow(
 private fun FileRowDetails(name: String, status: FileStatus, detail: String?, download: Download?, modifier: Modifier = Modifier) {
     val downloaded = download?.state == DownloadState.Done
     val downloadNote = download?.takeUnless { downloaded }?.let { downloadText(it) }
-    val line = listOfNotNull(statusText(status), detail, downloadNote).joinToString(" · ")
+    val line = listOfNotNull(downloadNote, statusText(status), detail).joinToString(" · ")
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (line.isNotEmpty() || downloaded) {

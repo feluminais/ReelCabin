@@ -46,9 +46,9 @@ internal class DownloadNotifications(private val context: Context) {
             return builder.setContentTitle(context.getString(R.string.downloads_notification_starting)).setProgress(0, 0, true).build()
         }
         val name = listOfNotNull(running.title, running.episodeLabel).joinToString(" ")
-        val percent = if (running.sizeBytes > 0) (running.doneBytes * PERCENT / running.sizeBytes).toInt() else 0
-        return builder.setContentTitle(context.getString(R.string.downloads_notification, name))
-            .setProgress(PERCENT.toInt(), percent.coerceIn(0, PERCENT.toInt()), false)
+        val title = if (running.copyPercent == null) R.string.downloads_notification else R.string.downloads_notification_preparing
+        return builder.setContentTitle(context.getString(title, name))
+            .setProgress(PERCENT, running.percent, false)
             .build()
     }
 
@@ -59,7 +59,7 @@ internal class DownloadNotifications(private val context: Context) {
     companion object {
         const val NOTIFICATION_ID = 2
         private const val CHANNEL = "downloads"
-        private const val PERCENT = 100L
+        private const val PERCENT = 100
     }
 }
 

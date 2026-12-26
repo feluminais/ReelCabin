@@ -28,6 +28,7 @@ import okhttp3.Response
 import okio.BufferedSource
 import java.io.Closeable
 import java.io.IOException
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
@@ -89,6 +90,10 @@ public class Api(
     @Volatile
     private var working: String? = null
 
+    /** Where the server last answered, or null before it has or when that is a name and not an address. */
+    public val serverAddress: InetAddress?
+        get() = working?.toHttpUrlOrNull()?.host?.takeIf(ADDRESS::matches)?.let(InetAddress::getByName)
+
     private val listening = AtomicBoolean(false)
 
     /**
@@ -127,6 +132,13 @@ public class Api(
                 if (ifRange != null) header("If-Range", ifRange)
             }.build()
         }) { it }
+    }
+
+    /** Has [read] take what it wants of an answer's body, on OkHttp's thread. Cancelling ends its read. Throws as [get]. */
+    public suspend fun <T> readStream(route: String, read: (BufferedSource) -> T): T = logged(GET, route) {
+        exchange(http, STREAM_HEADERS_TIMEOUT, { root -> request(GET, root + route, null) }) { response ->
+            response.use { read(checkNotNull(it.body).source()) }
+        }
     }
 
     /**
@@ -398,6 +410,9 @@ public class Api(
         val STREAM_HEADERS_TIMEOUT = 30.seconds
         val JSON = "application/json; charset=utf-8".toMediaType()
         val EMPTY: RequestBody = ByteArray(0).toRequestBody(null)
+
+        // An IPv4 or IPv6 address, which needs no name lookup.
+        val ADDRESS = Regex("""[\d.]+|[\da-f:.]*:[\da-f:.]*""")
         val RANGE = Regex("""bytes=(\d+-\d*|-\d+)(, ?(\d+-\d*|-\d+))*""")
     }
 }

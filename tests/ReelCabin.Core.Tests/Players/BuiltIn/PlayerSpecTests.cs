@@ -48,11 +48,6 @@ public sealed class PlayerSpecTests
         Assert.Equal((double)Spec["nextEpisodeWindowS"]!, PlayerRules.NextEpisodeWindow.TotalSeconds);
     }
 
-    // The phone shows that name so far, so it isn't in the shared answers.
-    [Fact]
-    public void A_chapter_mpv_calls_unnamed_has_no_name() =>
-        Assert.Equal([new PlayerChapter(null, 0)], MpvLists.Chapters("""[{"title":"(unnamed)","time":0}]"""));
-
     [Fact]
     public void Chapters_are_stepped_through_the_same()
     {

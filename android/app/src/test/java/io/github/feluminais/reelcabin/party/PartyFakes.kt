@@ -12,6 +12,8 @@ import io.github.feluminais.reelcabin.net.PartyMessage
 import io.github.feluminais.reelcabin.net.PartyState
 import io.github.feluminais.reelcabin.net.PartyStatus
 import io.github.feluminais.reelcabin.net.PartySummary
+import io.github.feluminais.reelcabin.player.ConnectionStats
+import io.github.feluminais.reelcabin.player.FilmSource
 import io.github.feluminais.reelcabin.player.PlaybackTracks
 import io.github.feluminais.reelcabin.player.Player
 import io.github.feluminais.reelcabin.player.PlayerState
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
 
 internal const val T0 = 1_800_000_000_000L
 internal const val ME = 0
@@ -29,6 +32,7 @@ internal const val HOST_SEAT = 5
 internal const val TITLE_ID = 3
 internal const val FILE_ID = 12
 internal const val HOUR_S = 6_000.0
+internal const val BYTES_PER_S = 1_500_000L
 
 /**
  * One room on a server, as the server holds it, with this phone in seat [ME]. [room] null is a room that is gone;
@@ -197,6 +201,10 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
     private var playing = false
     private var loaded = false
 
+    /** What is read ahead, and how often anyone asked. */
+    var bufferedS = 60.0
+    val statsReads = AtomicInteger()
+
     // At the end of the file until it is seeked, as mpv keeps it.
     private var atEnd = false
 
@@ -214,7 +222,8 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
 
     /** Shows where it has run to by [atMs]. */
     fun runTo(atMs: Long) {
-        if (loaded) _state.value = PlayerState(playing = playing, positionS = positionAt(atMs), durationS = HOUR_S, ended = atEnd)
+        if (!loaded) return
+        _state.value = PlayerState(open = "film", playing = playing, positionS = positionAt(atMs), durationS = HOUR_S, ended = atEnd)
     }
 
     /** Has no more data to play. */
@@ -228,9 +237,11 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
         put(positionAt(now()), playing = false)
     }
 
-    override fun open(url: String, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) = Unit
+    override fun open(source: FilmSource, startS: Double, paused: Boolean, subtitleUrls: List<String>, tracks: PlaybackTracks) = Unit
 
     override fun reopen(startS: Double, paused: Boolean) = Unit
+
+    override fun change(source: FilmSource, startS: Double, paused: Boolean) = Unit
 
     override fun play() {
         commands += "play"
@@ -260,6 +271,11 @@ internal class ClockPlayer(private val now: () -> Long) : Player {
     }
 
     override fun setFit(fit: VideoFit) = Unit
+
+    override suspend fun readConnectionStats(): ConnectionStats {
+        statsReads.incrementAndGet()
+        return ConnectionStats(BYTES_PER_S, bufferedS)
+    }
 
     override fun close() {
         closed = true

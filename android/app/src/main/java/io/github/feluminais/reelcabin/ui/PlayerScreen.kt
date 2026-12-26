@@ -54,11 +54,15 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.feluminais.reelcabin.library.Gestures
 import io.github.feluminais.reelcabin.party.PartyBar
 import io.github.feluminais.reelcabin.party.PartyChatLine
+import io.github.feluminais.reelcabin.player.ConnectionReader
 import io.github.feluminais.reelcabin.player.PlaybackActions
 import io.github.feluminais.reelcabin.player.PlaybackTuningActions
 import io.github.feluminais.reelcabin.player.PlayerScreenState
 import io.github.feluminais.reelcabin.player.PlayerState
 import io.github.feluminais.reelcabin.player.PlayerViewModel
+import io.github.feluminais.reelcabin.player.QualityActions
+import io.github.feluminais.reelcabin.player.Track
+import io.github.feluminais.reelcabin.player.TrackKind
 import io.github.feluminais.reelcabin.player.VideoOutput
 import io.github.feluminais.reelcabin.ui.player.ChaptersSheet
 import io.github.feluminais.reelcabin.ui.player.ChatBubbles
@@ -74,6 +78,7 @@ import io.github.feluminais.reelcabin.ui.player.PlayerControls
 import io.github.feluminais.reelcabin.ui.player.PlayerGestures
 import io.github.feluminais.reelcabin.ui.player.PlayerMenu
 import io.github.feluminais.reelcabin.ui.player.PlayerProblemPage
+import io.github.feluminais.reelcabin.ui.player.QualitySheet
 import io.github.feluminais.reelcabin.ui.player.SleepTimerSheet
 import io.github.feluminais.reelcabin.ui.player.TrackPicker
 import io.github.feluminais.reelcabin.ui.player.UnlockLayer
@@ -86,7 +91,7 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-private enum class PlayerSheet { Tracks, Chapters, Episodes, Sleep, Party, Chat }
+private enum class PlayerSheet { Tracks, Quality, Chapters, Episodes, Sleep, Party, Chat }
 
 /**
  * Full-screen built-in player with gesture controls, thumb-first overlay controls, bottom sheets for tracks/chapters/
@@ -105,6 +110,9 @@ public fun PlayerScreen(
     tuning: PlaybackTuningActions = object : PlaybackTuningActions {},
     party: PartyOverlay? = null,
     gestures: Gestures = Gestures(),
+    connection: ConnectionReader = ConnectionReader { null },
+    quality: QualityActions = object : QualityActions {},
+    onEndSkipsCreditsChange: (Boolean) -> Unit = {},
 ) {
     val pip = rememberPictureInPicture(playback.playing, gestures.floatOnHome, actions::onPlayPause)
     val problem = state.problem
@@ -117,7 +125,15 @@ public fun PlayerScreen(
         state = state,
         playback = playback,
         output = output,
-        wiring = PlayerWiring(actions, tuning, Exits(onPlayNext, onOpenElsewhere, onBack, pip), party),
+        wiring = PlayerWiring(
+            actions,
+            tuning,
+            Exits(onPlayNext, onOpenElsewhere, onBack, pip),
+            party,
+            connection,
+            quality,
+            onEndSkipsCreditsChange,
+        ),
         gestures = gestures,
         modifier = modifier,
     )
@@ -141,6 +157,9 @@ private class PlayerWiring(
     val tuning: PlaybackTuningActions,
     val exits: Exits,
     val party: PartyOverlay?,
+    val connection: ConnectionReader,
+    val quality: QualityActions,
+    val onEndSkipsCreditsChange: (Boolean) -> Unit,
 )
 
 @Composable
@@ -241,6 +260,7 @@ private fun playerMenuOf(
     onSheet: (PlayerSheet) -> Unit,
 ): PlayerMenu = PlayerMenu(
     onTracks = { onSheet(PlayerSheet.Tracks) },
+    onQuality = { onSheet(PlayerSheet.Quality) },
     onEpisodes = { onSheet(PlayerSheet.Episodes) },
     onChapters = { onSheet(PlayerSheet.Chapters) },
     onSleepTimer = { onSheet(PlayerSheet.Sleep) },
@@ -249,6 +269,8 @@ private fun playerMenuOf(
     onRotate = rotate,
     skipSeconds = gestures.skipSeconds,
     chaptersEnabled = gestures.chapters,
+    endSkipsCredits = gestures.endSkipsCredits,
+    onEndSkipsCreditsChange = wiring.onEndSkipsCreditsChange,
     sleepRemainingMin = sleep.remainingMinutes,
     onPictureInPicture = wiring.exits.pip.enter,
 )
@@ -322,13 +344,14 @@ private fun PlayerActiveSheet(
     val onDismiss = { onSheet(null) }
     when (sheet) {
         PlayerSheet.Tracks -> TrackPicker(
-            playback.tracks,
+            tracksOf(state, playback),
             state,
             wiring.actions::onAudioPicked,
             wiring.actions::onSubtitlePicked,
             wiring.tuning,
             onDismiss,
         )
+        PlayerSheet.Quality -> state.quality?.let { QualitySheet(it, wiring.connection, wiring.quality, onDismiss) }
         PlayerSheet.Chapters ->
             ChaptersSheet(playback.chapters, playback.positionS, wiring.actions::onSeek, onDismiss, canSeek = state.canSteer)
         PlayerSheet.Episodes -> EpisodesSheet(state.episodes, state.currentFileId, wiring.exits.onPlayNext, onDismiss)
@@ -336,7 +359,7 @@ private fun PlayerActiveSheet(
         PlayerSheet.Party, PlayerSheet.Chat -> wiring.party?.let { party ->
             PartyDetailsSheet(
                 party,
-                playback,
+                wiring.connection,
                 chatShown = sheet == PlayerSheet.Chat,
                 onChatShownChange = { onSheet(if (it) PlayerSheet.Chat else PlayerSheet.Party) },
                 onDismiss,
@@ -345,6 +368,10 @@ private fun PlayerActiveSheet(
         null -> Unit
     }
 }
+
+// At a lower quality the player has one of the film's audio tracks, and can have any of the others.
+private fun tracksOf(state: PlayerScreenState, playback: PlayerState): List<Track> =
+    state.ownAudio?.let { own -> own + playback.tracks.filter { it.kind != TrackKind.Audio } } ?: playback.tracks
 
 /** The fit just picked, shown for a moment. [onExpire] clears it. */
 @Composable
