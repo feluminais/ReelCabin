@@ -463,16 +463,8 @@ public sealed partial class LocalLibrary
         snapshot.NameOverride(TargetKind.Episode, episode.EpisodeId)
         ?? (string.IsNullOrWhiteSpace(episode.Name) ? $"Episode {episode.Number}" : episode.Name);
 
-    internal static string? EpisodeLabel(List<EpisodeRef> episodes)
-    {
-        if (episodes.Count == 0) return null;
-
-        var first = episodes[0];
-        var last = episodes[^1];
-        var start = $"S{first.Season:00}E{first.Number:00}";
-        if (episodes.Count == 1) return start;
-        return last.Season == first.Season ? $"{start}-E{last.Number:00}" : $"{start}-S{last.Season:00}E{last.Number:00}";
-    }
+    internal static string? EpisodeLabel(List<EpisodeRef> episodes) =>
+        episodes.Count == 0 ? null : NumbersLabel([.. episodes.Select(e => (e.Season, e.Number))]);
 
     // ---- Cards ----
 

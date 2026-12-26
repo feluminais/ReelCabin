@@ -223,6 +223,20 @@ public sealed class LocalLibraryTests : IDisposable
         Assert.Equal(121, Assert.Single(_library.RecentlyAdded(10)).Facts!.EpisodeCount);
     }
 
+    [Theory]
+    [InlineData("S01E03", "1x3")]
+    [InlineData("S01E01-E02", "1x1 1x2")]
+    [InlineData("S05E15-E17", "5x15 5x16 5x17")]
+    [InlineData("S05E15, E17", "5x15 5x17")]
+    [InlineData("S05E15-E16, E18", "5x15 5x16 5x18")]
+    [InlineData("S08E50, S09E01-E02", "8x50 9x1 9x2")]
+    public void NumbersLabel_NamesEveryGap(string expected, string episodes)
+    {
+        var numbers = episodes.Split(' ').Select(e => e.Split('x')).Select(e => (int.Parse(e[0]), int.Parse(e[1]))).ToList();
+
+        Assert.Equal(expected, LocalLibrary.NumbersLabel(numbers));
+    }
+
     [Fact]
     public async Task ContinueWatching_AfterMultiEpisodeFile_ShowsNextAfterLastSegment()
     {
