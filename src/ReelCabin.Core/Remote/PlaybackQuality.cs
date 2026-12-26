@@ -237,9 +237,9 @@ internal sealed class PlaybackQuality(
         else
         {
             // Not stopped half-way: the server would have a playback nobody knows the name of.
-            var reply = await api.OpenQualityAsync(
-                fileId, new OpenQualityRequest(target, player.Position.TotalSeconds, audio), CancellationToken.None).ConfigureAwait(false);
-            var folder = urls.QualityUrlFor(url, reply.Session);
+            var request = new OpenQualityRequest(target, player.Position.TotalSeconds, audio);
+            var reply = await api.OpenQualityAsync(fileId, request, CancellationToken.None).ConfigureAwait(false);
+            var folder = urls.QualityUrlFor(url, reply.Session, request);
             try
             {
                 ct.ThrowIfCancellationRequested();

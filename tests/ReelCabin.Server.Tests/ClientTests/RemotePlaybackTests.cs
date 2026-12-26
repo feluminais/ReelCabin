@@ -94,7 +94,7 @@ public sealed class RemotePlaybackTests
 
         public void Release(string url) => Released.Add(url);
 
-        public string QualityUrlFor(string url, string session) => throw new NotSupportedException();
+        public string QualityUrlFor(string url, string session, OpenQualityRequest request) => throw new NotSupportedException();
 
         public Task ReleaseQualityAsync(string folder) => Task.CompletedTask;
 

@@ -33,8 +33,9 @@ public interface IStreamUrls
     /// </summary>
     /// <param name="url">The file's own, from <see cref="UrlFor"/>. Releasing that one releases this one too.</param>
     /// <param name="session">The server's name for the playback.</param>
+    /// <param name="request">What opened it. A server that restarted has lost the playback, and the same is opened again behind the URL.</param>
     /// <exception cref="StreamUnavailableException">It can't be served.</exception>
-    string QualityUrlFor(string url, string session);
+    string QualityUrlFor(string url, string session, OpenQualityRequest request);
 
     /// <summary>Nothing will use this URL from <see cref="QualityUrlFor"/> again. Completes when the server has heard, and never fails.</summary>
     Task ReleaseQualityAsync(string folder);
