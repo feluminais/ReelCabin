@@ -107,7 +107,7 @@ public sealed class PlayerFramesTests
         rig.PlayTo(5701, tookS: 6);
         await Save("next-episode-alone");
         rig.MoveTo(width / 2 + 9, height / 2);
-        rig.Model.Sleep = SleepChoice.AtEnd;
+        rig.Model.Sleep = new SleepChoice(30);
         await Save("next-episode");
         foreach (var (name, value) in Numbers) rig.Mpv.Answers[name] = value;
         rig.Click(rig.View.MoreButton);

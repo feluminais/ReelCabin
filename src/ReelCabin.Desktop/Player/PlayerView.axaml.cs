@@ -273,7 +273,7 @@ public partial class PlayerView : UserControl
         }
 
         SleepBadge.IsVisible = model.Sleep != SleepChoice.Off;
-        SleepText.Text = model.Sleep.Text(model.IsEpisode);
+        SleepText.Text = model.Sleep.Text;
         AutomationProperties.SetName(SleepBadge, $"Sleep timer, {SleepText.Text}");
 
         TitleText.Text = model.Facts?.Title ?? "";

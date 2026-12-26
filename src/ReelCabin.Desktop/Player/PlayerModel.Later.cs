@@ -5,20 +5,13 @@ using ReelCabin.Core.Players.BuiltIn;
 namespace ReelCabin.Desktop.Player;
 
 /// <summary>When the film pauses by itself.</summary>
-/// <param name="Minutes">After this long of watching. 0 is the end of the film.</param>
+/// <param name="Minutes">After this long of watching. The end of the film needs no choice: it always stops there.</param>
 public sealed record SleepChoice(int? Minutes)
 {
     public static readonly SleepChoice Off = new((int?)null);
-    public static readonly SleepChoice AtEnd = new(0);
-    public static readonly IReadOnlyList<SleepChoice> All = [Off, new(15), new(30), new(45), new(60), AtEnd];
+    public static readonly IReadOnlyList<SleepChoice> All = [Off, new(15), new(30), new(45), new(60)];
 
-    /// <param name="isEpisode">The film is an episode, so its end is called that.</param>
-    public string Text(bool isEpisode) => Minutes switch
-    {
-        null => "Off",
-        0 => isEpisode ? "End of episode" : "End of film",
-        { } minutes => string.Create(CultureInfo.InvariantCulture, $"{minutes} min"),
-    };
+    public string Text => Minutes is { } minutes ? string.Create(CultureInfo.InvariantCulture, $"{minutes} min") : "Off";
 }
 
 // What happens later in the film: the credits and the next episode, and the sleep timer.
@@ -37,8 +30,6 @@ public sealed partial class PlayerModel
     private SleepChoice _sleep = SleepChoice.Off;
     private TimeSpan _sleepLeft;
     private long _sleepSince;
-
-    public bool IsEpisode => Facts is { Episodes.Count: > 0 } or { EpisodeLine: not null };
 
     /// <summary>Where the closing credits start. Null when that isn't known.</summary>
     public double? CreditsStartS =>
@@ -114,11 +105,6 @@ public sealed partial class PlayerModel
     private void PlanSleep()
     {
         if (_sleep.Minutes is null) return;
-        if (_sleep == SleepChoice.AtEnd)
-        {
-            if (State.Ended) Sleep = SleepChoice.Off;
-            return;
-        }
 
         if (State is { Playing: true })
         {

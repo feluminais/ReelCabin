@@ -52,7 +52,7 @@ internal sealed class MorePanel : FilmPanel
 
         if (_model.Chapters.Count > 0) Way(() => new RowLook("Chapters"), _do.Chapters);
         Way(() => new RowLook("Picture", _model.Tuning.Fit.ToString()), _do.Picture);
-        Way(() => new RowLook("Sleep timer", _model.Sleep.Text(_model.IsEpisode)), _do.Sleep);
+        Way(() => new RowLook("Sleep timer", _model.Sleep.Text), _do.Sleep);
         Children.Add(new PanelRow(RowKind.Switch, () => new RowLook("Playback info", IsOn: _do.IsInfoOn()), _do.ToggleInfo));
         if (credits)
         {

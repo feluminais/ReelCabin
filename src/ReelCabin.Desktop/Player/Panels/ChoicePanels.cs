@@ -50,7 +50,7 @@ internal sealed class ChoicePanel : FilmPanel
 
     public static ChoicePanel SleepTimes(PlayerModel model, Action close, Action back) =>
         new ChoicePanel("Sleep timer", 270) { Close = close, GoBack = back }.With(SleepChoice.All.Select(choice => (
-            (Func<RowLook>)(() => new RowLook(choice.Text(model.IsEpisode), IsOn: model.Sleep == choice)), (Action)(() => model.Sleep = choice))));
+            (Func<RowLook>)(() => new RowLook(choice.Text, IsOn: model.Sleep == choice)), (Action)(() => model.Sleep = choice))));
 
     public static ChoicePanel Players(PlayerModel model, IReadOnlyList<PlayerChoice> players, Action close, Action? back = null) =>
         new ChoicePanel("Open in another player", back is null ? 220 : 270, hasTitle: back is not null) { Close = close, GoBack = back }.With(
