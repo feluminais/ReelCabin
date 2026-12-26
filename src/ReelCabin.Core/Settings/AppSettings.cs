@@ -134,6 +134,9 @@ public sealed record AppSettings
     /// <summary>In a watch-together room, what others write and do appears over the picture for a few seconds.</summary>
     public bool ChatBubbles { get; init; } = true;
 
+    /// <summary>What the built-in player keeps from one film to the next.</summary>
+    public PlayerSettings Player { get; init; } = new();
+
     /// <summary>Look in the background for where the closing credits of each video start.</summary>
     public bool FindCredits { get; init; } = true;
 

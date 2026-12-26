@@ -51,6 +51,9 @@ public sealed record PlayerState
     /// <summary>The file couldn't be opened or played at all. Nothing more happens in this player.</summary>
     public bool Failed { get; init; }
 
+    /// <summary>The player got as far as opening the file. When it <see cref="Failed"/> without this, the fault isn't the file's.</summary>
+    public bool Tried { get; init; }
+
     public TimeSpan Duration { get; init; }
 
     public IReadOnlyList<PlayerTrack> Tracks { get; init; } = [];

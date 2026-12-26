@@ -16,6 +16,7 @@
     <Compile Include="..\Shared\ClosedPort.cs" Link="Shared\ClosedPort.cs" />
     <Compile Include="..\Shared\SteppedClock.cs" Link="Shared\SteppedClock.cs" />
     <Compile Include="..\Shared\AddonPackages.cs" Link="Shared\AddonPackages.cs" />
+    <Compile Include="..\ReelCabin.Core.Tests\Players\BuiltIn\FakeMpv.cs" Link="Support\FakeMpv.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.4" />

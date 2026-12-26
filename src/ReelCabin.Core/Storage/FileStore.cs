@@ -36,6 +36,13 @@ public sealed class FileStore(LibraryDatabase db)
         return connection.QuerySingleOrDefault<Row>($"{Select} WHERE id = @id", new { id })?.ToRow();
     }
 
+    /// <summary>The title a file belongs to. Null for a file nobody has matched.</summary>
+    public int? TitleOf(int fileId)
+    {
+        using var connection = db.Open();
+        return connection.ExecuteScalar<int?>("SELECT title_id FROM file_titles WHERE file_id = @fileId", new { fileId });
+    }
+
     /// <summary>
     /// The file at this absolute path, when it sits in a library folder that is switched on. Null otherwise. The
     /// comparison ignores case, as Windows does.

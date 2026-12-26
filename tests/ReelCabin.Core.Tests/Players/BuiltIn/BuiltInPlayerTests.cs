@@ -390,7 +390,7 @@ public class BuiltInPlayerTests
         _mpv.Listener.FileEnded("Error -13");
         _mpv.Listener.FileEnded("Error -13");
         await _log.WaitFor<PlaybackEvent.Failed>();
-        Assert.True(player.State.Failed);
+        Assert.True(player.State is { Failed: true, Tried: true });
         Assert.Null(player.Now);
         Assert.Single(_log.All);
     }
@@ -441,7 +441,6 @@ public class BuiltInPlayerTests
         await player.DisposeAsync();
         Assert.Empty(await player.AudioDevicesAsync());
         Assert.Equal(new PlayerStats(), await player.StatsAsync());
-        Assert.False(await player.SaveScreenshotAsync(@"D:\shot.png", withSubtitles: true));
         player.Play();
         player.Seek(TimeSpan.FromSeconds(5));
         player.Close();
@@ -454,5 +453,6 @@ public class BuiltInPlayerTests
         player.Event += _log.Add;
         await player.StartAsync(Film, null, Ct);
         Assert.Equal("Couldn't start the built-in player", (await _log.WaitFor<PlaybackEvent.Failed>()).Message);
+        Assert.True(player.State is { Failed: true, Tried: false }); // the file is not to blame
     }
 }

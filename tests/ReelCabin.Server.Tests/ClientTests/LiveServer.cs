@@ -8,13 +8,15 @@ namespace ReelCabin.Server.Tests.ClientTests;
 /// <summary>The real server on a real TLS socket, with one signed-in viewer, for a client that needs the whole way through.</summary>
 internal sealed class LiveServer : IAsyncDisposable
 {
+    private readonly SharingOptions _options;
     private LibraryFolder? _folder;
     private int _lastTmdbId = 100;
 
-    private LiveServer(ServerFixture fixture, int port)
+    private LiveServer(ServerFixture fixture, SharingOptions options)
     {
         Fixture = fixture;
-        Port = port;
+        _options = options;
+        Port = options.Port;
         Fingerprint = CertificateStore.Fingerprint(fixture.NewCertificate());
     }
 
@@ -35,9 +37,16 @@ internal sealed class LiveServer : IAsyncDisposable
         var fixture = new ServerFixture();
         var started = await fixture.StartOnFreePortAsync(
             free => new SharingOptions(free, fixture.NewCertificate()) { LoopbackOnly = true }, ct);
-        var live = new LiveServer(fixture, started.Port) { Sam = fixture.NewPerson("Sam") };
+        var live = new LiveServer(fixture, started) { Sam = fixture.NewPerson("Sam") };
         live.Phone = fixture.Join(live.Sam);
         return live;
+    }
+
+    /// <summary>Stops and starts it on the same address, as when its PC restarts.</summary>
+    public async Task RestartAsync(CancellationToken ct)
+    {
+        await Fixture.Server.StopAsync();
+        await Fixture.Server.StartAsync(_options, ct);
     }
 
     public ApiClient NewClient() =>

@@ -176,6 +176,31 @@ public sealed class QualityPlaybackTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Proxy_APlaybackTheServerLost_IsOpenedAgainOnce_BehindTheSameAddress()
+    {
+        const string next = "fedcba9876543210fedcba9876543210";
+        await using var world = await Fake.StartAsync(async context =>
+        {
+            var path = context.Request.Path.Value!;
+            if (HttpMethods.IsPost(context.Request.Method))
+            {
+                await Task.Delay(100, Ct);
+                await Results.Json(new OpenQualityReply(next, $"quality/{next}/index.m3u8", []), ApiJson.Options).ExecuteAsync(context);
+            }
+            else if (path.Contains(Fake.Session, StringComparison.Ordinal)) await RefuseAsync(context, ApiErrorCode.NotFound);
+            else await context.Response.WriteAsync(path[(path.LastIndexOf('/') + 1)..], Ct);
+        });
+
+        Assert.Equal(["0.m4s", "1.m4s"], await Task.WhenAll(
+            world.Player.GetStringAsync(world.Folder + "0.m4s", Ct), world.Player.GetStringAsync(world.Folder + "1.m4s", Ct)));
+
+        Assert.Single(world.Asked, $"/api/v1/files/{Fake.FileId}/quality");
+        Assert.Empty(world.Failures);
+        await world.Proxy.ReleaseQualityAsync(world.Folder);
+        Assert.Equal($"/api/v1/quality/{next}", world.Asked.Last());
+    }
+
     [Theory]
     [InlineData("../../me")]
     [InlineData("a/b")]
@@ -184,7 +209,7 @@ public sealed class QualityPlaybackTests
     {
         await using var world = await Fake.StartAsync(context => context.Response.WriteAsync("part", Ct));
 
-        Assert.Throws<StreamUnavailableException>(() => world.Proxy.QualityUrlFor(world.Url, session));
+        Assert.Throws<StreamUnavailableException>(() => world.Proxy.QualityUrlFor(world.Url, session, Fake.Request));
     }
 
     // ---- Changing it ----
@@ -292,6 +317,23 @@ public sealed class QualityPlaybackTests
     }
 
     [Fact]
+    public async Task AfterTheServerRestarted_ThePlaybackIsOpenedAgainAsItWas()
+    {
+        await using var world = await World.StartAsync();
+        world.Player.AudioTrack = 1;
+        await world.Quality.PickAsync("720p", Ct);
+        await world.RestartAsync();
+
+        Assert.NotEmpty(await world.GetAsync(world.Player.Opened[^1].Url));
+        Assert.NotEmpty(await world.Http.GetByteArrayAsync(world.Player.Opened[^1].Url.Replace("index.m3u8", "2.m4s", StringComparison.Ordinal), Ct));
+
+        Assert.Equal(2, world.Module.Playbacks.Count);
+        Assert.Equal(world.Module.Playbacks[0].Request, world.Module.Playbacks[1].Request);
+        await world.Quality.PickAsync(QualityPick.Original, Ct);
+        await Wait.UntilAsync(() => world.Module.Playbacks[1].Disposed);
+    }
+
+    [Fact]
     public async Task ReleasingTheFile_ClosesItsPlayback()
     {
         await using var world = await World.StartAsync();
@@ -394,6 +436,7 @@ public sealed class QualityPlaybackTests
     {
         public const int FileId = 7;
         public const string Session = "0123456789abcdef0123456789abcdef";
+        public static readonly OpenQualityRequest Request = new("720p", 600, 1);
 
         private readonly ServerFixture _fixture;
         private readonly FakeApi _api;
@@ -411,7 +454,7 @@ public sealed class QualityPlaybackTests
                 _failed.TrySetResult((fileId, url));
             };
             Url = Proxy.UrlFor(FileId, "Heat.mkv");
-            Folder = Proxy.QualityUrlFor(Url, Session);
+            Folder = Proxy.QualityUrlFor(Url, Session, Request);
         }
 
         public ApiClient Client { get; }
@@ -496,6 +539,8 @@ public sealed class QualityPlaybackTests
             if (source is not null) world.Quality = (await world.Source.QualityOfAsync(world.Url, world.Player, Ct))!;
             return world;
         }
+
+        public Task RestartAsync() => _live.RestartAsync(Ct);
 
         public Task<string> GetAsync(string url) => Http.GetStringAsync(url, Ct);
 

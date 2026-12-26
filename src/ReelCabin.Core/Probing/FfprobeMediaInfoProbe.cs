@@ -75,7 +75,7 @@ public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInf
                             {
                                 if (HasDisposition(stream, "attached_pic")) continue;
                                 video.Add(new MediaVideoTrack(
-                                    NormalizeCodec(GetString(stream, "codec_name")),
+                                    CodecName(GetString(stream, "codec_name")),
                                     ParseInt(stream, "width"),
                                     ParseInt(stream, "height"),
                                     ParseFrameRate(GetString(stream, "avg_frame_rate"))
@@ -89,7 +89,7 @@ public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInf
                                     audioIdx++,
                                     NormalizeLanguage(GetTag(stream, "language")),
                                     GetTag(stream, "title"),
-                                    NormalizeCodec(GetString(stream, "codec_name")),
+                                    CodecName(GetString(stream, "codec_name")),
                                     ParseInt(stream, "channels"),
                                     GetString(stream, "channel_layout"),
                                     ParseLong(stream, "bit_rate"),
@@ -102,7 +102,7 @@ public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInf
                                     subIdx++,
                                     NormalizeLanguage(GetTag(stream, "language")),
                                     GetTag(stream, "title"),
-                                    NormalizeCodec(GetString(stream, "codec_name")),
+                                    CodecName(GetString(stream, "codec_name")),
                                     HasDisposition(stream, "default"),
                                     HasDisposition(stream, "forced"),
                                     IsExternal: false));
@@ -215,7 +215,8 @@ public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInf
         _ => string.IsNullOrWhiteSpace(ext) ? null : ext.TrimStart('.').ToUpperInvariant(),
     };
 
-    private static string? NormalizeCodec(string? codec) => codec?.ToLowerInvariant() switch
+    /// <summary>What FFmpeg calls "eac3", as people write it: "E-AC-3". Null for none.</summary>
+    public static string? CodecName(string? codec) => codec?.ToLowerInvariant() switch
     {
         null or "" => null,
         "h264" or "avc" => "H.264",

@@ -1,6 +1,7 @@
 using Dapper;
 using Microsoft.Data.Sqlite;
 using ReelCabin.Core.Credits;
+using ReelCabin.Core.Playback;
 using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Tests.Credits;
@@ -57,6 +58,19 @@ public sealed class CreditsStoreTests : IDisposable
     }
 
     [Fact]
+    public void WhatAPlayerOpens_NamesTheTitleAndTheCreditsStart()
+    {
+        _store.SetOwn(1, 6500);
+        var source = new LocalPlaybackSource(new FileStore(_db), new ProgressStore(_db), credits: _store);
+
+        var film = source.FindByLocator(@"D:\Video\Heat.mkv");
+        var unmatched = source.FindByLocator(@"D:\Video\unknown.mkv");
+
+        Assert.Equal((1, 6500), (film?.TitleId, film?.CreditsStartS));
+        Assert.Equal((null, null), (unmatched?.TitleId, unmatched?.CreditsStartS));
+    }
+
+    [Fact]
     public void StartOf_FileReplacedSinceItWasRead_IsUnknown_AndItIsReadAgain()
     {
         Found(1, 6500);
@@ -72,7 +86,9 @@ public sealed class CreditsStoreTests : IDisposable
     [Fact]
     public void SetOwn_Wins_AndNothingReadLaterChangesIt()
     {
+        Assert.False(_store.HasOwn(1));
         Assert.True(_store.SetOwn(1, 6400));
+        Assert.True(_store.HasOwn(1));
         Found(1, 6500);
 
         Assert.Equal(6400, _store.StartOf(1));
@@ -83,6 +99,7 @@ public sealed class CreditsStoreTests : IDisposable
         Assert.Equal(6400, _store.StartOf(1));
 
         Assert.True(_store.SetOwn(1, null));
+        Assert.False(_store.HasOwn(1));
         Assert.Equal(6600, _store.StartOf(1));
     }
 

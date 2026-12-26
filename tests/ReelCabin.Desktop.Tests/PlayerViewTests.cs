@@ -7,8 +7,10 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using ReelCabin.Core.Activity;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Players.BuiltIn;
+using ReelCabin.Core.Settings;
 using ReelCabin.Desktop.Player;
 using ReelCabin.Desktop.Tests.Support;
 using ReelCabin.Server;
@@ -30,15 +32,28 @@ public sealed class PlayerViewTests : IDisposable
     private readonly PlayerView _view = new();
     private readonly Window _window;
     private readonly SharingWorld.FakeSleepBlocker _screen = new();
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "rc-player-" + Guid.NewGuid().ToString("N"));
+    private readonly PlayerModel _model;
+    private readonly FakePlayback _playback = new();
+    private readonly FilmHost _host;
     private bool _covered;
 
     public PlayerViewTests()
     {
         _window = new Window { Width = 640, Height = 360, Content = _view };
-        _ = new FilmHost(_players, _window, _view, covers => _covered = covers, () => { }, _screen);
+        _model = new PlayerModel(new PlayerParts(
+            new SettingsStore(Path.Combine(_folder, "settings.json")), _playback, new ActivityHub(TimeProvider.System), TimeProvider.System)
+        {
+            Previews = _players.Previews,
+        });
+        _host = new FilmHost(_players, _model, _window, _view, new FilmShell(covers => _covered = covers, () => { }, () => { }, _ => { }), _screen);
     }
 
-    public void Dispose() => _window.Close();
+    public void Dispose()
+    {
+        _window.Close();
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
 
     [AvaloniaFact]
     public async Task ShowsTheFilm_KeepsTheScreenOn_AndLeavesOnEscape()
@@ -85,6 +100,72 @@ public sealed class PlayerViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task InTheMiniPlayer_TheFilmPlaysOn_AndComesBack()
+    {
+        Open();
+        var player = Play();
+        await Ui.WaitForFramesUntil(() => IsLit() && player.State is { Open: true, Playing: true });
+        var picture = _view.Picture;
+
+        _window.KeyPressQwerty(PhysicalKey.I, RawInputModifiers.None);
+        var mini = _host.Mini!;
+        Assert.False(_covered);
+        Assert.Null(_view.Picture);
+        Assert.Same(picture, mini.Picture);
+        Assert.True(player.State.Playing);
+        _window.Hide(); // to the tray: the film has a window of its own
+        Ui.Flush();
+        Assert.True(player.State.Playing);
+        _window.Show();
+        Ui.Flush();
+
+        mini.Focus(); // as Windows does with a click on it
+        mini.KeyPressQwerty(PhysicalKey.I, RawInputModifiers.None);
+        Assert.True(_covered);
+        Assert.Same(picture, _view.Picture);
+        Assert.False(mini.IsVisible);
+        Assert.Null(_host.Mini);
+        Assert.True(player.State.Playing);
+
+        _window.KeyPressQwerty(PhysicalKey.I, RawInputModifiers.None);
+        _host.Mini!.Close();
+        await Ui.WaitUntil(() => _players.Current is null);
+        Assert.False(_covered);
+        await player.DisposeAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task AFilmFromTheLibrary_LeavesTheMiniPlayer_AndTheNextOneOfThePlayerStays()
+    {
+        Open();
+        var first = Play();
+        await Ui.WaitForFramesUntil(() => IsLit() && first.State is { Open: true });
+        _window.KeyPressQwerty(PhysicalKey.I, RawInputModifiers.None);
+        Assert.NotNull(_host.Mini);
+
+        await first.DisposeAsync();
+        var second = Play();
+        await Ui.WaitForFramesUntil(() => second.State.Open);
+        Assert.Null(_host.Mini);
+        Assert.True(_covered);
+
+        _window.KeyPressQwerty(PhysicalKey.I, RawInputModifiers.None);
+        var mini = _host.Mini;
+        var starts = new TaskCompletionSource();
+        _playback.PlayGate = starts.Task;
+        _model.PlayEpisode(new FilmEpisode(9, "Season 1", 2, "S1 E2", "The next one", false)); // asked for in the player itself
+        await second.DisposeAsync();
+        var third = Play();
+        await Ui.WaitForFramesUntil(() => third.State.Open);
+        starts.SetResult();
+        Assert.Same(mini, _host.Mini);
+        Assert.NotNull(mini!.Picture);
+        Assert.False(_covered);
+        mini.Close();
+        await third.DisposeAsync();
+    }
+
+    [AvaloniaFact]
     public async Task TheNextFilm_TakesTheWindow_WithoutShowingWhatIsUnderIt()
     {
         Open();
@@ -111,12 +192,93 @@ public sealed class PlayerViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task HidingTheWindow_EndsTheFilm()
+    public async Task ANextFilmThatIsSlowToStart_KeepsFullScreen()
+    {
+        Open();
+        var first = Play();
+        await Ui.WaitUntil(() => first.State.Open);
+        _window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.None);
+        var starts = new TaskCompletionSource();
+        _playback.PlayGate = starts.Task;
+        _model.PlayEpisode(new FilmEpisode(9, "Season 1", 2, "S1 E2", "The next one", false));
+        await first.DisposeAsync();
+        await Task.Delay(1000, TestContext.Current.CancellationToken);
+        Ui.Flush();
+        Assert.True(_covered);
+        Assert.Equal(WindowState.FullScreen, _window.WindowState);
+
+        starts.SetResult(); // and it couldn't start after all
+        await Ui.WaitUntil(() => !_covered);
+        Assert.Equal(WindowState.Normal, _window.WindowState);
+    }
+
+    [AvaloniaFact]
+    public async Task ThePictureUnderThePointer_ShowsOverTheSeekBar_AndGoesWithTheFilm()
+    {
+        Open();
+        var player = Play();
+        await Ui.WaitForFramesUntil(() => IsLit() && player.State.Open);
+        PointAt(0.5);
+        Assert.True(_view.Preview.IsVisible); // the time doesn't wait for the picture
+        await Ui.WaitForFramesUntil(() => _view.PreviewFrame.IsVisible);
+        Assert.Equal("0:20 · Chapter 2", _view.PreviewText.Text);
+        Assert.Equal(208 * 9 / 16.0, _view.PreviewFrame.Bounds.Height, 1.0);
+        Frames.Save(_window, "player-preview-real");
+
+        // Kept, so it is there at once. A place without one keeps the last picture for a moment.
+        PointAt(0.75);
+        Assert.True(_view.PreviewFrame.IsVisible);
+        await Ui.WaitForFramesUntil(() => _view.PreviewText.Text!.StartsWith("0:30", StringComparison.Ordinal) && _view.PreviewFrame.IsVisible);
+        PointAt(0.5);
+        Assert.True(_view.PreviewFrame.IsVisible);
+
+        _window.MouseMove(new Point(300, 100), RawInputModifiers.None);
+        Assert.False(_view.Preview.IsVisible);
+        PointAt(0.5);
+        _window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.False(_view.Preview.IsVisible);
+        Assert.Null(_view.PreviewPicture.Source);
+        await player.DisposeAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task ALowPlayer_ShowsTheTimeWithoutAPicture()
+    {
+        _window.Height = 290;
+        Open();
+        var player = Play();
+        await Ui.WaitForFramesUntil(() => IsLit() && player.State.Open);
+        PointAt(0.5);
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        Ui.Flush();
+        Assert.True(_view.Preview.IsVisible);
+        Assert.False(_view.PreviewFrame.IsVisible);
+        await player.DisposeAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task InTheTray_TheFilmWaits()
+    {
+        Open();
+        var player = Play();
+        await Ui.WaitUntil(() => _model.IsOpen && player.State.Playing);
+        _window.Hide();
+        await Ui.WaitUntil(() => !player.State.Playing);
+        Assert.True(_covered);
+
+        _window.Show();
+        _window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        await Ui.WaitUntil(() => _players.Current is null);
+        await player.DisposeAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingTheWindow_EndsTheFilm()
     {
         Open();
         var player = Play();
         await Ui.WaitUntil(() => player.State.Open);
-        _window.Hide();
+        _window.Close();
         await Ui.WaitUntil(() => _players.Current is null);
         await player.DisposeAsync();
     }
@@ -151,6 +313,12 @@ public sealed class PlayerViewTests : IDisposable
     {
         Assert.SkipUnless(_players.IsAvailable, "scripts/Get-Libmpv.ps1 hasn't fetched libmpv.");
         _window.Show();
+        Ui.Flush();
+    }
+
+    private void PointAt(double at)
+    {
+        _window.MouseMove(_view.Seek.TranslatePoint(new Point(_view.Seek.XOf(at), _view.Seek.Bounds.Height / 2), _window)!.Value, RawInputModifiers.None);
         Ui.Flush();
     }
 

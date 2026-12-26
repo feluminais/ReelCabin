@@ -40,6 +40,13 @@ public sealed class CreditsStore(LibraryDatabase db) : ICreditsLookup
             new { fileId });
     }
 
+    /// <summary>The time was set by a person.</summary>
+    public bool HasOwn(int fileId)
+    {
+        using var connection = db.Open();
+        return connection.QuerySingleOrDefault<double?>("SELECT own_s FROM credits WHERE file_id = @fileId", new { fileId }) is not null;
+    }
+
     /// <summary>Sets a person's own time, or with null goes back to the one that was found.</summary>
     /// <returns>False when there is no such file, or the time is not within the video.</returns>
     public bool SetOwn(int fileId, double? startS)

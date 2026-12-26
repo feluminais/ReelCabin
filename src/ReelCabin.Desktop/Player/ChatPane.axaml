@@ -1,0 +1,50 @@
+<!-- The chat beside the film: who is in the room, who controls the playback, and what was said. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:player="using:ReelCabin.Desktop.Player"
+             x:Class="ReelCabin.Desktop.Player.ChatPane"
+             x:DataType="vm:PartyChatViewModel" Focusable="False"
+             AutomationProperties.Name="Chat">
+    <DockPanel>
+        <TextBlock x:Name="Heading" DockPanel.Dock="Top" Text="Chat" FontWeight="SemiBold" />
+
+        <ScrollViewer DockPanel.Dock="Top" MaxHeight="128" HorizontalScrollBarVisibility="Disabled">
+            <player:RoomPeople Margin="12,0" DataContext="{Binding Room}" />
+        </ScrollViewer>
+
+        <DockPanel DockPanel.Dock="Top" Margin="4,4,4,0" HorizontalSpacing="4" DataContext="{Binding Room}">
+            <Button x:Name="LeaveButton" DockPanel.Dock="Right" Classes="filmRow filmWord bad" Content="Leave" Command="{Binding LeaveCommand}" />
+            <Button x:Name="ContinueButton" DockPanel.Dock="Right" Classes="filmRow filmWord" Content="Continue" Command="{Binding ContinueCommand}"
+                    IsVisible="{Binding ShowContinue}" />
+            <Button x:Name="ControlButton" Classes="filmRow filmWord" HorizontalAlignment="Left" Command="{Binding ToggleControlCommand}"
+                    IsVisible="{Binding CanChangeControl}">
+                <TextBlock Text="{Binding ControlText, StringFormat='Playback: {0}'}" TextTrimming="CharacterEllipsis" />
+            </Button>
+            <TextBlock Classes="filmMeta" Margin="8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Text="{Binding ControlText, StringFormat='Playback: {0}'}" IsVisible="{Binding !CanChangeControl}" />
+        </DockPanel>
+
+        <Border DockPanel.Dock="Top" Classes="filmRule" Margin="12,4" />
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="12,10,8,12" HorizontalSpacing="4">
+            <Button x:Name="SendButton" DockPanel.Dock="Right" Classes="filmStep filmSend" Command="{Binding SendCommand}" Click="OnSend">
+                <player:Glyph Icon="{x:Static player:FilmIcon.Send}" />
+            </Button>
+            <TextBox x:Name="Box" Classes="searchField filmField" PlaceholderText="Message" MaxLength="{x:Static vm:PartyChatViewModel.MaxLength}"
+                     Text="{Binding Draft}" AutomationProperties.Name="Message" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Classes="filmProblem" Margin="12,6,12,0" Text="{Binding Problem}" IsVisible="{Binding HasProblem}"
+                   AutomationProperties.LiveSetting="Assertive" />
+
+        <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="Messages" ItemsSource="{Binding Lines}" Margin="12,4" VerticalAlignment="Bottom">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="8" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

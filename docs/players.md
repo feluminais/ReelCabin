@@ -51,6 +51,43 @@ watched at 90% of its duration. A file stopped before that point stays in progre
 A player that opens the file and never reports back has no position to save. When it closes, the status panel says
 that it reported no progress, and ReelCabin asks whether you finished.
 
+## The built-in player
+
+The film fills the ReelCabin window, with one row of controls under the seek bar. They hide while it plays and come back
+when you move the mouse. Point at a button to see its key. **Settings > Shortcuts** lists them all.
+
+| On the picture | What happens |
+| --- | --- |
+| Click | Plays or pauses |
+| Double-click | Turns full screen on or off |
+| Press and hold | Plays at 2× until you let go |
+| Turn the wheel | Changes the volume |
+| Right-click | Opens **More** at the pointer |
+| Drop a subtitle file | Adds it and turns it on |
+
+- **Seek bar:** a gap marks a new chapter. Pointing at the bar shows the time and chapter there, with a picture when the
+  film is on this PC.
+- **Ends at:** when the film ends at the current speed, leaving out the credits if ReelCabin has
+  [found their start](features.md#library). Click it to count them in. **Settings > Playback > Leave credits out of the
+  end time** is the same switch.
+- **Audio and subtitles:** the tracks, a delay for each, volume boost up to 200%, **Reduce loud sounds**, and the size and
+  position of the subtitles. A track you pick is kept for that movie or show.
+- **Show after skipping back:** with subtitles off, skipping back turns them on until the film reaches the place you
+  skipped from. The switch is in **Audio and subtitles** while subtitles are off.
+- **Next episode:** appears when the credits start, or 90 seconds before the end when their start isn't known. The next
+  episode starts only when you click it.
+- **Quality:** for a film from someone else's library, when their PC can [convert it](sharing.md). **Auto** picks what
+  your connection can carry, and **Original** plays the file as it is.
+- **Mini player:** a small window that stays on top of other programs. Drag it to any corner of the screen, and
+  double-click it to go back to ReelCabin.
+- **More:** the chapters, how the picture fits the window, a sleep timer, **Playback info**, and your other players. On the
+  PC with the files, **Credits start here** sets where the credits of this film start.
+- The media keys of a keyboard work from any program.
+
+The volume, the size and position of subtitles, and **Reduce loud sounds** stay as you left them. The speed, the delays, the
+fit of the picture and the sleep timer last until you leave the player. In a [Watch together](sharing.md#watch-together)
+room every film plays at normal speed.
+
 ## What each player does differently
 
 - **The built-in player** offers the subtitle files beside a film as tracks, also when the film comes from someone

@@ -23,14 +23,14 @@ public sealed partial class StreamProxy
 
     private readonly ConcurrentDictionary<string, QualityFolder> _folders = new(StringComparer.Ordinal);
 
-    public string QualityUrlFor(string url, string session)
+    public string QualityUrlFor(string url, string session, OpenQualityRequest request)
     {
         // It listens for as long as the file's own URL is out.
         if (!QualityNames.IsSession(session) || !_files.TryGetValue(url, out var file)) throw new StreamUnavailableException();
 
         var segment = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
         var address = string.Create(CultureInfo.InvariantCulture, $"{_origin}/{segment}/{file.Id}/");
-        _folders[address] = new QualityFolder(address, url, file.Id, session);
+        _folders[address] = new QualityFolder(address, url, file.Id, session, request);
         return address;
     }
 
@@ -118,7 +118,7 @@ public sealed partial class StreamProxy
 
     /// <summary>
     /// Asks the server, and goes on asking while it has no place free: a viewer who comes back from a long pause waits a
-    /// little for one.
+    /// little for one. A playback the server lost is opened again first.
     /// </summary>
     /// <returns>The answer, or null when there is none: a failure, already raised, or <paramref name="ct"/> ending the wait.</returns>
     private async Task<T?> AskAsync<T>(QualityFolder folder, string name, Func<CancellationToken, Task<T>> ask, CancellationToken ct)
@@ -126,8 +126,10 @@ public sealed partial class StreamProxy
     {
         var started = _time.GetTimestamp();
         ApiErrorCode code;
+        var isNew = false;
         while (true)
         {
+            var session = folder.Session;
             try
             {
                 return await ask(ct);
@@ -143,6 +145,19 @@ public sealed partial class StreamProxy
             catch (Exception e) when (e is ServerUnreachableException or IdentityChangedException)
             {
                 code = ApiErrorCode.Unreachable;
+            }
+
+            if (code == ApiErrorCode.NotFound && !isNew && QualityNames.SubtitleOf(name) is null)
+            {
+                if (await OpenAgainAsync(folder, session) is { } problem)
+                {
+                    code = problem;
+                }
+                else
+                {
+                    isNew = true;
+                    continue;
+                }
             }
 
             if (code != ApiErrorCode.QualityBusy || !_folders.ContainsKey(folder.Address) || _time.GetElapsedTime(started) >= BusyLimit) break;
@@ -162,17 +177,69 @@ public sealed partial class StreamProxy
         return null;
     }
 
+    /// <returns>Null once the playback is there again, or why it can't be.</returns>
+    private async Task<ApiErrorCode?> OpenAgainAsync(QualityFolder folder, string lost)
+    {
+        try
+        {
+            await folder.ReplaceAsync(lost, async () =>
+            {
+                var session = (await api.OpenQualityAsync(folder.FileId, folder.Request, CancellationToken.None)).Session;
+                return QualityNames.IsSession(session) ? session : throw new ServerUnreachableException();
+            });
+        }
+        catch (ApiException e)
+        {
+            return e.Code;
+        }
+        catch (Exception e) when (e is ServerUnreachableException or IdentityChangedException)
+        {
+            return ApiErrorCode.Unreachable;
+        }
+
+        // The viewer may have left it meanwhile, which closed the one before.
+        if (!_folders.ContainsKey(folder.Address)) await CloseAsync(folder.Session);
+        return null;
+    }
+
     // One already released belongs to a quality the viewer has left. The failure is the session's, which knows the file's own URL.
     private void Fail(QualityFolder folder, ApiErrorCode code)
     {
         if (_folders.ContainsKey(folder.Address)) Fail(folder.Url, folder.FileId, code);
     }
 
-    /// <param name="Address">What the player sees, ending in a slash.</param>
-    /// <param name="Url">The file's own URL.</param>
-    /// <param name="Session">The server's name for the playback, checked to be nothing but letters and digits.</param>
-    private sealed record QualityFolder(string Address, string Url, int FileId, string Session)
+    /// <param name="address">What the player sees, ending in a slash.</param>
+    /// <param name="url">The file's own URL.</param>
+    /// <param name="fileId">The file.</param>
+    /// <param name="session">The server's name for the playback, checked to be nothing but letters and digits.</param>
+    /// <param name="request">What opened it.</param>
+    private sealed class QualityFolder(string address, string url, int fileId, string session, OpenQualityRequest request)
     {
+        private readonly Lock _gate = new();
+        private volatile string _session = session;
+        private Task? _opening;
+
+        public string Address => address;
+
+        public string Url => url;
+
+        public int FileId => fileId;
+
+        public OpenQualityRequest Request => request;
+
+        public string Session => _session;
+
+        /// <summary>Puts another playback in the place of one that is lost. Whoever asks first opens it, and the others wait for that.</summary>
+        public Task ReplaceAsync(string lost, Func<Task<string>> open)
+        {
+            lock (_gate)
+            {
+                if (_session != lost) return Task.CompletedTask;
+                if (_opening is null or { IsCompleted: true }) _opening = Task.Run(async () => _session = await open());
+                return _opening;
+            }
+        }
+
         /// <param name="name">One that <see cref="QualityNames"/> knows.</param>
         public string Route(string name) => $"quality/{Session}/{name}";
     }

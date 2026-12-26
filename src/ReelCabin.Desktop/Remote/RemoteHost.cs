@@ -42,6 +42,9 @@ public sealed class RemoteHost(
     private bool _noGrace;
     private Task _watching = Task.CompletedTask;
 
+    /// <summary>A film can't go on, and why. On the thread that found out, before the player ends.</summary>
+    public event Action<ApiErrorCode>? GaveUp;
+
     /// <summary>Call once, from the UI thread, after the window was created.</summary>
     public void Start()
     {
@@ -95,13 +98,17 @@ public sealed class RemoteHost(
         if (code == ApiErrorCode.Unreachable && reconnect?.TryTake(fileId, url, GiveUp) == true) return;
         GiveUp(code);
 
-        void GiveUp(ApiErrorCode problem) => _ = playback.AbandonAsync(fileId, url, source.ReasonFor(problem, fileId));
+        void GiveUp(ApiErrorCode problem)
+        {
+            GaveUp?.Invoke(problem);
+            _ = playback.AbandonAsync(fileId, url, source.ReasonFor(problem, fileId));
+        }
     }
 
     // Paused players don't read, so without this one hears nothing until they press play.
     private void OnEvent(ServerEvent happened)
     {
-        if (happened.Name == StreamStoppedEvent) _ = playback.AbandonCurrentAsync(source.ReasonFor(ApiErrorCode.StreamStopped));
+        if (happened.Name == StreamStoppedEvent) Abandon(ApiErrorCode.StreamStopped);
         else if (happened.Name == AccountChangedEvent) _ = Task.Run(SyncAccountAsync);
     }
 
@@ -162,7 +169,13 @@ public sealed class RemoteHost(
     private void OnGraceOver()
     {
         EndGrace();
-        if (monitor.State != ConnectionState.Connected) _ = playback.AbandonCurrentAsync(source.ReasonFor(ApiErrorCode.Unreachable));
+        if (monitor.State != ConnectionState.Connected) Abandon(ApiErrorCode.Unreachable);
+    }
+
+    private void Abandon(ApiErrorCode problem)
+    {
+        GaveUp?.Invoke(problem);
+        _ = playback.AbandonCurrentAsync(source.ReasonFor(problem));
     }
 
     private void OnProgressChanged() => _ = Task.Run(SendProgressAsync);

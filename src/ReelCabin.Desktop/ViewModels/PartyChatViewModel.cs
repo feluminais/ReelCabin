@@ -74,6 +74,10 @@ public sealed partial class PartyChatViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     public partial bool IsAvailable { get; private set; }
 
+    /// <summary>The newest message of someone else since this device joined, for a screen reader. What people do isn't one.</summary>
+    [ObservableProperty]
+    public partial PartyChatLine? Heard { get; private set; }
+
     /// <summary>Oldest first.</summary>
     public BulkObservableCollection<PartyChatLine> Lines { get; } = [];
 
@@ -211,6 +215,7 @@ public sealed partial class PartyChatViewModel : ObservableObject, IDisposable
         if (chat is null)
         {
             Lines.ReplaceAll([]);
+            Heard = null;
             CountUnread();
             return;
         }
@@ -226,6 +231,7 @@ public sealed partial class PartyChatViewModel : ObservableObject, IDisposable
             AwaitNextEnd();
         }
 
+        if (Lines.LastOrDefault(line => line.Id > Math.Max(_shownId, chat.HistoryEnd) && line is { Mine: false, IsEvent: false }) is { } news) Heard = news;
         if (Lines.Count > 0) _shownId = Lines[^1].Id;
         CountUnread();
     }

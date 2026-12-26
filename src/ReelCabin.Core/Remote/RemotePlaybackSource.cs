@@ -33,8 +33,9 @@ public interface IStreamUrls
     /// </summary>
     /// <param name="url">The file's own, from <see cref="UrlFor"/>. Releasing that one releases this one too.</param>
     /// <param name="session">The server's name for the playback.</param>
+    /// <param name="request">What opened it. A server that restarted has lost the playback, and the same is opened again behind the URL.</param>
     /// <exception cref="StreamUnavailableException">It can't be served.</exception>
-    string QualityUrlFor(string url, string session);
+    string QualityUrlFor(string url, string session, OpenQualityRequest request);
 
     /// <summary>Nothing will use this URL from <see cref="QualityUrlFor"/> again. Completes when the server has heard, and never fails.</summary>
     Task ReleaseQualityAsync(string folder);
@@ -100,7 +101,8 @@ public sealed class RemotePlaybackSource : IPlaybackSource, IQualitySource
         // Asked now, not when a stream fails: by then the server may be why.
         _ownerName ??= (await _api.GetAsync<MeReply>("me", ct).ConfigureAwait(false)).OwnerName;
 
-        var target = new PlayTarget(fileId, _urls.UrlFor(fileId, file.FileName), file.Title, file.DurationS, saved, Missing: false);
+        var target = new PlayTarget(fileId, _urls.UrlFor(fileId, file.FileName), file.Title, file.DurationS, saved, Missing: false,
+            TitleId: file.TitleId, CreditsStartS: file.CreditsStartS);
         _targets[fileId] = target;
         Keep(fileId, file.Quality);
         return target;

@@ -1,0 +1,152 @@
+<!-- The controls over a film. White on a dark shade in every theme, at sizes for 100% UI size: the view scales them. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:chrome="using:Avalonia.Controls.Chrome"
+        xmlns:player="using:ReelCabin.Desktop.Player">
+    <Styles.Resources>
+        <!-- Fluent's own keys, back at their size for 100%. -->
+        <x:Double x:Key="ControlContentThemeFontSize">14</x:Double>
+        <x:Double x:Key="BodyFontSize">14</x:Double>
+
+        <SolidColorBrush x:Key="FilmHoverBrush" Color="#29FFFFFF" />
+        <SolidColorBrush x:Key="FilmPressedBrush" Color="#3DFFFFFF" />
+        <SolidColorBrush x:Key="FilmSoftTextBrush" Color="#CCFFFFFF" />
+        <SolidColorBrush x:Key="FilmNoteBrush" Color="#B8000000" />
+
+        <ControlTheme x:Key="FilmButton" TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="ToolTip.ShowDelay" Value="800" />
+            <Setter Property="ToolTip.BetweenShowDelay" Value="-1" />
+            <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+            <!-- The ring is around the button, with its corners. -->
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Border x:Name="Fill" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background" Duration="0:0:0.12" />
+                                </Transitions>
+                            </Border.Transitions>
+                            <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <Border x:Name="Ring" IsVisible="False" IsHitTestVisible="False" Margin="-2" BorderThickness="2" CornerRadius="8"
+                                BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:focus-visible /template/ Border#Ring">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#Fill">
+                <Setter Property="Background" Value="{DynamicResource FilmHoverBrush}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#Fill">
+                <Setter Property="Background" Value="{DynamicResource FilmPressedBrush}" />
+            </Style>
+            <Style Selector="^.open /template/ Border#Fill">
+                <Setter Property="Background" Value="{DynamicResource FilmHoverBrush}" />
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Opacity" Value="0.42" />
+            </Style>
+            <!-- A room's host has locked it. It still answers a press, to say so. -->
+            <Style Selector="^.locked /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Opacity" Value="0.42" />
+            </Style>
+            <Style Selector="^.locked /template/ Border#Fill">
+                <Setter Property="Background" Value="Transparent" />
+            </Style>
+        </ControlTheme>
+    </Styles.Resources>
+
+    <Style Selector="Button.film">
+        <Setter Property="Theme" Value="{DynamicResource FilmButton}" />
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+    </Style>
+    <Style Selector="Button.film.text">
+        <Setter Property="Width" Value="NaN" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="6,0" />
+    </Style>
+    <Style Selector="Button.film.word">
+        <Setter Property="Width" Value="NaN" />
+        <Setter Property="MinWidth" Value="40" />
+        <Setter Property="Padding" Value="7,0" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.film.on">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    </Style>
+
+    <Style Selector=":is(player|LineBar)">
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="Ring" Value="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+    </Style>
+
+    <!-- The window's own buttons, over the picture. -->
+    <Style Selector="Button.film.window">
+        <Setter Property="Width" Value="46" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="chrome:WindowDecorationProperties.ElementRole" Value="User" />
+    </Style>
+    <Style Selector="Button.film.window.close:pointerover /template/ Border#Fill">
+        <Setter Property="Background" Value="#C42B1C" />
+    </Style>
+    <Style Selector="Button.film.window.close:pressed /template/ Border#Fill">
+        <Setter Property="Background" Value="#A32316" />
+    </Style>
+
+    <!-- A line of news, and what stays over the picture while the controls are away. -->
+    <Style Selector="Border.filmNote">
+        <Setter Property="Background" Value="{DynamicResource FilmNoteBrush}" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <!-- How the film plays, in the corner. -->
+    <Style Selector="Border.filmInfo">
+        <Setter Property="Margin" Value="16,52,16,0" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+
+    <!-- The next episode, 14 above the seek bar. All of it is its button, which fills it. -->
+    <Style Selector="Border.filmCard">
+        <Setter Property="Margin" Value="16,0,16,88" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <Setter Property="TextElement.FontSize" Value="14" />
+    </Style>
+    <Style Selector="Border.filmCard > Button.filmRow">
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="CornerRadius" Value="9" />
+    </Style>
+    <Style Selector="Border.filmStill">
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    </Style>
+
+    <!-- What stands in place of the film: a problem, and a room before it starts. -->
+    <Style Selector="TextBlock.filmHeading">
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+</Styles>

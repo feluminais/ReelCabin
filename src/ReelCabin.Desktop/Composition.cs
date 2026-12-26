@@ -18,10 +18,12 @@ using ReelCabin.Core.Playback;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Probing;
+using ReelCabin.Core.Remote;
 using ReelCabin.Core.Scanning;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
 using ReelCabin.Core.Updates;
+using ReelCabin.Desktop.Player;
 using ReelCabin.Desktop.Remote;
 using ReelCabin.Desktop.Sharing;
 using ReelCabin.Desktop.ViewModels;
@@ -375,7 +377,9 @@ public static class Composition
         services.AddSingleton(sp => new LocalPlaybackSource(
             sp.GetRequiredService<FileStore>(),
             sp.GetRequiredService<ProgressStore>(),
-            sp.GetRequiredService<TitleTracksStore>()));
+            sp.GetRequiredService<TitleTracksStore>(),
+            sp.GetRequiredService<ICreditsLookup>()));
+        services.AddSingleton<IPlaybackSource>(sp => sp.GetRequiredService<LocalPlaybackSource>());
         services.AddSingleton(_ => new BuiltInPlayers(AppContext.BaseDirectory));
         services.AddSingleton(sp => new PlaybackService(
             sp.GetRequiredService<LocalPlaybackSource>(),
@@ -690,6 +694,8 @@ public static class Composition
             };
         });
 
+        services.AddSingleton(sp => new PlayerModel(PartsOf(sp)));
+
         services.AddSingleton(sp => new StatusBarViewModel(
             sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<Dialogs>().OpenUrl, sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new ActivityPanelViewModel(
@@ -721,6 +727,40 @@ public static class Composition
                 guide,
                 parts.Addons);
         });
+    }
+
+    private static PlayerParts PartsOf(IServiceProvider sp)
+    {
+        var titles = sp.GetRequiredService<TitleServices>();
+        var (source, library) = (sp.GetRequiredService<IPlaybackSource>(), sp.GetRequiredService<ILibrary>());
+        var (tracks, credits) = (sp.GetService<TitleTracksStore>(), sp.GetService<CreditsStore>());
+        async Task<string?> StillAsync(int fileId, CancellationToken ct) =>
+            titles.ShowEpisodeFrames() ? await titles.FrameOfFileAsync(fileId, ct) : null;
+
+        return new PlayerParts(
+            sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<IPlaybackService>(),
+            sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<TimeProvider>())
+        {
+            Find = film => FilmFacts.Find(film, source, library) is { } facts
+                ? facts with { HasOwnCredits = credits?.HasOwn(facts.FileId) == true }
+                : null,
+            Still = StillAsync,
+            Cover = async (film, ct) => (film.EpisodeLine is null ? null : await StillAsync(film.FileId, ct))
+                ?? (film.PosterPath is { } poster ? await titles.Posters.LoadAsync(poster, ct) : null),
+            Previews = sp.GetService<IQualitySource>() is null ? sp.GetRequiredService<BuiltInPlayers>().Previews : null,
+            OtherPlayers = () => titles.Players().Where(p => p.Id != PlayerDetector.BuiltInId).ToList(),
+            UsualTracks = titles.GlobalTracks,
+            KeepTracks = tracks is null ? null : (title, kept) =>
+            {
+                tracks.Set(title, kept);
+                _ = titles.RefreshEditedTracksAsync();
+            },
+            Credits = credits,
+            Party = sp.GetRequiredService<PartySession>(),
+            People = sp.GetRequiredService<PartyBarViewModel>(),
+            Chat = sp.GetRequiredService<PartyChatViewModel>(),
+            Quality = sp.GetService<IQualitySource>(),
+        };
     }
 
     // The controller asks for the server only when sharing first comes on, so a single-user run never builds it.

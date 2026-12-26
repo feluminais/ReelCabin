@@ -257,7 +257,7 @@ public sealed partial class SettingsViewModel
                 () => true,
                 IsDisplayModified),
             new(SettingsSectionId.Playback, "Playback",
-                "playback player default video mpv vlc mpc potplayer kodi media player movies tv browse other program audio language subtitles track preferences detect when closing end credits start other players follow external ipc port password",
+                "playback player default video mpv vlc mpc potplayer kodi media player movies tv browse other program audio language subtitles track preferences detect when closing end credits start built-in ends at time skip length seconds back forward quality original 1080p 720p 480p other players follow external ipc port password",
                 () => true,
                 IsPlaybackModified),
             new(SettingsSectionId.TitleCards, "Title cards",
@@ -385,6 +385,11 @@ public sealed partial class SettingsViewModel
     private bool IsPlaybackModified()
     {
         if (TrackPreferences.Audio?.Code is not null || TrackPreferences.Subtitles?.Code is not null) return true;
+        if (EndsAtCredits != Defaults.Player.EndsAtCredits
+            || ChatBubbles != Defaults.ChatBubbles
+            || (SelectedSkip?.Seconds ?? Defaults.Player.SkipSeconds) != Defaults.Player.SkipSeconds
+            || (ShowQuality && (SelectedQuality?.Pick ?? Defaults.Player.Quality) != Defaults.Player.Quality))
+            return true;
         if (ShowFindCredits && FindCredits != Defaults.FindCredits) return true;
         if (ShowOtherPlayers && (FollowOtherPlayers != Defaults.FollowOtherPlayers
             || MpcPort.Trim() != Defaults.MpcWebPort.ToString(System.Globalization.CultureInfo.InvariantCulture)

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using ReelCabin.Core.Players;
 using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Settings;
@@ -145,11 +146,8 @@ public partial class App : Application
         }
 
         party.OpenWindowRequested += () => OpenRoom(activate: true);
-        party.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(PartyBarViewModel.RoomId) && party.RoomId is not null)
-                OpenRoom(activate: false);
-        };
+        var (detector, saved) = (services.GetRequiredService<PlayerDetector>(), services.GetRequiredService<SettingsStore>());
+        new RoomOpener(party, () => detector.Resolve(saved.Load())?.Id == PlayerDetector.BuiltInId, () => OpenRoom(activate: false)).Listen();
 
         var close = new CloseChoice(services.GetRequiredService<SettingsStore>(), dialogs.AskQuitOrTrayAsync,
             question => dialogs.ConfirmAsync(question, "Quit"));
@@ -161,7 +159,12 @@ public partial class App : Application
         TrayIcon.SetIcons(this, [tray.Icon]);
         window.ToTrayRequested += tray.HideToTray;
         var players = services.GetRequiredService<BuiltInPlayers>();
-        _ = new FilmHost(players, window, window.Film, open => shell.IsFilmOpen = open, tray.ShowWindow, new SleepBlocker(screen: true));
+        var film = services.GetRequiredService<PlayerModel>();
+        if (services.GetService<RemoteHost>() is { } remote) remote.GaveUp += film.Lose;
+        _ = new FilmHost(players, film, window, window.Film,
+            new FilmShell(open => shell.IsFilmOpen = open, tray.ShowWindow, tray.HideToTray, shell.OpenTitleBehind),
+            new SleepBlocker(screen: true));
+        if (window.TryGetPlatformHandle() is { } handle) _ = new FilmOnKeys(film, new WindowsMediaKeys(handle.Handle));
         _ = Task.Run(players.Warm);
         var closing = new ShellClosing(tray, services.GetService<PlayerExitPrompt>(), services.GetRequiredService<Core.Playback.IPlaybackService>());
         window.Closing += (sender, e) =>
