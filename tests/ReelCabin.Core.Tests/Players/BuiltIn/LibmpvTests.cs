@@ -320,6 +320,20 @@ public sealed class LibmpvTests : IDisposable
     }
 
     [Fact]
+    public async Task A_preview_that_failed_is_drawn_when_it_is_asked_for_again_later()
+    {
+        // As a drive that is slow to answer: the film can't be read at first.
+        var late = Path.Combine(_folder, "late.mkv");
+        await using var previews = new PreviewFrames(late, Connect) { AsksAgainAfter = TimeSpan.FromSeconds(1) };
+        Assert.Null(previews.At(TimeSpan.FromSeconds(11)));
+        await Task.Delay(500, Ct);
+        File.Copy(Film, late);
+        Assert.Null(previews.At(TimeSpan.FromSeconds(11)));
+
+        await Wait.UntilAsync(() => previews.At(TimeSpan.FromSeconds(11)) is not null);
+    }
+
+    [Fact]
     public async Task A_file_without_pictures_has_no_previews()
     {
         var text = Path.Combine(_folder, "notes.mkv");

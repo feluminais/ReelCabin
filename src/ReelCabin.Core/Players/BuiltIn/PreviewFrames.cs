@@ -26,7 +26,7 @@ public sealed class PreviewFrames : IAsyncDisposable
     public static readonly TimeSpan Step = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan IdleTime = TimeSpan.FromSeconds(30);
 
-    // A damaged place in a file, or a drive that sleeps. The next request gets a fresh try.
+    // A damaged place in a file, or a drive that sleeps.
     private static readonly TimeSpan DrawTimeout = TimeSpan.FromSeconds(10);
 
     private readonly string _file;
@@ -37,7 +37,7 @@ public sealed class PreviewFrames : IAsyncDisposable
     // Guarded by _gate.
     private readonly Dictionary<int, LinkedListNode<(int Cell, PreviewPicture Picture)>> _pictures = [];
     private readonly LinkedList<(int Cell, PreviewPicture Picture)> _byUse = new();
-    private readonly HashSet<int> _undrawable = [];
+    private readonly Dictionary<int, long> _failedAt = [];
     private int? _wanted;
     private Task? _drawing;
     private bool _disposed;
@@ -47,6 +47,9 @@ public sealed class PreviewFrames : IAsyncDisposable
         _file = file;
         _connect = connect;
     }
+
+    /// <summary>How long a place that couldn't be drawn is left alone. A drive can be slow for a moment, a damaged file stays damaged.</summary>
+    internal TimeSpan AsksAgainAfter { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>A picture asked for is there: ask <see cref="At"/> again. Raised on a background thread.</summary>
     public event Action? Ready;
@@ -67,7 +70,7 @@ public sealed class PreviewFrames : IAsyncDisposable
                 return found.Value.Picture;
             }
 
-            if (_disposed || _undrawable.Contains(cell)) return null;
+            if (_disposed || (_failedAt.TryGetValue(cell, out var failed) && Stopwatch.GetElapsedTime(failed) < AsksAgainAfter)) return null;
             _wanted = cell;
             _drawing ??= Task.Factory.StartNew(Draw, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
@@ -126,7 +129,15 @@ public sealed class PreviewFrames : IAsyncDisposable
                     lock (_gate) return _disposed;
                 });
                 Keep(cell, picture);
-                if (picture is not null) Ready?.Invoke();
+                if (picture is not null)
+                {
+                    Ready?.Invoke();
+                }
+                else if (session.IsBroken)
+                {
+                    session.Dispose();
+                    session = null;
+                }
             }
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -147,10 +158,11 @@ public sealed class PreviewFrames : IAsyncDisposable
         {
             if (picture is null)
             {
-                _undrawable.Add(cell);
+                _failedAt[cell] = Stopwatch.GetTimestamp();
                 return;
             }
 
+            _failedAt.Remove(cell);
             _pictures[cell] = _byUse.AddFirst((cell, picture));
             if (_byUse.Count <= Kept) return;
             _pictures.Remove(_byUse.Last!.Value.Cell);
@@ -187,6 +199,9 @@ public sealed class PreviewFrames : IAsyncDisposable
 
             _mpv.Command(0, MpvOptions.Open(file, 0));
         }
+
+        /// <summary>It gives no more pictures. Another one may.</summary>
+        public bool IsBroken => _failed;
 
         public PreviewPicture? Draw(double seconds, TimeSpan timeout, Func<bool> cancelled)
         {
