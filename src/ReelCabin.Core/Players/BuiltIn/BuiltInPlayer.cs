@@ -627,6 +627,7 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
     private void SendOpen()
     {
         _opened++;
+        Put(_state with { Tried = true });
         _seekWhenOpen = null;
         (_openId, _openTaken) = (++_lastId, false);
         _mpv?.Command(_openId, MpvOptions.Open(_source.File, Volatile.Read(ref _positionS)));
