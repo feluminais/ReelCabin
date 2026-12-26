@@ -45,7 +45,8 @@ public sealed class AppHost(
     FilePosters? filePosters = null,
     KeepAwake? awake = null,
     FieldsBackfill? fields = null,
-    MetadataRenewal? renewal = null)
+    MetadataRenewal? renewal = null,
+    WorkPause? pause = null)
 {
     // "Rescan library" scans every enabled folder again, and a scan that works clears the failure.
     private const string RescanHint = "Press Rescan library in the status bar to scan it again.";
@@ -109,6 +110,7 @@ public sealed class AppHost(
 
         updates?.Start(); // needs no library
         awake?.Start(playback, sharing);
+        pause?.Follow(playback);
         _startup = Task.Run(() => RunStartupAsync(_stopping.Token));
     }
 
@@ -292,7 +294,7 @@ public sealed class AppHost(
     public async Task<bool> ScanFolderAsync(LibraryFolder folder, CancellationToken ct)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _stopping.Token);
-        return await ScanAsync(folder, linked.Token).ConfigureAwait(false);
+        return await ScanAsync(folder, waits: null, linked.Token).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -329,11 +331,11 @@ public sealed class AppHost(
     }
 
     /// <returns>True when the scan worked.</returns>
-    private async Task<bool> ScanAsync(LibraryFolder folder, CancellationToken ct)
+    private async Task<bool> ScanAsync(LibraryFolder folder, WorkPause? waits, CancellationToken ct)
     {
         try
         {
-            var result = await scanner.ScanAsync(folder, ct).ConfigureAwait(false);
+            var result = await scanner.ScanAsync(folder, ct, waits).ConfigureAwait(false);
             library.RecordScan(folder.Id, result);
         }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -543,7 +545,7 @@ public sealed class AppHost(
         {
             ct.ThrowIfCancellationRequested();
             var folder = ReadAgain(line.Folders[i]);
-            var worked = folder is { Enabled: true } && await ScanAsync(folder, ct).ConfigureAwait(false);
+            var worked = folder is { Enabled: true } && await ScanAsync(folder, pause, ct).ConfigureAwait(false);
             line.Leave(i);
             if (worked) scanned(folder!);
         }

@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Avalonia;
 using Avalonia.Media.Imaging;
+using ReelCabin.Core.Playback;
 using Windows.Media.Editing;
 using Windows.Storage;
 using FileAttributes = System.IO.FileAttributes;
@@ -20,8 +21,10 @@ namespace ReelCabin.Desktop;
 /// <param name="dir">The folder the pictures are kept in.</param>
 /// <param name="grab">Takes the frame at a share of the file's length (0 to 1), as a picture file's bytes. Null when it can't. A test gives its own.</param>
 /// <param name="most">How many pictures are kept, about 30 KB each. Those shown longest ago are deleted first, and taken again when needed.</param>
+/// <param name="pause">Where a picture that has to be taken waits while something plays.</param>
 [SuppressMessage("Design", "CA1001", Justification = "A semaphore whose wait handle is never taken holds nothing to release.")]
-public sealed class EpisodeFrames(string dir, Func<string, double, CancellationToken, Task<byte[]?>>? grab = null, int most = 5000)
+public sealed class EpisodeFrames(string dir, Func<string, double, CancellationToken, Task<byte[]?>>? grab = null, int most = 5000,
+    WorkPause? pause = null)
 {
     private const int Width = 480;
 
@@ -48,6 +51,7 @@ public sealed class EpisodeFrames(string dir, Func<string, double, CancellationT
         if (IsKept(picture)) return picture;
         if (_without.ContainsKey(video)) return null;
 
+        if (pause is not null) await pause.WaitAsync(ct).ConfigureAwait(false);
         await _one.WaitAsync(ct).ConfigureAwait(false);
         try
         {

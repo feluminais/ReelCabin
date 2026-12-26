@@ -4,6 +4,7 @@ using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Party;
 using ReelCabin.Core.Playback;
 using ReelCabin.Core.Players;
+using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Updates;
@@ -70,13 +71,19 @@ public static class RemoteComposition
             sp.GetRequiredService<ActivityHub>()));
         services.AddSingleton(sp => new RemotePlaybackSource(
             sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<StreamProxy>(), sp.GetRequiredService<ProgressOutbox>()));
+        services.AddSingleton(sp => new BuiltInPlayers(AppContext.BaseDirectory, sp.GetRequiredService<StreamProxy>().SubtitlesOfAsync));
+        services.AddSingleton(sp => new StreamReconnect(
+            sp.GetRequiredService<BuiltInPlayers>(), sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new PlaybackService(
             sp.GetRequiredService<RemotePlaybackSource>(),
             sp.GetRequiredService<ProgressOutbox>(),
             sp.GetRequiredService<PlayerDetector>(),
             sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            time: sp.GetRequiredService<TimeProvider>()));
+            (player, tracks) => player.Id == PlayerDetector.BuiltInId
+                ? sp.GetRequiredService<BuiltInPlayers>().Create(tracks)
+                : PlayerSessionFactory.Create(player, tracks),
+            sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IPlaybackService>(sp => sp.GetRequiredService<PlaybackService>());
         services.AddSingleton<IPartyService>(sp => new RemotePartyService(sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<ConnectionMonitor>()));
 
@@ -93,7 +100,8 @@ public static class RemoteComposition
             sp.GetRequiredService<TimeProvider>(),
             sp.GetService<UpdateChecker>(),
             sp.GetRequiredService<ViewerAccount>(),
-            sp.GetRequiredService<KeepAwake>()));
+            sp.GetRequiredService<KeepAwake>(),
+            sp.GetRequiredService<StreamReconnect>()));
         services.AddSingleton<ITrayReason>(sp => new PlaybackTrayReason(sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<PlaybackService>()));
 
         services.AddSingleton(sp => new ViewerAccount(

@@ -1,5 +1,6 @@
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Parsing;
+using ReelCabin.Core.Playback;
 using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Scanning;
@@ -40,14 +41,16 @@ public sealed class LibraryWatcher : IDisposable
     private readonly TimeSpan _interval;
     private readonly TimeSpan _heldCheck;
     private readonly TimeProvider _time;
+    private readonly WorkPause? _pause;
     private readonly object _gate = new();
     private readonly Dictionary<int, Watch> _watches = [];
     private bool _started;
     private bool _disposed;
 
     /// <param name="time">The clock of the debounce, interval and held-file waits. Null is the system clock.</param>
+    /// <param name="pause">Where a rescan waits while something plays.</param>
     public LibraryWatcher(LibraryScanner scanner, FolderStore folders, ActivityHub hub, TimeSpan? debounce = null,
-        TimeSpan? interval = null, TimeSpan? heldCheck = null, TimeProvider? time = null)
+        TimeSpan? interval = null, TimeSpan? heldCheck = null, TimeProvider? time = null, WorkPause? pause = null)
     {
         _scanner = scanner;
         _folders = folders;
@@ -56,6 +59,7 @@ public sealed class LibraryWatcher : IDisposable
         _interval = interval ?? DefaultInterval;
         _heldCheck = heldCheck ?? DefaultHeldCheck;
         _time = time ?? TimeProvider.System;
+        _pause = pause;
     }
 
     /// <summary>Raised on a background thread after a folder's rescan finished, with the folder id.</summary>
@@ -274,7 +278,7 @@ public sealed class LibraryWatcher : IDisposable
         ScanResult? result = null;
         try
         {
-            result = await _scanner.ScanAsync(watch.Folder, watch.Cancel.Token).ConfigureAwait(false);
+            result = await _scanner.ScanAsync(watch.Folder, watch.Cancel.Token, _pause).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (watch.Cancel.IsCancellationRequested)
         {

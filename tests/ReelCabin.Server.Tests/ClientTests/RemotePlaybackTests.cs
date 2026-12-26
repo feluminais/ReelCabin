@@ -122,7 +122,7 @@ public sealed class RemotePlaybackTests
                 Players.Add(player);
                 return player;
             });
-            Source.StreamLost += (fileId, url, reason) => _ = Service.AbandonAsync(fileId, url, reason);
+            Urls.StreamFailed += (fileId, url, code) => _ = Service.AbandonAsync(fileId, url, Source.ReasonFor(code, fileId));
         }
 
         public LiveServer Live { get; }

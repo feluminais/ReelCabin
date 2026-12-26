@@ -14,6 +14,7 @@ using ReelCabin.Core.Metadata.Tmdb;
 using ReelCabin.Core.Party;
 using ReelCabin.Core.Playback;
 using ReelCabin.Core.Players;
+using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Probing;
 using ReelCabin.Core.Scanning;
 using ReelCabin.Core.Settings;
@@ -192,7 +193,8 @@ public static class Composition
             var images = sp.GetRequiredService<ImageCache>();
             return new PosterLoader(images.GetAsync);
         });
-        services.AddSingleton(_ => new EpisodeFrames(Path.Combine(paths.Images, "frames")));
+        services.AddSingleton<WorkPause>();
+        services.AddSingleton(sp => new EpisodeFrames(Path.Combine(paths.Images, "frames"), pause: sp.GetRequiredService<WorkPause>()));
 
         services.AddSingleton(sp => new FolderStore(sp.GetRequiredService<LibraryDatabase>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new FileStore(sp.GetRequiredService<LibraryDatabase>()));
@@ -204,7 +206,7 @@ public static class Composition
             sp.GetRequiredService<LibraryDatabase>(), sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new LibraryWatcher(
             sp.GetRequiredService<LibraryScanner>(), sp.GetRequiredService<FolderStore>(), sp.GetRequiredService<ActivityHub>(),
-            time: sp.GetRequiredService<TimeProvider>()));
+            time: sp.GetRequiredService<TimeProvider>(), pause: sp.GetRequiredService<WorkPause>()));
 
         services.AddSingleton<IFileProbe>(sp =>
         {
@@ -248,20 +250,23 @@ public static class Composition
             sp.GetRequiredService<MetadataRefresher>(),
             sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<WorkPause>()));
 
         services.AddSingleton(sp => new FilePosters(
             new FilePosterStore(sp.GetRequiredService<LibraryDatabase>()),
             sp.GetRequiredService<FileStore>(),
             sp.GetRequiredService<IFileProbe>(),
             sp.GetRequiredService<CustomPosters>(),
-            PosterPhoto.FromPicture));
+            PosterPhoto.FromPicture,
+            sp.GetRequiredService<WorkPause>()));
 
         services.AddSingleton(sp => new FieldsBackfill(
             sp.GetRequiredService<MetadataCache>(),
             sp.GetRequiredService<TitleStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<WorkPause>()));
 
         services.AddSingleton(sp =>
         {
@@ -272,14 +277,16 @@ public static class Composition
                 sp.GetRequiredService<TitleStore>(),
                 () => settings.Load().HasTmdbKey,
                 sp.GetRequiredService<ActivityHub>(),
-                sp.GetRequiredService<TimeProvider>());
+                sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<WorkPause>());
         });
 
         services.AddSingleton(sp => new SeasonsBackfill(
             sp.GetRequiredService<MetadataCache>(),
             sp.GetRequiredService<TitleStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<WorkPause>()));
 
         services.AddSingleton(sp =>
         {
@@ -347,13 +354,16 @@ public static class Composition
             sp.GetRequiredService<FileStore>(),
             sp.GetRequiredService<ProgressStore>(),
             sp.GetRequiredService<TitleTracksStore>()));
+        services.AddSingleton(_ => new BuiltInPlayers(AppContext.BaseDirectory));
         services.AddSingleton(sp => new PlaybackService(
             sp.GetRequiredService<LocalPlaybackSource>(),
             sp.GetRequiredService<LocalPlaybackSource>(),
             sp.GetRequiredService<PlayerDetector>(),
             sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ActivityHub>(),
-            (player, tracks) => PlayerSessionFactory.Create(player, tracks, sp.GetRequiredService<FileStore>().PathByName),
+            (player, tracks) => player.Id == PlayerDetector.BuiltInId
+                ? sp.GetRequiredService<BuiltInPlayers>().Create(tracks)
+                : PlayerSessionFactory.Create(player, tracks, sp.GetRequiredService<FileStore>().PathByName),
             sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IPlaybackService>(sp => sp.GetRequiredService<PlaybackService>());
         services.AddSingleton(sp =>
@@ -408,7 +418,8 @@ public static class Composition
         });
 
         services.AddSingleton(sp => new PlayerExitPrompt(
-            sp.GetRequiredService<IPlaybackService>(), sp.GetRequiredService<Dialogs>().AskClosePlayerAsync));
+            sp.GetRequiredService<IPlaybackService>(), sp.GetRequiredService<Dialogs>().AskClosePlayerAsync,
+            () => sp.GetRequiredService<BuiltInPlayers>().Current is not null));
         services.AddSingleton(sp =>
         {
             var dialogs = sp.GetRequiredService<Dialogs>();
@@ -448,7 +459,7 @@ public static class Composition
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
-    /// <summary>What every run of the app has, whoever's library it shows.</summary>
+    /// <summary>What every run of the app has, whoever's library it shows. Each adds its own <see cref="BuiltInPlayers"/>.</summary>
     internal static void AddBasics(IServiceCollection services, DataPaths paths, AppRestart? restart)
     {
         services.AddSingleton(TimeProvider.System);
@@ -472,7 +483,8 @@ public static class Composition
                 () => settings.Load().TmdbKey,
                 omdbKey: () => settings.Load().OmdbKey);
         });
-        services.AddSingleton(sp => PlayerDetector.CreateDefault(sp.GetRequiredService<ActivityHub>()));
+        services.AddSingleton(sp => PlayerDetector.CreateDefault(
+            sp.GetRequiredService<ActivityHub>(), () => sp.GetRequiredService<BuiltInPlayers>().IsAvailable));
         // One client for TMDB, the connectivity probe, images and the release check. It is created by hand, not through
         // IHttpClientFactory, whose default logging would write request URLs (with api_key) to the log.
         services.AddSingleton(_ => CreateHttpClient());

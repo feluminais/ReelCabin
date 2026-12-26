@@ -159,7 +159,10 @@ public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInf
         return null;
     }
 
-    private static (string? Language, string? Title, bool Forced) ParseSidecarTags(string videoStem, string extraFileName)
+    /// <summary>What the name of a file beside a video says about it: "Heat.forced.en.srt" is forced and English.</summary>
+    /// <param name="videoStem">The video's file name without its extension.</param>
+    /// <param name="extraFileName">The other file's name.</param>
+    public static (string? Language, string? Title, bool Forced) ParseSidecarTags(string videoStem, string extraFileName)
     {
         var withoutExt = Path.GetFileNameWithoutExtension(extraFileName);
         var rest = withoutExt.StartsWith(videoStem + ".", StringComparison.OrdinalIgnoreCase)

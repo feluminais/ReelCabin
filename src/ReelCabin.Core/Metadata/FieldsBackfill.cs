@@ -1,4 +1,5 @@
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Playback;
 using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Metadata;
@@ -15,12 +16,14 @@ public sealed class FieldsBackfill : IDisposable
     private readonly MetadataCache _cache;
     private readonly TitleStore _titles;
     private readonly LimitedRun _runs;
+    private readonly WorkPause? _pause;
     private readonly HashSet<(int Key, TitleKind Kind)> _failed = []; // read and written by the one run only
 
-    public FieldsBackfill(MetadataCache cache, TitleStore titles, ActivityHub hub, TimeProvider? time = null)
+    public FieldsBackfill(MetadataCache cache, TitleStore titles, ActivityHub hub, TimeProvider? time = null, WorkPause? pause = null)
     {
         _cache = cache;
         _titles = titles;
+        _pause = pause;
         _runs = new LimitedRun(FetchAsync, "Couldn't load title details", hub, time ?? TimeProvider.System);
     }
 
@@ -44,6 +47,7 @@ public sealed class FieldsBackfill : IDisposable
         foreach (var (key, kind) in _titles.Keyed())
         {
             ct.ThrowIfCancellationRequested();
+            if (_pause is not null) await _pause.WaitAsync(ct).ConfigureAwait(false);
             if (_failed.Contains((key, kind)) || _cache.Stored(key, kind) is not { } stored) continue;
             if (!_cache.LacksFields(stored))
             {

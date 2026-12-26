@@ -653,13 +653,15 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public string BrowseLabel => "Other program…";
 
-    /// <summary>The players found on this PC, MPC-HC first.</summary>
+    /// <summary>The players that can play here, the app's own first.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MpvIconPath), nameof(MpcIconPath), nameof(VlcIconPath))]
     public partial IReadOnlyList<PlayerInfo> Players { get; private set; } = [];
 
-    /// <summary>Where a player was found: its program file, or that it is a Microsoft Store app.</summary>
-    public static string PlaceOf(PlayerInfo player) => StoreApp.AppIdOf(player.ExePath) is null ? player.ExePath : "Microsoft Store app";
+    /// <summary>Where a player was found: its program file, or that it is a Microsoft Store app. Empty for the app's own.</summary>
+    public static string PlaceOf(PlayerInfo player) => player.Id == PlayerDetector.BuiltInId ? ""
+        : StoreApp.AppIdOf(player.ExePath) is null ? player.ExePath
+        : "Microsoft Store app";
 
     /// <summary><see cref="PlaceOf"/> for bindings.</summary>
     public static readonly IValueConverter PlayerPlace = new FuncValueConverter<PlayerInfo?, string>(p => p is null ? "" : PlaceOf(p));

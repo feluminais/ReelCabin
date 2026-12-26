@@ -1,5 +1,6 @@
 using System.Globalization;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Playback;
 using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Core.Metadata;
@@ -17,7 +18,8 @@ public sealed class ImdbBackfill(
     MetadataRefresher refresher,
     SettingsStore settings,
     ActivityHub hub,
-    TimeProvider time) : IDisposable
+    TimeProvider time,
+    WorkPause? pause = null) : IDisposable
 {
     /// <summary>How long a stalled job waits before it tries again, when the request limits do not say.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(10);
@@ -141,6 +143,7 @@ public sealed class ImdbBackfill(
                 foreach (var item in missing)
                 {
                     ct.ThrowIfCancellationRequested();
+                    if (pause is not null) await pause.WaitAsync(ct).ConfigureAwait(false);
                     var problem = await cache.CompleteImdbAsync(item.TmdbId, item.Kind, item.Season, ct).ConfigureAwait(false);
                     if (problem is null && ++answered % SyncEvery == 0) Sync();
                     if (problem?.IsAboutOneEntry == true) _failed.Add(item);
