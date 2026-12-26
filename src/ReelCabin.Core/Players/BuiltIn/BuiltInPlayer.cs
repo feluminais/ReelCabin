@@ -850,7 +850,8 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
                 break;
             case MpvProperty.ChapterList:
                 var chapters = MpvLists.Chapters(value);
-                Update(state => state with { Chapters = chapters });
+                // A film opened again in another version has none of its own, and none at all until it is open.
+                if (chapters.Count > 0) Update(state => state with { Chapters = chapters });
                 break;
         }
     }

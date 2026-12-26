@@ -277,6 +277,7 @@ public class BuiltInPlayerTests
         const string Smaller = "http://127.0.0.1:1/a/index.m3u8";
         await using var player = await OpenAsync(Player());
         _mpv.Listener.Text(MpvProperty.TrackList, """[{"id":2,"type":"audio","selected":true},{"id":3,"type":"sub","selected":true}]""");
+        _mpv.Listener.Text(MpvProperty.ChapterList, """[{"title":"Opening","time":0},{"title":"The Detail","time":60}]""");
         _mpv.Listener.Number(MpvProperty.TimePos, 1234.5);
         _mpv.Clear();
         var change = player.ReopenAsync(Smaller, null, [new SubtitleFile("http://127.0.0.1:1/a/0.ass", "Signs", "eng")], Ct);
@@ -287,6 +288,10 @@ public class BuiltInPlayerTests
         await SentAsync("sid=3");
         Assert.Contains("sub-add http://127.0.0.1:1/a/0.ass auto Signs eng", _mpv.Sent);
         Assert.DoesNotContain(_mpv.Sent, sent => sent.StartsWith("aid=", StringComparison.Ordinal));
+
+        // A converted film has no chapters of its own.
+        _mpv.Listener.Text(MpvProperty.ChapterList, "[]");
+        Assert.Equal(["Opening", "The Detail"], player.State.Chapters.Select(c => c.Title));
 
         // One that can't be opened leaves the film as it was.
         _mpv.Clear();
