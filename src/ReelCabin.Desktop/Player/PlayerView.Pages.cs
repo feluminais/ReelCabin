@@ -73,6 +73,9 @@ public partial class PlayerView
 
     private void ToMini()
     {
+        if (_model is not { Problem: null, IsBeforeStart: false }) return;
+        ClosePanel();
+        MiniRequested?.Invoke();
     }
 
     private void OnChat(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

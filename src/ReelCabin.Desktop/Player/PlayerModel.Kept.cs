@@ -76,6 +76,8 @@ public sealed partial class PlayerModel
 
     public void SetSubtitlesAfterSkip(bool on) => Keep(_settings with { SubtitlesAfterSkip = on });
 
+    public void SetMiniCorner(ScreenCorner corner) => Keep(_settings with { MiniCorner = corner });
+
     public void ToggleTimeLeft() => Keep(_settings with { ShowTimeLeft = !_settings.ShowTimeLeft });
 
     /// <summary>Counts the end time to the credits, or to the very end. Nothing when they are the same.</summary>

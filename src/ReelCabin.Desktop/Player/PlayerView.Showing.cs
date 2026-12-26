@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using ReelCabin.Desktop.Sizing;
 
 namespace ReelCabin.Desktop.Player;
 
@@ -13,8 +12,6 @@ public partial class PlayerView
     private static readonly TimeSpan HideAfter = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan HideAfterLeaving = TimeSpan.FromSeconds(0.5);
     private static readonly TimeSpan PeekLasts = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan LoadingShowsAfter = TimeSpan.FromSeconds(0.3);
-    private static readonly TimeSpan BufferingShowsAfter = TimeSpan.FromSeconds(0.5);
     private static readonly Cursor NoCursor = new(StandardCursorType.None);
 
     private enum Controls
@@ -29,24 +26,18 @@ public partial class PlayerView
     private Controls _controls;
     private Fade _overlay = null!;
     private Fade _strip = null!;
-    private Fade _news = null!;
     private UiTimer _hide = null!;
     private UiTimer _peek = null!;
-    private UiTimer _newsOver = null!;
-    private UiTimer _busy = null!;
     private long _pokedAt;
     private TimeSpan _hideAfter = HideAfter;
     private bool _overControl;
-    private PlayerNews? _note;
-    private bool _busyWaited;
 
     private void ListenToTime(TimeProvider time)
     {
-        (_overlay, _strip, _news) = (new Fade(Overlay, time), new Fade(Strip, time), new Fade(News, time));
+        (_overlay, _strip) = (new Fade(Overlay, time), new Fade(Strip, time));
+        News.Attach(time);
         _hide = new UiTimer(time, OnHideDue);
         _peek = new UiTimer(time, () => { if (_controls == Controls.Peek) SetControls(Controls.Hidden); });
-        _newsOver = new UiTimer(time, () => { _note = null; UpdateNews(); });
-        _busy = new UiTimer(time, () => { _busyWaited = true; UpdateCentre(); });
     }
 
     /// <summary>The film stands still, or the viewer is at something, so the controls stay.</summary>
@@ -150,8 +141,9 @@ public partial class PlayerView
         Cursor = null;
         _overlay.Snap(true);
         _strip.Snap(true);
-        _news.Snap(false);
-        (_note, _steppedFrame) = (null, false);
+        News.Clear();
+        _steppedFrame = false;
+        CoverSubtitles();
         Poke();
     }
 
@@ -160,15 +152,16 @@ public partial class PlayerView
         ClosePanel();
         PutCardAway();
         if (_showsInfo) ToggleInfo();
-        foreach (var timer in (UiTimer[])[_hide, _peek, _newsOver, _busy, _minute]) timer.Stop();
+        foreach (var timer in (UiTimer[])[_hide, _peek, _minute]) timer.Stop();
+        Busy.Stop();
+        News.Clear();
         Follow(null);
         _controls = Controls.Hidden;
         _overlay.Snap(false);
         _strip.Snap(false);
-        _news.Snap(false);
         Preview.IsVisible = false;
         Cursor = null;
-        _note = null;
+        CoverSubtitles(); // in the small window they have their own place
     }
 
     private void CoverSubtitles()
@@ -177,59 +170,26 @@ public partial class PlayerView
         player.CoverBottom(_controls == Controls.Hidden || !Bottom.IsVisible ? 0 : Math.Min(0.6, (BottomHeight + SubtitleGap) * UiScale / Bounds.Height));
     }
 
-    // A wait shows only once it is one: most are over before that.
     private void UpdateCentre()
     {
         if (_model is not { } model) return;
         ShowProblem(model.Problem);
         ShowLobby(model.IsBeforeStart && model.Problem is null);
-        var waits = !model.IsBeforeStart && (model.IsLoading || model.IsBuffering);
-        if (!waits)
-        {
-            _busy.Stop();
-            _busyWaited = false;
-        }
-        else if (!_busyWaited && !_busy.IsRunning)
-        {
-            _busy.Start(model.IsLoading ? LoadingShowsAfter : BufferingShowsAfter);
-        }
-
-        var shows = waits && _busyWaited;
-        BusyDisc.Background = model.IsLoading ? null : DiscBrush;
-        BusyDisc.IsVisible = !StillMotion.On;
-        BusyNote.IsVisible = StillMotion.On;
-        BusyText.Text = shows ? model.IsLoading ? "Loading" : "Buffering" : "";
-        Busy.IsVisible = shows;
+        Busy.Refresh();
     }
-
-    private static readonly Avalonia.Media.IBrush DiscBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Colors.Black, 0.6).ToImmutable();
 
     private void Tell(PlayerNews news)
     {
-        if (_controls == Controls.Shown && !news.Always) return;
-        _note = news;
-        _newsOver.Start(news.Lasts);
-        UpdateNews();
-    }
-
-    // What was just pressed goes before what stays.
-    private void UpdateNews()
-    {
-        if (_model is not { } model) return;
-        var news = model.Problem is null ? _note ?? Standing(model) : null;
-        if (news is not null)
-        {
-            NewsGlyph.Icon = news.Icon;
-            NewsGlyph.IsVisible = news.Icon is not null;
-            NewsSpinner.IsVisible = news.Waits && !StillMotion.On;
-            NewsText.Text = news.Text;
-        }
-
-        _news.Set(news is not null);
+        if (!_isOn || _controls == Controls.Shown && !news.Always) return;
+        News.Say(news);
         if (_showsInfo) PlaceNews();
     }
 
-    private static PlayerNews? Standing(PlayerModel model) =>
-        model.IsHeldFast ? new PlayerNews(PlayerModel.SpeedText(model.Tuning.Speed), FilmIcon.Fast)
-        : model.InRoom && !model.IsBeforeStart ? model.RoomNews : null;
+    private void UpdateNews()
+    {
+        if (_model is not { } model) return;
+        if (model.Problem is null) News.Stand(model.StandingNews);
+        else News.Clear();
+        if (_showsInfo) PlaceNews();
+    }
 }

@@ -4,7 +4,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Desktop.Sizing;
@@ -32,6 +31,7 @@ public partial class PlayerView : UserControl
     private BuiltInPlayer? _followed;
     private WindowState _before;
     private int _timeWaits;
+    private bool _isOn;
     private long _soughtAt;
     private IReadOnlyList<FilmMark>? _marks;
 
@@ -81,6 +81,9 @@ public partial class PlayerView : UserControl
     /// <summary>The viewer wants the library back.</summary>
     public event Action? CloseRequested;
 
+    /// <summary>The film goes on in a small window.</summary>
+    public event Action? MiniRequested;
+
     /// <summary>The window's "Close to tray" was pressed in the player.</summary>
     public event Action? ToTrayRequested;
 
@@ -102,6 +105,7 @@ public partial class PlayerView : UserControl
         var time = model.Parts.Time;
         _minute = new UiTimer(time, UpdateEnds);
         ListenToTime(time);
+        Busy.Attach(model);
         model.Changed += Update;
         model.Told += Tell;
     }
@@ -111,6 +115,19 @@ public partial class PlayerView : UserControl
     {
         Picture = null;
         _marks = null;
+        TakeOver();
+    }
+
+    /// <summary>The film comes back from the small window.</summary>
+    public void Show(FilmPicture? picture)
+    {
+        Picture = picture;
+        TakeOver();
+    }
+
+    private void TakeOver()
+    {
+        _isOn = true;
         _overControl = false;
         FollowSize();
         SnapControls();
@@ -118,9 +135,10 @@ public partial class PlayerView : UserControl
         Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Loaded);
     }
 
-    /// <summary>The viewer went back to the library, and the window is what it was before.</summary>
+    /// <summary>The window shows the library again, and is what it was before the film.</summary>
     public void Hide()
     {
+        _isOn = false;
         Picture = null;
         StopShowing();
         if (Window is { WindowState: WindowState.FullScreen } window) window.WindowState = _before;
@@ -165,13 +183,7 @@ public partial class PlayerView : UserControl
         }
     }
 
-    // A film is dark. The Light theme's place takes the Dark one, as on the phone.
-    private void FollowTheme()
-    {
-        var theme = ActualThemeVariant;
-        while (theme is not null && theme != ThemeVariant.Dark) theme = theme.InheritVariant;
-        DarkScope.RequestedThemeVariant = theme is null ? ThemeVariant.Dark : ActualThemeVariant;
-    }
+    private void FollowTheme() => DarkScope.RequestedThemeVariant = Appearance.OverFilm(ActualThemeVariant);
 
     private void OnWindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
@@ -183,7 +195,7 @@ public partial class PlayerView : UserControl
     /// <summary>Everything but the time, after something changed. With the controls hidden, only what shows without them.</summary>
     private void Update()
     {
-        if (_model is not { } model) return;
+        if (!_isOn || _model is not { } model) return;
         Follow(model.Player);
         UpdateCentre();
         UpdateNews();

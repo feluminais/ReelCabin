@@ -140,11 +140,11 @@ public sealed class PlayerShowingTests
         rig.Pass(4);
         rig.Press(PhysicalKey.ArrowDown);
         Assert.True(rig.View.News.IsVisible);
-        Assert.Equal("95%", rig.View.NewsText.Text);
+        Assert.Equal("95%", rig.View.News.Text);
         rig.Press(PhysicalKey.BracketRight);
-        Assert.Equal("1.25×", rig.View.NewsText.Text);
+        Assert.Equal("1.25×", rig.View.News.Text);
         rig.Press(PhysicalKey.S);
-        Assert.Equal("English", rig.View.NewsText.Text);
+        Assert.Equal("English", rig.View.News.Text);
         rig.Pass(1);
         rig.Pass(0.4);
         Assert.False(rig.View.News.IsVisible);

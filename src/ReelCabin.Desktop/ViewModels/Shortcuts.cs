@@ -82,6 +82,7 @@ public static class Shortcuts
             new("Episodes", "E"),
             new("Next episode", "Shift+N"),
             new("Full screen", "F", "F11"),
+            new("Mini player", "I"),
             new("One frame back or forward, while paused", ",", "."),
             new("Close the panel, leave full screen, then go back", "Esc"),
         ]),

@@ -18,6 +18,14 @@ public static class Appearance
     /// <summary>The themes chosen by name, each built on Dark.</summary>
     public static IReadOnlyList<ThemeVariant> Named { get; } = [StarPlatinum, Haze, Gruvbox];
 
+    /// <summary>The variant for what is drawn over a film, which is dark: the app's own, or Dark in the place of Light.</summary>
+    public static ThemeVariant OverFilm(ThemeVariant app)
+    {
+        ThemeVariant? theme = app;
+        while (theme is not null && theme != ThemeVariant.Dark) theme = theme.InheritVariant;
+        return theme is null ? ThemeVariant.Dark : app;
+    }
+
     public static ThemeVariant Resolve(string? id) => id switch
     {
         LightId => ThemeVariant.Light,

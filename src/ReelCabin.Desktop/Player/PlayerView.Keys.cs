@@ -25,63 +25,22 @@ public partial class PlayerView
 
     private bool Press(PlayerModel model, KeyEventArgs e)
     {
-        switch (e.KeyModifiers)
+        if (FilmKeys.Press(model, e, out var moved))
         {
-            case KeyModifiers.Control when e.Key is Key.Left or Key.Right:
-                if (model.StepChapter(forward: e.Key == Key.Right)) Peek();
-                return true;
-            case KeyModifiers.Shift when e.Key == Key.N:
-                model.PlayNext();
-                return true;
-            case KeyModifiers.None:
-                break;
-            default:
-                return false;
+            if (moved) Peek();
+            return true;
         }
 
-        // The four keys beside the letters go by their place, which every layout has.
-        switch (e.PhysicalKey)
+        if (e.KeyModifiers != KeyModifiers.None) return false;
+        if (e.PhysicalKey is PhysicalKey.Comma or PhysicalKey.Period)
         {
-            case PhysicalKey.BracketLeft or PhysicalKey.BracketRight:
-                model.StepSpeed(e.PhysicalKey == PhysicalKey.BracketRight ? 1 : -1);
-                return true;
-            case PhysicalKey.Comma or PhysicalKey.Period:
-                StepFrame(model, forward: e.PhysicalKey == PhysicalKey.Period);
-                return true;
+            StepFrame(model, forward: e.PhysicalKey == PhysicalKey.Period);
+            return true;
         }
 
-        switch (e.Key)
-        {
-            case Key.Space or Key.K:
-                model.PlayOrPause();
-                return true;
-            case Key.Left or Key.J:
-                Skip(model, -1);
-                return true;
-            case Key.Right or Key.L:
-                Skip(model, 1);
-                return true;
-            case Key.Up or Key.Down:
-                model.StepVolume(e.Key == Key.Up ? 1 : -1);
-                return true;
-            case Key.M:
-                model.ToggleMute();
-                return true;
-            case Key.S:
-                model.ToggleSubtitles();
-                return true;
-            case Key.F or Key.F11:
-                ToggleFullScreen();
-                return true;
-            default:
-                return PressForPanel(model, e.Key);
-        }
-    }
-
-    private void Skip(PlayerModel model, int steps)
-    {
-        model.SkipBy(steps);
-        if (model is { IsOpen: true, CanSteer: true }) Peek();
+        if (e.Key is not (Key.F or Key.F11)) return PressForPanel(model, e.Key);
+        ToggleFullScreen();
+        return true;
     }
 
     // The frame is what the viewer wants to see, so nothing covers it.

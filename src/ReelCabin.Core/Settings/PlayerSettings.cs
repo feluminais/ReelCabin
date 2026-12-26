@@ -1,6 +1,16 @@
+using System.Text.Json.Serialization;
 using ReelCabin.Core.Remote;
 
 namespace ReelCabin.Core.Settings;
+
+[JsonConverter(typeof(JsonStringEnumConverter<ScreenCorner>))]
+public enum ScreenCorner
+{
+    BottomRight,
+    BottomLeft,
+    TopRight,
+    TopLeft,
+}
 
 /// <summary>What the built-in player keeps from one film to the next.</summary>
 public sealed record PlayerSettings
@@ -42,6 +52,9 @@ public sealed record PlayerSettings
 
     /// <summary>100 is the subtitles' own place at the bottom, 0 the top.</summary>
     public int SubtitlePosition { get; init; } = 100;
+
+    /// <summary>Where the mini player was left.</summary>
+    public ScreenCorner MiniCorner { get; init; }
 
     /// <summary>
     /// The same values with what the settings page alone sets taken from <paramref name="page"/>. The player writes the rest while

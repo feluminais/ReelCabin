@@ -93,9 +93,10 @@ public sealed partial class PlayerModel
             ? PartyReconciler.RestrictedNotice
             : PartyReconciler.HostOnlyNotice;
 
-    /// <summary>What goes on in the room that the viewer has to know, for as long as it lasts.</summary>
-    public PlayerNews? RoomNews =>
-        Room is not { } room ? null
+    /// <summary>What the viewer has to know for as long as it lasts: the higher speed, or what goes on in the room.</summary>
+    public PlayerNews? StandingNews =>
+        IsHeldFast ? new PlayerNews(SpeedText(Tuning.Speed), FilmIcon.Fast)
+        : Room is not { Started: true } room ? null
         : _parts.Party!.OutOfSync ? new PlayerNews(PartyBarViewModel.OutOfSyncText)
         : room.WaitingFor is { } name && room.Members.FirstOrDefault(m => m.Id == room.You)?.Name != name
             ? new PlayerNews($"Waiting for {name}") { Waits = true }
@@ -210,6 +211,9 @@ public sealed partial class PlayerModel
         if (episode.FileId != _fileId && !InRoom) PlayFile(episode.FileId);
     }
 
+    /// <summary>The next film was asked for here, in the player, and not in the library.</summary>
+    public bool IsStarting { get; private set; }
+
     /// <summary>The library knows the file, so it can be started again or in another player.</summary>
     public bool CanPlayAgain => _fileId is not null;
 
@@ -251,7 +255,9 @@ public sealed partial class PlayerModel
         if (fileId is not { } id) return;
         SaveNow(); // the next film starts with it
         var playback = _parts.Playback;
+        IsStarting = true;
         await WatchAsync(Task.Run(() => playback.PlayAsync(id, fromStart: false, CancellationToken.None, playerId)), "The film didn't start");
+        IsStarting = false;
     }
 
     // On any thread. One update waits at a time, however many changes come before it runs.

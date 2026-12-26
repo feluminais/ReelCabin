@@ -107,7 +107,7 @@ public sealed class PlayerInputTests
         rig.Window.MouseDown(at, MouseButton.Left);
         rig.Pass(0.6);
         Assert.Equal(2, rig.Player.Tuning.Speed);
-        Assert.Equal("2×", rig.View.NewsText.Text);
+        Assert.Equal("2×", rig.View.News.Text);
         rig.Window.MouseMove(new Point(700, 320)); // on its way, a hand moves
         rig.Settle();
         Assert.False(rig.View.Overlay.IsHitTestVisible);

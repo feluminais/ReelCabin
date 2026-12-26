@@ -144,7 +144,7 @@ internal sealed class FilmRig : IDisposable
     }
 
     /// <summary>Saves the window for a person to look at, once everything that fades or slides has come to its end.</summary>
-    public async Task SaveAsync(string name)
+    public async Task SaveAsync(string name, Window? window = null)
     {
         if (Environment.GetEnvironmentVariable("REELCABIN_SHOTS") is not { Length: > 0 }) return;
         for (var i = 0; i < 12; i++)
@@ -154,7 +154,7 @@ internal sealed class FilmRig : IDisposable
             Settle();
         }
 
-        Frames.Save(Window, "player-" + name);
+        Frames.Save(window ?? Window, "player-" + name);
     }
 
     public void Settle()

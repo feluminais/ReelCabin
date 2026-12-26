@@ -98,7 +98,7 @@
                                             </Panel>
                                         </Button>
                                         <Button x:Name="MiniButton" Classes="film" player:RowPanel.Right="True" player:RowPanel.Order="3"
-                                                IsVisible="False" Click="OnMini">
+                                                Click="OnMini">
                                             <player:Glyph Icon="{x:Static player:FilmIcon.Mini}" />
                                         </Button>
                                         <Button x:Name="MoreButton" Classes="film" player:RowPanel.Right="True" Click="OnMore">
@@ -128,25 +128,10 @@
                         </Panel>
 
                         <Panel x:Name="Centre" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Panel x:Name="Busy" IsVisible="False" IsHitTestVisible="False">
-                                <Border x:Name="BusyDisc" Width="64" Height="64" CornerRadius="32" Background="#99000000">
-                                    <player:Spinner x:Name="BusySpinner" Width="32" Height="32" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <Border x:Name="BusyNote" Classes="filmNote" Padding="12,7">
-                                    <TextBlock x:Name="BusyText" FontSize="14" AutomationProperties.LiveSetting="Polite" />
-                                </Border>
-                            </Panel>
+                            <player:WaitMark x:Name="Busy" />
                         </Panel>
 
-                        <Border x:Name="News" Classes="filmNote" Margin="8,52,8,0" Padding="12,7" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                IsVisible="False" IsHitTestVisible="False">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <player:Glyph x:Name="NewsGlyph" VerticalAlignment="Center" />
-                                <player:Spinner x:Name="NewsSpinner" Width="14" Height="14" VerticalAlignment="Center" IsVisible="False" />
-                                <TextBlock x:Name="NewsText" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           AutomationProperties.LiveSetting="Polite" />
-                            </StackPanel>
-                        </Border>
+                        <player:NewsLine x:Name="News" Margin="8,52,8,0" HorizontalAlignment="Center" VerticalAlignment="Top" />
 
                         <panels:PanelHost x:Name="PanelLayer" />
                     </Panel>

@@ -38,6 +38,8 @@ public sealed class FilmHost
     private int _pictures;
     private bool _screenHeld;
     private int? _shownTitle;
+    private string? _room;
+    private MiniPlayer? _mini;
 
     /// <param name="players">The app's built-in players. They can play from here on.</param>
     /// <param name="model">What the controls show and do.</param>
@@ -53,6 +55,7 @@ public sealed class FilmHost
         players.PictureWanted += OnPictureWanted;
         model.Changed += OpenTitlePage;
         view.CloseRequested += Close;
+        view.MiniRequested += ShowInMini;
         view.ToTrayRequested += shell.ToTray;
         window.Closed += (_, _) => Close();
         window.PropertyChanged += (_, e) =>
@@ -61,6 +64,9 @@ public sealed class FilmHost
             if (e.Property == Visual.IsVisibleProperty && !window.IsVisible) Rest();
         };
     }
+
+    /// <summary>The small window, while the film is in it.</summary>
+    internal MiniPlayer? Mini => _mini;
 
     private void OnPictureWanted(BuiltInPlayer player)
     {
@@ -73,11 +79,23 @@ public sealed class FilmHost
     {
         try
         {
-            (_player, _pictures) = (player, 0);
-            _shell.BringUp();
-            _model.Show(player);
-            _view.Show();
-            _shell.Covers(true);
+            // The next film stays in the small window. One that was started in the library takes the main one.
+            var staysSmall = _mini is not null && (_model.IsStarting || _room is not null && _model.Room?.Id == _room);
+            (_player, _pictures, _room) = (player, 0, _model.Room?.Id);
+            if (staysSmall)
+            {
+                _mini!.Picture = null;
+                _model.Show(player);
+            }
+            else
+            {
+                EndMini();
+                _shell.BringUp();
+                _model.Show(player);
+                _view.Show();
+                _shell.Covers(true);
+            }
+
             await OpenPictureAsync(player);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -102,7 +120,49 @@ public sealed class FilmHost
         {
             if (_player == player) _ = OpenPictureAsync(player);
         });
-        if (_player == player) _view.Picture = picture;
+        if (_player == player) Picture = picture;
+    }
+
+    /// <summary>The film's picture, in the window that shows it.</summary>
+    private FilmPicture? Picture
+    {
+        set
+        {
+            if (_mini is { } mini) mini.Picture = value;
+            else _view.Picture = value;
+        }
+    }
+
+    private void ShowInMini()
+    {
+        if (_player is null || _mini is not null) return;
+        _mini = new MiniPlayer(_model);
+        _mini.ReturnRequested += ShowInMain;
+        _mini.Closed += (sender, _) =>
+        {
+            if (ReferenceEquals(sender, _mini)) Close(); // by the viewer, and not because the film moved on
+        };
+        _mini.Picture = _view.Picture;
+        _mini.ShowBeside(_window);
+        _view.Hide();
+        _shell.Covers(false);
+    }
+
+    private void ShowInMain()
+    {
+        if (_player is null || _mini is not { } mini) return;
+        _shell.BringUp();
+        _view.Show(mini.Picture);
+        _shell.Covers(true);
+        EndMini();
+        OpenTitlePage();
+    }
+
+    private void EndMini()
+    {
+        var mini = _mini;
+        _mini = null;
+        mini?.Close();
     }
 
     // Pressed Back or Escape, or closed the window: the library is back at once, and the player ends behind it.
@@ -113,10 +173,10 @@ public sealed class FilmHost
         player.Close();
     }
 
-    // The window went to the tray. The film waits there, unless a room's host has it.
+    // The window went to the tray. The film waits there, unless a room's host has it, or it plays in a window of its own.
     private void Rest()
     {
-        if (_player is null) return;
+        if (_player is null || _mini is not null) return;
         if (_model.InRoom && !_model.CanSteer) Close();
         else _model.Pause();
     }
@@ -125,7 +185,7 @@ public sealed class FilmHost
     {
         if (_player != player) return;
         KeepScreenOn(null);
-        _view.Picture = null;
+        Picture = null;
         _model.Unfollow();
         if (player.State.Failed || _model.Problem is not null) return; // the page says why, until the viewer leaves it
 
@@ -137,16 +197,17 @@ public sealed class FilmHost
     {
         (_player, _shownTitle) = (null, null);
         KeepScreenOn(null);
+        EndMini();
         _view.Hide();
         _model.Leave();
         _players.Tuning = _model.Kept(new PlayerTuning()); // speed, delays and the picture's fit are this sitting's
         _shell.Covers(false);
     }
 
-    // Behind the film, where its page has time to load.
+    // Behind the film, where its page has time to load. With the film in a small window the library is in use.
     private void OpenTitlePage()
     {
-        if (_player is null || _model.Facts?.TitleId is not { } title || title == _shownTitle) return;
+        if (_player is null || _mini is not null || _model.Facts?.TitleId is not { } title || title == _shownTitle) return;
         _shownTitle = title;
         _shell.ShowTitle(title);
     }

@@ -48,6 +48,9 @@ public partial class PlayerView
             case Key.E when model.IsOpen && EpisodesButton.IsVisible:
                 TogglePanel(Row.IsDropped(EpisodesButton) ? MoreButton : EpisodesButton, m => Episodes(m), byKey: true);
                 return true;
+            case Key.I:
+                ToMini();
+                return true;
             default:
                 return false;
         }
