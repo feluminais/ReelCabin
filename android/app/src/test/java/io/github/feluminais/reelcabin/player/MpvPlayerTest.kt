@@ -76,6 +76,15 @@ class MpvPlayerTest {
         assertEquals("access-references=yes,aid=auto,sid=3", loadCommand(PLAYLIST, PickedTracks(audio = null, subtitle = 3)).last())
     }
 
+    // Found on the emulator: a subtitle picked on pause stayed invisible until the film moved.
+    @Test
+    fun SubtitlePickedOnPause_IsDrawnByGoingToTheSamePlace() {
+        assertEquals(listOf("seek", "12.500", "absolute+exact"), redrawOnPause(paused = true, ended = false, positionS = 12.5)?.toList())
+        assertEquals(null, redrawOnPause(paused = false, ended = false, positionS = 12.5))
+        assertEquals(null, redrawOnPause(paused = true, ended = true, positionS = 12.5))
+        assertEquals(null, redrawOnPause(paused = true, ended = false, positionS = null))
+    }
+
     // What mpv would pick from inside the file, when the film starts at a quality that has none inside.
     @Test
     fun SubtitleAmong_IsWhatTheLanguagesAskFor() {

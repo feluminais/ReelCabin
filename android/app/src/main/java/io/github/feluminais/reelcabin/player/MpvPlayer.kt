@@ -321,7 +321,12 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
     }
 
     private fun MPVLib.pickSubtitle(id: Int?) {
-        if (id == null) setPropertyString("sid", "no") else setPropertyInt("sid", id)
+        if (id == null) {
+            setPropertyString("sid", "no")
+            return
+        }
+        setPropertyInt("sid", id)
+        redrawOnPause(getPropertyBoolean(PAUSE), getPropertyBoolean(EOF_REACHED), getPropertyDouble(TIME_POS))?.let { command(it) }
     }
 
     // A file that couldn't be opened leaves mpv with nothing to do. Asked in turn with the loads: one that was only
@@ -419,6 +424,13 @@ internal fun loadCommand(url: String, tracks: PickedTracks?): Array<String> {
     }
     return if (options.isEmpty()) arrayOf("loadfile", url) else arrayOf("loadfile", url, "replace", "-1", options.joinToString(","))
 }
+
+/**
+ * On pause mpv draws once when a subtitle is picked, and the lines it reads after that stay invisible. Going to the same
+ * place draws them. Null when the film draws by itself, or has ended, where going anywhere would undo the end.
+ */
+internal fun redrawOnPause(paused: Boolean?, ended: Boolean?, positionS: Double?): Array<String>? =
+    if (paused != true || ended == true || positionS == null) null else arrayOf("seek", seconds(positionS), "absolute+exact")
 
 internal fun seconds(value: Double): String = String.format(Locale.ROOT, "%.3f", value.coerceAtLeast(0.0))
 
