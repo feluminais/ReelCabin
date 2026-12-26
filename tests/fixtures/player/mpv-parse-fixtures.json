@@ -1,0 +1,55 @@
+{
+  "about": "mpv's track-list and chapter-list as it sends them (text holding JSON), and what both players read from them. PlayerSpecTests.cs and PlayerSpecTest.kt check it. A null text is mpv having no value.",
+  "trackLists": [
+    {
+      "name": "a film with a subtitle file beside it",
+      "text": "[{\"id\":1,\"type\":\"video\",\"src-id\":0,\"albumart\":false,\"default\":true,\"external\":false,\"selected\":true,\"codec\":\"h264\",\"demux-w\":1280,\"demux-h\":720},{\"id\":1,\"type\":\"audio\",\"lang\":\"eng\",\"title\":\"Stereo\",\"selected\":true,\"codec\":\"aac\",\"demux-channel-count\":2},{\"id\":2,\"type\":\"audio\",\"selected\":false,\"codec\":\"ac3\"},{\"id\":1,\"type\":\"sub\",\"lang\":\"ukr\",\"selected\":false,\"codec\":\"subrip\",\"external\":true,\"external-filename\":\"http://127.0.0.1:1/0/Heat.uk.srt\"}]",
+      "tracks": [
+        { "id": 1, "kind": "Video", "language": null, "title": null, "codec": "h264", "selected": true },
+        { "id": 1, "kind": "Audio", "language": "eng", "title": "Stereo", "codec": "aac", "selected": true },
+        { "id": 2, "kind": "Audio", "language": null, "title": null, "codec": "ac3", "selected": false },
+        { "id": 1, "kind": "Subtitle", "language": "ukr", "title": null, "codec": "subrip", "selected": false }
+      ],
+      "picked": { "audio": 1, "subtitle": null }
+    },
+    {
+      "name": "subtitles on, and a kind of track nobody shows",
+      "text": "[{\"id\":2,\"type\":\"audio\",\"lang\":null,\"selected\":true},{\"id\":3,\"type\":\"data\"},{\"id\":4,\"type\":\"sub\",\"title\":\"Signs\",\"forced\":true,\"selected\":true}]",
+      "tracks": [
+        { "id": 2, "kind": "Audio", "language": null, "title": null, "codec": null, "selected": true },
+        { "id": 4, "kind": "Subtitle", "language": null, "title": "Signs", "codec": null, "selected": true }
+      ],
+      "picked": { "audio": 2, "subtitle": 4 }
+    },
+    { "name": "no file", "text": "[]", "tracks": [], "picked": null },
+    { "name": "no value", "text": null, "tracks": [], "picked": null },
+    { "name": "not JSON", "text": "not json", "tracks": [], "picked": null },
+    { "name": "not a list", "text": "{\"id\":1,\"type\":\"audio\"}", "tracks": [], "picked": null },
+    { "name": "one entry without a number", "text": "[{\"id\":1,\"type\":\"audio\"},{\"type\":\"sub\"}]", "tracks": [], "picked": null }
+  ],
+  "chapterLists": [
+    {
+      "name": "times as titles, out of order",
+      "text": "[{\"title\":\"00:07:12.015\",\"time\":432.015},{\"title\":\"00:00:00.000\",\"time\":0.0},{\"title\":\" Opening \",\"time\":95.5},{\"title\":\"  \",\"time\":600.0},{\"title\":\"1:02:03\",\"time\":3723.0},{\"time\":4000.0},{\"title\":\"12:30\",\"time\":4100.0},{\"title\":\"7:12,5\",\"time\":4200.0},{\"title\":\"2:14 AM\",\"time\":4300.0}]",
+      "chapters": [
+        { "title": null, "timeS": 0.0 },
+        { "title": "Opening", "timeS": 95.5 },
+        { "title": null, "timeS": 432.015 },
+        { "title": null, "timeS": 600.0 },
+        { "title": null, "timeS": 3723.0 },
+        { "title": null, "timeS": 4000.0 },
+        { "title": null, "timeS": 4100.0 },
+        { "title": null, "timeS": 4200.0 },
+        { "title": "2:14 AM", "timeS": 4300.0 }
+      ]
+    },
+    {
+      "name": "a time before the start is dropped, none counts as the start",
+      "text": "[{\"title\":\"Before\",\"time\":-1.0},{\"title\":\"Start\"}]",
+      "chapters": [{ "title": "Start", "timeS": 0.0 }]
+    },
+    { "name": "no chapters", "text": "[]", "chapters": [] },
+    { "name": "no value", "text": null, "chapters": [] },
+    { "name": "not JSON", "text": "[{", "chapters": [] }
+  ]
+}
