@@ -31,6 +31,9 @@ public object QualityPick {
 
     /** The file itself. */
     public const val ORIGINAL: String = "original"
+
+    /** What Settings offers to start films at. A film that lacks one starts as the file itself. */
+    public val DEFAULTS: List<String> = listOf(AUTO, ORIGINAL, "1080p", "720p", "480p")
 }
 
 /** Why another quality or a speed test didn't come about. The film plays on. */

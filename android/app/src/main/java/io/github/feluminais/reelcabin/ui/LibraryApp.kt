@@ -697,7 +697,9 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
             trackDefaults = {
                 session.titleTracks.over(route.titleId, (session.preferences.tracks() as? Outcome.Ok)?.value ?: PlaybackTracks())
             },
-            quality = QualityChoices(session.speedTest, session.streams) { QualitySettings() },
+            quality = QualityChoices(session.speedTest, session.streams) {
+                (session.preferences.quality() as? Outcome.Ok)?.value ?: QualitySettings()
+            },
         ) { MpvPlayer(context) },
     )
     val state by player.state.collectAsStateWithLifecycle()
@@ -948,6 +950,9 @@ private fun SettingsPage(
             onVolumeBoostChange = settings::onVolumeBoostChanged,
             onFloatOnHomeChange = settings::onFloatOnHomeChanged,
             onChatBubblesChange = settings::onChatBubblesChanged,
+            onQualityShownChange = settings::onQualityShownChanged,
+            onQualityAtHomeChange = settings::onQualityAtHomeChosen,
+            onQualityAwayChange = settings::onQualityAwayChosen,
         ),
         onShareLog = {
             scope.launch {

@@ -1,5 +1,6 @@
 package io.github.feluminais.reelcabin.ui
 
+import android.content.res.Configuration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -103,6 +104,19 @@ internal fun SettingsLongTitlePreview() {
 @Preview(showBackground = true, widthDp = 390, heightDp = 844, fontScale = 1.3f)
 @Composable
 internal fun SettingsLargeTextPreview() {
+    Settings(SettingsState(serverName = "Living room PC", address = "192.168.1.20:47880", accountName = "Anna"))
+}
+
+/** The whole page, tall enough to show the playback settings. */
+@Preview(showBackground = true, widthDp = 390, heightDp = 1900)
+@Composable
+internal fun SettingsPlaybackPreview() {
+    Settings(SettingsState(serverName = "Living room PC", address = "192.168.1.20:47880", accountName = "Anna"))
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 2200, fontScale = 1.3f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun SettingsPlaybackLargeTextPreview() {
     Settings(SettingsState(serverName = "Living room PC", address = "192.168.1.20:47880", accountName = "Anna"))
 }
 

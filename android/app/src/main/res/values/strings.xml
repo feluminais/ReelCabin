@@ -569,6 +569,10 @@
     <string name="settings_chapters_detail">Show chapter marks and jump controls.</string>
     <string name="settings_volume_boost">Volume boost</string>
     <string name="settings_volume_boost_detail">Allow volume above 100%.</string>
+    <string name="settings_quality">Quality and connection</string>
+    <string name="settings_quality_detail">Choose the quality of a film and see the connection while watching.</string>
+    <string name="settings_quality_at_home">Quality on the home network</string>
+    <string name="settings_quality_away">Quality away from home</string>
     <string name="settings_float_on_home">Enter picture-in-picture on Home press</string>
     <string name="settings_chat_bubbles">Chat over the video</string>
     <string name="settings_chat_bubbles_detail">In a Watch together room, new messages show for a few seconds.</string>

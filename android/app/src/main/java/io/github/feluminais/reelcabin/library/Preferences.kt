@@ -5,6 +5,8 @@ import io.github.feluminais.reelcabin.core.Log
 import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.core.ioCall
 import io.github.feluminais.reelcabin.player.PlaybackTracks
+import io.github.feluminais.reelcabin.player.QualityPick
+import io.github.feluminais.reelcabin.player.QualitySettings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,6 +108,23 @@ public class Preferences(private val file: File, private val io: CoroutineDispat
     public suspend fun setSubtitles(choice: String?): Outcome<Unit> =
         change { it.copy(tracks = it.tracks.copy(subtitles = choice)) }
 
+    public suspend fun quality(): Outcome<QualitySettings> = ioCall {
+        withContext(io) {
+            val saved = synchronized(gate) { load().quality }
+            val standard = QualitySettings()
+            saved.copy(
+                atHome = saved.atHome.takeIf { it in QualityPick.DEFAULTS } ?: standard.atHome,
+                away = saved.away.takeIf { it in QualityPick.DEFAULTS } ?: standard.away,
+            )
+        }
+    }
+
+    public suspend fun setQualityShown(on: Boolean): Outcome<Unit> = change { it.copy(quality = it.quality.copy(shown = on)) }
+
+    public suspend fun setQualityAtHome(pick: String): Outcome<Unit> = change { it.copy(quality = it.quality.copy(atHome = pick)) }
+
+    public suspend fun setQualityAway(pick: String): Outcome<Unit> = change { it.copy(quality = it.quality.copy(away = pick)) }
+
     public suspend fun gestures(): Outcome<Gestures> = ioCall {
         withContext(io) {
             synchronized(gate) {
@@ -179,6 +198,7 @@ public class Preferences(private val file: File, private val io: CoroutineDispat
         val floatOnHome: Boolean = true,
         val chatBubbles: Boolean = true,
         val tracks: PlaybackTracks = PlaybackTracks(),
+        val quality: QualitySettings = QualitySettings(),
     )
 
     private companion object {
