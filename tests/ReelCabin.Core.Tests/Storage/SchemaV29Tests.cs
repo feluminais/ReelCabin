@@ -90,7 +90,7 @@ public sealed class SchemaV29Tests : IDisposable
         var db = new LibraryDatabase(DbPath);
         using var migrated = db.Open();
 
-        Assert.Equal(30, migrated.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(31, migrated.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.True(File.Exists(Path.Combine(_dir, "library.v28.bak")));
         Assert.Equal(Kept, InOrder(new OverrideStore(db).All()));
         Assert.Equal(0, migrated.ExecuteScalar<int>("SELECT COUNT(*) FROM sqlite_master WHERE name = 'overrides'"));
