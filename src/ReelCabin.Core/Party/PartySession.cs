@@ -401,12 +401,21 @@ public sealed class PartySession : IAsyncDisposable
         {
             while (NextPressed() is var (id, command))
             {
-                var answer = await CallAsync(ct => _service.CommandAsync(id, command, ct));
-                await UnderGateAsync(async () =>
+                try
                 {
-                    if (string.Equals(_id, id, StringComparison.Ordinal) && !_outOfSync)
-                        await TakeAnswerAsync(answer);
-                });
+                    var answer = await CallAsync(ct => _service.CommandAsync(id, command, ct));
+                    await UnderGateAsync(async () =>
+                    {
+                        if (string.Equals(_id, id, StringComparison.Ordinal) && !_outOfSync)
+                            await TakeAnswerAsync(answer);
+                    });
+                }
+                catch (Exception e) when (e is not (OutOfMemoryException or OperationCanceledException))
+                {
+                    // The sharing PC's own library couldn't be read, for example. The room never heard of the press, so
+                    // it is undone like a refused one.
+                    Trace.TraceWarning($"Telling a party what was pressed failed: {e}");
+                }
             }
         }
         catch (OperationCanceledException) when (_disposing.IsCancellationRequested)

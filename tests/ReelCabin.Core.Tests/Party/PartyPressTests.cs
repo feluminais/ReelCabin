@@ -130,6 +130,27 @@ public sealed class PartyPressTests : IAsyncDisposable
         Assert.Empty(sam.Player.Commands);
     }
 
+    // The sharing PC looks each press up in its own library, which can fail to be read.
+    [Fact]
+    public async Task PressThatBreaksOnItsWay_IsUndone_AndTheNextOneReachesTheRoom()
+    {
+        var sam = Assert.Single(await _table.StartedAsync("Sam"));
+        sam.Way = Task.FromException(new IOException("The library can't be read."));
+
+        await sam.Session.PressAsync(PartyCommandKind.Pause, null, Ct);
+        await _table.SettleAsync();
+
+        Assert.True(_table.Room!.State(sam.Id, 0).Playing);
+        Assert.Equal(["pause", "play"], sam.Player.Commands);
+
+        sam.Way = Task.CompletedTask;
+        await sam.Session.PressAsync(PartyCommandKind.Pause, null, Ct);
+        await _table.SettleAsync();
+
+        Assert.False(_table.Room.State(sam.Id, 0).Playing);
+        Assert.Equal(["pause", "play", "pause"], sam.Player.Commands);
+    }
+
     [Fact]
     public async Task HostInControl_GuestCantSteer_AndAPressDoesNothing()
     {
