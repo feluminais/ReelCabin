@@ -5,6 +5,7 @@ using ReelCabin.Core.Players.MpcHc;
 using ReelCabin.Core.Tests.Players;
 using ReelCabin.Core.Playback;
 using ReelCabin.Core.Remote;
+using ReelCabin.Core.Scanning;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
 using ReelCabin.Core.Tests.Support;
@@ -1300,6 +1301,46 @@ public sealed class PlaybackServiceTests : IDisposable
         Session.Raise(new PlaybackEvent.Closed());
         Assert.False(_service.IsPlaying);
         Assert.Equal([true, false, true, false, true, false, true, false], heard);
+    }
+
+    [Fact]
+    public async Task WorkPause_HoldsAScanNobodyAskedFor_WhileAFilmPlays()
+    {
+        var pause = new WorkPause();
+        pause.Follow(_service);
+        var scanner = new LibraryScanner(_db, _hub);
+        var folder = new FolderStore(_db).All().Single();
+        await Play("First.mkv");
+        await scanner.ScanAsync(folder, CancellationToken.None, pause);
+
+        Session.Raise(new PlaybackEvent.Playing());
+        var held = scanner.ScanAsync(folder, CancellationToken.None, pause);
+        await scanner.ScanAsync(folder, CancellationToken.None);
+        Assert.False(held.IsCompleted);
+        Assert.Empty(_hub.Current.FolderScans);
+
+        Session.Raise(new PlaybackEvent.Paused());
+        await held.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task WorkPause_LetsGoOfWorkThatIsCancelled_AndOfAllWhenThePlayerCloses()
+    {
+        var pause = new WorkPause();
+        pause.Follow(_service);
+        await Play("First.mkv");
+        Session.Raise(new PlaybackEvent.Playing());
+        using var closing = new CancellationTokenSource();
+        var cancelled = pause.WaitAsync(closing.Token);
+        var held = pause.WaitAsync(CancellationToken.None);
+
+        await closing.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
+        Assert.False(held.IsCompleted);
+
+        Session.Raise(new PlaybackEvent.Closed());
+        await held.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.True(pause.WaitAsync(CancellationToken.None).IsCompleted);
     }
 
     [Fact]

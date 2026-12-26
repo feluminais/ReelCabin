@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using ReelCabin.Core.Players;
+using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Players.Kodi;
 using ReelCabin.Core.Players.MediaControls;
 using ReelCabin.Core.Players.MpcHc;
@@ -88,6 +89,16 @@ public class PlayerSessionFactoryTests
 
         Assert.Equal(expected, PlayerSessionFactory.CanControl(id));
         Assert.Equal(expected, session is IControllablePlayer);
+    }
+
+    [Fact]
+    public async Task CanControl_AndSupportsTrackPreferences_TrueForTheBuiltInPlayer()
+    {
+        await using var session = new BuiltInPlayers(@"C:\Tools").Create(new PlaybackTracks());
+
+        Assert.True(PlayerSessionFactory.CanControl(PlayerDetector.BuiltInId));
+        Assert.True(PlayerSessionFactory.SupportsTrackPreferences(PlayerDetector.BuiltInId));
+        Assert.IsAssignableFrom<IControllablePlayer>(session);
     }
 
     [Fact]

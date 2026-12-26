@@ -1,4 +1,5 @@
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Playback;
 using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Metadata;
@@ -12,7 +13,8 @@ namespace ReelCabin.Core.Metadata;
 /// </summary>
 /// <param name="hasTmdbKey">Without a key nothing is read: another source would answer in TMDB's place, with less.</param>
 public sealed class MetadataRenewal(
-    MetadataCache cache, MetadataCacheStore store, TitleStore titles, Func<bool> hasTmdbKey, ActivityHub hub, TimeProvider time)
+    MetadataCache cache, MetadataCacheStore store, TitleStore titles, Func<bool> hasTmdbKey, ActivityHub hub, TimeProvider time,
+    WorkPause? pause = null)
 {
     /// <summary>The age a copy is read again at, a month before the limit.</summary>
     public static readonly TimeSpan RenewAfter = TimeSpan.FromDays(150);
@@ -85,6 +87,7 @@ public sealed class MetadataRenewal(
             if (done >= left) break;
 
             ct.ThrowIfCancellationRequested();
+            if (pause is not null) await pause.WaitAsync(ct).ConfigureAwait(false);
             if (_failed.Contains((item.Key, item.Kind, item.Season))) continue;
 
             MetadataProblem? problem = null;

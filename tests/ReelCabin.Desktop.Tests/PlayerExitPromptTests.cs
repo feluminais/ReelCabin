@@ -37,6 +37,16 @@ public class PlayerExitPromptTests
     }
 
     [Fact]
+    public async Task BuiltInPlayer_IsClosedWithTheApp_WithoutAQuestion()
+    {
+        _playback.CurrentPlayer = "Built-in player";
+
+        await new PlayerExitPrompt(_playback, _ => throw new InvalidOperationException("Asked."), () => true).RunAsync();
+
+        Assert.Equal(["save", "stop:close"], _playback.Calls);
+    }
+
+    [Fact]
     public async Task NothingPlaying_AsksNothing()
     {
         await Prompt(closeIt: true).RunAsync();

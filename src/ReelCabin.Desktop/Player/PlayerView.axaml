@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:chrome="using:Avalonia.Controls.Chrome"
+             xmlns:player="using:ReelCabin.Desktop.Player"
+             x:Class="ReelCabin.Desktop.Player.PlayerView"
+             Focusable="True">
+    <!-- Dark in every theme: the film is. -->
+    <ThemeVariantScope RequestedThemeVariant="Dark">
+        <Panel>
+            <player:VideoSurface x:Name="Surface" PointerPressed="OnPicturePressed" />
+
+            <Panel x:Name="Overlay">
+                <Border Height="40" VerticalAlignment="Top" Background="{DynamicResource OverlayBrush}"
+                        chrome:WindowDecorationProperties.ElementRole="TitleBar">
+                    <Button x:Name="BackButton" Classes="icon" Focusable="False" HorizontalAlignment="Left" Margin="4,0" Click="OnBack"
+                            ToolTip.Tip="Back" AutomationProperties.Name="Back"
+                            chrome:WindowDecorationProperties.ElementRole="User">
+                        <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
+                    </Button>
+                </Border>
+
+                <Border x:Name="Bottom" VerticalAlignment="Bottom" Background="{DynamicResource OverlayBrush}" Padding="12,6">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                        <Button x:Name="PlayButton" Classes="icon" Focusable="False" Click="OnPlay">
+                            <Path x:Name="PlayGlyph" Classes="icon" Data="{StaticResource IconPlay}" />
+                        </Button>
+                        <Slider x:Name="Seek" Grid.Column="1" VerticalAlignment="Center" Minimum="0" SmallChange="10" LargeChange="60"
+                                AutomationProperties.Name="Position" />
+                        <TextBlock x:Name="Time" Grid.Column="2" VerticalAlignment="Center" FontFeatures="tnum" />
+                        <Button x:Name="FullScreenButton" Grid.Column="3" Classes="icon" Focusable="False" Click="OnFullScreen"
+                                ToolTip.Tip="Full screen" AutomationProperties.Name="Full screen">
+                            <Path Classes="icon" Data="M4 8 V4 H8 M12 4 H16 V8 M16 12 V16 H12 M8 16 H4 V12" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </Panel>
+        </Panel>
+    </ThemeVariantScope>
+</UserControl>

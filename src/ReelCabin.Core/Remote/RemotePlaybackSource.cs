@@ -71,14 +71,7 @@ public sealed class RemotePlaybackSource : IPlaybackSource, IQualitySource
         _api = api;
         _urls = urls;
         _outbox = outbox;
-        urls.StreamFailed += OnStreamFailed;
     }
-
-    /// <summary>
-    /// A stream failed: the file, its URL and what to tell the viewer. This goes to <see cref="PlaybackService.AbandonAsync"/>.
-    /// Raised on a request's thread.
-    /// </summary>
-    public event Action<int, string, string>? StreamLost;
 
     /// <exception cref="ServerUnreachableException">No answer.</exception>
     /// <exception cref="IdentityChangedException">The server's certificate changed.</exception>
@@ -182,6 +175,4 @@ public sealed class RemotePlaybackSource : IPlaybackSource, IQualitySource
         var duration = waiting.DurationS > 0 ? waiting.DurationS : saved?.DurationS ?? 0;
         return new Progress(waiting.FileId, position, duration, waiting.Watched ?? saved?.Watched ?? false, at);
     }
-
-    private void OnStreamFailed(int fileId, string url, ApiErrorCode code) => StreamLost?.Invoke(fileId, url, ReasonFor(code, fileId));
 }

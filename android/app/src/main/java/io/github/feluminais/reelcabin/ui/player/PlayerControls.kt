@@ -572,4 +572,4 @@ private const val OVERLAY_BORDER_ALPHA = 0.16f
 private val PLAY_BUTTON = 64.dp
 private val PLAY_ICON = 36.dp
 private val MIDDLE_GAP = 20.dp
-private const val EARLY_NEXT_WINDOW_S = 90.0
+internal const val EARLY_NEXT_WINDOW_S = 90.0

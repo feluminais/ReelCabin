@@ -7,7 +7,10 @@ using ReelCabin.Core.Players.Vlc;
 
 namespace ReelCabin.Core.Players;
 
-/// <summary>Picks the session that talks to a player.</summary>
+/// <summary>
+/// Picks the session that talks to a player outside this app. The app's own is made by
+/// <see cref="BuiltIn.BuiltInPlayers.Create"/>, which has to know what plays now.
+/// </summary>
 public static class PlayerSessionFactory
 {
     /// <summary>
@@ -35,14 +38,15 @@ public static class PlayerSessionFactory
         _ => throw new ArgumentException($"Unknown player id: {player.Id}", nameof(player)),
     };
 
-    public static bool SupportsTrackPreferences(string playerId) => playerId is "mpc-hc" or "mpc-be" or "mpv" or PlayerDetector.MpvNetId or "vlc";
+    public static bool SupportsTrackPreferences(string playerId) =>
+        playerId is PlayerDetector.BuiltInId or "mpc-hc" or "mpc-be" or "mpv" or PlayerDetector.MpvNetId or "vlc";
 
     /// <summary>
-    /// Whether <see cref="Create(PlayerInfo)"/> gives this player an <see cref="IControllablePlayer"/>: every player it knows but a
-    /// custom program.
+    /// Whether this player's session is an <see cref="IControllablePlayer"/>: the app's own, and every player
+    /// <see cref="Create(PlayerInfo)"/> knows but a custom program.
     /// </summary>
     public static bool CanControl(string playerId) =>
-        playerId is "mpc-hc" or "mpc-be" or "mpv" or PlayerDetector.MpvNetId or "vlc" or PlayerDetector.PotPlayerId
+        playerId is PlayerDetector.BuiltInId or "mpc-hc" or "mpc-be" or "mpv" or PlayerDetector.MpvNetId or "vlc" or PlayerDetector.PotPlayerId
             or PlayerDetector.KodiId
         || StoreApp.ById(playerId) is not null;
 }

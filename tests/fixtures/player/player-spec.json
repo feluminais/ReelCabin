@@ -1,0 +1,80 @@
+{
+  "about": "What the phone's player and the desktop's built-in player share. PlayerSpecTests.cs and PlayerSpecTest.kt check both against it. Either may set more, such as its own video output. Change a value here and in both players together.",
+  "options": {
+    "config": "no",
+    "terminal": "no",
+    "msg-level": "all=warn",
+    "ytdl": "no",
+    "hwdec": "auto-safe",
+    "keep-open": "yes",
+    "idle": "yes",
+    "force-window": "no",
+    "volume-max": "200"
+  },
+  "observed": [
+    "time-pos",
+    "duration",
+    "pause",
+    "paused-for-cache",
+    "eof-reached",
+    "track-list",
+    "chapter-list",
+    "cache-speed",
+    "demuxer-cache-duration"
+  ],
+  "trackOptions": [
+    {
+      "audioLanguage": null,
+      "subtitles": null,
+      "options": { "aid": "auto", "alang": "", "sid": "auto", "slang": "", "subs-fallback": "default" }
+    },
+    {
+      "audioLanguage": "EN",
+      "subtitles": "uk",
+      "options": { "aid": "auto", "alang": "en", "sid": "auto", "slang": "uk", "subs-fallback": "yes" }
+    },
+    {
+      "audioLanguage": "ukr",
+      "subtitles": "on",
+      "options": { "aid": "auto", "alang": "ukr", "sid": "auto", "slang": "", "subs-fallback": "yes" }
+    },
+    {
+      "audioLanguage": "english",
+      "subtitles": "off",
+      "options": { "aid": "auto", "alang": "", "sid": "no", "slang": "", "subs-fallback": "default" }
+    }
+  ],
+  "seconds": [
+    { "value": 0, "text": "0.000" },
+    { "value": -3.5, "text": "0.000" },
+    { "value": 12.3456, "text": "12.346" },
+    { "value": 7265.5, "text": "7265.500" }
+  ],
+  "subtitleScale": { "min": 0.5, "max": 2.0 },
+  "maxSubtitlePosition": 100,
+  "volume": { "normal": 100, "max": 200 },
+  "speeds": [0.5, 0.75, 1.0, 1.25, 1.5, 2.0],
+  "nextEpisodeWindowS": 90,
+  "chapterStartsS": [0.0, 95.5, 600.0],
+  "chapterMoves": [
+    { "positionS": 0.0, "index": 0, "previousS": 0.0, "nextS": 95.5 },
+    { "positionS": 2.0, "index": 0, "previousS": 0.0, "nextS": 95.5 },
+    { "positionS": 95.3, "index": 1, "previousS": 0.0, "nextS": 600.0 },
+    { "positionS": 97.0, "index": 1, "previousS": 0.0, "nextS": 600.0 },
+    { "positionS": 98.5, "index": 1, "previousS": 0.0, "nextS": 600.0 },
+    { "positionS": 98.6, "index": 1, "previousS": 95.5, "nextS": 600.0 },
+    { "positionS": 601.0, "index": 2, "previousS": 95.5, "nextS": null },
+    { "positionS": 5000.0, "index": 2, "previousS": 600.0, "nextS": null }
+  ],
+  "watched": [
+    { "positionS": 5399.9, "durationS": 6000.0, "watched": false },
+    { "positionS": 5400.0, "durationS": 6000.0, "watched": true },
+    { "positionS": 5400.0, "durationS": 0.0, "watched": false }
+  ],
+  "endedCountsAsWatched": [
+    { "positionS": null, "durationS": 6000.0, "watched": true },
+    { "positionS": 5385.0, "durationS": 6000.0, "watched": true },
+    { "positionS": 5384.0, "durationS": 6000.0, "watched": false },
+    { "positionS": 10.0, "durationS": 0.0, "watched": true }
+  ]
+}

@@ -172,7 +172,7 @@ internal fun fitLabelRes(fit: VideoFit): Int = when (fit) {
     VideoFit.Stretch -> R.string.player_stretch
 }
 
-private val SPEEDS = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
+internal val SPEEDS = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
 private val SKIP_BUTTON = 52.dp
 private val SKIP_ICON = 28.dp
 private val NUMBER_DROP = 2.dp

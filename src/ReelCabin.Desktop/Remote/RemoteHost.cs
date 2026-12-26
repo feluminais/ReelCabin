@@ -13,6 +13,7 @@ namespace ReelCabin.Desktop.Remote;
 /// the player here, because a player left without its stream goes on to report the file as finished.
 /// </summary>
 /// <param name="time">Times the grace after losing the server.</param>
+/// <param name="reconnect">Opens the film in the built-in player again after a dropout. Without it, every broken stream ends its session.</param>
 [SuppressMessage("Design", "CA1001", Justification = "A cancellation source with no timer or linked token holds nothing to release.")]
 public sealed class RemoteHost(
     ActivityHub hub,
@@ -25,13 +26,14 @@ public sealed class RemoteHost(
     TimeProvider time,
     UpdateChecker? updates = null,
     ViewerAccount? account = null,
-    KeepAwake? awake = null)
+    KeepAwake? awake = null,
+    StreamReconnect? reconnect = null)
 {
     private const string StreamStoppedEvent = "stream-stopped";
     private const string AccountChangedEvent = "account-changed";
 
     // A player can go on from its buffer through a short dropout, and the outbox catches up after, so a blip costs nothing.
-    // A stream that breaks in that time is heard at once through StreamLost.
+    // A stream that breaks in that time is heard at once through StreamFailed.
     private static readonly TimeSpan Grace = TimeSpan.FromSeconds(60);
 
     private readonly CancellationTokenSource _stopping = new();
@@ -46,7 +48,7 @@ public sealed class RemoteHost(
         // TMDB answers through the owner's key, so the status bar has nothing to ask a viewer for.
         hub.SetKeyState(KeyState.Ok);
 
-        source.StreamLost += OnStreamLost;
+        proxy.StreamFailed += OnStreamFailed;
         monitor.EventReceived += OnEvent;
         monitor.Changed += OnConnectionChanged;
         playback.ProgressChanged += OnProgressChanged;
@@ -76,7 +78,7 @@ public sealed class RemoteHost(
         await playback.DisposeAsync().ConfigureAwait(false);
         await proxy.DisposeAsync().ConfigureAwait(false);
 
-        source.StreamLost -= OnStreamLost;
+        proxy.StreamFailed -= OnStreamFailed;
         monitor.EventReceived -= OnEvent;
         monitor.Changed -= OnConnectionChanged;
         await _stopping.CancelAsync().ConfigureAwait(false);
@@ -88,7 +90,13 @@ public sealed class RemoteHost(
 
     // On the raiser's thread, not the UI's: the session must stop listening before the stream's failure can reach the
     // player, or its claim to have finished the file gets in first.
-    private void OnStreamLost(int fileId, string url, string reason) => _ = playback.AbandonAsync(fileId, url, reason);
+    private void OnStreamFailed(int fileId, string url, ApiErrorCode code)
+    {
+        if (code == ApiErrorCode.Unreachable && reconnect?.TryTake(fileId, url, GiveUp) == true) return;
+        GiveUp(code);
+
+        void GiveUp(ApiErrorCode problem) => _ = playback.AbandonAsync(fileId, url, source.ReasonFor(problem, fileId));
+    }
 
     // Paused players don't read, so without this one hears nothing until they press play.
     private void OnEvent(ServerEvent happened)

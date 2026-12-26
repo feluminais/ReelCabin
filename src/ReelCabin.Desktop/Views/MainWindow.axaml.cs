@@ -15,6 +15,7 @@ public partial class MainWindow : Window
 {
     private MainWindowViewModel? _vm;
     private InputElement? _focusBeforeSearch;
+    private InputElement? _focusBeforeFilm;
     private GuideWindow? _guide;
     private bool _guideAsked;
     private InputElement? _guideOpener;
@@ -199,7 +200,7 @@ public partial class MainWindow : Window
 
             _guide = null;
             leaving.Close();
-            GiveFocusBack();
+            GiveFocusBack(ref _guideOpener);
             return;
         }
 
@@ -214,12 +215,12 @@ public partial class MainWindow : Window
         if (asked) Dispatcher.UIThread.Post(window.TakeFocus, DispatcherPriority.Loaded);
     }
 
-    // Back to what asked for the guide. A key saved in the guide can take that button away, and the pages hear about the
-    // key through posts of their own, so wait behind those.
-    private void GiveFocusBack()
+    // Back to what opened the guide or a film. A key saved in the guide can take that button away, and the pages hear about
+    // the key through posts of their own, so wait behind those.
+    private void GiveFocusBack(ref InputElement? opener)
     {
-        var back = _guideOpener;
-        _guideOpener = null;
+        var back = opener;
+        opener = null;
         Dispatcher.UIThread.Post(() =>
         {
             if (FocusedHere() is { IsEffectivelyVisible: true }) return;
@@ -260,6 +261,13 @@ public partial class MainWindow : Window
             }
 
             FocusNewPage();
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.IsFilmOpen))
+        {
+            if (_vm is { IsFilmOpen: true }) _focusBeforeFilm = FocusedHere();
+            else GiveFocusBack(ref _focusBeforeFilm);
             return;
         }
 
@@ -317,7 +325,7 @@ public partial class MainWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || _vm is null) return;
+        if (e.Handled || _vm is null or { IsFilmOpen: true }) return;
 
         var escape = e is { Key: Key.Escape, KeyModifiers: KeyModifiers.None };
         if (_vm.IsSearchOpen)
@@ -374,7 +382,7 @@ public partial class MainWindow : Window
     // The mouse's back and forward buttons, wherever the pointer is.
     private void OnHistoryButton(object? sender, PointerPressedEventArgs e)
     {
-        if (_vm is null || _vm.IsSearchOpen || _vm.IsPageCovered) return;
+        if (_vm is null || _vm.IsSearchOpen || _vm.IsPageCovered || _vm.IsFilmOpen) return;
 
         var point = e.GetCurrentPoint(this).Properties;
         if (point.IsXButton1Pressed) e.Handled = _vm.StepBack();

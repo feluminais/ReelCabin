@@ -230,10 +230,10 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
     }
 
     private fun setUp(lib: MPVLib) {
-        OPTIONS.forEach { (name, value) -> lib.setOptionString(name, value) }
+        MPV_OPTIONS.forEach { (name, value) -> lib.setOptionString(name, value) }
         lib.init()
         lib.addObserver(events)
-        OBSERVED.forEach { (name, format) -> lib.observeProperty(name, format) }
+        MPV_OBSERVED.forEach { (name, format) -> lib.observeProperty(name, format) }
     }
 
     // On mpv's thread. Under the gate, so a close can't destroy mpv while it is asked.
@@ -276,65 +276,63 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
     private fun placeSubtitles() {
         mpv?.setPropertyString("sub-margin-y", subtitleMarginY(coveredPx, heightPx).toString())
     }
-
-    private companion object {
-        const val TIME_POS = "time-pos"
-        const val DURATION = "duration"
-        const val PAUSE = "pause"
-        const val PAUSED_FOR_CACHE = "paused-for-cache"
-        const val EOF_REACHED = "eof-reached"
-        const val TRACK_LIST = "track-list"
-        const val CHAPTER_LIST = "chapter-list"
-        const val CACHE_SPEED = "cache-speed"
-        const val DEMUXER_CACHE_DURATION = "demuxer-cache-duration"
-        val TRACK_PROPERTIES = setOf(TRACK_LIST, "aid", "sid")
-        const val MIN_SUB_SCALE = 0.5
-        const val MAX_SUB_SCALE = 2.0
-        const val MAX_SUB_POS = 100
-        const val NORMAL_VOLUME = 100
-        const val MAX_VOLUME = 200
-
-        val OPTIONS = listOf(
-            // No config files, no terminal: everything mpv does is set here.
-            "config" to "no",
-            "terminal" to "no",
-            // Its messages reach logcat, and at the default level it prints each file it opens: the proxy's URL or a
-            // download's path, neither of which a log may hold.
-            "msg-level" to "all=warn",
-            "vo" to VIDEO_OUTPUT,
-            "gpu-context" to "android",
-            "opengl-es" to "yes",
-            "ao" to "audiotrack",
-            "hwdec" to "auto-safe",
-            // Without it a file that fails to open spends seconds trying to start yt-dlp.
-            "ytdl" to "no",
-            // Holds the last frame at the end, so the end is a state the screen can show and offer the next episode from.
-            "keep-open" to "yes",
-            "idle" to "yes",
-            "force-window" to "no",
-            // A phone's memory, rather than mpv's desktop defaults of 150 and 50 MiB.
-            "demuxer-max-bytes" to "64MiB",
-            "demuxer-max-back-bytes" to "32MiB",
-            "volume-max" to MAX_VOLUME.toString(),
-        )
-
-        val OBSERVED = listOf(
-            TIME_POS to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
-            DURATION to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
-            PAUSE to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
-            PAUSED_FOR_CACHE to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
-            EOF_REACHED to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
-            TRACK_LIST to MPVLib.MpvFormat.MPV_FORMAT_NONE,
-            CHAPTER_LIST to MPVLib.MpvFormat.MPV_FORMAT_NONE,
-            CACHE_SPEED to MPVLib.MpvFormat.MPV_FORMAT_INT64,
-            DEMUXER_CACHE_DURATION to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
-            "aid" to MPVLib.MpvFormat.MPV_FORMAT_NONE,
-            "sid" to MPVLib.MpvFormat.MPV_FORMAT_NONE,
-        )
-
-        fun seconds(value: Double): String = String.format(Locale.ROOT, "%.3f", value.coerceAtLeast(0.0))
-    }
 }
+
+// What the desktop's built-in player shares: PlayerSpecTest holds these to tests/fixtures/player/player-spec.json.
+internal const val MIN_SUB_SCALE = 0.5
+internal const val MAX_SUB_SCALE = 2.0
+internal const val MAX_SUB_POS = 100
+
+internal val MPV_OPTIONS = listOf(
+    // No config files, no terminal: everything mpv does is set here.
+    "config" to "no",
+    "terminal" to "no",
+    // Its messages reach logcat, and at the default level it prints each file it opens: the proxy's URL or a
+    // download's path, neither of which a log may hold.
+    "msg-level" to "all=warn",
+    "vo" to VIDEO_OUTPUT,
+    "gpu-context" to "android",
+    "opengl-es" to "yes",
+    "ao" to "audiotrack",
+    "hwdec" to "auto-safe",
+    // Without it a file that fails to open spends seconds trying to start yt-dlp.
+    "ytdl" to "no",
+    // Holds the last frame at the end, so the end is a state the screen can show and offer the next episode from.
+    "keep-open" to "yes",
+    "idle" to "yes",
+    "force-window" to "no",
+    // A phone's memory, rather than mpv's desktop defaults of 150 and 50 MiB.
+    "demuxer-max-bytes" to "64MiB",
+    "demuxer-max-back-bytes" to "32MiB",
+    "volume-max" to MAX_VOLUME.toString(),
+)
+
+private const val TIME_POS = "time-pos"
+private const val DURATION = "duration"
+private const val PAUSE = "pause"
+private const val PAUSED_FOR_CACHE = "paused-for-cache"
+private const val EOF_REACHED = "eof-reached"
+private const val TRACK_LIST = "track-list"
+private const val CHAPTER_LIST = "chapter-list"
+private const val CACHE_SPEED = "cache-speed"
+private const val DEMUXER_CACHE_DURATION = "demuxer-cache-duration"
+private val TRACK_PROPERTIES = setOf(TRACK_LIST, "aid", "sid")
+
+internal val MPV_OBSERVED = listOf(
+    TIME_POS to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
+    DURATION to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
+    PAUSE to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
+    PAUSED_FOR_CACHE to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
+    EOF_REACHED to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
+    TRACK_LIST to MPVLib.MpvFormat.MPV_FORMAT_NONE,
+    CHAPTER_LIST to MPVLib.MpvFormat.MPV_FORMAT_NONE,
+    CACHE_SPEED to MPVLib.MpvFormat.MPV_FORMAT_INT64,
+    DEMUXER_CACHE_DURATION to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
+    "aid" to MPVLib.MpvFormat.MPV_FORMAT_NONE,
+    "sid" to MPVLib.MpvFormat.MPV_FORMAT_NONE,
+)
+
+internal fun seconds(value: Double): String = String.format(Locale.ROOT, "%.3f", value.coerceAtLeast(0.0))
 
 /** The libmpv calls that hand mpv a surface or take it back. */
 internal interface SurfaceCalls<S> {

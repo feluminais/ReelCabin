@@ -13,6 +13,7 @@
     2. A screenshot of the main window is not blank (not one flat colour).
     3. Neither error.log in its data folder nor its own output holds an unhandled exception.
     4. Asked to close the way the title bar's close button does, it exits within 20 s with exit code 0.
+    5. The libmpv beside it loads and has what the built-in player needs (libmpv\Test-Libmpv.ps1).
 
   On a pass the run folder is deleted. On a failure it is kept and printed: the screenshot, the app's output
   (output.log) and its data folder. Exit code 0 on a pass, 1 on a failure.
@@ -168,6 +169,15 @@ $crash = Select-String -LiteralPath $outputLog -Pattern 'Unhandled exception' -S
 if ($crash) {
     $failures.Add("3. The app's output ($outputLog) reports an unhandled exception. First lines:`n" +
         (Get-Head $outputLog ($crash.LineNumber - 1)))
+}
+
+# 5. The built-in player's library, in a process of its own: a loaded DLL can't be deleted with the folder.
+$libmpv = Join-Path $folder 'libmpv\libmpv-2.dll'
+if (-not (Test-Path -LiteralPath $libmpv)) { $failures.Add("5. There is no $libmpv, so the built-in player isn't offered.") }
+else {
+    $said = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'libmpv\Test-Libmpv.ps1') -Dll $libmpv 2>&1 | Out-String
+    if ($LASTEXITCODE -eq 0) { Write-Host $said.Trim() }
+    else { $failures.Add("5. ${libmpv}: $($said.Trim())") }
 }
 
 $took = [math]::Round($started.Elapsed.TotalSeconds, 1)

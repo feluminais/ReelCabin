@@ -26,11 +26,11 @@ public sealed partial class StreamProxy
     public string QualityUrlFor(string url, string session)
     {
         // It listens for as long as the file's own URL is out.
-        if (!QualityNames.IsSession(session) || !_files.TryGetValue(url, out var fileId)) throw new StreamUnavailableException();
+        if (!QualityNames.IsSession(session) || !_files.TryGetValue(url, out var file)) throw new StreamUnavailableException();
 
         var segment = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
-        var address = string.Create(CultureInfo.InvariantCulture, $"{_origin}/{segment}/{fileId}/");
-        _folders[address] = new QualityFolder(address, url, fileId, session);
+        var address = string.Create(CultureInfo.InvariantCulture, $"{_origin}/{segment}/{file.Id}/");
+        _folders[address] = new QualityFolder(address, url, file.Id, session);
         return address;
     }
 

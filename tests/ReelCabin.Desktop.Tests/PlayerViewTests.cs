@@ -1,0 +1,178 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
+using ReelCabin.Core.Players;
+using ReelCabin.Core.Players.BuiltIn;
+using ReelCabin.Desktop.Player;
+using ReelCabin.Desktop.Tests.Support;
+using ReelCabin.Server;
+
+namespace ReelCabin.Desktop.Tests;
+
+/// <summary>
+/// The built-in player in a window, on the real libmpv with the processor alone and no sound device. Skipped until
+/// scripts/Get-Libmpv.ps1 has fetched the DLL. The film is the 40 s one Core's tests use.
+/// </summary>
+public sealed class PlayerViewTests : IDisposable
+{
+    private static readonly string Root = Path.GetFullPath(Path.Combine(Folder(), "..", ".."));
+    internal static readonly string Film = Path.Combine(Root, "tests", "ReelCabin.Core.Tests", "Fixtures", "Media", "player.mkv");
+
+    private readonly BuiltInPlayers _players =
+        Players(new Dictionary<string, string>(StringComparer.Ordinal) { ["hwdec"] = "no", ["ao"] = "null" });
+
+    private readonly PlayerView _view = new();
+    private readonly Window _window;
+    private readonly SharingWorld.FakeSleepBlocker _screen = new();
+    private bool _covered;
+
+    public PlayerViewTests()
+    {
+        _window = new Window { Width = 640, Height = 360, Content = _view };
+        _ = new FilmHost(_players, _window, _view, covers => _covered = covers, () => { }, _screen);
+    }
+
+    public void Dispose() => _window.Close();
+
+    [AvaloniaFact]
+    public async Task ShowsTheFilm_KeepsTheScreenOn_AndLeavesOnEscape()
+    {
+        Open();
+        var player = Play();
+        await Ui.WaitForFramesUntil(() => IsLit() && player.State is { Open: true, Playing: true });
+        Assert.True(_covered);
+        Assert.True(_screen.Held);
+        Frames.Save(_window, "bare-player");
+
+        _window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        await Ui.WaitUntil(() => !_screen.Held);
+        Assert.False(player.State.Playing);
+
+        _window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.False(_covered);
+        Assert.Null(_view.Picture);
+        await Ui.WaitUntil(() => _players.Current is null);
+        await player.DisposeAsync();
+        await Ui.WaitForFramesUntil(() => !IsLit());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(15)]
+    [InlineData(40)]
+    [InlineData(120)]
+    public async Task ClosingWhileAFilmOpens_EndsIt(int afterMs)
+    {
+        Open();
+        var player = Play();
+        await Task.Delay(afterMs, TestContext.Current.CancellationToken);
+        Ui.Flush();
+        _window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        if (afterMs == 0) player.Close(); // Escape came before there was anything to close
+
+        await Ui.WaitUntil(() => _players.Current is null && !_covered);
+        await player.DisposeAsync();
+        Ui.Flush();
+        Assert.Null(_view.Picture);
+        Assert.False(_screen.Held);
+    }
+
+    [AvaloniaFact]
+    public async Task TheNextFilm_TakesTheWindow_WithoutShowingWhatIsUnderIt()
+    {
+        Open();
+        var first = Play();
+        await Ui.WaitForFramesUntil(IsLit);
+        await first.DisposeAsync();
+        var second = Play();
+        await second.DisposeAsync(); // while it opens
+        var third = Play();
+
+        var uncovered = false;
+        await Ui.WaitForFramesUntil(() =>
+        {
+            uncovered |= !_covered;
+            return IsLit() && third.State.Open;
+        });
+        Assert.False(uncovered);
+        await Task.Delay(600, TestContext.Current.CancellationToken); // the earlier ones have left by now
+        Ui.Flush();
+        Assert.True(_covered);
+        Assert.NotNull(_view.Picture);
+        await third.DisposeAsync();
+        await Ui.WaitUntil(() => !_covered);
+    }
+
+    [AvaloniaFact]
+    public async Task HidingTheWindow_EndsTheFilm()
+    {
+        Open();
+        var player = Play();
+        await Ui.WaitUntil(() => player.State.Open);
+        _window.Hide();
+        await Ui.WaitUntil(() => _players.Current is null);
+        await player.DisposeAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task FullScreen_EndsWithTheFilm_AndTheControlsHideWhileItPlays()
+    {
+        Open();
+        _window.WindowState = WindowState.Maximized;
+        var player = Play();
+        await Ui.WaitUntil(() => player.State.Open);
+        _window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.None);
+        Assert.Equal(WindowState.FullScreen, _window.WindowState);
+
+        var controls = _view.GetVisualDescendants().OfType<Panel>().Single(p => p.Name == "Overlay");
+        Assert.True(controls.IsVisible);
+        await Ui.WaitUntil(() => !controls.IsVisible);
+        _window.MouseMove(new Point(100, 100), RawInputModifiers.None);
+        Assert.True(controls.IsVisible);
+
+        await player.DisposeAsync();
+        await Ui.WaitUntil(() => !_covered);
+        Assert.Equal(WindowState.Maximized, _window.WindowState);
+    }
+
+    /// <summary>Players on the DLL kept in artifacts, with some of libmpv's options changed.</summary>
+    internal static BuiltInPlayers Players(IReadOnlyDictionary<string, string> overrides) => new(Path.Combine(Root, "artifacts"), overrides: overrides);
+
+    private static string Folder([CallerFilePath] string file = "") => Path.GetDirectoryName(file)!;
+
+    private void Open()
+    {
+        Assert.SkipUnless(_players.IsAvailable, "scripts/Get-Libmpv.ps1 hasn't fetched libmpv.");
+        _window.Show();
+        Ui.Flush();
+    }
+
+    // As PlaybackService does: a player that closed is disposed on another thread.
+    private BuiltInPlayer Play()
+    {
+        var player = _players.Create(new PlaybackTracks());
+        player.Event += e =>
+        {
+            if (e is PlaybackEvent.Closed) _ = Task.Run(async () => await player.DisposeAsync());
+        };
+        _ = player.StartAsync(Film, null, TestContext.Current.CancellationToken);
+        return player;
+    }
+
+    // The row in the middle of the window shows something else than black.
+    private bool IsLit()
+    {
+        using var frame = Assert.IsAssignableFrom<Bitmap>(_window.CaptureRenderedFrame());
+        var pixels = new int[frame.PixelSize.Width];
+        var pinned = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        frame.CopyPixels(new PixelRect(0, frame.PixelSize.Height / 2, pixels.Length, 1), pinned.AddrOfPinnedObject(), pixels.Length * 4, pixels.Length * 4);
+        pinned.Free();
+        return pixels.Any(pixel => (pixel & 0xffffff) != 0);
+    }
+}
