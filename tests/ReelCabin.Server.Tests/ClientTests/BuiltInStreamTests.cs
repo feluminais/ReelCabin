@@ -69,6 +69,20 @@ public sealed class BuiltInStreamTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Goes_on_at_another_quality_too()
+    {
+        await using var player = await OpenAsync(new PlaybackTracks());
+        var film = player.File;
+        await player.ReopenAsync(_proxy.UrlFor(FileId, "Smaller.mkv"), null, [], Ct);
+
+        // The break is told for the film's own address, whichever version of it plays.
+        Assert.True(new StreamReconnect(_players, _client, _clock).TryTake(FileId, film, _gaveUp.Enqueue));
+
+        await Wait.UntilAsync(() => player is { State.Open: true, Feed.Buffering: false });
+        Assert.Empty(_gaveUp);
+    }
+
+    [Fact]
     public async Task Gives_up_when_the_server_stays_away()
     {
         _cutAfter = 60_000;

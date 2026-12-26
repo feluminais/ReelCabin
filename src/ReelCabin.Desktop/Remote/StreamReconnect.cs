@@ -33,12 +33,12 @@ public sealed class StreamReconnect(BuiltInPlayers players, ApiClient api, TimeP
     /// before that, or it takes the break for the end of the film.
     /// </summary>
     /// <param name="fileId">The film's file.</param>
-    /// <param name="url">The stream's URL.</param>
+    /// <param name="url">The film's own URL, whichever quality of it plays.</param>
     /// <param name="giveUp">Called later, with why, when the film can't go on.</param>
     /// <returns>False when the film isn't in the built-in player, or was lost too often. The caller then ends it.</returns>
     public bool TryTake(int fileId, string url, Action<ApiErrorCode> giveUp)
     {
-        if (players.Current is not { } player || player.File != url) return false;
+        if (players.Current is not { } player || player.Film != url) return false;
 
         lock (_gate)
         {

@@ -176,6 +176,12 @@ public sealed class BuiltInPlayer : IOwnedPlayer, IMpvListener
         }
     }
 
+    /// <summary>What it was started with. Another version of the film doesn't change it. Empty before it starts.</summary>
+    public string Film
+    {
+        get { lock (_gate) return _film; }
+    }
+
     /// <summary>What it plays: a path, or the address of a stream. Empty before it starts.</summary>
     public string File
     {
