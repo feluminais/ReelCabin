@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Remote;
 using ReelCabin.Desktop.Player;
+using ReelCabin.Desktop.Sizing;
 using ReelCabin.Desktop.Tests.Support;
 
 namespace ReelCabin.Desktop.Tests;
@@ -178,6 +179,62 @@ public sealed class PlayerShowingTests
         rig.Mpv.Listener.Flag(MpvProperty.PausedForCache, false);
         rig.Settle();
         Assert.False(rig.View.Busy.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task WithoutAnimations_EverythingChangesAtOnce_AndAWaitIsAWord()
+    {
+        using var rig = new FilmRig();
+        StillMotion.Set(true, [rig.Window]);
+        try
+        {
+            await rig.StartAsync();
+            rig.Pass(0.35);
+            Assert.Equal(["Loading"], Waits());
+            await rig.SaveAsync("1200x760-100-still-loading");
+            await rig.LoadAsync();
+            rig.PlayTo(10);
+            rig.MoveTo(600, 300);
+            Assert.Equal((true, 1), (rig.View.Overlay.IsVisible, rig.View.Overlay.Opacity));
+
+            rig.Mpv.Listener.Flag(MpvProperty.PausedForCache, true);
+            rig.Settle();
+            rig.Pass(0.6);
+            Assert.Equal(["Buffering"], Waits());
+            rig.Click(rig.View.TracksButton);
+            var panel = rig.View.PanelLayer.GetVisualDescendants().OfType<Border>().First(border => border.Classes.Contains("floating"));
+            Assert.Equal((0, 1), (panel.BoxShadow.Count, panel.Opacity));
+            await rig.SaveAsync("1200x760-100-still-buffering");
+            rig.Press(PhysicalKey.Escape);
+            rig.Mpv.Listener.Flag(MpvProperty.PausedForCache, false);
+            rig.Settle();
+            Assert.Empty(Waits());
+
+            rig.MoveTo(620, 300);
+            rig.Pass(3.1);
+            Assert.False(rig.View.Overlay.IsVisible);
+        }
+        finally
+        {
+            StillMotion.Set(false, [rig.Window]);
+        }
+
+        IEnumerable<string?> Waits()
+        {
+            var shown = rig.View.Busy.GetVisualDescendants().Where(visual => visual.IsEffectivelyVisible).ToList();
+            Assert.Empty(shown.OfType<Player.Spinner>());
+            return shown.OfType<TextBlock>().Select(text => text.Text);
+        }
+    }
+
+    [AvaloniaFact]
+    public void LowSpecMode_HasNoPreviews()
+    {
+        using var rig = new FilmRig(change: parts => parts with { Previews = _ => throw new InvalidOperationException() });
+        Assert.NotNull(rig.Model.Previews);
+        rig.Settings.Update(s => s with { LowSpec = s.LowSpec with { On = true } });
+        rig.Settle();
+        Assert.Null(rig.Model.Previews);
     }
 
     [AvaloniaFact]
