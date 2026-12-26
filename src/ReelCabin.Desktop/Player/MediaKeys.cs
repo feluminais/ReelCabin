@@ -16,7 +16,7 @@ public sealed record MediaKeysLook(string Title, string? Line, string? Picture, 
 public enum MediaKeyPress { Play, Pause, Next }
 
 /// <summary>The media keys, which work from any window while a film is open.</summary>
-public interface IMediaKeys : IDisposable
+public interface IMediaKeys
 {
     /// <summary>On any thread.</summary>
     event Action<MediaKeyPress>? Pressed;
@@ -48,8 +48,6 @@ public sealed class WindowsMediaKeys(nint window) : IMediaKeys
             _last = _last.ContinueWith(_ => ApplyAsync(before, look), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
         }
     }
-
-    public void Dispose() => Show(null);
 
     private async Task ApplyAsync(MediaKeysLook? before, MediaKeysLook? look)
     {

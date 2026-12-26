@@ -3,7 +3,11 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Microsoft.Data.Sqlite;
+using ReelCabin.Core.Credits;
 using ReelCabin.Core.Players.BuiltIn;
+using ReelCabin.Core.Remote;
+using ReelCabin.Core.Storage;
 using ReelCabin.Desktop.Player;
 using ReelCabin.Desktop.Player.Panels;
 using ReelCabin.Desktop.Tests.Support;
@@ -133,6 +137,14 @@ public sealed class PlayerLaterTests
         Assert.False(rig.View.Overlay.IsVisible);
         Assert.True(Info()!.IsVisible);
 
+        rig.Model.Lose(ApiErrorCode.Unreachable);
+        rig.Settle();
+        Assert.False(Info()!.IsVisible); // nothing plays
+        await rig.OpenAsync();
+        rig.Mpv.Answers["current-tracks/audio/codec"] = "aac";
+        rig.Pass(1);
+        await Ui.WaitUntil(() => Info() is { IsVisible: true });
+
         rig.MoveTo(400, 300);
         Toggle();
         Assert.False(Info()!.IsVisible);
@@ -197,6 +209,41 @@ public sealed class PlayerLaterTests
         Assert.Null(keys.Look);
     }
 
+    [AvaloniaFact]
+    public async Task CreditsStartHere_KeepsThePlace_AndSaysWhenItCouldNot()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "rc-credits-" + Guid.NewGuid().ToString("N"));
+        var library = new LibraryDatabase(Path.Combine(folder, "library.db"));
+        using (var connection = library.Open())
+        {
+            using var add = connection.CreateCommand();
+            add.CommandText = """
+                INSERT INTO folders(id, path, enabled, added_at) VALUES (1, 'D:\Films', 1, '2026-01-01');
+                INSERT INTO files(id, folder_id, rel_path, size, mtime, duration_s, first_seen, missing, parsed_json) VALUES
+                    (7, 1, 'Film (2024).mkv', 100, 1, 6000, '2026-01-05', 0, '{}');
+                """;
+            add.ExecuteNonQuery();
+        }
+
+        using (var rig = new FilmRig(change: parts => parts with { Credits = new CreditsStore(library) }))
+        {
+            await rig.OpenAsync();
+            await rig.Model.SetCreditsAsync(0);
+            Assert.Equal("Couldn't save where the credits start", rig.View.News.Text);
+            Assert.Equal((null, false), (rig.Model.CreditsStartS, rig.Model.Facts!.HasOwnCredits));
+
+            await rig.Model.SetCreditsAsync(5400);
+            Assert.Equal((5400, true), (rig.Model.CreditsStartS, rig.Model.Facts!.HasOwnCredits));
+            Assert.Contains(rig.Model.Marks, mark => mark is { Name: "Credits", TimeS: 5400 });
+
+            await rig.Model.SetCreditsAsync(null);
+            Assert.Equal((null, false), (rig.Model.CreditsStartS, rig.Model.Facts!.HasOwnCredits));
+        }
+
+        SqliteConnection.ClearAllPools();
+        Directory.Delete(folder, recursive: true);
+    }
+
     private sealed class Keys : IMediaKeys
     {
         public event Action<MediaKeyPress>? Pressed;
@@ -206,9 +253,5 @@ public sealed class PlayerLaterTests
         public void Show(MediaKeysLook? look) => Look = look;
 
         public void Press(MediaKeyPress press) => Pressed?.Invoke(press);
-
-        public void Dispose()
-        {
-        }
     }
 }

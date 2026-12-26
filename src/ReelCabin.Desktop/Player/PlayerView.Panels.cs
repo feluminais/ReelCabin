@@ -34,7 +34,7 @@ public partial class PlayerView
 
     private void OnMore(object? sender, RoutedEventArgs e) => TogglePanel(MoreButton, More);
 
-    private void OnQuality(object? sender, RoutedEventArgs e) => TogglePanel(QualityButton, m => new QualityPanel(m) { Close = CloseIt });
+    private void OnQuality(object? sender, RoutedEventArgs e) => TogglePanel(QualityButton, Qualities);
 
     private bool PressForPanel(PlayerModel model, Key key)
     {
@@ -44,7 +44,7 @@ public partial class PlayerView
                 TogglePanel(TracksButton, Tracks, byKey: true);
                 return true;
             case Key.Q when QualityButton is { IsVisible: true, IsEnabled: true }:
-                TogglePanel(QualityButton, m => new QualityPanel(m) { Close = CloseIt }, byKey: true);
+                TogglePanel(QualityButton, Qualities, byKey: true);
                 return true;
             case Key.E when model.IsOpen && EpisodesButton.IsVisible:
                 TogglePanel(Row.IsDropped(EpisodesButton) ? MoreButton : EpisodesButton, m => Episodes(m), byKey: true);
@@ -191,6 +191,8 @@ public partial class PlayerView
     private bool HasVisibleFocus => FocusedInPanel?.Classes.Contains(":focus-visible") == true;
 
     private FilmPanel Tracks(PlayerModel model) => new TracksPanel(model, () => _ = AddSubtitlesAsync(model)) { Close = CloseIt };
+
+    private FilmPanel Qualities(PlayerModel model) => new QualityPanel(model) { Close = CloseIt };
 
     private FilmPanel Episodes(PlayerModel model, Action? back = null) => new EpisodesPanel(model) { Close = CloseIt, GoBack = back }.Filled();
 

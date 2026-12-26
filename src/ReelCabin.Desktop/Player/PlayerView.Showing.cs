@@ -35,7 +35,7 @@ public partial class PlayerView
     private void ListenToTime(TimeProvider time)
     {
         (_overlay, _strip) = (new Fade(Overlay, time), new Fade(Strip, time));
-        News.Attach(time);
+        News.Attach(time, Heard);
         _hide = new UiTimer(time, OnHideDue);
         _peek = new UiTimer(time, () => { if (_controls == Controls.Peek) SetControls(Controls.Hidden); });
     }
@@ -182,7 +182,13 @@ public partial class PlayerView
 
     private void Tell(PlayerNews news)
     {
-        if (!_isOn || _controls == Controls.Shown && !news.Always) return;
+        if (!_isOn) return;
+        if (_controls == Controls.Shown && !news.Always)
+        {
+            Heard.Say(news.Spoken); // the control that shows it isn't the one with the focus
+            return;
+        }
+
         News.Say(news);
         if (_showsInfo) PlaceNews();
     }

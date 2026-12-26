@@ -108,10 +108,9 @@ internal abstract class LongPanel<T> : FilmPanel
         var at = Items.Index().FirstOrDefault(i => ReferenceEquals(Realized(i.Index), from), (-1, default!)).Index;
         if (from is null || at < 0)
         {
-            // The header, which is the way back, or nothing yet.
-            var first = move == FocusMove.Previous ? -1 : Step(-1, 1);
-            if (from is null) first = Math.Max(0, Current);
-            Go(first);
+            // Nothing yet, or the header, which is the way back.
+            if (from is null && Current >= 0) Go(Current);
+            else if (from is null || move != FocusMove.Previous) Go(Step(-1, 1));
             return;
         }
 

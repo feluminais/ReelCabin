@@ -157,6 +157,7 @@ internal sealed class PanelStepper : DockPanel
     {
         (_get, _usual, _text) = (get, usual, text);
         Classes.Add("filmStepper");
+        AutomationProperties.SetLiveSetting(_value, AutomationLiveSetting.Polite);
         _reset = Make(new Button(), FilmIcon.Replay, $"Reset {name}", () => usual);
         ToolTip.SetTip(_reset, new TipText("Reset"));
         _fewer = Make(new RepeatButton(), FilmIcon.Minus, $"Decrease {name}", () => get() - step);

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using ReelCabin.Core.Players.BuiltIn;
 
@@ -76,9 +77,24 @@ public sealed partial class PlayerModel
     public async Task SetCreditsAsync(double? startS)
     {
         if (_parts.Credits is not { } store || Facts is not { } facts) return;
-        var found = await Task.Run(() => store.SetOwn(facts.FileId, startS) ? store.StartOf(facts.FileId) : facts.CreditsStartS);
+        (bool IsKept, double? StartS) now = default;
+        try
+        {
+            now = await Task.Run(() => (store.SetOwn(facts.FileId, startS), store.StartOf(facts.FileId)));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Trace.TraceWarning($"The credits time wasn't kept: {e.GetType().Name}: {e.Message}");
+        }
+
         if (Facts?.FileId != facts.FileId) return;
-        Facts = Facts with { CreditsStartS = found, HasOwnCredits = startS is not null };
+        if (!now.IsKept)
+        {
+            Say(new PlayerNews("Couldn't save where the credits start") { Always = true, Lasts = PlayerNews.ToRead });
+            return;
+        }
+
+        Facts = Facts with { CreditsStartS = now.StartS, HasOwnCredits = startS is not null };
         Apply();
     }
 

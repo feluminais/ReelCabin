@@ -11,12 +11,12 @@
     <ThemeVariantScope x:Name="DarkScope" RequestedThemeVariant="Dark">
         <Panel x:Name="Root" Background="Black" TextElement.Foreground="White" TextOptions.TextRenderingMode="Antialias">
             <player:VideoSurface x:Name="Surface" />
+            <player:Aloud x:Name="Heard" />
             <LayoutTransformControl x:Name="Scaled">
                 <Panel>
                     <player:WaitMark x:Name="Busy" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <TextBlock x:Name="NoteText" Margin="44" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" IsHitTestVisible="False"
-                               AutomationProperties.LiveSetting="Assertive" />
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" IsHitTestVisible="False" />
                     <Panel x:Name="Overlay" IsVisible="False" Background="#73000000">
                         <Button x:Name="BackButton" Classes="film" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Click="OnBack">
                             <Panel>

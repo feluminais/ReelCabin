@@ -1,4 +1,3 @@
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -20,7 +19,6 @@ internal sealed class ProblemPage : StackPanel
         Retry.Click += (_, _) => retry();
         Elsewhere = new Button { Content = "Open in another player" };
         Elsewhere.Click += (_, _) => openElsewhere(Elsewhere);
-        AutomationProperties.SetLiveSetting(_title, AutomationLiveSetting.Assertive);
         Children.AddRange([_title, _step, new StackPanel
         {
             Orientation = Orientation.Horizontal,

@@ -96,7 +96,7 @@ public sealed partial class PlayerModel
 
     /// <summary>What the viewer has to know for as long as it lasts: the higher speed, or what goes on in the room.</summary>
     public PlayerNews? StandingNews =>
-        IsHeldFast ? new PlayerNews(SpeedText(Tuning.Speed), FilmIcon.Fast)
+        IsHeldFast ? NewsOfSpeed()
         : Room is not { Started: true } room ? null
         : _parts.Party!.OutOfSync ? new PlayerNews(PartyBarViewModel.OutOfSyncText)
         : room.WaitingFor is { } name && room.Members.FirstOrDefault(m => m.Id == room.You)?.Name != name

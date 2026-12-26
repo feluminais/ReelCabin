@@ -210,6 +210,25 @@ public sealed class PlayerInputTests
     }
 
     [AvaloniaFact]
+    public async Task ThePreview_IsOverThePointer_WithAPictureAndWithout()
+    {
+        using var rig = await new FilmRig().OpenAsync();
+        var bar = rig.View.Seek.TranslatePoint(new Point(rig.View.Seek.Bounds.Width / 2, rig.View.Seek.Bounds.Height / 2), rig.Window)!.Value;
+        rig.MoveTo(bar.X, bar.Y);
+        AssertOverThePointer();
+        rig.View.Draw(new PreviewPicture(32, 18, new byte[32 * 18 * 4]));
+        rig.Settle();
+        Assert.True(rig.View.PreviewFrame.IsVisible);
+        AssertOverThePointer();
+
+        void AssertOverThePointer()
+        {
+            var preview = rig.View.Preview;
+            Assert.Equal(bar.X, preview.TranslatePoint(new Point(preview.Bounds.Width / 2, 0), rig.Window)!.Value.X, 1.0);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task WhileAFilmOpens_ItsKeysDoNothing()
     {
         using var rig = new FilmRig();

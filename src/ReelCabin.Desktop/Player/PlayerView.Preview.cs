@@ -19,6 +19,7 @@ public partial class PlayerView
 
     private PreviewFrames? _frames;
     private UiTimer? _oldPicture;
+    private double _previewAt;
     private double? _pointedAt;
     private int _frameWaits;
 
@@ -46,13 +47,19 @@ public partial class PlayerView
         var place = TimeSpan.FromSeconds(at * model.Duration.TotalSeconds);
         var time = FilmTime.Text(place, model.Duration);
         PreviewText.Text = model.MarkAt(place.TotalSeconds) is { } name ? $"{time} · {name}" : time;
-        _pointedAt = withPicture ? at : null;
+        (_previewAt, _pointedAt) = (at, withPicture ? at : null);
         if (withPicture) ShowPictureOf(place);
         else PreviewFrame.IsVisible = false;
         Preview.IsVisible = true;
+        PlacePreview();
+    }
+
+    // Again when a picture comes or goes, which changes the width.
+    private void PlacePreview()
+    {
         Preview.UpdateLayout();
         var width = Preview.DesiredSize.Width;
-        Canvas.SetLeft(Preview, Math.Clamp(Seek.XOf(at) - width / 2, 0, Math.Max(0, Seek.Bounds.Width - width)));
+        Canvas.SetLeft(Preview, Math.Clamp(Seek.XOf(_previewAt) - width / 2, 0, Math.Max(0, Seek.Bounds.Width - width)));
     }
 
     private void ShowPictureOf(TimeSpan place)
@@ -76,7 +83,11 @@ public partial class PlayerView
         }
         else if (PreviewFrame.IsVisible && _oldPicture is not { IsRunning: true })
         {
-            _oldPicture ??= new UiTimer(model.Parts.Time, () => PreviewFrame.IsVisible = false);
+            _oldPicture ??= new UiTimer(model.Parts.Time, () =>
+            {
+                PreviewFrame.IsVisible = false;
+                PlacePreview();
+            });
             _oldPicture.Start(OldPictureStays);
         }
     }
@@ -111,6 +122,7 @@ public partial class PlayerView
 
         PreviewPicture.InvalidateVisual();
         PreviewFrame.IsVisible = true;
+        PlacePreview();
     }
 
     private void DropPicture()

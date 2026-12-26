@@ -17,6 +17,7 @@
     <ThemeVariantScope x:Name="DarkScope" RequestedThemeVariant="Dark">
         <Panel x:Name="Root" Background="Black" TextElement.Foreground="White" TextOptions.TextRenderingMode="Antialias">
             <player:VideoSurface x:Name="Surface" />
+            <player:Aloud x:Name="Heard" />
 
             <LayoutTransformControl x:Name="Scaled">
                 <DockPanel>

@@ -200,6 +200,7 @@ public sealed partial class PlayerModel
         return picked == anyway ? null : picked;
     }
 
+    // PlaybackTracks has no Russian.
     private static string? Keepable(PlayerTrack track) => TrackNames.LanguageOf(track) is { } language && language != "ru" ? language : null;
 
     private PlayerTrack? Preferred(string? language) =>

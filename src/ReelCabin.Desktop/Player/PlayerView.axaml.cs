@@ -32,6 +32,7 @@ public partial class PlayerView : UserControl
     private WindowState _before;
     private int _timeWaits;
     private bool _isOn;
+    private double _dragS;
     private long _soughtAt;
     private IReadOnlyList<FilmMark>? _marks;
 
@@ -107,7 +108,7 @@ public partial class PlayerView : UserControl
         var time = model.Parts.Time;
         _minute = new UiTimer(time, UpdateEnds);
         ListenToTime(time);
-        Busy.Attach(model);
+        Busy.Attach(model, Heard);
         ListenToRoom(model);
         model.Changed += Update;
         model.Told += Tell;
@@ -257,7 +258,6 @@ public partial class PlayerView : UserControl
         Time.CountsDown = model.Settings.ShowTimeLeft;
         TimeButton.IsVisible = ready;
         Tips.Name(TimeButton, model.Settings.ShowTimeLeft ? "Show length" : "Show time left");
-        AutomationProperties.SetName(FullScreenButton, IsFullScreen ? "Exit full screen" : "Full screen");
 
         Seek.Scale = (Math.Max(1, model.Duration.TotalSeconds), model.Settings.SkipSeconds);
         var marks = model.Marks;
@@ -342,8 +342,6 @@ public partial class PlayerView : UserControl
         _followed = follow;
         if (follow is not null) follow.Moved += OnMoved;
     }
-
-    private double _dragS;
 
     private void DragTo(double at)
     {

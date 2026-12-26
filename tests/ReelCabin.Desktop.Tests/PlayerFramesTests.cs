@@ -241,6 +241,44 @@ public sealed class PlayerFramesTests
         Task Save(string shown) => rig.SaveAsync($"{width}x{height}-{scale * 100}-{shown}");
     }
 
+    [AvaloniaTheory]
+    [InlineData(Appearance.LightId)]
+    [InlineData(Appearance.DarkId)]
+    [InlineData(Appearance.HazeId)]
+    [InlineData(Appearance.StarPlatinumId)]
+    [InlineData(Appearance.GruvboxId)]
+    public async Task Themes(string theme)
+    {
+        SkipUnlessAsked(1200, 760, 1);
+        using var room = new RoomRig();
+        var rig = room.Film;
+        rig.Facts = Episode;
+        rig.Chapters = Chapters;
+        rig.Window.RequestedThemeVariant = Appearance.Resolve(theme);
+        await room.JoinAsync(PartyWorld.Room(host: true));
+        await rig.LoadAsync();
+        await Save("before-the-start");
+        await room.ChangeAsync(r => r with { Started = true, Playing = true, PositionS = 2200, Members = [.. r.Members.Select(m => m with { State = MemberState.Playing })] });
+        rig.PlayTo(2200);
+        rig.Paint(Bright);
+        rig.Press(PhysicalKey.C);
+        await room.HearAsync("Is that the same bridge?");
+        await room.HearAsync("Anna paused", isEvent: true);
+        rig.MoveTo(400, 300);
+        rig.PlayTracks(1, 1);
+        rig.Click(rig.View.TracksButton);
+        var pointedAt = rig.Centre(rig.View.PanelLayer.GetVisualDescendants().OfType<PanelRow>().ElementAt(1));
+        rig.MoveTo(pointedAt.X, pointedAt.Y);
+        await Save("panel-and-chat");
+        rig.Press(PhysicalKey.Escape);
+        rig.Paint(Brushes.Black);
+        rig.Model.Lose(ApiErrorCode.Unreachable);
+        rig.Settle();
+        await Save("problem");
+
+        Task Save(string shown) => rig.SaveAsync($"1200x760-100-theme-{theme}-{shown}");
+    }
+
     // The picture of the next episode.
     private static readonly Lazy<string> StillFile = new(() =>
     {

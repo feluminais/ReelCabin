@@ -10,12 +10,21 @@ public partial class PlayerView
     private const double NewsTop = 52;
 
     private ProblemPage? _problem;
+    private FilmProblem? _problemRead;
     private NextCard? _card;
     private Fade? _cardFade;
     private FilmInfo? _info;
 
     private void ShowProblem(FilmProblem? problem)
     {
+        if (problem is not null && problem != _problemRead) Heard.Say(problem.Step is { } step ? $"{problem.Title}. {step}" : problem.Title, atOnce: true);
+        _problemRead = problem;
+        if (_showsInfo)
+        {
+            if (problem is null) _info!.Start();
+            else _info!.Stop();
+        }
+
         if (problem is null)
         {
             if (_problem is { } shown) shown.IsVisible = false;

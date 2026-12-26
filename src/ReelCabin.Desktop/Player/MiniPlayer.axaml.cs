@@ -54,8 +54,8 @@ public partial class MiniPlayer : Window
     {
         _model = model;
         _overlay = new Fade(Overlay, model.Parts.Time);
-        News.Attach(model.Parts.Time);
-        Busy.Attach(model);
+        News.Attach(model.Parts.Time, Heard);
+        Busy.Attach(model, Heard);
         model.Changed += Refresh;
         model.Told += News.Say;
         Refresh();
@@ -176,7 +176,9 @@ public partial class MiniPlayer : Window
         if (problem is null) News.Stand(_model.StandingNews);
         else News.Clear();
 
-        NoteText.Text = problem?.Title ?? (_model.IsBeforeStart ? "Waiting to start" : "");
+        var note = problem?.Title ?? (_model.IsBeforeStart ? "Waiting to start" : "");
+        if (note.Length > 0 && note != NoteText.Text) Heard.Say(note, atOnce: problem is not null);
+        NoteText.Text = note;
         NoteText.IsVisible = NoteText.Text.Length > 0;
         PlayButton.IsVisible = _model.IsOpen && !NoteText.IsVisible;
         PlayButton.Classes.Set("locked", _model.IsLocked);

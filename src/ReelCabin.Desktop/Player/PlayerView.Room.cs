@@ -46,6 +46,7 @@ public partial class PlayerView
     private void OnChatChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(PartyChatViewModel.IsAvailable)) UpdateChat();
+        if (e.PropertyName == nameof(PartyChatViewModel.Heard) && _isOn && _model?.Parts.Chat?.Heard is { } line) Heard.Say(line.Spoken);
         if (e.PropertyName is nameof(PartyChatViewModel.IsAvailable) or nameof(PartyChatViewModel.Label) && _controls != Controls.Hidden) UpdateChatButton();
     }
 

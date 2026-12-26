@@ -106,7 +106,7 @@ public sealed partial class PlayerModel
         var speeds = PlayerRules.Speeds;
         var at = speeds.Index().MinBy(s => Math.Abs(s.Item - Tuning.Speed)).Index;
         SetSpeed(speeds[Math.Clamp(at + steps, 0, speeds.Count - 1)]);
-        Say(new PlayerNews(SpeedText(Tuning.Speed), FilmIcon.Fast));
+        Say(NewsOfSpeed());
     }
 
     /// <summary>Twice the speed while the button is held on the picture. False where that isn't offered.</summary>
@@ -127,8 +127,13 @@ public sealed partial class PlayerModel
 
     public static string SpeedText(double speed) => string.Create(CultureInfo.InvariantCulture, $"{speed:0.##}×");
 
-    private void SayVolume() =>
-        Say(new PlayerNews(_settings.Muted ? "Muted" : string.Create(CultureInfo.InvariantCulture, $"{_settings.Volume}%"), VolumeIcon));
+    private PlayerNews NewsOfSpeed() => new(SpeedText(Tuning.Speed), FilmIcon.Fast) { Spoken = $"Speed {SpeedText(Tuning.Speed)}" };
+
+    private void SayVolume()
+    {
+        var volume = string.Create(CultureInfo.InvariantCulture, $"{_settings.Volume}%");
+        Say(_settings.Muted ? new PlayerNews("Muted", VolumeIcon) : new PlayerNews(volume, VolumeIcon) { Spoken = $"Volume {volume}" });
+    }
 
     private void Tune(Func<PlayerTuning, PlayerTuning> change)
     {

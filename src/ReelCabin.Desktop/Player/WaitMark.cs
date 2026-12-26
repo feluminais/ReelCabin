@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -19,6 +18,7 @@ public sealed class WaitMark : Panel
     private readonly TextBlock _words = new() { FontSize = 14 };
     private UiTimer? _due;
     private PlayerModel? _model;
+    private Aloud? _aloud;
     private bool _waited;
 
     public WaitMark()
@@ -31,14 +31,13 @@ public sealed class WaitMark : Panel
             CornerRadius = new CornerRadius(32),
             Child = new Spinner { Width = 32, Height = 32, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
-        AutomationProperties.SetLiveSetting(_words, AutomationLiveSetting.Polite);
         _note = new Border { Classes = { "filmNote" }, Padding = new Thickness(12, 7), Child = _words };
         Children.AddRange([_disc, _note]);
     }
 
-    public void Attach(PlayerModel model)
+    public void Attach(PlayerModel model, Aloud aloud)
     {
-        _model = model;
+        (_model, _aloud) = (model, aloud);
         _due = new UiTimer(model.Parts.Time, () =>
         {
             _waited = true;
@@ -61,8 +60,11 @@ public sealed class WaitMark : Panel
         _disc.Background = model.IsLoading ? null : OverPicture;
         _disc.IsVisible = !StillMotion.On;
         _note.IsVisible = StillMotion.On;
-        _words.Text = model.IsLoading ? "Loading" : "Buffering";
         IsVisible = true;
+        var words = model.IsLoading ? "Loading" : "Buffering";
+        if (words == _words.Text) return;
+        _words.Text = words;
+        _aloud?.Say(words);
     }
 
     public void Stop()
