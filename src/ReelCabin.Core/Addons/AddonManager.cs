@@ -339,13 +339,14 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
     {
         Trace.TraceWarning($"The module {one.Id} failed: {e}");
         Fail(one, AddonProblem.Crashed);
-        _ = Task.Run(() => StopAsync(one));
+        // It takes this run's parts before it returns, so one started right after is not stopped in its place.
+        _ = StopAsync(one);
     }
 
     private void Fail(Installed one, AddonProblem problem)
     {
         Set(one, AddonState.Failed, problem);
-        hub.Log(ActivityLevel.Warning, $"{one.Name} stopped working", "Choose Enable on the Addons page.", $"addon:{one.Id}");
+        hub.Log(ActivityLevel.Warning, $"{one.Name} stopped working", problem == AddonProblem.Crashed ? "Choose Enable on the Addons page." : null, $"addon:{one.Id}");
     }
 
     private void Set(Installed one, AddonState state, AddonProblem problem)

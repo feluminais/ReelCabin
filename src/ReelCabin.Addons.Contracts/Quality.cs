@@ -13,7 +13,7 @@ public interface IQualityAddon : IAddon
     /// <exception cref="AddonException">The choice was not offered, or the file or this PC does not allow it.</exception>
     Task<IQualityPlayback> OpenAsync(QualityRequest request, CancellationToken ct);
 
-    /// <summary>Starts making a smaller copy of a file. Returns at once; <see cref="ISmallerCopy.State"/> tells how far it is.</summary>
+    /// <summary>Starts making a smaller copy of a file. Returns at once. <see cref="ISmallerCopy.State"/> tells how far it is.</summary>
     /// <exception cref="AddonException">The choice was not offered, or the file or this PC does not allow it.</exception>
     Task<ISmallerCopy> CopyAsync(string path, string choice, CancellationToken ct);
 
