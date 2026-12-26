@@ -2,6 +2,9 @@ package io.github.feluminais.reelcabin.downloads
 
 import io.github.feluminais.reelcabin.library.TestLibrary
 import io.github.feluminais.reelcabin.library.json
+import io.github.feluminais.reelcabin.net.SmallerCopyProgress
+import io.github.feluminais.reelcabin.net.SmallerCopyReply
+import io.github.feluminais.reelcabin.net.notFound
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
@@ -132,6 +135,87 @@ class DownloaderTest {
         assertEquals(DownloadEnd(DownloadState.Failed, DownloadProblem.Missing), end)
     }
 
+    @Test
+    fun Smaller_IsDownloadedOnceThePcHasMadeIt() = runTest {
+        val content = bytes(SIZE)
+        val test = library(fileReply(sizeBytes = 9_000_000, version = V1))
+        test.routes.on(SMALLER) { copyReply(SmallerCopyProgress.Working, percent = 10) }
+            .on("smaller/c1") { copyReply(SmallerCopyProgress.Working, percent = 60) }
+            .on("smaller/c1") { copyReply(SmallerCopyProgress.Ready, sizeBytes = SIZE.toLong()) }
+            .on("smaller/c1/file") { whole(content, version = "c1") }
+        val copies = mutableListOf<SmallerCopyReply?>()
+
+        val end = downloader(test).run(FILE_ID, "720p", onCopy = { copies += it }) { progress += it }
+
+        assertEquals(DownloadState.Done, end.state)
+        assertContentEquals(content, dir.resolve(VIDEO).readBytes())
+        assertEquals("""{"choice":"720p"}""", test.routes.last(SMALLER).body.readUtf8())
+        assertEquals(listOf<Int?>(10, 60, 100), copies.map { it?.percent })
+        assertEquals(SIZE.toLong(), copies.last()?.sizeBytes)
+        assertEquals(0, test.routes.count(DOWNLOAD))
+    }
+
+    @Test
+    fun Smaller_GoesOnFromTheBytesOnDisk_WhileThePcHasTheCopy() = runTest {
+        val content = bytes(SIZE)
+        kept(content.copyOf(KEPT), version = "c1")
+        val test = library(fileReply(version = V1))
+        test.routes.on(SMALLER) { copyReply(SmallerCopyProgress.Ready, sizeBytes = SIZE.toLong()) }
+            .on("smaller/c1/file") { partial(content, from = KEPT, version = "c1") }
+
+        val end = downloader(test).run(FILE_ID, "720p") { progress += it }
+
+        assertEquals(DownloadState.Done, end.state)
+        assertEquals("bytes=$KEPT-", test.routes.last("smaller/c1/file").getHeader("Range"))
+        assertEquals("\"c1\"", test.routes.last("smaller/c1/file").getHeader("If-Range"))
+        assertContentEquals(content, dir.resolve(VIDEO).readBytes())
+    }
+
+    // Two copies of one film have different bytes, so nothing of the first is kept.
+    @Test
+    fun SmallerCopyGone_StartsOverWithANewOne() = runTest {
+        kept(bytes(SIZE).copyOf(KEPT), version = "c1")
+        val newer = bytes(SIZE, seed = 7)
+        val test = library(fileReply(version = V1))
+        test.routes.on(SMALLER) { copyReply(SmallerCopyProgress.Ready, sizeBytes = SIZE.toLong()) }
+            .on(SMALLER) { copyReply(SmallerCopyProgress.Ready, sizeBytes = SIZE.toLong(), name = "c2") }
+            .on("smaller/c1/file") { notFound() }
+            .on("smaller/c2/file") { whole(newer, version = "c2") }
+
+        val end = downloader(test).run(FILE_ID, "720p") { progress += it }
+
+        assertEquals(DownloadState.Done, end.state)
+        assertNull(test.routes.last("smaller/c2/file").getHeader("Range"))
+        assertContentEquals(newer, dir.resolve(VIDEO).readBytes())
+    }
+
+    @Test
+    fun Smaller_WaitsForAnotherPhonesCopy() = runTest {
+        val content = bytes(SIZE)
+        val test = library(fileReply(version = V1))
+        test.routes.on(SMALLER) { MockResponse().setResponseCode(BUSY).setBody("""{"code":"QualityBusy"}""") }
+            .on(SMALLER) { copyReply(SmallerCopyProgress.Ready, sizeBytes = SIZE.toLong()) }
+            .on("smaller/c1/file") { whole(content, version = "c1") }
+        val copies = mutableListOf<SmallerCopyReply?>()
+
+        val end = downloader(test).run(FILE_ID, "720p", onCopy = { copies += it }) { progress += it }
+
+        assertEquals(DownloadState.Done, end.state)
+        assertEquals(listOf(null, "c1"), copies.map { it?.copy })
+    }
+
+    @Test
+    fun SmallerCopyThatFails_FailsTheDownload_AndANameThatIsNone_IsNeverAskedFor() = runTest {
+        val test = library(fileReply(version = V1))
+        test.routes.on(SMALLER) { copyReply(SmallerCopyProgress.Failed, percent = 30) }
+            .on(SMALLER) { copyReply(SmallerCopyProgress.Working, percent = 30, name = "../me") }
+
+        val failed = DownloadEnd(DownloadState.Failed, DownloadProblem.Failed)
+        assertEquals(failed, downloader(test).run(FILE_ID, "720p") { progress += it })
+        assertEquals(failed, downloader(test).run(FILE_ID, "720p") { progress += it })
+        assertEquals(setOf("files/$FILE_ID", SMALLER), test.routes.requests.map { it.path?.removePrefix("/api/v1/") }.toSet() - "ping")
+    }
+
     private fun TestScope.library(file: io.github.feluminais.reelcabin.net.FileReply): TestLibrary {
         val test = TestLibrary(this).also(libraries::add)
         test.routes.on("files/$FILE_ID") { json(file) }
@@ -163,6 +247,8 @@ class DownloaderTest {
         const val V1 = "186a0-1"
         const val V2 = "1d4c0-2"
         const val PARTIAL = 206
+        const val BUSY = 503
+        const val SMALLER = "files/$FILE_ID/smaller"
         const val FREE = 1L shl 40
         const val DOWNLOAD = "files/$FILE_ID/download"
         const val PART = "$FILE_ID.part"

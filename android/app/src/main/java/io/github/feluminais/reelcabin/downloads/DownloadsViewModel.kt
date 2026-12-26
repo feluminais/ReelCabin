@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.net.TitleDetailsView
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -49,6 +51,7 @@ public sealed interface DownloadsEvent {
  * The Downloads page and the download buttons on a title. It works with no connection: the list comes from the phone.
  *
  * @param notifications true while the phone hasn't been asked to show this app's notifications.
+ * @param offersQuality whether to ask for the quality of a download. False downloads the files as they are.
  */
 public class DownloadsViewModel(
     private val downloads: DownloadsRepository,
@@ -57,6 +60,7 @@ public class DownloadsViewModel(
     private val titleDetails: (Int) -> TitleDetailsView? = { downloads.savedTitle(it).details },
     detailsRevision: StateFlow<Int> = MutableStateFlow(0),
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val offersQuality: suspend () -> Boolean = { true },
 ) : ViewModel() {
     public val state: StateFlow<DownloadsState> = downloads.all
         .map { rows -> DownloadsState(titlesOf(rows)) }
@@ -78,15 +82,41 @@ public class DownloadsViewModel(
     private val _events = MutableSharedFlow<DownloadsEvent>(extraBufferCapacity = 1)
     public val events: SharedFlow<DownloadsEvent> = _events.asSharedFlow()
 
+    private val question = MutableStateFlow<Question?>(null)
+
+    /** The qualities to choose from before a download starts, or empty while none waits for that. */
+    public val choices: StateFlow<List<DownloadChoice>> = question
+        .map { it?.choices.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     /** A film, an episode or a season: [fileIds] are files of [titleId]. */
     public fun onDownload(titleId: Int, fileIds: List<Int>) {
         viewModelScope.launch {
-            val refused = downloads.enqueue(source, titleId, fileIds)
+            var isQueued = true
+            val refused = downloads.enqueue(source, titleId, fileIds) { choices -> choose(choices).also { isQueued = it != null } }
             // Asked once the file is queued, so the answer can't hold the download back.
-            val event = if (refused != null) DownloadsEvent.Refused(refused) else DownloadsEvent.AskNotifications.takeIf { notifications() }
+            val event = when {
+                refused != null -> DownloadsEvent.Refused(refused)
+                isQueued && notifications() -> DownloadsEvent.AskNotifications
+                else -> null
+            }
             event?.let(_events::tryEmit)
         }
     }
+
+    /** One of [choices], or null to download nothing after all. */
+    public fun onQualityPicked(choice: DownloadChoice?) {
+        question.getAndUpdate { null }?.answer?.complete(choice)
+    }
+
+    private suspend fun choose(choices: List<DownloadChoice>): DownloadChoice? {
+        if (!offersQuality()) return choices.first()
+        val asked = Question(choices, CompletableDeferred())
+        question.getAndUpdate { asked }?.answer?.complete(null)
+        return asked.answer.await()
+    }
+
+    private class Question(val choices: List<DownloadChoice>, val answer: CompletableDeferred<DownloadChoice?>)
 
     public fun onRemove(fileId: Int) {
         viewModelScope.launch {
@@ -122,8 +152,11 @@ public class DownloadsViewModel(
             notifications: () -> Boolean,
             titleDetails: (Int) -> TitleDetailsView? = { downloads.savedTitle(it).details },
             detailsRevision: StateFlow<Int> = MutableStateFlow(0),
+            offersQuality: suspend () -> Boolean = { true },
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { DownloadsViewModel(downloads, source, notifications, titleDetails, detailsRevision) }
+            initializer {
+                DownloadsViewModel(downloads, source, notifications, titleDetails, detailsRevision, offersQuality = offersQuality)
+            }
         }
     }
 }

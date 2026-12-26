@@ -34,6 +34,10 @@ public enum class DownloadProblem { DownloadsOff, NoSpace, NotShared, Missing, U
  * [fileName] is the name on the server, which gives the kept file its extension. [localName] is the kept file's name in
  * the downloads folder once it is whole. [queuedAt] orders the queue. [creditsStartS] is where the closing credits start,
  * as the server knew it when it was queued.
+ *
+ * [quality] is the lower quality it is downloaded at, by the server's id of it, and null for the file as it is.
+ * [copyPercent] is how far the PC is with the copy at that quality, and null while it isn't making one. Until the copy is
+ * made, [sizeBytes] is an estimate.
  */
 @Entity(tableName = "downloads")
 public data class Download(
@@ -52,7 +56,15 @@ public data class Download(
     val localName: String? = null,
     val queuedAt: Long = 0,
     val creditsStartS: Double? = null,
+    val quality: String? = null,
+    val copyPercent: Int? = null,
 )
+
+/** How far the PC is with the copy it makes first, or else how much of the file is on the phone. */
+internal val Download.percent: Int
+    get() = copyPercent ?: if (sizeBytes > 0) (doneBytes * WHOLE / sizeBytes).toInt().coerceIn(0, WHOLE) else 0
+
+private const val WHOLE = 100
 
 /**
  * The table of downloads. The rules for what changes live in [DownloadsRepository], which reads and writes whole rows,

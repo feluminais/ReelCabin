@@ -1,17 +1,21 @@
 package io.github.feluminais.reelcabin.ui
 
 import android.content.res.Configuration
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.feluminais.reelcabin.downloads.Download
+import io.github.feluminais.reelcabin.downloads.DownloadChoice
 import io.github.feluminais.reelcabin.downloads.DownloadProblem
 import io.github.feluminais.reelcabin.downloads.DownloadState
 import io.github.feluminais.reelcabin.downloads.DownloadedTitle
 import io.github.feluminais.reelcabin.downloads.DownloadsState
 import io.github.feluminais.reelcabin.library.TitlePerson
 import io.github.feluminais.reelcabin.library.TitleState
+import io.github.feluminais.reelcabin.ui.downloads.DownloadQualityPanel
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
 
 // A title's page and the Downloads page in each state they can be in. Previews double as the screenshot tests' cases.
@@ -185,6 +189,42 @@ internal fun DownloadsLongTitlePreview() {
 @Composable
 internal fun DownloadsLargeTextPreview() {
     Downloads(listOf(wire, heat))
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+internal fun DownloadsSmallerPreview() {
+    val episodes = listOf(
+        download(301, "The Wire", "S01E01", DownloadState.Done).copy(quality = "720p"),
+        download(302, "The Wire", "S01E02", DownloadState.Running).copy(quality = "720p", copyPercent = 34),
+        download(303, "The Wire", "S01E03", DownloadState.Queued, doneBytes = 0).copy(quality = "720p"),
+    )
+    Downloads(listOf(wire.copy(files = episodes)))
+}
+
+@Composable
+private fun DownloadQuality() {
+    val choices = listOf(
+        DownloadChoice(null, null, 8_240_000_000),
+        DownloadChoice("1080p", 1080, 3_420_000_000),
+        DownloadChoice("720p", 720, 1_710_000_000),
+        DownloadChoice("480p", 480, 640_000_000),
+    )
+    ReelCabinTheme {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) { DownloadQualityPanel(choices, onPick = {}) }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 280)
+@Composable
+internal fun DownloadQualityPreview() {
+    DownloadQuality()
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 320, fontScale = 1.3f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun DownloadQualityLargeTextPreview() {
+    DownloadQuality()
 }
 
 private const val SIZE = 2_000_000_000L

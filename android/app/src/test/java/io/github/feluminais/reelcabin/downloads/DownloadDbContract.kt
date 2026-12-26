@@ -59,7 +59,7 @@ abstract class DownloadDbContract {
         val states = DownloadState.entries
         val rows = DownloadProblem.entries.mapIndexed { i, problem ->
             download(fileId = i + 1, state = states[i % states.size], localName = "${i + 1}.mkv", queuedAt = i.toLong())
-                .copy(reason = problem, episodeLabel = null, creditsStartS = i + 0.25)
+                .copy(reason = problem, episodeLabel = null, creditsStartS = i + 0.25, quality = "720p", copyPercent = i)
         } + download(fileId = 100, sizeBytes = 5_000_000_000, doneBytes = 4_999_999_999, queuedAt = 100)
             .copy(title = "Amélie", fileName = "Amélie (2001) «VO».mkv", account = "Ånna", version = "")
 

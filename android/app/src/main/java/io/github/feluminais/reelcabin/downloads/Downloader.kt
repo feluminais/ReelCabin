@@ -7,6 +7,8 @@ import io.github.feluminais.reelcabin.core.ioCall
 import io.github.feluminais.reelcabin.net.Api
 import io.github.feluminais.reelcabin.net.ApiErrorCode
 import io.github.feluminais.reelcabin.net.FileReply
+import io.github.feluminais.reelcabin.net.SmallerCopyProgress
+import io.github.feluminais.reelcabin.net.SmallerCopyReply
 import io.github.feluminais.reelcabin.net.apiCall
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +36,9 @@ public data class DownloadEnd(val state: DownloadState, val problem: DownloadPro
  * A connection that drops leaves the part for the next run and ends [DownloadState.Paused]. A refusal ends
  * [DownloadState.Failed] with its reason.
  *
+ * A file at a lower quality comes from a copy that the PC makes first (see [SmallerCopies]). The copy's name is its
+ * version, so the bytes of one copy are never joined to another's either.
+ *
  * @param freeBytes the space left where [dir] is.
  */
 public class Downloader(
@@ -42,8 +47,18 @@ public class Downloader(
     private val freeBytes: () -> Long,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    /** [onProgress] gets the bytes on the phone after each write. */
-    public suspend fun run(fileId: Int, onProgress: (Long) -> Unit): DownloadEnd {
+    private val copies = SmallerCopies(api)
+
+    /**
+     * [onProgress] gets the bytes on the phone after each write. For a [quality], [onCopy] gets what the PC says of the
+     * copy it makes first, and null while it isn't this phone's turn.
+     */
+    public suspend fun run(
+        fileId: Int,
+        quality: String? = null,
+        onCopy: suspend (SmallerCopyReply?) -> Unit = {},
+        onProgress: (Long) -> Unit,
+    ): DownloadEnd {
         val file = when (val outcome = apiCall { api.get<FileReply>("files/$fileId") }) {
             is Outcome.Err -> return ended(outcome.error)
             is Outcome.Ok -> outcome.value
@@ -54,20 +69,67 @@ public class Downloader(
         if (file.sizeBytes == null || version == null) return DownloadEnd(DownloadState.Failed, DownloadProblem.ServerBehind)
 
         val names = DownloadNames(dir, fileId)
+        if (quality != null) return runSmaller(fileId, quality, names, onCopy, onProgress)
+        return when (val end = take("files/$fileId/download", version, file.fileName, names, onProgress)) {
+            is Outcome.Err -> ended(end.error)
+            is Outcome.Ok -> end.value
+        }
+    }
+
+    // A copy that the PC forgot meanwhile is asked for once more, and downloaded from its first byte.
+    private suspend fun runSmaller(
+        fileId: Int,
+        quality: String,
+        names: DownloadNames,
+        onCopy: suspend (SmallerCopyReply?) -> Unit,
+        onProgress: (Long) -> Unit,
+    ): DownloadEnd {
+        repeat(COPY_TRIES) {
+            when (val end = takeCopy(fileId, quality, names, onCopy, onProgress)) {
+                is Outcome.Err -> if (!end.isNotFound()) return ended(end.error)
+                is Outcome.Ok -> return end.value
+            }
+        }
+        return DownloadEnd(DownloadState.Failed, DownloadProblem.Failed)
+    }
+
+    private suspend fun takeCopy(
+        fileId: Int,
+        quality: String,
+        names: DownloadNames,
+        onCopy: suspend (SmallerCopyReply?) -> Unit,
+        onProgress: (Long) -> Unit,
+    ): Outcome<DownloadEnd> {
+        val copy = when (val made = copies.ready(fileId, quality, onCopy)) {
+            is Outcome.Err -> return made
+            is Outcome.Ok -> made.value
+        }
+        if (copy.state != SmallerCopyProgress.Ready) return Outcome.Ok(DownloadEnd(DownloadState.Failed, DownloadProblem.Failed))
+        return take("smaller/${copy.copy}/file", copy.copy, copy.fileName, names, onProgress)
+    }
+
+    /** Downloads what [route] answers with, going on from the bytes there when they are of [version]. */
+    private suspend fun take(
+        route: String,
+        version: String,
+        fileName: String,
+        names: DownloadNames,
+        onProgress: (Long) -> Unit,
+    ): Outcome<DownloadEnd> {
         val done = when (val kept = ioCall { withContext(io) { keptBytes(names, version) } }) {
-            is Outcome.Err -> return DownloadEnd(DownloadState.Failed, DownloadProblem.Storage)
+            is Outcome.Err -> return Outcome.Ok(DownloadEnd(DownloadState.Failed, DownloadProblem.Storage))
             is Outcome.Ok -> kept.value
         }
         val range = if (done > 0) "bytes=$done-" else null
         val ifRange = if (done > 0) "\"$version\"" else null
-        val response = when (val outcome = apiCall { api.openStream("files/$fileId/download", range, ifRange) }) {
-            is Outcome.Err -> return ended(outcome.error)
+        val response = when (val outcome = apiCall { api.openStream(route, range, ifRange) }) {
+            is Outcome.Err -> return outcome
             is Outcome.Ok -> outcome.value
         }
         // Closing the response ends a read that waits on a connection that went quiet.
         val closing = currentCoroutineContext()[Job]?.invokeOnCompletion { response.close() }
         return try {
-            withContext(io) { receive(response, names, done, version, file.fileName, onProgress) }
+            Outcome.Ok(withContext(io) { receive(response, names, done, version, fileName, onProgress) })
         } finally {
             closing?.dispose()
             response.close()
@@ -158,6 +220,7 @@ public class Downloader(
         const val PARTIAL = 206
         const val RANGE_NOT_SATISFIABLE = 416
         const val BUFFER_BYTES = 64 * 1024
+        const val COPY_TRIES = 2
         val CONTENT_RANGE = Regex("""bytes (\d+)-(\d+)/(\d+)""")
     }
 }
@@ -168,7 +231,7 @@ internal fun ended(error: AppError): DownloadEnd = when (error) {
         ApiErrorCode.DownloadsOff -> DownloadEnd(DownloadState.Failed, DownloadProblem.DownloadsOff)
         ApiErrorCode.NotFound -> DownloadEnd(DownloadState.Failed, DownloadProblem.NotShared)
         ApiErrorCode.FileMissing, ApiErrorCode.DriveUnavailable -> DownloadEnd(DownloadState.Failed, DownloadProblem.Missing)
-        ApiErrorCode.StreamStopped, ApiErrorCode.TooManyStreams, ApiErrorCode.Busy, ApiErrorCode.Unreachable ->
+        ApiErrorCode.StreamStopped, ApiErrorCode.TooManyStreams, ApiErrorCode.Busy, ApiErrorCode.QualityBusy, ApiErrorCode.Unreachable ->
             DownloadEnd(DownloadState.Paused)
         else -> DownloadEnd(DownloadState.Failed, DownloadProblem.Failed)
     }

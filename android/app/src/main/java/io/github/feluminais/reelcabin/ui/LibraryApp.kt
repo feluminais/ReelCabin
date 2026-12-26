@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -118,6 +119,7 @@ import io.github.feluminais.reelcabin.player.PlaybackTracks
 import io.github.feluminais.reelcabin.player.PlayerViewModel
 import io.github.feluminais.reelcabin.player.QualityChoices
 import io.github.feluminais.reelcabin.player.QualitySettings
+import io.github.feluminais.reelcabin.ui.downloads.DownloadQualitySheet
 import io.github.feluminais.reelcabin.ui.downloads.problemText
 import io.github.feluminais.reelcabin.ui.library.CardMenu
 import io.github.feluminais.reelcabin.ui.library.CardTitle
@@ -306,6 +308,15 @@ private fun externalPlayback(
     ),
 )
 
+private fun downloadsFactory(session: LibrarySession, access: DownloadAccess): ViewModelProvider.Factory = DownloadsViewModel.factory(
+    session.downloads,
+    session.downloadSource,
+    access.notifications,
+    titleDetails = session.cache::readTitle,
+    detailsRevision = session.cache.detailsRevision,
+    offersQuality = { (session.preferences.quality() as? Outcome.Ok)?.value?.shown != false },
+)
+
 @Composable
 private fun Pages(
     navController: NavHostController,
@@ -323,15 +334,7 @@ private fun Pages(
     val players = remember(context) { ExternalPlayers(context) }
     // The session's, so a page that hands a file over and the answer that comes back share it.
     val external = externalPlayback(session, players, access)
-    val downloads: DownloadsViewModel = viewModel(
-        factory = DownloadsViewModel.factory(
-            session.downloads,
-            session.downloadSource,
-            access.notifications,
-            titleDetails = session.cache::readTitle,
-            detailsRevision = session.cache.detailsRevision,
-        ),
-    )
+    val downloads: DownloadsViewModel = viewModel(factory = downloadsFactory(session, access))
     val party: PartyBarViewModel = viewModel(factory = PartyBarViewModel.factory(session.party, session.parties))
     val chat: PartyChatViewModel = viewModel(factory = PartyChatViewModel.factory(session.party))
     val bar by party.bar.collectAsStateWithLifecycle()
@@ -782,6 +785,10 @@ private fun DownloadEvents(downloads: DownloadsViewModel, snackbars: SnackbarHos
     val notRemoved = stringResource(R.string.downloads_not_removed)
     // The answer changes nothing: without the permission the download runs with its notification out of sight.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val choices by downloads.choices.collectAsStateWithLifecycle()
+    if (choices.isNotEmpty()) {
+        DownloadQualitySheet(choices, onPick = downloads::onQualityPicked, onDismiss = { downloads.onQualityPicked(null) })
+    }
     LaunchedEffect(downloads) {
         downloads.events.collect { event ->
             when (event) {

@@ -4,13 +4,17 @@ import android.database.sqlite.SQLiteFullException
 import io.github.feluminais.reelcabin.core.Log
 import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.core.ioCall
+import io.github.feluminais.reelcabin.net.Api
 import io.github.feluminais.reelcabin.net.FileReply
 import io.github.feluminais.reelcabin.net.MeReply
+import io.github.feluminais.reelcabin.net.SmallerCopyProgress
+import io.github.feluminais.reelcabin.net.SmallerCopyReply
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.apiCall
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -114,27 +118,51 @@ public class DownloadsRepository(
      *
      * Refused while the account may not download, and while the free space is under what is still to come of
      * everything queued and of these, plus [MARGIN_BYTES].
+     *
+     * @param choose asked when files that weren't queued before can be had at a lower quality too, with the files as they
+     * are first. Null queues nothing. One that stopped goes on at the quality it was queued with.
      */
-    public suspend fun enqueue(source: DownloadSource, titleId: Int, fileIds: List<Int>): DownloadProblem? {
+    public suspend fun enqueue(
+        source: DownloadSource,
+        titleId: Int,
+        fileIds: List<Int>,
+        choose: suspend (List<DownloadChoice>) -> DownloadChoice? = { it.first() },
+    ): DownloadProblem? {
         refusal(source)?.let { return it }
 
-        val rows = db.list()
-        val asked = fileIds.distinct().filter { id -> rows.none { it.fileId == id && it.state !in AGAIN } }
+        val kept = db.list()
+        val asked = fileIds.distinct().filter { id -> kept.none { it.fileId == id && it.state !in AGAIN } }
         if (asked.isEmpty()) return null
         val files = when (val found = filesOf(source, asked)) {
             is Outcome.Err -> return problemOf(found.error)
             is Outcome.Ok -> found.value.also { files -> unusable(files)?.let { return it } }
         }
 
-        val coming = rows.filter { it.state in COMING && it.fileId !in asked }.sumOf { (it.sizeBytes - it.doneBytes).coerceAtLeast(0) }
-        val needed = coming + files.sumOf { checkNotNull(it.sizeBytes) } + MARGIN_BYTES
+        val choices = downloadChoices(files.filter { file -> kept.none { it.fileId == file.fileId } })
+        val quality = if (choices.isEmpty()) null else (choose(choices) ?: return null).id
+        return queue(files, titleId, source.owner, quality)
+    }
+
+    private suspend fun queue(files: List<FileReply>, titleId: Int, owner: Owner, quality: String?): DownloadProblem? {
+        val rows = db.list()
+        val queued = files.mapNotNull { file ->
+            val before = rows.firstOrNull { it.fileId == file.fileId }
+            when {
+                before == null -> rowOf(file, titleId, owner, quality?.takeIf(file::offers))
+                before.state in AGAIN -> rowOf(file, titleId, owner, before.quality).copy(doneBytes = before.doneBytes)
+                // It went on by itself while the question was open.
+                else -> null
+            }
+        }
+        val coming = rows.filter { row -> row.state in COMING && queued.none { it.fileId == row.fileId } }
+            .sumOf { (it.sizeBytes - it.doneBytes).coerceAtLeast(0) }
+        val needed = coming + queued.sumOf { it.sizeBytes } + MARGIN_BYTES
         if (withContext(io) { freeBytes() } < needed) return DownloadProblem.NoSpace
 
-        val queued = files.map { file -> rowOf(file, titleId, source.owner) }
         writes.withLock {
-            val again = queued.filter { row -> rows.any { it.fileId == row.fileId } }
-            db.update(again.map { row -> row.copy(doneBytes = rows.first { it.fileId == row.fileId }.doneBytes) })
-            db.insert(queued - again.toSet())
+            val (again, added) = queued.partition { row -> rows.any { it.fileId == row.fileId } }
+            db.update(again)
+            db.insert(added)
         }
         kick()
         return null
@@ -178,23 +206,34 @@ public class DownloadsRepository(
 
     /**
      * Stops the file if it is downloading or waiting to, and keeps the bytes it has: Download goes on from them. The
-     * queue goes on with the next file.
+     * queue goes on with the next file. A copy that the PC is still making for it is given up.
      */
     public suspend fun stopDownload(fileId: Int) {
         // Marked first, so the queue can't start it again once the run below ends.
         change { row ->
             if (row.fileId == fileId && row.state in COMING) {
-                row.copy(state = DownloadState.Failed, reason = DownloadProblem.Stopped)
+                row.copy(state = DownloadState.Failed, reason = DownloadProblem.Stopped, copyPercent = null)
             } else {
                 row
             }
         }
-        current.value?.takeIf { it.fileId == fileId }?.job?.cancelAndJoin()
+        val running = current.value?.takeIf { it.fileId == fileId } ?: return
+        running.job.cancelAndJoin()
+        if (running.copy?.state == SmallerCopyProgress.Working) dropCopy(running)
+    }
+
+    // Nothing waits for the answer: a PC that can't be told lets go of the copy by itself.
+    private fun dropCopy(running: Running) {
+        val copy = running.copy ?: return
+        scope.launch { SmallerCopies(running.api).drop(copy.copy) }
     }
 
     /** Stops the file if it is downloading, and deletes it with its extras. The title's go with its last file. */
     public suspend fun remove(fileId: Int): Outcome<Unit> {
-        current.value?.takeIf { it.fileId == fileId }?.job?.cancelAndJoin()
+        current.value?.takeIf { it.fileId == fileId }?.let { running ->
+            running.job.cancelAndJoin()
+            dropCopy(running)
+        }
         val row = db.list().firstOrNull { it.fileId == fileId }
         return ioCall {
             withContext(io) { folder.delete(fileId) }
@@ -271,8 +310,9 @@ public class DownloadsRepository(
             // A file removed meanwhile ends nothing.
             var goOn = true
             coroutineScope {
-                val job = launch { goOn = download(source, next) }
-                current.value = Running(next.fileId, job)
+                val job = launch(start = CoroutineStart.LAZY) { goOn = download(source, next) }
+                current.value = Running(next.fileId, job, source.api)
+                job.start()
             }
             current.value = null
             if (!goOn) return
@@ -334,7 +374,7 @@ public class DownloadsRepository(
             do {
                 val before = bytes.value
                 var moved = false
-                tried = downloader.run(row.fileId) { done ->
+                tried = downloader.run(row.fileId, row.quality, onCopy = { copyChanged(row.fileId, it) }) { done ->
                     moved = moved || done > before
                     bytes.value = done
                 }
@@ -348,7 +388,8 @@ public class DownloadsRepository(
             folder.keepExtras(source.api, row.fileId)
             if (savedTitle(row.titleId).details == null) folder.keepTitle(source.api, row.titleId)
         }
-        write(row.fileId) { now ->
+        write(row.fileId) { before ->
+            val now = before.copy(copyPercent = null)
             when {
                 now.state == DownloadState.Locked -> now.copy(localName = file?.name ?: now.localName)
                 file != null -> now.copy(state = DownloadState.Done, doneBytes = now.sizeBytes, localName = file.name, reason = null)
@@ -356,7 +397,21 @@ public class DownloadsRepository(
                 else -> now.copy(state = end.state, reason = end.problem, doneBytes = bytes.value)
             }
         }
+        if (file != null) current.value?.let(::dropCopy)
         return end
+    }
+
+    /** What the PC says of the copy it makes for [fileId], or null while it isn't this phone's turn. */
+    private suspend fun copyChanged(fileId: Int, copy: SmallerCopyReply?) {
+        current.value?.copy = copy
+        val percent = if (copy?.state == SmallerCopyProgress.Working) copy.percent else 0
+        write(fileId) { now ->
+            if (now.state != DownloadState.Running) return@write now
+            now.copy(
+                copyPercent = percent.takeUnless { copy?.state == SmallerCopyProgress.Ready },
+                sizeBytes = copy?.sizeBytes ?: now.sizeBytes,
+            )
+        }
     }
 
     /** Marks the file running if it is still queued. False when it was stopped first. */
@@ -365,7 +420,7 @@ public class DownloadsRepository(
         write(fileId) { now ->
             if (now.state != DownloadState.Queued) return@write now
             started = true
-            now.copy(state = DownloadState.Running, reason = null)
+            now.copy(state = DownloadState.Running, reason = null, copyPercent = null)
         }
         return started
     }
@@ -396,12 +451,12 @@ public class DownloadsRepository(
         changed
     }
 
-    private fun rowOf(file: FileReply, titleId: Int, owner: Owner) = Download(
+    private fun rowOf(file: FileReply, titleId: Int, owner: Owner, quality: String?) = Download(
         fileId = file.fileId,
         titleId = titleId,
         title = file.title,
         episodeLabel = file.episodeLabel,
-        sizeBytes = checkNotNull(file.sizeBytes),
+        sizeBytes = file.sizeAt(quality),
         doneBytes = 0,
         version = checkNotNull(file.version),
         state = DownloadState.Queued,
@@ -411,9 +466,14 @@ public class DownloadsRepository(
         fileName = file.fileName,
         queuedAt = clock(),
         creditsStartS = file.creditsStartS,
+        quality = quality,
     )
 
-    private class Running(val fileId: Int, val job: Job)
+    private class Running(val fileId: Int, val job: Job, val api: Api) {
+        /** The last the PC said of the copy it makes for this file. */
+        @Volatile
+        var copy: SmallerCopyReply? = null
+    }
 
     public companion object {
         /** Room kept free beyond the downloads themselves, so the phone isn't filled to the last byte. */
