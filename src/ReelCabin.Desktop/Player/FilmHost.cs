@@ -8,6 +8,13 @@ using ReelCabin.Server;
 
 namespace ReelCabin.Desktop.Player;
 
+/// <summary>What the film's host asks of the main window's other parts.</summary>
+/// <param name="Covers">Told when a film covers the window's pages, and when it is gone.</param>
+/// <param name="BringUp">Shows the window when it is in the tray, as when a room starts a film.</param>
+/// <param name="ToTray">Puts the window in the tray.</param>
+/// <param name="ShowTitle">Opens a title's page, which the viewer comes back to.</param>
+public sealed record FilmShell(Action<bool> Covers, Action BringUp, Action ToTray, Action<int> ShowTitle);
+
 /// <summary>
 /// Gives the built-in player its place on the screen: opens the film's picture when a film starts, shows
 /// <see cref="PlayerView"/> over the main window, and takes it away when the player is done. The players it listens to keep it
@@ -21,30 +28,37 @@ public sealed class FilmHost
     // A graphics driver that restarts takes the picture with it. More often than this in one film is another fault.
     private const int MostPictures = 4;
 
+    private readonly BuiltInPlayers _players;
+    private readonly PlayerModel _model;
     private readonly Window _window;
     private readonly PlayerView _view;
-    private readonly Action<bool> _covers;
-    private readonly Action _bringUp;
+    private readonly FilmShell _shell;
     private readonly ISleepBlocker _screen;
     private BuiltInPlayer? _player;
     private int _pictures;
     private bool _screenHeld;
+    private int? _shownTitle;
 
     /// <param name="players">The app's built-in players. They can play from here on.</param>
+    /// <param name="model">What the controls show and do.</param>
     /// <param name="window">The main window.</param>
     /// <param name="view">The player's controls in it.</param>
-    /// <param name="covers">Told when a film covers the window's pages, and when it is gone.</param>
-    /// <param name="bringUp">Shows the window when it is in the tray, as when a room starts a film.</param>
+    /// <param name="shell">The rest of the window.</param>
     /// <param name="screen">Keeps the screen on.</param>
-    public FilmHost(BuiltInPlayers players, Window window, PlayerView view, Action<bool> covers, Action bringUp, ISleepBlocker screen)
+    public FilmHost(BuiltInPlayers players, PlayerModel model, Window window, PlayerView view, FilmShell shell, ISleepBlocker screen)
     {
-        (_window, _view, _covers, _bringUp, _screen) = (window, view, covers, bringUp, screen);
+        (_players, _model, _window, _view, _shell, _screen) = (players, model, window, view, shell, screen);
+        view.Attach(model);
+        players.Tuning = model.Kept(players.Tuning);
         players.PictureWanted += OnPictureWanted;
+        model.Changed += OpenTitlePage;
         view.CloseRequested += Close;
+        view.ToTrayRequested += shell.ToTray;
+        window.Closed += (_, _) => Close();
         window.PropertyChanged += (_, e) =>
         {
-            // Closed, or put in the tray: nobody watches. A minimised window stays visible, and its film plays on.
-            if (e.Property == Visual.IsVisibleProperty && !window.IsVisible) Close();
+            // In the tray nobody watches. A minimised window stays visible, and its film plays on.
+            if (e.Property == Visual.IsVisibleProperty && !window.IsVisible) Rest();
         };
     }
 
@@ -60,9 +74,10 @@ public sealed class FilmHost
         try
         {
             (_player, _pictures) = (player, 0);
-            _bringUp();
-            _view.Show(player);
-            _covers(true);
+            _shell.BringUp();
+            _model.Show(player);
+            _view.Show();
+            _shell.Covers(true);
             await OpenPictureAsync(player);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -98,21 +113,42 @@ public sealed class FilmHost
         player.Close();
     }
 
+    // The window went to the tray. The film waits there, unless a room's host has it.
+    private void Rest()
+    {
+        if (_player is null) return;
+        if (_model.InRoom && !_model.CanSteer) Close();
+        else _model.Pause();
+    }
+
     private async Task LeaveAsync(BuiltInPlayer player)
     {
         if (_player != player) return;
         KeepScreenOn(null);
         _view.Picture = null;
+        _model.Unfollow();
+        if (player.State.Failed || _model.Problem is not null) return; // the page says why, until the viewer leaves it
+
         await Task.Delay(NextFilmWait);
         if (_player == player) Hide();
     }
 
     private void Hide()
     {
-        _player = null;
+        (_player, _shownTitle) = (null, null);
         KeepScreenOn(null);
         _view.Hide();
-        _covers(false);
+        _model.Leave();
+        _players.Tuning = _model.Kept(new PlayerTuning()); // speed, delays and the picture's fit are this sitting's
+        _shell.Covers(false);
+    }
+
+    // Behind the film, where its page has time to load.
+    private void OpenTitlePage()
+    {
+        if (_player is null || _model.Facts?.TitleId is not { } title || title == _shownTitle) return;
+        _shownTitle = title;
+        _shell.ShowTitle(title);
     }
 
     private void KeepScreenOn(BuiltInPlayer? player)

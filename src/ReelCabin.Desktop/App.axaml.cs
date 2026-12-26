@@ -161,7 +161,11 @@ public partial class App : Application
         TrayIcon.SetIcons(this, [tray.Icon]);
         window.ToTrayRequested += tray.HideToTray;
         var players = services.GetRequiredService<BuiltInPlayers>();
-        _ = new FilmHost(players, window, window.Film, open => shell.IsFilmOpen = open, tray.ShowWindow, new SleepBlocker(screen: true));
+        var film = services.GetRequiredService<PlayerModel>();
+        if (services.GetService<RemoteHost>() is { } remote) remote.GaveUp += film.Lose;
+        _ = new FilmHost(players, film, window, window.Film,
+            new FilmShell(open => shell.IsFilmOpen = open, tray.ShowWindow, tray.HideToTray, shell.OpenTitleBehind),
+            new SleepBlocker(screen: true));
         _ = Task.Run(players.Warm);
         var closing = new ShellClosing(tray, services.GetService<PlayerExitPrompt>(), services.GetRequiredService<Core.Playback.IPlaybackService>());
         window.Closing += (sender, e) =>

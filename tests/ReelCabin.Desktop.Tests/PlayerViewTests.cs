@@ -7,8 +7,10 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using ReelCabin.Core.Activity;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Players.BuiltIn;
+using ReelCabin.Core.Settings;
 using ReelCabin.Desktop.Player;
 using ReelCabin.Desktop.Tests.Support;
 using ReelCabin.Server;
@@ -30,15 +32,23 @@ public sealed class PlayerViewTests : IDisposable
     private readonly PlayerView _view = new();
     private readonly Window _window;
     private readonly SharingWorld.FakeSleepBlocker _screen = new();
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "rc-player-" + Guid.NewGuid().ToString("N"));
+    private readonly PlayerModel _model;
     private bool _covered;
 
     public PlayerViewTests()
     {
         _window = new Window { Width = 640, Height = 360, Content = _view };
-        _ = new FilmHost(_players, _window, _view, covers => _covered = covers, () => { }, _screen);
+        _model = new PlayerModel(new PlayerParts(
+            new SettingsStore(Path.Combine(_folder, "settings.json")), new FakePlayback(), new ActivityHub(TimeProvider.System), TimeProvider.System));
+        _ = new FilmHost(_players, _model, _window, _view, new FilmShell(covers => _covered = covers, () => { }, () => { }, _ => { }), _screen);
     }
 
-    public void Dispose() => _window.Close();
+    public void Dispose()
+    {
+        _window.Close();
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
 
     [AvaloniaFact]
     public async Task ShowsTheFilm_KeepsTheScreenOn_AndLeavesOnEscape()
@@ -111,12 +121,28 @@ public sealed class PlayerViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task HidingTheWindow_EndsTheFilm()
+    public async Task InTheTray_TheFilmWaits()
+    {
+        Open();
+        var player = Play();
+        await Ui.WaitUntil(() => _model.IsOpen && player.State.Playing);
+        _window.Hide();
+        await Ui.WaitUntil(() => !player.State.Playing);
+        Assert.True(_covered);
+
+        _window.Show();
+        _window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        await Ui.WaitUntil(() => _players.Current is null);
+        await player.DisposeAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingTheWindow_EndsTheFilm()
     {
         Open();
         var player = Play();
         await Ui.WaitUntil(() => player.State.Open);
-        _window.Hide();
+        _window.Close();
         await Ui.WaitUntil(() => _players.Current is null);
         await player.DisposeAsync();
     }

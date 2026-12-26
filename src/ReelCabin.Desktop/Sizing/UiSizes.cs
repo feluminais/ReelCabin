@@ -172,6 +172,7 @@ public sealed record UiSizes(
         resources["EpisodeFrameHeight"] = 72 * EpisodeRowScale;
         resources["EpisodeFactsWidth"] = 160 * EpisodeRowScale;
         resources["EpisodePlayWidth"] = 80 * EpisodeRowScale;
+        resources["UiScale"] = TextScale;
         resources["NavItemHeight"] = Math.Round(36 * TextScale);
         // The widest a column of settings or prose gets, so lines stay the same length in characters as text grows.
         resources["ReadingWidth"] = Math.Round(640 * TextScale);

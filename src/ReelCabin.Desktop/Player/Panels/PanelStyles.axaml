@@ -1,0 +1,151 @@
+<!-- The rows of the player's panels, in the app's theme and at sizes for 100% UI size: the view scales them. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:player="using:ReelCabin.Desktop.Player"
+        xmlns:panels="using:ReelCabin.Desktop.Player.Panels">
+    <Styles.Resources>
+        <ControlTheme x:Key="FilmRow" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Padding" Value="8,4,10,4" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <!-- The panel scrolls and clips, so the ring is inside the row. -->
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Border x:Name="Fill" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                            <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <Border x:Name="Ring" IsVisible="False" IsHitTestVisible="False" BorderThickness="2"
+                                BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" CornerRadius="{TemplateBinding CornerRadius}" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Fill">
+                <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#Fill">
+                <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+            </Style>
+            <Style Selector="^:focus-visible /template/ Border#Ring">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Opacity" Value="0.42" />
+            </Style>
+        </ControlTheme>
+    </Styles.Resources>
+
+    <Style Selector="Border.filmPanel">
+        <!-- The room at the right is the content's own, so a scrollbar stands in it and not on the rows. -->
+        <Setter Property="Padding" Value="8,8,0,8" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <Setter Property="TextElement.FontSize" Value="14" />
+    </Style>
+
+    <Style Selector=":is(panels|FilmPanel)">
+        <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+
+    <Style Selector=":is(Button).filmRow">
+        <Setter Property="Theme" Value="{DynamicResource FilmRow}" />
+    </Style>
+    <Style Selector="Button.filmBack">
+        <Setter Property="Padding" Value="2,0,8,0" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <Style Selector="TextBlock.filmHeader">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="8,4,8,8" />
+        <Setter Property="LineHeight" Value="20" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.filmMeta">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        <Setter Property="FontFeatures" Value="tnum" />
+    </Style>
+    <Style Selector="player|Glyph.filmMeta">
+        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    </Style>
+    <Style Selector="player|Glyph.filmCheck">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.filmLine">
+        <Setter Property="Padding" Value="8,4,8,6" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.filmRule">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Margin" Value="8" />
+        <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
+    </Style>
+    <Style Selector="Border.filmMark">
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="7,1" />
+        <Setter Property="TextElement.FontSize" Value="12" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentTextBrush}" />
+    </Style>
+
+    <!-- The app's switch, as the end of a row that is pressed as a whole. -->
+    <Style Selector="Border.filmSwitch">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="18" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.filmSwitch > Border">
+        <Setter Property="Width" Value="12" />
+        <Setter Property="Height" Value="12" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Margin" Value="2,0" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="{DynamicResource MutedTextBrush}" />
+        <Setter Property="Opacity" Value="0.72" />
+    </Style>
+    <Style Selector="ToggleButton.filmRow:checked Border.filmSwitch">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.filmRow:checked Border.filmSwitch > Border">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Background" Value="{DynamicResource LinkTextBrush}" />
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <Style Selector="panels|PanelStepper">
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Margin" Value="8,0" />
+    </Style>
+    <Style Selector=":is(Button).filmStep">
+        <Setter Property="Theme" Value="{DynamicResource FilmRow}" />
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        <Setter Property="ToolTip.ShowDelay" Value="800" />
+        <Setter Property="ToolTip.BetweenShowDelay" Value="-1" />
+    </Style>
+    <Style Selector=":is(Button).filmStep:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    </Style>
+</Styles>

@@ -1,39 +1,190 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:chrome="using:Avalonia.Controls.Chrome"
+             xmlns:controls="using:ReelCabin.Desktop.Controls"
              xmlns:player="using:ReelCabin.Desktop.Player"
+             xmlns:panels="using:ReelCabin.Desktop.Player.Panels"
              x:Class="ReelCabin.Desktop.Player.PlayerView"
-             Focusable="True">
-    <!-- Dark in every theme: the film is. -->
-    <ThemeVariantScope RequestedThemeVariant="Dark">
-        <Panel>
-            <player:VideoSurface x:Name="Surface" PointerPressed="OnPicturePressed" />
+             Focusable="True" FocusAdorner="{x:Null}" ClipToBounds="True"
+             AutomationProperties.Name="Player">
+    <UserControl.Styles>
+        <StyleInclude Source="/Player/PlayerStyles.axaml" />
+        <StyleInclude Source="/Player/Panels/PanelStyles.axaml" />
+    </UserControl.Styles>
 
-            <Panel x:Name="Overlay">
-                <Border Height="40" VerticalAlignment="Top" Background="{DynamicResource OverlayBrush}"
-                        chrome:WindowDecorationProperties.ElementRole="TitleBar">
-                    <Button x:Name="BackButton" Classes="icon" Focusable="False" HorizontalAlignment="Left" Margin="4,0" Click="OnBack"
-                            ToolTip.Tip="Back" AutomationProperties.Name="Back"
+    <!-- The app's theme, or the Dark one in place of Light: a film is dark. -->
+    <ThemeVariantScope x:Name="DarkScope" RequestedThemeVariant="Dark">
+        <Panel x:Name="Root" Background="Black" TextElement.Foreground="White" TextOptions.TextRenderingMode="Antialias">
+            <player:VideoSurface x:Name="Surface" />
+
+            <LayoutTransformControl x:Name="Scaled">
+                <DockPanel>
+                    <!-- The chat takes its room from the picture. -->
+                    <Border x:Name="Side" DockPanel.Dock="Right" IsVisible="False" />
+
+                    <Panel x:Name="Area">
+                        <Panel x:Name="Overlay" IsVisible="False">
+                            <Border x:Name="TopShade" Height="84" VerticalAlignment="Top" IsHitTestVisible="False">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                        <GradientStop Offset="0" Color="#BD000000" />
+                                        <GradientStop Offset="0.44" Color="#AD000000" />
+                                        <GradientStop Offset="0.74" Color="#47000000" />
+                                        <GradientStop Offset="1" Color="#00000000" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+                            <Border x:Name="BottomShade" Height="128" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0%,100%" EndPoint="0%,0%">
+                                        <GradientStop Offset="0" Color="#D6000000" />
+                                        <GradientStop Offset="0.40" Color="#CC000000" />
+                                        <GradientStop Offset="0.62" Color="#B3000000" />
+                                        <GradientStop Offset="0.84" Color="#42000000" />
+                                        <GradientStop Offset="1" Color="#00000000" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+
+                            <!-- See-through, so a click between two buttons isn't one on the picture. -->
+                            <Border x:Name="Bottom" VerticalAlignment="Bottom" Padding="16,0,16,8" Background="Transparent">
+                                <DockPanel>
+                                    <player:RowPanel x:Name="Row" DockPanel.Dock="Bottom" Height="40" Margin="-8,2,-8,0">
+                                        <Button x:Name="PlayButton" Classes="film" Width="40" Height="40" Click="OnPlay">
+                                            <player:Glyph x:Name="PlayGlyph" Size="24" Icon="{x:Static player:FilmIcon.Play}" />
+                                        </Button>
+                                        <Button x:Name="SkipBackButton" Classes="film" player:RowPanel.Order="7" Click="OnSkipBack">
+                                            <player:Glyph x:Name="SkipBackGlyph" Icon="{x:Static player:FilmIcon.SkipBack}" />
+                                        </Button>
+                                        <Button x:Name="SkipForwardButton" Classes="film" player:RowPanel.Order="7" Click="OnSkipForward">
+                                            <player:Glyph x:Name="SkipForwardGlyph" Icon="{x:Static player:FilmIcon.SkipForward}" />
+                                        </Button>
+                                        <Button x:Name="NextButton" Classes="film" player:RowPanel.Order="9" IsVisible="False" Click="OnNext">
+                                            <player:Glyph Icon="{x:Static player:FilmIcon.Next}" />
+                                        </Button>
+                                        <Button x:Name="VolumeButton" Classes="film" Click="OnMute">
+                                            <player:Glyph x:Name="VolumeGlyph" Icon="{x:Static player:FilmIcon.Volume}" />
+                                        </Button>
+                                        <player:VolumeBar x:Name="VolumeSlider" player:RowPanel.Order="2" Margin="2,0,6,0" VerticalAlignment="Center"
+                                                          AutomationProperties.Name="Volume" />
+                                        <Button x:Name="TimeButton" Classes="film text" player:RowPanel.Order="6" player:RowPanel.Shortens="True"
+                                                Click="OnTime">
+                                            <player:FilmTime x:Name="Time" />
+                                        </Button>
+                                        <Button x:Name="EndsButton" Classes="film text" player:RowPanel.Order="8" IsVisible="False" Click="OnEnds">
+                                            <TextBlock x:Name="EndsText" FontFeatures="tnum" Opacity="0.86" />
+                                        </Button>
+                                        <Button x:Name="ChapterButton" Classes="film text" player:RowPanel.Order="1" IsVisible="False"
+                                                Click="OnChapters">
+                                            <TextBlock x:Name="ChapterText" MaxWidth="210" TextTrimming="CharacterEllipsis" Opacity="0.86" />
+                                        </Button>
+
+                                        <Button x:Name="TracksButton" Classes="film" player:RowPanel.Right="True" Click="OnTracks">
+                                            <player:Glyph Icon="{x:Static player:FilmIcon.Tracks}" />
+                                        </Button>
+                                        <Button x:Name="SpeedButton" Classes="film word" player:RowPanel.Right="True" player:RowPanel.Order="4"
+                                                Click="OnSpeed" />
+                                        <Button x:Name="QualityButton" Classes="film word" player:RowPanel.Right="True" IsVisible="False"
+                                                Click="OnQuality" />
+                                        <Button x:Name="EpisodesButton" Classes="film" player:RowPanel.Right="True" player:RowPanel.Order="5"
+                                                IsVisible="False" Click="OnEpisodes">
+                                            <player:Glyph Icon="{x:Static player:FilmIcon.Episodes}" />
+                                        </Button>
+                                        <Button x:Name="ChatButton" Classes="film" player:RowPanel.Right="True" IsVisible="False" Click="OnChat">
+                                            <Panel>
+                                                <player:Glyph Icon="{x:Static player:FilmIcon.Chat}" />
+                                                <Ellipse x:Name="ChatDot" Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                         Margin="0,-1,-2,0" Fill="{DynamicResource AccentTextBrush}" IsVisible="False" />
+                                            </Panel>
+                                        </Button>
+                                        <Button x:Name="MiniButton" Classes="film" player:RowPanel.Right="True" player:RowPanel.Order="3"
+                                                IsVisible="False" Click="OnMini">
+                                            <player:Glyph Icon="{x:Static player:FilmIcon.Mini}" />
+                                        </Button>
+                                        <Button x:Name="MoreButton" Classes="film" player:RowPanel.Right="True" Click="OnMore">
+                                            <player:Glyph Icon="{x:Static player:FilmIcon.More}" />
+                                        </Button>
+                                        <Button x:Name="FullScreenButton" Classes="film" player:RowPanel.Right="True" Click="OnFullScreen">
+                                            <player:Glyph x:Name="FullScreenGlyph" Icon="{x:Static player:FilmIcon.FullScreen}" />
+                                        </Button>
+                                    </player:RowPanel>
+                                    <player:SeekBar x:Name="Seek" Cursor="Hand" Fill="{DynamicResource AccentTextBrush}"
+                                                    AutomationProperties.Name="Position" />
+                                </DockPanel>
+                            </Border>
+
+                            <!-- The time and chapter under the pointer, with a picture once there is one. -->
+                            <Canvas x:Name="PreviewLayer" IsHitTestVisible="False" Height="0" VerticalAlignment="Bottom" Margin="16,0,16,58">
+                                <StackPanel x:Name="Preview" Canvas.Bottom="26" Spacing="6" IsVisible="False">
+                                    <Border x:Name="PreviewFrame" Width="208" CornerRadius="6" ClipToBounds="True" IsVisible="False"
+                                            BoxShadow="0 2 12 0 #80000000">
+                                        <Image x:Name="PreviewPicture" Stretch="Fill" />
+                                    </Border>
+                                    <Border Background="#BF000000" CornerRadius="6" Padding="8,2" HorizontalAlignment="Center" MaxWidth="260">
+                                        <TextBlock x:Name="PreviewText" FontSize="12" FontFeatures="tnum" TextTrimming="CharacterEllipsis" />
+                                    </Border>
+                                </StackPanel>
+                            </Canvas>
+                        </Panel>
+
+                        <Panel x:Name="Centre" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Panel x:Name="Busy" IsVisible="False" IsHitTestVisible="False">
+                                <Border x:Name="BusyDisc" Width="64" Height="64" CornerRadius="32" Background="#99000000">
+                                    <player:Spinner x:Name="BusySpinner" Width="32" Height="32" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <Border x:Name="BusyNote" Classes="filmNote" Padding="12,7">
+                                    <TextBlock x:Name="BusyText" FontSize="14" AutomationProperties.LiveSetting="Polite" />
+                                </Border>
+                            </Panel>
+                        </Panel>
+
+                        <Border x:Name="News" Classes="filmNote" Margin="8,52,8,0" Padding="12,7" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                IsVisible="False" IsHitTestVisible="False">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <player:Glyph x:Name="NewsGlyph" VerticalAlignment="Center" />
+                                <player:Spinner x:Name="NewsSpinner" Width="14" Height="14" VerticalAlignment="Center" IsVisible="False" />
+                                <TextBlock x:Name="NewsText" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                        </Border>
+
+                        <panels:PanelHost x:Name="PanelLayer" />
+                    </Panel>
+                </DockPanel>
+            </LayoutTransformControl>
+
+            <!-- In line with the window's buttons, so it grows with the UI size only in full screen, where they are gone. -->
+            <LayoutTransformControl x:Name="StripScaled" VerticalAlignment="Top">
+                <DockPanel x:Name="Strip" Height="40" Background="Transparent" IsVisible="False"
+                           chrome:WindowDecorationProperties.ElementRole="TitleBar">
+                    <Button x:Name="BackButton" Classes="film" Width="32" Height="32" Margin="4,0,8,0" Click="OnBack"
                             chrome:WindowDecorationProperties.ElementRole="User">
-                        <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
+                        <player:Glyph Icon="{x:Static player:FilmIcon.Back}" />
                     </Button>
-                </Border>
-
-                <Border x:Name="Bottom" VerticalAlignment="Bottom" Background="{DynamicResource OverlayBrush}" Padding="12,6">
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-                        <Button x:Name="PlayButton" Classes="icon" Focusable="False" Click="OnPlay">
-                            <Path x:Name="PlayGlyph" Classes="icon" Data="{StaticResource IconPlay}" />
+                    <StackPanel x:Name="WindowButtons" DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="TrayButton" Classes="film window" Click="OnToTray">
+                            <player:Glyph Thickness="1" Icon="{x:Static player:FilmIcon.ToTray}" />
                         </Button>
-                        <Slider x:Name="Seek" Grid.Column="1" VerticalAlignment="Center" Minimum="0" SmallChange="10" LargeChange="60"
-                                AutomationProperties.Name="Position" />
-                        <TextBlock x:Name="Time" Grid.Column="2" VerticalAlignment="Center" FontFeatures="tnum" />
-                        <Button x:Name="FullScreenButton" Grid.Column="3" Classes="icon" Focusable="False" Click="OnFullScreen"
-                                ToolTip.Tip="Full screen" AutomationProperties.Name="Full screen">
-                            <Path Classes="icon" Data="M4 8 V4 H8 M12 4 H16 V8 M16 12 V16 H12 M8 16 H4 V12" />
+                        <Button x:Name="MinimiseButton" Classes="film window" Click="OnMinimise">
+                            <player:Glyph Thickness="1" Icon="{x:Static player:FilmIcon.Minimise}" />
                         </Button>
-                    </Grid>
-                </Border>
-            </Panel>
+                        <Button x:Name="MaximiseButton" Classes="film window" Click="OnMaximise">
+                            <player:Glyph x:Name="MaximiseGlyph" Thickness="1" Icon="{x:Static player:FilmIcon.Maximise}" />
+                        </Button>
+                        <Button x:Name="CloseButton" Classes="film window close" Click="OnCloseWindow">
+                            <player:Glyph Thickness="1" Icon="{x:Static player:FilmIcon.Close}" />
+                        </Button>
+                    </StackPanel>
+                    <StackPanel x:Name="SleepBadge" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="12,0" IsVisible="False"
+                                Opacity="0.86" IsHitTestVisible="False">
+                        <player:Glyph Size="16" Icon="{x:Static player:FilmIcon.Moon}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SleepText" FontSize="13" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <controls:Marquee x:Name="TitleLine" VerticalAlignment="Center" HorizontalAlignment="Left" IsScrolling="False">
+                        <TextBlock TextTrimming="CharacterEllipsis" FontSize="14"><Run x:Name="TitleText" FontWeight="SemiBold" /><Run x:Name="EpisodeText" FontSize="13" Foreground="{DynamicResource FilmSoftTextBrush}" /></TextBlock>
+                    </controls:Marquee>
+                </DockPanel>
+            </LayoutTransformControl>
         </Panel>
     </ThemeVariantScope>
 </UserControl>

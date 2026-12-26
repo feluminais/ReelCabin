@@ -336,6 +336,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ShowTitle(titleId, push: true);
     }
 
+    /// <summary>Opens a library title's page unless it is the one that is open.</summary>
+    public void OpenTitleBehind(int titleId)
+    {
+        if (CurrentPage is not TitleViewModel open || !open.ShowsLibraryTitle(titleId)) OpenTitle(titleId);
+    }
+
     /// <summary>
     /// Opens a library title the person found by searching. Searching for a show they have may be how they check it was
     /// not renewed, so the page asks the source about it instead of trusting what is stored.

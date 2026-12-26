@@ -325,7 +325,14 @@ public partial class MainWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || _vm is null or { IsFilmOpen: true }) return;
+        if (e.Handled || _vm is null) return;
+
+        // The film covers everything, so every key is the player's, even with the focus somewhere behind it.
+        if (_vm.IsFilmOpen)
+        {
+            Film.TakeKey(e);
+            return;
+        }
 
         var escape = e is { Key: Key.Escape, KeyModifiers: KeyModifiers.None };
         if (_vm.IsSearchOpen)
