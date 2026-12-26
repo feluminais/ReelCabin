@@ -245,6 +245,13 @@ private fun MoreMenuButton(loading: Boolean, menu: PlayerMenu, onEpisodes: (() -
     }
 }
 
+/** What makes a small control readable on any picture. The [border] says it can be tapped. */
+internal fun Modifier.overPicture(border: Boolean = true): Modifier {
+    val shape = RoundedCornerShape(8.dp)
+    val backdrop = clip(shape).background(Color.Black.copy(alpha = 0.55f))
+    return if (border) backdrop.border(1.dp, Color.White.copy(alpha = OVERLAY_BORDER_ALPHA), shape) else backdrop
+}
+
 @Composable
 private fun SleepBadge(minutes: Int, onClick: () -> Unit) {
     val label = if (minutes > 0) {
@@ -252,12 +259,9 @@ private fun SleepBadge(minutes: Int, onClick: () -> Unit) {
     } else {
         stringResource(R.string.player_sleep_end_of_episode)
     }
-    val shape = RoundedCornerShape(8.dp)
     Row(
         Modifier
-            .clip(shape)
-            .background(Color.Black.copy(alpha = 0.55f))
-            .border(1.dp, Color.White.copy(alpha = OVERLAY_BORDER_ALPHA), shape)
+            .overPicture()
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -460,14 +464,7 @@ private fun ChapterChip(
         ?: stringResource(R.string.player_chapter_number, (index + 1).coerceAtLeast(1))
     val prev = previousChapterTimeS(chapters, positionS)
     val next = nextChapterTimeS(chapters, positionS)
-    val chipShape = RoundedCornerShape(8.dp)
-    Row(
-        modifier
-            .clip(chipShape)
-            .background(Color.Black.copy(alpha = 0.55f))
-            .border(1.dp, Color.White.copy(alpha = OVERLAY_BORDER_ALPHA), chipShape),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(modifier.overPicture(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { prev?.let(onSeek) }, enabled = canSeek && prev != null, modifier = Modifier.size(40.dp)) {
             Icon(
                 Icons.Rounded.SkipPrevious,
