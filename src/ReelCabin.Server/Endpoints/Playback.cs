@@ -35,7 +35,8 @@ internal static class Playback
                 onDisk.Exists ? onDisk.Length : null,
                 version,
                 shared.Credits?.StartOf(id),
-                version is null ? null : await quality.OfferAsync(file.FullPath, version, context.RequestAborted)));
+                version is null ? null : await quality.OfferAsync(file.FullPath, version, context.RequestAborted),
+                file.TitleId));
         });
 
         api.MapPut("files/{id:int}/credits", async (HttpContext context, int id) =>

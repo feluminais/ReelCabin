@@ -1,6 +1,7 @@
 using Dapper;
 using Microsoft.Data.Sqlite;
 using ReelCabin.Core.Credits;
+using ReelCabin.Core.Playback;
 using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Tests.Credits;
@@ -54,6 +55,19 @@ public sealed class CreditsStoreTests : IDisposable
         Found(1, 6500, confidence);
 
         Assert.Equal(expected, _store.StartOf(1));
+    }
+
+    [Fact]
+    public void WhatAPlayerOpens_NamesTheTitleAndTheCreditsStart()
+    {
+        _store.SetOwn(1, 6500);
+        var source = new LocalPlaybackSource(new FileStore(_db), new ProgressStore(_db), credits: _store);
+
+        var film = source.FindByLocator(@"D:\Video\Heat.mkv");
+        var unmatched = source.FindByLocator(@"D:\Video\unknown.mkv");
+
+        Assert.Equal((1, 6500), (film?.TitleId, film?.CreditsStartS));
+        Assert.Equal((null, null), (unmatched?.TitleId, unmatched?.CreditsStartS));
     }
 
     [Fact]

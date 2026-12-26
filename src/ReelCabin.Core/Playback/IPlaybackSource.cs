@@ -5,8 +5,10 @@ namespace ReelCabin.Core.Playback;
 
 /// <param name="Locator">What the player opens: a path, or a loopback URL.</param>
 /// <param name="NeedsReview">The file waits in Needs review: nobody has said what it is yet.</param>
+/// <param name="TitleId">The movie or show it belongs to. Null when that isn't known.</param>
+/// <param name="CreditsStartS">Where the closing credits start. Null when that isn't known.</param>
 public sealed record PlayTarget(int FileId, string Locator, string Title, double? DurationS, Progress? Saved, bool Missing,
-    PlaybackTracks? TitleTracks = null, bool NeedsReview = false);
+    PlaybackTracks? TitleTracks = null, bool NeedsReview = false, int? TitleId = null, double? CreditsStartS = null);
 
 /// <summary>Where <see cref="PlaybackService"/> gets the files it plays: this PC's library, or a shared one.</summary>
 public interface IPlaybackSource

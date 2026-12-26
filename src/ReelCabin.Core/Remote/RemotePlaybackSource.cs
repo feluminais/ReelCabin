@@ -100,7 +100,8 @@ public sealed class RemotePlaybackSource : IPlaybackSource, IQualitySource
         // Asked now, not when a stream fails: by then the server may be why.
         _ownerName ??= (await _api.GetAsync<MeReply>("me", ct).ConfigureAwait(false)).OwnerName;
 
-        var target = new PlayTarget(fileId, _urls.UrlFor(fileId, file.FileName), file.Title, file.DurationS, saved, Missing: false);
+        var target = new PlayTarget(fileId, _urls.UrlFor(fileId, file.FileName), file.Title, file.DurationS, saved, Missing: false,
+            TitleId: file.TitleId, CreditsStartS: file.CreditsStartS);
         _targets[fileId] = target;
         Keep(fileId, file.Quality);
         return target;

@@ -375,7 +375,8 @@ public static class Composition
         services.AddSingleton(sp => new LocalPlaybackSource(
             sp.GetRequiredService<FileStore>(),
             sp.GetRequiredService<ProgressStore>(),
-            sp.GetRequiredService<TitleTracksStore>()));
+            sp.GetRequiredService<TitleTracksStore>(),
+            sp.GetRequiredService<ICreditsLookup>()));
         services.AddSingleton(_ => new BuiltInPlayers(AppContext.BaseDirectory));
         services.AddSingleton(sp => new PlaybackService(
             sp.GetRequiredService<LocalPlaybackSource>(),

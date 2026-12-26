@@ -266,6 +266,20 @@ public sealed class RemotePlaybackTests
         Assert.Null(world.Source.FindByLocator(locator + "x"));
     }
 
+    [Fact]
+    public async Task FindByLocator_KeepsTheTitleAndTheCreditsStart()
+    {
+        await using var world = await World.StartAsync();
+        world.Live.Fixture.Credits.SetOwn(world.File, 5400);
+        await world.PlayAsync();
+
+        var found = world.Source.FindByLocator(world.Player.Starts[0].Locator);
+
+        Assert.Equal(new FileStore(world.Live.Fixture.Db).TitleOf(world.File), found?.TitleId);
+        Assert.NotNull(found?.TitleId);
+        Assert.Equal(5400, found.CreditsStartS);
+    }
+
     // ---- The outbox over the server's progress ----
 
     [Fact]
