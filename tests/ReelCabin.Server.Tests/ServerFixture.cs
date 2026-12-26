@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using Dapper;
+using ReelCabin.Addons;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
@@ -74,7 +75,8 @@ public sealed class ServerFixture : IAsyncDisposable
             viewer => new SearchService(Owner.ForViewer(viewer), Provider, Connectivity, Titles, Access, viewer),
             new ImageCache(http, Connectivity, ImagesDir, custom: posters),
             viewer => new Watchlist(new WatchlistStore(Db, time, viewer.UserId), cache, Owner.ForViewer(viewer), limit: MaxSaved),
-            Probe: new FfprobeMediaInfoProbe(() => "no-ffprobe-here"));
+            Probe: new FfprobeMediaInfoProbe(() => "no-ffprobe-here"),
+            Quality: () => Quality);
         Streams = new StreamRegistry(time, new SleepRecorder(), logs?.CreateLogger("Streams"));
         Pairing = new PairingCodes(time);
         Parties = new PartyHub(
@@ -88,6 +90,9 @@ public sealed class ServerFixture : IAsyncDisposable
 
     /// <summary>How many titles an account can save here.</summary>
     public const int MaxSaved = 4;
+
+    /// <summary>The quality module, or null for a server without one.</summary>
+    public IQualityAddon? Quality { get; set; }
 
     public PairingCodes Pairing { get; }
 

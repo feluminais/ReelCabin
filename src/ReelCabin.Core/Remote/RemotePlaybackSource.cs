@@ -121,6 +121,7 @@ public sealed class RemotePlaybackSource : IPlaybackSource
         ApiErrorCode.DriveUnavailable => "The drive with this file isn't available",
         ApiErrorCode.Unreachable => "Can't reach the server",
         ApiErrorCode.TooManyStreams => "Too many streams on this account",
+        ApiErrorCode.QualityBusy => "The server can't convert this video right now. Play the original file instead",
         _ => "The stream ended",
     };
 

@@ -56,6 +56,10 @@ Each person's row on the Sharing page has a **Can download** switch under their 
 devices save a copy of a file to watch later. With it off they can still play everything they see. A download shows in
 **Watching now** as "Downloading" and counts as one of the person's streams.
 
+An [addon](features.md#addons) can let their devices play your files at a lower quality, for a connection too slow for
+the original. This PC converts the video while they watch, at most two at a time, and keeps nothing on its disk.
+**Watching now** shows the quality after the position. Players outside the app always get the original file.
+
 Without internet they can still browse, play and keep their progress. This PC fetches posters and episode pictures ahead
 of time, for the seasons it already knows. Searching outside your library needs internet.
 Files that a symbolic link or junction brings into a folder are skipped, and the Sharing page counts them. Replacing your

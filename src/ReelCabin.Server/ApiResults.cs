@@ -43,7 +43,7 @@ internal static class ApiResults
             or ApiErrorCode.DownloadsOff => StatusCodes.Status403Forbidden,
         ApiErrorCode.NameTaken or ApiErrorCode.CollectionChanged => StatusCodes.Status409Conflict,
         ApiErrorCode.Locked or ApiErrorCode.TooManyStreams => StatusCodes.Status429TooManyRequests,
-        ApiErrorCode.DriveUnavailable or ApiErrorCode.Busy => StatusCodes.Status503ServiceUnavailable,
+        ApiErrorCode.DriveUnavailable or ApiErrorCode.Busy or ApiErrorCode.QualityBusy => StatusCodes.Status503ServiceUnavailable,
         ApiErrorCode.TooLarge => StatusCodes.Status413PayloadTooLarge,
         _ => StatusCodes.Status400BadRequest,
     };

@@ -68,7 +68,7 @@ public interface IQualityPlayback : IAsyncDisposable
     void Rest();
 }
 
-/// <param name="Format">A file extension without the dot: "ass", "srt" or "sup".</param>
+/// <param name="Format">A file extension without the dot: "ass", "srt", "sup" or "mks".</param>
 /// <param name="Language">As the file gives it, such as "eng".</param>
 /// <param name="Title">The track's name in the file.</param>
 /// <param name="Default">The file marks it to be shown.</param>

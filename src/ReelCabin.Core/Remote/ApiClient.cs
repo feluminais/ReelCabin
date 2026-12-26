@@ -39,6 +39,7 @@ public sealed class ApiException(ApiErrorCode code, MetadataProblem? problem = n
         ApiErrorCode.Unreachable => "The server can't be reached.",
         ApiErrorCode.NameTaken => "That name is already taken.",
         ApiErrorCode.CollectionChanged => "The collection was changed elsewhere.",
+        ApiErrorCode.QualityBusy => "The server can't convert this video right now. Play the original file instead.",
         _ => "The server turned this down.",
     };
 }

@@ -58,13 +58,23 @@ public sealed class ApiFixturesTests
 
     private static readonly MediaSubtitleTrack Subtitle = new(0, "uk", "Forced", "SRT", true, true, true, "Heat (1995).uk.srt");
 
+    private static readonly QualityOffer Offer = new(2160, 18_400_000, [new QualityOption("1080p", 1080, 8_000_000), new QualityOption("720p", 720, 4_000_000)]);
+
+    private static readonly QualitySubtitleFile Embedded = new("0.ass", "eng", "Signs", true, false);
+
     private static readonly object[] Samples =
     [
         // Core/Remote/*Api.cs
         new NextReply(12),
         new WatchedRequest(true, WhenOffset),
         new TitleWatchedRequest(true, [12, 13]),
-        new FileReply(12, "Heat (1995).mkv", "Heat", "S01E02", 6120.5, new Progress(12, 600.25, 6120.5, false, When), false, 4_294_967_296, "100000000-8dd31d0f0c4a000"),
+        new FileReply(12, "Heat (1995).mkv", "Heat", "S01E02", 6120.5, new Progress(12, 600.25, 6120.5, false, When), false, 4_294_967_296, "100000000-8dd31d0f0c4a000",
+            Offer),
+        Offer,
+        Offer.Choices[0],
+        new OpenQualityRequest("720p", 600.25, 1),
+        new OpenQualityReply("session-id", "quality/session-id/index.m3u8", [Embedded]),
+        Embedded,
         new CreateCollectionRequest("Heists", [7, 9]),
         new RenameCollectionRequest("Heists", 4),
         new CollectionTitlesRequest([7, 9], 4),

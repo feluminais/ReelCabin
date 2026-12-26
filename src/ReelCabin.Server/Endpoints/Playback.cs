@@ -16,20 +16,23 @@ namespace ReelCabin.Server.Endpoints;
 /// </summary>
 internal static class Playback
 {
-    public static void Map(IEndpointRouteBuilder api, SharedLibrary shared, StreamRegistry streams, StreamWatch watch, SharingLog log)
+    public static void Map(IEndpointRouteBuilder api, SharedLibrary shared, StreamRegistry streams, StreamWatch watch, SharingLog log,
+        QualitySessions quality)
     {
-        api.MapGet("files/{id:int}", (HttpContext context, int id) =>
+        api.MapGet("files/{id:int}", async (HttpContext context, int id) =>
         {
             var viewer = DeviceAuth.Viewer(context).Viewer;
             if (Reachable(shared, viewer, id) is not { } file) return ApiResults.Error(ApiErrorCode.NotFound);
 
             // Spelled out field by field: ReachableFile holds the full path, which must never be serialised.
             var onDisk = new FileInfo(file.FullPath);
+            var version = onDisk.Exists ? FileStreamResult.VersionOf(onDisk.Length, onDisk.LastWriteTimeUtc) : null;
             return ApiResults.Ok(new FileReply(
                 file.FileId, file.FileName, file.TitleName, file.EpisodeLabel, file.DurationS,
                 shared.Progress.Get(viewer.UserId, id), file.Missing || !onDisk.Exists,
                 onDisk.Exists ? onDisk.Length : null,
-                onDisk.Exists ? FileStreamResult.VersionOf(onDisk.Length, onDisk.LastWriteTimeUtc) : null));
+                version,
+                version is null ? null : await quality.OfferAsync(file.FullPath, version, context.RequestAborted)));
         });
 
         api.MapGet("files/{id:int}/stream", (HttpContext context, int id) =>
@@ -285,7 +288,7 @@ internal static class Playback
     }
 
     // The saved progress has the length only once this viewer has played the file. The probed one covers the rest.
-    private static ReachableFile? Reachable(SharedLibrary shared, Viewer viewer, int id)
+    internal static ReachableFile? Reachable(SharedLibrary shared, Viewer viewer, int id)
     {
         if (shared.Access.File(viewer, id) is not { } file) return null;
 

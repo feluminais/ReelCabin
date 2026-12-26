@@ -19,5 +19,6 @@
   "PasswordTooEasy": "PasswordTooEasy",
   "DownloadsOff": "DownloadsOff",
   "NameTaken": "NameTaken",
-  "CollectionChanged": "CollectionChanged"
+  "CollectionChanged": "CollectionChanged",
+  "QualityBusy": "QualityBusy"
 }

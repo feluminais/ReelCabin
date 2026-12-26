@@ -82,6 +82,7 @@ public enum class ApiErrorCode {
     DownloadsOff,
     NameTaken,
     CollectionChanged,
+    QualityBusy,
     Unknown,
     ;
 
@@ -374,6 +375,48 @@ public data class FileReply(
     public val missing: Boolean,
     public val sizeBytes: Long? = null,
     public val version: String? = null,
+    public val quality: QualityOffer? = null,
+)
+
+/** The file's own quality, and the lower ones the PC can play it at, best first. */
+@Serializable
+public data class QualityOffer(
+    public val sourceHeight: Int,
+    public val sourceBitsPerSecond: Long,
+    public val choices: List<QualityOption>,
+)
+
+@Serializable
+public data class QualityOption(
+    public val id: String,
+    public val height: Int,
+    public val bitsPerSecond: Long,
+)
+
+/** [choice] is a [QualityOption.id]. [audioTrack] counts from 0 among the file's audio tracks. */
+@Serializable
+public data class OpenQualityRequest(
+    public val choice: String,
+    public val startS: Double = 0.0,
+    public val audioTrack: Int? = null,
+)
+
+/** [playlist] is a route under the API's root. [subtitles] are the ones inside the file, which the playlist doesn't name. */
+@Serializable
+public data class OpenQualityReply(
+    public val session: String,
+    public val playlist: String,
+    public val subtitles: List<QualitySubtitleFile> = emptyList(),
+)
+
+/** [name] stands beside the playlist, such as "0.ass". */
+@Serializable
+public data class QualitySubtitleFile(
+    public val name: String,
+    public val language: String? = null,
+    public val title: String? = null,
+    public val default: Boolean = false,
+    public val forced: Boolean = false,
 )
 
 @Serializable

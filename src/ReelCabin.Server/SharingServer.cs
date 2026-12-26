@@ -92,6 +92,7 @@ public sealed class SharingServer(
     private readonly Lock _partyGate = new();
     private Task _partyChecks = Task.CompletedTask;
     private StreamWatch? _watch;
+    private QualitySessions? _quality;
 
     /// <summary>The UDP port discovery answers on, or null while stopped or when it couldn't be bound.</summary>
     public int? DiscoveryPort => Volatile.Read(ref _discovery)?.Port;
@@ -153,13 +154,15 @@ public sealed class SharingServer(
             {
                 await app.DisposeAsync();
                 // A re-check queued by a change just before the stop still reads the library, and once stopped nothing
-                // of the server should. It shares the stop's limit, past which the stop goes on and leaves it running.
+                // of the server should. A conversion likewise has to let go of its process and files. Both share the stop's
+                // limit, past which the stop goes on and leaves them running.
                 Task partyChecks;
                 lock (_partyGate) partyChecks = _partyChecks;
                 var checks = Volatile.Read(ref _watch) is { } watch
                     ? Task.WhenAll(watch.Settled, partyChecks)
                     : partyChecks;
-                await checks.WaitAsync(timeout.Token).ConfigureAwait(
+                var conversions = Volatile.Read(ref _quality)?.Settled ?? Task.CompletedTask;
+                await Task.WhenAll(checks, conversions).WaitAsync(timeout.Token).ConfigureAwait(
                     ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
                 // The stop-time clears run before Kestrel drains open requests, and one of those can keep the base again
                 // or open a room.
@@ -194,7 +197,10 @@ public sealed class SharingServer(
 
         var watch = new StreamWatch(streams, service, accounts, devices, library);
         Volatile.Write(ref _watch, watch);
-        Playback.Map(api, library, streams, watch, log);
+        var quality = new QualitySessions(library.Quality, streams, service, new ConversionSlots(), _time);
+        Volatile.Write(ref _quality, quality);
+        Playback.Map(api, library, streams, watch, log, quality);
+        Quality.Map(api, library, streams, watch, quality, _time);
         Extras.Map(api, library);
         MediaInfo.Map(api, library, _time);
         var events = new EventHub(service, streams, library.Owner, parties, _time);
@@ -204,6 +210,7 @@ public sealed class SharingServer(
         app.Lifetime.ApplicationStarted.Register(() =>
         {
             watch.Start();
+            quality.Start();
             events.Start();
             WatchParties();
             streams.Started += LogStarted;
@@ -217,6 +224,7 @@ public sealed class SharingServer(
             events.Dispose();
             watch.Dispose();
             streams.CloseAll();
+            quality.Dispose();
             parties.EndAll();
         });
 

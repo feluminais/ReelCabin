@@ -77,6 +77,44 @@ public sealed class StreamRegistryTests
     }
 
     [Fact]
+    public void Ended_RaisedOnce_WhateverEndsTheSession()
+    {
+        var ended = new List<int>();
+        _streams.Ended += _ => throw new InvalidOperationException("Nobody catches this one.");
+        _streams.Ended += session => ended.Add(session.FileId);
+
+        _streams.Stop(Open(Who(), File(1)).Session);
+        _streams.Close(Open(Who(), File(2)).Session);
+        Open(Who(deviceId: 11), File(3));
+        _streams.CloseDevice(11);
+        Open(Who(), File(4)).Dispose();
+        Assert.Equal([1, 2, 3], ended);
+
+        _time.Advance(JustUnderQuiet + Second);
+
+        Assert.Equal([1, 2, 3, 4], ended);
+    }
+
+    [Fact]
+    public void Quality_FollowsTheLatestRequest()
+    {
+        var changes = 0;
+        using var first = _streams.Open(Who(), File(), CancellationToken.None, out _, quality: "720p");
+        _streams.Changed += () => changes++;
+        Assert.Equal("720p", Assert.Single(_streams.Current).Quality);
+
+        using var same = _streams.Open(Who(), File(), CancellationToken.None, out _, quality: "720p");
+        Assert.Equal(0, changes);
+
+        using var lower = _streams.Open(Who(), File(), CancellationToken.None, out _, quality: "480p");
+        Assert.Equal("480p", Assert.Single(_streams.Current).Quality);
+
+        using var original = Open(Who(), File());
+        Assert.Null(Assert.Single(_streams.Current).Quality);
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
     public void Stop_SaysWhetherItStoppedAnything()
     {
         var lease = Open(Who(), File());

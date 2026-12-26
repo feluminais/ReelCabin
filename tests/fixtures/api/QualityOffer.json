@@ -1,0 +1,16 @@
+{
+  "sourceHeight": 2160,
+  "sourceBitsPerSecond": 18400000,
+  "choices": [
+    {
+      "id": "1080p",
+      "height": 1080,
+      "bitsPerSecond": 8000000
+    },
+    {
+      "id": "720p",
+      "height": 720,
+      "bitsPerSecond": 4000000
+    }
+  ]
+}
