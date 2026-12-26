@@ -72,13 +72,15 @@ public data class PlayerScreenState(
     val volumeBoost: Int = NORMAL_VOLUME,
     val quality: QualityMenu? = null,
     val ownAudio: List<Track>? = null,
+    val creditsStartS: Double? = null,
 )
 
 /**
  * Plays one file, from the phone when it was downloaded and through the stream proxy when not, and keeps its progress: it
  * resumes where the viewer stopped unless the file was watched, saves the place every 10 s of playing, on a pause, when the
- * screen is left and at the end, and marks the file watched at 90%. A stream that fails closes the player with its reason and never counts as the end. One that
- * only lost the connection, as while the phone slept, opens again where it was once the server answers.
+ * screen is left and at the end, and marks the file watched at 90%. A stream that fails closes the player with its reason
+ * and never counts as the end. One that only lost the connection, as while the phone slept, opens again where it was once
+ * the server answers.
  *
  * A downloaded file plays with no connection. Its place then goes to the outbox, which sends it when the server is back.
  *
@@ -124,6 +126,7 @@ public class PlayerViewModel(
         override fun load(source: FilmSource) = this@PlayerViewModel.load(source)
     }
     private var durationS = 0.0
+    private var creditsStartS: Double? = null
     private var positionS: Double? = null
     private var savedAtS = 0.0
     private var marked = false
@@ -353,6 +356,7 @@ public class PlayerViewModel(
             null
         }
         this.film = film
+        creditsStartS = file.creditsStartS
         play(file.title, file.episodeLabel, file.durationS ?: 0.0, resumeAt(file, outbox.waiting(fileId))) {
             if (film == null || settings == null) load(FilmSource(url)) else startAt(film, settings)
         }
@@ -381,6 +385,7 @@ public class PlayerViewModel(
                 subtitleScale = it.subtitleScale,
                 subtitlePos = it.subtitlePos,
                 volumeBoost = it.volumeBoost,
+                creditsStartS = creditsStartS,
             )
         }
         viewModelScope.launch { player.state.collect(::onPlayback) }

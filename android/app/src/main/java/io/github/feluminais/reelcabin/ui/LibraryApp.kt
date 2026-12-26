@@ -706,9 +706,11 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
     val playback by player.playback.collectAsStateWithLifecycle()
     val bar by shared.party.bar.collectAsStateWithLifecycle()
     val chat by shared.chat.view.collectAsStateWithLifecycle()
-    val gestures by produceState(Gestures(), session.preferences) {
-        value = (session.preferences.gestures() as? Outcome.Ok)?.value ?: Gestures()
+    var gestures by remember { mutableStateOf(Gestures()) }
+    LaunchedEffect(session.preferences) {
+        gestures = (session.preferences.gestures() as? Outcome.Ok)?.value ?: Gestures()
     }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(state.subtitleScale) {
         if (!state.loading && state.subtitleScale != gestures.subtitleScale) {
             session.preferences.setSubtitleScale(state.subtitleScale)
@@ -739,6 +741,10 @@ private fun PlayerPage(navController: NavHostController, session: LibrarySession
         gestures = gestures,
         connection = player,
         quality = player,
+        onEndSkipsCreditsChange = { on ->
+            gestures = gestures.copy(endSkipsCredits = on)
+            scope.launch { session.preferences.setEndSkipsCredits(on) }
+        },
     )
 }
 
@@ -950,6 +956,7 @@ private fun SettingsPage(
             onVolumeBoostChange = settings::onVolumeBoostChanged,
             onFloatOnHomeChange = settings::onFloatOnHomeChanged,
             onChatBubblesChange = settings::onChatBubblesChanged,
+            onEndSkipsCreditsChange = settings::onEndSkipsCreditsChanged,
             onQualityShownChange = settings::onQualityShownChanged,
             onQualityAtHomeChange = settings::onQualityAtHomeChosen,
             onQualityAwayChange = settings::onQualityAwayChosen,

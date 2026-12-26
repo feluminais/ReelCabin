@@ -505,6 +505,11 @@ private fun PlaybackSection(
             )
         }
         SwitchRow(
+            stringResource(R.string.settings_end_skips_credits),
+            checked = gestures.endSkipsCredits,
+            onChange = actions.onEndSkipsCreditsChange,
+        )
+        SwitchRow(
             stringResource(R.string.settings_volume_boost),
             checked = gestures.volumeBoost,
             onChange = actions.onVolumeBoostChange,

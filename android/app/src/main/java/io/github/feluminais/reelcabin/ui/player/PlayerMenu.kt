@@ -18,6 +18,8 @@ internal class PlayerMenu(
     val chaptersEnabled: Boolean = true,
     val sleepRemainingMin: Int? = null,
     val onPictureInPicture: (() -> Unit)? = null,
+    val endSkipsCredits: Boolean = true,
+    val onEndSkipsCreditsChange: (Boolean) -> Unit = {},
 )
 
 /** Overlay lifecycle and navigation callbacks shared across [PlayerControls] sub-bars. */

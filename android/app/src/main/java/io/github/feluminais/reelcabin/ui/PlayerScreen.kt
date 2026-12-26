@@ -112,6 +112,7 @@ public fun PlayerScreen(
     gestures: Gestures = Gestures(),
     connection: ConnectionReader = ConnectionReader { null },
     quality: QualityActions = object : QualityActions {},
+    onEndSkipsCreditsChange: (Boolean) -> Unit = {},
 ) {
     val pip = rememberPictureInPicture(playback.playing, gestures.floatOnHome, actions::onPlayPause)
     val problem = state.problem
@@ -124,7 +125,15 @@ public fun PlayerScreen(
         state = state,
         playback = playback,
         output = output,
-        wiring = PlayerWiring(actions, tuning, Exits(onPlayNext, onOpenElsewhere, onBack, pip), party, connection, quality),
+        wiring = PlayerWiring(
+            actions,
+            tuning,
+            Exits(onPlayNext, onOpenElsewhere, onBack, pip),
+            party,
+            connection,
+            quality,
+            onEndSkipsCreditsChange,
+        ),
         gestures = gestures,
         modifier = modifier,
     )
@@ -150,6 +159,7 @@ private class PlayerWiring(
     val party: PartyOverlay?,
     val connection: ConnectionReader,
     val quality: QualityActions,
+    val onEndSkipsCreditsChange: (Boolean) -> Unit,
 )
 
 @Composable
@@ -259,6 +269,8 @@ private fun playerMenuOf(
     onRotate = rotate,
     skipSeconds = gestures.skipSeconds,
     chaptersEnabled = gestures.chapters,
+    endSkipsCredits = gestures.endSkipsCredits,
+    onEndSkipsCreditsChange = wiring.onEndSkipsCreditsChange,
     sleepRemainingMin = sleep.remainingMinutes,
     onPictureInPicture = wiring.exits.pip.enter,
 )

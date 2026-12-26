@@ -348,6 +348,10 @@
     </plurals>
     <string name="player_speed">Speed</string>
     <string name="player_speed_value">%1$s×</string>
+    <string name="player_ends_at">Ends at %1$s</string>
+    <!-- What a tap on "Ends at" does, for TalkBack. The time is the one that shows then. -->
+    <string name="player_end_with_credits">Show end time with credits, %1$s</string>
+    <string name="player_end_without_credits">Show end time without credits, %1$s</string>
     <string name="player_quality">Quality</string>
     <string name="player_quality_auto">Auto</string>
     <!-- The height of the picture Auto picked: "Auto (720p)". -->
@@ -567,6 +571,7 @@
     <string name="settings_horizontal_seek_detail">Drag left or right on the video to seek.</string>
     <string name="settings_chapters">Chapters</string>
     <string name="settings_chapters_detail">Show chapter marks and jump controls.</string>
+    <string name="settings_end_skips_credits">Leave credits out of the end time</string>
     <string name="settings_volume_boost">Volume boost</string>
     <string name="settings_volume_boost_detail">Allow volume above 100%.</string>
     <string name="settings_quality">Quality and connection</string>

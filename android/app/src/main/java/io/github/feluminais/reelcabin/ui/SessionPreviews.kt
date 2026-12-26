@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.feluminais.reelcabin.connect.ConnectMessage
@@ -31,11 +32,14 @@ import io.github.feluminais.reelcabin.player.PlayerScreenState
 import io.github.feluminais.reelcabin.player.PlayerState
 import io.github.feluminais.reelcabin.player.VideoFit
 import io.github.feluminais.reelcabin.ui.party.PartyBarView
+import io.github.feluminais.reelcabin.ui.player.LocalNow
 import io.github.feluminais.reelcabin.ui.player.PartyChatOverlay
 import io.github.feluminais.reelcabin.ui.player.PartyOverlay
 import io.github.feluminais.reelcabin.ui.player.PartySheetContent
 import io.github.feluminais.reelcabin.ui.theme.PlayerTheme
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 // Connect, Settings, the player's controls and the watch-together bar in the states DesignPreviews.kt leaves out.
 // Previews double as the screenshot tests' cases.
@@ -150,9 +154,16 @@ private object NoPlayback : PlaybackActions {
     override fun onFitPicked(fit: VideoFit) = Unit
 }
 
+/** The same time of day wherever and whenever the preview is drawn. */
+@Composable
+private fun AtTen(content: @Composable () -> Unit) {
+    val ten = LocalDateTime.of(2026, 12, 26, 22, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    CompositionLocalProvider(LocalNow provides { ten }) { ReelCabinTheme(content = content) }
+}
+
 @Composable
 internal fun Player(state: PlayerScreenState, playback: PlayerState = paused) {
-    ReelCabinTheme {
+    AtTen {
         PlayerScreen(
             state,
             playback,
@@ -279,7 +290,7 @@ private fun room(chat: PartyChatView) =
 
 @Composable
 private fun PlayerInRoom(chat: PartyChatView, playback: PlayerState = paused) {
-    ReelCabinTheme {
+    AtTen {
         PlayerScreen(
             PlayerScreenState(title = "The Wire", episode = "S01E02", loading = false, inRoom = true),
             playback,

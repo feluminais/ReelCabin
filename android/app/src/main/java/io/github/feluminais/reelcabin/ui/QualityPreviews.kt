@@ -7,9 +7,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import io.github.feluminais.reelcabin.net.ConnectionSpeed
 import io.github.feluminais.reelcabin.net.QualityOffer
 import io.github.feluminais.reelcabin.net.QualityOption
+import io.github.feluminais.reelcabin.player.Chapter
 import io.github.feluminais.reelcabin.player.ConnectionStats
 import io.github.feluminais.reelcabin.player.EpisodeChoice
 import io.github.feluminais.reelcabin.player.PlayerScreenState
+import io.github.feluminais.reelcabin.player.PlayerState
 import io.github.feluminais.reelcabin.player.QualityActions
 import io.github.feluminais.reelcabin.player.QualityMenu
 import io.github.feluminais.reelcabin.player.QualityPick
@@ -75,6 +77,15 @@ private val episode = PlayerScreenState(
     nextFileId = 3,
     episodes = listOf(EpisodeChoice(1, "S01E01", "The Target", true), EpisodeChoice(2, "S01E02", "The Detail", false)),
     quality = auto.copy(playing = "1080p"),
+    creditsStartS = 3_400.0,
+)
+
+// The credits run, so the next episode is offered.
+private val atTheCredits = PlayerState(
+    open = "",
+    positionS = 3_402.0,
+    durationS = 3_480.0,
+    chapters = listOf(Chapter("Cold open", 0.0), Chapter("A long name for the last chapter before the credits", 1_200.0)),
 )
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
@@ -93,4 +104,22 @@ internal fun PlayerQualityLargeTextPreview() {
 @Composable
 internal fun PlayerQualityLandscapePreview() {
     Player(episode)
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+internal fun PlayerCreditsPreview() {
+    Player(episode, atTheCredits)
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844, fontScale = 1.3f)
+@Composable
+internal fun PlayerCreditsLargeTextPreview() {
+    Player(episode, atTheCredits)
+}
+
+@Preview(showBackground = true, widthDp = 640, heightDp = 360, fontScale = 1.3f)
+@Composable
+internal fun PlayerCreditsLandscapePreview() {
+    Player(episode, atTheCredits)
 }
