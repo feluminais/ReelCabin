@@ -124,5 +124,5 @@ public partial class PlayerView
         return true;
     }
 
-    private IEnumerable<Control> Stops() => [.. Bottom.IsVisible ? Row.InView : [], .. CentreStops(), .. SideStops(), BackButton, .. Bottom.IsVisible ? (Control[])[Seek] : []];
+    private IEnumerable<Control> Stops() => [.. Bottom.IsVisible ? Row.InView : [], .. CardStops(), .. CentreStops(), .. SideStops(), BackButton, .. Bottom.IsVisible ? (Control[])[Seek] : []];
 }

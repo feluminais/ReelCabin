@@ -122,6 +122,21 @@ internal sealed class FilmRig : IDisposable
         Settle();
     }
 
+    /// <summary>Goes to a place, as a press on the seek bar does.</summary>
+    public void GoTo(double placeS)
+    {
+        Model.SeekTo(TimeSpan.FromSeconds(placeS));
+        Mpv.FinishSeek(placeS);
+        Settle();
+    }
+
+    /// <summary>Nobody touches anything until the controls are gone.</summary>
+    public void LetControlsGo()
+    {
+        Pass(4);
+        Pass(0.5);
+    }
+
     public void Pass(double seconds)
     {
         Clock.Advance(TimeSpan.FromSeconds(seconds));

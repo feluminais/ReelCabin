@@ -1,17 +1,24 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Remote;
 using ReelCabin.Desktop.Player;
+using ReelCabin.Desktop.Player.Panels;
 using ReelCabin.Desktop.Tests.Support;
 using ReelCabin.Desktop.ViewModels;
 
 namespace ReelCabin.Desktop.Tests;
 
-/// <summary>Draws the player's states to look at. They are saved only into the folder that REELCABIN_SHOTS names.</summary>
+/// <summary>
+/// Draws the player's states to look at. They are saved only into the folder that REELCABIN_SHOTS names. A 4K window takes a lot of
+/// memory, so it is drawn only when REELCABIN_SHOT_SIZE asks for it, as "3840x2160-150", and then nothing else is.
+/// </summary>
 public sealed class PlayerFramesTests
 {
     internal static readonly IBrush Bright = new LinearGradientBrush
@@ -45,6 +52,13 @@ public sealed class PlayerFramesTests
 
     private const string Chapters =
         """[{"title":"Cold open","time":0},{"title":"The Vault","time":420},{"time":1900},{"title":"A name that is a good deal longer than the room there is for it","time":3300}]""";
+
+    private static readonly (string Name, string Value)[] Numbers =
+    [
+        ("current-tracks/video/codec", "hevc"), ("video-params/w", "3840"), ("video-params/h", "1606"), ("container-fps", "23.976"),
+        ("hwdec-current", "d3d11va"), ("video-params/gamma", "pq"), ("frame-drop-count", "2"), ("video-bitrate", "17000000"),
+        ("current-tracks/audio/codec", "eac3"), ("audio-params/channel-count", "6"), ("audio-bitrate", "640000"),
+    ];
 
     [AvaloniaTheory]
     [MemberData(nameof(Sizes))]
@@ -81,6 +95,26 @@ public sealed class PlayerFramesTests
         rig.Press(PhysicalKey.Tab);
         rig.Press(PhysicalKey.Tab);
         await Save("focus");
+        rig.Paint(Bright);
+        rig.View.Focus();
+        rig.Press(PhysicalKey.Space);
+        rig.GoTo(5695);
+        rig.LetControlsGo();
+        rig.PlayTo(5701, tookS: 6);
+        await Save("next-episode-alone");
+        rig.MoveTo(width / 2 + 9, height / 2);
+        rig.Model.Sleep = SleepChoice.AtEnd;
+        await Save("next-episode");
+        foreach (var (name, value) in Numbers) rig.Mpv.Answers[name] = value;
+        rig.Click(rig.View.MoreButton);
+        var info = rig.View.PanelLayer.GetVisualDescendants().OfType<PanelRow>().Single(row => AutomationProperties.GetName(row) == "Playback info");
+        info.BringIntoView();
+        rig.Settle();
+        rig.Click(info);
+        rig.Press(PhysicalKey.Escape);
+        rig.LetControlsGo();
+        rig.Press(PhysicalKey.ArrowUp);
+        await Save("playback-info");
         rig.Paint(Brushes.Black);
         rig.Mpv.Listener.Flag(MpvProperty.EofReached, true);
         rig.Settle();
@@ -122,10 +156,24 @@ public sealed class PlayerFramesTests
         Task Save(string state) => rig.SaveAsync($"{width}x{height}-{scale * 100}-{state}");
     }
 
+    // The picture of the next episode.
+    private static readonly Lazy<string> StillFile = new(() =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), "rc-still.png");
+        using var still = new RenderTargetBitmap(new PixelSize(320, 180));
+        using (var context = still.CreateDrawingContext()) context.FillRectangle(Dark, new Rect(0, 0, 320, 180));
+        still.Save(path, PngBitmapEncoderOptions.Default);
+        return path;
+    });
+
     private static async Task<FilmRig> RigAsync(double width, double height, double scale, bool open = true)
     {
+        var asked = Environment.GetEnvironmentVariable("REELCABIN_SHOT_SIZE");
+        Assert.SkipUnless(string.IsNullOrEmpty(asked) ? width < 3000 : asked == $"{width}x{height}-{scale * 100}", "This size wasn't asked for.");
+        var still = StillFile.Value;
         var rig = new FilmRig(width, height, parts => parts with
         {
+            Still = (_, _) => Task.FromResult<string?>(still),
             OtherPlayers = () => [new PlayerChoice("mpc", "MPC-HC", false, null), new PlayerChoice("vlc", "VLC", false, null)],
         }) { Facts = Episode, Chapters = Chapters };
         rig.View.Resources["UiScale"] = scale;

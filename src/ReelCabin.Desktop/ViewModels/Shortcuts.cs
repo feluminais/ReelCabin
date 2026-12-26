@@ -66,6 +66,25 @@ public static class Shortcuts
     public static IReadOnlyList<ShortcutGroup> Groups { get; } =
     [
         new("Everywhere", [Search, Back, Forward, Leave]),
+        // PlayerView
+        new("Player",
+        [
+            new("Play or pause", "Space", "K"),
+            new("Skip back", "←", "J"),
+            new("Skip forward", "→", "L"),
+            new("Previous chapter", "Ctrl+←"),
+            new("Next chapter", "Ctrl+→"),
+            new("Volume", "↑", "↓"),
+            new("Mute", "M"),
+            new("Subtitles on or off", "S"),
+            new("Audio and subtitles", "A"),
+            new("Slower or faster", "[", "]"),
+            new("Episodes", "E"),
+            new("Next episode", "Shift+N"),
+            new("Full screen", "F", "F11"),
+            new("One frame back or forward, while paused", ",", "."),
+            new("Close the panel, leave full screen, then go back", "Esc"),
+        ]),
         new("Home", [ContinueBack, ContinueNext, RecentBack, RecentNext]),
         new("Posters", [Menu]),
         new("Movies, Shows, lists and collections",

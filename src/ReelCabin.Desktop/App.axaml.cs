@@ -166,6 +166,7 @@ public partial class App : Application
         _ = new FilmHost(players, film, window, window.Film,
             new FilmShell(open => shell.IsFilmOpen = open, tray.ShowWindow, tray.HideToTray, shell.OpenTitleBehind),
             new SleepBlocker(screen: true));
+        if (window.TryGetPlatformHandle() is { } handle) _ = new FilmOnKeys(film, new WindowsMediaKeys(handle.Handle));
         _ = Task.Run(players.Warm);
         var closing = new ShellClosing(tray, services.GetService<PlayerExitPrompt>(), services.GetRequiredService<Core.Playback.IPlaybackService>());
         window.Closing += (sender, e) =>

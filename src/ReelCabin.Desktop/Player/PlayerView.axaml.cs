@@ -188,6 +188,7 @@ public partial class PlayerView : UserControl
         UpdateCentre();
         UpdateNews();
         UpdateShowing();
+        UpdateCard();
         if (_controls == Controls.Hidden) return;
 
         UpdateWindow();
@@ -245,6 +246,10 @@ public partial class PlayerView : UserControl
                 ? marks.Where(m => m.TimeS > 1).Select(m => m.TimeS / model.Duration.TotalSeconds).Where(at => at < 1).ToList()
                 : [];
         }
+
+        SleepBadge.IsVisible = model.Sleep != SleepChoice.Off;
+        SleepText.Text = model.Sleep.Text(model.IsEpisode);
+        AutomationProperties.SetName(SleepBadge, $"Sleep timer, {SleepText.Text}");
 
         TitleText.Text = model.Facts?.Title ?? "";
         EpisodeText.Text = model.Facts?.EpisodeLine is { } line ? "\u2002 " + line : "";

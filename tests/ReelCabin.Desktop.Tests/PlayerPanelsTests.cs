@@ -54,6 +54,19 @@ public sealed class PlayerPanelsTests
     }
 
     [AvaloniaFact]
+    public async Task AfterAPanelClosedUnderAStillPointer_TheControlsHide()
+    {
+        using var rig = await new FilmRig().OpenAsync();
+        rig.PlayTo(100);
+        rig.Click(rig.View.MoreButton);
+        var row = rig.Centre(Row(rig, "Picture"));
+        rig.MoveTo(row.X, row.Y);
+        rig.Press(PhysicalKey.Escape);
+        rig.LetControlsGo();
+        Assert.False(rig.View.Overlay.IsVisible);
+    }
+
+    [AvaloniaFact]
     public async Task ChoosingASpeed_ClosesThePanel_AndATrackLeavesItOpen()
     {
         using var rig = await new FilmRig().OpenAsync();

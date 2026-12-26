@@ -49,7 +49,11 @@ internal sealed class FakeMpv : IMpv
         lock (_gate) _sent.Add($"{property}={value}");
     }
 
-    public void Get(ulong id, string property) => Listener.Replied(id, ok: true, property == "track-list" ? TrackList : null);
+    /// <summary>What it says when it is asked for a property. Nothing for the others.</summary>
+    public Dictionary<string, string?> Answers { get; } = [];
+
+    public void Get(ulong id, string property) =>
+        Listener.Replied(id, ok: true, property == "track-list" ? TrackList : Answers.GetValueOrDefault(property));
 
     public MpvPicture? OpenPicture(nint device, Action frameReady) => null;
 

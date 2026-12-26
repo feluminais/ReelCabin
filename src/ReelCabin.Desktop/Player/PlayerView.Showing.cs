@@ -158,6 +158,8 @@ public partial class PlayerView
     private void StopShowing()
     {
         ClosePanel();
+        PutCardAway();
+        if (_showsInfo) ToggleInfo();
         foreach (var timer in (UiTimer[])[_hide, _peek, _newsOver, _busy, _minute]) timer.Stop();
         Follow(null);
         _controls = Controls.Hidden;
@@ -224,6 +226,7 @@ public partial class PlayerView
         }
 
         _news.Set(news is not null);
+        if (_showsInfo) PlaceNews();
     }
 
     private static PlayerNews? Standing(PlayerModel model) =>

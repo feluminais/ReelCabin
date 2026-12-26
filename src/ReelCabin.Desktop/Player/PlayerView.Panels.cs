@@ -121,6 +121,7 @@ public partial class PlayerView
     {
         if (_panel is not { } panel) return false;
         var hadFocus = _panelFrame!.IsKeyboardFocusWithin;
+        if (_panelFrame.IsPointerOver) _overControl = false; // a pointer that rests is over the picture then, and tells nobody
         var (opener, before) = (_opener, _focusBefore);
         opener?.Classes.Set("open", false);
         (_panel, _opener, _focusBefore) = (null, null, null);

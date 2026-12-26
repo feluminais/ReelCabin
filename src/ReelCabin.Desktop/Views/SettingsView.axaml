@@ -423,6 +423,33 @@
                                     </Button>
                                 </StackPanel>
 
+                                <StackPanel x:Name="BuiltInPlayerBlock" Spacing="10" HorizontalAlignment="Left" IsVisible="{Binding ShowBuiltInPlayer}">
+                                    <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Built-in player" />
+                                    <CheckBox Content="Leave credits out of the end time" IsChecked="{Binding EndsAtCredits}" />
+                                    <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+                                        <SelectableTextBlock IsTabStop="False" Text="Skip length" VerticalAlignment="Center" />
+                                        <ComboBox x:Name="SkipLengthBox" Grid.Column="1" Width="180" ItemsSource="{Binding SkipOptions}"
+                                                  SelectedItem="{Binding SelectedSkip}" AutomationProperties.Name="Skip length">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:SkipOption">
+                                                    <TextBlock Text="{Binding Label}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <SelectableTextBlock IsTabStop="False" Grid.Row="1" Margin="0,10,0,0" Text="Quality" VerticalAlignment="Center"
+                                                             IsVisible="{Binding ShowQuality}" />
+                                        <ComboBox x:Name="QualityBox" Grid.Row="1" Grid.Column="1" Margin="0,10,0,0" Width="180"
+                                                  ItemsSource="{Binding QualityOptions}" SelectedItem="{Binding SelectedQuality}"
+                                                  AutomationProperties.Name="Quality" IsVisible="{Binding ShowQuality}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:QualityPickOption">
+                                                    <TextBlock Text="{Binding Label}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </Grid>
+                                </StackPanel>
+
                                 <StackPanel Spacing="12" HorizontalAlignment="Left">
                                     <StackPanel Spacing="8">
                                         <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="Playback defaults" />

@@ -117,6 +117,32 @@
         <Setter Property="CornerRadius" Value="8" />
     </Style>
 
+    <!-- How the film plays, in the corner. -->
+    <Style Selector="Border.filmInfo">
+        <Setter Property="Margin" Value="16,52,16,0" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+
+    <!-- The next episode, 14 above the seek bar. All of it is its button, which fills it. -->
+    <Style Selector="Border.filmCard">
+        <Setter Property="Margin" Value="16,0,16,88" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <Setter Property="TextElement.FontSize" Value="14" />
+    </Style>
+    <Style Selector="Border.filmCard > Button.filmRow">
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="CornerRadius" Value="9" />
+    </Style>
+    <Style Selector="Border.filmStill">
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    </Style>
+
     <!-- What stands in place of the film: a problem, and a room before it starts. -->
     <Style Selector="TextBlock.filmHeading">
         <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />

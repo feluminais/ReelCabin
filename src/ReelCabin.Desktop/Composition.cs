@@ -734,6 +734,9 @@ public static class Composition
         var titles = sp.GetRequiredService<TitleServices>();
         var (source, library) = (sp.GetRequiredService<IPlaybackSource>(), sp.GetRequiredService<ILibrary>());
         var (tracks, credits) = (sp.GetService<TitleTracksStore>(), sp.GetService<CreditsStore>());
+        async Task<string?> StillAsync(int fileId, CancellationToken ct) =>
+            titles.ShowEpisodeFrames() ? await titles.FrameOfFileAsync(fileId, ct) : null;
+
         return new PlayerParts(
             sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<IPlaybackService>(),
             sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<TimeProvider>())
@@ -741,7 +744,9 @@ public static class Composition
             Find = film => FilmFacts.Find(film, source, library) is { } facts
                 ? facts with { HasOwnCredits = credits?.HasOwn(facts.FileId) == true }
                 : null,
-            Still = async (fileId, ct) => titles.ShowEpisodeFrames() ? await titles.FrameOfFileAsync(fileId, ct) : null,
+            Still = StillAsync,
+            Cover = async (film, ct) => (film.EpisodeLine is null ? null : await StillAsync(film.FileId, ct))
+                ?? (film.PosterPath is { } poster ? await titles.Posters.LoadAsync(poster, ct) : null),
             OtherPlayers = () => titles.Players().Where(p => p.Id != PlayerDetector.BuiltInId).ToList(),
             UsualTracks = titles.GlobalTracks,
             KeepTracks = tracks is null ? null : (title, kept) =>

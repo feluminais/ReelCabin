@@ -11,6 +11,7 @@ using ReelCabin.Core.Metadata.Tmdb;
 using ReelCabin.Core.Playback;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Players.MediaControls;
+using ReelCabin.Core.Remote;
 using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Desktop.ViewModels;
@@ -361,12 +362,13 @@ public sealed partial class SettingsViewModel : PageViewModel
         SaveChoice(s => s with { GridRatings = newValue.Value }, v => SelectedGrid = v, newValue, oldValue);
     }
 
-    private void ShowSavedGrid()
+    private void ShowWhatOthersSaved()
     {
         try
         {
-            var saved = _settings.Load().GridRatings;
-            if (SelectedGrid?.Value != saved) Show(v => SelectedGrid = v, GridOptions.First(o => o.Value == saved));
+            var saved = _settings.Load();
+            if (SelectedGrid?.Value != saved.GridRatings) Show(v => SelectedGrid = v, GridOptions.First(o => o.Value == saved.GridRatings));
+            Show(ShowPlayerChoices, saved.Player.Kept());
         }
         catch (SettingsUnreadableException)
         {
@@ -655,7 +657,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>The players that can play here, the app's own first.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MpvIconPath), nameof(MpcIconPath), nameof(VlcIconPath))]
+    [NotifyPropertyChangedFor(nameof(MpvIconPath), nameof(MpcIconPath), nameof(VlcIconPath), nameof(ShowBuiltInPlayer))]
     public partial IReadOnlyList<PlayerInfo> Players { get; private set; } = [];
 
     /// <summary>Where a player was found: its program file, or that it is a Microsoft Store app. Empty for the app's own.</summary>
@@ -739,7 +741,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     public override void Opened()
     {
         ExpireViewStateIfDue();
-        ShowSavedGrid(); // the episode graph's picker saves it too
+        ShowWhatOthersSaved(); // the episode graph's picker and the player
         ArriveAfter(_playersRead, LoadPlayersAsync()); // a player may have been installed since
         if (ShowsEditedRatings && EditedRatings is { } ratings) _ = ratings.LoadAsync();
     }
@@ -791,6 +793,42 @@ public sealed partial class SettingsViewModel : PageViewModel
     public string MpcHint => "MPC-HC and MPC-BE: enable Options › Player › Web interface, then enter its port.";
 
     public string VlcHint => "VLC: in all settings, enable Interface › Main interfaces › Web and set a Lua password. Enter the port and password here.";
+
+    // ---- The app's own player ----
+
+    /// <summary>It can't play without its parts, which a copy of the app can lack.</summary>
+    public bool ShowBuiltInPlayer => Players.Any(p => p.Id == PlayerDetector.BuiltInId);
+
+    [ObservableProperty]
+    public partial bool EndsAtCredits { get; set; }
+
+    partial void OnEndsAtCreditsChanged(bool value) => SavePlayer(p => p with { EndsAtCredits = value }, v => EndsAtCredits = v, value, !value);
+
+    public IReadOnlyList<SkipOption> SkipOptions { get; } = [.. PlayerSettings.SkipLengths.Select(seconds => new SkipOption(seconds))];
+
+    [ObservableProperty]
+    public partial SkipOption? SelectedSkip { get; set; }
+
+    partial void OnSelectedSkipChanged(SkipOption? oldValue, SkipOption? newValue)
+    {
+        if (newValue is not null) SavePlayer(p => p with { SkipSeconds = newValue.Seconds }, v => SelectedSkip = v, newValue, oldValue);
+    }
+
+    /// <summary>Only a film from another PC comes at another quality than its own.</summary>
+    public bool ShowQuality => !ShowsOwnerParts;
+
+    public IReadOnlyList<QualityPickOption> QualityOptions { get; } = [.. PlayerSettings.Qualities.Select(pick => new QualityPickOption(pick))];
+
+    [ObservableProperty]
+    public partial QualityPickOption? SelectedQuality { get; set; }
+
+    partial void OnSelectedQualityChanged(QualityPickOption? oldValue, QualityPickOption? newValue)
+    {
+        if (newValue is not null) SavePlayer(p => p with { Quality = newValue.Pick }, v => SelectedQuality = v, newValue, oldValue);
+    }
+
+    private void SavePlayer<T>(Func<PlayerSettings, PlayerSettings> change, Action<T> show, T tried, T before) =>
+        SaveChoice(s => s with { Player = change(s.Player) }, show, tried, before);
 
     /// <summary>A shared library's credits are found on its owner's PC.</summary>
     public bool ShowFindCredits => ShowsOwnerParts;
@@ -1245,6 +1283,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 KeepAwake = choices.KeepAwake,
                 CheckForUpdates = choices.CheckForUpdates,
                 PlaybackTracks = choices.PlaybackTracks,
+                Player = s.Player.WithChoicesOf(choices.Player) with { EndsAtCredits = choices.Player.EndsAtCredits },
                 FindCredits = choices.FindCredits,
                 FollowOtherPlayers = choices.FollowOtherPlayers,
                 MpcWebPort = choices.MpcWebPort,
@@ -1264,6 +1303,13 @@ public sealed partial class SettingsViewModel : PageViewModel
         RefreshNavigation();
         if (Players.Count > 0) _ = LoadPlayersAsync();
         return true;
+    }
+
+    private void ShowPlayerChoices(PlayerSettings saved)
+    {
+        EndsAtCredits = saved.EndsAtCredits;
+        SelectedSkip = SkipOptions.First(o => o.Seconds == saved.SkipSeconds);
+        SelectedQuality = QualityOptions.First(o => o.Pick == saved.Quality);
     }
 
     // Showing the saved choices must not save them again.
@@ -1289,6 +1335,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             ColoredIconsOn = saved.Ratings.ColoredIcons;
             ShowVoteCounts = saved.Ratings.ShowVoteCounts;
             SelectedGrid = GridOptions.First(o => o.Value == saved.GridRatings);
+            ShowPlayerChoices(saved.Player.Kept());
             FindCredits = saved.FindCredits;
             FollowOtherPlayers = saved.FollowOtherPlayers;
             MpcPort = saved.MpcWebPort.ToString(CultureInfo.InvariantCulture);
@@ -1467,6 +1514,22 @@ public sealed partial class ThemeOption : ObservableObject
 
 /// <summary>A source the episode graph can colour its cells with.</summary>
 public sealed record GridOption(GridRatings Value, string Label);
+
+public sealed record SkipOption(int Seconds)
+{
+    public string Label => $"{Seconds} seconds";
+}
+
+/// <param name="Pick">One of <see cref="PlayerSettings.Qualities"/>.</param>
+public sealed record QualityPickOption(string Pick)
+{
+    public string Label => Pick switch
+    {
+        QualityPick.Auto => "Auto",
+        QualityPick.Original => "Original",
+        _ => Pick,
+    };
+}
 
 /// <summary>A choice of when a saved title leaves the Saved list.</summary>
 public sealed record SavedRemovalOption(SavedRemoval Value, string Label)

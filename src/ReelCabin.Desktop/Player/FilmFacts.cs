@@ -19,6 +19,9 @@ public sealed record FilmFacts(int FileId, string Title)
 {
     public int? TitleId { get; init; }
 
+    /// <summary>The title's poster, as the image cache takes it.</summary>
+    public string? PosterPath { get; init; }
+
     /// <summary>The episode that plays. Null for a movie.</summary>
     public string? EpisodeLine { get; init; }
 
@@ -73,6 +76,7 @@ public sealed record FilmFacts(int FileId, string Title)
         return this with
         {
             Title = title.Name,
+            PosterPath = title.PosterPath,
             EpisodeLine = LineOf(playing),
             Episodes = episodes,
             Current = playing.Count > 0 ? episodes.FindIndex(e => playing.Any(row => FileOf(row) == e.FileId)) : -1,

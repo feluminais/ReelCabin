@@ -18,6 +18,9 @@ public sealed record PlayerParts(SettingsStore Settings, IPlaybackService Playba
     /// <summary>The picture of an episode, as a file. Null when there is none to have.</summary>
     public Func<int, CancellationToken, Task<string?>>? Still { get; init; }
 
+    /// <summary>A picture that stands for the film: of the episode, or the title's poster. Called on the thread pool.</summary>
+    public Func<FilmFacts, CancellationToken, Task<string?>>? Cover { get; init; }
+
     /// <summary>The installed players besides this one. Called on the thread pool.</summary>
     public Func<IReadOnlyList<PlayerChoice>> OtherPlayers { get; init; } = () => [];
 
