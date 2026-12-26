@@ -137,9 +137,20 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
                 var copied = package with { Path = copy };
                 await Task.Run(() => UnpackOnce(copied), ct).ConfigureAwait(false);
 
-                foreach (var old in Named(id)) await StopAsync(old).ConfigureAwait(false);
-                foreach (var old in Named(id).Where(old => old.File != target)) File.Delete(old.File);
-                File.Move(copy, target, overwrite: true);
+                var before = Named(id);
+                var running = before.Find(old => old.State == AddonState.On);
+                foreach (var old in before) await StopAsync(old).ConfigureAwait(false);
+                try
+                {
+                    foreach (var old in before.Where(old => old.File != target)) File.Delete(old.File);
+                    File.Move(copy, target, overwrite: true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // Something holds the old file, such as a virus scanner. The old one stays the one that is added.
+                    if (running is not null) await RunAsync(running, ct).ConfigureAwait(false);
+                    throw;
+                }
             }
             finally
             {
@@ -211,7 +222,17 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
             if (Get(id) is not { } one) return;
 
             await StopAsync(one).ConfigureAwait(false);
-            File.Delete(one.File);
+            try
+            {
+                File.Delete(one.File);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // It stays, but it no longer runs.
+                Set(one, one.State == AddonState.On ? AddonState.Off : one.State, one.Problem);
+                throw;
+            }
+
             File.Delete(MarkerOf(one));
             if (settings.Load().Addons?.ContainsKey(id) == true)
             {

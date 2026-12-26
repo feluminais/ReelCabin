@@ -142,6 +142,42 @@ public sealed class AddonManagerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AddAgain_WhenTheOldFileCantBeReplaced_KeepsTheOldOneRunning()
+    {
+        var manager = await StartedAsync();
+        await AddAsync(manager, Pack("ok"));
+        var newer = Pack("ok", manifest => manifest["version"] = "1.3.0");
+        await using (File.Open(Path.Combine(Addons, "test.rcmod"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => AddAsync(manager, newer));
+        }
+
+        var addon = Assert.Single(manager.All);
+        Assert.Equal(("1.2.0", AddonState.On), (addon.Version, addon.State));
+        Assert.NotNull(await manager.Quality!.InspectAsync("film.mkv", Ct));
+
+        await AddAsync(manager, newer);
+        Assert.Equal("1.3.0", Assert.Single(manager.All).Version);
+    }
+
+    [Fact]
+    public async Task Remove_WhenTheFileCantBeDeleted_LeavesItOff()
+    {
+        var manager = await StartedAsync();
+        await AddAsync(manager, Pack("ok"));
+        await using (File.Open(Path.Combine(Addons, "test.rcmod"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => manager.RemoveAsync("test", Ct));
+        }
+
+        Assert.Equal(AddonState.Off, Assert.Single(manager.All).State);
+        Assert.Null(manager.Quality);
+
+        await manager.TurnOnAsync("test", Ct);
+        Assert.NotNull(manager.Quality);
+    }
+
+    [Fact]
     public async Task Add_AFileThatChangedSinceItWasShown_IsRefused()
     {
         var manager = await StartedAsync();
