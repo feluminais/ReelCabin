@@ -60,7 +60,8 @@ public sealed partial class PlayerModel
 
     public PlayerState State => Player?.State ?? Nothing;
 
-    public TimeSpan Position => Player?.Position ?? TimeSpan.Zero;
+    /// <summary>Where the film is. Once it ended that is its whole length, which its last frame is a little short of.</summary>
+    public TimeSpan Position => State.Ended && Duration > TimeSpan.Zero ? Duration : Player?.Position ?? TimeSpan.Zero;
 
     public TimeSpan Duration => State.Duration;
 

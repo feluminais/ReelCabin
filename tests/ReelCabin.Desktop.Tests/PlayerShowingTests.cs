@@ -264,6 +264,7 @@ public sealed class PlayerShowingTests
         Assert.Same(FilmIcon.Replay, rig.View.PlayGlyph.Icon);
         Assert.Equal(new TipText("Play again", "Space"), ToolTip.GetTip(rig.View.PlayButton));
         Assert.False(rig.View.EndsButton.IsVisible);
+        Assert.Equal((TimeSpan.FromSeconds(6000), 1), (rig.View.Time.At, rig.View.Seek.Value));
         rig.Pass(30);
         Assert.True(Shows(rig));
     }
