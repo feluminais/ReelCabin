@@ -630,6 +630,13 @@ public static class GuideTopics
                         new("Another player", ["The app asks whether you finished."]),
                     ],
                     [16, 14])),
+                new("Built-in player on the phone",
+                [
+                    "Ends at (above the seek bar): the time the film ends. When the start of the credits is known, tap it to leave them out or count them in.",
+                    "Next episode: appears when the credits start, or 90 seconds before the end when their start isn't known.",
+                    "Quality (the height in the bottom row, such as 1080p): shows when the sharing PC has an addon that converts video. Test speed, in it, measures the connection.",
+                    "Quality and connection (Settings > Playback): shows Quality in the player. Quality on the home network, Quality away from home (under it, while it's on): the quality films start at.",
+                ]),
                 new("Find a title",
                 [
                     "Director, Year, Years (in Search): type a director, a year or two years, then tap Add. Tap Browse results to see every match on one page.",
@@ -659,6 +666,7 @@ public static class GuideTopics
                 [
                     "Away from your network, send an invite instead. The phone takes it under Paste the invite.",
                     "Download (on a movie or episode): saves a copy on the phone when the person's Can download switch, in Sharing, is on. Play it offline from Downloads. Turning Can download off blocks new downloads; copies already saved stay on the phone.",
+                    "Download quality (after you tap Download, when the sharing PC has an addon that converts video): choose Original or a smaller copy. The PC makes the copy before the download starts.",
                 ]),
             ],
             new("Open Sharing", MainWindowViewModel.SharingPage)),
