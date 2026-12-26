@@ -42,7 +42,10 @@ public sealed class PlayerViewTests : IDisposable
     {
         _window = new Window { Width = 640, Height = 360, Content = _view };
         _model = new PlayerModel(new PlayerParts(
-            new SettingsStore(Path.Combine(_folder, "settings.json")), _playback, new ActivityHub(TimeProvider.System), TimeProvider.System));
+            new SettingsStore(Path.Combine(_folder, "settings.json")), _playback, new ActivityHub(TimeProvider.System), TimeProvider.System)
+        {
+            Previews = _players.Previews,
+        });
         _host = new FilmHost(_players, _model, _window, _view, new FilmShell(covers => _covered = covers, () => { }, () => { }, _ => { }), _screen);
     }
 
@@ -189,6 +192,50 @@ public sealed class PlayerViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task ThePictureUnderThePointer_ShowsOverTheSeekBar_AndGoesWithTheFilm()
+    {
+        Open();
+        var player = Play();
+        await Ui.WaitForFramesUntil(() => IsLit() && player.State.Open);
+        PointAt(0.5);
+        Assert.True(_view.Preview.IsVisible); // the time doesn't wait for the picture
+        await Ui.WaitForFramesUntil(() => _view.PreviewFrame.IsVisible);
+        Assert.Equal("0:20 · Chapter 2", _view.PreviewText.Text);
+        Assert.Equal(208 * 9 / 16.0, _view.PreviewFrame.Bounds.Height, 1.0);
+        Frames.Save(_window, "player-preview-real");
+
+        // Kept, so it is there at once. A place without one keeps the last picture for a moment.
+        PointAt(0.75);
+        Assert.True(_view.PreviewFrame.IsVisible);
+        await Ui.WaitForFramesUntil(() => _view.PreviewText.Text!.StartsWith("0:30", StringComparison.Ordinal) && _view.PreviewFrame.IsVisible);
+        PointAt(0.5);
+        Assert.True(_view.PreviewFrame.IsVisible);
+
+        _window.MouseMove(new Point(300, 100), RawInputModifiers.None);
+        Assert.False(_view.Preview.IsVisible);
+        PointAt(0.5);
+        _window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.False(_view.Preview.IsVisible);
+        Assert.Null(_view.PreviewPicture.Source);
+        await player.DisposeAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task ALowPlayer_ShowsTheTimeWithoutAPicture()
+    {
+        _window.Height = 290;
+        Open();
+        var player = Play();
+        await Ui.WaitForFramesUntil(() => IsLit() && player.State.Open);
+        PointAt(0.5);
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        Ui.Flush();
+        Assert.True(_view.Preview.IsVisible);
+        Assert.False(_view.PreviewFrame.IsVisible);
+        await player.DisposeAsync();
+    }
+
+    [AvaloniaFact]
     public async Task InTheTray_TheFilmWaits()
     {
         Open();
@@ -245,6 +292,12 @@ public sealed class PlayerViewTests : IDisposable
     {
         Assert.SkipUnless(_players.IsAvailable, "scripts/Get-Libmpv.ps1 hasn't fetched libmpv.");
         _window.Show();
+        Ui.Flush();
+    }
+
+    private void PointAt(double at)
+    {
+        _window.MouseMove(_view.Seek.TranslatePoint(new Point(_view.Seek.XOf(at), _view.Seek.Bounds.Height / 2), _window)!.Value, RawInputModifiers.None);
         Ui.Flush();
     }
 

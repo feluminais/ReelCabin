@@ -30,7 +30,8 @@ public sealed partial class PlayerModel
     public PlayerModel(PlayerParts parts)
     {
         _parts = parts;
-        _settings = parts.Settings.Load().Player.Kept();
+        var saved = parts.Settings.Load();
+        (_settings, _isLowSpec) = (saved.Player.Kept(), saved.LowSpec.On);
         _save = new UiTimer(parts.Time, SaveNow);
         _cardDue = new UiTimer(parts.Time, Apply);
         _cardOver = new UiTimer(parts.Time, Tell);
@@ -213,6 +214,9 @@ public sealed partial class PlayerModel
 
     /// <summary>The next film was asked for here, in the player, and not in the library.</summary>
     public bool IsStarting { get; private set; }
+
+    /// <summary>Pictures for the seek bar. Null where there are none: they cost a second decoder.</summary>
+    public Func<string, PreviewFrames>? Previews => _isLowSpec ? null : _parts.Previews;
 
     /// <summary>The library knows the file, so it can be started again or in another player.</summary>
     public bool CanPlayAgain => _fileId is not null;

@@ -747,6 +747,7 @@ public static class Composition
             Still = StillAsync,
             Cover = async (film, ct) => (film.EpisodeLine is null ? null : await StillAsync(film.FileId, ct))
                 ?? (film.PosterPath is { } poster ? await titles.Posters.LoadAsync(poster, ct) : null),
+            Previews = sp.GetService<IQualitySource>() is null ? sp.GetRequiredService<BuiltInPlayers>().Previews : null,
             OtherPlayers = () => titles.Players().Where(p => p.Id != PlayerDetector.BuiltInId).ToList(),
             UsualTracks = titles.GlobalTracks,
             KeepTracks = tracks is null ? null : (title, kept) =>

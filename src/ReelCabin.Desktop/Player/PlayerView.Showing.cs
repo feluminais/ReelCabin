@@ -119,11 +119,11 @@ public partial class PlayerView
         {
             _minute.Stop();
             Follow(null);
-            Preview.IsVisible = false;
+            HidePreview();
         }
         else
         {
-            if (before == Controls.Peek) Preview.IsVisible = false;
+            if (before == Controls.Peek) HidePreview();
             Update();
         }
 
@@ -159,7 +159,7 @@ public partial class PlayerView
         _controls = Controls.Hidden;
         _overlay.Snap(false);
         _strip.Snap(false);
-        Preview.IsVisible = false;
+        HidePreview();
         Cursor = null;
         CoverSubtitles(); // in the small window they have their own place
     }

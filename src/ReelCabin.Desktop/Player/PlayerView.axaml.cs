@@ -115,6 +115,7 @@ public partial class PlayerView : UserControl
     {
         Picture = null;
         _marks = null;
+        DropPreviews();
         TakeOver();
     }
 
@@ -141,6 +142,7 @@ public partial class PlayerView : UserControl
         _isOn = false;
         Picture = null;
         StopShowing();
+        DropPreviews();
         if (Window is { WindowState: WindowState.FullScreen } window) window.WindowState = _before;
     }
 

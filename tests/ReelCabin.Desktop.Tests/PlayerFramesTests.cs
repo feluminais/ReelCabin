@@ -91,6 +91,8 @@ public sealed class PlayerFramesTests
         await Save("paused");
         rig.MoveTo(width / 2, height - 62 * scale);
         await Save("pointing-at-the-line");
+        rig.View.Draw(new PreviewPicture(320, 134, Enumerable.Range(0, 320 * 134 * 4).Select(i => (byte)(i / 4 % 320 / 2 + i % 4 * 30)).ToArray()));
+        await Save("preview");
         rig.MoveTo(width / 2, height / 2);
         rig.Press(PhysicalKey.Tab);
         rig.Press(PhysicalKey.Tab);

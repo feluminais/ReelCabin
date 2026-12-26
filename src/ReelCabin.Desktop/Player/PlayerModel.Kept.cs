@@ -16,6 +16,7 @@ public sealed partial class PlayerModel
     private static readonly TimeSpan SaveAfter = TimeSpan.FromSeconds(1);
 
     private readonly UiTimer _save;
+    private bool _isLowSpec;
     private PlayerSettings _settings;
     private bool _unsaved;
     private Task _saving = Task.CompletedTask;
@@ -168,6 +169,7 @@ public sealed partial class PlayerModel
     // Raised on the thread that saved. What was set here and isn't written yet wins, but for the settings page's own part.
     private void OnSettingsSaved(AppSettings saved) => Dispatcher.UIThread.Post(() =>
     {
+        _isLowSpec = saved.LowSpec.On;
         var next = saved.Player.Kept();
         if (_unsaved || !_saving.IsCompleted) next = _settings.WithChoicesOf(next);
         if (next == _settings) return;

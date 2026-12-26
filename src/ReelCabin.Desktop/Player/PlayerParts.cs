@@ -3,6 +3,7 @@ using ReelCabin.Core.Credits;
 using ReelCabin.Core.Party;
 using ReelCabin.Core.Playback;
 using ReelCabin.Core.Players;
+using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Settings;
 using ReelCabin.Desktop.ViewModels;
@@ -20,6 +21,9 @@ public sealed record PlayerParts(SettingsStore Settings, IPlaybackService Playba
 
     /// <summary>A picture that stands for the film: of the episode, or the title's poster. Called on the thread pool.</summary>
     public Func<FilmFacts, CancellationToken, Task<string?>>? Cover { get; init; }
+
+    /// <summary>Pictures from anywhere in a film. Only on the PC that has the files: from another one they would take too long.</summary>
+    public Func<string, PreviewFrames>? Previews { get; init; }
 
     /// <summary>The installed players besides this one. Called on the thread pool.</summary>
     public Func<IReadOnlyList<PlayerChoice>> OtherPlayers { get; init; } = () => [];
