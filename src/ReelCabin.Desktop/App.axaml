@@ -201,6 +201,8 @@
             <x:Double x:Key="DialogTitleFontSize">18</x:Double>
             <x:Double x:Key="EmptyTitleFontSize">20</x:Double>
             <x:Double x:Key="PageTitleFontSize">22</x:Double>
+            <x:Double x:Key="IconSize">20</x:Double>
+            <x:Double x:Key="CheckBoxMinHeight">32</x:Double>
             <x:Double x:Key="PosterWidth">176</x:Double>
             <x:Double x:Key="PosterHeight">264</x:Double>
             <x:Int32 x:Key="PosterDecodeWidth">280</x:Int32>
@@ -793,6 +795,12 @@
             <Setter Property="StrokeJoin" Value="Round" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+        <!-- Around an icon beside text: the icon grows with the text. -->
+        <Style Selector="Viewbox.icon">
+            <Setter Property="Width" Value="{DynamicResource IconSize}" />
+            <Setter Property="Height" Value="{DynamicResource IconSize}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.textLink Path.icon">
             <Setter Property="Stroke" Value="{DynamicResource LinkTextBrush}" />
@@ -1392,8 +1400,36 @@
             <Setter Property="MaxWidth" Value="{DynamicResource FlyoutMaxWidth}" />
         </Style>
 
+        <!-- Fluent's own template with the 20 px square and the row's 32 px taken from resources, so they grow with the
+             text. The part names stay: Fluent's states select them. -->
         <Style Selector="CheckBox">
             <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid x:Name="RootGrid" ColumnDefinitions="Auto,*">
+                        <Border x:Name="PART_Border" Grid.ColumnSpan="2" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}" />
+                        <Grid VerticalAlignment="Top" Height="{DynamicResource CheckBoxMinHeight}">
+                            <Border x:Name="NormalRectangle" BorderBrush="{DynamicResource CheckBoxCheckBackgroundStrokeUnchecked}"
+                                    Background="{DynamicResource CheckBoxCheckBackgroundFillUnchecked}"
+                                    BorderThickness="{DynamicResource CheckBoxBorderThemeThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                                    UseLayoutRounding="False" Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}" />
+                            <Viewbox UseLayoutRounding="False" Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}">
+                                <Panel>
+                                    <Panel Width="16" Height="16" />
+                                    <Path x:Name="CheckGlyph" Opacity="0" Fill="{DynamicResource CheckBoxCheckGlyphForegroundUnchecked}"
+                                          Stretch="Uniform" VerticalAlignment="Center" FlowDirection="LeftToRight" />
+                                </Panel>
+                            </Viewbox>
+                        </Grid>
+                        <ContentPresenter x:Name="PART_ContentPresenter" Grid.Column="1" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextWrapping="Wrap" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
         </Style>
 
         <!-- Refined architectural toggle switch: slim 34x18 rounded-square track with a 12x12 inner block,

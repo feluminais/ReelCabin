@@ -153,6 +153,16 @@ public class FilterAndBrowseTests
             Assert.True(scroller.Extent.Height <= scroller.Viewport.Height + 0.5, "The panel scrolls, so its last rows are out of sight.");
             var seen = panel.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("modeTab")).ToList();
             Assert.Equal(["Any", "Unwatched", "Started", "Watched"], seen.Select(b => b.Content as string));
+
+            // The squares and the toolbar's icons grow with the text beside them.
+            var expected = Math.Round(20 * (double)window.Resources["UiScale"]!);
+            var squares = panel.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "NormalRectangle" && b.IsEffectivelyVisible).ToList();
+            Assert.NotEmpty(squares);
+            Assert.All(squares, square => Assert.Equal(expected, square.Bounds.Width, 1.0));
+            Assert.All(squares, square => Assert.Equal(expected, square.Bounds.Height, 1.0));
+            var icons = bar.GetVisualDescendants().OfType<Viewbox>().Where(v => v.Child is Avalonia.Controls.Shapes.Path p && p.Classes.Contains("icon")).ToList();
+            Assert.Equal(2, icons.Count);
+            Assert.All(icons, icon => Assert.Equal(expected, icon.Bounds.Width, 1.0));
         }
         finally
         {

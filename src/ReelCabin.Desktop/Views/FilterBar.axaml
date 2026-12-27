@@ -28,14 +28,18 @@
                 </Style>
             </Border.Styles>
             <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <Path Classes="icon findIcon" Data="{StaticResource IconSearch}" VerticalAlignment="Center" IsHitTestVisible="False" />
+                <Viewbox Classes="icon" IsHitTestVisible="False">
+                    <Path Classes="icon findIcon" Data="{StaticResource IconSearch}" />
+                </Viewbox>
                 <TextBox x:Name="FilterBox" Classes="bare" Width="180" PlaceholderText="Search title" Text="{Binding Text}" KeyDown="OnFilterKeyDown"
                          VerticalAlignment="Center" />
             </StackPanel>
         </Border>
         <Button x:Name="FiltersButton" Classes="tool" Classes.active="{Binding HasActive}" AutomationProperties.Name="{Binding ButtonText}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-                <Path Classes="icon" Data="{StaticResource IconFilter}" />
+                <Viewbox Classes="icon">
+                    <Path Classes="icon" Data="{StaticResource IconFilter}" />
+                </Viewbox>
                 <TextBlock Text="{Binding ButtonText}" VerticalAlignment="Center" />
             </StackPanel>
             <Button.Flyout>
