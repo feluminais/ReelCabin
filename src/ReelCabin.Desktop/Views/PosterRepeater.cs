@@ -13,6 +13,9 @@ internal sealed class PosterRepeater
     // A row of cards: views this far outside the viewport still count as shown (the repeater realizes a little beyond it).
     private const double ViewportSlack = 304;
 
+    private const double WidestDialog = 800;
+    private const double DialogMargins = 48;
+
     private readonly ItemsRepeater _tiles;
     private readonly ScrollViewer _scroller;
 
@@ -35,13 +38,28 @@ internal sealed class PosterRepeater
     /// Binds the cells to the poster size, which changes with the Display settings and the window's width. The gap is the
     /// layout's, so it comes between tiles only and a row holds as many as one on Home.
     /// </summary>
-    public static void FollowPosterSize(ItemsRepeater tiles, Control view)
+    private static void FollowPosterSize(ItemsRepeater tiles, Control view)
     {
         if (tiles.Layout is not UniformGridLayout layout) return;
 
         layout.Bind(UniformGridLayout.MinItemWidthProperty, view.GetResourceObservable("PosterWidth"));
         layout.Bind(UniformGridLayout.MinColumnSpacingProperty, view.GetResourceObservable("PosterGap"));
         layout.Bind(UniformGridLayout.MinItemHeightProperty, view.GetResourceObservable("PosterCellHeight"));
+    }
+
+    /// <summary>
+    /// Makes a dialog of poster choices as wide as the columns that fit, or as the <paramref name="posters"/> there are, so
+    /// no empty strip is left beside them.
+    /// </summary>
+    /// <returns>How many columns fit.</returns>
+    public static int FitDialog(Window dialog, int posters = int.MaxValue)
+    {
+        var (width, gap) = (Size("PosterWidth", 176), Size("PosterGap", 16));
+        var fit = Math.Max(1, (int)((WidestDialog - DialogMargins + gap) / (width + gap)));
+        dialog.Width = DialogMargins + Math.Clamp(posters, 1, fit) * (width + gap) - gap;
+        return fit;
+
+        double Size(string key, double fallback) => dialog.TryFindResource(key, out var found) && found is double size ? size : fallback;
     }
 
     private void SyncViewport()

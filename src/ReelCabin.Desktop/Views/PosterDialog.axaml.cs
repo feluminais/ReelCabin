@@ -26,7 +26,7 @@ public partial class PosterDialog : Window
         : this()
     {
         DataContext = picker;
-        PosterRepeater.FollowPosterSize(Posters, this);
+        PosterRepeater.FitDialog(this);
 
         // As on the grid: a poster scrolled out of the repeater stops loading.
         Posters.ElementClearing += (_, e) => (e.Element as PosterHost)?.Park();
