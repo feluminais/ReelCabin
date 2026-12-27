@@ -38,9 +38,22 @@ internal sealed class RoomRig : IDisposable
 
     public async Task ChangeAsync(Func<PartyState, PartyState> change)
     {
-        await World.Parties.ChangeAsync(change);
-        var seq = World.Parties.Room!.Seq;
-        await UntilAsync(() => World.Session.State?.Seq == seq);
+        // The session has the new state before it says so. This handler is its last, so the window's own have posted theirs.
+        long told = -1;
+        void OnChanged() => Volatile.Write(ref told, World.Session.State?.Seq ?? -1);
+        World.Session.Changed += OnChanged;
+        try
+        {
+            await World.Parties.ChangeAsync(change);
+            var seq = World.Parties.Room!.Seq;
+            await UntilAsync(() => Volatile.Read(ref told) == seq);
+        }
+        finally
+        {
+            World.Session.Changed -= OnChanged;
+        }
+
+        Film.Settle();
     }
 
     /// <summary>A line in the chat, by Anna or about her.</summary>
