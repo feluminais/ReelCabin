@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -149,10 +150,17 @@ public class Account(
     public fun token(): String? = tokens.read()
 }
 
-/** Writes beside the file and moves the result over it, so a crash leaves the old file or the new one. */
-internal fun File.writeAtomically(bytes: ByteArray) {
+/**
+ * Writes beside the file and moves the result over it, so a crash leaves the old file or the new one. The bytes reach
+ * the disk before the move, or a power cut could leave the new one empty. That wait can be long, so the main thread
+ * passes false for [throughToDisk].
+ */
+internal fun File.writeAtomically(bytes: ByteArray, throughToDisk: Boolean = true) {
     parentFile?.mkdirs()
     val temporary = File(parentFile, "$name.new")
-    temporary.writeBytes(bytes)
+    FileOutputStream(temporary).use {
+        it.write(bytes)
+        if (throughToDisk) it.fd.sync()
+    }
     Files.move(temporary.toPath(), toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
 }
