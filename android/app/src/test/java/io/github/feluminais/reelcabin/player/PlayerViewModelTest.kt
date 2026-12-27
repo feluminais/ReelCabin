@@ -20,6 +20,7 @@ import io.github.feluminais.reelcabin.library.eventually
 import io.github.feluminais.reelcabin.library.json
 import io.github.feluminais.reelcabin.net.ApiErrorCode
 import io.github.feluminais.reelcabin.net.ApiJson
+import io.github.feluminais.reelcabin.net.ConnectionState
 import io.github.feluminais.reelcabin.net.FileReply
 import io.github.feluminais.reelcabin.net.FileView
 import io.github.feluminais.reelcabin.net.MeReply
@@ -29,6 +30,8 @@ import io.github.feluminais.reelcabin.net.Progress
 import io.github.feluminais.reelcabin.net.ProgressEntry
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
+import io.github.feluminais.reelcabin.net.openEvents
+import io.github.feluminais.reelcabin.net.ping
 import io.github.feluminais.reelcabin.party.PartySeat
 import io.github.feluminais.reelcabin.party.PartyStart
 import kotlinx.coroutines.CoroutineStart
@@ -40,6 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -55,6 +59,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -504,6 +509,35 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun Connected_ADownload_StartsAtThePlaceTheServerHas() = runTest(main) {
+        val world = world(saved = progress(600.0, watched = false))
+        connect(world)
+
+        world.viewModel(local(positionS = 26.125))
+
+        assertEquals(600.0, player.opened.filterNotNull().first().startS)
+    }
+
+    // The connection was just lost and nothing has said so yet: a downloaded film doesn't wait for the request to give up.
+    @Test
+    fun Connected_ToAServerThatStaysSilent_StartsAtThePlaceSavedWithTheDownload() = runTest(main) {
+        val world = world(saved = null)
+        val late = json(file(progress(600.0, watched = false))).setHeadersDelay(SILENT_S, TimeUnit.SECONDS)
+        world.test.routes.replace("files/$FILE_ID", { late })
+        connect(world)
+
+        world.viewModel(local(positionS = 26.125))
+
+        assertEquals(26.125, player.opened.filterNotNull().first().startS)
+    }
+
+    private suspend fun TestScope.connect(world: World) {
+        world.test.routes.on("ping") { ping() }.on("events") { openEvents() }
+        backgroundScope.launch { world.test.monitor.run() }
+        world.test.monitor.state.first { it == ConnectionState.Connected }
+    }
+
+    @Test
     fun Credits_ComeWithTheFile_AndStayWithADownload() = runTest(main) {
         val world = world(saved = null)
         world.test.routes.replace("files/$FILE_ID", { json(file(null).copy(creditsStartS = 3_000.0)) })
@@ -746,6 +780,7 @@ class PlayerViewModelTest {
         const val FILE_ID = 7
         const val NEXT_FILE = 8
         const val RECONNECTS = 3
+        const val SILENT_S = 3L
         const val DURATION = 6120.0
         const val PROGRESS = "files/$FILE_ID/progress"
         const val NO_CONTENT = 204

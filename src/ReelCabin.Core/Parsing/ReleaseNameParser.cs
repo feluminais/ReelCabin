@@ -17,9 +17,10 @@ public static class ReleaseNameParser
     // before matching on names without spaces, so "H.265" may also arrive as "H 265".
     private const string NoiseTokens =
         TokenStart + "(?:" +
-        @"[0-9]{3,4}[pi]|[48]k" +                                        // resolution
+        @"[0-9]{3,4}[pi]|[48]k|UHD" +                                    // resolution
         @"|BD ?Rip|BDRemux|Remux|WEB[- ]?DL|WEB[- ]?Rip|SAT ?Rip|DVD ?Rip|HDTV ?Rip|HDTV|HDRip|Blu[- ]?Ray" + // source
-        @"|H[. ]?26[45]|x26[45]|AVC|HEVC" +                              // codec
+        @"|H[. ]?26[45]|x26[45]|AVC|HEVC|AV1|VP9|10[- ]?bit" +           // codec
+        @"|REPACK[0-9]?" +                                               // a release put out again
         @"|HDR(?:10\+?)?|SDR|Dolby[. ]?Vision" +                         // dynamic range
         @"|(?:[0-9]+x)?(?:Ukr|Eng)(?:[._ ]?(?:Ukr|Eng))*" +              // language
         @"|AMZN|ATVP|NF|DSNP|HMAX|HULU|PCOK" +                           // streaming service
@@ -219,7 +220,7 @@ public static class ReleaseNameParser
         var strict = candidates.FirstOrDefault(m =>
             CutAtNoise(text[(m.Index + m.Length)..]).Trim(Separators.ToCharArray()).Length == 0);
 
-        // Release tags the noise list does not know (UHD, REMASTERED, DDP5.1, Atmos) can follow the year.
+        // Release tags the noise list does not know (REMASTERED, DDP5.1, Atmos) can follow the year.
         // In a title the last bare year still ends it. After an episode marker the strict rule stays,
         // so a number inside an episode title is not read as a year.
         var match = strict ?? (allowAtStart ? null : candidates.FirstOrDefault());

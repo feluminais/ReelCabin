@@ -47,8 +47,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLEncoder
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
 import io.github.feluminais.reelcabin.net.SearchResults as ServerSearchResults
 
 /** The two lists of the library. */
@@ -362,6 +364,15 @@ public class LibraryRepository(
         return if (outcome.isNotFound()) Outcome.Ok(null) else outcome
     }
 
+    /**
+     * What the server says of a downloaded file, or null when it can't say soon. The film plays without it, and a
+     * connection that was just lost still counts as one until a request on it gives up, which takes far longer.
+     */
+    public suspend fun fileOfDownload(fileId: Int): FileReply? {
+        if (!connected) return null
+        return withContext(io) { withTimeoutOrNull(DOWNLOAD_ANSWER_LIMIT) { (file(fileId) as? Outcome.Ok)?.value } }
+    }
+
     /** The subtitle and audio files beside a video, by their number on the server. */
     public suspend fun extras(fileId: Int): Outcome<List<ExtraReply>> =
         told(apiCall { api.get<List<ExtraReply>>("files/$fileId/extras") })
@@ -416,6 +427,7 @@ public class LibraryRepository(
 
     private companion object {
         const val LIBRARY_CHANGED = "library-changed"
+        val DOWNLOAD_ANSWER_LIMIT = 2.seconds
 
         // As many as a row on Home shows. Keep in step with RowLimit in PageViewModels.cs, so both ends show the same rows.
         const val ROW_LIMIT = 20

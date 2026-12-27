@@ -235,7 +235,7 @@ public class ProgressOutbox(
         unwritten = true
         if (!read) return
         try {
-            file.writeAtomically(STORE.encodeToString(entries.values.map(::Stored)).encodeToByteArray())
+            file.writeAtomically(STORE.encodeToString(entries.values.map(::Stored)).encodeToByteArray(), throughToDisk = false)
             unwritten = false
             writeFailed = false
         } catch (e: IOException) {

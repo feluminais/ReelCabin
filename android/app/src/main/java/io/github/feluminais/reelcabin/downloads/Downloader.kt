@@ -186,6 +186,8 @@ public class Downloader(
                     written += read
                     onProgress(written)
                 }
+                // Or a power cut soon after could leave a download that says it is done with its end missing.
+                out.fd.sync()
             }
         } catch (e: IOException) {
             Log.w(TAG, "The phone couldn't keep the bytes: ${Log.kinds(e)}")

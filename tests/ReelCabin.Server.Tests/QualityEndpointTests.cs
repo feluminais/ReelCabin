@@ -344,6 +344,7 @@ public sealed class QualityEndpointTests : IAsyncLifetime
         await OpenedAsync(token: NewDevice("Tablet").Token);
 
         await OpenedAsync(new OpenQualityRequest("720p", 60));
+        await Wait.UntilAsync(() => _module.Playbacks[0].Disposed);
         Assert.Equal([true, false, false, false], _module.Playbacks.Select(playback => playback.Disposed));
     }
 

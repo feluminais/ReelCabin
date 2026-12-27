@@ -287,11 +287,15 @@ public sealed class PosterImage : Control
         }
     }
 
+    /// <summary>Opens a poster's file so that it can still be replaced or deleted while it is read.</summary>
+    internal static FileStream OpenForDecode(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
     private static Bitmap? Decode(string path, int width)
     {
         try
         {
-            using var stream = File.OpenRead(path);
+            using var stream = OpenForDecode(path);
             return Bitmap.DecodeToWidth(stream, width, BitmapInterpolationMode.MediumQuality);
         }
         catch (Exception)

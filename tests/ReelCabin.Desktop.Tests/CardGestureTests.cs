@@ -1566,7 +1566,15 @@ public class CardGestureTests
         var dialog = Assert.IsType<PosterDialog>(Assert.Single(owner.OwnedWindows));
         await Ui.WaitUntil(() => picker.Choices.Count == 61);
         Settle(dialog);
+        Frames.Save(dialog, "change-poster");
         Assert.InRange(dialog.GetVisualDescendants().OfType<PosterChoice>().Count(), 1, 50); // only the rows in view
+        var posters = dialog.FindControl<ItemsRepeater>("Posters")!;
+        var tiles = dialog.GetVisualDescendants().OfType<PosterChoice>().Select(c => c.GetVisualDescendants().OfType<StackPanel>().First())
+            .Select(t => new Rect(t.TranslatePoint(default, posters)!.Value, t.Bounds.Size)).OrderBy(b => b.Y).ThenBy(b => b.X).ToList();
+        var row = tiles.Where(b => b.Y == tiles[0].Y).ToList();
+        var gap = row[1].X - row[0].Right;
+        Assert.Equal(gap, tiles.First(b => b.Y > row[0].Y).Y - row[0].Bottom, 1.0); // the same gap both ways
+        Assert.InRange(posters.Bounds.Width - row[^1].Right, 0, gap); // no empty strip beside the row
         Assert.False(dialog.FindControl<Button>("ResetButton")!.IsVisible);
         var second = dialog.GetVisualDescendants().OfType<PosterChoice>()
             .Single(c => ((PosterCardViewModel)c.DataContext!).PosterPath == "/o1.jpg")

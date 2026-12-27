@@ -173,6 +173,9 @@ public sealed record UiSizes(
         resources["EpisodeFactsWidth"] = 160 * EpisodeRowScale;
         resources["EpisodePlayWidth"] = 80 * EpisodeRowScale;
         resources["UiScale"] = TextScale;
+        var icon = Math.Round(20 * TextScale);
+        resources["IconSize"] = icon;
+        resources["CheckBoxMinHeight"] = Math.Max(32, icon + 4); // Fluent's own key
         resources["NavItemHeight"] = Math.Round(36 * TextScale);
         // The widest a column of settings or prose gets, so lines stay the same length in characters as text grows.
         resources["ReadingWidth"] = Math.Round(640 * TextScale);

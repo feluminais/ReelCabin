@@ -336,10 +336,10 @@ public class PlayerViewModel(
         play(file, checkNotNull(video))
     }
 
-    // The server's saved place is asked for only while it can answer. With no connection, the outbox's place, or else the
+    // The server's saved place is asked for only while it can answer. Without its answer, the outbox's place, or else the
     // one saved with the download.
     private suspend fun startLocal(local: LocalVideo) {
-        val file = if (library.connected) (library.file(fileId) as? Outcome.Ok)?.value else null
+        val file = library.fileOfDownload(fileId)
         video = local.file.path
         val startS = if (file != null) resumeAt(file, outbox.waiting(fileId)) else resumeAt(local, outbox.waiting(fileId))
         subtitles = local.subtitles.map(File::getPath)

@@ -20,6 +20,7 @@ import okio.BufferedSource
 import okio.buffer
 import okio.sink
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.Locale
 
@@ -110,16 +111,16 @@ internal class DownloadFolder(private val dir: File, private val io: CoroutineDi
             val file = names.extra(extra.n, extra.name)
             if (fetch(api, "files/$fileId/extras/${extra.n}", file)) SavedExtra(extra.n, extra.kind, file.name) else null
         }
-        ioCall { withContext(io) { names.extras.writeText(ApiJson.encodeToString(kept)) } }
+        ioCall { withContext(io) { names.extras.writeAtomically(ApiJson.encodeToString(kept).encodeToByteArray()) } }
     }
 
     /** The title's details and poster, for the Downloads page with no connection. Kept as they were when they can't be read. */
     suspend fun keepTitle(api: Api, titleId: Int) {
         val details = (apiCall { api.get<TitleDetailsView>("titles/$titleId") } as? Outcome.Ok)?.value ?: return
-        ioCall { withContext(io) { write(detailsFile(titleId), ApiJson.encodeToString(details).encodeToByteArray()) } }
+        ioCall { withContext(io) { detailsFile(titleId).writeAtomically(ApiJson.encodeToString(details).encodeToByteArray()) } }
         val poster = Poster.of(details.posterPath) ?: return
         val bytes = (apiCall { api.posterBytes(poster) } as? Outcome.Ok)?.value ?: return
-        ioCall { withContext(io) { write(posterFile(titleId), bytes) } }
+        ioCall { withContext(io) { posterFile(titleId).writeAtomically(bytes) } }
     }
 
     /**
@@ -171,7 +172,8 @@ internal class DownloadFolder(private val dir: File, private val io: CoroutineDi
     private fun copy(source: BufferedSource, file: File): Boolean {
         file.parentFile?.mkdirs()
         var total = 0L
-        file.sink().buffer().use { sink ->
+        FileOutputStream(file).use { out ->
+            val sink = out.sink().buffer()
             while (true) {
                 val read = source.read(sink.buffer, COPY_BYTES)
                 if (read < 0) break
@@ -179,6 +181,8 @@ internal class DownloadFolder(private val dir: File, private val io: CoroutineDi
                 if (total > MAX_EXTRA_BYTES) return false
                 sink.emitCompleteSegments()
             }
+            sink.flush()
+            out.fd.sync()
         }
         return true
     }
@@ -186,11 +190,6 @@ internal class DownloadFolder(private val dir: File, private val io: CoroutineDi
     private fun detailsFile(titleId: Int) = File(titles, "$titleId.json")
 
     private fun posterFile(titleId: Int) = File(titles, "$titleId.poster")
-
-    private fun write(file: File, bytes: ByteArray) {
-        file.parentFile?.mkdirs()
-        file.writeBytes(bytes)
-    }
 
     private fun <T> read(file: File, decode: (String) -> T): T? {
         if (!file.isFile) return null

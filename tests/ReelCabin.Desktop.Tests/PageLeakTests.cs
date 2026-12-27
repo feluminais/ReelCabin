@@ -76,7 +76,13 @@ public sealed class PageLeakTests
         try
         {
             await OpenHome(world, shell);
+            using var left = new ManualResetEventSlim(); // holds the load, which could otherwise end before Back
+            world.Library.OnQuery = query =>
+            {
+                if (query == nameof(FakeLibrary.Title)) left.Wait(TimeSpan.FromSeconds(10));
+            };
             var page = OpenAndLeaveAtOnce(shell, GoldenWorld.FilmId);
+            left.Set();
             await Ui.WaitUntil(() => page.Target is TitleViewModel { IsLoaded: true } or null);
             Collect();
 

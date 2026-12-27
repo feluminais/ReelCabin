@@ -44,6 +44,19 @@ public class PosterImageTests : IDisposable
         Assert.Equal(150, image.Image.PixelSize.Height); // aspect ratio kept
     }
 
+    // A chosen poster's file goes when another is chosen, which can be while the old one is still being read.
+    [Fact]
+    public void APosterBeingRead_CanBeDeleted()
+    {
+        var path = Posters.WritePng(_dir, "old.png", 200, 300);
+        using (PosterImage.OpenForDecode(path))
+        {
+            File.Delete(path);
+        }
+
+        Assert.False(File.Exists(path));
+    }
+
     [AvaloniaTheory]
     [InlineData("broken.jpg", "not an image")] // exists but can't be decoded
     [InlineData("gone.jpg", null)] // doesn't exist
