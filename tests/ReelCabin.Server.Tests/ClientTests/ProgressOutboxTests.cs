@@ -269,6 +269,33 @@ public sealed class ProgressOutboxTests
     }
 
     [Fact]
+    public async Task AnExit_GivesUpOnASilentServerAfter3s_AndKeepsTheEntry()
+    {
+        await using var world = await World.StartAsync();
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        world.Override = async context =>
+        {
+            asked.TrySetResult();
+            await Task.Delay(Timeout.Infinite, context.RequestAborted);
+            return true;
+        };
+        var outbox = world.NewOutbox();
+        outbox.Save(FileId, 10, 100);
+
+        var closing = outbox.DisposeAsync().AsTask();
+        await asked.Task.WaitAsync(Within, Ct);
+        world.Clock.Advance(TimeSpan.FromSeconds(3) - TimeSpan.FromMilliseconds(1));
+        await World.SettleAsync();
+        Assert.False(closing.IsCompleted);
+
+        world.Clock.Advance(TimeSpan.FromMilliseconds(1));
+        await closing.WaitAsync(Within, Ct);
+
+        Assert.Empty(world.Received);
+        Assert.Equal(10, world.NewOutbox().Waiting(FileId)?.PositionS);
+    }
+
+    [Fact]
     public async Task WhenItCantSend_NothingGoesOut_AndTheEntriesWait()
     {
         await using var world = await World.StartAsync();
