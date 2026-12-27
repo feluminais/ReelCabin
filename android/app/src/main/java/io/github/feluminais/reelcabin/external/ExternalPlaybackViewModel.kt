@@ -225,9 +225,9 @@ public class ExternalPlaybackViewModel(
     }
 
     // Starts where the built-in player would: asks the server for its latest place when reachable so the newer of
-    // phone and PC wins. Offline, uses the outbox or the place saved with the download.
+    // phone and PC wins. Without its answer, uses the outbox or the place saved with the download.
     private suspend fun startLocal(wanted: Request, player: ExternalPlayer, video: LocalVideo) {
-        val file = if (library.connected) (library.file(wanted.fileId) as? Outcome.Ok)?.value else null
+        val file = library.fileOfDownload(wanted.fileId)
         letGo()
         val startS = wanted.startS ?: if (file != null) {
             resumeAt(file, outbox.waiting(wanted.fileId))
