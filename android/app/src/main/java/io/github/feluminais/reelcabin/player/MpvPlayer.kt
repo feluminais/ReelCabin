@@ -364,8 +364,8 @@ internal val MPV_OPTIONS = listOf(
     // No config files, no terminal: everything mpv does is set here.
     "config" to "no",
     "terminal" to "no",
-    // Its messages reach logcat, and at the default level it prints each file it opens: the proxy's URL or a
-    // download's path, neither of which a log may hold.
+    // A log may not hold the files it opens, by the proxy's URL or a download's path. This doesn't keep them out of
+    // logcat: the binding asks for verbose messages itself, and only 1.1.0 lets the app choose (see libs.versions.toml).
     "msg-level" to "all=warn",
     "vo" to VIDEO_OUTPUT,
     "gpu-context" to "android",
