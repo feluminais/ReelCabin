@@ -86,8 +86,6 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
             if (property == CHAPTER_LIST) readChapters()
         }
 
-        override fun eventProperty(property: String, value: Long) = Unit
-
         override fun eventProperty(property: String, value: Double) {
             when (property) {
                 TIME_POS -> _state.update { it.copy(positionS = value) }
@@ -103,14 +101,11 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
             }
         }
 
-        override fun eventProperty(property: String, value: String) = Unit
-
         override fun event(eventId: Int) {
-            when (eventId) {
-                MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> send(::noteLoaded)
-                MPVLib.MpvEvent.MPV_EVENT_END_FILE -> send(::noteFailure)
-            }
+            if (eventId == MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED) send(::noteLoaded)
         }
+
+        override fun eventEndFile(reason: Int, error: Int): Unit = send(::noteFailure)
     }
 
     // The subtitle files of the last load on their way. Under the gate.
@@ -285,6 +280,8 @@ public class MpvPlayer(context: Context) : Player, VideoOutput {
     private fun setUp(lib: MPVLib) {
         MPV_OPTIONS.forEach { (name, value) -> lib.setOptionString(name, value) }
         lib.init()
+        // The phone's log may not hold the files mpv opens, by the proxy's URL or a download's path. Its errors name them too.
+        lib.requestLogMessages("no")
         lib.addObserver(events)
         MPV_OBSERVED.forEach { (name, format) -> lib.observeProperty(name, format) }
     }
@@ -364,8 +361,7 @@ internal val MPV_OPTIONS = listOf(
     // No config files, no terminal: everything mpv does is set here.
     "config" to "no",
     "terminal" to "no",
-    // A log may not hold the files it opens, by the proxy's URL or a download's path. This doesn't keep them out of
-    // logcat: the binding asks for verbose messages itself, and only 1.1.0 lets the app choose (see libs.versions.toml).
+    // For mpv's own output only: requestLogMessages sets what reaches the phone's log.
     "msg-level" to "all=warn",
     "vo" to VIDEO_OUTPUT,
     "gpu-context" to "android",
