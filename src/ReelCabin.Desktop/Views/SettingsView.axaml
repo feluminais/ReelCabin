@@ -1073,12 +1073,8 @@
                                     <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="{Binding AppName}" />
                                     <SelectableTextBlock IsTabStop="False" Classes="hint" Text="{Binding Version}" />
                                 </StackPanel>
-                                <StackPanel Spacing="3">
-                                    <ToggleSwitch x:Name="UpdateSwitch" IsChecked="{Binding CheckForUpdates}" OnContent="Check for new versions"
-                                                  OffContent="Check for new versions" AutomationProperties.Name="Check for new versions" />
-                                    <SelectableTextBlock IsTabStop="False" Classes="hint" TextWrapping="Wrap"
-                                                         Text="Asks GitHub for the latest release once a day." />
-                                </StackPanel>
+                                <ToggleSwitch x:Name="UpdateSwitch" IsChecked="{Binding CheckForUpdates}" OnContent="Check for new versions"
+                                              OffContent="Check for new versions" AutomationProperties.Name="Check for new versions" />
                                 <StackPanel Orientation="Horizontal" Spacing="12">
                                     <Path x:Name="TmdbLogo" Data="{StaticResource TmdbLogo}" Fill="{StaticResource TmdbLogoBrush}" Height="14"
                                           Stretch="Uniform" VerticalAlignment="Center" AutomationProperties.Name="TMDB" />
