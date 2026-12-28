@@ -23,7 +23,8 @@
     4. Play: the player shows the film's duration and reaches at least 5 s from a fresh start.
     5. Download: the title page says Downloaded. The app says so only once the bytes it saved match the size the
        server sent.
-  After the stages, the app's process must still run and Android's crash log must be empty.
+  After the stages, the app's process must still run, Android's crash log must be empty, and the phone's log may not
+  hold the address the film played from.
 
   On a pass the run folder is deleted. On a failure it is kept and printed: the stage and why, the last screen as
   layout JSON, a screenshot, the logcat, and LanHost's logs. Exit code 0 on a pass, 1 on a failure.
@@ -470,6 +471,10 @@ fastboot.forceColdBoot=yes
     if ($crashes) { throw "Android's crash log names the app:`n$($crashes -join "`n")" }
     $alive = "$(& $adb -s $serial shell pidof $package)".Trim()
     if (-not $alive) { throw "The app's process is gone at the end." }
+    # libmpv writes the address of every file it opens to the phone's log unless it is told not to.
+    $stage = 'private log'
+    $named = @(Invoke-Adb logcat -d | Where-Object { $_ -match 'http://127\.0\.0\.1:\d+/' })
+    if ($named) { throw "The phone's log has the film's address in $($named.Count) lines, the first: $($named[0])" }
     $swapAfter = [long]("$(Invoke-Adb shell cat /proc/vmstat | Select-String '^pswpout ')".Split(' ')[1])
     $qemuProcess.Refresh()
     Write-Step ('Emulator: {0:N0} CPU s in all, {1:N1} cores while playing, peak {2:N1} GB, {3} pages swapped out' -f

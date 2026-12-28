@@ -160,7 +160,7 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
             "GradleDependency",
             "NewerVersionAvailable",
             "AndroidGradlePluginVersion",
-            // targetSdk is the newest platform installed on the build machine; 37 needs that platform first.
+            // targetSdk stays at 36: from 37 on Android asks before local network access (AndroidLocalNetworkTest).
             "OldTargetApi",
         )
     }

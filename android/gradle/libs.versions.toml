@@ -1,6 +1,6 @@
 [versions]
 agp = "9.2.1"
-android-compileSdk = "36"
+android-compileSdk = "37"
 android-minSdk = "29"
 android-targetSdk = "36"
 # Also the version of the Compose compiler and serialization plugins, which AGP's built-in Kotlin aligns to.
@@ -8,12 +8,11 @@ kotlin = "2.3.20"
 androidx-activity = "1.13.0"
 androidx-core = "1.18.0"
 androidx-lifecycle = "2.10.0"
-# The newest BOM whose libraries compile against SDK 36: from 2026.08.00 on, Compose UI (1.12+) and Material 3 (1.5+)
-# declare minCompileSdk 37, which needs that platform installed. Moves with compileSdk.
+# From 2026.08.00 on the BOM brings Compose UI 1.12 and Material 3 1.5. Moving to them is a change of its own.
 compose-bom = "2026.06.01"
-# The newest Navigation that compiles against SDK 36: 2.10 needs SDK 37 and pulls lifecycle 2.11, which needs it too.
+# 2.10 pulls lifecycle 2.11. Moving to them is a change of its own.
 navigation = "2.9.8"
-# The newest Coil that fits Kotlin 2.3.20 and compileSdk 36: 3.5 needs Kotlin 2.4, and 3.6 needs Compose 1.12 (SDK 37).
+# The newest Coil that fits Kotlin 2.3.20: 3.5 needs Kotlin 2.4, and 3.6 needs Compose 1.12 too.
 coil = "3.4.0"
 kotlinx-coroutines = "1.10.2"
 kotlinx-serialization = "1.8.1"
@@ -24,8 +23,8 @@ play-services-code-scanner = "16.1.0"
 # J-PAKE on the same group, digest and encoding as the desktop's BouncyCastle.Cryptography 2.7.0. The pairing fixture
 # proves the two agree.
 bouncycastle = "1.87"
-# GPL-3.0-or-later, mpv 0.41 and FFmpeg 8.1. 1.1.0 declares minCompileSdk 37: it moves with compileSdk.
-libmpv = "1.0.0"
+# GPL-3.0-or-later, mpv 0.42 and FFmpeg 9.0. It declares minCompileSdk 37.
+libmpv = "1.1.0"
 # The newest stable Room. Its compiler runs under KSP; 2.8 needs compileSdk 34 or newer.
 room = "2.8.5"
 # From 2.3 on, KSP is versioned apart from Kotlin and runs beside AGP 9's built-in Kotlin.

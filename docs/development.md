@@ -14,7 +14,7 @@ leaves the shortcut alone. Set `ReelCabinNoShortcut=true` to skip it everywhere.
 ## Build and test
 
 The scripts need PowerShell 7.6 or later (`pwsh`) and refuse to start in an older one. The .NET suites need the .NET 10
-SDK. The Android suite also needs JDK 21 and Android SDK 36, found through `ANDROID_HOME` or `sdk.dir` in
+SDK. The Android suite also needs JDK 21 and Android SDK 37, found through `ANDROID_HOME` or `sdk.dir` in
 `android/local.properties`. [Android app](#android-app) has the details. Without them, run only the .NET suites:
 
 ```powershell
@@ -237,7 +237,7 @@ priority and waits for any other build or test run to finish first.
 
 ## Android app
 
-The Android app is in `android/` and builds with JDK 21 and Android SDK 36. The unit tests draw the screens on the JVM
+The Android app is in `android/` and builds with JDK 21 and Android SDK 37. The unit tests draw the screens on the JVM
 with Robolectric at API 36, which needs Java 21:
 
 ```powershell

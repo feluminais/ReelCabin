@@ -26,5 +26,6 @@
     long nativeInstance;
     void eventProperty(...);
     void event(int);
+    void eventEndFile(int, int);
     void logMessage(java.lang.String, int, java.lang.String);
 }
