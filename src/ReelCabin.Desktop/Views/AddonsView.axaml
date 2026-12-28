@@ -37,54 +37,59 @@
                    Text="{Binding Message}" IsVisible="{Binding HasMessage}"
                    Foreground="{DynamicResource ErrorTextBrush}" />
 
-        <TextBlock Classes="muted" Text="No addons yet. Add an .rcmod file."
-                   IsVisible="{Binding ShowEmpty}" TextWrapping="Wrap" TextAlignment="Center"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <Panel>
+            <StackPanel IsVisible="{Binding ShowEmpty}" Spacing="6"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Classes="emptyTitle" Text="No addons yet" HorizontalAlignment="Center" />
+                <TextBlock Classes="muted" Text="Add an .rcmod file." HorizontalAlignment="Center"
+                           TextWrapping="Wrap" TextAlignment="Center" />
+            </StackPanel>
 
-        <ScrollViewer Classes="page">
-            <ItemsControl x:Name="AddonList" ItemsSource="{Binding Addons}" MaxWidth="{DynamicResource ContentWidth}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:AddonItem">
-                        <Border Classes="listRow">
-                            <DockPanel Margin="0,4">
-                                <StackPanel Classes="rowActions" Orientation="Horizontal" Spacing="8">
-                                    <Button AutomationProperties.Name="{Binding ToggleLabel}" IsVisible="{Binding CanToggle}"
-                                            Command="{Binding $parent[UserControl].((vm:AddonsViewModel)DataContext).ToggleCommand}"
-                                            CommandParameter="{Binding}">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Path Classes="icon" Data="{StaticResource IconPower}" />
-                                            <!-- The longer label keeps the width, so the button stays put when pressed. -->
-                                            <Panel VerticalAlignment="Center">
-                                                <TextBlock Text="Disable" Opacity="0" />
-                                                <TextBlock Text="{Binding ToggleLabel}" />
-                                            </Panel>
-                                        </StackPanel>
-                                    </Button>
-                                    <Button AutomationProperties.Name="Remove"
-                                            Command="{Binding $parent[UserControl].((vm:AddonsViewModel)DataContext).RemoveCommand}"
-                                            CommandParameter="{Binding}">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Path Classes="icon" Data="{StaticResource IconRemoveFromLibrary}" />
-                                            <TextBlock Text="Remove" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
-                                <Path DockPanel.Dock="Left" Classes="icon" Data="{StaticResource IconAddons}" VerticalAlignment="Top" Margin="0,2,10,0" />
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="{Binding Name}" FontSize="{DynamicResource RowTitleFontSize}" FontWeight="SemiBold"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Classes="muted" Text="{Binding Description}" TextWrapping="Wrap"
-                                               IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                    <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap"
-                                               IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                    <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorTextBrush}"
-                                               IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                </StackPanel>
-                            </DockPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+            <ScrollViewer Classes="page">
+                <ItemsControl x:Name="AddonList" ItemsSource="{Binding Addons}" MaxWidth="{DynamicResource ContentWidth}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AddonItem">
+                            <Border Classes="listRow">
+                                <DockPanel Margin="0,4">
+                                    <StackPanel Classes="rowActions" Orientation="Horizontal" Spacing="8">
+                                        <Button AutomationProperties.Name="{Binding ToggleLabel}" IsVisible="{Binding CanToggle}"
+                                                Command="{Binding $parent[UserControl].((vm:AddonsViewModel)DataContext).ToggleCommand}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Path Classes="icon" Data="{StaticResource IconPower}" />
+                                                <!-- The longer label keeps the width, so the button stays put when pressed. -->
+                                                <Panel VerticalAlignment="Center">
+                                                    <TextBlock Text="Disable" Opacity="0" />
+                                                    <TextBlock Text="{Binding ToggleLabel}" />
+                                                </Panel>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button AutomationProperties.Name="Remove"
+                                                Command="{Binding $parent[UserControl].((vm:AddonsViewModel)DataContext).RemoveCommand}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Path Classes="icon" Data="{StaticResource IconRemoveFromLibrary}" />
+                                                <TextBlock Text="Remove" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                    <Path DockPanel.Dock="Left" Classes="icon" Data="{StaticResource IconAddons}" VerticalAlignment="Top" Margin="0,2,10,0" />
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Name}" FontSize="{DynamicResource RowTitleFontSize}" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="muted" Text="{Binding Description}" TextWrapping="Wrap"
+                                                   IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap"
+                                                   IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorTextBrush}"
+                                                   IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Panel>
     </DockPanel>
 </UserControl>
