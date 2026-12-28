@@ -188,6 +188,30 @@ public sealed class AddonsViewModelTests : IAsyncDisposable
         });
         window.Close();
     }
+
+    [AvaloniaTheory]
+    [InlineData(1100)]
+    [InlineData(420)]
+    public void View_WithNoAddons_SaysSoInTheMiddle(double width)
+    {
+        var window = new Window { Content = new AddonsView { DataContext = Create() }, Width = width, Height = 500 };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            Frames.Save(window, $"addons-empty-{width}");
+
+            var texts = window.GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => t.IsEffectivelyVisible && t.Text is "No addons yet" or "Add an .rcmod file.").ToList();
+            Assert.Equal(2, texts.Count);
+            Assert.All(texts, t => Assert.Equal(width / 2, t.TranslatePoint(new Point(t.Bounds.Width / 2, 0), window)!.Value.X, 1.0));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData("dark")]
     [InlineData("light")]

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -291,6 +292,29 @@ public sealed class FoldersViewModelTests : IDisposable
 
         Assert.Equal(2, shown);
         Assert.Equal(1, accented); // only the unavailable folder's stands out
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1100)]
+    [InlineData(420)]
+    public async Task View_WithNoFolders_SaysSoInTheMiddle(double width)
+    {
+        var window = new Window { Content = new FoldersView { DataContext = await LoadedAsync() }, Width = width, Height = 500 };
+        window.Show();
+        try
+        {
+            Ui.Flush();
+            Frames.Save(window, $"folders-empty-{width}");
+
+            var texts = window.GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => t.IsEffectivelyVisible && t.Text is "No folders yet" or "Add a folder with your movies and shows.").ToList();
+            Assert.Equal(2, texts.Count);
+            Assert.All(texts, t => Assert.Equal(width / 2, t.TranslatePoint(new Point(t.Bounds.Width / 2, 0), window)!.Value.X, 1.0));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
