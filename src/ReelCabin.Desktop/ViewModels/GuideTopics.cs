@@ -683,7 +683,7 @@ public static class GuideTopics
                     "Detect when credits start (Playback): reads the MKV files of your library in the background, while nothing plays.",
                     "Close to tray (title bar): keeps the app running without a window, so sharing continues.",
                     "Ask again (Display, shown after you tick Don't ask again): brings those questions back.",
-                    "Check for new versions: asks GitHub once a day. The status bar announces a newer version, and you install it yourself.",
+                    "Check for new versions (About): tells you in the status bar when a newer version is out. You install it yourself.",
                     "Library, settings and keys are kept in %LOCALAPPDATA%\\ReelCabin.",
                 ]),
             ],
