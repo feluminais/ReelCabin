@@ -49,7 +49,8 @@ public sealed class TitleFilterTests
         Facts = Heat.Facts! with
         {
             Keywords = ["heist", "detective"], Studios = [new StudioRef("Regency", 508)], Countries = ["US"], AgeRating = "R",
-            Collection = "Heat Collection", Writers = [new PersonRef(2, "Michael Mann")], Status = "Ended",
+            Collection = "Heat Collection", Writers = [new PersonRef(2, "Michael Mann")],
+            Producers = [new PersonRef(3, "Art Linson")], Status = "Ended",
         },
     };
 
@@ -62,6 +63,7 @@ public sealed class TitleFilterTests
     [InlineData(TitleFields.AgeRating, "PG", false)]
     [InlineData(TitleFields.Collection, "Heat Collection", true)]
     [InlineData(TitleFields.Writers, "Michael Mann", true)]
+    [InlineData(TitleFields.Producers, "Art Linson", true)]
     [InlineData(TitleFields.Status, "Ended", true)]
     public void ATag_MatchesTitlesThatHaveIt(TitleFields field, string value, bool expected)
     {

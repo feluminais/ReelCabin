@@ -21,6 +21,7 @@ public sealed class FactRowsTests
         Facts: new TitleFacts(["Action"], [], [new PersonRef(525, "Christopher Nolan")], "en", 152)
         {
             Writers = [new PersonRef(525, "Christopher Nolan"), new PersonRef(527, "Jonathan Nolan")],
+            Producers = [new PersonRef(556, "Emma Thomas")],
             AgeRating = "PG-13", Countries = ["GB", "US"], Studios = [new StudioRef("Legendary Pictures", 923)],
             Collection = "The Dark Knight Collection", Keywords = ["joker", "vigilante"],
         },
@@ -47,7 +48,7 @@ public sealed class FactRowsTests
     public void AMovie_HasARowForEachField() => Assert.Equal(
         [
             "Age rating: PG-13", "Director: Christopher Nolan", "Writers: Christopher Nolan, Jonathan Nolan",
-            "Countries: United Kingdom, United States", "Language: English", "Released: 16 Jul 2008", "Studio: Legendary Pictures",
+            "Producer: Emma Thomas", "Countries: United Kingdom, United States", "Language: English", "Released: 16 Jul 2008", "Studio: Legendary Pictures",
             "Movie series: The Dark Knight Collection", "Keywords: joker, vigilante", "Rotten Tomatoes: 94%", "Metacritic: 85/100",
             "Awards: Won 2 Oscars", "Budget: $185 million", "Box office: $1 billion", "Trailer: YouTube", "Links: IMDb, TMDB, Official site",
         ],
@@ -94,6 +95,7 @@ public sealed class FactRowsTests
     [InlineData(TitleFields.Countries, "United Kingdom", "United Kingdom")]
     [InlineData(TitleFields.Studios, "Legendary Pictures", "Legendary Pictures")]
     [InlineData(TitleFields.Writers, "Christopher Nolan", "Christopher Nolan")]
+    [InlineData(TitleFields.Producers, "Emma Thomas", "Emma Thomas")]
     [InlineData(TitleFields.Collection, "The Dark Knight Collection", "The Dark Knight Collection")]
     [InlineData(TitleFields.Keywords, "joker", "joker")]
     public void ATag_OpensTheTitlesThatHaveIt(TitleFields field, string name, string value)

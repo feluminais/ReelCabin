@@ -158,6 +158,24 @@
       "rank": "normal"
      }
     ],
+    "P162": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P162",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 270097,
+         "id": "Q270097"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
     "P58": [
      {
       "mainsnak": {
@@ -830,6 +848,24 @@
          "language": "en"
         },
         "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1431": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1431",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 4500,
+         "id": "Q4500"
+        },
+        "type": "wikibase-entityid"
        }
       },
       "type": "statement",

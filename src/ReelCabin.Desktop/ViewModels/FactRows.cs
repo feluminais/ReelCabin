@@ -36,8 +36,8 @@ public sealed class FactRows(Action<BrowseTarget>? browse, Action<string, string
         return field switch
         {
             TitleFields.Director => [Directors(show ? "Creator" : "Director", show ? "Creators" : "Directors", facts?.Directors)],
-            TitleFields.AgeRating or TitleFields.Writers or TitleFields.Countries or TitleFields.Studios or TitleFields.Collection
-                or TitleFields.Keywords => [Tags(field, title.Kind, facts)],
+            TitleFields.AgeRating or TitleFields.Writers or TitleFields.Producers or TitleFields.Countries or TitleFields.Studios
+                or TitleFields.Collection or TitleFields.Keywords => [Tags(field, title.Kind, facts)],
             TitleFields.Language => [Language(facts?.Language)],
             TitleFields.ReleaseDate => [Text(show ? "First aired" : "Released", extras?.Released?.ToString("d MMM yyyy", CultureInfo.InvariantCulture))],
             TitleFields.Status =>

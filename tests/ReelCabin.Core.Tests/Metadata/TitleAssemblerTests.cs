@@ -38,7 +38,7 @@ public sealed class TitleAssemblerTests : IDisposable
     // Nothing to fill: a description, a poster, a genre and an actor.
     private static TitleDetails Complete(int id, TitleSource from = TitleSource.Tmdb) =>
         new(id, TitleKind.Movie, "Heat", 1995, null, "A crew of thieves.", null, "/a.jpg", 170, [],
-            Facts: new TitleFacts(["Crime"], [new PersonRef(1, "Al Pacino")], []), From: from) { Extras = new TitleExtras() };
+            Facts: new TitleFacts(["Crime"], [new PersonRef(1, "Al Pacino")], []) { Producers = [] }, From: from) { Extras = new TitleExtras() };
 
     private static TitleDetails Got(int id, TitleSource from) => Complete(id, from) with
     {
@@ -345,6 +345,8 @@ public sealed class TitleAssemblerTests : IDisposable
         var stored = Complete(949) with { ImdbId = "tt0113277" };
         Assert.False(Assembler.Lacks(stored));
         Assert.True(Assembler.Lacks(stored with { Extras = null })); // stored before the fields were collected
+        var older = stored with { Facts = stored.Facts! with { Producers = null } };
+        Assert.True(Assembler.Lacks(older)); // and before the producers were
 
         _wanted = TitleFields.CriticScores;
         Assert.True(Assembler.Lacks(stored));
@@ -357,5 +359,6 @@ public sealed class TitleAssemblerTests : IDisposable
 
         _tmdb.IsOn = false;
         Assert.False(Assembler.Lacks(stored with { Extras = null })); // nobody to ask
+        Assert.False(Assembler.Lacks(older));
     }
 }

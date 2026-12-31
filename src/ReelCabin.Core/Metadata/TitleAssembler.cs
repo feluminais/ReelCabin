@@ -69,6 +69,7 @@ public sealed class TitleAssembler(
         var known = ids.Get(stored.TmdbId, stored.Kind) is var kept && kept.ImdbId is null ? kept with { ImdbId = stored.ImdbId } : kept;
         var reachable = sources.Where(s => s.IsOn && s.Knows(known)).ToList();
         if (stored.Extras is null) return reachable.Count > 0;
+        if (stored.PredatesProducers && reachable.Exists(s => s.Id == TitleSource.Tmdb)) return true;
 
         // Wikidata alone answers only while nothing else can: any other source has a poster and more.
         var answered = stored.From.Or(stored.TmdbId);

@@ -178,6 +178,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
                 {
                     Keywords = KeywordsOf(movie.Keywords?.OfMovie),
                     Writers = WritersOf(movie.Credits?.Crew?.Where(c => IsWriting(c.Job))),
+                    Producers = ProducersOf(movie.Credits?.Crew, "Producer", "Executive Producer"),
                     Studios = StudiosOf(movie.Companies),
                     Countries = CountriesOf(movie.ProductionCountries, movie.OriginCountries),
                     AgeRating = AgeRatingOf(movie.ReleaseDates),
@@ -223,6 +224,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
                 Keywords = KeywordsOf(show.Keywords?.OfShow),
                 Writers = WritersOf(show.AggregateCredits?.Crew?.Where(c => c.Jobs?.Exists(j => IsWriting(j.Job)) == true)
                     .OrderByDescending(c => c.Jobs!.Where(j => IsWriting(j.Job)).Sum(j => j.EpisodeCount))),
+                Producers = ProducersOf(show.AggregateCredits?.Crew, "Executive Producer", "Producer"),
                 Studios = StudiosOf(show.Networks),
                 Countries = CountriesOf(show.ProductionCountries, show.OriginCountries),
                 AgeRating = AgeRatings.Known(show.ContentRatings?.Results?.Find(r => r.Country == AgeRatings.Country)?.Rating),
@@ -572,6 +574,19 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
 
     private static IReadOnlyList<PersonRef>? WritersOf(IEnumerable<TmdbCredit>? crew) =>
         Some(People((crew ?? []).Select(c => (c.Id, c.Name))), TitleFacts.MaxWriters);
+
+    // The people in charge are a film's producers and a show's executive producers. The other job is used when nobody has that one.
+    private static List<PersonRef> ProducersOf(List<TmdbCredit>? crew, string job, string otherwise)
+    {
+        var found = Of(job);
+        return found.Count > 0 ? found : Of(otherwise);
+
+        List<PersonRef> Of(string wanted) => People((crew ?? [])
+                .Where(c => c.Job == wanted || c.Jobs?.Exists(j => j.Job == wanted) == true)
+                .OrderByDescending(c => c.Jobs?.Where(j => j.Job == wanted).Sum(j => j.EpisodeCount) ?? 0)
+                .Select(c => (c.Id, c.Name)))
+            .Take(TitleFacts.MaxProducers).ToList();
+    }
 
     private static IReadOnlyList<string>? CountriesOf(List<TmdbCountry>? production, List<string>? origin) =>
         Some(production?.Select(c => NullIfEmpty(c.Code)).OfType<string>().Distinct(StringComparer.Ordinal), int.MaxValue)

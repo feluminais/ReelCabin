@@ -1741,7 +1741,7 @@ public class TitleViewModelTests
         {
             TmdbId = 1398,
             Kind = TitleKind.Show,
-            Facts = new TitleFacts(["Drama"], [], []),
+            Facts = new TitleFacts(["Drama"], [], []) { Producers = [] },
             Cast = Enumerable.Range(1, 12).Select(i => new CastMember(i, $"Actor {i}", $"Role {i}")).ToList(),
             SeasonNames = new Dictionary<int, string>(),
             Extras = new TitleExtras(),

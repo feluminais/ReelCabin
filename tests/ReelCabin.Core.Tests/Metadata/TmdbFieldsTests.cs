@@ -32,7 +32,7 @@ public sealed class TmdbFieldsTests
              "production_countries":[{"iso_3166_1":"GB","name":"United Kingdom"},{"iso_3166_1":"US","name":"United States of America"}],
              "origin_country":["US"],
              "credits":{"cast":[],"crew":[{"id":5,"name":"Ann","job":"Screenplay"},{"id":5,"name":"Ann","job":"Story"},
-               {"id":6,"name":"Bo","job":"Producer"},{"id":7,"name":"Cy","job":"Writer"}]},
+               {"id":8,"name":"Di","job":"Executive Producer"},{"id":6,"name":"Bo","job":"Producer"},{"id":7,"name":"Cy","job":"Writer"}]},
              "keywords":{"keywords":[{"id":849,"name":"dc comics"},{"id":853,"name":"crime fighter"}]},
              "release_dates":{"results":[{"iso_3166_1":"DE","release_dates":[{"certification":"16","type":3}]},
                {"iso_3166_1":"US","release_dates":[{"certification":"","type":1},{"certification":"NR","type":5},{"certification":"PG-13","type":3}]}]},
@@ -44,6 +44,7 @@ public sealed class TmdbFieldsTests
         var facts = movie.Facts!;
         Assert.Equal(["dc comics", "crime fighter"], facts.Keywords);
         Assert.Equal([new PersonRef(5, "Ann"), new PersonRef(7, "Cy")], facts.Writers);
+        Assert.Equal([new PersonRef(6, "Bo")], facts.Producers);
         Assert.Equal([new StudioRef("DC Comics", 429), new StudioRef("Legendary Pictures", 923)], facts.Studios);
         Assert.Equal(["GB", "US"], facts.Countries);
         Assert.Equal(("PG-13", "The Dark Knight Collection", null), (facts.AgeRating, facts.Collection, facts.Status));
@@ -64,7 +65,8 @@ public sealed class TmdbFieldsTests
              "networks":[{"id":49,"name":"HBO"}],"production_companies":[{"id":9,"name":"Not this"}],
              "production_countries":[],"origin_country":["US"],
              "aggregate_credits":{"cast":[],"crew":[{"id":1,"name":"Few","jobs":[{"job":"Writer","episode_count":2}]},
-               {"id":2,"name":"None","jobs":[{"job":"Producer","episode_count":70}]},{"id":3,"name":"Most","jobs":[{"job":"Writer","episode_count":40}]}]},
+               {"id":2,"name":"None","jobs":[{"job":"Producer","episode_count":70}]},{"id":3,"name":"Most","jobs":[{"job":"Writer","episode_count":40},
+                 {"job":"Executive Producer","episode_count":10}]},{"id":4,"name":"Boss","jobs":[{"job":"Executive Producer","episode_count":60}]}]},
              "keywords":{"results":[{"id":6091,"name":"war"}]},
              "content_ratings":{"results":[{"iso_3166_1":"DE","rating":"16"},{"iso_3166_1":"US","rating":"TV-MA"}]},
              "videos":{"results":[{"site":"Vimeo","type":"Trailer","key":"1","official":true}]}}
@@ -75,6 +77,7 @@ public sealed class TmdbFieldsTests
         var facts = show.Facts!;
         Assert.Equal(["war"], facts.Keywords);
         Assert.Equal(["Most", "Few"], facts.Writers!.Select(w => w.Name));
+        Assert.Equal(["Boss", "Most"], facts.Producers!.Select(p => p.Name));
         Assert.Equal([new StudioRef("HBO", 49)], facts.Studios);
         Assert.Equal(["US"], facts.Countries);
         Assert.Equal(("TV-MA", null, "Ended"), (facts.AgeRating, facts.Collection, facts.Status));
@@ -93,8 +96,14 @@ public sealed class TmdbFieldsTests
         var title = await Read(kind, json);
 
         Assert.Equal(new TitleExtras(), title.Extras);
-        Assert.Equal(new TitleFacts([], [], []), title.Facts);
+        Assert.Equal(new TitleFacts([], [], []) { Producers = [] }, title.Facts); // null would say it was never asked
     }
+
+    [Theory]
+    [InlineData(TitleKind.Movie, """{"id":1,"title":"M","credits":{"crew":[{"id":8,"name":"Di","job":"Executive Producer"}]}}""")]
+    [InlineData(TitleKind.Show, """{"id":1,"name":"S","aggregate_credits":{"crew":[{"id":8,"name":"Di","jobs":[{"job":"Producer","episode_count":3}]}]}}""")]
+    public async Task WithoutTheUsualProducers_TheOtherOnesAreTaken(TitleKind kind, string json) =>
+        Assert.Equal([new PersonRef(8, "Di")], (await Read(kind, json)).Facts!.Producers);
 
     [Theory]
     [InlineData("javascript:alert(1)")]

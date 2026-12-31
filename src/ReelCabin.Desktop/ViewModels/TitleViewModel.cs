@@ -883,7 +883,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     // A title kept from before some of this was collected, or from before a source with a field the page shows was on.
     private bool LacksSomething(TitleDetails details) =>
-        details.Cast is null || details.Extras is null
+        details.Cast is null || details.Extras is null || details.PredatesProducers
         || (details.Kind == TitleKind.Show && details.SeasonNames is null && details.AnsweredBy(TitleSource.Tmdb))
         || (Facts.Fields & ~details.Covered) != TitleFields.None;
 

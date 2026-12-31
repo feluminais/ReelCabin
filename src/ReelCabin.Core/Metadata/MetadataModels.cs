@@ -94,6 +94,7 @@ public sealed record TitleFacts(
     public const int MaxCast = 20;
     public const int MaxKeywords = 20;
     public const int MaxWriters = 5;
+    public const int MaxProducers = 5;
     public const int MaxStudios = 5;
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -101,6 +102,13 @@ public sealed record TitleFacts(
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<PersonRef>? Writers { get; init; }
+
+    /// <summary>
+    /// A movie's producers, or a show's executive producers. TMDB's answer without any has an empty list: null is one
+    /// stored before they were collected (<see cref="TitleDetails.PredatesProducers"/>).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<PersonRef>? Producers { get; init; }
 
     /// <summary>A movie's studios, or a show's networks.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -127,7 +135,8 @@ public sealed record TitleFacts(
         other is not null && Language == other.Language && RuntimeMin == other.RuntimeMin && EpisodeCount == other.EpisodeCount
         && AgeRating == other.AgeRating && Collection == other.Collection && Status == other.Status
         && Genres.SequenceEqual(other.Genres) && Cast.SequenceEqual(other.Cast) && Directors.SequenceEqual(other.Directors)
-        && Same(Keywords, other.Keywords) && Same(Writers, other.Writers) && Same(Studios, other.Studios) && Same(Countries, other.Countries);
+        && Same(Keywords, other.Keywords) && Same(Writers, other.Writers) && Same(Producers, other.Producers)
+        && Same(Studios, other.Studios) && Same(Countries, other.Countries);
 
     public override int GetHashCode() =>
         HashCode.Combine(Language, RuntimeMin, EpisodeCount, Genres.Count, Cast.Count, Directors.Count, AgeRating, Collection);
@@ -255,6 +264,10 @@ public sealed record TitleDetails(
     /// from an IMDb number and TMDB's otherwise.
     /// </summary>
     public bool AnsweredBy(TitleSource source) => From.Or(TmdbId).HasFlag(source);
+
+    /// <summary>TMDB's answer was stored before producers were collected. Reading it again would bring them.</summary>
+    [JsonIgnore]
+    public bool PredatesProducers => AnsweredBy(TitleSource.Tmdb) && Facts?.Producers is null;
 
     /// <summary>The fields the sources that answered give, whether or not this title has them.</summary>
     [JsonIgnore]

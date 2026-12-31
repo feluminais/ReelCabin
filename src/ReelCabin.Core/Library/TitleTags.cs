@@ -17,7 +17,7 @@ public static class TitleTags
     public static IReadOnlyList<TitleFields> Fields { get; } =
     [
         TitleFields.AgeRating, TitleFields.Countries, TitleFields.Status, TitleFields.Studios, TitleFields.Writers,
-        TitleFields.Collection, TitleFields.Keywords,
+        TitleFields.Producers, TitleFields.Collection, TitleFields.Keywords,
     ];
 
     public static IEnumerable<string> Of(TitleFacts? facts, TitleFields field) => facts is null ? [] : field switch
@@ -28,6 +28,7 @@ public static class TitleTags
         TitleFields.Status => One(facts.Status),
         TitleFields.Studios => facts.Studios?.Select(s => s.Name) ?? [],
         TitleFields.Writers => facts.Writers?.Select(p => p.Name) ?? [],
+        TitleFields.Producers => facts.Producers?.Select(p => p.Name) ?? [],
         TitleFields.Collection => One(facts.Collection),
         TitleFields.Keywords => facts.Keywords ?? [],
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),

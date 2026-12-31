@@ -16,6 +16,7 @@ public static class FieldLabels
         (TitleFields.Studios, _) => "Studio",
         (TitleFields.Countries, _) => "Country",
         (TitleFields.Writers, _) => "Writer",
+        (TitleFields.Producers, _) => "Producer",
         (TitleFields.Keywords, _) => "Keyword",
         _ => Of(field, kind),
     };
@@ -31,6 +32,7 @@ public static class FieldLabels
         (TitleFields.Cast, _) => "Cast",
         (TitleFields.Director, _) => "Directors",
         (TitleFields.Writers, _) => "Writers",
+        (TitleFields.Producers, _) => "Producers",
         (TitleFields.Runtime, _) => "Length",
         (TitleFields.ReleaseDate, _) => "Release date",
         (TitleFields.AgeRating, _) => "Age rating",

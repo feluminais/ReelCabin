@@ -92,6 +92,7 @@ public sealed class TmdbDiscoverTests
 
     [Theory]
     [InlineData(TitleFields.Writers, "Ann")]
+    [InlineData(TitleFields.Producers, "Ann")]
     [InlineData(TitleFields.Collection, "The Dark Knight Collection")]
     [InlineData(TitleFields.Status, "Ended")]
     public async Task WhatTmdbCannotListBy_AsksNothing(TitleFields field, string value)

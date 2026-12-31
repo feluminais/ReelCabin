@@ -41,6 +41,9 @@ public enum TitleFields
 
     /// <summary>The title's pages on other sites.</summary>
     Links = 1 << 20,
+
+    /// <summary>A movie's producers, a show's executive producers.</summary>
+    Producers = 1 << 21,
 }
 
 /// <param name="Movie">The sources that give it for a movie. None when movies don't have it.</param>
@@ -72,14 +75,15 @@ public static class FieldCatalog
         new(TitleFields.Runtime, Every, Every, OnPage: true, Filter: true),
         new(TitleFields.AgeRating, Both, Both, OnPage: true, Filter: true),
         new(TitleFields.Director, Every, Every, OnPage: true, Filter: true),
-        new(TitleFields.Writers, Every, Tmdb, Filter: true), // OMDb names a show's creators as its writers
+        new(TitleFields.Writers, Every, Tmdb, OnPage: true, Filter: true), // OMDb names a show's creators as its writers
+        new(TitleFields.Producers, TmdbOrWiki, TmdbOrWiki, OnPage: true, Filter: true),
         new(TitleFields.Cast, Every, Every, OnPage: true, Filter: true),
         new(TitleFields.Countries, Every, Every, OnPage: true, Filter: true),
         new(TitleFields.Language, Every, Every, Filter: true),
         new(TitleFields.ReleaseDate, Every, Every),
         new(TitleFields.Status, TitleSource.None, Tmdb, Filter: true),
         new(TitleFields.Episodes, TitleSource.None, Every),
-        new(TitleFields.Studios, TmdbOrWiki, TmdbOrWiki, Filter: true), // OMDb has a place for a movie's, and "N/A" in it
+        new(TitleFields.Studios, TmdbOrWiki, TmdbOrWiki, OnPage: true, Filter: true), // OMDb has a place for a movie's, and "N/A" in it
         new(TitleFields.Collection, TmdbOrWiki, TitleSource.None, Filter: true),
         new(TitleFields.Keywords, Tmdb, Tmdb, Filter: true),
         new(TitleFields.CriticScores, Omdb, Omdb),

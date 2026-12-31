@@ -17,6 +17,7 @@ internal sealed class WikidataItem(WikiEntity entity)
 
     private const string Title = "P1476", Published = "P577", PlaceOfPublication = "P291", Started = "P580", Ended = "P582";
     private const string Genre = "P136", Actor = "P161", Role = "P453", RoleName = "P4633", Director = "P57", Creator = "P170", Writer = "P58";
+    private const string Producer = "P162", ExecutiveProducer = "P1431";
     private const string Country = "P495", Language = "P364", Duration = "P2047", Studio = "P272", Network = "P449", MovieSeries = "P179";
     private const string Episodes = "P1113", Website = "P856";
     private const string UnitedStates = "Q30", Minute = "Q7727", DayPrecision = "11";
@@ -52,7 +53,8 @@ internal sealed class WikidataItem(WikiEntity entity)
         return new[]
             {
                 Items(Genre), Items(Country), Items(Language).Take(1), Items(show ? Creator : Director).Take(TitleFacts.MaxWriters),
-                show ? [] : Items(Writer).Take(TitleFacts.MaxWriters), Items(show ? Network : Studio).Take(TitleFacts.MaxStudios),
+                show ? [] : Items(Writer).Take(TitleFacts.MaxWriters), Items(show ? ExecutiveProducer : Producer).Take(TitleFacts.MaxProducers),
+                Items(show ? Network : Studio).Take(TitleFacts.MaxStudios),
                 show ? [] : Items(MovieSeries).Take(1), Actors().Select(c => c.Main!.Part("id")!), Actors().Select(RoleItem).OfType<string>(),
             }
             .SelectMany(ids => ids).Distinct().Take(MaxNames).ToList();
@@ -87,6 +89,7 @@ internal sealed class WikidataItem(WikiEntity entity)
                 show ? Best(Episodes).Select(c => Amount(c.Main)).FirstOrDefault(episodes => episodes is > 0) : null)
             {
                 Writers = show ? null : Some(People(Writer, TitleFacts.MaxWriters)),
+                Producers = Some(People(show ? ExecutiveProducer : Producer, TitleFacts.MaxProducers)),
                 Countries = Some(NamesOf(Country, int.MaxValue).Select(Countries.Code).OfType<string>().Distinct().ToList()),
                 Studios = Some(NamesOf(show ? Network : Studio, TitleFacts.MaxStudios).Select(name => new StudioRef(name)).ToList()),
                 Collection = show ? null : NamesOf(MovieSeries, 1).FirstOrDefault(),
