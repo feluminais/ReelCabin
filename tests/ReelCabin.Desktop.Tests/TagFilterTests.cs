@@ -122,7 +122,7 @@ public sealed class TagFilterTests
         var filter = new FilterBarViewModel(showType: true, showDownloaded: true, showSeen: true);
         filter.Offer(FilterOptions.From(
         [
-            Subject(Heist with { Collection = "The Heat Collection", Writers = [new PersonRef(1, "Ann")] }),
+            Subject(Heist with { Collection = "The Heat Collection", Writers = [new PersonRef(1, "Ann")], Producers = [new PersonRef(2, "Bo")] }),
             Subject(new TitleFacts([], [], []) { Status = "Ended", Studios = [new StudioRef("HBO", 49)] }, TitleKind.Show),
         ]));
         filter.ToggleMoreCommand.Execute(null);
@@ -142,7 +142,7 @@ public sealed class TagFilterTests
             Assert.Empty(Overflow.In(panel));
             var rows = panel.GetVisualDescendants().OfType<TagFilters>().Single();
             var labels = rows.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("label")).Select(t => t.Text);
-            Assert.Equal(["Age rating", "Country", "Status", "Studio or network", "Writer", "Movie series", "Keyword"], labels);
+            Assert.Equal(["Age rating", "Country", "Status", "Studio or network", "Writer", "Producer", "Movie series", "Keyword"], labels);
             double Left(Visual c) => c.TranslatePoint(default, panel)!.Value.X;
             var boxes = panel.GetVisualDescendants().OfType<ComboBox>().Where(c => c.IsEffectivelyVisible && c.Name is null).ToList();
             Assert.Single(boxes.Select(c => Math.Round(Left(c))).Distinct());

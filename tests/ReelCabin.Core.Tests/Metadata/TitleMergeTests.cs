@@ -79,13 +79,13 @@ public sealed class TitleMergeTests
     [Fact]
     public void Fill_TakesEachMissingTagAndExtra_AndKeepsTheTitlesOwn()
     {
-        var own = Tmdb(facts: Full with { Countries = ["US"], AgeRating = "R" }) with
+        var own = Tmdb(facts: Full with { Countries = ["US"], AgeRating = "R", Producers = [] }) with
         {
             Extras = new TitleExtras { BoxOffice = 187_000_000, Tagline = "A Los Angeles crime saga" },
         };
         var other = Omdb with
         {
-            Facts = Omdb.Facts! with { Countries = ["DE"], AgeRating = "PG", Writers = [new PersonRef(-3, "Michael Mann")] },
+            Facts = Omdb.Facts! with { Countries = ["DE"], AgeRating = "PG", Writers = [new PersonRef(-3, "Michael Mann")], Producers = [new PersonRef(-4, "Art Linson")] },
             Extras = new TitleExtras { BoxOffice = 67_000_000, RottenTomatoes = 84, Awards = "15 nominations" },
         };
 
@@ -93,6 +93,8 @@ public sealed class TitleMergeTests
 
         Assert.Equal(["US"], filled.Facts!.Countries);
         Assert.Equal(("R", "Michael Mann"), (filled.Facts.AgeRating, filled.Facts.Writers!.Single().Name));
+        Assert.Equal("Art Linson", filled.Facts.Producers!.Single().Name);
+        Assert.Empty(TitleMerge.Fill(own, Omdb).Facts!.Producers!); // still known to have been asked for
         Assert.Equal(
             new TitleExtras { BoxOffice = 187_000_000, Tagline = "A Los Angeles crime saga", RottenTomatoes = 84, Awards = "15 nominations" },
             filled.Extras);
@@ -107,5 +109,6 @@ public sealed class TitleMergeTests
         Assert.NotEqual(Tagged("heist"), Tagged("robbery"));
         Assert.NotEqual(Full, Full with { Status = "Ended" });
         Assert.NotEqual(Full, Full with { Keywords = ["heist"] });
+        Assert.NotEqual(Full, Full with { Producers = [] });
     }
 }

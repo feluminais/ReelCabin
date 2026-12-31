@@ -29,7 +29,7 @@ public sealed record DiscoverQuery(TitleFilter Filter, int? PersonId = null, boo
     /// <summary>TMDB can list titles by every tag of the filter, for movies, for shows, or for both.</summary>
     public bool CanAsk => Enum.GetValues<TitleKind>().Any(CanAskFor);
 
-    /// <summary>TMDB lists a movie series and a writer's titles in other ways, and shows by no age rating.</summary>
+    /// <summary>TMDB lists a movie series and a writer's or producer's titles in other ways, and shows by no age rating.</summary>
     public bool CanAskFor(TitleKind kind) => (Filter.Kind ?? kind) == kind && Filter.Tags.All(tag => tag.Field switch
     {
         TitleFields.Genres or TitleFields.Keywords or TitleFields.Countries or TitleFields.Studios => true,

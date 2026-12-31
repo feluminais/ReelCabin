@@ -46,7 +46,7 @@ public sealed class FieldsBackfillTests : IDisposable
     private static string ImdbId(int id) => $"tt000000{id}";
 
     private static TitleDetails Movie(int id) => new(id, TitleKind.Movie, $"Movie {id}", 2000, null, "Text.", 7, "/p.jpg", 100, [],
-        Ongoing: false, ImdbId: ImdbId(id), Facts: new TitleFacts(["Drama"], [new PersonRef(1, "Ann")], []), From: TitleSource.Tmdb);
+        Ongoing: false, ImdbId: ImdbId(id), Facts: new TitleFacts(["Drama"], [new PersonRef(1, "Ann")], []) { Producers = [] }, From: TitleSource.Tmdb);
 
     private static TitleDetails WithFields(int id) => Movie(id) with
     {

@@ -106,6 +106,7 @@ public sealed class WikidataClientTests
         Assert.Equal(["Robert De Niro", "Al Pacino"], facts.Cast.Select(p => p.Name));
         Assert.Equal(["Michael Mann"], facts.Directors.Select(p => p.Name));
         Assert.Equal(["Michael Mann"], facts.Writers!.Select(p => p.Name));
+        Assert.Equal(["Michael Mann"], facts.Producers!.Select(p => p.Name));
         Assert.Equal(["US"], facts.Countries!);
         Assert.Equal("en", facts.Language);
         Assert.Equal(["Regency Enterprises"], facts.Studios!.Select(s => s.Name));
@@ -129,6 +130,7 @@ public sealed class WikidataClientTests
         Assert.Empty(show.SeasonNumbers);
         Assert.Equal(62, show.Facts!.EpisodeCount);
         Assert.Equal(["Vince Gilligan"], show.Facts.Directors.Select(p => p.Name));
+        Assert.Equal(["Vince Gilligan"], show.Facts.Producers!.Select(p => p.Name));
         Assert.Equal(["AMC"], show.Facts.Studios!.Select(s => s.Name));
         Assert.Equal("en", show.Facts.Language); // "American English"
         Assert.True((await Client().GetSeasonAsync(BreakingBad, 1, Ct)).IsUnlisted);

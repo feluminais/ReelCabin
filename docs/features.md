@@ -18,10 +18,11 @@
   known, 10 episodes or more count as main and 1 or 2 as secondary. A part whose size can't be told shows under neither.
 - **Movies**, **Shows** and **Saved** filter by name, and under **Filters** by genre, actor, director or
   creator, decade, rating, length and language. **More filters** adds country, age rating, studio or network, writer,
-  movie series, status and keyword. Movies and shows can also be narrowed by watched state and by a range of IMDb or
-  TMDB votes.
+  producer, movie series, status and keyword. Movies and shows can also be narrowed by watched state and by a range of
+  IMDb or TMDB votes.
 - With a TMDB key, **Find online** under **Filters** lists TMDB's movies or shows with the same filters, up to 60 of them,
-  sorted by popularity, date or rating. TMDB can't filter by movie series, writer or status, or shows by age rating.
+  sorted by popularity, date or rating. TMDB can't filter by movie series, writer, producer or status, or
+  shows by age rating.
 - A show's page has an episode graph: its seasons as a grid, coloured by TMDB rating or by how far you got. Under it,
   each episode of a season has a picture, its description and where you stopped. In your own library, an
   episode TMDB has no picture for shows a frame of its file, when Windows can play the format. **Settings > Anti-spoiler** turns the pictures off.
@@ -29,10 +30,10 @@
 - Right-click a poster (or press the Menu key or `Shift+F10`) to play, mark watched or unwatched, reset progress,
   rename, change the poster, fix a wrong match, hide or delete a title without opening its page. A Recently added
   poster can also be removed from that list.
-- A title's page has its description, length, genres, age rating, directors, countries and cast. **Settings > Title page**
-  chooses what the page of a movie and of a show has. It can also list writers, studios or networks, keywords, awards,
-  box office, Rotten Tomatoes and Metacritic scores, the trailer and links to other sites. Clicking a name, studio,
-  country or keyword lists its titles.
+- A title's page has its description, length, genres, age rating, directors or creators, writers, producers, countries,
+  studios or networks, and cast. **Settings > Title page** chooses what the page of a movie and of a show has. It can also
+  list keywords, awards, box office, Rotten Tomatoes and Metacritic scores, the trailer and links to other sites.
+  Clicking a name, studio, country or keyword lists its titles.
 - On a title's page, right-click the poster to see it large or save the picture to your PC.
 - A new poster can be another one from TMDB or a picture from your PC. The app keeps its own copy of the picture, and
   people watching your shared library see it too.
@@ -140,9 +141,9 @@ them. A description from Wikipedia links to its article.
 
 **What is kept and when it is checked.**
 
-- Everything fetched about a title is stored: description, poster, ratings, genres, keywords, cast, writers, studios,
-  countries, age rating, seasons and episodes. A library from an earlier version gets what it is missing once, in the
-  background, one request per title.
+- Everything fetched about a title is stored: description, poster, ratings, genres, keywords, cast, writers, producers,
+  studios, countries, age rating, seasons and episodes. A library from an earlier version gets what it is missing once,
+  in the background, one request per title.
 - A show lists every season TMDB has, including the ones you have no files of. Those are fetched in the background after
   a scan, or as soon as you open the show. A season TMDB has announced without episodes is left out until it lists some.
 - A movie or a finished show is fetched once. With a TMDB key it is fetched again in the background after five months,

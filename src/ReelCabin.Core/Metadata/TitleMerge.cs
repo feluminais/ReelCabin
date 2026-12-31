@@ -50,6 +50,7 @@ public static class TitleMerge
             EpisodeCount = facts.EpisodeCount ?? other.EpisodeCount,
             Keywords = facts.Keywords ?? other.Keywords,
             Writers = facts.Writers ?? other.Writers,
+            Producers = facts.Producers is { Count: > 0 } ? facts.Producers : other.Producers ?? facts.Producers,
             Studios = facts.Studios ?? other.Studios,
             Countries = facts.Countries ?? other.Countries,
             AgeRating = facts.AgeRating ?? other.AgeRating,

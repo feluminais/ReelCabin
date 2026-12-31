@@ -27,6 +27,7 @@ public sealed class FactRowsLayoutTests : IDisposable
         ["Drama", "Action", "Crime", "Thriller"], [new PersonRef(1, "Christian Bale")], [new PersonRef(525, "Christopher Nolan")], "en", 152)
     {
         Writers = [new PersonRef(525, "Christopher Nolan"), new PersonRef(527, "Jonathan Nolan"), new PersonRef(3894, "David S. Goyer")],
+        Producers = [new PersonRef(282, "Charles Roven"), new PersonRef(556, "Emma Thomas"), new PersonRef(525, "Christopher Nolan")],
         AgeRating = "PG-13", Countries = ["GB", "US"], Collection = "The Dark Knight Collection",
         Studios = [new StudioRef("Legendary Pictures", 923), new StudioRef("Syncopy", 9996), new StudioRef("DC Comics", 429)],
         Keywords = ["joker", "sadism", "chaos", "secret identity", "crime fighter", "superhero", "anti hero", "scarecrow", "tragic hero",

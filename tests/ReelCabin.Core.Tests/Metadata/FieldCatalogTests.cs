@@ -16,7 +16,7 @@ public sealed class FieldCatalogTests
     public void ATitlePage_StartsWithTheFieldsPeopleLookFor()
     {
         const TitleFields expected = TitleFields.Description | TitleFields.Genres | TitleFields.Runtime | TitleFields.Director
-            | TitleFields.Cast | TitleFields.AgeRating | TitleFields.Countries;
+            | TitleFields.Writers | TitleFields.Producers | TitleFields.Cast | TitleFields.AgeRating | TitleFields.Countries | TitleFields.Studios;
 
         Assert.Equal(expected, FieldCatalog.OnPage(TitleKind.Movie));
         Assert.Equal(expected, FieldCatalog.OnPage(TitleKind.Show));
