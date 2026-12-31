@@ -66,6 +66,23 @@ public sealed class PlayerShowingTests
         Assert.Equal(0, layouts);
     }
 
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public async Task EveryIcon_IsInTheMiddleOfItsButton(double scale)
+    {
+        using var rig = new FilmRig(1900);
+        rig.View.Resources["UiScale"] = scale;
+        await rig.OpenAsync();
+        rig.PlayTo(100);
+        rig.MoveTo(600, 300);
+
+        var icons = FilmRig.CentredIcons(rig.View);
+        Assert.Contains("TracksButton", icons.Keys);
+        Assert.Contains("BackButton", icons.Keys);
+        Assert.Empty(icons.Where(icon => !icon.Value).Select(icon => icon.Key));
+    }
+
     [AvaloniaFact]
     public async Task TheyHideThreeSecondsAfterTheLastMove()
     {

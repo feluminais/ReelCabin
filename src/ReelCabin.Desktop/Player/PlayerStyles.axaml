@@ -75,6 +75,8 @@
         <Setter Property="Theme" Value="{DynamicResource FilmButton}" />
         <Setter Property="Width" Value="36" />
         <Setter Property="Height" Value="36" />
+        <!-- The app's padding for buttons leaves less than an icon's width, which pushes the icon to the right. -->
+        <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="Button.film.text">
         <Setter Property="Width" Value="NaN" />

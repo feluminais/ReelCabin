@@ -54,6 +54,18 @@ public sealed class PlayerMiniTests
     }
 
     [AvaloniaFact]
+    public async Task EveryIcon_IsInTheMiddleOfItsButton()
+    {
+        using var rig = await OpenAsync();
+        rig.Mini.MouseMove(new Point(200, 60));
+        rig.Film.Settle();
+
+        var icons = FilmRig.CentredIcons(rig.Mini);
+        Assert.Equal(3, icons.Count);
+        Assert.Empty(icons.Where(icon => !icon.Value).Select(icon => icon.Key));
+    }
+
+    [AvaloniaFact]
     public async Task ADoubleClickAndTheFirstButton_AskForTheMainWindow_AndEscapeDoesNothing()
     {
         using var rig = await OpenAsync();

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Players;
 using ReelCabin.Core.Players.BuiltIn;
@@ -202,6 +203,23 @@ internal sealed class FilmRig : IDisposable
 
     public Point Centre(Control control) =>
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window) ?? throw new InvalidOperationException("Not in the window.");
+
+    /// <summary>
+    /// Whether each icon in view is in the middle of its button, by the button's name. It goes by what the icon draws, which is its
+    /// whole size even in less room. Half a pixel is left to the rounding of the layout.
+    /// </summary>
+    public static Dictionary<string, bool> CentredIcons(Visual under)
+    {
+        var icons = from button in under.GetVisualDescendants().OfType<Button>()
+                    where button.IsEffectivelyVisible && button.Classes.Contains("film")
+                    from icon in button.GetVisualDescendants().OfType<Glyph>()
+                    select (Button: button, Icon: icon);
+        return icons.ToDictionary(pair => pair.Button.Name!, pair =>
+        {
+            var off = pair.Icon.TranslatePoint(new Point(pair.Icon.Size / 2, pair.Icon.Size / 2), pair.Button)!.Value - new Rect(pair.Button.Bounds.Size).Center;
+            return Math.Abs(off.X) <= 0.5 && Math.Abs(off.Y) <= 0.5;
+        });
+    }
 
     public void Dispose()
     {
