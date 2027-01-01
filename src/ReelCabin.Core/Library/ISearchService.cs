@@ -6,7 +6,7 @@ namespace ReelCabin.Core.Library;
 public enum OnlineState { Ok, Offline, NoKey, KeyRejected, TooShort, Limited, Failed }
 
 /// <summary>What an online question came back with: the answer, or why there is none.</summary>
-/// <param name="Problem">Set when the source could not answer. Null with a null <paramref name="Value"/> when nothing says why.</param>
+/// <param name="Problem">Set when the source could not answer, or not in full. Null with a null <paramref name="Value"/> when nothing says why.</param>
 public sealed record OnlineAnswer<T>(T? Value, MetadataProblem? Problem = null)
     where T : class;
 
@@ -58,7 +58,7 @@ public interface ISearchService
 
     /// <summary>
     /// The online titles that match a filter, movies before shows, or why there are none. Empty when TMDB has no way to
-    /// list titles by it.
+    /// list titles by it. When TMDB answered only in part, the titles it gave come with why the rest are missing.
     /// </summary>
     Task<OnlineAnswer<IReadOnlyList<SearchCandidate>>> DiscoverAsync(DiscoverQuery query, CancellationToken ct) =>
         Task.FromResult(new OnlineAnswer<IReadOnlyList<SearchCandidate>>(null));

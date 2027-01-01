@@ -19,8 +19,12 @@ public sealed class TmdbDiscoverTests
     public TmdbDiscoverTests() => _client = new TmdbClient(new HttpClient(new StubHandler((_, request) =>
     {
         _asked.Add(request.RequestUri!);
+        if (_failing is { } page && request.RequestUri!.Query.Contains($"page={page}", StringComparison.Ordinal))
+            return new HttpResponseMessage(HttpStatusCode.InternalServerError);
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Answer(request.RequestUri!), Encoding.UTF8, "application/json") };
     })), () => "0123456789abcdef0123456789abcdef", new ActivityHub());
+
+    private int? _failing;
 
     private string Answer(Uri asked) => asked.AbsolutePath switch
     {
@@ -107,7 +111,7 @@ public sealed class TmdbDiscoverTests
     [Fact]
     public async Task AnUnknownKeyword_ListsNothing_AndAKnownOneIsLookedUpOnce()
     {
-        Assert.Empty(await _client.DiscoverAsync(TitleKind.Movie, new DiscoverQuery(Tagged((TitleFields.Keywords, "nobody uses this"))), Ct));
+        Assert.Empty((await _client.DiscoverAsync(TitleKind.Movie, new DiscoverQuery(Tagged((TitleFields.Keywords, "nobody uses this"))), Ct)).Titles);
 
         await _client.DiscoverAsync(TitleKind.Movie, new DiscoverQuery(Tagged((TitleFields.Keywords, "heist"))), Ct);
         await _client.DiscoverAsync(TitleKind.Show, new DiscoverQuery(Tagged((TitleFields.Keywords, "heist"))), Ct);
@@ -128,13 +132,13 @@ public sealed class TmdbDiscoverTests
     public async Task APersonsMovies_AreFilteredByTheirCredits_AndByDiscoverForWhatThoseLeaveOut()
     {
         var english = await _client.DiscoverAsync(TitleKind.Movie, new DiscoverQuery(new TitleFilter(Actor: "Ann", Genre: "Crime", Language: "en"), 7, Acting: true), Ct);
-        Assert.Equal([10], english.Select(c => c.TmdbId));
+        Assert.Equal([10], english.Titles.Select(c => c.TmdbId));
         Assert.DoesNotContain(_asked, uri => uri.AbsolutePath.StartsWith("/3/discover/", StringComparison.Ordinal));
 
         var heists = new DiscoverQuery(Tagged((TitleFields.Keywords, "heist")) with { Actor = "Ann" }, 7, Acting: true);
-        Assert.Equal([10], (await _client.DiscoverAsync(TitleKind.Movie, heists, Ct)).Select(c => c.TmdbId));
+        Assert.Equal([10], (await _client.DiscoverAsync(TitleKind.Movie, heists, Ct)).Titles.Select(c => c.TmdbId));
         Assert.Contains("with_people=7", _asked[^1].Query, StringComparison.Ordinal);
-        Assert.Empty(await _client.DiscoverAsync(TitleKind.Show, heists, Ct));
+        Assert.Empty((await _client.DiscoverAsync(TitleKind.Show, heists, Ct)).Titles);
     }
 
     [Fact]
@@ -144,9 +148,22 @@ public sealed class TmdbDiscoverTests
 
         var found = await _client.DiscoverAsync(TitleKind.Movie, new DiscoverQuery(new TitleFilter(Kind: TitleKind.Movie)), Ct);
 
-        Assert.Single(found);
+        Assert.Single(found.Titles);
+        Assert.Null(found.Problem);
         Assert.Equal(3, _asked.Count);
         Assert.Contains("&page=3&", _asked[^1].Query, StringComparison.Ordinal);
         Assert.All(_asked, uri => Assert.Single(uri.Query.Split('&', '?'), part => part.StartsWith("language=", StringComparison.Ordinal))); // TMDB answers 400 to a parameter sent twice
+    }
+
+    [Fact]
+    public async Task APageThatFails_KeepsTheOnesBeforeIt()
+    {
+        _discovered = """{"results":[{"id":10,"title":"Ten"}],"total_pages":500}""";
+        _failing = 2;
+
+        var found = await _client.DiscoverAsync(TitleKind.Movie, new DiscoverQuery(new TitleFilter(Kind: TitleKind.Movie)), Ct);
+
+        Assert.Equal([10], found.Titles.Select(c => c.TmdbId));
+        Assert.Equal((UnavailableReason.ServerError, (ApiService?)ApiService.Tmdb), (found.Problem?.Reason, found.Problem?.Service));
     }
 }

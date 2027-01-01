@@ -79,13 +79,13 @@ public sealed class MetadataSources(
     public Task<IReadOnlyList<GenreCandidate>> GetGenresAsync(CancellationToken ct) =>
         hasTmdbKey() ? tmdb.GetGenresAsync(ct) : Task.FromResult<IReadOnlyList<GenreCandidate>>([]);
 
-    public async Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
-        TitleKind kind, DiscoverQuery query, CancellationToken ct)
+    public async Task<DiscoveredTitles> DiscoverAsync(TitleKind kind, DiscoverQuery query, CancellationToken ct)
     {
         if (!hasTmdbKey())
             throw new MetadataUnavailableException(UnavailableReason.NoKey, "No TMDB key is set.", service: ApiService.Tmdb);
 
-        return Keyed(await tmdb.DiscoverAsync(kind, query, ct).ConfigureAwait(false), ids.Linked());
+        var found = await tmdb.DiscoverAsync(kind, query, ct).ConfigureAwait(false);
+        return found with { Titles = Keyed(found.Titles, ids.Linked()) };
     }
 
     /// <summary>A person OMDb named has no credits to look up: OMDb knows people only by name.</summary>

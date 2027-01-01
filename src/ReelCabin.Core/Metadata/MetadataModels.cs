@@ -304,6 +304,10 @@ public sealed record GenreCandidate(int Id, TitleKind Kind, string Name);
 /// <summary>Everything a free-text search found.</summary>
 public sealed record SearchEverything(IReadOnlyList<SearchCandidate> Titles, IReadOnlyList<PersonCandidate> People);
 
+/// <summary>The titles of one kind that match a <see cref="DiscoverQuery"/>.</summary>
+/// <param name="Problem">Why some of them are missing. Null when the source answered in full.</param>
+public sealed record DiscoveredTitles(IReadOnlyList<SearchCandidate> Titles, MetadataProblem? Problem = null);
+
 /// <summary>A person's movies and shows, most voted first.</summary>
 public sealed record PersonCredits(IReadOnlyList<SearchCandidate> Acting, IReadOnlyList<SearchCandidate> Directing);
 
