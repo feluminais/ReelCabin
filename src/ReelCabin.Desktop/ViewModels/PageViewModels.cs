@@ -19,6 +19,9 @@ public abstract class PageViewModel(string title) : ObservableObject
     /// <summary>Where the page's list was scrolled to (pixels from the top), kept for the next time its view is built.</summary>
     public double ScrollOffset { get; set; }
 
+    /// <summary>The same for the rows of cards on the page that scroll sideways, by the row's name (pixels from its start).</summary>
+    public IDictionary<string, double> RowOffsets { get; } = new Dictionary<string, double>(StringComparer.Ordinal);
+
     /// <summary>
     /// Re-reads the library after it changed. Called on the UI thread. It must return at once, so pages load through
     /// a <see cref="BackgroundQuery"/>. The task completes when the new data is applied.

@@ -18,6 +18,7 @@ public partial class FoldersView : UserControl
     public FoldersView()
     {
         InitializeComponent();
+        _ = new ScrollMemory(this, Scroller);
         FolderList.AddHandler(Button.ClickEvent, RememberRow, handledEventsToo: true);
     }
 

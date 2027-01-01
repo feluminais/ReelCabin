@@ -11,6 +11,8 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,1,0,0" />
+            <!-- The default scrolls the page to the switch each time Home is shown. -->
+            <Setter Property="AutoScrollToSelectedItem" Value="False" />
             <Setter Property="ItemsPanel">
                 <ItemsPanelTemplate>
                     <StackPanel Orientation="Horizontal" Spacing="2" />

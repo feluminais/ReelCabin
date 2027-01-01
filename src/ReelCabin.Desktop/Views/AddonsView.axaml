@@ -45,7 +45,7 @@
                            TextWrapping="Wrap" TextAlignment="Center" />
             </StackPanel>
 
-            <ScrollViewer Classes="page">
+            <ScrollViewer x:Name="Scroller" Classes="page">
                 <ItemsControl x:Name="AddonList" ItemsSource="{Binding Addons}" MaxWidth="{DynamicResource ContentWidth}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:AddonItem">

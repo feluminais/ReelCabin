@@ -193,6 +193,134 @@ public sealed class FirstFrameTests : IDisposable
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task Home_BackFromATitle_IsDrawnWhereTheViewerLeft_ItsRowsToo()
+    {
+        _library.FolderRows.Add(FakeLibrary.Folder(1, @"D:\Films"));
+        for (var i = 1; i <= 20; i++)
+        {
+            _library.Continue.Add(FakeLibrary.Resume(i, $"Film {i:00}"));
+            _library.Recent.Add(FakeLibrary.Card(i, $"Film {i:00}"));
+        }
+
+        var home = new HomeViewModel(_library, _hub, Posters.None(), new PageActions(_ => { }, _ => { }, _ => { }), () => { }, () => { });
+        await home.RefreshAsync();
+        var window = ShownEmpty(height: 420);
+        var first = new HomeView { DataContext = home };
+        window.Content = first;
+        Settle(window);
+        Scroller(first, "Page").Offset = new Vector(0, 200);
+        Scroller(first, "ContinueRow").Offset = new Vector(600, 0);
+        Scroller(first, "RecentRow").Offset = new Vector(900, 0);
+        Settle(window);
+        Assert.Equal((200, 600, 900), Places(first));
+        window.Content = new Border();
+        Settle(window);
+
+        var back = new HomeView { DataContext = home };
+        window.Content = back;
+        Ui.FirstFrame(window);
+
+        Assert.Equal((200, 600, 900), Places(back));
+        window.Close();
+    }
+
+    private static (double Page, double Continue, double Recent) Places(HomeView view) =>
+        (Scroller(view, "Page").Offset.Y, Scroller(view, "ContinueRow").Offset.X, Scroller(view, "RecentRow").Offset.X);
+
+    // The window also moves the focus, and the switches above the rows select an item. Neither may scroll the page.
+    [AvaloniaFact]
+    public void Home_BackFromATitle_InTheWindow_KeepsItsPlaceToo()
+    {
+        using var world = new GoldenWorld();
+        for (var i = 1; i <= 20; i++)
+        {
+            world.Library.Continue.Add(FakeLibrary.Resume(1000 + i, $"Film {i:00}"));
+            world.Library.Recent.Add(FakeLibrary.Card(1000 + i, $"Film {i:00}"));
+        }
+
+        var shell = world.Shell();
+        var window = new MainWindow { DataContext = shell, Width = 1100, Height = 480 };
+        window.Show();
+        world.Library.RaiseChanged(); // startup: the database is open and the pages can read it
+        Ui.Arrive(shell);
+        Settle(window);
+        Scroller(Home(), "Page").Offset = new Vector(0, 100);
+        Scroller(Home(), "ContinueRow").Offset = new Vector(900, 0);
+        Scroller(Home(), "RecentRow").Offset = new Vector(900, 0);
+        Settle(window);
+        Assert.Equal((100, 900, 900), Places(Home()));
+
+        shell.OpenTitle(GoldenWorld.FilmId);
+        Ui.Arrive(shell);
+        Settle(window);
+        Assert.True(shell.Back());
+        Ui.Arrive(shell);
+        Settle(window);
+
+        Assert.Equal((100, 900, 900), Places(Home()));
+        window.Close();
+
+        HomeView Home() => window.GetVisualDescendants().OfType<HomeView>().Single();
+    }
+
+    [AvaloniaFact]
+    public async Task Review_ComingBack_IsDrawnWhereTheViewerLeft()
+    {
+        // Only the rows on screen are built, and a file with matches to pick from is taller than one without.
+        for (var i = 1; i <= 90; i++)
+        {
+            ReviewCandidate[] matches = i % 3 == 0 ? [new(i, TitleKind.Movie, $"Film {i}", 2000), new(i + 1000, TitleKind.Movie, $"Other {i}", 2001)] : [];
+            _library.Review.Add(new ReviewItem(i, $"F{i}.mkv", $"F{i}.mkv", $"F{i}", null, Core.Parsing.MediaKind.Movie, null, [], false, matches));
+        }
+
+        var page = new ReviewViewModel(new Titles(_library, _hub).Services());
+        await page.RefreshAsync();
+
+        AssertKeepsItsPlace(() => new ReviewView { DataContext = page }, 3000);
+    }
+
+    [AvaloniaFact]
+    public async Task Folders_ComingBack_IsDrawnWhereTheViewerLeft()
+    {
+        for (var i = 1; i <= 30; i++) _library.FolderRows.Add(FakeLibrary.Folder(i, $@"D:\Folder {i}"));
+        var page = new FoldersViewModel(_library, new IdleFolderActions(), _hub, () => Task.FromResult<string?>(null), _ => Task.FromResult(true));
+        await page.RefreshAsync();
+
+        AssertKeepsItsPlace(() => new FoldersView { DataContext = page }, 700);
+    }
+
+    private static void AssertKeepsItsPlace(Func<Control> build, double place, double height = 700)
+    {
+        var window = ShownEmpty(height);
+        var first = build();
+        window.Content = first;
+        Settle(window);
+        Scroller(first).Offset = new Vector(0, place);
+        Settle(window);
+        Assert.Equal(place, Scroller(first).Offset.Y, 1.0);
+        var atTop = RowAtTop(first);
+        window.Content = new Border();
+        Settle(window);
+
+        var back = build();
+        window.Content = back;
+        Ui.FirstFrame(window);
+
+        Assert.Equal(place, Scroller(back).Offset.Y, 1.0);
+        Assert.Same(atTop, RowAtTop(back));
+        window.Close();
+    }
+
+    // The item of the row the top edge of the list runs through.
+    private static object? RowAtTop(Control view)
+    {
+        var scroller = Scroller(view);
+        var list = scroller.GetVisualDescendants().OfType<ItemsControl>().First();
+        return list.GetRealizedContainers()
+            .First(row => row.TranslatePoint(new Point(0, row.Bounds.Height), scroller) is { Y: > 0 }).DataContext;
+    }
+
     private MainWindowViewModel Shell(SharingWorld world, SharingViewModel page) => new(
         _library,
         new StatusBarViewModel(world.Hub),

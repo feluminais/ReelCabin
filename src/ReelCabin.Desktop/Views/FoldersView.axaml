@@ -70,7 +70,7 @@
                            TextWrapping="Wrap" TextAlignment="Center" />
             </StackPanel>
 
-            <ScrollViewer Classes="page">
+            <ScrollViewer x:Name="Scroller" Classes="page">
                 <ItemsControl x:Name="FolderList" ItemsSource="{Binding Folders}" MaxWidth="{DynamicResource ContentWidth}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:FolderItem">

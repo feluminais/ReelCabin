@@ -14,6 +14,7 @@ public partial class ReviewView : UserControl
     public ReviewView()
     {
         InitializeComponent();
+        _ = new ScrollMemory(this, Scroller);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
