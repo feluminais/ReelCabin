@@ -112,13 +112,16 @@ public sealed class FakeMetadataProvider : IMetadataProvider
         return Task.FromResult(Genres);
     }
 
-    public Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
-        TitleKind kind, DiscoverQuery query, CancellationToken ct)
+    /// <summary>What DiscoverAsync throws for a kind.</summary>
+    public Dictionary<TitleKind, MetadataUnavailableException> DiscoveryFailures { get; } = [];
+
+    public Task<DiscoveredTitles> DiscoverAsync(TitleKind kind, DiscoverQuery query, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         ThrowIfUnavailable();
         DiscoveryRequests.Add((kind, query));
-        return Task.FromResult(Discoveries.GetValueOrDefault(kind) ?? []);
+        if (DiscoveryFailures.TryGetValue(kind, out var failure)) throw failure;
+        return Task.FromResult(new DiscoveredTitles(Discoveries.GetValueOrDefault(kind) ?? []));
     }
 
     public Task<(int TmdbId, TitleKind Kind)?> FindByImdbIdAsync(string imdbId, CancellationToken ct)

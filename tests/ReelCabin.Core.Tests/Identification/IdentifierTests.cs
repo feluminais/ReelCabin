@@ -766,6 +766,7 @@ public class IdentifierTests : IDisposable
     [Theory]
     [InlineData(UnavailableReason.Offline, IdentificationStatus.Offline, null)]
     [InlineData(UnavailableReason.ServerError, IdentificationStatus.Failed, null)]
+    [InlineData(UnavailableReason.Refused, IdentificationStatus.Failed, null)]
     [InlineData(UnavailableReason.RateLimited, IdentificationStatus.Limited, null)]
     [InlineData(UnavailableReason.NoKey, IdentificationStatus.NoKey, null)]
     [InlineData(UnavailableReason.NoKey, IdentificationStatus.NoKey, 949)] // with a TMDB id tag in the name

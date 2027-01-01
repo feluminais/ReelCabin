@@ -444,6 +444,19 @@ public sealed class ImageCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task ADownloadThatBreaksOff_IsNotAskedForAgainAtOnce()
+    {
+        var handler = new StubHandler((_, _) => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new BrokenStream()) });
+        var cache = CacheWith(handler);
+
+        Assert.Null(await cache.GetAsync("/a.jpg", 342, Ct));
+        await Task.Delay(50, Ct); // the finished download is forgotten on another thread
+        Assert.Null(await cache.GetAsync("/a.jpg", 342, Ct));
+
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
     public async Task APictureLargerThanAnyPoster_IsDropped_AndNotAskedForAgainAtOnce()
     {
         var calls = 0;

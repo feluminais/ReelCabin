@@ -81,11 +81,23 @@ class SearchScreenTest {
     @Test
     fun NoMatches_SaysSo() {
         test.routes.on(SEARCH) { json("[]") }
+            .on("search") { json("""{"library":[],"online":[],"state":0}""") }
         show()
 
         compose.onNode(hasSetTextAction()).performTextInput("zzz")
 
         compose.waitForText(text(R.string.library_no_matches))
+    }
+
+    @Test
+    fun NothingHere_AndNoAnswerOnline_SaysTheOnlineSearchFailed() {
+        test.routes.on(SEARCH) { json("[]") }
+            .on("search") { MockResponse().setResponseCode(SERVER_ERROR) }
+        show()
+
+        compose.onNode(hasSetTextAction()).performTextInput("zzz")
+
+        compose.waitForText(text(R.string.search_online_failed))
     }
 
     @Test

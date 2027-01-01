@@ -70,7 +70,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     private Task _discoveryTask = Task.CompletedTask;
     private int _discoveryGeneration;
     private DiscoverQuery? _sent; // the newest question, answered or not
-    private (DiscoverQuery Query, OnlineAnswer<IReadOnlyList<SearchCandidate>> Answer)? _discovered;
+    private (DiscoverQuery Query, OnlineAnswer<IReadOnlyList<SearchCandidate>> Answer, DateTimeOffset At)? _discovered;
     private Found _found = Found.None;
     private readonly FilterBarViewModel _filter = new(showType: true, showDownloaded: true, showSeen: true);
     private IReadOnlyDictionary<string, PosterCardViewModel> _known = new Dictionary<string, PosterCardViewModel>();
@@ -205,8 +205,13 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         return query.CanAsk ? query : null;
     }
 
+    // How long an answer with titles missing is kept before the next refresh asks again.
+    private static readonly TimeSpan PartialAnswerAge = TimeSpan.FromMinutes(1);
+
     private OnlineAnswer<IReadOnlyList<SearchCandidate>>? KeptAnswer(DiscoverQuery? wanted) =>
-        wanted is not null && _discovered is { } kept && kept.Query.Asks(wanted) ? kept.Answer : null;
+        wanted is not null && _discovered is { } kept && kept.Query.Asks(wanted)
+        && (kept.Answer.Problem is null || _s.Time.GetUtcNow() - kept.At < PartialAnswerAge)
+            ? kept.Answer : null;
 
     // The cards at hand are filtered at once. TMDB is asked again only when the change is one it has to answer.
     private void ApplyPicks()
@@ -221,7 +226,8 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     }
 
     // TMDB is asked once for the same question: a library change (a title marked watched from here, a scan) merges the
-    // answer kept from the first ask with the new local cards. A failed ask is asked again at the next refresh.
+    // answer kept from the first ask with the new local cards. A failed ask is asked again at the next refresh, and one
+    // that left titles out at the first refresh a minute later.
     private Task LoadDiscoveryAsync()
     {
         var wanted = Wanted();
@@ -235,6 +241,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
         }
 
         var kept = KeptAnswer(wanted);
+        var askedAt = kept is null ? _s.Time.GetUtcNow() : _discovered!.Value.At;
         if (kept is null) Note = LoadingNote;
         var subjects = _cards.Library.Concat(_cards.Others).Select(card => card.Subject).OfType<FilterSubject>().ToList();
         return _discoveryQuery.RunAsync(async ct =>
@@ -253,7 +260,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
             _filter.Offer(discovery.Options);
             if (discovery.Answer.Value is { } found)
             {
-                _discovered = (wanted, discovery.Answer);
+                _discovered = (wanted, discovery.Answer, askedAt);
                 _found = Merge(found, discovery);
             }
 

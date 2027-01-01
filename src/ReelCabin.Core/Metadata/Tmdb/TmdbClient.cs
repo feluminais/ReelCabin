@@ -88,9 +88,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
 
     public async Task<PersonCredits> GetPersonCreditsAsync(int personId, CancellationToken ct)
     {
-        var response = await GetAsync<TmdbPersonCredits>(
-            $"/3/person/{personId.ToString(CultureInfo.InvariantCulture)}/combined_credits", [], ct).ConfigureAwait(false);
-
+        var response = await CreditsAsync(personId, ct).ConfigureAwait(false);
         return new PersonCredits(
             MostVoted(response.Cast ?? [], acting: true),
             MostVoted((response.Crew ?? []).Where(c => c.Job is "Director" or "Creator"), acting: false));
@@ -484,7 +482,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
                     ? "TMDB is temporarily unavailable."
                     : $"TMDB answered {(int)response.StatusCode}.";
                 _queue.Gate.Log.Failed(message);
-                throw new MetadataUnavailableException(UnavailableReason.ServerError, message, service: ApiService.Tmdb);
+                throw new MetadataUnavailableException(ServiceGate.ReasonFor(response.StatusCode), message, service: ApiService.Tmdb);
             }
 
             _hub.SetKeyState(KeyState.Ok);

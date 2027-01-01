@@ -21,6 +21,9 @@ public partial class HomeView : UserControl
         _recentPager = new RowPager(RecentRow, RecentItems, RecentPrevious, RecentNext, RecentEdges, RecentEdgePrevious, RecentEdgeNext);
         ContinueTypes.SelectionChanged += (_, _) => _pulseContinue = true;
         RecentTypes.SelectionChanged += (_, _) => _pulseRecent = true;
+        _ = new ScrollMemory(this, Page);
+        _ = new ScrollMemory(this, ContinueRow, isRow: true);
+        _ = new ScrollMemory(this, RecentRow, isRow: true);
         _ = new CardGestures(this, Locate);
         AttachedToVisualTree += (_, _) => WatchHome(DataContext as HomeViewModel);
         DetachedFromVisualTree += (_, _) => WatchHome(null);

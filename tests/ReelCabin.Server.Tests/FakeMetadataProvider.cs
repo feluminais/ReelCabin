@@ -30,12 +30,11 @@ public sealed class FakeMetadataProvider : IMetadataProvider
     public Task<PersonCredits> GetPersonCreditsAsync(int personId, CancellationToken ct) =>
         Failure is null ? Task.FromResult(Credits) : throw Failure;
 
-    public Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
-        TitleKind kind, DiscoverQuery query, CancellationToken ct)
+    public Task<DiscoveredTitles> DiscoverAsync(TitleKind kind, DiscoverQuery query, CancellationToken ct)
     {
         if (Failure is not null) throw Failure;
         Discoveries.Add((kind, query));
-        return Task.FromResult<IReadOnlyList<SearchCandidate>>(Hits.Where(hit => hit.Kind == kind).ToList());
+        return Task.FromResult(new DiscoveredTitles(Hits.Where(hit => hit.Kind == kind).ToList()));
     }
 
     public List<(int TmdbId, TitleKind Kind)> TitleFetches { get; } = [];

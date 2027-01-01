@@ -52,6 +52,26 @@ public sealed class AddonsViewModelTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task ComingBack_LandsWhereTheViewerLeft()
+    {
+        var page = await WithOneAsync();
+        var first = new AddonsView { DataContext = page };
+        var window = new Window { Width = 400, Height = 120, Content = first };
+        window.Show();
+        Ui.Flush();
+        first.FindControl<ScrollViewer>("Scroller")!.Offset = new Vector(0, 20);
+        Ui.Flush();
+        Assert.Equal(20, first.FindControl<ScrollViewer>("Scroller")!.Offset.Y);
+
+        var back = new AddonsView { DataContext = page };
+        window.Content = back;
+        Ui.Flush();
+
+        Assert.Equal(20, back.FindControl<ScrollViewer>("Scroller")!.Offset.Y);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Add_SaysItGetsFullAccessAndAsksFirst()
     {
         var page = await WithOneAsync();

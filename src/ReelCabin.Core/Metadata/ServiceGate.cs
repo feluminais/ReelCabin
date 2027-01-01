@@ -1,3 +1,4 @@
+using System.Net;
 using ReelCabin.Core.Activity;
 
 namespace ReelCabin.Core.Metadata;
@@ -50,6 +51,10 @@ internal sealed class ServiceGate(ApiService service, TimeSpan unnamedWait, Acti
         _pause.Answered();
         Log.Answered();
     }
+
+    /// <summary>Why a request failed that the service answered with this status.</summary>
+    public static UnavailableReason ReasonFor(HttpStatusCode status) =>
+        (int)status is >= 400 and < 500 && status != HttpStatusCode.RequestTimeout ? UnavailableReason.Refused : UnavailableReason.ServerError;
 
     private MetadataUnavailableException Limited(DateTimeOffset? until)
     {

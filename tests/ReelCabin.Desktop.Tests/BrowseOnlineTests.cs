@@ -56,6 +56,34 @@ public sealed class BrowseOnlineTests
     }
 
     [AvaloniaFact]
+    public async Task AnAnswerWithSomeMissing_IsShown_AndAskedForAgainOnceAMinuteAtMost()
+    {
+        var missing = new MetadataProblem(UnavailableReason.ServerError, ApiService.Tmdb);
+        _t.Search.OnDiscover = _ => Task.FromResult(new OnlineAnswer<IReadOnlyList<SearchCandidate>>([Hit(1, "First page")], missing));
+        var page = await Open(BrowseTarget.Of(new Facet(FacetKind.Keyword, "heist", 1)));
+        Assert.Equal(["First page"], Online(page));
+        Assert.Equal("TMDB isn't answering. Try again later.", page.Note);
+
+        _t.Clock.Advance(TimeSpan.FromSeconds(40));
+        await Reopen(page);
+        Assert.Single(_t.Search.Discovered);
+        Assert.Equal("TMDB isn't answering. Try again later.", page.Note);
+
+        _t.Search.OnDiscover = null;
+        Answer(Hit(1, "First page", 2), Hit(2, "Second page"));
+        _t.Clock.Advance(TimeSpan.FromSeconds(40));
+        await Reopen(page);
+        Assert.Equal(["First page", "Second page"], Online(page));
+        Assert.Null(page.Note);
+    }
+
+    private static async Task Reopen(BrowseViewModel page)
+    {
+        await page.RefreshAsync();
+        await page.DiscoveryTask;
+    }
+
+    [AvaloniaFact]
     public async Task ASeriesPage_AsksNothing_AndSaysNothing()
     {
         var page = await Open(BrowseTarget.Of(new Facet(FacetKind.Collection, "Heat Collection", 1)));

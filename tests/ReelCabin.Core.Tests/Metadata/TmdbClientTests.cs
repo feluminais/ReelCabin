@@ -122,7 +122,7 @@ public class TmdbClientTests
             new DiscoverQuery(new TitleFilter(Genre: "Comedy", YearFrom: 1995, YearTo: 2004)), Ct);
 
         Assert.Equal(2, genres.Count);
-        Assert.Equal("Example", Assert.Single(results).Name);
+        Assert.Equal("Example", Assert.Single(results.Titles).Name);
         Assert.Equal(3, requests.Count); // genre lists are fetched once each
         var request = requests[^1];
         Assert.Equal("/3/discover/movie", request.AbsolutePath);
@@ -173,7 +173,7 @@ public class TmdbClientTests
         var results = await rig.Client.DiscoverAsync(TitleKind.Show,
             new DiscoverQuery(new TitleFilter(Text: "Wanted", Director: "Person", YearFrom: 1990, YearTo: 1999), 7, Directing: true), Ct);
 
-        Assert.Equal("Wanted", Assert.Single(results).Name);
+        Assert.Equal("Wanted", Assert.Single(results.Titles).Name);
         Assert.Equal("/3/person/7/combined_credits", Assert.Single(requests).AbsolutePath);
     }
 
@@ -630,6 +630,16 @@ public class TmdbClientTests
 
         Assert.Equal(UnavailableReason.ServerError, ex.Reason);
         Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Http400_IsARefusal()
+    {
+        var rig = Build(StubHandler.Status(HttpStatusCode.BadRequest));
+
+        var ex = await Assert.ThrowsAsync<MetadataUnavailableException>(() => rig.Client.GetTitleAsync(1, TitleKind.Movie, Ct));
+
+        Assert.Equal(UnavailableReason.Refused, ex.Reason);
     }
 
     [Fact]

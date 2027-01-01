@@ -126,13 +126,27 @@ public sealed partial class SearchService(
             if (query.NetworkId is null && query.Filter.Tags.FirstOrDefault(tag => tag.Field == TitleFields.Studios) is { } studio)
                 query = query with { NetworkId = NetworkId(studio.Value) };
 
-            var byKind = await Task.WhenAll(Enum.GetValues<TitleKind>()
-                .Select(kind => provider.DiscoverAsync(kind, query, ct))).ConfigureAwait(false);
-            return new(byKind.SelectMany(found => found).DistinctBy(c => (c.TmdbId, c.Kind)).ToList());
+            var byKind = await Task.WhenAll(Enum.GetValues<TitleKind>().Select(kind => DiscoverKindAsync(kind, query, ct))).ConfigureAwait(false);
+            var listed = byKind.SelectMany(found => found.Titles).DistinctBy(c => (c.TmdbId, c.Kind)).ToList();
+            if (byKind.Select(found => found.Problem).FirstOrDefault(p => p is not null) is not { } problem) return new(listed);
+
+            return new(listed.Count > 0 ? listed : null, Failure(problem));
         }
         catch (MetadataUnavailableException e)
         {
             return new(null, Failure(e));
+        }
+    }
+
+    private async Task<DiscoveredTitles> DiscoverKindAsync(TitleKind kind, DiscoverQuery query, CancellationToken ct)
+    {
+        try
+        {
+            return await provider.DiscoverAsync(kind, query, ct).ConfigureAwait(false);
+        }
+        catch (MetadataUnavailableException e)
+        {
+            return new([], e.Problem);
         }
     }
 
@@ -292,11 +306,13 @@ public sealed partial class SearchService(
 
     // Why the source could not answer, for the caller. A source that could not be reached is reported, so the next
     // question waits for the connection instead of failing the same way.
-    private MetadataProblem Failure(MetadataUnavailableException e)
+    private MetadataProblem Failure(MetadataProblem problem)
     {
-        if (e.Reason == UnavailableReason.Offline) connectivity.ReportOffline();
-        return e.Problem;
+        if (problem.Reason == UnavailableReason.Offline) connectivity.ReportOffline();
+        return problem;
     }
+
+    private MetadataProblem Failure(MetadataUnavailableException e) => Failure(e.Problem);
 
     private static OnlineState StateOf(UnavailableReason reason) => reason switch
     {

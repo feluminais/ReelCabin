@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata.Imdb;
@@ -46,11 +47,15 @@ public sealed class MetadataCache(
     /// <summary>How long after its air date an episode still counts as new: IMDb scores arrive in these weeks.</summary>
     public const int NewEpisodeDays = 30;
 
-    /// <summary>How long no season is asked for again after OMDb failed to answer one, unless OMDb says when it can.</summary>
+    /// <summary>
+    /// How long no season is asked for again after OMDb failed to answer one, unless OMDb says when it can. A title one of
+    /// its sources gave no answer for waits as long.
+    /// </summary>
     public static readonly TimeSpan RecheckPause = TimeSpan.FromMinutes(10);
 
     private readonly TimeProvider _clock = time ?? TimeProvider.System;
     private long _recheckAfter; // UTC ticks. Read and written from any thread
+    private readonly ConcurrentDictionary<(int TmdbId, TitleKind Kind), DateTimeOffset> _fillAfter = new(); // titles a source gave no answer for
 
     // ---- IMetadataProvider ----------------------------------------------------------------------
 
@@ -73,9 +78,11 @@ public sealed class MetadataCache(
 
     public Task<IReadOnlyList<GenreCandidate>> GetGenresAsync(CancellationToken ct) => inner.GetGenresAsync(ct);
 
-    public async Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
-        TitleKind kind, DiscoverQuery query, CancellationToken ct) =>
-        WithKnownRatings(await inner.DiscoverAsync(kind, query, ct).ConfigureAwait(false));
+    public async Task<DiscoveredTitles> DiscoverAsync(TitleKind kind, DiscoverQuery query, CancellationToken ct)
+    {
+        var found = await inner.DiscoverAsync(kind, query, ct).ConfigureAwait(false);
+        return found with { Titles = WithKnownRatings(found.Titles) };
+    }
 
     /// <summary>
     /// Kept in memory for a day, so going back to a person's page asks nothing. The ratings are worked out on each read,
@@ -168,13 +175,16 @@ public sealed class MetadataCache(
     /// <summary>
     /// The title with everything its page shows. A title stored before some of it was collected (the whole cast, the
     /// seasons' names, the fields a source that is on now adds) is fetched once more. When that fails, the stored copy
-    /// is served. An OMDb title is not fetched for its cast: OMDb's answer has no more names than the stored one.
+    /// is served. A title one of its sources gave no answer for waits before it is fetched for its fields again: for
+    /// <see cref="RecheckPause"/>, or until the time that source named. An OMDb title is not fetched for its cast: OMDb's
+    /// answer has no more names than the stored one.
     /// </summary>
     public async Task<TitleDetails> GetTitleWithCastAsync(int tmdbId, TitleKind kind, CancellationToken ct)
     {
         var details = await GetTitleAsync(tmdbId, kind, ct).ConfigureAwait(false);
         var older = details.AnsweredBy(TitleSource.Tmdb) && (details.Cast is null || (kind == TitleKind.Show && details.SeasonNames is null));
-        if (!older && !LacksFields(details)) return details;
+        var waits = _fillAfter.TryGetValue((tmdbId, kind), out var after) && _clock.GetUtcNow() < after;
+        if (!older && (waits || !LacksFields(details))) return details;
 
         try
         {
@@ -304,14 +314,14 @@ public sealed class MetadataCache(
 
     /// <summary>
     /// The season with each episode's description. A season OMDb answered lists its episodes without one, so each
-    /// missing description costs a request. They are stored, so this happens once per episode. When OMDb stops
+    /// missing description costs a request, made once until the season comes from its source again. When OMDb stops
     /// answering, the season comes back with the descriptions it has.
     /// </summary>
     public async Task<SeasonDetails> GetSeasonWithOverviewsAsync(int showTmdbId, int season, CancellationToken ct)
     {
         var details = await GetSeasonAsync(showTmdbId, season, ct).ConfigureAwait(false);
         if (details.RatingsIssue is not null
-            || details.Episodes.All(e => e.Overview is not null || e.ImdbId is null)) return details;
+            || details.Episodes.All(e => e.Overview is not null || e.OverviewAsked || e.ImdbId is null)) return details;
 
         var scope = ScopeOf(showTmdbId, TitleKind.Show);
         if (store.GetSeason(scope, showTmdbId, season) is not { } entry) return details;
@@ -319,12 +329,15 @@ public sealed class MetadataCache(
         var episodes = entry.Details.Episodes.ToList();
         for (var i = 0; i < episodes.Count; i++)
         {
-            if (episodes[i] is not { Overview: null, ImdbId: { } imdbId }) continue;
+            if (episodes[i] is not { Overview: null, OverviewAsked: false, ImdbId: { } imdbId }) continue;
 
             try
             {
-                if (await inner.GetEpisodeOverviewAsync(imdbId, ct).ConfigureAwait(false) is { } overview)
-                    episodes[i] = episodes[i] with { Overview = overview };
+                episodes[i] = episodes[i] with
+                {
+                    Overview = await inner.GetEpisodeOverviewAsync(imdbId, ct).ConfigureAwait(false),
+                    OverviewAsked = true,
+                };
             }
             catch (MetadataUnavailableException)
             {
@@ -681,6 +694,9 @@ public sealed class MetadataCache(
         int tmdbId, TitleKind kind, CachedTitle? old, CancellationToken ct, bool keepRating = false)
     {
         var details = await inner.GetTitleAsync(tmdbId, kind, ct).ConfigureAwait(false);
+        if (details.Unfilled is { } missing) _fillAfter[(tmdbId, kind)] = missing.RetryAt ?? _clock.GetUtcNow() + RecheckPause;
+        else _fillAfter.TryRemove((tmdbId, kind), out _);
+
         if (details.AnsweredBy(TitleSource.Omdb))
         {
             // OMDb sent the IMDb rating with the title. For a title it only filled, the file's goes first, as for any other.

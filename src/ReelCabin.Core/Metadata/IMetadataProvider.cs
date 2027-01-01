@@ -22,9 +22,8 @@ public interface IMetadataProvider
     Task<IReadOnlyList<GenreCandidate>> GetGenresAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<GenreCandidate>>([]);
 
     /// <summary>Titles matching a genre, person and/or year filter. Empty from a source without discovery.</summary>
-    Task<IReadOnlyList<SearchCandidate>> DiscoverAsync(
-        TitleKind kind, DiscoverQuery query, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<SearchCandidate>>([]);
+    Task<DiscoveredTitles> DiscoverAsync(TitleKind kind, DiscoverQuery query, CancellationToken ct) =>
+        Task.FromResult(new DiscoveredTitles([]));
 
     /// <summary>What a person acted in and directed. Empty from a source that knows no people.</summary>
     Task<PersonCredits> GetPersonCreditsAsync(int personId, CancellationToken ct) => Task.FromResult(new PersonCredits([], []));

@@ -368,6 +368,30 @@ public sealed class SearchServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Discover_KeepsTheKindThatAnswered_AndSaysWhyTheOtherIsMissing()
+    {
+        var movie = Hit(10, "Crime Story");
+        _tmdb.Discoveries[TitleKind.Movie] = [movie];
+        _tmdb.DiscoveryFailures[TitleKind.Show] = new MetadataUnavailableException(UnavailableReason.ServerError, service: ApiService.Tmdb);
+
+        var found = await _service.DiscoverAsync(new DiscoverQuery(new TitleFilter(Genre: "Crime")), Ct);
+
+        Assert.Equal([movie], found.Value);
+        Assert.Equal(UnavailableReason.ServerError, found.Problem?.Reason);
+    }
+
+    [Fact]
+    public async Task Discover_WithNothingFoundAndOneKindFailing_IsNoAnswer()
+    {
+        _tmdb.DiscoveryFailures[TitleKind.Movie] = new MetadataUnavailableException(UnavailableReason.ServerError, service: ApiService.Tmdb);
+
+        var found = await _service.DiscoverAsync(new DiscoverQuery(new TitleFilter(Kind: TitleKind.Movie)), Ct);
+
+        Assert.Null(found.Value);
+        Assert.Equal(UnavailableReason.ServerError, found.Problem?.Reason);
+    }
+
+    [Fact]
     public async Task Discover_ResolvesALocalPersonWithoutAnOnlineId()
     {
         _tmdb.People = [new PersonCandidate(42, "Michael Mann", "Directing")];

@@ -710,6 +710,7 @@ public class WatchlistViewModelTests
     [InlineData(UnavailableReason.KeyRejected, "TMDB rejected the key. Check it in Settings.")]
     [InlineData(UnavailableReason.NoKey, "Add a TMDB key in Settings")]
     [InlineData(UnavailableReason.ServerError, "TMDB isn't answering. Try again later.")]
+    [InlineData(UnavailableReason.Refused, "TMDB refused the request")]
     public async Task Browse_SaysWhyTmdbGaveNoCredits(UnavailableReason reason, string note)
     {
         _search.Problem = new MetadataProblem(reason, ApiService.Tmdb);
