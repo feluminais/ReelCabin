@@ -206,6 +206,18 @@ public sealed class OmdbClientTests : IDisposable
         Assert.NotNull(await rig.Client.GetTitleAsync("tt1", Ct));
     }
 
+    // OMDb answers 401 for a key past its day's limit as it does for a wrong one.
+    [Fact]
+    public async Task VerifyKey_PastTheLimit_IsNotARejectedKey()
+    {
+        var rig = Build(new StubHandler((_, _) => Json(LimitReached, HttpStatusCode.Unauthorized)));
+
+        var check = await rig.Client.VerifyKeyAsync(Key, Ct);
+
+        Assert.Equal(new KeyCheckResult(KeyCheckStatus.Error, "OMDb request limit reached."), check);
+        Assert.NotEqual(KeyState.Rejected, rig.Hub.Current.RatingsKeyState);
+    }
+
     [Fact]
     public async Task MissingKey_IsNoKey_AndSendsNothing()
     {

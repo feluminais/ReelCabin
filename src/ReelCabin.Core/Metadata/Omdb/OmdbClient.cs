@@ -183,6 +183,9 @@ public sealed class OmdbClient : IRatingLookup, IMetadataProvider, ITitleSource
         {
             if (reply.StatusCode == HttpStatusCode.Unauthorized)
             {
+                if (IsLimit(await ErrorAsync(reply, ct).ConfigureAwait(false)))
+                    return new KeyCheckResult(KeyCheckStatus.Error, "OMDb request limit reached.");
+
                 _hub.SetRatingsKeyState(KeyState.Rejected);
                 return new KeyCheckResult(KeyCheckStatus.Rejected);
             }
