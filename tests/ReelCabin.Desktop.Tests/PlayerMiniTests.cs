@@ -46,7 +46,7 @@ public sealed class PlayerMiniTests
         mini.MouseMove(new Point(200, 60));
         rig.Film.Settle();
         Assert.True(mini.Overlay.IsVisible);
-        Assert.Equal(["Back to ReelCabin", "Close", "Pause"], new Control[] { mini.BackButton, mini.CloseButton, mini.PlayButton }.Select(AutomationProperties.GetName));
+        Assert.Equal(["Back to player", "Close", "Pause"], new Control[] { mini.BackButton, mini.CloseButton, mini.PlayButton }.Select(AutomationProperties.GetName));
         Click(mini, mini.PlayButton);
         Assert.False(rig.Film.Player.State.Playing);
         rig.Film.Settle();
@@ -66,7 +66,7 @@ public sealed class PlayerMiniTests
     }
 
     [AvaloniaFact]
-    public async Task ADoubleClickAndTheFirstButton_AskForTheMainWindow_AndEscapeDoesNothing()
+    public async Task ADoubleClickAndTheFirstButton_AskForThePlayer_AndEscapeDoesNothing()
     {
         using var rig = await OpenAsync();
         var (mini, asked) = (rig.Mini, 0);

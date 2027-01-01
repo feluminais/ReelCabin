@@ -88,6 +88,14 @@ public class WindowSizeTests : IDisposable
         Assert.Equal(new Size(full.Width - 176 - 16, 672), fitted);
     }
 
+    [Theory]
+    [InlineData(1920, 1032, 1376, 776)]
+    [InlineData(1280, 690, 920, 520)]
+    [InlineData(3440, 1400, 1868, 1052)]
+    [InlineData(1080, 1872, 812, 456)]
+    public void AFilmsWindow_TakesThreeQuartersOfItsScreen(double width, double height, double wide, double high) =>
+        Assert.Equal(new Size(wide, high), WindowSize.FitFilm(new Size(width, height)));
+
     [AvaloniaFact]
     public void Unresized_IsNotSaved_SoTheNextStartFitsAgain()
     {

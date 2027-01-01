@@ -149,9 +149,6 @@
                         <player:Glyph Icon="{x:Static player:FilmIcon.Back}" />
                     </Button>
                     <StackPanel x:Name="WindowButtons" DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button x:Name="TrayButton" Classes="film window" Click="OnToTray">
-                            <player:Glyph Thickness="1" Icon="{x:Static player:FilmIcon.ToTray}" />
-                        </Button>
                         <Button x:Name="MinimiseButton" Classes="film window" Click="OnMinimise">
                             <player:Glyph Thickness="1" Icon="{x:Static player:FilmIcon.Minimise}" />
                         </Button>

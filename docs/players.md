@@ -1,6 +1,6 @@
 # Players
 
-ReelCabin has a player of its own, the built-in player, which plays a film inside its window. It also detects MPC-HC,
+ReelCabin has a player of its own, the built-in player, which opens films in a separate window. It also detects MPC-HC,
 MPC-BE, mpv, mpv.net, VLC, PotPlayer, Kodi, Media Player and Movies & TV, and tracks progress and resumes in all of
 them. You can also browse to any `.exe` to launch files without progress tracking.
 
@@ -53,8 +53,11 @@ that it reported no progress, and ReelCabin asks whether you finished.
 
 ## The built-in player
 
-The film fills the ReelCabin window, with one row of controls under the seek bar. They hide while it plays and come back
-when you move the mouse. Point at a button to see its key. **Settings > Shortcuts** lists them all.
+The film opens in its own window, and you can go on using the library beside it. It plays on after **Close to tray** on the
+main window, and ends when you quit ReelCabin.
+
+There is one row of controls under the seek bar. They hide while the film plays and come back when you move the mouse.
+Point at a button to see its key. **Settings > Shortcuts** lists them all.
 
 | On the picture | What happens |
 | --- | --- |
@@ -80,9 +83,9 @@ when you move the mouse. Point at a button to see its key. **Settings > Shortcut
   your connection can carry, once at the start or when you choose it, and **Original** plays the file as it is. A file
   that is already small has no **Quality**.
 - **Mini player:** a small window that stays on top of other programs. Drag it to any corner of the screen, and
-  double-click it to go back to ReelCabin.
-- **More:** the chapters, how the picture fits the window, a sleep timer, **Playback info**, and your other players. On the
-  PC with the files, **Credits start here** sets where the credits of this film start.
+  double-click it to go back to the player's window.
+- **More:** the audio and subtitle tracks, the chapters, how the picture fits the window, a sleep timer, **Playback info**,
+  and your other players. On the PC with the files, **Credits start here** sets where the credits of this film start.
 - The media keys of a keyboard work from any program.
 
 The volume, the size and position of subtitles, and **Reduce loud sounds** stay as you left them. The speed, the delays, the

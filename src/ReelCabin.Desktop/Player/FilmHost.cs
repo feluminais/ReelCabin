@@ -8,21 +8,14 @@ using ReelCabin.Server;
 
 namespace ReelCabin.Desktop.Player;
 
-/// <summary>What the film's host asks of the main window's other parts.</summary>
-/// <param name="Covers">Told when a film covers the window's pages, and when it is gone.</param>
-/// <param name="BringUp">Shows the window when it is in the tray, as when a room starts a film.</param>
-/// <param name="ToTray">Puts the window in the tray.</param>
-/// <param name="ShowTitle">Opens a title's page, which the viewer comes back to.</param>
-public sealed record FilmShell(Action<bool> Covers, Action BringUp, Action ToTray, Action<int> ShowTitle);
-
 /// <summary>
-/// Gives the built-in player its place on the screen: opens the film's picture when a film starts, shows
-/// <see cref="PlayerView"/> over the main window, and takes it away when the player is done. The players it listens to keep it
-/// alive. All of it runs on the UI thread, which never waits for the player.
+/// Gives the built-in player its place on the screen: opens the film's picture when a film starts, shows it in a
+/// <see cref="FilmWindow"/>, and takes that away when the player is done. The players it listens to keep it alive. All of it runs
+/// on the UI thread, which never waits for the player.
 /// </summary>
 public sealed class FilmHost
 {
-    // Between two films the player closes and the next one opens. The window doesn't show the library for that moment.
+    // Between two films the player closes and the next one opens. The window stays for that moment.
     private static readonly TimeSpan NextFilmWait = TimeSpan.FromMilliseconds(400);
 
     // A graphics driver that restarts takes the picture with it. More often than this in one film is another fault.
@@ -30,40 +23,34 @@ public sealed class FilmHost
 
     private readonly BuiltInPlayers _players;
     private readonly PlayerModel _model;
-    private readonly Window _window;
-    private readonly PlayerView _view;
-    private readonly FilmShell _shell;
+    private readonly Window _library;
     private readonly ISleepBlocker _screen;
+    private FilmWindow? _window;
     private BuiltInPlayer? _player;
     private int _pictures;
     private bool _screenHeld;
-    private int? _shownTitle;
     private string? _room;
     private MiniPlayer? _mini;
+    private bool _isOver;
 
     /// <param name="players">The app's built-in players. They can play from here on.</param>
     /// <param name="model">What the controls show and do.</param>
-    /// <param name="window">The main window.</param>
-    /// <param name="view">The player's controls in it.</param>
-    /// <param name="shell">The rest of the window.</param>
+    /// <param name="library">The main window. Films end with it.</param>
     /// <param name="screen">Keeps the screen on.</param>
-    public FilmHost(BuiltInPlayers players, PlayerModel model, Window window, PlayerView view, FilmShell shell, ISleepBlocker screen)
+    public FilmHost(BuiltInPlayers players, PlayerModel model, Window library, ISleepBlocker screen)
     {
-        (_players, _model, _window, _view, _shell, _screen) = (players, model, window, view, shell, screen);
-        view.Attach(model);
+        (_players, _model, _library, _screen) = (players, model, library, screen);
         players.Tuning = model.Kept(players.Tuning);
         players.PictureWanted += OnPictureWanted;
-        model.Changed += OpenTitlePage;
-        view.CloseRequested += Close;
-        view.MiniRequested += ShowInMini;
-        view.ToTrayRequested += shell.ToTray;
-        window.Closed += (_, _) => Close();
-        window.PropertyChanged += (_, e) =>
+        library.Closed += (_, _) =>
         {
-            // In the tray nobody watches. A minimised window stays visible, and its film plays on.
-            if (e.Property == Visual.IsVisibleProperty && !window.IsVisible) Rest();
+            End();
+            _window?.CloseWithLibrary();
         };
     }
+
+    /// <summary>The film's window, once there was a film. Hidden between films and while one is in the small window.</summary>
+    internal FilmWindow? Window => _window;
 
     /// <summary>The small window, while the film is in it.</summary>
     internal MiniPlayer? Mini => _mini;
@@ -77,23 +64,30 @@ public sealed class FilmHost
 
     private async Task ShowAsync(BuiltInPlayer player)
     {
+        if (_isOver)
+        {
+            player.Close(); // a window for it would keep the app open
+            return;
+        }
+
         try
         {
-            // The next film stays in the small window. One that was started in the library takes the main one.
-            var staysSmall = _mini is not null && (_model.IsStarting || _room is not null && _model.Room?.Id == _room);
+            // The next film stays where this one is, which can be the small window, or behind what the viewer does meanwhile. One
+            // that was started in the library comes to the front.
+            var goesOn = _model.IsStarting || _room is not null && _model.Room?.Id == _room;
             (_player, _pictures, _room) = (player, 0, _model.Room?.Id);
-            if (staysSmall)
+            if (goesOn && _mini is { } mini)
             {
-                _mini!.Picture = null;
+                mini.Picture = null;
                 _model.Show(player);
             }
             else
             {
                 EndMini();
-                _shell.BringUp();
                 _model.Show(player);
-                _view.Show();
-                _shell.Covers(true);
+                var window = _window ??= Opened();
+                window.View.Show();
+                if (!goesOn || !window.IsVisible) window.Present();
             }
 
             await OpenPictureAsync(player);
@@ -105,9 +99,19 @@ public sealed class FilmHost
         }
     }
 
+    private FilmWindow Opened()
+    {
+        var window = new FilmWindow(_model, _library);
+        window.CloseRequested += Close;
+        window.Closed += (_, _) => End();
+        window.View.CloseRequested += Close;
+        window.View.MiniRequested += ShowInMini;
+        return window;
+    }
+
     private async Task OpenPictureAsync(BuiltInPlayer player)
     {
-        if (++_pictures > MostPictures || ElementComposition.GetElementVisual(_window)?.Compositor is not { } compositor) return;
+        if (++_pictures > MostPictures || _window is null || ElementComposition.GetElementVisual(_window)?.Compositor is not { } compositor) return;
 
         var picture = await FilmPicture.OpenAsync(player, compositor);
         if (picture is null)
@@ -129,33 +133,30 @@ public sealed class FilmHost
         set
         {
             if (_mini is { } mini) mini.Picture = value;
-            else _view.Picture = value;
+            else if (_window is { } window) window.View.Picture = value;
         }
     }
 
     private void ShowInMini()
     {
-        if (_player is null || _mini is not null) return;
+        if (_player is null || _mini is not null || _window is not { } window) return;
         _mini = new MiniPlayer(_model);
-        _mini.ReturnRequested += ShowInMain;
+        _mini.ReturnRequested += ShowInWindow;
         _mini.Closed += (sender, _) =>
         {
             if (ReferenceEquals(sender, _mini)) Close(); // by the viewer, and not because the film moved on
         };
-        _mini.Picture = _view.Picture;
-        _mini.ShowBeside(_window);
-        _view.Hide();
-        _shell.Covers(false);
+        _mini.Picture = window.View.Picture;
+        _mini.ShowBeside(window);
+        PutAway(window);
     }
 
-    private void ShowInMain()
+    private void ShowInWindow()
     {
-        if (_player is null || _mini is not { } mini) return;
-        _shell.BringUp();
-        _view.Show(mini.Picture);
-        _shell.Covers(true);
+        if (_player is null || _mini is not { } mini || _window is not { } window) return;
+        window.View.Show(mini.Picture);
+        window.Present();
         EndMini();
-        OpenTitlePage();
     }
 
     private void EndMini()
@@ -165,7 +166,7 @@ public sealed class FilmHost
         mini?.Close();
     }
 
-    // Pressed Back or Escape, or closed the window: the library is back at once, and the player ends behind it.
+    // Pressed Back or Escape, or closed the window: it is gone at once, and the player ends after it.
     private void Close()
     {
         if (_player is not { } player) return;
@@ -173,12 +174,11 @@ public sealed class FilmHost
         player.Close();
     }
 
-    // The window went to the tray. The film waits there, unless a room's host has it, or it plays in a window of its own.
-    private void Rest()
+    // The app closes, which can take the film's window before the library's.
+    private void End()
     {
-        if (_player is null || _mini is not null) return;
-        if (_model.InRoom && !_model.CanSteer) Close();
-        else _model.Pause();
+        _isOver = true;
+        Close();
     }
 
     private async Task LeaveAsync(BuiltInPlayer player)
@@ -197,21 +197,20 @@ public sealed class FilmHost
 
     private void Hide()
     {
-        (_player, _shownTitle) = (null, null);
+        _player = null;
         KeepScreenOn(null);
         EndMini();
-        _view.Hide();
+        if (_window is { } window) PutAway(window);
         _model.Leave();
         _players.Tuning = _model.Kept(new PlayerTuning()); // speed, delays and the picture's fit are this sitting's
-        _shell.Covers(false);
     }
 
-    // Behind the film, where its page has time to load. With the film in a small window the library is in use.
-    private void OpenTitlePage()
+    // Whoever used the film's window goes on in the library. Windows would give the focus to any program that comes next.
+    private void PutAway(FilmWindow window)
     {
-        if (_player is null || _mini is not null || _model.Facts?.TitleId is not { } title || title == _shownTitle) return;
-        _shownTitle = title;
-        _shell.ShowTitle(title);
+        var wasUsed = window is { IsVisible: true, IsActive: true };
+        window.PutAway();
+        if (wasUsed && _library is { IsVisible: true, WindowState: not WindowState.Minimized }) _library.Activate();
     }
 
     private void KeepScreenOn(BuiltInPlayer? player)

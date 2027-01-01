@@ -172,6 +172,9 @@ public sealed record AppSettings
     /// <summary>The main window as it was last left. Null until it is resized or maximised: it then opens fitted to Home.</summary>
     public WindowSettings? Window { get; init; }
 
+    /// <summary>The built-in player's window as it was last left. Null until it is resized or maximised.</summary>
+    public WindowSettings? PlayerWindow { get; init; }
+
     /// <summary>Text too long for its card scrolls. Off, or with Windows animation effects off, it is cut short.</summary>
     public bool ScrollLongText { get; init; } = true;
 
@@ -220,7 +223,7 @@ public sealed record AppSettings
     public StoredConnection? Connection { get; init; }
 }
 
-/// <summary>The main window's size, in device-independent pixels. Null when it was only maximised.</summary>
+/// <summary>A window's size, in device-independent pixels. Null when it was only maximised.</summary>
 public sealed record WindowSettings
 {
     public double? Width { get; init; }

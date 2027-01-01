@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Desktop.Player.Panels;
 
 namespace ReelCabin.Desktop.Player;
@@ -202,6 +203,8 @@ public partial class PlayerView
     {
         void Back() => Turn(More(model));
         return new MorePanel(model, new MoreActions(
+            Audio: () => Turn(TrackList(TrackKind.Audio)),
+            Subtitles: () => Turn(TrackList(TrackKind.Subtitle)),
             Speed: () => Turn(ChoicePanel.Speeds(model, CloseIt, Back)),
             Episodes: () => Turn(Episodes(model, Back)),
             Chapters: () => Turn(Chapters(model, Back)),
@@ -215,6 +218,12 @@ public partial class PlayerView
             Missing = () => (Dropped(SpeedButton), Dropped(EpisodesButton), Dropped(MiniButton)),
             IsInfoOn = () => _showsInfo,
         }) { Close = CloseIt };
+
+        TrackListPanel TrackList(TrackKind kind) => new TrackListPanel(model, kind, () =>
+        {
+            CloseIt();
+            _ = AddSubtitlesAsync(model);
+        }) { Close = CloseIt, GoBack = Back }.Filled();
 
         bool Dropped(Control control) => control.IsVisible && Row.IsDropped(control);
     }

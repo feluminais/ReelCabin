@@ -5,22 +5,92 @@ using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Desktop.Player.Panels;
 
+/// <summary>A panel with the film's tracks. Another list of tracks makes other rows, and a pick only moves the check.</summary>
+internal abstract class TrackRows(PlayerModel model, Action addFile) : FilmPanel
+{
+    private object? _shape;
+
+    public sealed override void Refresh()
+    {
+        var shape = (string.Join(',', model.AudioTracks.Concat(model.SubtitleTracks).Select(t => $"{t.Kind}{t.Id}")), model.Subtitle is not null);
+        if (shape.Equals(_shape))
+        {
+            base.Refresh();
+            return;
+        }
+
+        _shape = shape;
+        Fill();
+    }
+
+    protected abstract void Fill();
+
+    protected IEnumerable<Control> Audio(bool stays) =>
+        model.AudioTracks.Select(track => Track(track, () => model.Audio?.Id == track.Id, () => model.PickAudio(track), stays));
+
+    /// <summary>Off, and every track. Nothing in a file without any.</summary>
+    protected IEnumerable<Control> Subtitles(bool stays)
+    {
+        var tracks = model.SubtitleTracks;
+        if (tracks.Count == 0) return [];
+        return tracks.Select(track => Track(track, () => model.Subtitle?.Id == track.Id, () => model.PickSubtitle(track), stays))
+            .Prepend(Choice(() => new RowLook("Off", IsOn: model.Subtitle is null), () => model.PickSubtitle(null), stays));
+    }
+
+    protected static TextBlock NoSubtitles() => new() { Text = "No subtitles in this file", Classes = { "filmMeta", "filmLine" } };
+
+    protected PanelRow AddFile() => new(RowKind.Action, () => new RowLook("Add file…"), addFile, lead: FilmIcon.Plus);
+
+    private PanelRow Track(PlayerTrack track, Func<bool> isOn, Action pick, bool stays)
+    {
+        var (name, detail) = (model.NameOf(track), TrackNames.Detail(track));
+        return Choice(() => new RowLook(name, detail, isOn()), pick, stays, keepsText: true);
+    }
+}
+
+/// <summary>The audio tracks or the subtitles alone, from the right-click menu. A pick closes it.</summary>
+internal sealed class TrackListPanel(PlayerModel model, TrackKind kind, Action addFile) : TrackRows(model, addFile)
+{
+    public override string Title => kind == TrackKind.Audio ? "Audio" : "Subtitles";
+
+    public override double WidthIn(double area) => 360;
+
+    public TrackListPanel Filled()
+    {
+        Refresh();
+        return this;
+    }
+
+    protected override void Fill()
+    {
+        Children.Clear();
+        AddHeader(Title);
+        if (kind == TrackKind.Audio)
+        {
+            Children.AddRange(Audio(stays: false));
+            return;
+        }
+
+        var rows = Subtitles(stays: false).ToList();
+        Children.AddRange(rows.Count > 0 ? rows : [NoSubtitles()]);
+        Children.Add(AddFile());
+    }
+}
+
 /// <summary>Audio on the left, subtitles on the right, and how each of them plays.</summary>
-internal sealed class TracksPanel : FilmPanel
+internal sealed class TracksPanel : TrackRows
 {
     private const double OneColumnUnder = 600;
 
     private readonly PlayerModel _model;
-    private readonly Action _addFile;
     private readonly StackPanel _audio = new();
     private readonly StackPanel _subtitles = new();
     private readonly Grid _columns = new() { ColumnSpacing = 8 };
     private bool? _isOneColumn;
-    private object? _shape;
 
-    public TracksPanel(PlayerModel model, Action addFile)
+    public TracksPanel(PlayerModel model, Action addFile) : base(model, addFile)
     {
-        (_model, _addFile) = (model, addFile);
+        _model = model;
         _columns.Children.Add(_audio);
         _columns.Children.Add(_subtitles);
         Children.Add(_columns);
@@ -45,26 +115,11 @@ internal sealed class TracksPanel : FilmPanel
         return one ? 300 : 560;
     }
 
-    // Another list of tracks makes other rows. A pick only moves the check.
-    public override void Refresh()
-    {
-        var shape = (string.Join(',', _model.AudioTracks.Concat(_model.SubtitleTracks).Select(t => $"{t.Kind}{t.Id}")), _model.Subtitle is not null);
-        if (!shape.Equals(_shape))
-        {
-            _shape = shape;
-            Fill();
-        }
-        else
-        {
-            base.Refresh();
-        }
-    }
-
-    private void Fill()
+    protected override void Fill()
     {
         _audio.Children.Clear();
         _audio.Children.Add(Header("Audio"));
-        _audio.Children.Add(List(_model.AudioTracks.Select(track => Track(track, () => _model.Audio?.Id == track.Id, () => _model.PickAudio(track)))));
+        _audio.Children.Add(List(Audio(stays: true)));
         _audio.Children.Add(Rule());
         _audio.Children.Add(new PanelStepper("Delay", "audio delay", () => _model.Tuning.AudioDelayS, _model.SetAudioDelay, 0.1, 0, Seconds));
         _audio.Children.Add(new PanelStepper("Volume boost", "volume boost", () => _model.Settings.VolumeBoost,
@@ -72,21 +127,12 @@ internal sealed class TracksPanel : FilmPanel
         _audio.Children.Add(new PanelRow(RowKind.Switch, () => new RowLook("Reduce loud sounds", IsOn: _model.Settings.ReduceLoudSounds),
             () => _model.SetReduceLoudSounds(!_model.Settings.ReduceLoudSounds)));
 
-        var tracks = _model.SubtitleTracks;
+        var rows = Subtitles(stays: true).ToList();
         _subtitles.Children.Clear();
         _subtitles.Children.Add(Header("Subtitles"));
-        if (tracks.Count == 0)
-        {
-            _subtitles.Children.Add(new TextBlock { Text = "No subtitles in this file", Classes = { "filmMeta", "filmLine" } });
-        }
-        else
-        {
-            var off = Choice(() => new RowLook("Off", IsOn: _model.Subtitle is null), () => _model.PickSubtitle(null), stays: true);
-            _subtitles.Children.Add(List(tracks.Select(track => Track(track, () => _model.Subtitle?.Id == track.Id, () => _model.PickSubtitle(track))).Prepend(off)));
-        }
-
-        _subtitles.Children.Add(new PanelRow(RowKind.Action, () => new RowLook("Add file…"), _addFile, lead: FilmIcon.Plus));
-        if (tracks.Count == 0) return;
+        _subtitles.Children.Add(rows.Count > 0 ? List(rows) : NoSubtitles());
+        _subtitles.Children.Add(AddFile());
+        if (rows.Count == 0) return;
         _subtitles.Children.Add(Rule());
         if (_model.Subtitle is null)
         {
@@ -100,12 +146,6 @@ internal sealed class TracksPanel : FilmPanel
             v => _model.SetSubtitleScale(v / 100), 10, 100, Percent));
         _subtitles.Children.Add(new PanelStepper("Position", "subtitle position", () => _model.Settings.SubtitlePosition,
             v => _model.SetSubtitlePosition((int)Math.Round(v)), 5, 100, Percent));
-    }
-
-    private PanelRow Track(PlayerTrack track, Func<bool> isOn, Action pick)
-    {
-        var (name, detail) = (_model.NameOf(track), TrackNames.Detail(track));
-        return Choice(() => new RowLook(name, detail, isOn()), pick, stays: true);
     }
 
     private static TextBlock Header(string text) => new() { Text = text, Classes = { "filmHeader" } };

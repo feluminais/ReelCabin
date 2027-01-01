@@ -14,7 +14,7 @@ using ReelCabin.Desktop.Sizing;
 namespace ReelCabin.Desktop.Player;
 
 /// <summary>
-/// The film in a small window above all others, while the main window shows the library. It keeps to a corner of its screen. Made
+/// The film in a small window above all others, in place of the player's own. It keeps to a corner of its screen. Made
 /// when it is wanted and closed for good after that.
 /// </summary>
 public partial class MiniPlayer : Window
@@ -43,7 +43,7 @@ public partial class MiniPlayer : Window
         InitializeComponent();
         _updateTime = UpdateTime;
         DataTemplates.Add(Tips.Template);
-        Tips.Name(BackButton, "Back to ReelCabin");
+        Tips.Name(BackButton, "Back to player");
         Tips.Name(CloseButton, "Close");
         Bind(UiScaleProperty, this.GetResourceObservable("UiScale", value => value is double ? value : 1.0));
         ActualThemeVariantChanged += (_, _) => DarkScope.RequestedThemeVariant = Appearance.OverFilm(ActualThemeVariant);
@@ -61,7 +61,7 @@ public partial class MiniPlayer : Window
         Refresh();
     }
 
-    /// <summary>The viewer wants the film in the main window again.</summary>
+    /// <summary>The viewer wants the film in the player's window again.</summary>
     public event Action? ReturnRequested;
 
     public FilmPicture? Picture
@@ -70,10 +70,10 @@ public partial class MiniPlayer : Window
         set => Surface.Picture = value;
     }
 
-    /// <summary>Opens on the screen that the main window is on, in the corner it was in last.</summary>
-    internal void ShowBeside(Window app)
+    /// <summary>Opens on the screen that the player's window is on, in the corner it was in last.</summary>
+    internal void ShowBeside(Window player)
     {
-        var screen = app.Screens.ScreenFromWindow(app) ?? app.Screens.Primary;
+        var screen = player.Screens.ScreenFromWindow(player) ?? player.Screens.Primary;
         if (screen is not null) Position = PlaceOn(screen);
         Show();
         GoToCorner(slides: false); // its scaling is known now
