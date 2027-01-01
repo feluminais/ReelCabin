@@ -30,8 +30,8 @@
   episode TMDB has no picture for shows a frame of its file, when Windows can play the format. **Settings > Anti-spoiler** turns the pictures off.
 - The title's name and **Back** stay at the top of its page as you scroll down.
 - Right-click a poster (or press the Menu key or `Shift+F10`) to play, mark watched or unwatched, reset progress,
-  rename, change the poster, fix a wrong match, hide or delete a title without opening its page. A Recently added
-  poster can also be removed from that list.
+  rename, change the poster, fix a wrong match, hide or delete a title without opening its page. A Continue watching or
+  Recently added poster can also be removed from its list. On Continue watching the title returns once it is played again.
 - A title's page has its description, length, genres, age rating, directors or creators, writers, producers, countries,
   studios or networks, and cast. **Settings > Title page** chooses what the page of a movie and of a show has. It can also
   list keywords, awards, box office, Rotten Tomatoes and Metacritic scores, the trailer and links to other sites.

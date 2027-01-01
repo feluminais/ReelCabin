@@ -36,7 +36,7 @@ internal sealed class FakeLibrary : IOwnerLibrary
     /// <summary>Runs on the querying thread at the start of each read query, with its name: a test can block or throw.</summary>
     public Action<string>? OnQuery { get; set; }
 
-    /// <summary>Thrown by <see cref="DismissRecent"/>, as a viewer's library does when the server doesn't answer.</summary>
+    /// <summary>Thrown by <see cref="DismissRecent"/> and <see cref="DismissContinue"/>, as a viewer's library does when the server doesn't answer.</summary>
     public Exception? DismissFailure { get; set; }
 
     public event Action? Changed;
@@ -61,6 +61,23 @@ internal sealed class FakeLibrary : IOwnerLibrary
         OnQuery?.Invoke(nameof(ContinueWatching));
         lock (Limits) Limits.Add((nameof(ContinueWatching), limit));
         return Continue.Where(i => kind is null || i.Kind == kind).OrderByDescending(i => i.LastPlayed).Take(limit).ToList();
+    }
+
+    /// <summary>Removes the title from <see cref="Continue"/> and raises <see cref="Changed"/>, as the real library does.</summary>
+    public void DismissContinue(int titleId)
+    {
+        if (DismissFailure is { } failure) throw failure;
+
+        lock (Edits) Edits.Add($"dismisscontinue:{titleId}");
+        Continue.RemoveAll(i => i.TitleId == titleId);
+        RaiseChanged();
+    }
+
+    /// <summary>Logs "restorecontinue:3" and raises <see cref="Changed"/>.</summary>
+    public void RestoreContinue(int titleId)
+    {
+        lock (Edits) Edits.Add($"restorecontinue:{titleId}");
+        RaiseChanged();
     }
 
     /// <summary>Removes the title from <see cref="Recent"/> and raises <see cref="Changed"/>, as the real library does.</summary>

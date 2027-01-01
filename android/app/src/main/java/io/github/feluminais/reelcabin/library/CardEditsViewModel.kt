@@ -17,6 +17,9 @@ public sealed interface CardEvent {
 
     /** The title left Recently added, which the event's message can undo. */
     public data class RemovedFromRecent(val titleId: Int, val name: String) : CardEvent
+
+    /** The title left Continue watching, which the event's message can undo. */
+    public data class RemovedFromContinue(val titleId: Int, val name: String) : CardEvent
 }
 
 /** The edits a long press on a title's card offers. Every open page reads its lists again after one. */
@@ -34,6 +37,14 @@ public class CardEditsViewModel(private val library: LibraryRepository) : ViewMo
 
     public fun onRestoreRecent(titleId: Int) {
         edit(null) { library.setRecentDismissed(titleId, dismissed = false) }
+    }
+
+    public fun onRemoveFromContinue(titleId: Int, name: String) {
+        edit(CardEvent.RemovedFromContinue(titleId, name)) { library.setContinueDismissed(titleId, dismissed = true) }
+    }
+
+    public fun onRestoreContinue(titleId: Int) {
+        edit(null) { library.setContinueDismissed(titleId, dismissed = false) }
     }
 
     private fun edit(done: CardEvent?, change: suspend () -> Outcome<Unit>) {

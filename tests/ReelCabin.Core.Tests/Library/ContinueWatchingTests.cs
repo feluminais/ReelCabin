@@ -1,3 +1,4 @@
+using Dapper;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
@@ -147,5 +148,82 @@ public sealed class ContinueWatchingTests : IDisposable
 
         Assert.Empty(Listed());
         Assert.Equal(files[1], _library.NextEpisodeFileId(show));
+    }
+
+    // ---- Taken off by hand ----
+
+    [Fact]
+    public async Task DismissContinue_TakesTheTitleOffThisListOnly()
+    {
+        var heat = Movie("Heat");
+        var file = await Linked("Heat (1995).mkv", heat);
+        var (show, files) = await Skippy(2);
+        Play(file, 600, 7200);
+        Play(files[0], 900, 2700);
+        var changed = 0;
+        _library.Changed += () => changed++;
+
+        _library.DismissContinue(heat);
+
+        Assert.Equal([show], Listed().Select(i => i.TitleId));
+        Assert.Equal(1, changed);
+        Assert.Equal(600, Assert.Single(_library.Title(heat)!.Files).PositionS);
+        Assert.Contains(_library.RecentlyAdded(10), c => c.TitleId == heat);
+        Assert.True(_library.Titles(TitleKind.Movie, TitleSort.Name, false).Single().State!.Resumes);
+    }
+
+    [Fact]
+    public async Task DismissContinue_ReturnsOnceTheTitleIsPlayedAgain()
+    {
+        var (show, files) = await Skippy(3);
+        Finish(files[0]);
+        _library.DismissContinue(show);
+        Assert.Empty(Listed());
+
+        Play(files[1], 20, 2700); // a quick look is no play
+        Assert.Empty(Listed());
+
+        Play(files[1], 900, 2700);
+        Assert.Equal(files[1], Assert.Single(Listed()).FileId);
+
+        _library.DismissContinue(show);
+        Assert.Empty(Listed());
+        Play(files[1], 2690, 2700);
+        Finish(files[1]);
+        Assert.Equal(files[2], Assert.Single(Listed()).FileId);
+    }
+
+    [Fact]
+    public async Task DismissContinue_IsPerAccount_AndRestoreTakesItBack()
+    {
+        var heat = Movie("Heat");
+        var file = await Linked("Heat (1995).mkv", heat);
+        Play(file, 600, 7200);
+        Play(file, 900, 7200, _sam);
+
+        _library.ForViewer(_sam).DismissContinue(heat);
+
+        Assert.Empty(Listed(_sam));
+        Assert.Single(Listed());
+
+        _library.ForViewer(_sam).RestoreContinue(heat);
+
+        Assert.Equal(900, Assert.Single(Listed(_sam)).PositionS);
+    }
+
+    [Fact]
+    public async Task DismissContinue_TitleNotOnTheList_ChangesNothing()
+    {
+        var heat = Movie("Heat");
+        await Linked("Heat (1995).mkv", heat);
+        var changed = 0;
+        _library.Changed += () => changed++;
+
+        _library.DismissContinue(heat);
+        _library.DismissContinue(9999);
+
+        Assert.Equal(0, changed);
+        using var connection = _db.Open();
+        Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM continue_dismissed"));
     }
 }

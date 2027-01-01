@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 31;
+    private const int CurrentVersion = 32;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -235,6 +235,7 @@ public sealed class LibraryDatabase
             if (version < 29) MigrateToV29(connection);
             if (version < 30) MigrateToV30(connection);
             if (version < 31) MigrateToV31(connection);
+            if (version < 32) MigrateToV32(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -605,6 +606,19 @@ public sealed class LibraryDatabase
             method     TEXT,
             confidence TEXT
         );
+        """);
+
+    // To v32: titles taken off Continue watching, and files a scan set aside as extras. Same text as Schema.sql.
+    private static void MigrateToV32(SqliteConnection connection) => Execute(connection,
+        """
+        CREATE TABLE continue_dismissed (
+            user_id   INTEGER NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
+            title_id  INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+            played_at TEXT    NOT NULL,
+            PRIMARY KEY (user_id, title_id)
+        );
+        CREATE INDEX ix_continue_dismissed_title ON continue_dismissed(title_id);
+        ALTER TABLE files ADD COLUMN extra INTEGER;
         """);
 
     private static long ReadVersion(SqliteConnection connection)

@@ -23,9 +23,18 @@ public interface ILibrary
 {
     /// <summary>
     /// In-progress files and the next episode of shows that were being watched, most recently played first. A title that
-    /// was only opened for a moment is left out.
+    /// was only opened for a moment is left out, and so is one taken off with <see cref="DismissContinue"/>.
     /// </summary>
     IReadOnlyList<ContinueItem> ContinueWatching(int limit, TitleKind? kind = null);
+
+    /// <summary>
+    /// Takes the title off <see cref="ContinueWatching"/> for this viewer. It returns once it is played again. Where it was
+    /// left and what was watched stay. A title not on the list is left alone.
+    /// </summary>
+    void DismissContinue(int titleId);
+
+    /// <summary>Takes back <see cref="DismissContinue"/> for this viewer.</summary>
+    void RestoreContinue(int titleId);
 
     /// <summary>
     /// Newest first by the date a file of the title was first seen, without the titles taken off with

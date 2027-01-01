@@ -422,6 +422,28 @@ public sealed class RemoteLibraryTests
     }
 
     [Fact]
+    public async Task DismissContinue_ReachesServer_AndSaysWhenItCannot()
+    {
+        await using var world = await World.StartAsync();
+        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 600, 6000);
+        var server = world.Fixture.Owner.ForViewer(world.SamViewer);
+        var changed = 0;
+        world.Library.Changed += () => changed++;
+
+        world.Library.DismissContinue(world.Heat);
+
+        Assert.Empty(server.ContinueWatching(10));
+        Assert.Equal(1, changed);
+
+        world.Library.RestoreContinue(world.Heat);
+
+        Assert.Single(server.ContinueWatching(10));
+        Assert.Equal(2, changed);
+        Assert.Throws<ApiException>(() => world.Library.DismissContinue(9999));
+        Assert.Equal(2, changed);
+    }
+
+    [Fact]
     public async Task ResetTitles_ReachesServer()
     {
         await using var world = await World.StartAsync();

@@ -287,6 +287,41 @@ public sealed class LibraryEndpointTests
     }
 
     [Fact]
+    public async Task DismissContinue_IsPerAccount_AndCanBeTakenBack()
+    {
+        await using var world = await World.CreateAsync();
+        var anna = world.Fixture.NewPerson("Anna");
+        var annaToken = world.Fixture.Devices.Issue(anna.Id, "Phone", "198.51.100.1").Token;
+        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 600, 2700);
+        world.Fixture.Progress.Save(anna.Id, world.HeatFile, 900, 2700);
+
+        var (dismissed, _) = await world.SendAsync("POST", $"/api/v1/continue/{world.Heat}/dismiss");
+
+        Assert.Equal(HttpStatusCode.NoContent, dismissed);
+        Assert.Empty(await world.GetAsync<List<ContinueItem>>("/api/v1/continue"));
+        Assert.Single(await world.GetAsync<List<ContinueItem>>("/api/v1/continue", annaToken));
+
+        var (restored, _) = await world.SendAsync("DELETE", $"/api/v1/continue/{world.Heat}/dismiss");
+
+        Assert.Equal(HttpStatusCode.NoContent, restored);
+        Assert.Equal(600, Assert.Single(await world.GetAsync<List<ContinueItem>>("/api/v1/continue")).PositionS);
+    }
+
+    [Theory]
+    [InlineData("POST")]
+    [InlineData("DELETE")]
+    public async Task DismissContinue_ForbiddenTitle_Is404_SameBodyAsUnknown(string method)
+    {
+        await using var world = await World.CreateAsync();
+
+        var forbidden = await world.SendAsync(method, $"/api/v1/continue/{world.Ronin}/dismiss");
+        var unknown = await world.SendAsync(method, "/api/v1/continue/99999/dismiss");
+
+        Assert.Equal(HttpStatusCode.NotFound, forbidden.Status);
+        Assert.Equal(unknown, forbidden);
+    }
+
+    [Fact]
     public async Task DismissRecent_IsPerAccount()
     {
         await using var world = await World.CreateAsync();

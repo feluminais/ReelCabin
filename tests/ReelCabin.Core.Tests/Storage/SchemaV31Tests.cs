@@ -17,11 +17,15 @@ public sealed class SchemaV31Tests : IDisposable
     }
 
     /// <summary>Takes the tables of a new library back to what version 30 had.</summary>
-    internal static void DowngradeToV30(SqliteConnection connection) => connection.Execute(
-        """
-        DROP TABLE credits;
-        PRAGMA user_version = 30;
-        """);
+    internal static void DowngradeToV30(SqliteConnection connection)
+    {
+        SchemaV32Tests.DowngradeToV31(connection);
+        connection.Execute(
+            """
+            DROP TABLE credits;
+            PRAGMA user_version = 30;
+            """);
+    }
 
     [Fact]
     public void SchemaV31_Upgrade_KeepsTheFiles_AndKnowsNoCreditsYet()
@@ -42,7 +46,7 @@ public sealed class SchemaV31Tests : IDisposable
 
         using (var connection = new LibraryDatabase(DbPath).Open())
         {
-            Assert.Equal(31, connection.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(32, connection.ExecuteScalar<int>("PRAGMA user_version"));
             Assert.Equal(60, connection.ExecuteScalar<double>("SELECT position_s FROM progress WHERE file_id = 7"));
             Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM credits"));
         }

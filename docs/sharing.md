@@ -121,7 +121,8 @@ code goes. The scanner comes from Google Play services. On a phone without them,
   matches on one page.
 - The filter button on Movies, Shows and a page of results narrows the posters by what the person watched, genre, actor,
   director or creator, decade, rating, length and language.
-- Press and hold a poster for **Add to collection**, **Reset progress** and **Remove from Recently added**.
+- Press and hold a poster for **Add to collection**, **Reset progress**, **Remove from Continue watching** and **Remove from
+  Recently added**.
 - **Collections** are at the bottom of Home. They open with no connection too, as they were last loaded. Changing one
   needs a connection.
 - **Saved**, on Home, keeps movies and shows for later. Tap a title in Search that isn't in the library and choose

@@ -215,6 +215,7 @@ public static class GuideTopics
                     $"{Shortcuts.ContinueBack.KeysText} and {Shortcuts.ContinueNext.KeysText} page through Continue watching, {Shortcuts.RecentBack.KeysText} and {Shortcuts.RecentNext.KeysText} through Recently added.",
                     "List, Tiles (icons beside the heading of a full Continue watching or Recently added list): show the list as rows or as posters. Each list keeps its choice.",
                     "Reset episode progress, Reset show progress (right-click a show's Continue watching card): the episode or the whole show becomes unwatched.",
+                    "Remove from Continue watching (right-click a Continue watching card): takes the title off the list until you play it again.",
                     "Remove from Recently added (right-click a Recently added card): takes the title off the list until a new file of it is added.",
                 ]),
             ],
@@ -651,7 +652,7 @@ public static class GuideTopics
                 ]),
                 new("Collections and progress",
                 [
-                    "Press and hold a poster: Add to collection, Reset progress (once the title is watched or started), Remove from Recently added (on Home's Recently added row) or Remove from collection (in a collection).",
+                    "Press and hold a poster: Add to collection, Reset progress (once the title is watched or started), Remove from Continue watching or Remove from Recently added (on that row of Home) or Remove from collection (in a collection).",
                     "Collections (bottom of Home): press and hold a collection for Rename collection, Folder colour and Delete collection. Tap the Collections heading for New collection.",
                     "Add titles (in a collection): tap a title to add it. Tap it again to take it out.",
                     "Reorder (on the Collections page and in a collection, while Sort is Custom): press and hold an item and drag it, then tap Done.",

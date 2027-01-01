@@ -66,7 +66,7 @@ public sealed class SchemaV4Tests : IDisposable
 
         Assert.Equal(1, LibraryDatabase.OwnerId);
         Assert.Equal((LibraryDatabase.OwnerId, "owner", null, 1L, 0L), owner);
-        Assert.Equal(31, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(32, connection.ExecuteScalar<int>("PRAGMA user_version"));
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class SchemaV4Tests : IDisposable
         var db = new LibraryDatabase(DbPath);
         using (var connection = db.Open())
         {
-            Assert.Equal(31, connection.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(32, connection.ExecuteScalar<int>("PRAGMA user_version"));
             Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM folders"));
         }
 
@@ -176,6 +176,7 @@ public sealed class SchemaV4Tests : IDisposable
             """
             INSERT INTO progress(user_id, file_id, position_s) VALUES (@viewer, 1, 5), (1, 1, 7);
             INSERT INTO recent_dismissed(user_id, title_id, added_at) VALUES (@viewer, 1, '2026-01-01'), (1, 1, '2026-01-01');
+            INSERT INTO continue_dismissed(user_id, title_id, played_at) VALUES (@viewer, 1, '2026-01-01'), (1, 1, '2026-01-01');
             INSERT INTO user_folders(user_id, folder_id) VALUES (@viewer, 1);
             INSERT INTO devices(user_id, name, token_hash, created_at) VALUES (@viewer, 'PC', 'h', '2026-01-01');
             INSERT INTO invites(user_id, code_hash, created_at, expires_at) VALUES (@viewer, 'c', '2026-01-01', '2026-01-08');
@@ -184,7 +185,7 @@ public sealed class SchemaV4Tests : IDisposable
 
         connection.Execute("DELETE FROM users WHERE id = @viewer", new { viewer });
 
-        foreach (var table in new[] { "progress", "recent_dismissed" })
+        foreach (var table in new[] { "progress", "recent_dismissed", "continue_dismissed" })
         {
             Assert.Equal(1, connection.ExecuteScalar<int>($"SELECT COUNT(*) FROM {table}"));
             Assert.Equal(1, connection.ExecuteScalar<int>($"SELECT user_id FROM {table}"));

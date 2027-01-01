@@ -33,6 +33,7 @@ class BrowseScreenTest {
     private val opened = mutableListOf<Int>()
     private val reset = mutableListOf<String>()
     private val removed = mutableListOf<String>()
+    private val removedFromContinue = mutableListOf<String>()
     private val watched = previewCard(1, "Heat", 1995).copy(
         state = CardState(canPlay = true, resumes = false, anyWatched = true, allWatched = true, onDisk = true, hiddenByEdit = false),
     )
@@ -84,6 +85,18 @@ class BrowseScreenTest {
     }
 
     @Test
+    fun ALongPressOnContinueWatching_TakesTheTitleOffThatRow() {
+        home(connected = true)
+
+        compose.onNodeWithText("The Wire").performTouchInput { longClick() }
+        compose.onNodeWithText(text(R.string.card_remove_recent)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.card_remove_continue)).performClick()
+
+        assertEquals(listOf("The Wire"), removedFromContinue)
+        assertEquals(emptyList(), removed)
+    }
+
+    @Test
     fun ATitleWithNoProgress_OffersNoReset() {
         home(connected = true)
 
@@ -107,12 +120,21 @@ class BrowseScreenTest {
         compose.setContent {
             ReelCabinTheme {
                 HomeScreen(
-                    HomeState(recent = listOf(watched, previewCard(2, "Dune", 2021)), loading = false),
+                    HomeState(
+                        continueWatching = listOf(previewContinue(3, "The Wire", "S01E02", 600.0)),
+                        recent = listOf(watched, previewCard(2, "Dune", 2021)),
+                        loading = false,
+                    ),
                     previewImages(),
                     onOpen = { opened += it },
                     onSearch = {},
                     onRetry = {},
-                    menu = CardMenu(connected, onResetProgress = { reset += it.name }, onRemoveFromRecent = { removed += it.name }),
+                    menu = CardMenu(
+                        connected,
+                        onResetProgress = { reset += it.name },
+                        onRemoveFromContinue = { removedFromContinue += it.name },
+                        onRemoveFromRecent = { removed += it.name },
+                    ),
                 )
             }
         }

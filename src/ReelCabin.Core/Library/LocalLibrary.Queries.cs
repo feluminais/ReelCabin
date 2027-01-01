@@ -38,6 +38,7 @@ public sealed partial class LocalLibrary
             if (!point.IsNext && point.File.IsGlance) continue;
             // A show marked watched is done with until something of it is played after the mark.
             if (snapshot.MarkedShows.TryGetValue(titleId, out var markedAt) && point.LastPlayed <= markedAt) continue;
+            if (snapshot.ContinueDismissed.TryGetValue(titleId, out var dismissedAt) && point.LastPlayed <= dismissedAt) continue;
             items.Add(ContinueItemOf(snapshot, title, point, unread));
         }
 
@@ -58,6 +59,20 @@ public sealed partial class LocalLibrary
             .Where(c => !snapshot.RecentDismissed.TryGetValue(c.TitleId, out var dismissedAt) || c.DateAdded > dismissedAt)
             .OrderByDescending(c => c.DateAdded).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal)
             .Take(limit).ToList();
+    }
+
+    public void DismissContinue(int titleId)
+    {
+        if (ContinueWatching(int.MaxValue).FirstOrDefault(i => i.TitleId == titleId) is not { } item) return;
+
+        _progress.DismissContinue(_viewer.UserId, titleId, item.LastPlayed);
+        NotifyProgressChanged();
+    }
+
+    public void RestoreContinue(int titleId)
+    {
+        _progress.RestoreContinue(_viewer.UserId, titleId);
+        NotifyProgressChanged();
     }
 
     public void DismissRecent(int titleId)
