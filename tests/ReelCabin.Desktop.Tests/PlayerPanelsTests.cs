@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using ReelCabin.Core.Playback;
 using ReelCabin.Core.Players;
+using ReelCabin.Core.Players.BuiltIn;
 using ReelCabin.Core.Settings;
 using ReelCabin.Desktop.Player;
 using ReelCabin.Desktop.Player.Panels;
@@ -140,11 +141,14 @@ public sealed class PlayerPanelsTests
         rig.Press(PhysicalKey.Tab, RawInputModifiers.Shift);
         Assert.Same(rig.View.MoreButton, rig.Window.FocusManager!.GetFocusedElement());
         rig.Press(PhysicalKey.Enter);
+        Assert.Equal("Audio, English 5.1", NameOf(Focused(rig)));
+        rig.Press(PhysicalKey.ArrowDown);
+        rig.Press(PhysicalKey.ArrowDown);
         Assert.Equal("Chapters", NameOf(Focused(rig)));
         rig.Press(PhysicalKey.Enter);
         Assert.Equal("Two, 0:10:00", NameOf(Focused(rig))); // what plays
         rig.Press(PhysicalKey.Escape);
-        Assert.Equal("Chapters", NameOf(Rows(rig)[0]));
+        Assert.Contains("Chapters", Rows(rig).Select(NameOf));
         rig.Press(PhysicalKey.Escape);
         Assert.Same(rig.View.MoreButton, rig.Window.FocusManager!.GetFocusedElement());
     }
@@ -209,6 +213,75 @@ public sealed class PlayerPanelsTests
             Assert.True(place.Top >= 40);
             rig.Press(PhysicalKey.Escape);
         }
+    }
+
+    [AvaloniaFact]
+    public async Task TheRightButton_ChangesAudioAndSubtitles()
+    {
+        using var rig = await new FilmRig().OpenAsync();
+        rig.PlayTo(10);
+        var at = new Point(300, 100);
+        rig.Click(at, MouseButton.Right);
+        Assert.Equal(["Audio, English 5.1", "Subtitles, Off"], Rows(rig).Take(2).Select(NameOf));
+
+        rig.Click(Row(rig, "Audio, English 5.1"));
+        Assert.Equal(["English 5.1", "German 2.0"], Rows(rig).Select(NameOf));
+        Assert.True(Row(rig, "English 5.1").IsChecked);
+        rig.Click(Row(rig, "German 2.0"));
+        Assert.Contains("aid=2", rig.Mpv.Sent);
+        Assert.Empty(rig.View.PanelLayer.Children);
+        rig.PlayTracks(2, null);
+
+        rig.Click(at, MouseButton.Right);
+        rig.Click(Row(rig, "Subtitles, Off"));
+        Assert.Equal(["Off", "English", "English (SDH)", "Spanish", "Add file…"], Rows(rig).Select(NameOf));
+        Assert.True(Row(rig, "Off").IsChecked);
+        rig.Click(Row(rig, "Spanish"));
+        Assert.Contains("sid=3", rig.Mpv.Sent);
+        rig.PlayTracks(2, 3);
+
+        rig.Click(at, MouseButton.Right);
+        Assert.Equal(["Audio, German 2.0", "Subtitles, Spanish"], Rows(rig).Take(2).Select(NameOf));
+        rig.Click(Row(rig, "Subtitles, Spanish"));
+        rig.Press(PhysicalKey.Escape); // back to the menu
+        Assert.Equal("Audio, German 2.0", NameOf(Rows(rig)[0]));
+    }
+
+    [AvaloniaFact]
+    public async Task WithoutSubtitles_TheRightButtonStillAddsAFile()
+    {
+        using var rig = await new FilmRig { HasSubtitles = false }.OpenAsync();
+        rig.PlayTo(10);
+        rig.Click(new Point(300, 100), MouseButton.Right);
+        rig.Click(Row(rig, "Subtitles, None"));
+        Assert.Equal(["Add file…"], Rows(rig).Select(NameOf));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public async Task ALongTrackTitle_LeavesTheLanguageReadable(double scale)
+    {
+        using var rig = new FilmRig(720, 480);
+        rig.View.Resources["UiScale"] = scale;
+        await rig.OpenAsync();
+        rig.PlayTo(10);
+        rig.Mpv.TrackList = """
+            [{"type":"video","id":1,"selected":true,"codec":"hevc"},
+             {"type":"audio","id":1,"selected":true,"lang":"eng","title":"Commentary by the director, the writers and everyone else who worked on the film","codec":"ac3","demux-channel-count":2},
+             {"type":"audio","id":2,"lang":"ukr","codec":"ac3","demux-channel-count":6}]
+            """;
+        rig.Mpv.Listener.Text(MpvProperty.TrackList, rig.Mpv.TrackList);
+        rig.Settle();
+        rig.Click(new Point(300, 100), MouseButton.Right);
+        rig.Click(Row(rig, "Audio, English 2.0"));
+        await rig.SaveAsync($"menu-long-title-{scale * 100}");
+
+        var frame = rig.View.PanelLayer.Children[0];
+        Assert.Empty(Overflow.In(frame));
+        var language = Rows(rig)[0].GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "English 2.0");
+        Assert.True(language.Bounds.Width >= language.DesiredSize.Width);
+        Assert.False(language.TextLayout.TextLines[0].HasCollapsed);
     }
 
     [AvaloniaTheory]

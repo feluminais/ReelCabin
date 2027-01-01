@@ -83,13 +83,13 @@ internal abstract class FilmPanel : StackPanel
     }
 
     /// <summary>One of several. A press closes the panel unless <paramref name="stays"/>.</summary>
-    protected PanelRow Choice(Func<RowLook> look, Action pick, bool stays = false, string? number = null)
+    protected PanelRow Choice(Func<RowLook> look, Action pick, bool stays = false, string? number = null, bool keepsText = false)
     {
         var row = new PanelRow(RowKind.Choice, look, () =>
         {
             pick();
             if (!stays) Close();
-        }, number);
+        }, number, keepsText: keepsText);
         row.Classes.Add("choice");
         return row;
     }

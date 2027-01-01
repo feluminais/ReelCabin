@@ -54,7 +54,8 @@ internal sealed class PanelRow : ToggleButton
     /// <param name="act">Runs on a press.</param>
     /// <param name="number">In front of the text: an episode's.</param>
     /// <param name="lead">An icon in front of the text, in line with the checks of the rows around it.</param>
-    public PanelRow(RowKind kind, Func<RowLook> look, Action act, string? number = null, FilmIcon? lead = null)
+    /// <param name="keepsText">When both are long, the meta is cut short and not the text.</param>
+    public PanelRow(RowKind kind, Func<RowLook> look, Action act, string? number = null, FilmIcon? lead = null, bool keepsText = false)
     {
         (_kind, _look, _act) = (kind, look, act);
         Classes.Add("filmRow");
@@ -74,8 +75,18 @@ internal sealed class PanelRow : ToggleButton
             Add(_track);
         }
 
-        Add(_meta);
-        row.Children.Add(_text);
+        if (keepsText)
+        {
+            row.Children.Add(_text);
+            (_meta.TextTrimming, _meta.HorizontalAlignment) = (TextTrimming.CharacterEllipsis, HorizontalAlignment.Right);
+            row.Children.Add(_meta);
+        }
+        else
+        {
+            Add(_meta);
+            row.Children.Add(_text);
+        }
+
         Content = row;
         if (kind == RowKind.Choice) AutomationProperties.SetControlTypeOverride(this, AutomationControlType.RadioButton);
         Refresh();

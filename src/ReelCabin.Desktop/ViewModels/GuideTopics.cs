@@ -520,7 +520,7 @@ public static class GuideTopics
                     "Next episode: appears when the credits start, or 90 seconds before the end when their start isn't known.",
                     "Quality (on a film from a shared library): shows when the sharing PC has an addon that converts video, unless the file is already small. Auto picks once, when the film starts or when you choose it.",
                     "Mini player (in the row of controls, or in More): a small window that stays on top of other programs. Double-click it to go back.",
-                    "More (the three dots, or right-click the picture): chapters, picture fit, sleep timer, playback info and other players.",
+                    "More (the three dots, or right-click the picture): audio, subtitles, chapters, picture fit, sleep timer, playback info and other players.",
                     "Credits start here (in More, on the PC with the files): sets where the credits start in this file.",
                     "Keys: see Settings > Shortcuts.",
                 ]),

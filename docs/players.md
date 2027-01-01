@@ -81,8 +81,8 @@ when you move the mouse. Point at a button to see its key. **Settings > Shortcut
   that is already small has no **Quality**.
 - **Mini player:** a small window that stays on top of other programs. Drag it to any corner of the screen, and
   double-click it to go back to ReelCabin.
-- **More:** the chapters, how the picture fits the window, a sleep timer, **Playback info**, and your other players. On the
-  PC with the files, **Credits start here** sets where the credits of this film start.
+- **More:** the audio and subtitle tracks, the chapters, how the picture fits the window, a sleep timer, **Playback info**,
+  and your other players. On the PC with the files, **Credits start here** sets where the credits of this film start.
 - The media keys of a keyboard work from any program.
 
 The volume, the size and position of subtitles, and **Reduce loud sounds** stay as you left them. The speed, the delays, the
