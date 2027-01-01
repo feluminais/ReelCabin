@@ -424,7 +424,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
         }
     }
 
-    private async Task<T> GetAsync<T>(string path, List<KeyValuePair<string, string>> query, CancellationToken ct)
+    private async Task<T> GetAsync<T>(string path, IReadOnlyList<KeyValuePair<string, string>> query, CancellationToken ct)
         where T : class
     {
         var raw = _keyAccessor();
@@ -439,12 +439,13 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
             throw new MetadataUnavailableException(UnavailableReason.KeyRejected, "TMDB API key has an invalid format.", service: ApiService.Tmdb);
         }
 
-        query.Add(new("language", "en-US"));
+        // A new list: the caller may send its own again for the next page, and TMDB answers 400 to a parameter sent twice.
+        List<KeyValuePair<string, string>> sent = [.. query, new("language", "en-US")];
 
         HttpResponseMessage response;
         try
         {
-            response = await _queue.SendAsync(_http, () => TmdbAuth.CreateRequest(BaseUrl, path, key, query), ct)
+            response = await _queue.SendAsync(_http, () => TmdbAuth.CreateRequest(BaseUrl, path, key, sent), ct)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
