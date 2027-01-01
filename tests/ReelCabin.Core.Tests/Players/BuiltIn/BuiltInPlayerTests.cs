@@ -42,7 +42,7 @@ public class BuiltInPlayerTests
         await SentAsync("loadfile");
 
         Assert.Equal(
-            $"loadfile {Film} replace -1 start=1500.500,demuxer-max-back-bytes=0",
+            $"loadfile {Film} replace -1 start=1500.500,demuxer-max-back-bytes=0,stream-buffer-size=4MiB",
             _mpv.Sent.Last(sent => sent.StartsWith("loadfile", StringComparison.Ordinal)));
         Assert.Null(player.Now);
         Assert.True(player.Feed.Buffering);
@@ -258,7 +258,7 @@ public class BuiltInPlayerTests
         _mpv.Listener.Number(MpvProperty.TimePos, 1234.5);
         _mpv.Clear();
         player.Reopen();
-        Assert.Equal(["pause=no", $"loadfile {Film} replace -1 start=1234.500,demuxer-max-back-bytes=0"], _mpv.Sent);
+        Assert.Equal(["pause=no", $"loadfile {Film} replace -1 start=1234.500,demuxer-max-back-bytes=0,stream-buffer-size=4MiB"], _mpv.Sent);
         Assert.Null(player.Now);
 
         // Lost a second time before it opened: the tracks are gone from mpv's list by then.

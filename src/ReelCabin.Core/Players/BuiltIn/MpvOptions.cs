@@ -51,8 +51,9 @@ internal static class MpvOptions
             ["audio-client-name"] = "ReelCabin",
             // A PC without a sound device still shows the film.
             ["audio-fallback-to-null"] = "yes",
-            // Five seconds of a film on this PC are read ahead, so a drive that is busy for a moment isn't seen.
-            ["demuxer-readahead-secs"] = "5",
+            // Half a minute of a film on this PC is read ahead, so a hard drive that downloads use as well may leave the film
+            // waiting for that long. A 4K film stops at mpv's own limit of 150 MiB, a little earlier.
+            ["demuxer-readahead-secs"] = "30",
             // For a file on a drive this is off by default. A seek while mpv still reads a track that was just picked then loses
             // its first full picture and ends up at the next one, seconds later.
             ["demuxer-seekable-cache"] = "yes",
@@ -132,7 +133,8 @@ internal static class MpvOptions
     /// The command that opens a file. What comes over HTTP is a server's word for a film: it can't make the player open
     /// other files or addresses. An HLS playlist has to, and is told by its name. The subtitles added to it later must not,
     /// so <see cref="FollowsReferences"/> is set to no once it is open. What has played of a file on a drive isn't kept in
-    /// memory: reading it again is as fast.
+    /// memory: reading it again is as fast. It is read in large pieces, because a busy hard drive spends its time moving
+    /// between them.
     /// </summary>
     public static string[] Open(string file, double startS)
     {
@@ -141,6 +143,7 @@ internal static class MpvOptions
         if (!IsStream(file))
         {
             options.Add("demuxer-max-back-bytes=0");
+            options.Add("stream-buffer-size=4MiB");
         }
         else
         {
