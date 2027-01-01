@@ -213,7 +213,7 @@ public class SearchViewModel(
             is Outcome.Ok -> local.with(outcome.value, genres, text)
             is Outcome.Err -> local.copy(onlineFailed = true)
         }
-        _results.value = if (found.isEmpty) SearchResults.NoMatches else found
+        _results.value = if (found.isEmpty && !found.onlineFailed) SearchResults.NoMatches else found
     }
 
     public companion object {

@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import okhttp3.mockwebserver.MockResponse
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -79,6 +80,7 @@ class SearchViewModelTest {
     fun Search_NoHits_SaysSo_AndClearingAsksNothing() = runTest(main) {
         val test = TestLibrary(this).also(libraries::add)
         test.routes.on("search/local") { json("[]") }
+            .on("search") { json("""{"library":[],"online":[],"state":0}""") }
         val vm = viewModels.add(SearchViewModel(test.library))
 
         vm.onQueryChanged("zzz")
@@ -88,6 +90,22 @@ class SearchViewModelTest {
 
         assertEquals(SearchResults.Idle, vm.results.value)
         assertEquals(1, test.routes.count("search/local"))
+    }
+
+    @Test
+    fun Search_WithNoHitsHere_AndNoAnswerOnline_SaysTheOnlineSearchFailed() = runTest(main) {
+        val test = TestLibrary(this).also(libraries::add)
+        test.routes.on("search/local") { json("[]") }
+            .on("search") { MockResponse().setResponseCode(503).setBody("""{"code":"Busy"}""") }
+            .on("search") { json("""{"library":[],"online":[],"state":6}""") }
+        val vm = viewModels.add(SearchViewModel(test.library))
+
+        // First the server refuses, then it answers that TMDB failed.
+        for (query in listOf("zzz", "zzzz")) {
+            vm.onQueryChanged(query)
+            val shown = vm.results.first { it != SearchResults.Idle && it != SearchResults.Searching }
+            assertEquals(SearchResults.Hits(emptyList(), onlineFailed = true), shown)
+        }
     }
 
     @Test
