@@ -210,7 +210,7 @@ public static class GuideTopics
             [
                 new(null,
                 [
-                    "Continue watching: titles you started, with the next episode of each show.",
+                    "Continue watching: titles you stopped at least 3 minutes in, or 5% into a video under an hour, and the next episode of a show after you finish one.",
                     "Recently added: titles most recently added to the library.",
                     $"{Shortcuts.ContinueBack.KeysText} and {Shortcuts.ContinueNext.KeysText} page through Continue watching, {Shortcuts.RecentBack.KeysText} and {Shortcuts.RecentNext.KeysText} through Recently added.",
                     "List, Tiles (icons beside the heading of a full Continue watching or Recently added list): show the list as rows or as posters. Each list keeps its choice.",

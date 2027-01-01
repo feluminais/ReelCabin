@@ -34,6 +34,8 @@ public sealed partial class LocalLibrary
         {
             if ((kind is not null && title.Kind != kind) || !snapshot.IsListed(title) || snapshot.IsTitleHidden(titleId)) continue;
             if (ResumePoint(snapshot, title, snapshot.FilesByTitle[titleId]) is not { } point) continue;
+            // Only ever looked at for a moment. The title page still resumes it.
+            if (!point.IsNext && point.File.IsGlance) continue;
             // A show marked watched is done with until something of it is played after the mark.
             if (snapshot.MarkedShows.TryGetValue(titleId, out var markedAt) && point.LastPlayed <= markedAt) continue;
             items.Add(ContinueItemOf(snapshot, title, point, unread));
@@ -394,12 +396,13 @@ public sealed partial class LocalLibrary
     /// <summary>
     /// Where the user would pick up. Looks at the file played last: left half-way, it is the answer. Finished, a
     /// show moves on to the next episode that has a file and is not watched. A movie that was finished has none.
+    /// A file opened for a moment (<see cref="FileEntry.IsGlance"/>) counts only when nothing was played for longer.
     /// </summary>
     private static Resume? ResumePoint(LibrarySnapshot snapshot, TitleRow title, List<FileEntry> allFiles)
     {
         var files = allFiles.Where(f => !f.Hidden).ToList();
         var played = files.Where(f => f.WasPlayed)
-            .OrderByDescending(f => f.Progress!.LastPlayed).ThenBy(f => f.Id).FirstOrDefault();
+            .OrderBy(f => f.IsGlance).ThenByDescending(f => f.Progress!.LastPlayed).ThenBy(f => f.Id).FirstOrDefault();
         if (played is null) return null;
         if (played.InProgress) return new Resume(played, false, played.Progress!.LastPlayed);
         if (title.Kind != TitleKind.Show) return null;
@@ -455,7 +458,7 @@ public sealed partial class LocalLibrary
         return new ContinueItem(
             title.Id, file.Id, title.Kind, snapshot.TitleName(title), EpisodeLabel(episodes), episodeName, snapshot.PosterPath(title),
             point.IsNext ? 0 : file.Progress?.PositionS ?? 0, file.Progress?.DurationS ?? 0, point.IsNext, file.Missing,
-            point.LastPlayed, StateOf(snapshot, title, file.Missing ? null : file, !point.IsNext, unread), title.Rating, title.RatingFrom,
+            point.LastPlayed, StateOf(snapshot, title, file.Missing ? null : file, file.InProgress, unread), title.Rating, title.RatingFrom,
             title.TmdbRating, title.ImdbRating, title.Facts?.EpisodeCount, title.TmdbVotes, title.ImdbVotes);
     }
 

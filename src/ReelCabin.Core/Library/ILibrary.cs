@@ -21,7 +21,10 @@ public enum TitleSort
 /// </summary>
 public interface ILibrary
 {
-    /// <summary>In-progress files and the next episode of shows that were being watched, most recently played first.</summary>
+    /// <summary>
+    /// In-progress files and the next episode of shows that were being watched, most recently played first. A title that
+    /// was only opened for a moment is left out.
+    /// </summary>
     IReadOnlyList<ContinueItem> ContinueWatching(int limit, TitleKind? kind = null);
 
     /// <summary>

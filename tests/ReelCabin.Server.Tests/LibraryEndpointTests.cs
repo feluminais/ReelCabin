@@ -276,7 +276,7 @@ public sealed class LibraryEndpointTests
         await using var world = await World.CreateAsync();
         var anna = world.Fixture.NewPerson("Anna");
         var annaToken = world.Fixture.Devices.Issue(anna.Id, "Phone", "198.51.100.1").Token;
-        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 60, 2700);
+        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 600, 2700);
 
         var sams = await world.GetAsync<List<ContinueItem>>("/api/v1/continue");
         var annas = await world.GetAsync<List<ContinueItem>>("/api/v1/continue", annaToken);
@@ -320,8 +320,8 @@ public sealed class LibraryEndpointTests
         await using var world = await World.CreateAsync();
         var anna = world.Fixture.NewPerson("Anna");
         var annaToken = world.Fixture.Devices.Issue(anna.Id, "Phone", "198.51.100.1").Token;
-        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 60, 2700);
-        world.Fixture.Progress.Save(anna.Id, world.HeatFile, 90, 2700);
+        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 600, 2700);
+        world.Fixture.Progress.Save(anna.Id, world.HeatFile, 900, 2700);
 
         var (status, _) = await world.SendAsync("DELETE", $"/api/v1/titles/{world.Heat}/progress");
 

@@ -42,6 +42,14 @@ internal sealed class FileEntry
 
     public bool WasPlayed => InProgress || Watched;
 
+    /// <summary>
+    /// Opened and left again with little of it seen: under three minutes, and under a twentieth of a file whose length is
+    /// known. Its position is kept.
+    /// </summary>
+    public bool IsGlance => InProgress && Progress!.PositionS < (Progress.DurationS > 0
+        ? Math.Min(LibrarySnapshot.GlanceSeconds, Progress.DurationS * LibrarySnapshot.GlanceShare)
+        : LibrarySnapshot.GlanceSeconds);
+
     public string Name => Path.GetFileNameWithoutExtension(RelPath);
 
     public long FirstKey => Episodes.Count == 0 ? long.MaxValue : Episodes.Min(e => e.Key);
@@ -77,6 +85,8 @@ internal sealed class FileEntry
 internal sealed class LibrarySnapshot
 {
     internal const double MinProgressSeconds = 1.0;
+    internal const double GlanceSeconds = 180;
+    internal const double GlanceShare = 0.05;
 
     private readonly Dictionary<(TargetKind Kind, int Id), OverrideRow> _overrides;
 

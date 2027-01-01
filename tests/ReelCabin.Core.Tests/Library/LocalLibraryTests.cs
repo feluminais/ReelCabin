@@ -2136,7 +2136,7 @@ public sealed class LocalLibraryTests : IDisposable
             new EpisodeDetails(1, 3, "Three", 45, null),
         ]));
         var file = await Linked(@"Older\S01E01.mkv", show);
-        Played(file, 120, 2700, false, 9);
+        Played(file, 300, 2700, false, 9);
 
         var card = Assert.Single(_library.RecentlyAdded(10));
         var resume = Assert.Single(_library.ContinueWatching(10));
