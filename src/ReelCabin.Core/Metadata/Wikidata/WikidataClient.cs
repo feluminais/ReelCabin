@@ -213,8 +213,13 @@ public sealed class WikidataClient(
 
         if (answer.Error.Code is "ratelimited" or "maxlag") throw _queue.Gate.Pause();
 
-        _queue.Gate.Log.Failed("Wikidata is busy.");
-        throw new MetadataUnavailableException(UnavailableReason.ServerError, $"Wikidata answered {answer.Error.Code}.", service: ApiService.Wikimedia);
+        // A fault of its own or of its search passes. Any other code is about the question.
+        var ownFault = answer.Error.Code is not { } code
+            || code.StartsWith("internal_api_error", StringComparison.Ordinal) || code.StartsWith("cirrussearch", StringComparison.Ordinal);
+        var message = $"Wikidata answered {answer.Error.Code ?? "with an error"}.";
+        _queue.Gate.Log.Failed(message);
+        throw new MetadataUnavailableException(
+            ownFault ? UnavailableReason.ServerError : UnavailableReason.Refused, message, service: ApiService.Wikimedia);
     }
 
     private T Read<T>(string body)
@@ -255,7 +260,7 @@ public sealed class WikidataClient(
             {
                 var message = $"Wikidata answered {(int)reply.StatusCode}.";
                 _queue.Gate.Log.Failed(message);
-                throw new MetadataUnavailableException(UnavailableReason.ServerError, message, service: ApiService.Wikimedia);
+                throw new MetadataUnavailableException(ServiceGate.ReasonFor(reply.StatusCode), message, service: ApiService.Wikimedia);
             }
 
             return await reply.Content.ReadAsStringAsync(ct).ConfigureAwait(false);

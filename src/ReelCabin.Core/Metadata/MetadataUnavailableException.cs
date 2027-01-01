@@ -15,6 +15,9 @@ public enum UnavailableReason
 
     /// <summary>The source answered that it has no such title, season or episode group.</summary>
     NotFound,
+
+    /// <summary>The source would not take the request, and would not take it later either.</summary>
+    Refused,
 }
 
 /// <summary>Why a metadata source could not answer, for whoever has to say so or wait for it to end.</summary>
@@ -27,7 +30,7 @@ public sealed record MetadataProblem(UnavailableReason Reason, ApiService? Servi
 {
     /// <summary>True when the failure may be this one title's or season's: the source can still be asked about others.</summary>
     [JsonIgnore]
-    public bool IsAboutOneEntry => Reason is UnavailableReason.ServerError or UnavailableReason.NotFound;
+    public bool IsAboutOneEntry => Reason is UnavailableReason.ServerError or UnavailableReason.NotFound or UnavailableReason.Refused;
 }
 
 /// <summary>

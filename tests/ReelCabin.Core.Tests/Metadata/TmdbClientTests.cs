@@ -633,6 +633,16 @@ public class TmdbClientTests
     }
 
     [Fact]
+    public async Task Http400_IsARefusal()
+    {
+        var rig = Build(StubHandler.Status(HttpStatusCode.BadRequest));
+
+        var ex = await Assert.ThrowsAsync<MetadataUnavailableException>(() => rig.Client.GetTitleAsync(1, TitleKind.Movie, Ct));
+
+        Assert.Equal(UnavailableReason.Refused, ex.Reason);
+    }
+
+    [Fact]
     public async Task GarbageBody_ThrowsServerError()
     {
         var rig = Build(new StubHandler((_, _) => Json("<html>oops</html>")));

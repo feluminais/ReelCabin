@@ -219,6 +219,14 @@ public sealed class OmdbClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Http400_IsARefusal()
+    {
+        var rig = Build(StubHandler.Status(HttpStatusCode.BadRequest));
+
+        Assert.Equal(UnavailableReason.Refused, (await Unavailable(() => rig.Client.GetTitleAsync("tt1", Ct))).Reason);
+    }
+
+    [Fact]
     public async Task MissingKey_IsNoKey_AndSendsNothing()
     {
         var handler = Answer("{}");

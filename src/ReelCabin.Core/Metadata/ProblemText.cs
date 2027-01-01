@@ -15,7 +15,7 @@ public static class ProblemText
         _ => "TMDB",
     };
 
-    /// <summary>"TMDB request limit reached", "No TMDB key", "OMDb rejected the key", "TMDB isn't answering", "Not found on TMDB" or "Offline".</summary>
+    /// <summary>"TMDB request limit reached", "No TMDB key", "OMDb rejected the key", "TMDB isn't answering", "TMDB refused the request", "Not found on TMDB" or "Offline".</summary>
     public static string Title(MetadataProblem problem)
     {
         var service = problem.Service is { } known ? Name(known) : null;
@@ -26,6 +26,7 @@ public static class ProblemText
             UnavailableReason.KeyRejected => service is null ? "Key rejected" : $"{service} rejected the key",
             UnavailableReason.Offline => "Offline",
             UnavailableReason.NotFound => service is null ? "Not found" : $"Not found on {service}",
+            UnavailableReason.Refused => $"{service ?? "The service"} refused the request",
             _ => $"{service ?? "The service"} isn't answering",
         };
     }
@@ -39,7 +40,7 @@ public static class ProblemText
         UnavailableReason.NoKey => ownKeys ? "Add one in Settings." : null,
         UnavailableReason.KeyRejected => ownKeys ? "Check it in Settings." : null,
         UnavailableReason.Offline => "Connect to the internet.",
-        UnavailableReason.NotFound => null,
+        UnavailableReason.NotFound or UnavailableReason.Refused => null,
         _ => "Try again later.",
     };
 

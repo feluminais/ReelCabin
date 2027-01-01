@@ -4,5 +4,6 @@
   "KeyRejected": 2,
   "ServerError": 3,
   "RateLimited": 4,
-  "NotFound": 5
+  "NotFound": 5,
+  "Refused": 6
 }

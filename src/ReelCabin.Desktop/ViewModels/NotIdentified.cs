@@ -12,6 +12,7 @@ internal static class NotIdentified
         UnavailableReason.NoKey => "Not identified (no key)",
         UnavailableReason.KeyRejected => "Not identified (key rejected)",
         UnavailableReason.ServerError => "Not identified (no answer)",
+        UnavailableReason.Refused => "Not identified (request refused)",
         UnavailableReason.Offline => "Not identified (offline)",
         _ => "Not identified",
     };

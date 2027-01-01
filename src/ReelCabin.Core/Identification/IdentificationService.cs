@@ -751,7 +751,7 @@ public sealed class IdentificationService : IDisposable
         {
             // An error about the specials alone would let the search take the file for something else. The search that
             // follows meets any other problem too, and reports it.
-            return e.Reason == UnavailableReason.ServerError ? new Outcome(Identifier.Unavailable(e)) : null;
+            return e.Reason is UnavailableReason.ServerError or UnavailableReason.Refused ? new Outcome(Identifier.Unavailable(e)) : null;
         }
     }
 
@@ -814,7 +814,7 @@ public sealed class IdentificationService : IDisposable
         {
             // An error about the specials alone would let the search take the file for something else. The search that
             // follows meets any other problem too, and reports it.
-            return e.Reason == UnavailableReason.ServerError ? new Outcome(Identifier.Unavailable(e)) : null;
+            return e.Reason is UnavailableReason.ServerError or UnavailableReason.Refused ? new Outcome(Identifier.Unavailable(e)) : null;
         }
     }
 
@@ -980,7 +980,7 @@ public sealed class IdentificationService : IDisposable
                 Answered++;
                 throw;
             }
-            catch (MetadataUnavailableException e) when (e.Reason == UnavailableReason.ServerError)
+            catch (MetadataUnavailableException e) when (e.Reason is UnavailableReason.ServerError or UnavailableReason.Refused)
             {
                 FailedInARow++;
                 throw;

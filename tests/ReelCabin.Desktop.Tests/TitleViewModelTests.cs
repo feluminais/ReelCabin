@@ -682,6 +682,7 @@ public class TitleViewModelTests
     [InlineData(UnavailableReason.NoKey, "Not identified (no key)")]
     [InlineData(UnavailableReason.KeyRejected, "Not identified (key rejected)")]
     [InlineData(UnavailableReason.ServerError, "Not identified (no answer)")]
+    [InlineData(UnavailableReason.Refused, "Not identified (request refused)")]
     [InlineData(UnavailableReason.Offline, "Not identified (offline)")]
     public async Task AnUnidentifiedTitle_IsTaggedWithWhatIdentificationWaitsFor(UnavailableReason reason, string tag)
     {
@@ -1880,8 +1881,9 @@ public class TitleViewModelTests
     [InlineData(UnavailableReason.KeyRejected, ApiService.Omdb, "OMDb rejected the key", "Check it in Settings.")]
     [InlineData(UnavailableReason.ServerError, ApiService.Tmdb, "TMDB isn't answering", "Try again later.")]
     [InlineData(UnavailableReason.RateLimited, ApiService.Omdb, "OMDb request limit reached", "Try again later.")]
+    [InlineData(UnavailableReason.Refused, ApiService.Tmdb, "TMDB refused the request", null)]
     public async Task OnlineTitle_WhenTheSourceCannotAnswer_SaysWhichStateItIs(
-        UnavailableReason reason, ApiService? service, string message, string advice)
+        UnavailableReason reason, ApiService? service, string message, string? advice)
     {
         _t.Search.Details = null;
         _t.Search.Problem = new MetadataProblem(reason, service);

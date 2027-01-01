@@ -484,7 +484,7 @@ public sealed partial class TmdbClient : IMetadataProvider, IPosterSource, ITitl
                     ? "TMDB is temporarily unavailable."
                     : $"TMDB answered {(int)response.StatusCode}.";
                 _queue.Gate.Log.Failed(message);
-                throw new MetadataUnavailableException(UnavailableReason.ServerError, message, service: ApiService.Tmdb);
+                throw new MetadataUnavailableException(ServiceGate.ReasonFor(response.StatusCode), message, service: ApiService.Tmdb);
             }
 
             _hub.SetKeyState(KeyState.Ok);

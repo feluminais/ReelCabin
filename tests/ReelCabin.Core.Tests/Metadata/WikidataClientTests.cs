@@ -157,14 +157,16 @@ public sealed class WikidataClientTests
         Assert.Equal(UnavailableReason.NotFound, failure.Reason);
     }
 
-    [Fact]
-    public async Task AnErrorInAGoodAnswer_IsAFailure()
+    [Theory]
+    [InlineData("badvalue", UnavailableReason.Refused)]
+    [InlineData("internal_api_error_DBQueryError", UnavailableReason.ServerError)]
+    public async Task AnErrorInAGoodAnswer_IsAFailure(string code, UnavailableReason reason)
     {
-        _found = """{"error":{"code":"badvalue","info":"Unrecognized value"}}""";
+        _found = $$$"""{"error":{"code":"{{{code}}}","info":"Unrecognized value"}}""";
 
         var failure = await Assert.ThrowsAsync<MetadataUnavailableException>(() => Client().SearchAnyAsync("Heat", Ct));
 
-        Assert.Equal((UnavailableReason.ServerError, (ApiService?)ApiService.Wikimedia), (failure.Reason, failure.Service));
+        Assert.Equal((reason, (ApiService?)ApiService.Wikimedia), (failure.Reason, failure.Service));
     }
 
     // Wikimedia: without a Retry-After, wait at least five seconds.
