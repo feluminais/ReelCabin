@@ -7,8 +7,8 @@ using ReelCabin.Core.Settings;
 namespace ReelCabin.Desktop.Sizing;
 
 /// <summary>
-/// Opens the main window at the size it was last given, or, until someone resizes it, at the size that shows Home whole
-/// (<see cref="Fit"/>). Saves a new size when the window closes.
+/// Opens a window at the size it was last given and saves a new size when it closes. Until someone resizes it, the main window
+/// shows Home whole (<see cref="Fit"/>), and the film's takes most of its screen (<see cref="FitFilm"/>).
 /// </summary>
 public sealed class WindowSize
 {
@@ -18,27 +18,37 @@ public sealed class WindowSize
     // each heading, the 20 px between the rows and the 16 px below them.
     private const double HomeChrome = 40 + 12 + 28 + 2 * 12 + 20 + 16;
 
+    private const double FilmPart = 0.75;
+
     // Rounding to whole pixels moves the size by less than this. Anything more is a resize.
     private const double Rounding = 2;
 
     private readonly Window _window;
     private readonly SettingsStore _store;
+    private readonly Func<AppSettings, WindowSettings, AppSettings> _keep;
     private readonly WindowSettings _saved;
     private readonly Size _opened;
     private Size _size;
     private bool _maximized;
 
+    /// <summary>The main window's.</summary>
     public WindowSize(Window window, SettingsStore store)
+        : this(window, window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary, store, settings => settings.Window,
+            (settings, size) => settings with { Window = size }, (settings, room) => Fit(settings, room, SystemAnimations.Enabled()))
     {
-        _window = window;
-        _store = store;
-        var settings = store.Load();
-        _saved = settings.Window ?? new WindowSettings();
+    }
 
-        var room = Room(window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary);
+    private WindowSize(Window window, Screen? screen, SettingsStore store, Func<AppSettings, WindowSettings?> read,
+        Func<AppSettings, WindowSettings, AppSettings> keep, Func<AppSettings, Size, Size> fit)
+    {
+        (_window, _store, _keep) = (window, store, keep);
+        var settings = store.Load();
+        _saved = read(settings) ?? new WindowSettings();
+
+        var room = Room(screen);
         _opened = _size = _saved is { Width: { } width, Height: { } height }
             ? new Size(Math.Min(width, room.Width), Math.Min(height, room.Height))
-            : Fit(settings, room, SystemAnimations.Enabled());
+            : fit(settings, room);
         window.Width = _opened.Width;
         window.Height = _opened.Height;
         _maximized = _saved.Maximized;
@@ -51,6 +61,18 @@ public sealed class WindowSize
                 Dispatcher.UIThread.Post(Note);
         };
         window.Closed += (_, _) => Save();
+    }
+
+    /// <summary>The built-in player's window's, which opens on <paramref name="screen"/>.</summary>
+    public static WindowSize OfFilm(Window window, Screen? screen, SettingsStore store) =>
+        new(window, screen, store, settings => settings.PlayerWindow, (settings, size) => settings with { PlayerWindow = size }, (_, room) => FitFilm(room));
+
+    /// <summary>As much of <paramref name="room"/> as leaves the library in reach, in the shape of most films.</summary>
+    public static Size FitFilm(Size room)
+    {
+        if (double.IsInfinity(room.Width)) return new Size(1280, 720);
+        var height = Math.Min(room.Height, room.Width * 9 / 16) * FilmPart;
+        return new Size(WholePixels(height * 16 / 9), WholePixels(height));
     }
 
     /// <summary>
@@ -105,7 +127,7 @@ public sealed class WindowSize
 
         try
         {
-            _store.Update(s => s with { Window = now });
+            _store.Update(s => _keep(s, now));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SettingsUnreadableException)
         {

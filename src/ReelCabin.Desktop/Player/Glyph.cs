@@ -38,7 +38,6 @@ public sealed class FilmIcon
     public static readonly FilmIcon Return = new("M11.5 4H16V8.5M16 4L10.8 9.2M8.5 16H4V11.5M4 16L9.2 10.8");
     public static readonly FilmIcon Fast = new(null, "M4 5.8V14.2L9.8 10ZM10.4 5.8V14.2L16.2 10Z");
     public static readonly FilmIcon Close = new("M5.5 5.5L14.5 14.5M14.5 5.5L5.5 14.5");
-    public static readonly FilmIcon ToTray = new("M5.5 5.5L12 12M12 7.5V12H7.5M15.5 9.5V15.5H9.5");
     public static readonly FilmIcon Minimise = new("M5 10.5H15");
     public static readonly FilmIcon Maximise = new("M5.5 5.5H14.5V14.5H5.5Z");
     public static readonly FilmIcon Restore = new("M7.5 5.5H14.5V12.5M5.5 7.5H12.5V14.5H5.5Z");

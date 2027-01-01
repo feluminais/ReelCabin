@@ -253,10 +253,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The title whose page was opened last. Null until one was.</summary>
     public int? OpenTitleId { get; private set; }
 
-    /// <summary>The built-in player covers the whole window. The pages wait under it, and take no keys.</summary>
-    [ObservableProperty]
-    public partial bool IsFilmOpen { get; set; }
-
     /// <summary>The Ctrl+F palette is open.</summary>
     [ObservableProperty]
     public partial bool IsSearchOpen { get; set; }
@@ -334,12 +330,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public void OpenTitle(int titleId)
     {
         ShowTitle(titleId, push: true);
-    }
-
-    /// <summary>Opens a library title's page unless it is the one that is open.</summary>
-    public void OpenTitleBehind(int titleId)
-    {
-        if (CurrentPage is not TitleViewModel open || !open.ShowsLibraryTitle(titleId)) OpenTitle(titleId);
     }
 
     /// <summary>
@@ -472,7 +462,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenSearch() => IsSearchOpen = !IsFilmOpen;
+    private void OpenSearch() => IsSearchOpen = true;
 
     [RelayCommand]
     private void CloseSearch() => IsSearchOpen = false;

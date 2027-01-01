@@ -514,6 +514,7 @@ public static class GuideTopics
                 new("Player capabilities", [], Table: PlayerTable),
                 new("Built-in player",
                 [
+                    "Close to tray (title bar of the main window): the film plays on in its own window. Quitting ReelCabin ends it.",
                     "Ends at (in the row of controls): the time the film ends without its credits. Click it to count them in.",
                     "Audio and subtitles (in the row of controls): a track you pick is kept for the movie or show. To add a subtitle file, choose Add file… or drop the file on the picture.",
                     "Show after skipping back (in Audio and subtitles, while subtitles are off): skipping back turns them on until the place you skipped from.",

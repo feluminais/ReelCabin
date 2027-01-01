@@ -11,7 +11,7 @@ using ReelCabin.Desktop.Sizing;
 namespace ReelCabin.Desktop.Player;
 
 /// <summary>
-/// The film over the whole window, and the controls on it. While they are hidden it listens to nothing that comes with every
+/// The film and the controls on it, as large as the window they are in. While they are hidden it listens to nothing that comes with every
 /// frame, redraws nothing and has no timer running. What each control does is in <see cref="PlayerModel"/>.
 /// </summary>
 public partial class PlayerView : UserControl
@@ -49,7 +49,6 @@ public partial class PlayerView : UserControl
         Tips.Name(MiniButton, "Mini player", "I");
         Tips.Name(ChatButton, "Chat", "C");
         Tips.Name(MoreButton, "More", "Right-click");
-        Tips.Name(TrayButton, "Close to tray");
         Tips.Name(MinimiseButton, "Minimise");
         Tips.Name(CloseButton, "Close");
         Tips.Show(ChapterButton, new TipText("Chapters"));
@@ -87,9 +86,6 @@ public partial class PlayerView : UserControl
 
     /// <summary>The film goes on in a small window.</summary>
     public event Action? MiniRequested;
-
-    /// <summary>The window's "Close to tray" was pressed in the player.</summary>
-    public event Action? ToTrayRequested;
 
     /// <summary>The film's picture. Null shows black.</summary>
     public FilmPicture? Picture
@@ -141,7 +137,7 @@ public partial class PlayerView : UserControl
         Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Loaded);
     }
 
-    /// <summary>The window shows the library again, and is what it was before the film.</summary>
+    /// <summary>The film is over, or in the small window. Full screen ends with it.</summary>
     public void Hide()
     {
         _isOn = false;
@@ -393,8 +389,6 @@ public partial class PlayerView : UserControl
     private void OnEnds(object? sender, RoutedEventArgs e) => _model?.ToggleCredits();
 
     private void OnFullScreen(object? sender, RoutedEventArgs e) => ToggleFullScreen();
-
-    private void OnToTray(object? sender, RoutedEventArgs e) => ToTrayRequested?.Invoke();
 
     private void OnMinimise(object? sender, RoutedEventArgs e)
     {

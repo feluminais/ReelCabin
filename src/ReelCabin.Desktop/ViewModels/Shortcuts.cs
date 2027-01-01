@@ -87,7 +87,7 @@ public static class Shortcuts
             new("Chat", "C"),
             new("Write a message", "Enter"),
             new("One frame back or forward, while paused", ",", "."),
-            new("Close the panel, leave full screen, then go back", "Esc"),
+            new("Close the panel, leave full screen, then close the player", "Esc"),
         ]),
         new("Home", [ContinueBack, ContinueNext, RecentBack, RecentNext]),
         new("Posters", [Menu]),

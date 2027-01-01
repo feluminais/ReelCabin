@@ -14,7 +14,7 @@ public partial class PlayerView
         TakeKey(e);
     }
 
-    /// <summary>A key pressed while the player covers the window, wherever the focus is.</summary>
+    /// <summary>A key pressed in the player's window, wherever the focus is.</summary>
     public void TakeKey(KeyEventArgs e)
     {
         if (e.Handled || _model is not { } model) return;
