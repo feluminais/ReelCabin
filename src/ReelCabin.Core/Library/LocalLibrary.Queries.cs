@@ -187,6 +187,7 @@ public sealed partial class LocalLibrary
         var seasonNames = title.TmdbId is { } cachedShowId
             ? _cache?.GetTitle(CacheScope.Library, cachedShowId, TitleKind.Show)?.Details.SeasonNames
             : null;
+        var last = LastPlayed(files);
         var seasons = new List<SeasonView>();
         foreach (var group in _titles.Episodes(titleId).GroupBy(e => e.Season))
         {
@@ -196,7 +197,7 @@ public sealed partial class LocalLibrary
 
             // An episode the viewer may not see is not listed, not even as an empty row with its name.
             var rows = group.Where(e => snapshot.SeesHidden || !snapshot.IsHidden(TargetKind.Episode, e.Id))
-                .Select(e => EpisodeRowOf(snapshot, e, filesByEpisode.GetValueOrDefault(e.Id), unread)).ToList();
+                .Select(e => EpisodeRowOf(snapshot, e, filesByEpisode.GetValueOrDefault(e.Id), last, unread)).ToList();
             var id = LibraryIds.Season(titleId, group.Key);
             var customName = seasonNames?.TryGetValue(group.Key, out var cachedName) == true
                 ? cachedName
@@ -250,19 +251,21 @@ public sealed partial class LocalLibrary
         f.Progress?.PositionS ?? 0, f.Progress?.DurationS ?? 0, f.Missing, CanRemove([f], unread), f.Part);
 
     /// <summary>
-    /// One file stands for an episode held by several (two versions): a present one, then the last played. An
-    /// episode in parts with no whole file is stood for by the first part not watched yet (the first part once all
-    /// are), and lists its parts.
+    /// One file stands for an episode held by several (<see cref="EpisodeCopies.Preferred"/>). An episode in parts with no
+    /// whole file is stood for by the first part not watched yet (the first part once all are), and lists its parts.
     /// </summary>
-    private static EpisodeRow EpisodeRowOf(LibrarySnapshot snapshot, StoredEpisode episode, List<FileEntry>? held, HashSet<int> unread)
+    /// <param name="last">The title's file played last, whose version goes on.</param>
+    private static EpisodeRow EpisodeRowOf(
+        LibrarySnapshot snapshot, StoredEpisode episode, List<FileEntry>? held, FileEntry? last, HashSet<int> unread)
     {
         var name = snapshot.NameOverride(TargetKind.Episode, episode.Id)
                    ?? (string.IsNullOrWhiteSpace(episode.Name) ? $"Episode {episode.Number}" : episode.Name);
         var hidden = snapshot.IsHidden(TargetKind.Episode, episode.Id) || (held is { Count: > 0 } && held.All(f => f.Hidden));
 
         // Of two copies of a part, one stands for it, the same way.
-        var parts = (held ?? []).Where(f => f.Part is not null).GroupBy(f => f.Part).OrderBy(g => g.Key).Select(g => Preferred(g)!).ToList();
-        var whole = Preferred((held ?? []).Where(f => f.Part is null));
+        var parts = (held ?? []).Where(f => f.Part is not null).GroupBy(f => f.Part).OrderBy(g => g.Key)
+            .Select(g => EpisodeCopies.Preferred(g, last)!).ToList();
+        var whole = EpisodeCopies.Preferred((held ?? []).Where(f => f.Part is null), last);
         var file = whole ?? parts.FirstOrDefault(f => !f.Watched && !f.Missing) ?? parts.FirstOrDefault();
         var watched = snapshot.WatchedEpisodes.Contains(episode.Id);
 
@@ -271,9 +274,6 @@ public sealed partial class LocalLibrary
             file?.Id, watched, file?.Progress?.PositionS ?? 0, file?.Progress?.DurationS ?? 0,
             file?.Missing ?? false, held is not null && CanRemove(held, unread),
             [.. parts.Select(f => FileViewOf(snapshot, f, unread))]);
-
-        static FileEntry? Preferred(IEnumerable<FileEntry> copies) =>
-            copies.OrderBy(f => f.Missing).ThenByDescending(f => f.Progress?.LastPlayed ?? DateTime.MinValue).ThenBy(f => f.Id).FirstOrDefault();
     }
 
     /// <summary>The folders the last scan found unavailable. Their missing files may only be on a drive that is not connected.</summary>
@@ -362,9 +362,9 @@ public sealed partial class LocalLibrary
 
     /// <summary>
     /// The file of the episode after this file's in the show's play order, watched or not, passing over hidden files.
-    /// Of several copies of that episode, one on disk wins. When every copy is missing, a missing one is the answer as it
-    /// is, so a caller that can't play it stops there. Null after the last episode, for a film, and for a file this viewer
-    /// can't reach.
+    /// Of several copies of that episode, one on disk wins, then the one most like this file. When every copy is missing, a
+    /// missing one is the answer as it is, so a caller that can't play it stops there. Null after the last episode, for a
+    /// film, and for a file this viewer can't reach.
     /// </summary>
     public int? NextEpisodeFileAfter(int fileId)
     {
@@ -372,11 +372,7 @@ public sealed partial class LocalLibrary
         if (!snapshot.FilesById.TryGetValue(fileId, out var file) || file.TitleId is not { } titleId) return null;
         if (!snapshot.Titles.TryGetValue(titleId, out var title) || title.Kind != TitleKind.Show) return null;
 
-        var after = InPlayOrder(snapshot.FilesByTitle[titleId].Where(f => !f.Hidden)).Where(f => ComesAfter(f, file, [])).ToList();
-        if (after.FirstOrDefault() is not { } next) return null;
-        if (!next.Missing || next.Episodes.Count == 0) return next.Id;
-
-        return (after.FirstOrDefault(f => !f.Missing && f.FirstKey == next.FirstKey && f.SamePartAs(next)) ?? next).Id;
+        return EpisodeCopies.MostLike(FirstInPlayOrder(snapshot.FilesByTitle[titleId].Where(f => !f.Hidden && ComesAfter(f, file, []))), file)?.Id;
     }
 
     private static FileEntry? NextToPlay(LibrarySnapshot snapshot, TitleRow title, List<FileEntry> all)
@@ -385,10 +381,12 @@ public sealed partial class LocalLibrary
 
         // Nothing started, or what was started leads nowhere: the first episode not watched yet, else the first
         // one again. Specials only count when the title has nothing else.
-        var playable = InPlayOrder(all.Where(f => !f.Hidden && !f.Missing)).ToList();
+        var playable = all.Where(f => !f.Hidden && !f.Missing).ToList();
         var regular = playable.Where(f => !f.OnlySpecials).ToList();
         if (regular.Count == 0) regular = playable;
-        return regular.FirstOrDefault(f => !IsWatched(f, snapshot.WatchedEpisodes)) ?? regular.FirstOrDefault();
+        var last = LastPlayed(all);
+        return EpisodeCopies.Preferred(FirstInPlayOrder(regular.Where(f => !IsWatched(f, snapshot.WatchedEpisodes))), last)
+               ?? EpisodeCopies.Preferred(FirstInPlayOrder(regular), last);
     }
 
     private static CardState StateOf(LibrarySnapshot snapshot, TitleRow title, FileEntry? next, bool resumes, HashSet<int> unread)
@@ -416,9 +414,7 @@ public sealed partial class LocalLibrary
     private static Resume? ResumePoint(LibrarySnapshot snapshot, TitleRow title, List<FileEntry> allFiles)
     {
         var files = allFiles.Where(f => !f.Hidden).ToList();
-        var played = files.Where(f => f.WasPlayed)
-            .OrderBy(f => f.IsGlance).ThenByDescending(f => f.Progress!.LastPlayed).ThenBy(f => f.Id).FirstOrDefault();
-        if (played is null) return null;
+        if (LastPlayed(files) is not { } played) return null;
         if (played.InProgress) return new Resume(played, false, played.Progress!.LastPlayed);
         if (title.Kind != TitleKind.Show) return null;
 
@@ -427,10 +423,15 @@ public sealed partial class LocalLibrary
             : null;
     }
 
+    /// <summary>The file played last that is not hidden. One opened for a moment counts only without any other.</summary>
+    private static FileEntry? LastPlayed(List<FileEntry> files) =>
+        files.Where(f => f.WasPlayed && !f.Hidden)
+            .OrderBy(f => f.IsGlance).ThenByDescending(f => f.Progress!.LastPlayed).ThenBy(f => f.Id).FirstOrDefault();
+
     /// <summary>The first file after the last episode of <paramref name="played"/> that is present and not watched.</summary>
     private static FileEntry? NextAfter(List<FileEntry> files, HashSet<int> watchedEpisodes, FileEntry played) =>
-        InPlayOrder(files).FirstOrDefault(candidate =>
-            !candidate.Missing && !candidate.Hidden && !IsWatched(candidate, watchedEpisodes) && ComesAfter(candidate, played, watchedEpisodes));
+        EpisodeCopies.Preferred(FirstInPlayOrder(files.Where(candidate =>
+            !candidate.Missing && !candidate.Hidden && !IsWatched(candidate, watchedEpisodes) && ComesAfter(candidate, played, watchedEpisodes))), played);
 
     /// <param name="passedOver">Episodes that don't count toward <paramref name="candidate"/> coming after.</param>
     private static bool ComesAfter(FileEntry candidate, FileEntry played, HashSet<int> passedOver)
@@ -453,6 +454,18 @@ public sealed partial class LocalLibrary
     /// <summary>By episode, an episode's parts in their order.</summary>
     private static IEnumerable<FileEntry> InPlayOrder(IEnumerable<FileEntry> files) =>
         files.OrderBy(f => f.FirstKey).ThenBy(f => f.Part ?? 0).ThenBy(f => f.RelPath, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The first file by episode, with the other copies of that episode. A file nobody placed in one has no copies.</summary>
+    private static IEnumerable<FileEntry> FirstInPlayOrder(IEnumerable<FileEntry> files)
+    {
+        var all = files.ToList();
+        return InPlayOrder(all).FirstOrDefault() switch
+        {
+            null => [],
+            { Episodes.Count: 0 } loose => [loose],
+            var first => all.Where(f => f.FirstKey == first.FirstKey && f.SamePartAs(first)),
+        };
+    }
 
     /// <summary>
     /// The file was played to the end, or every episode it holds is watched (on any copy, with or without a file

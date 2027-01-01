@@ -6,6 +6,8 @@
   page through Continue watching, `A` and `D` through Recently added.
 - A title you stopped less than 3 minutes in, or less than 5% into a video under an hour, stays off Continue watching. It
   still resumes from its own page.
+- With two versions of a show, such as 1080p and 4K, the next episode is the version you were watching when that version has
+  it.
 - The window opens sized to show five titles in each Home row at your UI and tile sizes, or fewer on a small screen. Once
   you resize or maximise it, it opens the way you left it.
 - `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the
