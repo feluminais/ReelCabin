@@ -775,7 +775,7 @@ public sealed class CollectionTests : IDisposable
         var first = File(@"Arcane\Arcane.S01E01.mkv");
         Assert.Equal((true, false, true), (Card(show).State!.CanPlay, Card(show).State!.Resumes, Card(show).State!.OnDisk));
 
-        new ProgressStore(_db, _clock).Save(LibraryDatabase.OwnerId, first, 120, 2700);
+        new ProgressStore(_db, _clock).Save(LibraryDatabase.OwnerId, first, 600, 2700);
 
         Assert.True(Card(show).State!.Resumes);
         var resume = Assert.Single(_library.ContinueWatching(10));
@@ -803,7 +803,7 @@ public sealed class CollectionTests : IDisposable
     {
         var heat = await Movie("Heat", 1);
         var file = File("Heat.mkv");
-        new ProgressStore(_db, _clock).Save(LibraryDatabase.OwnerId, file, 120, 6000);
+        new ProgressStore(_db, _clock).Save(LibraryDatabase.OwnerId, file, 600, 6000);
         _library.CreateCollection("Crime", [heat]);
         _changed = 0;
 

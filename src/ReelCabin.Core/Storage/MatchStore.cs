@@ -542,12 +542,18 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     {
         using var connection = db.Open();
         using var transaction = BeginWrite(connection);
+        SetNotMedia(connection, transaction, fileId, Now());
+        transaction.Commit();
+    }
+
+    /// <summary><see cref="SetNotMedia(int)"/> inside the caller's transaction.</summary>
+    internal static void SetNotMedia(SqliteConnection connection, SqliteTransaction transaction, int fileId, string now)
+    {
         var previous = TitlesOf(connection, transaction, fileId);
         ClearLinks(connection, transaction, fileId);
         SetStatus(connection, transaction, fileId, "not_media");
-        WatchHistory.FollowFile(connection, transaction, fileId, Now());
+        WatchHistory.FollowFile(connection, transaction, fileId, now);
         LeaveArchive(connection, transaction, previous, null);
-        transaction.Commit();
     }
 
     public bool HasUserMatch(int fileId)

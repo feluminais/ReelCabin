@@ -43,6 +43,7 @@ public sealed record CollectionName(int Id, string Name)
 public sealed partial class CardMenu
 {
     public const string RemoveFromRecent = "Remove from Recently added";
+    public const string RemoveFromContinue = "Remove from Continue watching";
 
     private const string NameUsed = "Name already used";
     private const string CollectionGone = "The change was not saved because the collection was deleted elsewhere.";
@@ -147,6 +148,7 @@ public sealed partial class CardMenu
         if (CanEdit) remove.AddRange(HideEntries(cards, page));
         // A viewer may take a card off their own list too.
         if (card.CanRemove) remove.Add(new MenuEntry(RemoveFromRecent, () => DismissRecentAsync(card, page)));
+        if (card.Source is ContinueItem) remove.Add(new MenuEntry(RemoveFromContinue, () => DismissContinueAsync(card, page)));
         if (CanEdit) remove.AddRange(DeleteEntries(cards, page));
 
         return MenuEntry.Grouped(
@@ -447,6 +449,14 @@ public sealed partial class CardMenu
 
         Notice.Show($"{Named([card])} removed from Recently added", () =>
             ListEditAsync("put it back on Recently added", library => library.RestoreRecent(card.TitleId), card, page));
+    }
+
+    private async Task DismissContinueAsync(PosterCardViewModel card, ICardPage page)
+    {
+        if (!await ListEditAsync("remove it from Continue watching", library => library.DismissContinue(card.TitleId), card, page)) return;
+
+        Notice.Show($"{Named([card])} removed from Continue watching", () =>
+            ListEditAsync("put it back on Continue watching", library => library.RestoreContinue(card.TitleId), card, page));
     }
 
     private async Task<bool> ListEditAsync(string what, Action<ILibrary> edit, PosterCardViewModel card, ICardPage page)

@@ -39,7 +39,7 @@ public sealed class LocalPlaybackSource(
 
     private PlayTarget ToTarget(MediaFileRow file, string locator, bool missing) =>
         new(file.Id, locator, TitleOf(file), file.DurationS, progress.Get(OwnerId, file.Id), missing,
-            titleTracks?.GetForFile(file.Id), NeedsReview: file.Status == "review",
+            titleTracks?.GetForFile(file.Id), OutsideLibrary: file.Status is "review" or "not_media",
             files.TitleOf(file.Id), credits?.StartOf(file.Id));
 
     private static string TitleOf(MediaFileRow file) =>

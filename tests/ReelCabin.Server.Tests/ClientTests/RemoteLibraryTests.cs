@@ -193,7 +193,7 @@ public sealed class RemoteLibraryTests
     public async Task Home_Lists_MatchServer()
     {
         await using var world = await World.StartAsync();
-        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 60, 6000);
+        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 600, 6000);
         var server = world.Fixture.Owner.ForViewer(world.SamViewer);
 
         var playing = world.Library.ContinueWatching(10);
@@ -245,8 +245,8 @@ public sealed class RemoteLibraryTests
     {
         await using var world = await World.StartAsync();
 
-        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 60, 6000);
-        world.Fixture.Progress.Save(world.Sam.Id, world.UpFile, 60, 6000);
+        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 600, 6000);
+        world.Fixture.Progress.Save(world.Sam.Id, world.UpFile, 600, 6000);
 
         Assert.Single(world.Library.RecentlyAdded(1));
         Assert.Equal(2, world.Library.RecentlyAdded(int.MaxValue).Count);
@@ -422,10 +422,32 @@ public sealed class RemoteLibraryTests
     }
 
     [Fact]
+    public async Task DismissContinue_ReachesServer_AndSaysWhenItCannot()
+    {
+        await using var world = await World.StartAsync();
+        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 600, 6000);
+        var server = world.Fixture.Owner.ForViewer(world.SamViewer);
+        var changed = 0;
+        world.Library.Changed += () => changed++;
+
+        world.Library.DismissContinue(world.Heat);
+
+        Assert.Empty(server.ContinueWatching(10));
+        Assert.Equal(1, changed);
+
+        world.Library.RestoreContinue(world.Heat);
+
+        Assert.Single(server.ContinueWatching(10));
+        Assert.Equal(2, changed);
+        Assert.Throws<ApiException>(() => world.Library.DismissContinue(9999));
+        Assert.Equal(2, changed);
+    }
+
+    [Fact]
     public async Task ResetTitles_ReachesServer()
     {
         await using var world = await World.StartAsync();
-        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 60, 6000);
+        world.Fixture.Progress.Save(world.Sam.Id, world.HeatFile, 600, 6000);
         var server = world.Fixture.Owner.ForViewer(world.SamViewer);
         Assert.Single(server.ContinueWatching(10));
         var changed = 0;

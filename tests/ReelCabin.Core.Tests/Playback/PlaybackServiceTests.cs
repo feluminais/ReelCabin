@@ -1012,12 +1012,14 @@ public sealed class PlaybackServiceTests : IDisposable
         Assert.Null(Assert.Single(Session.Starts).StartAt);
     }
 
-    // ---- Preview: a file that needs review, opened to see what it is ----
+    // ---- Preview: a file that needs review or an extra, opened to see what it is ----
 
-    [Fact]
-    public async Task Preview_KeepsNothing_FromStartToEnd()
+    [Theory]
+    [InlineData("review")]
+    [InlineData("not_media")]
+    public async Task Preview_KeepsNothing_FromStartToEnd(string status)
     {
-        var id = AddFile("Unknown.mkv", status: "review");
+        var id = AddFile("Unknown.mkv", status: status);
         _progress.Save(Owner, id, 500, Hour); // from before, kept as it is
         var asked = 0;
         _service.AskFinished += (_, _) => asked++;

@@ -94,10 +94,10 @@ public sealed class ViewerScopeTests : IDisposable
         var file = await FileIn(_folderA, _rootA, "Heat (1995).mkv", heat);
         var kim = new Viewer(AddUser("Kim"), null);
         _progress.Save(Viewer.Owner.UserId, file, 600, 7200);
-        _progress.Save(_samEverywhere.UserId, file, 100, 7200);
+        _progress.Save(_samEverywhere.UserId, file, 300, 7200);
 
         Assert.Equal(600, Assert.Single(_owner.ContinueWatching(10)).PositionS);
-        Assert.Equal(100, Assert.Single(As(_samEverywhere).ContinueWatching(10)).PositionS);
+        Assert.Equal(300, Assert.Single(As(_samEverywhere).ContinueWatching(10)).PositionS);
         Assert.Empty(As(kim).ContinueWatching(10));
     }
 

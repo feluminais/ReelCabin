@@ -142,14 +142,32 @@ public sealed partial class SeasonItem : EditableItem
     }
 }
 
-/// <summary>The "Other files" line above the files that belong to no episode.</summary>
+/// <summary>The line above the files that belong to no episode, or above the extras.</summary>
 public sealed class FilesHeader
 {
-    public static FilesHeader Instance { get; } = new();
+    public static FilesHeader OtherFiles { get; } = new("Other files");
 
-    private FilesHeader()
-    {
-    }
+    public static FilesHeader Extras { get; } = new("Extras");
+
+    private FilesHeader(string text) => Text = text;
+
+    public string Text { get; }
+}
+
+/// <summary>A trailer, featurette or other extra of the title. It can be played and found on disk, and keeps no progress.</summary>
+public sealed partial class ExtraItem(TitleViewModel page, ExtraVideo extra)
+{
+    internal ExtraVideo Extra { get; } = extra;
+
+    public string Name => Extra.Name;
+
+    public string RelPath => Extra.RelPath;
+
+    [RelayCommand]
+    private Task PlayAsync() => page.PlayExtraAsync(Extra.FileId);
+
+    /// <summary>What the row's menu offers: playing it, then the file.</summary>
+    public IReadOnlyList<MenuEntry> Menu() => MenuEntry.Grouped([new("Play", PlayAsync)], page.FileMenu(Extra.FileId, Name, missing: false));
 }
 
 /// <summary>One rating's place in an episode row. A blank one keeps the width of its source's column.</summary>
@@ -480,15 +498,7 @@ public sealed partial class EpisodeItem : EditableItem
     }
 
     /// <summary>Media info and File Explorer, for a file on this PC.</summary>
-    public IReadOnlyList<MenuEntry> FileMenu()
-    {
-        if (FileId is not { } id || !_page.FilesHere) return [];
-
-        var file = new List<MenuEntry>(2);
-        if (!Missing) file.Add(new("Media info", () => _page.ShowFileMediaInfoAsync(id, Name)));
-        file.Add(new(TitleServices.RevealEntry, () => _page.RevealFileAsync(id)));
-        return file;
-    }
+    public IReadOnlyList<MenuEntry> FileMenu() => FileId is { } id ? _page.FileMenu(id, Name, Missing) : [];
 
     /// <summary>The row's menu has something in it.</summary>
     public bool HasMenu => CanEdit || FileId is not null;

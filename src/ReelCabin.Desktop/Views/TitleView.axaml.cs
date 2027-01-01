@@ -78,13 +78,7 @@ public partial class TitleView : UserControl
             || source.GetSelfAndVisualAncestors().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("episodeRow")) is not { } row
             || row.ContextMenu is not { } menu) return;
 
-        if (row.DataContext is not EpisodeItem { IsEditing: false } item)
-        {
-            e.Handled = true;
-            return;
-        }
-
-        var entries = EntriesOf(item);
+        var entries = EntriesOf(row.DataContext);
         if (entries.Count == 0) e.Handled = true;
         else menu.ItemsSource = MenuViews.Items(entries);
     }
@@ -93,7 +87,7 @@ public partial class TitleView : UserControl
     // is filled while it opens comes up empty.
     private void OnEpisodeMoreClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: EpisodeItem item } more) return;
+        if (sender is not Button { DataContext: { } item } more) return;
 
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         foreach (var entry in MenuViews.Items(EntriesOf(item))) menu.Items.Add(entry);
@@ -103,6 +97,13 @@ public partial class TitleView : UserControl
 
     // Most used first: playing and watched state, an episode's ratings, the edits to its name and match, the file, then
     // what hides or removes the row.
+    private IReadOnlyList<MenuEntry> EntriesOf(object? row) => row switch
+    {
+        EpisodeItem { IsEditing: false } episode => EntriesOf(episode),
+        ExtraItem extra => extra.Menu(),
+        _ => [],
+    };
+
     private IReadOnlyList<MenuEntry> EntriesOf(EpisodeItem item) => MenuEntry.Grouped(
         item.PlaybackMenu(),
         item.Code is not null ? _page?.Graph?.RatingMenu(item.SeasonNumber, item.Number) ?? [] : [], // an episode's row, not a part's

@@ -30,6 +30,7 @@ import io.github.feluminais.reelcabin.ui.library.CardTitle
 import io.github.feluminais.reelcabin.ui.library.CollectionTile
 import io.github.feluminais.reelcabin.ui.library.ConnectionStatus
 import io.github.feluminais.reelcabin.ui.library.HeadingLink
+import io.github.feluminais.reelcabin.ui.library.HomeRow
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
 import io.github.feluminais.reelcabin.ui.library.PosterCard
@@ -101,7 +102,7 @@ private fun HomeRows(
                             images,
                             onClick = { onOpen(item.titleId) },
                             downloadBadge = downloadBadges[item.titleId] ?: DownloadBadge.None,
-                            actions = menu?.actionsFor(CardTitle(item.titleId, item.titleName, item.state)).orEmpty(),
+                            actions = menu?.actionsFor(CardTitle(item.titleId, item.titleName, item.state), HomeRow.CONTINUE).orEmpty(),
                         )
                     }
                 }
@@ -119,7 +120,7 @@ private fun HomeRows(
                             images,
                             onClick = { onOpen(card.titleId) },
                             downloadBadge = downloadBadges[card.titleId] ?: DownloadBadge.None,
-                            actions = menu?.actionsFor(CardTitle(card.titleId, card.name, card.state), recent = true).orEmpty(),
+                            actions = menu?.actionsFor(CardTitle(card.titleId, card.name, card.state), HomeRow.RECENT).orEmpty(),
                         )
                     }
                 }

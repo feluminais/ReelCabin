@@ -42,16 +42,21 @@ public class CardTitle(public val id: Int, public val name: String, public val s
 public class CardMenu(
     public val connected: Boolean,
     public val onResetProgress: (CardTitle) -> Unit,
+    public val onRemoveFromContinue: (CardTitle) -> Unit,
     public val onRemoveFromRecent: (CardTitle) -> Unit,
     public val onAddToCollection: ((CardTitle) -> Unit)? = null,
 )
 
-/** The entries for [title]'s card. [recent]: it is on the Recently added row. Empty leaves the card without a menu. */
+/** A row of Home a title can be taken off. */
+internal enum class HomeRow { CONTINUE, RECENT }
+
+/** The entries for [title]'s card. [row]: the Home row it is on. Empty leaves the card without a menu. */
 @Composable
-internal fun CardMenu.actionsFor(title: CardTitle, recent: Boolean = false): List<CardAction> {
+internal fun CardMenu.actionsFor(title: CardTitle, row: HomeRow? = null): List<CardAction> {
     val note = if (connected) null else stringResource(R.string.card_not_connected)
     val reset = stringResource(R.string.card_reset_progress)
-    val remove = stringResource(R.string.card_remove_recent)
+    val removeFromContinue = stringResource(R.string.card_remove_continue)
+    val removeFromRecent = stringResource(R.string.card_remove_recent)
     val collect = stringResource(R.string.collection_add)
     return buildList {
         onAddToCollection?.let { add(CardAction(collect, connected, note) { it(title) }) }
@@ -59,7 +64,11 @@ internal fun CardMenu.actionsFor(title: CardTitle, recent: Boolean = false): Lis
         if (title.state?.run { anyWatched || resumes || showMarkedWatched } == true) {
             add(CardAction(reset, connected, note) { onResetProgress(title) })
         }
-        if (recent) add(CardAction(remove, connected, note) { onRemoveFromRecent(title) })
+        when (row) {
+            HomeRow.CONTINUE -> add(CardAction(removeFromContinue, connected, note) { onRemoveFromContinue(title) })
+            HomeRow.RECENT -> add(CardAction(removeFromRecent, connected, note) { onRemoveFromRecent(title) })
+            null -> Unit
+        }
     }
 }
 

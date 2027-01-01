@@ -565,17 +565,21 @@ private fun rememberCardMenu(
     var resetting by remember { mutableStateOf<CardTitle?>(null) }
     val resources = LocalResources.current
     LaunchedEffect(edits, resources) {
+        suspend fun offerUndo(message: String, undo: () -> Unit) {
+            val answer = snackbars.showSnackbar(
+                message,
+                actionLabel = resources.getString(R.string.card_undo),
+                duration = SnackbarDuration.Short,
+            )
+            if (answer == SnackbarResult.ActionPerformed) undo()
+        }
         edits.events.collect { event ->
             when (event) {
                 CardEvent.NotSaved -> snackbars.showSnackbar(resources.getString(R.string.title_mark_not_saved))
-                is CardEvent.RemovedFromRecent -> {
-                    val answer = snackbars.showSnackbar(
-                        resources.getString(R.string.card_removed_recent, event.name),
-                        actionLabel = resources.getString(R.string.card_undo),
-                        duration = SnackbarDuration.Short,
-                    )
-                    if (answer == SnackbarResult.ActionPerformed) edits.onRestoreRecent(event.titleId)
-                }
+                is CardEvent.RemovedFromContinue ->
+                    offerUndo(resources.getString(R.string.card_removed_continue, event.name)) { edits.onRestoreContinue(event.titleId) }
+                is CardEvent.RemovedFromRecent ->
+                    offerUndo(resources.getString(R.string.card_removed_recent, event.name)) { edits.onRestoreRecent(event.titleId) }
             }
         }
     }
@@ -595,6 +599,7 @@ private fun rememberCardMenu(
         CardMenu(
             connected,
             onResetProgress = { resetting = it },
+            onRemoveFromContinue = { edits.onRemoveFromContinue(it.id, it.name) },
             onRemoveFromRecent = { edits.onRemoveFromRecent(it.id, it.name) },
             onAddToCollection = onAddToCollection,
         ),

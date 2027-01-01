@@ -239,7 +239,13 @@ class CollectionsScreenTest {
                             onAddTitles = {},
                             onRetry = {},
                             onBack = {},
-                            menu = CardMenu(connected, onResetProgress = {}, onRemoveFromRecent = {}, onAddToCollection = actions.onAdd),
+                            menu = CardMenu(
+                                connected,
+                                onResetProgress = {},
+                                onRemoveFromContinue = {},
+                                onRemoveFromRecent = {},
+                                onAddToCollection = actions.onAdd,
+                            ),
                         )
                     }
                 }

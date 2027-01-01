@@ -190,10 +190,10 @@ public static class GuideTopics
                     [8, 18, 8])),
                 new("Ignored",
                 [
-                    "Under a folder: lists its folders with no video and its files marked Not a movie or show.",
+                    "Under a folder: lists its folders with no video, its files marked Not a movie or show, and its trailers and extras.",
                     "Move (the folder with an arrow): asks for another folder and moves the item there.",
                     "Delete (the bin): asks, then sends the item to the Recycle Bin.",
-                    "Add back (on a marked file): identifies it again.",
+                    "Add back (on a file): identifies it again. An extra then stays in the library.",
                 ]),
                 new("Notes",
                 [
@@ -210,11 +210,12 @@ public static class GuideTopics
             [
                 new(null,
                 [
-                    "Continue watching: titles you started, with the next episode of each show.",
+                    "Continue watching: titles you stopped at least 3 minutes in, or 5% into a video under an hour, and the next episode of a show after you finish one.",
                     "Recently added: titles most recently added to the library.",
                     $"{Shortcuts.ContinueBack.KeysText} and {Shortcuts.ContinueNext.KeysText} page through Continue watching, {Shortcuts.RecentBack.KeysText} and {Shortcuts.RecentNext.KeysText} through Recently added.",
                     "List, Tiles (icons beside the heading of a full Continue watching or Recently added list): show the list as rows or as posters. Each list keeps its choice.",
                     "Reset episode progress, Reset show progress (right-click a show's Continue watching card): the episode or the whole show becomes unwatched.",
+                    "Remove from Continue watching (right-click a Continue watching card): takes the title off the list until you play it again.",
                     "Remove from Recently added (right-click a Recently added card): takes the title off the list until a new file of it is added.",
                 ]),
             ],
@@ -432,6 +433,12 @@ public static class GuideTopics
                 [
                     "For a sample, a clip or another stray file: choose Not a movie or show in More actions (⋯), or on its row in Needs review.",
                     "The file stays out of the library. To identify it again, choose Add back on its row under Ignored in Folders.",
+                ]),
+                new("Trailers and extras",
+                [
+                    "Videos in a folder named Trailers, Extras, Featurettes, Behind the Scenes, Deleted Scenes or Interviews, or named like Heat-trailer.mkv, stay out of Movies and Shows.",
+                    "The page of their movie or show lists them under Extras. Playing one saves no progress.",
+                    "If a movie or an episode was taken for an extra, choose Add back on its row under Ignored in Folders.",
                 ]),
                 new("Match folder",
                 [
@@ -651,7 +658,7 @@ public static class GuideTopics
                 ]),
                 new("Collections and progress",
                 [
-                    "Press and hold a poster: Add to collection, Reset progress (once the title is watched or started), Remove from Recently added (on Home's Recently added row) or Remove from collection (in a collection).",
+                    "Press and hold a poster: Add to collection, Reset progress (once the title is watched or started), Remove from Continue watching or Remove from Recently added (on that row of Home) or Remove from collection (in a collection).",
                     "Collections (bottom of Home): press and hold a collection for Rename collection, Folder colour and Delete collection. Tap the Collections heading for New collection.",
                     "Add titles (in a collection): tap a title to add it. Tap it again to take it out.",
                     "Reorder (on the Collections page and in a collection, while Sort is Custom): press and hold an item and drag it, then tap Done.",

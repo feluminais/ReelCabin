@@ -134,7 +134,7 @@ public class CardMenuTests
         var home = await _world.Home();
 
         Assert.Equal(["Open", "Play", "-", "Mark watched", "Mark unwatched", "Reset progress"], card.MenuEntries().Headers());
-        Assert.Equal(["Open", "Resume", "Play from start", "-", "Mark watched", "Reset progress"], home.ContinueWatching[0].MenuEntries().Headers());
+        Assert.Equal(["Open", "Resume", "Play from start", "-", "Mark watched", "Reset progress", "-", "Remove from Continue watching"], home.ContinueWatching[0].MenuEntries().Headers());
         Assert.Empty(_world.Menu.ForSelection([card], await _world.Grid()));
     }
 
@@ -184,7 +184,7 @@ public class CardMenuTests
         var card = home.ContinueWatching[0];
 
         Assert.Equal(
-            ["Open", "Resume", "Play from start", "-", "Mark episode watched", "Reset episode progress", "Reset show progress", "-", "Add to collection", "-", "Rename", "Change poster", "Fix match", "-", "Media info", "Open in File Explorer", "-", "Hide", "Move to Archive", "Delete from disk"],
+            ["Open", "Resume", "Play from start", "-", "Mark episode watched", "Reset episode progress", "Reset show progress", "-", "Add to collection", "-", "Rename", "Change poster", "Fix match", "-", "Media info", "Open in File Explorer", "-", "Hide", "Remove from Continue watching", "Move to Archive", "Delete from disk"],
             card.MenuEntries().Headers());
 
         await card.MenuEntries().Choose("Mark episode watched");
@@ -260,6 +260,27 @@ public class CardMenuTests
         await _world.Menu.Notice.UndoCommand.ExecuteAsync(null);
 
         Assert.Equal("restore:2", _world.Library.Edits[^1]);
+    }
+
+    [AvaloniaFact]
+    public async Task AContinueWatchingCard_CanBeTakenOffTheList()
+    {
+        _world.Library.Recent.Add(FakeLibrary.Card(2, "Coco"));
+        _world.Library.Continue.Add(FakeLibrary.Resume(3, "Klaus"));
+        var home = await _world.Home();
+        var klaus = home.ContinueWatching[0];
+
+        Assert.DoesNotContain("Remove from Continue watching", home.RecentlyAdded[0].MenuEntries().Headers());
+
+        await klaus.MenuEntries().Choose("Remove from Continue watching");
+
+        Assert.Contains($"dismisscontinue:{klaus.TitleId}", _world.Library.Edits);
+        Assert.Empty(home.ContinueWatching);
+        Assert.Equal("Klaus removed from Continue watching", _world.Menu.Notice.Text);
+
+        await _world.Menu.Notice.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal($"restorecontinue:{klaus.TitleId}", _world.Library.Edits[^1]);
     }
 
     [AvaloniaFact]

@@ -32,6 +32,8 @@ public sealed class AccessTableTests
         { "PUT", "/api/v1/me/password" },
         { "PUT", "/api/v1/me/name" },
         { "GET", "/api/v1/continue" },
+        { "POST", "/api/v1/continue/{f}/dismiss" },
+        { "DELETE", "/api/v1/continue/{f}/dismiss" },
         { "GET", "/api/v1/recent" },
         { "POST", "/api/v1/recent/{f}/dismiss" },
         { "DELETE", "/api/v1/recent/{f}/dismiss" },

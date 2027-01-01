@@ -4,6 +4,10 @@
 
 - Home shows what you started, the next episode of what you finished, and what was added recently. `Q` and `E`
   page through Continue watching, `A` and `D` through Recently added.
+- A title you stopped less than 3 minutes in, or less than 5% into a video under an hour, stays off Continue watching. It
+  still resumes from its own page.
+- With two versions of a show, such as 1080p and 4K, the next episode is the version you were watching when that version has
+  it.
 - The window opens sized to show five titles in each Home row at your UI and tile sizes, or fewer on a small screen. Once
   you resize or maximise it, it opens the way you left it.
 - `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the
@@ -28,8 +32,8 @@
   episode TMDB has no picture for shows a frame of its file, when Windows can play the format. **Settings > Anti-spoiler** turns the pictures off.
 - The title's name and **Back** stay at the top of its page as you scroll down.
 - Right-click a poster (or press the Menu key or `Shift+F10`) to play, mark watched or unwatched, reset progress,
-  rename, change the poster, fix a wrong match, hide or delete a title without opening its page. A Recently added
-  poster can also be removed from that list.
+  rename, change the poster, fix a wrong match, hide or delete a title without opening its page. A Continue watching or
+  Recently added poster can also be removed from its list. On Continue watching the title returns once it is played again.
 - A title's page has its description, length, genres, age rating, directors or creators, writers, producers, countries,
   studios or networks, and cast. **Settings > Title page** chooses what the page of a movie and of a show has. It can also
   list keywords, awards, box office, Rotten Tomatoes and Metacritic scores, the trailer and links to other sites.
@@ -176,10 +180,12 @@ three errors in a row and goes on later.
   with the same name and size that turns up elsewhere in a library folder is relinked automatically.
 - A title whose files were deleted moves to the Archive with its watch history, and Activity says so. It comes back when a
   file for it is found. **Settings > Archive** turns that off: the title then stays in the library, marked missing.
+- Trailers, featurettes, deleted scenes and other extras stay out of Movies and Shows. On the PC with the library, the page
+  of their movie or show lists them under **Extras**, and playing one saves no progress.
 - Each folder on the **Folders** page lists under **Ignored** what it has that is not in the library: folders with no
-  video, and files marked **Not a movie or show**. Each can be moved to another folder or deleted there. A delete goes to
-  the Recycle Bin or is refused. A move never overwrites, and a move to another drive removes the original once the copy
-  is complete.
+  video, files marked **Not a movie or show**, and extras. Each can be moved to another folder or deleted there. A delete
+  goes to the Recycle Bin or is refused. A move never overwrites, and a move to another drive removes the original once
+  the copy is complete.
 - **Delete from disk** is a separate, explicit action, for one title or a selection. It names the files, asks first and
   sends them to the Recycle Bin when Windows allows it (network, removable or oversized files may be deleted permanently).
   The question also says whether the title moves to the Archive or is deleted with its watch history.

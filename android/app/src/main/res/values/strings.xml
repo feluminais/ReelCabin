@@ -171,6 +171,8 @@
     <string name="card_reset_question">Reset progress of \"%1$s\"?</string>
     <string name="card_reset_detail">It becomes unwatched. This can\'t be undone.</string>
     <string name="card_reset">Reset</string>
+    <string name="card_remove_continue">Remove from Continue watching</string>
+    <string name="card_removed_continue">%1$s removed from Continue watching</string>
     <string name="card_remove_recent">Remove from Recently added</string>
     <string name="card_removed_recent">%1$s removed from Recently added</string>
     <string name="saved">Saved</string>

@@ -68,6 +68,23 @@ class CardEditsViewModelTest {
     }
 
     @Test
+    fun RemovedFromContinue_CanBePutBack() = runTest(main) {
+        val test = TestLibrary(this).also(libraries::add)
+        test.routes.on("continue/7/dismiss") { MockResponse().setResponseCode(204) }
+        val vm = viewModels.add(CardEditsViewModel(test.library))
+        val event = async { vm.events.first() }
+
+        vm.onRemoveFromContinue(7, "Heat")
+
+        assertEquals(CardEvent.RemovedFromContinue(7, "Heat"), event.await())
+        assertEquals("POST", test.routes.last("continue/7/dismiss").method)
+
+        vm.onRestoreContinue(7)
+        eventually { test.routes.count("continue/7/dismiss") == 2 }
+        assertEquals("DELETE", test.routes.last("continue/7/dismiss").method)
+    }
+
+    @Test
     fun AFailedEdit_SaysSo() = runTest(main) {
         val test = TestLibrary(this).also(libraries::add)
         test.routes.on("titles/7/progress") { MockResponse().setResponseCode(500) }

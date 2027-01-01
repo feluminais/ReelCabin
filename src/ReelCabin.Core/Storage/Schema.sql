@@ -24,6 +24,9 @@ CREATE TABLE files (
     status      TEXT    NOT NULL DEFAULT 'pending'
                 CHECK (status IN ('pending', 'matched', 'review', 'offline', 'not_media')),
     tags        TEXT,   -- what the file's own tags say, as JSON (Probing.FileTags). Null until ffprobe read it
+    -- 1: a scan set the file aside as a trailer or another extra, with status not_media. 0: it did, and the file was added
+    -- back, so no scan does it again. NULL: neither.
+    extra       INTEGER,
     UNIQUE (folder_id, rel_path)
 );
 CREATE INDEX ix_files_status ON files(status);
@@ -195,6 +198,16 @@ CREATE TABLE recent_dismissed (
     PRIMARY KEY (user_id, title_id)
 );
 CREATE INDEX ix_recent_dismissed_title ON recent_dismissed(title_id);
+
+-- A title the account removed from Continue watching. played_at is the play the list showed then: the title comes back
+-- once it is played after that.
+CREATE TABLE continue_dismissed (
+    user_id   INTEGER NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
+    title_id  INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+    played_at TEXT    NOT NULL,
+    PRIMARY KEY (user_id, title_id)
+);
+CREATE INDEX ix_continue_dismissed_title ON continue_dismissed(title_id);
 
 -- What the person at this PC set over the scanned files (OverrideStore): a display name, a hide, a title's poster. A
 -- row that says none of them is deleted. poster_path is another TMDB image, or a picture copied into the app's data

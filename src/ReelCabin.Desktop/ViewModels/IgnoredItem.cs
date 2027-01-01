@@ -45,7 +45,7 @@ public sealed partial class IgnoredItem : DiskPlace
 
     public string Name { get; }
 
-    /// <summary>A marked file, which can be added back. A folder is back once it holds a video.</summary>
+    /// <summary>A marked file or an extra, which can be added back. A folder is back once it holds a video.</summary>
     public bool IsFile => Entry.FileId is not null;
 
     /// <summary>

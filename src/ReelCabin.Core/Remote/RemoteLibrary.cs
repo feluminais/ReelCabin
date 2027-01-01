@@ -34,6 +34,19 @@ public sealed class RemoteLibrary : ICollectionLibrary, IDisposable
     public IReadOnlyList<ContinueItem> ContinueWatching(int limit, TitleKind? kind = null) =>
         Shelf<ContinueItem>("continue", limit, kind, static item => item.Kind);
 
+    // Not found is an error here: a server too old to have the route answers that too, and the title would stay listed.
+    public void DismissContinue(int titleId)
+    {
+        _client.Send(HttpMethod.Post, Route("continue/{0}/dismiss", titleId));
+        Changed?.Invoke();
+    }
+
+    public void RestoreContinue(int titleId)
+    {
+        _client.Send(HttpMethod.Delete, Route("continue/{0}/dismiss", titleId));
+        Changed?.Invoke();
+    }
+
     public void DismissRecent(int titleId)
     {
         try

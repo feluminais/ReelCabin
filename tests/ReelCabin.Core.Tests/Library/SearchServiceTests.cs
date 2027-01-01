@@ -623,6 +623,8 @@ public sealed class SearchServiceTests : IDisposable
 
         public IReadOnlyList<ContinueItem> ContinueWatching(int limit, TitleKind? kind = null) => throw new NotSupportedException();
 
+        public void DismissContinue(int titleId) => throw new NotSupportedException();
+        public void RestoreContinue(int titleId) => throw new NotSupportedException();
         public void DismissRecent(int titleId) => throw new NotSupportedException();
         public void RestoreRecent(int titleId) => throw new NotSupportedException();
         public void ResetTitles(IReadOnlyCollection<int> titleIds) => throw new NotSupportedException();

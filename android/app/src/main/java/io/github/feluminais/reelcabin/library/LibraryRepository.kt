@@ -280,9 +280,14 @@ public class LibraryRepository(
         return outcome
     }
 
+    /** Takes the title off Continue watching until it is played again, or with [dismissed] false puts it back. */
+    public suspend fun setContinueDismissed(titleId: Int, dismissed: Boolean): Outcome<Unit> = setDismissed("continue", titleId, dismissed)
+
     /** Takes the title off Recently added until a new file of it is added, or with [dismissed] false puts it back. */
-    public suspend fun setRecentDismissed(titleId: Int, dismissed: Boolean): Outcome<Unit> {
-        val outcome = told(apiCall { api.send<Unit>(if (dismissed) "POST" else "DELETE", "recent/$titleId/dismiss") })
+    public suspend fun setRecentDismissed(titleId: Int, dismissed: Boolean): Outcome<Unit> = setDismissed("recent", titleId, dismissed)
+
+    private suspend fun setDismissed(list: String, titleId: Int, dismissed: Boolean): Outcome<Unit> {
+        val outcome = told(apiCall { api.send<Unit>(if (dismissed) "POST" else "DELETE", "$list/$titleId/dismiss") })
         if (outcome is Outcome.Ok) notifyChanged()
         return outcome
     }

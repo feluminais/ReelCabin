@@ -19,6 +19,24 @@ internal static class Library
         api.MapGet("continue", (HttpContext context) =>
             Shelf(context, (limit, kind) => ApiResults.Reread(ViewerLibrary(context, shared).ContinueWatching(limit, kind))));
 
+        api.MapPost("continue/{titleId:int}/dismiss", (HttpContext context, int titleId) =>
+        {
+            var viewer = DeviceAuth.Viewer(context).Viewer;
+            if (!shared.Access.CanReachTitle(viewer, titleId)) return ApiResults.Error(ApiErrorCode.NotFound);
+
+            shared.Owner.ForViewer(viewer).DismissContinue(titleId);
+            return Results.NoContent();
+        });
+
+        api.MapDelete("continue/{titleId:int}/dismiss", (HttpContext context, int titleId) =>
+        {
+            var viewer = DeviceAuth.Viewer(context).Viewer;
+            if (!shared.Access.CanReachTitle(viewer, titleId)) return ApiResults.Error(ApiErrorCode.NotFound);
+
+            shared.Owner.ForViewer(viewer).RestoreContinue(titleId);
+            return Results.NoContent();
+        });
+
         api.MapGet("recent", (HttpContext context) =>
             Shelf(context, (limit, kind) => ApiResults.Reread(ViewerLibrary(context, shared).RecentlyAdded(limit, kind))));
 

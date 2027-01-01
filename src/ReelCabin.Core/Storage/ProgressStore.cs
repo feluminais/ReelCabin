@@ -370,6 +370,28 @@ public sealed class ProgressStore(LibraryDatabase db, TimeProvider? timeProvider
     }
 
     /// <summary>
+    /// Takes the title off Continue watching until it is played after <paramref name="playedAt"/>. Its positions and
+    /// watched marks stay.
+    /// </summary>
+    public void DismissContinue(int userId, int titleId, DateTime playedAt)
+    {
+        using var connection = db.Open();
+        connection.Execute(
+            """
+            INSERT INTO continue_dismissed(user_id, title_id, played_at) VALUES (@userId, @titleId, @playedAt)
+            ON CONFLICT(user_id, title_id) DO UPDATE SET played_at = excluded.played_at
+            """,
+            new { userId, titleId, playedAt = FileStore.FormatTime(new DateTimeOffset(DateTime.SpecifyKind(playedAt, DateTimeKind.Utc))) });
+    }
+
+    /// <summary>Takes back <see cref="DismissContinue"/>: the title is on Continue watching again.</summary>
+    public void RestoreContinue(int userId, int titleId)
+    {
+        using var connection = db.Open();
+        connection.Execute("DELETE FROM continue_dismissed WHERE user_id = @userId AND title_id = @titleId", new { userId, titleId });
+    }
+
+    /// <summary>
     /// Forgets all the account watched of these titles, as if none was ever played: the watched flag and place of
     /// each of their files, a show's own mark, and the marks of episodes and movies, those with no file now included.
     /// When each file was last played stays, as <see cref="ResetProgress"/> keeps it.
