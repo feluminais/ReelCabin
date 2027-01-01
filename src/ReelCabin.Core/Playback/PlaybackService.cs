@@ -22,8 +22,8 @@ public interface IPlaybackService
 
     /// <summary>
     /// Opens a file from the start in the chosen player, to see what it is. Nothing of it is kept: no progress, no watched
-    /// mark, no question at the end. The same goes for a player found running with the file later, for as long as the file
-    /// needs review and until <see cref="PlayAsync"/> plays it.
+    /// mark, no question at the end. The same goes for a player found running with the file later, for as long as the file is
+    /// outside the library (in Needs review, an extra, or not a movie or show) and until <see cref="PlayAsync"/> plays it.
     /// </summary>
     Task PreviewAsync(int fileId, CancellationToken ct);
 
@@ -690,7 +690,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         {
             // Under the gate on the player's event thread: the source must answer without blocking.
             var next = path is null ? null : _source.FindByLocator(path);
-            if (next is { NeedsReview: true } && (playing.Preview || _previewed.ContainsKey(next.FileId))) next = null;
+            if (next is { OutsideLibrary: true } && (playing.Preview || _previewed.ContainsKey(next.FileId))) next = null;
             if (playing.Final || next?.FileId == playing.FileId) return;
 
             try
@@ -998,7 +998,7 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         public string? Locator => locator;
         public long StartStamp => startStamp;
 
-        /// <summary>Opened with <see cref="PreviewAsync"/>: the files that need review keep nothing in this session.</summary>
+        /// <summary>Opened with <see cref="PreviewAsync"/>: files outside the library keep nothing in this session.</summary>
         public bool Preview { get; init; }
 
         // Everything below is guarded by Gate. The file changes when the player moves on to another one. It is

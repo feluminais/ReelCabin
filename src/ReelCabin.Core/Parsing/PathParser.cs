@@ -68,6 +68,9 @@ public static class PathParser
             : BuildMovie(stem, file, fileTitle, folderInfos);
     }
 
+    /// <summary>The folder is only a season: "Season 1", "S02".</summary>
+    internal static bool IsSeasonFolder(string folder) => SeasonFolder.IsMatch(folder);
+
     private static ParsedMedia BuildEpisode(
         ParsedName file, string fileTitle, IReadOnlyList<int> episodes, string[] folders, FolderInfo[] folderInfos)
     {

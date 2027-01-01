@@ -11,12 +11,15 @@ namespace ReelCabin.Core.Library;
 /// </summary>
 internal sealed class LibraryBase
 {
+    private readonly Lazy<ILookup<int, ExtraVideo>> _extrasByTitle;
     private HashSet<int>? _behindLinks;
 
     private LibraryBase(
         IReadOnlyList<LibraryFolder> folders, List<FileEntry> files, Dictionary<int, TitleRow> titles,
-        Dictionary<(TargetKind, int), OverrideRow> overrides, IReadOnlyDictionary<int, int> titlePlaces)
+        Dictionary<(TargetKind, int), OverrideRow> overrides, IReadOnlyDictionary<int, int> titlePlaces,
+        IReadOnlyList<SetAsideFile> extras)
     {
+        _extrasByTitle = new Lazy<ILookup<int, ExtraVideo>>(() => ExtraOwners.Find(extras, files));
         TitlePlaces = titlePlaces;
         Folders = folders;
         Files = files;
@@ -34,6 +37,9 @@ internal sealed class LibraryBase
 
     /// <summary>Each placed title's place in the custom order of the Movies and Shows pages, by title id.</summary>
     public IReadOnlyDictionary<int, int> TitlePlaces { get; }
+
+    /// <summary>The extras on disk by the title they go with, each title's by path. One that goes with no title is in none.</summary>
+    public ILookup<int, ExtraVideo> ExtrasByTitle => _extrasByTitle.Value;
 
     /// <summary>
     /// The files a link brings into their folder. Worked out once per base and only when asked, because it reads the disk,
@@ -125,7 +131,13 @@ internal sealed class LibraryBase
                           || (overrides.TryGetValue((TargetKind.File, file.Id), out var o) && o.Hidden);
         }
 
-        return new LibraryBase(folders, files, titles, overrides, new TitleOrderStore(db).All());
+        var extras = connection.Query<(long Id, long FolderId, string RelPath)>(
+                """
+                SELECT f.id, f.folder_id, f.rel_path FROM files f JOIN folders d ON d.id = f.folder_id
+                WHERE f.status = 'not_media' AND f.extra = 1 AND f.missing = 0 AND d.enabled = 1
+                """)
+            .Select(r => new SetAsideFile((int)r.Id, (int)r.FolderId, r.RelPath)).ToList();
+        return new LibraryBase(folders, files, titles, overrides, new TitleOrderStore(db).All(), extras);
     }
 
     private static TitleFacts? WithFallbackEpisodeCount(

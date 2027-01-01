@@ -441,8 +441,12 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
     public void DeleteUnkeptProvisional()
     {
         using var connection = db.Open();
-        connection.Execute($"DELETE FROM titles WHERE tmdb_id IS NULL AND {Unkept}");
+        DeleteUnkeptProvisional(connection, null);
     }
+
+    /// <summary><see cref="DeleteUnkeptProvisional()"/> inside the caller's transaction.</summary>
+    internal static void DeleteUnkeptProvisional(SqliteConnection connection, SqliteTransaction? transaction) =>
+        connection.Execute($"DELETE FROM titles WHERE tmdb_id IS NULL AND {Unkept}", transaction: transaction);
 
     /// <summary>Deletes those of the titles that nothing keeps any more, inside the caller's transaction.</summary>
     internal static void DeleteUnkept(SqliteConnection connection, SqliteTransaction transaction, IEnumerable<int> titleIds) =>

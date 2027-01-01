@@ -255,6 +255,40 @@ public sealed class EpisodeRowTests : IDisposable
         Assert.All(Rows(page), r => Assert.False(r.ShowsFrame));
     }
 
+    [AvaloniaFact]
+    public async Task Extras_AreListedLast_PlayWithoutProgress_AndHaveTheFilesMenu()
+    {
+        _library.Details[2] = FakeLibrary.Movie(2, "Klaus") with
+        {
+            Files = [new FileView(31, "Klaus", "Klaus.mkv", false, false, 0, 0, false)],
+            Extras = [new ExtraVideo(41, "Klaus-trailer", @"Klaus\Klaus-trailer.mkv"), new ExtraVideo(42, "Making of", @"Klaus\Extras\Making of.mkv")],
+        };
+        _library.Next[2] = 31;
+        var (page, view, window) = await Shown();
+
+        // The movie's only file is the movie itself, so the page lists the extras alone.
+        Assert.Equal([FilesHeader.Extras, .. page.Rows.OfType<ExtraItem>()], page.Rows);
+        Assert.Equal(["Klaus-trailer", "Making of"], page.Rows.OfType<ExtraItem>().Select(e => e.Name));
+        Assert.Equal(TitleViewModel.FilesHeaderHeight + 2 * TitleViewModel.FileRowHeight, page.ListHeight);
+
+        var rows = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("episodeRow")).ToList();
+        Assert.All(rows, r => Assert.Equal(TitleViewModel.FileRowHeight, r.Bounds.Height));
+        rows[1].GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("play")).Command!.Execute(null);
+        await Ui.WaitUntil(() => _t.Playback.Previewed.Count > 0);
+        Assert.Equal([42], _t.Playback.Previewed);
+        Assert.Empty(_t.Playback.Played);
+
+        var more = rows[0].GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("more"));
+        Assert.Equal(["Play", "-", "Media info", "Open in File Explorer"], MoreMenu.Lines(more));
+        FlyoutBase.GetAttachedFlyout(more)!.Hide();
+
+        // A refresh that changes nothing keeps the rows, and with them the button the viewer has focused.
+        var before = page.Rows.ToList();
+        await page.RefreshAsync();
+        Assert.Equal(before, page.Rows);
+        window.Close();
+    }
+
     // ---- The frame of a file ----
 
     private static byte[] Picture(SKColor colour)

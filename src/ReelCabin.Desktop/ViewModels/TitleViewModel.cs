@@ -85,17 +85,18 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     /// <summary>
     /// What the list under the graph shows, flat so it virtualizes: the episodes of <see cref="ListedSeason"/>, then
-    /// <see cref="FilesHeader"/> and the loose files. A refresh changes it row by row.
+    /// <see cref="FilesHeader"/> and the loose files, then the extras under a header of their own. A refresh changes it row
+    /// by row.
     /// </summary>
     public ObservableCollection<object> Rows { get; } = [];
 
     /// <summary>The height of a row in a show's list at 100% size. <see cref="Sizing.UiSizes"/> holds what it is drawn at.</summary>
     public const double RowHeight = 96;
 
-    /// <summary>The same for the files of a movie that has several.</summary>
+    /// <summary>The same for the files of a movie that has several, and for extras.</summary>
     public const double FileRowHeight = 56;
 
-    /// <summary>The height of the "Other files" heading row at 100% size.</summary>
+    /// <summary>The height of the "Other files" and "Extras" heading rows at 100% size.</summary>
     public const double FilesHeaderHeight = 48;
 
     /// <summary>
@@ -449,6 +450,8 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     /// <summary>A movie's only file is the movie itself. List files for shows and for several versions.</summary>
     public bool ShowFiles => Files.Count > 1 || (Files.Count == 1 && _kind == TitleKind.Show);
 
+    private IReadOnlyList<ExtraItem> _extras = [];
+
     public bool HasSeasons => Seasons.Count > 0;
 
     public string HideText => Header.HideText;
@@ -558,6 +561,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             _playFileId = null;
             Seasons = [];
             Files = [];
+            _extras = [];
             _items = [];
             _selected = null;
             ListedSeason = null;
@@ -632,6 +636,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         _items = next;
         Seasons = seasons;
         Files = files;
+        _extras = (d.Extras ?? []).Select(e => _extras.FirstOrDefault(i => i.Extra == e) ?? new ExtraItem(this, e)).ToList();
         OnPropertyChanged(nameof(HasSeasons));
         OnPropertyChanged(nameof(ShowFiles));
 
@@ -1119,12 +1124,18 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         ListedSeason = _selected;
         if (ShowFiles)
         {
-            rows.Add(FilesHeader.Instance);
+            rows.Add(FilesHeader.OtherFiles);
             rows.AddRange(files);
         }
 
+        if (_extras.Count > 0)
+        {
+            rows.Add(FilesHeader.Extras);
+            rows.AddRange(_extras);
+        }
+
         CollectionSync.Sync(Rows, rows);
-        ListHeight = rows.Sum(r => r is FilesHeader ? FilesHeaderHeight : ListsMovieFiles ? FileRowHeight : RowHeight);
+        ListHeight = rows.Sum(r => r is FilesHeader ? FilesHeaderHeight : r is ExtraItem || ListsMovieFiles ? FileRowHeight : RowHeight);
         foreach (var item in files) item.SetDetails(null, null, settled: true);
     }
 
@@ -1210,11 +1221,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     [RelayCommand(CanExecute = nameof(CanPlay))]
     private async Task PlayAsync()
     {
-        if (_playerKnown && _playerName is null)
-        {
-            _nav.OpenSettings();
-            return;
-        }
+        if (SentToSettings()) return;
 
         if (_playFileId is { } file) await _s.Launcher.PlayAsync(file);
     }
@@ -1261,13 +1268,21 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     /// <param name="playerId">The player for this one start. Null for the one Play names.</param>
     internal Task PlayFileAsync(int fileId, string? playerId = null, bool fromStart = false)
     {
-        if (playerId is null && _playerKnown && _playerName is null)
-        {
-            _nav.OpenSettings();
-            return Task.CompletedTask;
-        }
+        if (playerId is null && SentToSettings()) return Task.CompletedTask;
 
         return _s.Launcher.PlayAsync(fileId, playerId, fromStart);
+    }
+
+    /// <summary>Plays an extra from the start. Nothing of it is kept.</summary>
+    internal Task PlayExtraAsync(int fileId) => SentToSettings() ? Task.CompletedTask : _s.Launcher.PreviewAsync(fileId);
+
+    // With no player to play in, Play opens Settings, where one is chosen.
+    private bool SentToSettings()
+    {
+        if (!_playerKnown || _playerName is not null) return false;
+
+        _nav.OpenSettings();
+        return true;
     }
 
     /// <summary>Shows the title's files in File Explorer.</summary>
@@ -1281,7 +1296,19 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     /// <summary>The files are on this PC, so a row's menu offers File Explorer.</summary>
     internal bool FilesHere => _s.FilesHere;
 
-    internal Task RevealFileAsync(int fileId) => _s.RevealAsync(_ => [fileId]);
+    private Task RevealFileAsync(int fileId) => _s.RevealAsync(_ => [fileId]);
+
+    /// <summary>Media info and File Explorer, for a file on this PC.</summary>
+    internal IReadOnlyList<MenuEntry> FileMenu(int fileId, string name, bool missing)
+    {
+        if (!FilesHere) return [];
+
+        var file = new List<MenuEntry>(2);
+        if (!missing) file.Add(new("Media info", () => ShowFileMediaInfoAsync(fileId, name)));
+        file.Add(new(TitleServices.RevealEntry, () => RevealFileAsync(fileId)));
+        return file;
+    }
+
 
     /// <summary>"Watch together" shows: this run has rooms, and Play has a file to start.</summary>
     public bool CanWatchTogether => CanStartRooms && _playFileId is not null;

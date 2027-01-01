@@ -18,7 +18,8 @@ public sealed record MediaFileRow(
     ParsedMedia Parsed,
     string Status,
     double? DurationS,
-    FileTags? Tags = null);
+    FileTags? Tags = null,
+    bool IsExtra = false);
 
 /// <summary>
 /// Read access to the files table. The scanner owns the writes. Besides it, rows go only when files leave the library
@@ -28,7 +29,7 @@ public sealed class FileStore(LibraryDatabase db)
 {
     private const string Select =
         "SELECT id, folder_id AS FolderId, rel_path AS RelPath, size, first_seen AS FirstSeen, missing, " +
-        "parsed_json AS ParsedJson, status, duration_s AS DurationS, tags FROM files";
+        "parsed_json AS ParsedJson, status, duration_s AS DurationS, tags, extra FROM files";
 
     public MediaFileRow? Get(int id)
     {
@@ -179,8 +180,11 @@ public sealed class FileStore(LibraryDatabase db)
         return marked;
     }
 
-    /// <summary>The files marked "not a movie or show", by folder and path.</summary>
-    public IReadOnlyList<MediaFileRow> NotMedia() => ByStatus("not_media")
+    /// <summary>
+    /// The files marked "not a movie or show" and the extras the scans set aside, by folder and path. An extra that is gone
+    /// from the disk is left out: nobody marked it, so nobody has to clear it up.
+    /// </summary>
+    public IReadOnlyList<MediaFileRow> NotMedia() => ByStatus("not_media").Where(f => !(f.IsExtra && f.Missing))
         .OrderBy(f => f.FolderId).ThenBy(f => f.RelPath, StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>Every file linked to the title, missing ones and those in a folder that is switched off included.</summary>
@@ -193,11 +197,16 @@ public sealed class FileStore(LibraryDatabase db)
             .Select(r => ((int)r.Id, (int)r.FolderId)).ToList();
     }
 
-    /// <summary>Sends a file marked "not a movie or show" back to identification. False when it is not marked so.</summary>
+    /// <summary>
+    /// Sends a file marked "not a movie or show", or set aside as an extra, back to identification. No scan sets such an
+    /// extra aside again. False when it is neither.
+    /// </summary>
     public bool RestoreNotMedia(int id)
     {
         using var connection = db.Open();
-        return connection.Execute("UPDATE files SET status = 'pending' WHERE id = @id AND status = 'not_media'", new { id }) == 1;
+        return connection.Execute(
+            "UPDATE files SET status = 'pending', extra = CASE WHEN extra = 1 THEN 0 ELSE extra END WHERE id = @id AND status = 'not_media'",
+            new { id }) == 1;
     }
 
     /// <summary>The file's absolute path on disk.</summary>
@@ -230,9 +239,10 @@ public sealed class FileStore(LibraryDatabase db)
         public string Status { get; set; } = "";
         public double? DurationS { get; set; }
         public string? Tags { get; set; }
+        public long? Extra { get; set; }
 
         public MediaFileRow ToRow() => new(
             (int)Id, (int)FolderId, RelPath, Size, ParseTime(FirstSeen), Missing != 0,
-            Storage.ParsedJson.Deserialize(ParsedJson), Status, DurationS, FileTagsJson.Deserialize(Tags));
+            Storage.ParsedJson.Deserialize(ParsedJson), Status, DurationS, FileTagsJson.Deserialize(Tags), Status == "not_media" && Extra == 1);
     }
 }

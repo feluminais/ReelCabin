@@ -783,7 +783,41 @@
                 </DataTemplate>
 
                     <DataTemplate DataType="vm:FilesHeader">
-                    <TextBlock Classes="rowTitle" Text="Other files" Height="{DynamicResource FilesHeaderHeight}" Padding="0,18,0,0" />
+                    <TextBlock Classes="rowTitle" Text="{Binding Text}" Height="{DynamicResource FilesHeaderHeight}" Padding="0,18,0,0" />
+                </DataTemplate>
+
+                    <!-- One extra: its name and file, and the row's buttons, in the columns of the rows above. -->
+                    <DataTemplate DataType="vm:ExtraItem">
+                    <Border Classes="episodeRow compact">
+                        <Border.ContextMenu>
+                            <ContextMenu />
+                        </Border.ContextMenu>
+                        <Grid ColumnDefinitions="3,Auto,*,Auto">
+                            <Panel Grid.Column="1" Width="{DynamicResource EpisodeLabelWidth}" />
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Classes="episodeName" Text="{Binding Name}" TextTrimming="CharacterEllipsis" PointerEntered="OnCutTextPointerEntered" />
+                                <TextBlock Classes="muted" FontSize="{DynamicResource SmallFontSize}" Text="{Binding RelPath}" TextTrimming="CharacterEllipsis"
+                                           PointerEntered="OnCutTextPointerEntered" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,4,0">
+                                <Panel MinWidth="{DynamicResource EpisodePlayWidth}">
+                                    <Button Classes="rowAction play" Command="{Binding PlayCommand}" AutomationProperties.Name="Play">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Path Data="{StaticResource IconPlay}" Stretch="Uniform" Width="8" Height="9" VerticalAlignment="Center"
+                                                  Fill="{Binding $parent[ContentPresenter].Foreground}" />
+                                            <TextBlock Text="Play" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </Panel>
+                                <Panel Width="32" />
+                                <Panel Width="32">
+                                    <Button Classes="icon more" Click="OnEpisodeMoreClick" ToolTip.Tip="More actions" AutomationProperties.Name="More actions">
+                                        <Path Classes="iconFill" Data="{StaticResource IconMoreDots}" />
+                                    </Button>
+                                </Panel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                 </DataTemplate>
                 </ItemsControl.DataTemplates>
             </ItemsControl>

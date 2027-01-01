@@ -73,9 +73,18 @@ public sealed partial class FolderItem : DiskPlace
             .ToList();
         if (!Ignored.SequenceEqual(items)) Ignored = items;
 
+        // The heading says why for the folders if there are any, else for the marked files, else for the extras.
+        var extras = (row.NotMedia ?? []).Where(f => f.IsExtra).Select(f => f.FileId).ToHashSet();
         var hasFolders = row.IgnoredFolders.Count > 0;
-        IgnoredReason = hasFolders ? "no video" : "not a movie or show";
-        foreach (var item in Ignored) item.Explain(item.IsFile && hasFolders ? "Not a movie or show" : null);
+        var onlyExtras = !hasFolders && extras.Count == Ignored.Count;
+        IgnoredReason = hasFolders ? "no video" : onlyExtras ? "trailers and extras" : "not a movie or show";
+        foreach (var item in Ignored)
+        {
+            item.Explain(item.Entry.FileId is not { } file ? null
+                : extras.Contains(file) ? onlyExtras ? null : "Extra"
+                : hasFolders ? "Not a movie or show"
+                : null);
+        }
     }
 
     /// <summary>"3 shows, 12 movies": what the folder holds, not how many files. Null while none of its files has a title yet.</summary>
@@ -126,7 +135,7 @@ public sealed partial class FolderItem : DiskPlace
     [ObservableProperty]
     public partial double ScanPercent { get; private set; }
 
-    /// <summary>The folder's files marked "not a movie or show", then its folders with no video.</summary>
+    /// <summary>The folder's files marked "not a movie or show" and its extras, then its folders with no video.</summary>
     public IReadOnlyList<IgnoredItem> Ignored { get; private set; }
 
     public bool HasIgnored => Ignored.Count > 0;

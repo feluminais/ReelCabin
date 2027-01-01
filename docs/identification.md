@@ -26,6 +26,18 @@ whichever season TMDB lists them in.
 A movie inside a show folder is identified as a movie. Folders with no video, partial downloads and sample files are
 ignored, and the Folders view says why.
 
+Extras are not identified. A video counts as one when it is:
+
+- in a folder named `Trailers`, `Extras`, `Extra`, `Featurettes`, `Behind the Scenes`, `Deleted Scenes` or `Interviews`,
+  inside a folder that has the movie or the episodes in it or in its season folders,
+- named with `-trailer`, `.trailer`, `_trailer`, `-featurette`, `-behindthescenes`, `-deleted`, `-deletedscene` or
+  `-interview` at the end, beside another video,
+- an anime opening or ending without credits (`NCOP`, `NCED`).
+
+The page of the movie or show it is stored with lists it under **Extras**. In a folder of several movies it goes with the
+one whose file name its own name starts with. Under **Ignored** on the Folders page, **Add back** identifies an extra like
+any other file, and later scans leave it in the library. A file matched by hand is never taken for an extra.
+
 New files get a title from their name while offline and are identified when the connection returns.
 
 ## When files move or change

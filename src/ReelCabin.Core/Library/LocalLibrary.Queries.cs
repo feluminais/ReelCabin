@@ -221,7 +221,8 @@ public sealed partial class LocalLibrary
             seasons, loose, UpdatedOf(title), title.TmdbRating, title.ImdbRating, title.RatingFrom,
             files.Any(f => f.PickedByHand), snapshot.MarkedShows.ContainsKey(titleId), CanRemove(files, unread),
             snapshot.MarkedShows.ContainsKey(titleId) || IsTitleWatched(snapshot, title, files), RuntimeOf(title, files),
-            title.Facts, title.TmdbVotes, title.ImdbVotes, ArchiveOf(title, files, unread));
+            title.Facts, title.TmdbVotes, title.ImdbVotes, ArchiveOf(title, files, unread),
+            snapshot.SeesHidden ? [.. snapshot.Library.ExtrasByTitle[titleId]] : null);
     }
 
     private static ArchiveState? ArchiveOf(TitleRow title, List<FileEntry> files, HashSet<int> unread) =>
@@ -338,7 +339,7 @@ public sealed partial class LocalLibrary
     {
         var snapshot = Snapshot();
         var counts = snapshot.FileCountByFolder;
-        var notMedia = _files.NotMedia().ToLookup(f => f.FolderId, f => new NotMediaFile(f.Id, f.RelPath));
+        var notMedia = _files.NotMedia().ToLookup(f => f.FolderId, f => new NotMediaFile(f.Id, f.RelPath, f.IsExtra));
         return snapshot.Folders.Select(folder =>
         {
             var scan = _scans.GetValueOrDefault(folder.Id);

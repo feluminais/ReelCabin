@@ -168,6 +168,7 @@ public sealed record ContinueItem(
 /// <param name="Watched">The title is watched, as <see cref="TitleCard.Watched"/> says.</param>
 /// <param name="RuntimeMin">A movie's length in minutes: what the source lists, else the length of its file once played. Null for a show.</param>
 /// <param name="Archive">Null for a title that is not archived. The Archive is the owner's, so no viewer is sent it.</param>
+/// <param name="Extras">The extras on disk that go with the title. Null for a viewer: what a scan set aside is not shared.</param>
 public sealed record TitleDetailsView(
     int TitleId,
     TitleKind Kind,
@@ -195,7 +196,11 @@ public sealed record TitleDetailsView(
     TitleFacts? Facts = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int TmdbVotes = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0,
-    [property: JsonIgnore] ArchiveState? Archive = null);
+    [property: JsonIgnore] ArchiveState? Archive = null,
+    [property: JsonIgnore] IReadOnlyList<ExtraVideo>? Extras = null);
+
+/// <summary>A trailer, featurette or other extra that a scan set aside from the library.</summary>
+public sealed record ExtraVideo(int FileId, string Name, string RelPath);
 
 /// <param name="Id">The target id for <see cref="TargetKind.Season"/> edits.</param>
 public sealed record SeasonView(int Id, int Number, string Name, bool Hidden, IReadOnlyList<EpisodeRow> Episodes);
@@ -319,7 +324,7 @@ public sealed record FolderMatchProposal(
 /// <param name="IgnoredFolders">Top-level folders with no video below them ("Ignored: no video"), as relative paths.</param>
 /// <param name="ShowCount">Shows the folder's files belong to. A show spread over several folders counts in each.</param>
 /// <param name="MovieCount">Movies the folder's files belong to.</param>
-/// <param name="NotMedia">The folder's files marked "not a movie or show", by path.</param>
+/// <param name="NotMedia">The folder's files marked "not a movie or show" and its extras, by path.</param>
 public sealed record FolderRow(
     int Id,
     string Path,
@@ -332,8 +337,11 @@ public sealed record FolderRow(
     int MovieCount = 0,
     IReadOnlyList<NotMediaFile>? NotMedia = null);
 
-/// <summary>A file the user marked "not a movie or show". <see cref="ILibrary.RestoreNotMedia"/> takes the mark back.</summary>
-public sealed record NotMediaFile(int FileId, string RelPath);
+/// <summary>
+/// A file the user marked "not a movie or show", or an extra a scan set aside. <see cref="ILibrary.RestoreNotMedia"/> puts it
+/// back in the library.
+/// </summary>
+public sealed record NotMediaFile(int FileId, string RelPath, bool IsExtra = false);
 
 /// <param name="MayDeletePermanently">
 /// The file is not on a fixed local disk (network or removable drive), where Windows may delete for good instead of

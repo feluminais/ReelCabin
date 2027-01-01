@@ -483,7 +483,7 @@ public sealed class LocalLibraryTests : IDisposable
         var show = ShowTitle("Lost", 4607, 3, 2);
         var e2 = await Linked(@"Lost\Season 1\Lost.S01E02.mkv", show, (1, 2));
         var s2e1 = await Linked(@"Lost\Season 2\Lost.S02E01.mkv", show, (2, 1));
-        await Linked(@"Lost\Extras\Lost.Unknown.mkv", show);
+        await Linked(@"Lost\Lost.Unknown.mkv", show);
         Played(e2, 321, 2700, false, 10);
         Played(s2e1, 0, 2700, true, 11);
 

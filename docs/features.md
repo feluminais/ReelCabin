@@ -180,10 +180,12 @@ three errors in a row and goes on later.
   with the same name and size that turns up elsewhere in a library folder is relinked automatically.
 - A title whose files were deleted moves to the Archive with its watch history, and Activity says so. It comes back when a
   file for it is found. **Settings > Archive** turns that off: the title then stays in the library, marked missing.
+- Trailers, featurettes, deleted scenes and other extras stay out of Movies and Shows. On the PC with the library, the page
+  of their movie or show lists them under **Extras**, and playing one saves no progress.
 - Each folder on the **Folders** page lists under **Ignored** what it has that is not in the library: folders with no
-  video, and files marked **Not a movie or show**. Each can be moved to another folder or deleted there. A delete goes to
-  the Recycle Bin or is refused. A move never overwrites, and a move to another drive removes the original once the copy
-  is complete.
+  video, files marked **Not a movie or show**, and extras. Each can be moved to another folder or deleted there. A delete
+  goes to the Recycle Bin or is refused. A move never overwrites, and a move to another drive removes the original once
+  the copy is complete.
 - **Delete from disk** is a separate, explicit action, for one title or a selection. It names the files, asks first and
   sends them to the Recycle Bin when Windows allows it (network, removable or oversized files may be deleted permanently).
   The question also says whether the title moves to the Archive or is deleted with its watch history.

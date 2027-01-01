@@ -21,6 +21,9 @@ namespace ReelCabin.Core.Scanning;
 /// <para>
 /// A subfolder that can't be read is left out of the scan: its rows stay as they are, and one warning names it.
 /// </para>
+/// <para>
+/// Trailers and other extras get a row too, set aside from the library (<see cref="ExtraFiles"/>).
+/// </para>
 /// </summary>
 public sealed class LibraryScanner(LibraryDatabase db, ActivityHub hub, TimeProvider? timeProvider = null)
 {
@@ -320,7 +323,15 @@ public sealed class LibraryScanner(LibraryDatabase db, ActivityHub hub, TimeProv
         foreach (var move in ruleMoves)
             MatchStore.MoveRule(connection, transaction, move.FromFolderId, move.FromShowFolder, move.ToFolderId, move.ToShowFolder, move.ParsedTitle);
 
+        var extras = ExtraFiles.SetAside(connection, transaction, folder.Id, videos.ConvertAll(v => v.RelPath), now);
         transaction.Commit();
+        if (extras > 0)
+        {
+            hub.Log(ActivityLevel.Info,
+                extras == 1 ? "1 extra found" : string.Create(CultureInfo.InvariantCulture, $"{extras} extras found"),
+                "Listed on the title page and under Ignored in Folders.");
+        }
+
         if (relinked > 0)
         {
             hub.Log(ActivityLevel.Info,

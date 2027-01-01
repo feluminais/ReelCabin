@@ -103,6 +103,26 @@ public sealed class FoldersIgnoredTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Extras_SayWhatTheyAre_AndCanBeAddedBack()
+    {
+        var (page, _) = await Open(@"Heat\Heat (1995).mkv", @"Heat\Heat-trailer.mkv", "bonus.mkv");
+        var folder = page.Folders[0];
+        Assert.Equal(("Ignored (1)", "trailers and extras"), (folder.IgnoredTitle, folder.IgnoredReason));
+        Assert.Equal("Heat", Item(page, "Heat-trailer.mkv").Note);
+
+        await Mark(page, "bonus.mkv");
+
+        Assert.Equal("not a movie or show", folder.IgnoredReason);
+        Assert.Equal("Extra · Heat", Item(page, "Heat-trailer.mkv").Note);
+        Assert.Null(Item(page, "bonus.mkv").Note);
+
+        await page.AddBackCommand.ExecuteAsync(Item(page, "Heat-trailer.mkv"));
+        await Settle(page);
+
+        Assert.Equal(["bonus.mkv"], folder.Ignored.Select(i => i.Name));
+    }
+
+    [AvaloniaFact]
     public async Task ALongList_StartsFolded_AndStaysAsChosenOverAReload()
     {
         var (page, _) = await Open([.. Enumerable.Range(1, 7).Select(i => $@"App {i}\readme.txt")]);

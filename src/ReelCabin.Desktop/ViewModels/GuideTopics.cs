@@ -190,10 +190,10 @@ public static class GuideTopics
                     [8, 18, 8])),
                 new("Ignored",
                 [
-                    "Under a folder: lists its folders with no video and its files marked Not a movie or show.",
+                    "Under a folder: lists its folders with no video, its files marked Not a movie or show, and its trailers and extras.",
                     "Move (the folder with an arrow): asks for another folder and moves the item there.",
                     "Delete (the bin): asks, then sends the item to the Recycle Bin.",
-                    "Add back (on a marked file): identifies it again.",
+                    "Add back (on a file): identifies it again. An extra then stays in the library.",
                 ]),
                 new("Notes",
                 [
@@ -433,6 +433,12 @@ public static class GuideTopics
                 [
                     "For a sample, a clip or another stray file: choose Not a movie or show in More actions (⋯), or on its row in Needs review.",
                     "The file stays out of the library. To identify it again, choose Add back on its row under Ignored in Folders.",
+                ]),
+                new("Trailers and extras",
+                [
+                    "Videos in a folder named Trailers, Extras, Featurettes, Behind the Scenes, Deleted Scenes or Interviews, or named like Heat-trailer.mkv, stay out of Movies and Shows.",
+                    "The page of their movie or show lists them under Extras. Playing one saves no progress.",
+                    "If a movie or an episode was taken for an extra, choose Add back on its row under Ignored in Folders.",
                 ]),
                 new("Match folder",
                 [
