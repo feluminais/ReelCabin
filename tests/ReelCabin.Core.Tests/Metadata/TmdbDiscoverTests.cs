@@ -147,5 +147,6 @@ public sealed class TmdbDiscoverTests
         Assert.Single(found);
         Assert.Equal(3, _asked.Count);
         Assert.Contains("&page=3&", _asked[^1].Query, StringComparison.Ordinal);
+        Assert.All(_asked, uri => Assert.Single(uri.Query.Split('&', '?'), part => part.StartsWith("language=", StringComparison.Ordinal))); // TMDB answers 400 to a parameter sent twice
     }
 }

@@ -88,14 +88,14 @@
                     <ItemsRepeater x:Name="Cards" ItemsSource="{Binding Items}">
                         <ItemsRepeater.Layout>
                             <!-- The cell size follows the poster size resources. PosterRepeater binds them. -->
-                            <UniformGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
+                            <controls:PosterGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
                         </ItemsRepeater.Layout>
                     </ItemsRepeater>
                     <TextBlock Classes="rowTitle" Text="Saved" Margin="0,8,0,16" IsVisible="{Binding HasSaved}" />
                     <ItemsRepeater x:Name="SavedCards" ItemsSource="{Binding Saved}" IsVisible="{Binding HasSaved}"
                                    ItemTemplate="{StaticResource Card}">
                         <ItemsRepeater.Layout>
-                            <UniformGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
+                            <controls:PosterGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
                         </ItemsRepeater.Layout>
                     </ItemsRepeater>
                 </StackPanel>
