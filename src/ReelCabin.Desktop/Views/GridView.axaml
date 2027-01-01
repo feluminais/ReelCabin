@@ -39,7 +39,7 @@
                 <ItemsRepeater x:Name="Cards" ItemsSource="{Binding Items}">
                     <ItemsRepeater.Layout>
                         <!-- The cell size follows the poster size resources. GridView binds them. -->
-                        <UniformGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
+                        <controls:PosterGridLayout MinItemWidth="176" MinItemHeight="304" ItemsStretch="None" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:PosterCardViewModel">
