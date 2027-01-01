@@ -16,15 +16,26 @@ public sealed class TmdbDiscoverTests
     private readonly List<Uri> _asked = [];
     private readonly TmdbClient _client;
 
-    public TmdbDiscoverTests() => _client = new TmdbClient(new HttpClient(new StubHandler((_, request) =>
+    public TmdbDiscoverTests() => _client = new TmdbClient(new HttpClient(new Held(new StubHandler((_, request) =>
     {
         _asked.Add(request.RequestUri!);
         if (_failing is { } page && request.RequestUri!.Query.Contains($"page={page}", StringComparison.Ordinal))
             return new HttpResponseMessage(HttpStatusCode.InternalServerError);
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Answer(request.RequestUri!), Encoding.UTF8, "application/json") };
-    })), () => "0123456789abcdef0123456789abcdef", new ActivityHub());
+    }), () => _answering)), () => "0123456789abcdef0123456789abcdef", new ActivityHub());
 
     private int? _failing;
+    private Task _answering = Task.CompletedTask;
+
+    private sealed class Held(HttpMessageHandler inner, Func<Task> until) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var answer = await base.SendAsync(request, cancellationToken);
+            await until().WaitAsync(cancellationToken);
+            return answer;
+        }
+    }
 
     private string Answer(Uri asked) => asked.AbsolutePath switch
     {
@@ -165,5 +176,39 @@ public sealed class TmdbDiscoverTests
 
         Assert.Equal([10], found.Titles.Select(c => c.TmdbId));
         Assert.Equal((UnavailableReason.ServerError, (ApiService?)ApiService.Tmdb), (found.Problem?.Reason, found.Problem?.Service));
+    }
+
+    [Fact]
+    public async Task APersonsMoviesAndShows_AreReadFromOneAnswer()
+    {
+        await _client.GetGenresAsync(Ct);
+        var answer = new TaskCompletionSource();
+        _answering = answer.Task;
+        var theirs = new DiscoverQuery(new TitleFilter(Actor: "Ann", Genre: "Crime"), 7, Acting: true);
+
+        var movies = _client.DiscoverAsync(TitleKind.Movie, theirs, Ct);
+        var shows = _client.DiscoverAsync(TitleKind.Show, theirs, Ct);
+        answer.SetResult();
+
+        Assert.Equal([10, 11], (await movies).Titles.Select(c => c.TmdbId));
+        Assert.Equal([20], (await shows).Titles.Select(c => c.TmdbId));
+        Assert.Single(_asked, uri => uri.AbsolutePath == "/3/person/7/combined_credits");
+    }
+
+    [Fact]
+    public async Task LeavingOnePage_DoesNotStopThePersonsTitlesAnotherPageWaitsFor()
+    {
+        var answer = new TaskCompletionSource();
+        _answering = answer.Task;
+        using var leaving = new CancellationTokenSource();
+        var theirs = new DiscoverQuery(new TitleFilter(Actor: "Ann", Language: "en"), 7, Acting: true);
+
+        var left = _client.DiscoverAsync(TitleKind.Movie, theirs, leaving.Token);
+        var open = _client.DiscoverAsync(TitleKind.Movie, theirs, Ct);
+        await leaving.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => left);
+        answer.SetResult();
+
+        Assert.Equal([10], (await open).Titles.Select(c => c.TmdbId));
     }
 }

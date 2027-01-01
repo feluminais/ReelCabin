@@ -136,6 +136,41 @@ public sealed class TitleCastTests : IDisposable
     }
 
     [Fact]
+    public async Task ATitleASourceCouldNotFill_IsReadAgainOnlyAfterAWhile()
+    {
+        var cache = WithASourceThatFails(new MetadataProblem(UnavailableReason.ServerError, ApiService.Omdb));
+
+        for (var open = 0; open < 3; open++) await cache.GetTitleWithCastAsync(949, TitleKind.Movie, Ct);
+        Assert.Single(_source.TitleFetches);
+
+        _clock.Advance(MetadataCache.RecheckPause);
+        await cache.GetTitleWithCastAsync(949, TitleKind.Movie, Ct);
+        Assert.Equal(2, _source.TitleFetches.Count);
+    }
+
+    [Fact]
+    public async Task ATitleASourceCouldNotFill_WaitsAsLongAsTheSourceAsks()
+    {
+        var cache = WithASourceThatFails(new MetadataProblem(UnavailableReason.RateLimited, ApiService.Omdb, _clock.GetUtcNow().AddHours(1)));
+        await cache.GetTitleWithCastAsync(949, TitleKind.Movie, Ct);
+
+        _clock.Advance(TimeSpan.FromMinutes(59));
+        await cache.GetTitleWithCastAsync(949, TitleKind.Movie, Ct);
+        Assert.Single(_source.TitleFetches);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await cache.GetTitleWithCastAsync(949, TitleKind.Movie, Ct);
+        Assert.Equal(2, _source.TitleFetches.Count);
+    }
+
+    private MetadataCache WithASourceThatFails(MetadataProblem problem)
+    {
+        _source.OnTitle(Movie(Two) with { Unfilled = problem });
+        var store = new MetadataCacheStore(new LibraryDatabase(Path.Combine(_dir, "library.db")), _clock);
+        return new MetadataCache(_source, store, (_, _) => true, () => RatingSource.Tmdb, time: _clock, lacks: _ => true);
+    }
+
+    [Fact]
     public async Task APersonsCredits_CarryTheirPart_PreferringAVoicePart_OncePerTitle()
     {
         const string json = """

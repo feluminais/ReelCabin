@@ -179,17 +179,13 @@ public sealed class ImageCache(
             RememberFailure(name);
             return null;
         }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
         {
             // The image host is not the metadata service: this picture failed, and whether the app is online is for
             // the probe to say.
             host.Failed();
             RememberFailure(name);
             connectivity.CheckSoon();
-            return null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
             return null;
         }
         finally

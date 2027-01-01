@@ -17,6 +17,8 @@ public sealed partial class TmdbClient
     // The ids behind the names of keywords and companies, looked up once a run.
     private readonly ConcurrentDictionary<(string Path, string Name), IReadOnlyList<int>> _ids = new();
 
+    private readonly ConcurrentDictionary<int, Lazy<Task<TmdbPersonCredits>>> _credits = new();
+
     /// <summary>The first titles in the order asked for, or none when TMDB has no way to list them by this filter.</summary>
     public async Task<DiscoveredTitles> DiscoverAsync(TitleKind kind, DiscoverQuery query, CancellationToken ct)
     {
@@ -40,8 +42,7 @@ public sealed partial class TmdbClient
         {
             if (needsDiscover && kind == TitleKind.Show) return new([]); // Discover finds no show by a person
 
-            var credits = await GetAsync<TmdbPersonCredits>(
-                $"/3/person/{person.ToString(CultureInfo.InvariantCulture)}/combined_credits", [], ct).ConfigureAwait(false);
+            var credits = await CreditsAsync(person, ct).ConfigureAwait(false);
             var cast = query.Acting || !query.Directing ? credits.Cast ?? [] : [];
             var crew = query.Directing || !query.Acting ? (credits.Crew ?? []).Where(c => c.Job is "Director" or "Creator") : [];
             var theirs = cast.Concat(crew).Where(item => KindOf(item.MediaType) == kind && Matches(item))
@@ -63,6 +64,27 @@ public sealed partial class TmdbClient
         }
 
         return await ListAsync(kind, query, genres, ct).ConfigureAwait(false);
+    }
+
+    // A page asks for a person's movies and shows at the same time, and one answer holds both. The request does not take
+    // the first caller's token, so that caller leaving does not fail the other.
+    private Task<TmdbPersonCredits> CreditsAsync(int personId, CancellationToken ct)
+    {
+        var created = new Lazy<Task<TmdbPersonCredits>>(() => GetAsync<TmdbPersonCredits>(
+            $"/3/person/{personId.ToString(CultureInfo.InvariantCulture)}/combined_credits", [], CancellationToken.None));
+        var entry = _credits.GetOrAdd(personId, created);
+        if (ReferenceEquals(entry, created))
+        {
+            _ = entry.Value.ContinueWith(
+                done =>
+                {
+                    _ = done.Exception; // everyone who asked may have left
+                    _credits.TryRemove(KeyValuePair.Create(personId, entry));
+                },
+                CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+
+        return entry.Value.WaitAsync(ct);
     }
 
     private async Task<DiscoveredTitles> ListAsync(TitleKind kind, DiscoverQuery asked, IReadOnlyList<int> genres, CancellationToken ct)

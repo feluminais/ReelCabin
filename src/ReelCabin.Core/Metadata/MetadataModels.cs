@@ -384,6 +384,10 @@ public sealed record EpisodeDetails(
     string? ImdbId = null,
     ImdbOrigin? ImdbFrom = null)
 {
+    /// <summary>OMDb was asked for the description, since the season last came from its source. It may have none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OverviewAsked { get; init; }
+
     /// <summary>The IMDb rating came from the IMDb pack.</summary>
     [JsonIgnore]
     public bool ImdbFromFile => ImdbRating is not null && ImdbFrom == ImdbOrigin.File;
