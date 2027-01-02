@@ -13,7 +13,6 @@ using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
 using ReelCabin.Desktop.Sharing;
 using ReelCabin.Server;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ReelCabin.Desktop.Tests.Support;
@@ -220,22 +219,9 @@ internal sealed class SharingWorld : IAsyncDisposable
         Streams.CloseAll();
         await Sharing.StopForExitAsync();
         foreach (var disposable in _disposables) disposable.Dispose();
+        var database = Services.GetRequiredService<LibraryDatabase>();
         await Services.DisposeAsync();
-
-        // Pooled connections keep library.db open, and a request may still be finishing.
-        for (var attempt = 1; ; attempt++)
-        {
-            SqliteConnection.ClearAllPools();
-            try
-            {
-                Directory.Delete(_dir, recursive: true);
-                return;
-            }
-            catch (IOException) when (attempt < 50)
-            {
-                await Task.Delay(20);
-            }
-        }
+        await DataFolder.DeleteAsync(_dir, database);
     }
 
     private sealed class NoNetwork : HttpMessageHandler

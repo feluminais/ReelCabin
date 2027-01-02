@@ -20,26 +20,9 @@ namespace ReelCabin.Desktop.Tests;
 public sealed class AppHostTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("reelcabin-host-").FullName;
+    private readonly List<LibraryDatabase> _databases = [];
 
-    public void Dispose() => DeleteDataFolder(_dir);
-
-    private static void DeleteDataFolder(string dir)
-    {
-        // Pooled connections keep library.db open, and a query the shell started may still be finishing.
-        for (var attempt = 1; ; attempt++)
-        {
-            SqliteConnection.ClearAllPools();
-            try
-            {
-                Directory.Delete(dir, recursive: true);
-                return;
-            }
-            catch (IOException) when (attempt < 50)
-            {
-                Thread.Sleep(20);
-            }
-        }
-    }
+    public void Dispose() => DataFolder.DeleteAsync(_dir, _databases).GetAwaiter().GetResult();
 
     private sealed class NoNetwork : HttpMessageHandler
     {
@@ -50,12 +33,13 @@ public sealed class AppHostTests : IDisposable
     /// <param name="watcherClock">The folder watcher's own clock. Null leaves the app's watcher as composed.</param>
     private ServiceProvider Build(
         string databasePath, TimeProvider? folderClock = null, TimeProvider? watcherClock = null) =>
-        Compose(_dir, databasePath, folderClock, watcherClock);
+        Compose(_dir, _databases, databasePath, folderClock, watcherClock);
 
     private static ServiceProvider Compose(
-        string dir, string databasePath, TimeProvider? folderClock, TimeProvider? watcherClock) => Composition.Build(
-        new DataPaths(databasePath, Path.Combine(dir, "settings.json"), Path.Combine(dir, "images")),
-        services =>
+        string dir, List<LibraryDatabase> databases, string databasePath, TimeProvider? folderClock, TimeProvider? watcherClock)
+    {
+        var paths = new DataPaths(databasePath, Path.Combine(dir, "settings.json"), Path.Combine(dir, "images"));
+        var composed = Composition.Build(paths, services =>
         {
             if (folderClock is not null) services.AddSingleton(new FolderRecheck(folderClock, FolderRecheck.DefaultInterval));
             if (watcherClock is not null)
@@ -70,6 +54,9 @@ public sealed class AppHostTests : IDisposable
                 _ => Task.FromResult(false), TimeProvider.System, sp.GetRequiredService<ActivityHub>()));
             services.AddSingleton<IFirewall>(new FakeFirewall());
         });
+        databases.Add(composed.GetRequiredService<LibraryDatabase>());
+        return composed;
+    }
 
     [AvaloniaFact]
     public async Task TheKeyStates_FollowTheKeys_AndOneKeyOfEitherIsEnough()
@@ -712,11 +699,12 @@ public sealed class AppHostTests : IDisposable
     public sealed class RealWatcher : IDisposable
     {
         private readonly string _dir = Directory.CreateTempSubdirectory("reelcabin-host-").FullName;
+        private readonly List<LibraryDatabase> _databases = [];
 
-        public void Dispose() => DeleteDataFolder(_dir);
+        public void Dispose() => DataFolder.DeleteAsync(_dir, _databases).GetAwaiter().GetResult();
 
         private ServiceProvider Build(string databasePath, TimeProvider? folderClock = null) =>
-            Compose(_dir, databasePath, folderClock, watcherClock: null);
+            Compose(_dir, _databases, databasePath, folderClock, watcherClock: null);
 
         [AvaloniaFact]
         public async Task FolderThatCantBeReadAtItsTurn_IsSkipped_AndStartupCarriesOn()

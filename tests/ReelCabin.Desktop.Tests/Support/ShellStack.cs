@@ -5,7 +5,6 @@ using ReelCabin.Core.Scanning;
 using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
 using ReelCabin.Desktop.Sharing;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ReelCabin.Desktop.Tests.Support;
@@ -72,22 +71,9 @@ internal sealed class ShellStack : IDisposable
 
     public void Dispose()
     {
+        var database = Services.GetRequiredService<LibraryDatabase>();
         Services.DisposeAsync().AsTask().GetAwaiter().GetResult();
-
-        // Pooled connections keep library.db open, and a scan may still be finishing.
-        for (var attempt = 1; ; attempt++)
-        {
-            SqliteConnection.ClearAllPools();
-            try
-            {
-                Directory.Delete(_dir, recursive: true);
-                return;
-            }
-            catch (IOException) when (attempt < 50)
-            {
-                Thread.Sleep(20);
-            }
-        }
+        DataFolder.DeleteAsync(_dir, database).GetAwaiter().GetResult();
     }
 
     private sealed class NoNetwork : HttpMessageHandler
