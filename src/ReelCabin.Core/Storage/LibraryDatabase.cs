@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 32;
+    private const int CurrentVersion = 33;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -277,6 +277,7 @@ public sealed class LibraryDatabase
             if (version < 30) MigrateToV30(connection);
             if (version < 31) MigrateToV31(connection);
             if (version < 32) MigrateToV32(connection);
+            if (version < 33) MigrateToV33(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -660,6 +661,20 @@ public sealed class LibraryDatabase
         );
         CREATE INDEX ix_continue_dismissed_title ON continue_dismissed(title_id);
         ALTER TABLE files ADD COLUMN extra INTEGER;
+        """);
+
+    // To v33: collections that keep a filter, and what was done by hand to its matches. Same text as Schema.sql.
+    private static void MigrateToV33(SqliteConnection connection) => Execute(connection,
+        """
+        ALTER TABLE collections ADD COLUMN filter TEXT;
+        CREATE TABLE collection_matches (
+            collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+            title_id      INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+            position      INTEGER,
+            left_out      INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (collection_id, title_id)
+        );
+        CREATE INDEX ix_collection_matches_title ON collection_matches(title_id);
         """);
 
     private static long ReadVersion(SqliteConnection connection)

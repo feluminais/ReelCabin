@@ -23,12 +23,13 @@ internal static class Collections
 
         api.MapPost("collections", async (HttpContext context) =>
         {
-            if (await ApiResults.ReadJson<CreateCollectionRequest>(context) is not { } body || !IsName(body.Name)) return ApiResults.Error(ApiErrorCode.BadRequest);
+            if (await ApiResults.ReadJson<CreateCollectionRequest>(context) is not { } body || !IsName(body.Name) || body.Filter is { IsValid: false })
+                return ApiResults.Error(ApiErrorCode.BadRequest);
 
             var library = Library.ViewerLibrary(context, shared);
             try
             {
-                return Now(library, library.CreateCollection(body.Name!, Reachable(context, shared, body.TitleIds ?? [])));
+                return Now(library, library.CreateCollection(body.Name!, Reachable(context, shared, body.TitleIds ?? []), body.Filter));
             }
             catch (InvalidOperationException)
             {
@@ -76,6 +77,11 @@ internal static class Collections
         api.MapPut("collections/{id:int}/order", async (HttpContext context, int id) =>
             await ApiResults.ReadJson<CollectionOrderRequest>(context) is { Ids: { } ids }
                 ? Edit(context, shared, id, library => library.ReorderCollection(id, ids))
+                : ApiResults.Error(ApiErrorCode.BadRequest));
+
+        api.MapPut("collections/{id:int}/filter", async (HttpContext context, int id) =>
+            await ApiResults.ReadJson<CollectionFilterRequest>(context) is { Filter: null or { IsValid: true } } body
+                ? Edit(context, shared, id, library => library.SetCollectionFilter(id, body.Filter))
                 : ApiResults.Error(ApiErrorCode.BadRequest));
 
         api.MapPut("collections/{id:int}/look", async (HttpContext context, int id) =>

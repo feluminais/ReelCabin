@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using ReelCabin.Core.Library;
 using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Desktop.ViewModels;
@@ -7,6 +8,8 @@ namespace ReelCabin.Desktop.ViewModels;
 public sealed partial class FilterBarViewModel
 {
     private int _voteSourceIndex = 1;
+    private (bool HasImdb, bool HasTmdb, RatingSource Lead) _votesOffered;
+    private RatingSource? _keptVotes; // what a kept filter asks about is offered whatever the titles have
     internal int? PickedVoteSource { get; set; }
 
     /// <summary>TMDB says how big some of the person's parts are.</summary>
@@ -63,20 +66,11 @@ public sealed partial class FilterBarViewModel
     public string? VoteError => MinimumVotes < 0 || MaximumVotes < 0 ? "Enter a whole vote count."
         : MinimumVotes > MaximumVotes ? "The minimum exceeds the maximum." : null;
 
-    /// <summary>
-    /// A title's vote count lies in the range, or no range is set. A title without a count from the chosen source is
-    /// judged by the other source's: TMDB's lists carry no IMDb counts, so a missing one taken for zero would hide
-    /// most online titles. A title with no count at all is left out while a range is set.
-    /// </summary>
-    internal bool VotesMatch(int imdbVotes, int tmdbVotes)
-    {
-        if (!HasVoteRange || VoteError is not null) return true;
+    private VoteRange? PickedVotes => !HasVoteRange || VoteError is not null ? null
+        : new VoteRange(MinimumVotes > 0 ? MinimumVotes : null, MaximumVotes < int.MaxValue ? MaximumVotes : null, ActiveVoteSource);
 
-        var votes = ActiveVoteSource == RatingSource.Imdb
-            ? imdbVotes > 0 ? imdbVotes : tmdbVotes
-            : tmdbVotes > 0 ? tmdbVotes : imdbVotes;
-        return votes > 0 && votes >= MinimumVotes && votes <= MaximumVotes;
-    }
+    /// <summary>A title's vote count lies in the range (see <see cref="VoteRange.Holds"/>), or no range is set.</summary>
+    internal bool VotesMatch(int imdbVotes, int tmdbVotes) => PickedVotes?.Holds(imdbVotes, tmdbVotes) ?? true;
 
     [ObservableProperty]
     public partial bool MainOnly { get; set; }
@@ -91,6 +85,16 @@ public sealed partial class FilterBarViewModel
     internal void OfferCredits(bool parts, bool hasImdb, bool hasTmdb, RatingSource lead)
     {
         ShowPartFilters = parts;
+        _votesOffered = (hasImdb, hasTmdb, lead);
+        OfferVotes();
+        RaiseSummary();
+    }
+
+    private void OfferVotes()
+    {
+        var (hasImdb, hasTmdb, lead) = _votesOffered;
+        hasImdb |= _keptVotes == RatingSource.Imdb;
+        hasTmdb |= _keptVotes == RatingSource.Tmdb;
         ShowVoteFilter = hasImdb || hasTmdb;
         ShowVoteSourcePicker = ShowVoteFilter && hasImdb && hasTmdb;
         var preferred = (hasImdb, hasTmdb) switch
@@ -106,6 +110,5 @@ public sealed partial class FilterBarViewModel
             OnPropertyChanged(nameof(VoteSourceIndex));
             OnPropertyChanged(nameof(VoteFilterLabel));
         }
-        RaiseSummary();
     }
 }

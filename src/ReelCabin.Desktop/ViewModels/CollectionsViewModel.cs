@@ -74,6 +74,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         _query = new BackgroundQuery(hub, "the collections", NoteLoadFailed, capabilities);
         Selection = new CardSelection(
             () => Items.Concat(Saved).OfType<PosterCardViewModel>(), enabled: true, SelectionEntries);
+        AutoAdd.Changed += StorePick;
         Selection.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(CardSelection.IsActive)) OnPropertyChanged(nameof(ShowsMarks));
@@ -90,7 +91,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
 
     /// <summary>The name of the open collection. Null on the list of collections.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(Heading), nameof(CanStartAdding), nameof(ShowCollectionActions))]
+    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(Heading), nameof(CanStartAdding), nameof(ShowCollectionActions), nameof(ShowAutoAddLine))]
     public partial string? CollectionName { get; private set; }
 
     public bool IsOpen => CollectionName is not null;
@@ -99,7 +100,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
 
     /// <summary>The open collection shows what can be added: a click on a card puts it in or takes it out.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanStartAdding), nameof(ShowCollectionActions), nameof(ShowsMarks), nameof(ShowSort))]
+    [NotifyPropertyChangedFor(nameof(CanStartAdding), nameof(ShowCollectionActions), nameof(ShowAutoAddLine), nameof(ShowsMarks), nameof(ShowSort))]
     public partial bool IsAdding { get; private set; }
 
     public IReadOnlyList<CollectionSortOption> SortOptions => Sorts;
@@ -132,9 +133,9 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
 
     public bool ShowEmpty => IsLoaded && Items.Count == 0 && Saved.Count == 0;
 
-    public string EmptyTitle => IsAdding ? "Nothing matches" : IsOpen ? "Nothing here yet" : "No collections yet";
+    public string EmptyTitle => IsAdding || AutoAddLine is not null ? "Nothing matches" : IsOpen ? "Nothing here yet" : "No collections yet";
 
-    public string EmptyHint => IsAdding ? "" : IsOpen ? "Choose Add titles." : "Choose New collection.";
+    public string EmptyHint => IsAdding || AutoAddLine is not null ? "" : IsOpen ? "Choose Add titles or Auto-add." : "Choose New collection.";
 
     public bool HasEmptyHint => EmptyHint.Length > 0;
 
@@ -166,7 +167,9 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
             foreach (var collection in data.Collections) collection.Tile.Wear(collection.Look, _looks.App);
             _titles = data.Titles;
             _wanted = data.Wanted;
+            OfferFilters(data.Options, data.Titles);
             FollowOpenCollection();
+            FollowFilter();
             Show();
             IsLoaded = true;
         });
@@ -189,6 +192,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         if (_openId is null) _scrollOutside = ScrollOffset;
         _openId = id;
         CollectionName = collection.Tile.Name;
+        FollowFilter(opening: true);
         Show();
         Scroll(0);
         FocusRequested?.Invoke(null, 0);
@@ -204,6 +208,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
         Selection.Clear();
         _openId = null;
         CollectionName = null;
+        FollowFilter();
         Show();
         Scroll(_scrollOutside);
         FocusRequested?.Invoke($"c{id}", 0);
@@ -401,10 +406,10 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
                 var tile = CollectionTileViewModel.For(
                     collection, _posters, t => OpenCollection(t.Id), saved.Select(p => p.First).ToList(), tiles.GetValueOrDefault(collection.Id));
                 tile.Menu ??= () => _menu.ForCollection(tile, this, TitlesOf(tile.Id));
-                return new Loaded(tile, inside, saved.Select(p => p.Second).ToList(), collection.Look);
+                return new Loaded(tile, inside, saved.Select(p => p.Second).ToList(), collection.Look, collection.Filter);
             })
             .ToList();
-        return new Data(collections, titles, wanted, kept);
+        return new Data(collections, titles, wanted, kept, FilterOptions.From(titles.Select(c => c.Subject!)));
     }
 
     private IReadOnlyList<PosterCardViewModel> TitlesOf(int id) =>
@@ -535,12 +540,13 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
     /// <param name="Saved">Its watchlist titles, in the custom order.</param>
     private sealed record Loaded(
         CollectionTileViewModel Tile, IReadOnlyList<PosterCardViewModel> Titles, IReadOnlyList<PosterCardViewModel> Saved,
-        CollectionLook Look);
+        CollectionLook Look, TitleFilter? Filter);
 
     /// <param name="Titles">Every library title, by name.</param>
     /// <param name="Wanted">Every watchlist title whose files are not in the library, by name.</param>
     /// <param name="Kept">The titles in collections that are not in the library: archived, or kept by the collection alone.</param>
+    /// <param name="Options">What Auto-add offers: only values that some library title has.</param>
     private sealed record Data(
         IReadOnlyList<Loaded> Collections, IReadOnlyList<PosterCardViewModel> Titles, IReadOnlyList<PosterCardViewModel> Wanted,
-        IReadOnlyList<PosterCardViewModel> Kept);
+        IReadOnlyList<PosterCardViewModel> Kept, FilterOptions Options);
 }

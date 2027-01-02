@@ -236,6 +236,7 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
             FindOnline = actions.Browse is { } browse
                 ? () => browse(BrowseTarget.Online(kind), Filter!.Picks with { DownloadedOnly = false, Seen = null })
                 : null,
+            SaveAsCollection = menu is { CanCollect: true } ? () => _ = SaveFilterAsync(menu) : null,
         };
         Filter.Changed += ApplyFilter;
         Filter.PropertyChanged += (_, e) =>
@@ -443,11 +444,14 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         Filter.OfferCredits(parts: false, hasImdb, hasTmdb, _ratings?.Lead ?? RatingSource.Tmdb);
     }
 
+    // Hidden titles are not in a collection's count either.
+    private Task SaveFilterAsync(CardMenu menu) =>
+        menu.NewAutoCollectionAsync(Filter.Full with { Kind = _kind }, Items.Count(i => i is not PosterCardViewModel { Source: TitleCard { Hidden: true } }));
+
     private void ApplyFilter()
     {
-        var filter = Filter.Current;
-        var items = _all.Where(c => filter.Matches(c.Subject!)
-            && (c.Source is not TitleCard title || Filter.VotesMatch(title.ImdbVotes, title.TmdbVotes))).ToList();
+        var filter = Filter.Full;
+        var items = _all.Where(c => filter.Matches(c.Subject!)).ToList();
         if (!PosterCards.SameCards(Items, items))
         {
             CollectionUpdate.Apply(Items, items);

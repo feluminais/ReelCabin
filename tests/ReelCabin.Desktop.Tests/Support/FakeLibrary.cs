@@ -570,9 +570,10 @@ internal sealed class FakeLibrary : IOwnerLibrary
         {
             return CollectionRows
                 .Select(c => new CollectionView(c.Id, c.Name, TitleCards.Concat(ArchivedTitles.Select(t => t.Card))
-                    .Where(t => c.TitleIds.Contains(t.TitleId) && (includeHidden || !t.Hidden))
-                    .OrderBy(t => Array.IndexOf(c.TitleIds, t.TitleId)).ToList(), SavedRows.GetValueOrDefault(c.Id)?.ToList())
+                    .Where(t => (c.TitleIds.Contains(t.TitleId) || Matches(c.Id, t)) && (includeHidden || !t.Hidden))
+                    .OrderBy(t => (uint)Array.IndexOf(c.TitleIds, t.TitleId)).ToList(), SavedRows.GetValueOrDefault(c.Id)?.ToList())
                 {
+                    Filter = CollectionFilters.GetValueOrDefault(c.Id),
                     PosterPath = CollectionPosters.GetValueOrDefault(c.Id),
                     Look = CollectionLooks.GetValueOrDefault(c.Id, new()),
                 })
@@ -617,14 +618,37 @@ internal sealed class FakeLibrary : IOwnerLibrary
         RaiseChanged();
     }
 
-    public int CreateCollection(string name, IReadOnlyCollection<int> titleIds)
+    /// <summary>The filter each collection keeps, by collection id.</summary>
+    public Dictionary<int, TitleFilter> CollectionFilters { get; } = [];
+
+    /// <summary>The matches taken out of a collection by hand, which stay out.</summary>
+    public HashSet<(int CollectionId, int TitleId)> LeftOut { get; } = [];
+
+    private bool Matches(int collectionId, TitleCard title) =>
+        CollectionFilters.GetValueOrDefault(collectionId) is { } filter && title.Archive is null
+        && !LeftOut.Contains((collectionId, title.TitleId)) && filter.Matches(FilterSubject.Of(title));
+
+    public void SetCollectionFilter(int collectionId, TitleFilter? filter)
     {
-        Log($"create:{name}:{Ids(titleIds)}");
+        Log($"filter:{collectionId}:{filter?.ToJson() ?? "off"}");
+        lock (CollectionRows)
+        {
+            if (filter is { IsEmpty: false }) CollectionFilters[collectionId] = filter;
+            else CollectionFilters.Remove(collectionId);
+        }
+
+        RaiseChanged();
+    }
+
+    public int CreateCollection(string name, IReadOnlyCollection<int> titleIds, TitleFilter? filter = null)
+    {
+        Log(filter is null ? $"create:{name}:{Ids(titleIds)}" : $"create:{name}:{Ids(titleIds)}:{filter.ToJson()}");
         int id;
         lock (CollectionRows)
         {
             id = CollectionRows.Count == 0 ? 1 : CollectionRows.Max(c => c.Id) + 1;
             CollectionRows.Add((id, name, []));
+            if (filter is not null) CollectionFilters[id] = filter;
         }
 
         Put(id, titleIds, member: true);
@@ -782,6 +806,12 @@ internal sealed class FakeLibrary : IOwnerLibrary
         {
             var at = CollectionRows.FindIndex(c => c.Id == collectionId);
             if (at < 0) return;
+
+            foreach (var titleId in titleIds)
+            {
+                if (member) LeftOut.Remove((collectionId, titleId));
+                else if (CollectionFilters.ContainsKey(collectionId)) LeftOut.Add((collectionId, titleId));
+            }
 
             var row = CollectionRows[at];
             var members = row.TitleIds.Except(titleIds).ToList();

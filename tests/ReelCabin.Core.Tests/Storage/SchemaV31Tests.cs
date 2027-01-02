@@ -46,7 +46,7 @@ public sealed class SchemaV31Tests : IDisposable
 
         using (var connection = new LibraryDatabase(DbPath).Open())
         {
-            Assert.Equal(32, connection.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(33, connection.ExecuteScalar<int>("PRAGMA user_version"));
             Assert.Equal(60, connection.ExecuteScalar<double>("SELECT position_s FROM progress WHERE file_id = 7"));
             Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM credits"));
         }

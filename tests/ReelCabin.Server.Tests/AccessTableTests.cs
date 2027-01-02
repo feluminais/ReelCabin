@@ -51,6 +51,7 @@ public sealed class AccessTableTests
         { "POST", "/api/v1/collections/{f}/titles/remove" },
         { "PUT", "/api/v1/collections/{f}/order" },
         { "PUT", "/api/v1/collections/{f}/look" },
+        { "PUT", "/api/v1/collections/{f}/filter" },
         { "GET", "/api/v1/saved" },
         { "PUT", "/api/v1/saved/movie/{f}" },
         { "DELETE", "/api/v1/saved/movie/{f}" },
@@ -161,6 +162,7 @@ public sealed class AccessTableTests
     [InlineData("POST", "/api/v1/collections/1/titles/remove", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/collections/1/order", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/collections/1/look", "text/plain", "not json")]
+    [InlineData("PUT", "/api/v1/collections/1/filter", "text/plain", "not json")]
     [InlineData("PUT", "/api/v1/saved/movie/1", "text/plain", "not json")]
     [InlineData("POST", "/api/v1/sign-out", "text/plain", "not json")]
     [InlineData("POST", "/api/v1/parties", "text/plain", "not json")]

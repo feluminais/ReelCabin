@@ -17,12 +17,16 @@ public sealed class SchemaV32Tests : IDisposable
     }
 
     /// <summary>Takes the tables of a new library back to what version 31 had.</summary>
-    internal static void DowngradeToV31(SqliteConnection connection) => connection.Execute(
-        """
-        DROP TABLE continue_dismissed;
-        ALTER TABLE files DROP COLUMN extra;
-        PRAGMA user_version = 31;
-        """);
+    internal static void DowngradeToV31(SqliteConnection connection)
+    {
+        SchemaV33Tests.DowngradeToV32(connection);
+        connection.Execute(
+            """
+            DROP TABLE continue_dismissed;
+            ALTER TABLE files DROP COLUMN extra;
+            PRAGMA user_version = 31;
+            """);
+    }
 
     [Fact]
     public void SchemaV32_Upgrade_KeepsTheFiles_AndTakesNothingOffContinueWatching()
@@ -43,7 +47,7 @@ public sealed class SchemaV32Tests : IDisposable
 
         using (var connection = new LibraryDatabase(DbPath).Open())
         {
-            Assert.Equal(32, connection.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(33, connection.ExecuteScalar<int>("PRAGMA user_version"));
             Assert.Equal(60, connection.ExecuteScalar<double>("SELECT position_s FROM progress WHERE file_id = 7"));
             // A file marked by hand before the upgrade is not taken for one a scan set aside.
             Assert.Equal(1, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM files WHERE status = 'not_media' AND extra IS NULL"));

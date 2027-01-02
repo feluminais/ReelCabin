@@ -95,6 +95,10 @@ public sealed record CollectionView(int Id, string Name, IReadOnlyList<TitleCard
 
     /// <summary>Counts the changes of its name and titles. An edit names the one it was made on.</summary>
     public int Revision { get; init; } = 1;
+
+    /// <summary>The library titles that match it are in the collection too (Auto-add). Null when none are added that way.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TitleFilter? Filter { get; init; }
 }
 
 /// <summary>

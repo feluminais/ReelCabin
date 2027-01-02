@@ -142,12 +142,34 @@ public sealed class RemoteLibrary : ICollectionLibrary, IDisposable
         }
     }
 
-    public int CreateCollection(string name, IReadOnlyCollection<int> titleIds)
+    public int CreateCollection(string name, IReadOnlyCollection<int> titleIds, TitleFilter? filter = null)
     {
-        var made = _client.Send<CollectionView>(HttpMethod.Post, "collections", new CreateCollectionRequest(name, [.. titleIds]));
+        var made = _client.Send<CollectionView>(HttpMethod.Post, "collections", new CreateCollectionRequest(name, [.. titleIds], filter));
+        if (filter is { IsEmpty: false } && made.Filter is null)
+        {
+            // It made one that would stay empty.
+            DeleteCollection(made.Id, made.Revision);
+            throw NoFilters();
+        }
+
         Changed?.Invoke();
         return made.Id;
     }
+
+    public void SetCollectionFilter(int collectionId, TitleFilter? filter)
+    {
+        try
+        {
+            EditCollection(HttpMethod.Put, Route("collections/{0}/filter", collectionId), new CollectionFilterRequest(filter));
+        }
+        catch (ArgumentException) when (Collections(includeHidden: false).Any(c => c.Id == collectionId))
+        {
+            // The collection is there, so it was the route that was not found.
+            throw NoFilters();
+        }
+    }
+
+    private static NotSupportedException NoFilters() => new("Update ReelCabin on the owner's PC.");
 
     public void RenameCollection(int collectionId, string name, int? revision = null) =>
         EditCollection(HttpMethod.Put, Route("collections/{0}", collectionId), new RenameCollectionRequest(name, revision));

@@ -231,6 +231,7 @@ public static class GuideTopics
                     "Filters: watched state, genre, actor, director or creator, decade, rating, length, language, and a vote count range (From, To) once titles have IMDb or TMDB votes.",
                     "More filters (in Filters): country, age rating, studio or network, writer, producer, movie series, a show's status and keyword, each once a title on the page has one.",
                     "Find online (in Filters): lists TMDB's movies or shows with the same filters. Needs a TMDB key.",
+                    "Save as collection (in Filters, once a filter is on or a title is typed): makes a collection of the matches and adds new ones to it.",
                     "Show hidden (in Filters): adds the titles you hid to the page.",
                     "Sort menu: name, year, date added or Custom. In Custom, drag a poster to a new place.",
                 ]),
@@ -286,6 +287,13 @@ public static class GuideTopics
                     "Type a name, then click each title to add it. Click it again to take it out.",
                     "Choose Done.",
                 ], Numbered: true),
+                new("Auto-add",
+                [
+                    "Auto-add (in a collection): opens the filters Movies and Shows have. Library titles that match are in the collection, and leave it when they no longer match.",
+                    "Titles you add yourself stay, whether they match or not.",
+                    "A match you take out stays out. To put it back, choose Add titles and click it.",
+                    "Clear (in Auto-add): turns Auto-add off and takes its matches out.",
+                ]),
                 new("By dragging",
                 [
                     "On Movies or Shows, drag a title onto a collection's name in the strip that appears. Selected titles go together.",
@@ -299,7 +307,7 @@ public static class GuideTopics
                 new("Notes",
                 [
                     "A title can be in several collections, and stays on Movies or Shows.",
-                    "A title you add goes to the end of the collection.",
+                    "A title you add goes to the end of the collection. Auto-add matches come after it, newest first, until you drag them.",
                     "Saved titles can be added too. A collection lists them under Saved until their files are in your library.",
                     "Titles that move to the Archive stay in their collections, marked Archived.",
                     "Deleting a collection keeps its titles.",
@@ -665,6 +673,7 @@ public static class GuideTopics
                     "Press and hold a poster: Add to collection, Reset progress (once the title is watched or started), Remove from Continue watching or Remove from Recently added (on that row of Home) or Remove from collection (in a collection).",
                     "Collections (bottom of Home): press and hold a collection for Rename collection, Folder colour and Delete collection. Tap the Collections heading for New collection.",
                     "Add titles (in a collection): tap a title to add it. Tap it again to take it out.",
+                    "Auto-add: set it in ReelCabin on a PC. Its matches show on the phone too.",
                     "Reorder (on the Collections page and in a collection, while Sort is Custom): press and hold an item and drag it, then tap Done.",
                     "Without a connection, collections open as they were last loaded and can't be changed.",
                 ]),

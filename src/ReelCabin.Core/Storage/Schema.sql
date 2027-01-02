@@ -332,7 +332,8 @@ CREATE TABLE collections (
     blur     INTEGER, -- the blur of its picture, 0 to 100. Null takes the app's setting
     user_id  INTEGER REFERENCES users(id) ON DELETE CASCADE, -- whose it is. Always set, and nullable only because SQLite can't add it otherwise
     revision INTEGER NOT NULL DEFAULT 1, -- counts changes of its name and titles, so an edit made on an older state is noticed
-    name_revision INTEGER NOT NULL DEFAULT 1 -- the revision its name is from
+    name_revision INTEGER NOT NULL DEFAULT 1, -- the revision its name is from
+    filter   TEXT -- JSON of the filter whose matches are in it too. Null holds only what was added by hand
 );
 CREATE INDEX ix_collections_user ON collections(user_id);
 
@@ -345,6 +346,17 @@ CREATE TABLE collection_titles (
     PRIMARY KEY (collection_id, title_id)
 );
 CREATE INDEX ix_collection_titles_title ON collection_titles(title_id);
+
+-- What was done by hand to a title that is in a collection through its filter: dragged to a place, or taken out. What
+-- matches is worked out on each read. Unlike collection_titles, a row here does not keep a title from being deleted.
+CREATE TABLE collection_matches (
+    collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    title_id      INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+    position      INTEGER, -- among the places in collection_titles. Null goes after them, newest first
+    left_out      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (collection_id, title_id)
+);
+CREATE INDEX ix_collection_matches_title ON collection_matches(title_id);
 
 -- The custom order of the Movies and Shows pages: a title's place among the titles of its kind. A title with no row
 -- has not been placed yet and goes before the placed ones, newest first.

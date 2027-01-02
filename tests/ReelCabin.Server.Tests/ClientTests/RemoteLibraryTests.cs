@@ -181,6 +181,47 @@ public sealed class RemoteLibraryTests
         Assert.Empty(world.Fixture.Owner.Collections(includeHidden: true));
     }
 
+    [Fact]
+    public async Task AFilter_IsSetThroughTheServer()
+    {
+        await using var world = await World.StartAsync();
+        var filter = new TitleFilter(Text: "heat");
+
+        var id = world.Library.CreateCollection("Crime", [], filter);
+        var made = Assert.Single(world.Library.Collections(includeHidden: false));
+        Assert.Equal((world.Heat, filter.ToJson()), (Assert.Single(made.Titles).TitleId, made.Filter!.ToJson()));
+
+        world.Library.SetCollectionFilter(id, new TitleFilter(Text: "up"));
+        Assert.Equal(world.Up, Assert.Single(Assert.Single(world.Library.Collections(includeHidden: false)).Titles).TitleId);
+        Assert.Throws<ArgumentException>(() => world.Library.SetCollectionFilter(id + 1, filter));
+    }
+
+    [Fact]
+    public async Task AFilter_OnAServerFromBeforeThem_IsRefused_AndLeavesNoCollection()
+    {
+        await using var fixture = await ServerFixture.StartTestHostAsync();
+        var asked = new List<string>();
+        await using var api = await FakeApi.StartAsync(fixture.NewCertificate(), context =>
+        {
+            asked.Add($"{context.Request.Method} {context.Request.Path}");
+            var route = context.Request.Path.Value!;
+            return (context.Request.Method switch
+            {
+                "GET" => Results.Json(new List<CollectionView> { new(3, "Crime", []) }, ApiJson.Options),
+                "POST" => Results.Json(new CollectionView(4, "New", []), ApiJson.Options),
+                "DELETE" => Results.NoContent(),
+                _ => Results.Json(ApiErrorBody.For(ApiErrorCode.NotFound), ApiJson.Options, statusCode: 404),
+            }).ExecuteAsync(context);
+        });
+        using var client = ClientOf(api, fixture);
+        using var library = new RemoteLibrary(client, new ConnectionMonitor(client));
+
+        Assert.Throws<NotSupportedException>(() => library.SetCollectionFilter(3, new TitleFilter(Text: "u")));
+        Assert.Throws<ArgumentException>(() => library.SetCollectionFilter(8, new TitleFilter(Text: "u")));
+        Assert.Throws<NotSupportedException>(() => library.CreateCollection("New", [], new TitleFilter(Text: "u")));
+        Assert.Equal("DELETE /api/v1/collections/4", asked[^1]);
+    }
+
     private static ApiClient ClientOf(FakeApi api, ServerFixture fixture, TimeProvider? time = null)
     {
         var endpoint = new ServerEndpoint("Fake", [api.Address], CertificateStore.Fingerprint(fixture.NewCertificate()));

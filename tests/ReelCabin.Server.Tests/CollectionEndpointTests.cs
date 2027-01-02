@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ReelCabin.Core.Accounts;
 using ReelCabin.Core.Library;
+using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Remote;
 using ReelCabin.Core.Storage;
 
@@ -125,6 +126,8 @@ public sealed class CollectionEndpointTests
             await world.AssertRefusedAsync(Gone, ApiErrorCode.NotFound, token, HttpMethod.Post, $"collections/{id}/titles/remove", new CollectionTitlesRequest([world.Heat], 1));
             await world.AssertRefusedAsync(Gone, ApiErrorCode.NotFound, token, HttpMethod.Put, $"collections/{id}/order", new CollectionOrderRequest([world.Heat]));
             await world.AssertRefusedAsync(Gone, ApiErrorCode.NotFound, token, HttpMethod.Put, $"collections/{id}/look", new CollectionLookRequest("#C9483F"));
+            await world.AssertRefusedAsync(
+                Gone, ApiErrorCode.NotFound, token, HttpMethod.Put, $"collections/{id}/filter", new CollectionFilterRequest(new TitleFilter(Text: "u")));
 
             // Answers as for one that is gone already, and leaves it.
             Assert.Equal(HttpStatusCode.NoContent, (await world.SendAsync(token, HttpMethod.Delete, $"collections/{id}?revision=1")).Status);
@@ -153,6 +156,45 @@ public sealed class CollectionEndpointTests
         Assert.Null(await SetAsync(null));
         await world.AssertRefusedAsync(
             HttpStatusCode.BadRequest, ApiErrorCode.BadRequest, world.Phone, HttpMethod.Put, $"collections/{made.Id}/look", new CollectionLookRequest("red"));
+    }
+
+    [Fact]
+    public async Task AFilter_HoldsWhatTheAccountCanReach_AndWhatIsTakenOutStaysOut()
+    {
+        await using var world = await World.CreateAsync();
+        var movies = new TitleFilter(Kind: TitleKind.Movie);
+
+        var made = await world.EditAsync(world.Phone, HttpMethod.Post, "collections", new CreateCollectionRequest("All", Filter: movies));
+        Assert.Equal(new[] { world.Heat, world.Up }.Order(), made.Titles.Select(t => t.TitleId).Order()); // not Ronin
+        Assert.Equal(movies.ToJson(), made.Filter!.ToJson());
+
+        var without = await world.EditAsync(
+            world.Phone, HttpMethod.Post, $"collections/{made.Id}/titles/remove", new CollectionTitlesRequest([world.Up], made.Revision));
+        Assert.Equal(world.Heat, Assert.Single(without.Titles).TitleId);
+
+        var named = await world.EditAsync(world.Tablet, HttpMethod.Put, $"collections/{made.Id}/filter", new CollectionFilterRequest(new TitleFilter(Text: "u")));
+        Assert.Empty(named.Titles);
+        var off = await world.EditAsync(world.Tablet, HttpMethod.Put, $"collections/{made.Id}/filter", new CollectionFilterRequest(null));
+        Assert.Null(off.Filter);
+        Assert.Empty(off.Titles);
+    }
+
+    [Fact]
+    public async Task AFilterNoTitleCanBeAskedAbout_IsRefused()
+    {
+        await using var world = await World.CreateAsync();
+        var id = (await world.EditAsync(world.Phone, HttpMethod.Post, "collections", new CreateCollectionRequest("Crime"))).Id;
+        TitleFilter[] wrong = [new() { Tags = [new TitleTag(TitleFields.Tagline, "heist")] }, new(Seen: (WatchState)9)];
+
+        foreach (var filter in wrong)
+        {
+            await world.AssertRefusedAsync(
+                HttpStatusCode.BadRequest, ApiErrorCode.BadRequest, world.Phone, HttpMethod.Put, $"collections/{id}/filter", new CollectionFilterRequest(filter));
+            await world.AssertRefusedAsync(
+                HttpStatusCode.BadRequest, ApiErrorCode.BadRequest, world.Phone, HttpMethod.Post, "collections", new CreateCollectionRequest("New", Filter: filter));
+        }
+
+        Assert.Null(Assert.Single(await world.ListAsync(world.Phone)).Filter);
     }
 
     [Fact]

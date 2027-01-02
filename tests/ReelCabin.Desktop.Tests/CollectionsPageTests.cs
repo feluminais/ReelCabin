@@ -211,7 +211,7 @@ public class CollectionsPageTests
         page.OpenCollection(2);
 
         Assert.True(page.ShowEmpty);
-        Assert.Equal(("Nothing here yet", "Choose Add titles."), (page.EmptyTitle, page.EmptyHint));
+        Assert.Equal(("Nothing here yet", "Choose Add titles or Auto-add."), (page.EmptyTitle, page.EmptyHint));
     }
 
     [AvaloniaFact]

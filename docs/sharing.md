@@ -131,7 +131,8 @@ code goes. The scanner comes from Google Play services. On a phone without them,
   yours on the phone is the one on this PC.
 - **Reorder**, on the Collections page and inside a collection, puts things in your own order: hold one and drag it, then
   tap **Done**. **Sort** switches between that order and names. **Add titles** inside a collection lists the library.
-  Press and hold a collection for **Folder colour**.
+  Press and hold a collection for **Folder colour**. A collection with **Auto-add** shows its matches on the phone too;
+  its filters are set in ReelCabin on a PC.
 - **Settings > Player** picks **Built-in**, **Third-party player** or **Ask each time**. **Third-party player** on a title hands
   the file to VLC, mpv-android or another video player on the phone.
   VLC, mpv-android, MX Player, Just Player and Next Player tell the app where you stopped. With any other player the

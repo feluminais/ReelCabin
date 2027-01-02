@@ -10,7 +10,16 @@ namespace ReelCabin.Core.Library;
 public interface ICollectionLibrary : ILibrary
 {
     /// <summary>Makes a collection holding these titles. None makes an empty one. Returns its id.</summary>
-    int CreateCollection(string name, IReadOnlyCollection<int> titleIds);
+    /// <param name="filter">As <see cref="SetCollectionFilter"/> sets it.</param>
+    /// <exception cref="NotSupportedException">The shared library is from before filters. Nothing was made.</exception>
+    int CreateCollection(string name, IReadOnlyCollection<int> titleIds, TitleFilter? filter = null);
+
+    /// <summary>
+    /// Sets the filter whose matches are in the collection, now and as the library changes, next to the titles added by
+    /// hand. A match that is taken out stays out. Null turns it off. The last filter set stays.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The shared library is from before filters.</exception>
+    void SetCollectionFilter(int collectionId, TitleFilter? filter);
 
     void RenameCollection(int collectionId, string name, int? revision = null);
 

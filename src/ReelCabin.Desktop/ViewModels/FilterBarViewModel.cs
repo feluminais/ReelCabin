@@ -78,7 +78,7 @@ public sealed record FilterOptions(
             actors.Order(StringComparer.CurrentCultureIgnoreCase).ToList(),
             directors.Order(StringComparer.CurrentCultureIgnoreCase).ToList(),
             Choices("Any", decades.OrderDescending()
-                .Select(d => new FilterChoice(string.Create(CultureInfo.InvariantCulture, $"{d}s"), d))),
+                .Select(d => new FilterChoice(FilterBarViewModel.DecadeText(d), d))),
             Choices("Any", languages.Select(code => new FilterChoice(TitleFilter.LanguageName(code), code))
                 .OrderBy(c => c.Label, StringComparer.CurrentCultureIgnoreCase)))
         {
@@ -116,13 +116,15 @@ public sealed partial class FilterBarViewModel : ObservableObject
     /// <param name="minimumVotes">Where the vote range starts. Online lists start at 20 to keep titles almost nobody
     /// rated out. A library shows every title it has.</param>
     public FilterBarViewModel(
-        bool showType = false, bool showDownloaded = false, bool showSeen = false, bool showHiddenSwitch = false, string? minimumVotes = "20")
+        bool showType = false, bool showDownloaded = false, bool showSeen = false, bool showHiddenSwitch = false, string? minimumVotes = "20",
+        bool isAutoAdd = false)
     {
         MinimumVotesText = minimumVotes;
         ShowType = showType;
         ShowDownloaded = showDownloaded;
         ShowSeen = showSeen;
         ShowHiddenSwitch = showHiddenSwitch;
+        IsAutoAdd = isAutoAdd;
         SeenOptions =
         [
             new("Any", null) { IsSelected = true },
@@ -238,7 +240,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
         Tags = PickedTags,
     };
 
-    /// <summary>How many filters of the panel are on. The text box is not one.</summary>
+    /// <summary>How many filters of the panel are on. The text box beside it is not one.</summary>
     public int ActiveCount
     {
         get
@@ -251,15 +253,18 @@ public sealed partial class FilterBarViewModel : ObservableObject
             ];
             return picked.Count(value => value is not null) + filter.Tags.Count + (ShowHidden ? 1 : 0)
                 + (ShowPartFilters && (MainOnly || SecondaryOnly) ? 1 : 0)
-                + (HasVoteRange ? 1 : 0);
+                + (HasVoteRange ? 1 : 0)
+                + (IsAutoAdd && !string.IsNullOrWhiteSpace(Text) ? 1 : 0);
         }
     }
 
     public bool HasActive => ActiveCount > 0;
 
     public string ButtonText => ActiveCount is > 0 and var count
-        ? string.Create(CultureInfo.InvariantCulture, $"Filters ({count})")
-        : "Filters";
+        ? string.Create(CultureInfo.InvariantCulture, $"{PanelName} ({count})")
+        : PanelName;
+
+    private string PanelName => IsAutoAdd ? "Auto-add" : "Filters";
 
     /// <summary>The picks of the panel. Setting them adds a pick this page's titles don't have to its list.</summary>
     public FilterPicks Picks
@@ -271,23 +276,28 @@ public sealed partial class FilterBarViewModel : ObservableObject
             ArgumentNullException.ThrowIfNull(value);
 
             _quiet = true;
-            Genres = Keeping(Genres, value.Genre);
-            Decades = Keeping(Decades, value.Decade);
-            Languages = Keeping(Languages, value.Language);
-            SelectedType = value.Type ?? Types[0];
-            SelectedGenre = value.Genre ?? Genres[0];
-            Actor = value.Actor;
-            Director = value.Director;
-            SelectedDecade = value.Decade ?? Decades[0];
-            SelectedRating = value.Rating ?? Ratings[0];
-            SelectedRuntime = value.Runtime ?? Runtimes[0];
-            SelectedLanguage = value.Language ?? Languages[0];
-            DownloadedOnly = value.DownloadedOnly;
-            Seen = value.Seen;
-            PickTags(value.Tags);
+            Pick(value);
             _quiet = false;
             Raise();
         }
+    }
+
+    private void Pick(FilterPicks picks)
+    {
+        Genres = Keeping(Genres, picks.Genre);
+        Decades = Keeping(Decades, picks.Decade);
+        Languages = Keeping(Languages, picks.Language);
+        SelectedType = picks.Type ?? Types[0];
+        SelectedGenre = picks.Genre ?? Genres[0];
+        Actor = picks.Actor;
+        Director = picks.Director;
+        SelectedDecade = picks.Decade ?? Decades[0];
+        SelectedRating = picks.Rating ?? Ratings[0];
+        SelectedRuntime = picks.Runtime ?? Runtimes[0];
+        SelectedLanguage = picks.Language ?? Languages[0];
+        DownloadedOnly = picks.DownloadedOnly;
+        Seen = picks.Seen;
+        PickTags(picks.Tags);
     }
 
     /// <summary>Takes the options of the titles now listed, keeping what is picked even if no title has it any more.</summary>
@@ -305,8 +315,11 @@ public sealed partial class FilterBarViewModel : ObservableObject
             var director = Director;
 
             if (!Genres.SequenceEqual(options.Genres)) Genres = Keeping(options.Genres, genre);
-            if (!ActorNames.SequenceEqual(options.Actors)) ActorNames = options.Actors;
-            if (!DirectorNames.SequenceEqual(options.Directors)) DirectorNames = options.Directors;
+            // A collection goes on asking for a person no title has any more.
+            var actors = Keeping(options.Actors, IsAutoAdd ? Known(ActorNames, actor) : null);
+            var directors = Keeping(options.Directors, IsAutoAdd ? Known(DirectorNames, director) : null);
+            if (!ActorNames.SequenceEqual(actors)) ActorNames = actors;
+            if (!DirectorNames.SequenceEqual(directors)) DirectorNames = directors;
             if (!Decades.SequenceEqual(options.Decades)) Decades = Keeping(options.Decades, decade);
             if (!Languages.SequenceEqual(options.Languages)) Languages = Keeping(options.Languages, language);
 
@@ -336,12 +349,13 @@ public sealed partial class FilterBarViewModel : ObservableObject
     [RelayCommand]
     private void OpenOnline() => FindOnline?.Invoke();
 
-    /// <summary>Turns every filter of the panel off. The text stays.</summary>
+    /// <summary>Turns every filter of the panel off. The text beside it stays.</summary>
     [RelayCommand]
     private void Clear()
     {
         _quiet = true;
         ShowHidden = false;
+        if (IsAutoAdd) Text = "";
         if (ShowPartFilters) MainOnly = SecondaryOnly = false;
         if (ShowVoteFilter) MinimumVotesText = MaximumVotesText = null;
         Picks = FilterPicks.None;
@@ -388,6 +402,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
         OnPropertyChanged(nameof(ActiveCount));
         OnPropertyChanged(nameof(HasActive));
         OnPropertyChanged(nameof(ButtonText));
+        OnPropertyChanged(nameof(HasFilter));
     }
 
     private static IReadOnlyList<FilterChoice> Keeping(IReadOnlyList<FilterChoice> options, FilterChoice? picked) =>

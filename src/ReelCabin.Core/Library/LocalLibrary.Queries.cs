@@ -159,8 +159,10 @@ public sealed partial class LocalLibrary
         if (rows.Count == 0) return [];
 
         var members = _collections.Members().ToLookup(m => m.CollectionId);
+        var byHand = _collections.Matches().ToLookup(m => m.CollectionId);
         var snapshot = Snapshot();
         var cards = Sorted(Cards(snapshot, includeHidden && _viewer.SeesHidden, listed: _ => true), TitleSort.DateAdded).ToList();
+        var subjects = rows.Any(c => c.Filter is not null) ? Listed(snapshot, cards) : [];
 
         return rows
             .OrderBy(c => c.Position).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal).ThenBy(c => c.Id)
@@ -176,11 +178,41 @@ public sealed partial class LocalLibrary
                     else if (member.Key is { } key) saved.Add(new SavedRef(key, member.Kind));
                 }
 
+                // A match that was dragged has its place among the ones above. The others go after them all.
+                if (c.Filter is { } filter)
+                {
+                    var moved = byHand[c.Id].ToDictionary(m => m.TitleId);
+                    foreach (var (titleId, subject) in subjects)
+                    {
+                        if (places.ContainsKey(titleId) || !filter.Matches(subject)) continue;
+
+                        var match = moved.GetValueOrDefault(titleId);
+                        if (match?.LeftOut != true) places[titleId] = match?.Position ?? int.MaxValue;
+                    }
+                }
+
                 // The cards are newest first, and the sort keeps that order among equal places.
                 var titles = cards.Where(card => places.ContainsKey(card.TitleId)).OrderBy(card => places[card.TitleId]).ToList();
-                return new CollectionView(c.Id, c.Name, titles, saved) { PosterPath = c.PosterPath, Look = c.Look, Revision = c.Revision };
+                return new CollectionView(c.Id, c.Name, titles, saved)
+                {
+                    PosterPath = c.PosterPath, Look = c.Look, Revision = c.Revision, Filter = c.Filter,
+                };
             })
             .ToList();
+    }
+
+    // What a collection's filter is asked about: the titles in the library, so neither the Archive's nor one that only a
+    // collection keeps.
+    private static List<(int TitleId, FilterSubject Subject)> Listed(LibrarySnapshot snapshot, IEnumerable<TitleCard> cards) =>
+        cards.Where(card => snapshot.IsListed(snapshot.Titles[card.TitleId])).Select(card => (card.TitleId, FilterSubject.Of(card))).ToList();
+
+    // The titles the collection's filter matches now, those taken out included. None without a filter.
+    private HashSet<int> MatchesOf(int collectionId)
+    {
+        if (_collections.All().FirstOrDefault(c => c.Id == collectionId)?.Filter is not { } filter) return [];
+
+        var snapshot = Snapshot();
+        return Listed(snapshot, Cards(snapshot, _viewer.SeesHidden)).Where(t => filter.Matches(t.Subject)).Select(t => t.TitleId).ToHashSet();
     }
 
     private static IEnumerable<TitleCard> Sorted(IEnumerable<TitleCard> cards, TitleSort sort) => sort switch

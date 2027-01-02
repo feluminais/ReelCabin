@@ -35,7 +35,11 @@ public sealed class ApiFixturesTests
     ];
 
     // Android's tests want a class for every file in the folder, so what only the desktop app reads is one folder further in.
-    private static readonly HashSet<Type> DesktopOnly = [typeof(TitleExtras), typeof(StudioRef), typeof(CreditsRequest)];
+    private static readonly HashSet<Type> DesktopOnly =
+    [
+        typeof(TitleExtras), typeof(StudioRef), typeof(CreditsRequest), typeof(CollectionFilterRequest), typeof(TitleFilter), typeof(TitleTag),
+        typeof(TitleFields), typeof(VoteRange), typeof(RuntimeBand), typeof(WatchState),
+    ];
 
     // Names Android has no use for, and reads as Unknown. The source of a title is never sent as Wikidata.
     private static readonly HashSet<Enum> NotInFixtures = [ApiService.Wikimedia, TitleSource.Wikidata];
@@ -46,6 +50,13 @@ public sealed class ApiFixturesTests
 
     private static readonly SearchCandidate Candidate = new(
         949, TitleKind.Movie, "Heat", "Heat", 1995, 52.5, 8.3, "/heat.jpg", "A thief and a detective.", 7000, 8.3, 7.9, RatingSource.Imdb, Role: "Neil McCauley");
+
+    private static readonly TitleFilter Filter = new(
+        "heat", TitleKind.Movie, "Crime", "Al Pacino", "Michael Mann", 1990, 7, RuntimeBand.Over120, "en", true, WatchState.Started, 1991, 1999)
+    {
+        Tags = [new TitleTag(TitleFields.Keywords, "heist")],
+        Votes = new VoteRange(100, 200_000, RatingSource.Imdb),
+    };
 
     private static readonly CollectionLook Look = new() { Color = "#1E8C8C", Blur = 30 };
 
@@ -74,6 +85,10 @@ public sealed class ApiFixturesTests
             5710.25,
             Offer),
         new CreditsRequest(5710.25),
+        new CollectionFilterRequest(Filter),
+        Filter,
+        Filter.Tags[0],
+        Filter.Votes!,
         Offer,
         Offer.Choices[0],
         new OpenQualityRequest("720p", 600.25, 1),
