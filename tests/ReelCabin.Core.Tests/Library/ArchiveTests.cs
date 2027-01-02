@@ -644,6 +644,98 @@ public sealed class ArchiveTests : IDisposable
         Assert.Equal((ArchiveReason.FileFound, "Dune"), (_moves.Single().Reason, _moves.Single().Titles.Single().Name));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NewFileThatNeedsReview_BringsItsTitleBack_OnceReviewed(bool matched)
+    {
+        var show = Show("Lost", 4607, 2);
+        await FileOf(show, @"Lost\Lost.S01E01.mkv", 1);
+        await _library.DeleteFromDiskAsync(_library.PreviewDelete(show));
+        var returned = new List<int>();
+        _matches.TitleReturned += returned.Add;
+        _lib.File(@"Lost\Lost pilot.mkv", 5000);
+        await Scan();
+        var file = IdOf(@"Lost\Lost pilot.mkv");
+
+        _matches.SetReview(file, [], show);
+
+        Assert.True(IsArchived(show));
+        Assert.Empty(returned);
+
+        if (matched) _matches.SetUserMatch(file, show, _titles.EpisodeIds(show, [(1, 1)]), rule: null);
+        else _library.LeaveUnmatched(file);
+
+        Assert.Equal((false, true), (IsArchived(show), InLibrary(show)));
+    }
+
+    // A new file with the same name isn't what was archived.
+    [Fact]
+    public async Task NewFileNamedLikeAnArchivedPlaceholder_GoesToTheLibrary_OnceReviewed()
+    {
+        var placeholder = _titles.UpsertProvisional("Mystery", TitleKind.Movie, null);
+        await FileOf(placeholder, @"Mystery\Mystery.mkv");
+        await _library.DeleteFromDiskAsync(_library.PreviewDelete(placeholder));
+        _lib.File(@"Mystery\Mystery.1080p.mkv", 6000);
+        await Scan();
+        var file = IdOf(@"Mystery\Mystery.1080p.mkv");
+        _matches.SetReview(file, [], placeholder);
+        Assert.True(IsArchived(placeholder));
+
+        var movie = Movie("Mystery Men", 9824);
+        _matches.SetUserMatch(file, movie, [], rule: null);
+
+        Assert.Equal((false, true), (IsArchived(movie), InLibrary(movie)));
+    }
+
+    [Fact]
+    public async Task ArchivedShowWithFiles_StaysArchived_WhenAnOlderFileOfItIsReviewed()
+    {
+        var show = Show("Lost", 4607, 2);
+        await FileOf(show, @"Lost\Lost.S01E01.mkv", 1);
+        var waiting = await FileOf(show, @"Lost\Lost pilot.mkv");
+        _matches.SetReview(waiting, [], show);
+        _library.MoveToArchive([show]);
+
+        _matches.SetUserMatch(waiting, show, _titles.EpisodeIds(show, [(1, 2)]), rule: null);
+
+        Assert.True(IsArchived(show));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LastFilesOfATitleDeleted_WhileAnotherNeedsReview_LeaveAsTheLastOnesDo(bool archives)
+    {
+        _archives = archives;
+        var show = Show("Lost", 4607, 2);
+        _library.SetWatched(await FileOf(show, @"Lost\Lost.S01E01.mkv", 1), true);
+        _matches.SetReview(await FileOf(show, @"Lost\Lost pilot.mkv"), [], show);
+
+        var preview = _library.PreviewDelete(show);
+        await _library.DeleteFromDiskAsync(preview);
+
+        Assert.Equal(archives ? new AfterFiles(1, 0) : new AfterFiles(0, 1), preview.After);
+        Assert.Equal((archives, false), (IsArchived(show), InLibrary(show)));
+        Assert.Equal(archives ? 1 : 0, Scalar<int>("SELECT COUNT(*) FROM episode_watched"));
+        Assert.Equal(1, _library.NeedsReviewCount());
+    }
+
+    [Fact]
+    public async Task FilesThatNeedReview_LeaveNothingInTheArchive_WhenTheyAreDeleted()
+    {
+        await FileOf(Movie("Heat", 949), @"Heat (1995)\Heat.mkv");
+        var birthday = _titles.UpsertProvisional("Birthday", TitleKind.Movie, null);
+        _matches.SetReview(await FileOf(birthday, @"Home\Birthday.mkv"), [], birthday);
+        _lib.Delete(@"Home\Birthday.mkv");
+
+        await Pass();
+
+        Assert.False(Stored(birthday));
+        Assert.Empty(_library.Archived(includeHidden: true));
+        Assert.Empty(_moves);
+    }
+
     [Fact]
     public async Task BackToLibrary_IgnoresATitleWithNoFile()
     {

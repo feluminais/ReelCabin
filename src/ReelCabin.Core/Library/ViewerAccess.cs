@@ -14,8 +14,8 @@ public sealed record ReachableFile(
 /// <summary>
 /// Decides what a viewer may reach by id. It reads the same <see cref="LibrarySnapshot"/> the library queries do,
 /// so a file the lists leave out is unreachable here too: a folder the viewer has no access to or that is switched
-/// off, a hide at any level (title, season, episode, file, folder), a file marked "not a movie or show", a file a link
-/// brings in from outside its folder. Callers answer an unreachable id exactly as they answer one that doesn't exist.
+/// off, a hide at any level (title, season, episode, file, folder), a file marked "not a movie or show", a file that
+/// waits in Needs review, a file a link brings in from outside its folder. Callers answer an unreachable id exactly as they answer one that doesn't exist.
 /// </summary>
 public sealed class ViewerAccess(LibraryDatabase db, LocalLibrary? owner = null)
 {

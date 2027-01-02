@@ -82,9 +82,9 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         using var connection = db.Open();
         return connection.Query<MemberRow>(
                 $"""
-                SELECT c.collection_id AS CollectionId, c.title_id AS TitleId, c.position, t.tmdb_id AS TmdbId, t.kind,
-                       t.archived_at IS NULL AND EXISTS (SELECT 1 FROM file_titles f WHERE f.title_id = t.id) AS InLibrary
-                FROM collection_titles c JOIN titles t ON t.id = c.title_id
+                SELECT c.collection_id AS CollectionId, c.title_id AS TitleId, c.position, titles.tmdb_id AS TmdbId, titles.kind,
+                       titles.archived_at IS NULL AND {TitleStore.HasFile} AS InLibrary
+                FROM collection_titles c JOIN titles ON titles.id = c.title_id
                 WHERE c.{Own}
                 """,
                 new { userId })

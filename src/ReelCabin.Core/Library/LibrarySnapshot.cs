@@ -20,10 +20,12 @@ internal sealed class FileEntry
     public required int FolderId { get; init; }
     public required string RelPath { get; init; }
     public required long Size { get; init; }
-    public required string Status { get; init; }
     public required DateTime FirstSeen { get; init; }
     public required bool Missing { get; init; }
     public int? TitleId { get; init; }
+
+    /// <summary>Waits in Needs review (<see cref="FileStore.Waits"/>).</summary>
+    public bool Waits { get; init; }
 
     /// <summary>The title was picked in "Fix match", for this file or by the rule such a pick left for its show folder.</summary>
     public bool PickedByHand { get; init; }
@@ -70,13 +72,20 @@ internal sealed class FileEntry
     {
         var copy = new FileEntry
         {
-            Id = Id, FolderId = FolderId, RelPath = RelPath, Size = Size, Status = Status, FirstSeen = FirstSeen,
-            Missing = Missing, TitleId = TitleId, PickedByHand = PickedByHand, Hidden = Hidden,
+            Id = Id, FolderId = FolderId, RelPath = RelPath, Size = Size, FirstSeen = FirstSeen,
+            Missing = Missing, Waits = Waits, TitleId = TitleId, PickedByHand = PickedByHand, Hidden = Hidden,
         };
         copy.Episodes.AddRange(Episodes);
         return copy;
     }
 }
+
+/// <summary>What the Folders page counts of a folder.</summary>
+/// <param name="Files">Its files, without those that wait.</param>
+/// <param name="Shows">The shows those files belong to.</param>
+/// <param name="Movies">The movies those files belong to.</param>
+/// <param name="Waiting">Its files that wait in Needs review and are on disk.</param>
+internal readonly record struct FolderCounts(int Files, int Shows, int Movies, int Waiting);
 
 /// <summary>
 /// The library as it is at one moment: folders, files with their progress and episodes, titles and overrides,
@@ -94,8 +103,7 @@ internal sealed class LibrarySnapshot
         LibraryBase library,
         IReadOnlyList<LibraryFolder> folders,
         List<FileEntry> files,
-        Dictionary<int, int> fileCountByFolder,
-        Dictionary<int, (int Shows, int Movies)> titleCountByFolder,
+        Dictionary<int, FolderCounts> countsByFolder,
         Dictionary<int, TitleRow> titles,
         Dictionary<(TargetKind, int), OverrideRow> overrides,
         Dictionary<int, DateTime> recentDismissed,
@@ -116,14 +124,14 @@ internal sealed class LibrarySnapshot
         WatchedMovies = watchedMovies;
         AiredEpisodes = airedEpisodes;
         Folders = folders;
-        Files = files;
-        FileCountByFolder = fileCountByFolder;
-        TitleCountByFolder = titleCountByFolder;
+        Waiting = files.Where(f => f.Waits).ToList();
+        Files = files.Where(f => !f.Waits).ToList();
+        CountsByFolder = countsByFolder;
         _overrides = overrides;
-        FilesById = files.ToDictionary(f => f.Id);
+        FilesById = Files.ToDictionary(f => f.Id);
 
         var byTitle = new Dictionary<int, List<FileEntry>>();
-        foreach (var file in files)
+        foreach (var file in Files)
         {
             if (file.TitleId is not { } titleId || !titles.ContainsKey(titleId)) continue;
             if (!byTitle.TryGetValue(titleId, out var list)) byTitle[titleId] = list = [];
@@ -132,7 +140,11 @@ internal sealed class LibrarySnapshot
 
         if (seesHidden)
         {
-            foreach (var title in titles.Values.Where(t => t.ArchivedAt is not null || collected.Contains(t.Id))) byTitle.TryAdd(title.Id, []);
+            // A title that is only the name of files that wait has nothing to show until they are reviewed.
+            var namesOfWaiting = Waiting.Select(f => f.TitleId).OfType<int>()
+                .Where(id => titles.GetValueOrDefault(id) is { TmdbId: null }).ToHashSet();
+            foreach (var title in titles.Values.Where(t => t.ArchivedAt is not null || (collected.Contains(t.Id) && !namesOfWaiting.Contains(t.Id))))
+                byTitle.TryAdd(title.Id, []);
         }
 
         FilesByTitle = byTitle;
@@ -150,20 +162,24 @@ internal sealed class LibrarySnapshot
     /// <summary>
     /// Every file that is media (not marked "not a movie or show"), linked to a title or not, in the folders that are
     /// switched on and the viewer may reach. A disabled folder's files are not here, so none of the queries see them. Progress and edits stay
-    /// in the database and everything is back when the folder is enabled.
+    /// in the database and everything is back when the folder is enabled. The files that wait are in <see cref="Waiting"/>.
     /// </summary>
     public List<FileEntry> Files { get; }
 
-    /// <summary>Media files per folder, disabled folders included (the Folders page still counts them).</summary>
-    public Dictionary<int, int> FileCountByFolder { get; }
+    /// <summary>
+    /// The files that wait in Needs review, in the same folders. They are on no title here, so no list shows them and no
+    /// viewer reaches them until they are reviewed.
+    /// </summary>
+    public List<FileEntry> Waiting { get; }
 
-    /// <summary>Distinct shows and movies the media files of each folder belong to, disabled folders included.</summary>
-    public Dictionary<int, (int Shows, int Movies)> TitleCountByFolder { get; }
+    /// <summary>What each folder holds, disabled folders included (the Folders page still counts them).</summary>
+    public Dictionary<int, FolderCounts> CountsByFolder { get; }
 
     public Dictionary<int, FileEntry> FilesById { get; }
 
     /// <summary>
-    /// The titles that have a file. For the owner at this PC also those with none that the Archive or a collection keeps.
+    /// The titles that have a file among <see cref="Files"/>. For the owner at this PC also those with none that the
+    /// Archive or a collection keeps.
     /// The library lists only the ones <see cref="IsListed"/> says.
     /// </summary>
     public Dictionary<int, TitleRow> Titles { get; }
@@ -221,7 +237,7 @@ internal sealed class LibrarySnapshot
         var titles = library.Titles;
         var files = library.Files.Where(f => viewer.CanReach(f.FolderId)).Select(f => f.CopyWithoutProgress()).ToList();
 
-        var (fileCountByFolder, titleCountByFolder) = CountByFolder(files, titles);
+        var countsByFolder = CountByFolder(files, titles);
 
         var disabled = allFolders.Where(f => !f.Enabled).Select(f => f.Id).ToHashSet();
         if (disabled.Count > 0) files = files.Where(f => !disabled.Contains(f.FolderId)).ToList();
@@ -246,7 +262,7 @@ internal sealed class LibrarySnapshot
             // A hide at any level blocks the viewer, so the queries never see the file and agree with ViewerAccess.
             files = files.Where(f => !f.Hidden && !behindLinks.Contains(f.Id) && !IsHiddenByTitleSeasonOrEpisode(f, overrides)).ToList();
             folders = folders.Where(f => !folderHidden.Contains(f.Id)).ToList();
-            (fileCountByFolder, titleCountByFolder) = CountByFolder(files, titles);
+            countsByFolder = CountByFolder(files, titles);
         }
 
         var recentDismissed = Dismissed("SELECT title_id AS TitleId, added_at AS At FROM recent_dismissed WHERE user_id = @UserId");
@@ -287,7 +303,7 @@ internal sealed class LibrarySnapshot
                 new { viewer.UserId }).ToHashSet()
             : [];
 
-        return new LibrarySnapshot(library, folders, files, fileCountByFolder, titleCountByFolder, titles, overrides,
+        return new LibrarySnapshot(library, folders, files, countsByFolder, titles, overrides,
             recentDismissed, continueDismissed, markedShows, watchedEpisodes, watchedMovies, airedEpisodes, collected, viewer.SeesHidden);
     }
 
@@ -305,19 +321,15 @@ internal sealed class LibrarySnapshot
         return false;
     }
 
-    private static (Dictionary<int, int> Files, Dictionary<int, (int Shows, int Movies)> Titles) CountByFolder(
-        List<FileEntry> files, Dictionary<int, TitleRow> titles)
-    {
-        var fileCountByFolder = files.GroupBy(f => f.FolderId).ToDictionary(g => g.Key, g => g.Count());
-        var titleCountByFolder = new Dictionary<int, (int Shows, int Movies)>();
-        foreach (var group in files.Where(f => f.TitleId is { } id && titles.ContainsKey(id)).GroupBy(f => f.FolderId))
+    private static Dictionary<int, FolderCounts> CountByFolder(List<FileEntry> files, Dictionary<int, TitleRow> titles) =>
+        files.GroupBy(f => f.FolderId).ToDictionary(g => g.Key, g =>
         {
-            var kinds = group.Select(f => f.TitleId!.Value).Distinct().Select(id => titles[id].Kind).ToList();
-            titleCountByFolder[group.Key] = (kinds.Count(k => k == TitleKind.Show), kinds.Count(k => k == TitleKind.Movie));
-        }
-
-        return (fileCountByFolder, titleCountByFolder);
-    }
+            var kinds = g.Where(f => !f.Waits && f.TitleId is { } id && titles.ContainsKey(id)).Select(f => f.TitleId!.Value).Distinct()
+                .Select(id => titles[id].Kind).ToList();
+            return new FolderCounts(
+                g.Count(f => !f.Waits), kinds.Count(k => k == TitleKind.Show), kinds.Count(k => k == TitleKind.Movie),
+                g.Count(f => f.Waits && !f.Missing));
+        });
 
     private sealed class ProgressDto
     {

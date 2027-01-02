@@ -1530,8 +1530,13 @@ public sealed class IdentificationServiceTests : IDisposable
 
         await Run();
 
+        var file = Row("Our wedding.mkv").Id;
+        Assert.Equal(wedding, _matches.TitleOf(file));
+        Assert.Equal((true, true), (IsArchived(wedding), IsArchived(other))); // it waits in Needs review
+
+        _matches.KeepReviewTitle(file, null, null);
+
         Assert.Equal((false, true), (IsArchived(wedding), IsArchived(other)));
-        Assert.Equal(wedding, _matches.TitleOf(Row("Our wedding.mkv").Id));
     }
 
     [Fact]

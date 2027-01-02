@@ -78,12 +78,11 @@ public sealed class WatchlistStore(LibraryDatabase db, TimeProvider? timeProvide
         var added = connection.ExecuteScalar<string?>(
             "DELETE FROM watchlist WHERE user_id = @userId AND title_id = @titleId RETURNING added_at", new { userId, titleId }, transaction);
         var collections = connection.Query<(long CollectionId, long Position)>(
-            """
+            $"""
             DELETE FROM collection_titles
             WHERE title_id = @titleId
               AND collection_id IN (SELECT id FROM collections WHERE user_id = @userId)
-              AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = @titleId)
-              AND (SELECT archived_at FROM titles WHERE id = @titleId) IS NULL
+              AND EXISTS (SELECT 1 FROM titles WHERE id = @titleId AND archived_at IS NULL AND NOT {TitleStore.HasFile})
             RETURNING collection_id, position
             """,
             new { userId, titleId }, transaction).Select(c => ((int)c.CollectionId, (int)c.Position)).ToList();

@@ -12,8 +12,9 @@ ReelCabin reads the whole path, folder names included, and handles release noise
 4. Candidates are scored on title similarity, year, type and popularity, and checked against the episode list, episode titles
    and the file's duration (read with the `ffprobe` that comes with ReelCabin). Wikidata has no episode lists, so there the
    season and number in the file's name decide. A file without a season counts as season 1.
-5. A confident match is accepted. Anything else goes to **Needs review** with candidates and a title search, and your choice is
-   remembered for the other episodes of the same show folder.
+5. A confident match is accepted. Anything else waits in **Needs review** with candidates and a title search. Until you review
+   a file it is in no other list, and people you share with don't get it. Your choice is remembered for the other episodes of
+   the same show folder.
 
 When the name gives no match, the title stored inside the file is tried, or its show, season and episode for a file
 from iTunes. That helps with ripped discs named `VTS_01_1.mkv` or `title_t00.mkv`. A title with a website address in
@@ -58,8 +59,8 @@ that a file on disk is the one it already knows.
 - Either way the file is relinked only when it is the single candidate on both sides. Two lookalikes, or a file that is
   still in its old place (a copy), get a row of their own.
 - A file that is gone is marked missing. When every folder is scanned and the new files are identified, the rows of the
-  files that were deleted go, and a title left with none moves to the Archive with its watch history. A file with that
-  title that turns up later brings it back.
+  files that were deleted go, and a title left with none moves to the Archive with its watch history. A file matched
+  to it later brings it back.
 - Files of a folder that can't be reached stay marked missing, so a drive that is unplugged loses nothing. The same goes
   for a folder whose drive letter now belongs to another drive. Such files are never matched to files elsewhere.
 - With **Settings > Archive > Move to Archive when files are deleted** off, deleted files stay in the library as missing
@@ -84,7 +85,7 @@ of new copies that replaced missing files.
   missing files.
 - **Play** in Needs review opens the file from the start in the chosen player. No progress is saved and nothing is marked
   watched.
-- **Leave unmatched** in Needs review keeps a file in Movies or Shows under its file name and stops looking it up. An
+- **Leave unmatched** in Needs review puts a file in Movies or Shows under its file name and stops looking it up. An
   episode takes the other waiting episodes of its show folder along, and ones added there later. **Fix match** still works
   on the title, and its **Match automatically** looks the files up again. The title stays out of Recently added.
 - **Not a movie or show** is listed per folder on the Folders page, where **Add back** sends the file back to

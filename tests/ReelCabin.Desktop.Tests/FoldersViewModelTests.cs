@@ -412,13 +412,14 @@ public sealed class FoldersViewModelTests : IDisposable
         var library = new FakeLibrary();
         library.FolderRows.Add(FakeLibrary.Folder(1, @"G:\A") with { FileCount = 777, ShowCount = 3, MovieCount = 12 });
         library.FolderRows.Add(FakeLibrary.Folder(2, @"G:\B") with { FileCount = 40, ShowCount = 1 });
-        library.FolderRows.Add(FakeLibrary.Folder(3, @"G:\C") with { FileCount = 5, MovieCount = 1 });
+        library.FolderRows.Add(FakeLibrary.Folder(3, @"G:\C") with { FileCount = 5, MovieCount = 1, WaitingCount = 2 });
         library.FolderRows.Add(FakeLibrary.Folder(4, @"G:\D") with { FileCount = 6 }); // nothing identified yet
+        library.FolderRows.Add(FakeLibrary.Folder(5, @"G:\E") with { WaitingCount = 1 });
         var vm = CreateOver(library);
 
         await vm.RefreshAsync();
 
-        Assert.Equal(["3 shows, 12 movies", "1 show", "1 movie", "6 files"], vm.Folders.Select(f => f.Summary));
+        Assert.Equal(["3 shows, 12 movies", "1 show", "1 movie, 2 need review", "6 files", "1 needs review"], vm.Folders.Select(f => f.Summary));
     }
 
     [AvaloniaFact]

@@ -63,9 +63,9 @@ internal sealed class LibraryBase
         var overrides = new OverrideStore(db).All().ToDictionary(o => (o.Kind, o.TargetId));
 
         var files = connection.Query<FileDto>(
-                """
+                $"""
                 SELECT f.id, f.folder_id AS FolderId, f.rel_path AS RelPath, f.size, f.first_seen AS FirstSeen,
-                       f.missing, f.status, ft.title_id AS TitleId, ft.source
+                       f.missing, {FileStore.Waits} AS Waits, ft.title_id AS TitleId, ft.source
                 FROM files f LEFT JOIN file_titles ft ON ft.file_id = f.id
                 WHERE f.status <> 'not_media'
                 """)
@@ -75,7 +75,7 @@ internal sealed class LibraryBase
                 FolderId = (int)r.FolderId,
                 RelPath = r.RelPath,
                 Size = r.Size,
-                Status = r.Status,
+                Waits = r.Waits != 0,
                 FirstSeen = FileStore.ParseTime(r.FirstSeen),
                 Missing = r.Missing != 0,
                 TitleId = (int?)r.TitleId,
@@ -163,7 +163,7 @@ internal sealed class LibraryBase
         public long Size { get; set; }
         public string FirstSeen { get; set; } = "";
         public long Missing { get; set; }
-        public string Status { get; set; } = "";
+        public long Waits { get; set; }
         public long? TitleId { get; set; }
         public string? Source { get; set; }
     }

@@ -81,6 +81,25 @@ public sealed class ViewerAccessTests : IDisposable
 
     private int EpisodeId(int titleId, int season, int number) => _titles.EpisodeIds(titleId, [(season, number)]).Single();
 
+    [Fact]
+    public async Task FileThatNeedsReview_IsUnreachable_ThoughItsShowIsNot()
+    {
+        var show = Show("Lost", 2);
+        var episode = await FileIn(_folderA, _rootA, "Lost.S01E01.mkv", show, (1, 1));
+        var waiting = await FileIn(_folderA, _rootA, "Lost at the beach.mkv", show);
+        var home = Movie("Birthday");
+        var clip = await FileIn(_folderA, _rootA, "Birthday.mkv", home);
+        _matches.SetReview(waiting, [], show);
+        _matches.SetReview(clip, [], home);
+
+        Assert.NotNull(_access.File(_sam, episode));
+        Assert.Null(_access.File(_sam, waiting));
+        Assert.Null(_access.File(_sam, clip));
+        Assert.Equal((true, false), (_access.CanReachTitle(_sam, show), _access.CanReachTitle(_sam, home)));
+        Assert.Empty(As(_sam).Title(show)!.Files);
+        Assert.Empty(As(_sam).Titles(TitleKind.Movie, TitleSort.Name, false));
+    }
+
     private async Task<int> FileIn(LibraryFolder folder, TempLibrary root, string relPath, int titleId, params (int Season, int Number)[] episodes)
     {
         root.File(relPath, 4096);

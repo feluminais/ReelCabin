@@ -127,18 +127,14 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
     }
 
     /// <summary>
-    /// The library title with this source key and kind: one with a file row that is not archived. Null when the title
-    /// is not stored, or is kept for another reason (saved, archived, in a collection).
+    /// The library title with this source key and kind: one with a file (<see cref="HasFile"/>) that is not archived. Null
+    /// when the title is not stored, or is kept for another reason (saved, archived, in a collection).
     /// </summary>
     public int? LibraryId(int key, TitleKind kind)
     {
         using var connection = db.Open();
         return connection.ExecuteScalar<int?>(
-            """
-            SELECT id FROM titles t
-            WHERE tmdb_id = @key AND kind = @kind AND archived_at IS NULL
-              AND EXISTS (SELECT 1 FROM file_titles f WHERE f.title_id = t.id)
-            """,
+            $"SELECT id FROM titles WHERE tmdb_id = @key AND kind = @kind AND archived_at IS NULL AND {HasFile}",
             new { key, kind = KindText(kind) });
     }
 
@@ -424,6 +420,12 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
             .ToList();
     }
 
+    /// <summary>The links from titles (<c>ft</c>) to their files (<c>f</c>), without the files that wait in Needs review.</summary>
+    internal const string ReviewedFiles = $"file_titles ft JOIN files f ON f.id = ft.file_id AND NOT {FileStore.Waits}";
+
+    /// <summary>A title the library or the Archive has a file of. One whose files all wait in Needs review isn't in the library yet.</summary>
+    internal const string HasFile = $"EXISTS (SELECT 1 FROM {ReviewedFiles} WHERE ft.title_id = titles.id)";
+
     /// <summary>A title that is neither saved nor in a collection, by any account.</summary>
     internal const string Unlisted =
         """
@@ -432,7 +434,7 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
         """;
 
     /// <summary><see cref="Unlisted"/>, and with no file: nowhere but in the Archive would it show.</summary>
-    internal const string Unplaced =
+    private const string Unplaced =
         $"""
         NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = titles.id)
           AND {Unlisted}

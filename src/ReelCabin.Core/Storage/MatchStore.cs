@@ -26,7 +26,8 @@ public sealed record RepairWrite(int FileId, CurrentMatch Seen, int TitleId, IRe
 /// transaction of the match. A row whose folder can't be reached is never touched: its drive may only be unplugged.
 /// </para>
 /// <para>
-/// A file that was not on an archived title before brings that title back to the library (<see cref="TitleReturned"/>).
+/// A file that was not on an archived title before brings that title back to the library (<see cref="TitleReturned"/>),
+/// once it is matched: one that waits in Needs review doesn't.
 /// </para>
 /// </summary>
 public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = null)
@@ -145,6 +146,7 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
             return [fileId];
         }
 
+        BringBackReviewed(connection, transaction, files, current);
         connection.Execute("UPDATE file_titles SET source = 'user', confidence = 1.0 WHERE file_id IN @files", new { files }, transaction);
         connection.Execute("DELETE FROM review_candidates WHERE file_id IN @files", new { files }, transaction);
         connection.Execute("UPDATE files SET status = 'matched' WHERE id IN @files", new { files }, transaction);
@@ -490,8 +492,8 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
 
     /// <summary>
     /// Stores the best five candidates (replacing earlier ones) and marks the file "review". The file keeps its
-    /// known show or a provisional title until the user decides. The candidates arrive best
-    /// first. The stored score is that rank (1.0 for the best, 0.1 less for each place after it).
+    /// known show or a provisional title until the user decides, and only Needs review lists it. The candidates arrive
+    /// best first. The stored score is that rank (1.0 for the best, 0.1 less for each place after it).
     /// Skipped (false) for a file with a user match or one marked "not a movie or show".
     /// </summary>
     public bool SetReview(int fileId, IReadOnlyList<SearchCandidate> candidates, int? provisionalTitleId = null)
@@ -503,11 +505,10 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         var placeholder = PlaceholderOf(connection, transaction, fileId);
         var previous = TitlesOf(connection, transaction, fileId);
         ClearLinks(connection, transaction, fileId);
-        var returned = false;
         if (provisionalTitleId is { } titleId)
         {
             LinkTitle(connection, transaction, fileId, titleId, 0, "auto");
-            returned = FollowArchive(connection, transaction, fileId, placeholder, previous, titleId);
+            FollowArchive(connection, transaction, fileId, placeholder, previous, titleId, waits: true);
         }
 
         KeepHidden(connection, transaction, fileId, placeholder, provisionalTitleId);
@@ -530,7 +531,6 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         WatchHistory.FollowFile(connection, transaction, fileId, Now());
         LeaveArchive(connection, transaction, previous, provisionalTitleId);
         transaction.Commit();
-        if (returned) TitleReturned?.Invoke(provisionalTitleId!.Value);
         return true;
     }
 
@@ -806,19 +806,27 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
             new { fileId, titleId, confidence, source }, transaction);
 
     /// <summary>
-    /// Settles whether the title the file is on now is archived. One it was on before stays as it is: identifying a file
-    /// again is nothing new. A title that has only files of an archived placeholder is archived with it, since the
-    /// placeholder was only its name until it was known. For any other, the file is new and brings it back.
+    /// Settles whether the title the file is on now is archived. One it was on before stays as it is, since identifying a
+    /// file again is nothing new, unless the file only waited on it (<see cref="BringBackReviewed"/>). A title that has only
+    /// files of an archived placeholder is archived with it, since the placeholder was only its name until it was known.
+    /// For any other, the file is new and brings it back.
     /// </summary>
+    /// <param name="waits">The file goes to Needs review, so it brings nothing back until it is reviewed.</param>
     /// <returns>True when the title was archived and is back in the library.</returns>
     private static bool FollowArchive(
-        SqliteConnection connection, SqliteTransaction transaction, int fileId, int? placeholder, List<int> previous, int titleId)
+        SqliteConnection connection, SqliteTransaction transaction, int fileId, int? placeholder, List<int> previous, int titleId, bool waits = false)
     {
-        if (previous.Contains(titleId)) return false;
+        if (previous.Contains(titleId)) return !waits && BringBackReviewed(connection, transaction, [fileId], titleId);
 
-        var since = connection.ExecuteScalar<string?>("SELECT archived_at FROM titles WHERE id = @placeholder", new { placeholder }, transaction);
+        // A file that turned up after the placeholder was archived is not what was archived.
+        var since = connection.ExecuteScalar<string?>(
+            """
+            SELECT archived_at FROM titles
+            WHERE id = @placeholder AND archived_at >= (SELECT first_seen FROM files WHERE id = @fileId)
+            """,
+            new { placeholder, fileId }, transaction);
         if (since is null)
-            return connection.Execute(
+            return !waits && connection.Execute(
                 "UPDATE titles SET archived_at = NULL WHERE id = @titleId AND archived_at IS NOT NULL", new { titleId }, transaction) > 0;
 
         connection.Execute(
@@ -830,6 +838,20 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
             new { since, titleId, fileId }, transaction);
         return false;
     }
+
+    /// <summary>
+    /// Takes the title out of the Archive when one of these files, which stay on it, is new to it: a file that waited in
+    /// Needs review and turned up after the title was archived, or is all the title has.
+    /// </summary>
+    private static bool BringBackReviewed(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<int> fileIds, int titleId) =>
+        connection.Execute(
+            $"""
+            UPDATE titles SET archived_at = NULL
+            WHERE id = @titleId AND archived_at IS NOT NULL
+              AND EXISTS (SELECT 1 FROM files n WHERE n.id IN @fileIds
+                AND (n.first_seen > titles.archived_at OR (n.status = 'review' AND NOT {TitleStore.HasFile})))
+            """,
+            new { fileIds, titleId }, transaction) > 0;
 
     /// <summary>
     /// An archived title whose last file turned out to be something else leaves the Archive when that file was all there
