@@ -58,8 +58,11 @@ public sealed partial class PaletteFilterChip(
     private void Remove() => remove();
 }
 
-/// <summary>The palette's sections, in the order they come when they answer the text equally well.</summary>
-public enum PaletteSection { Movies, Shows, People, Genres, Decades, Collections, Studios, Countries, Keywords, Archive }
+/// <summary>
+/// The palette's sections, in the order they come when they answer the text equally well. <see cref="Movies"/> and
+/// <see cref="Shows"/> hold the library's titles and always come first.
+/// </summary>
+public enum PaletteSection { Movies, Shows, OnlineMovies, OnlineShows, People, Genres, Decades, Collections, Studios, Countries, Keywords, Archive }
 
 /// <summary>
 /// One line of the palette: a group header ("Library"), a note that cannot be chosen ("Offline"), or a choice.
@@ -123,6 +126,8 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 {
     public const string MoviesHeader = "Movies";
     public const string ShowsHeader = "Shows";
+    public const string OnlineMoviesHeader = "Online movies";
+    public const string OnlineShowsHeader = "Online shows";
     public const string PeopleHeader = "People";
     public const string GenresHeader = "Genres";
     public const string DecadesHeader = "Decades";
@@ -747,22 +752,23 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     private static List<Entry> OrderedEntries(PaletteSection section, List<Entry> entries)
     {
         // Reserve one exact match. Obscure namesakes then compete with the other phrase matches.
-        var best = section is PaletteSection.Movies or PaletteSection.Shows
-            ? entries.Where(e => e.Rank == SearchRank.Whole).OrderByDescending(e => e.Library).ThenByDescending(e => e.Interest).FirstOrDefault()
+        var best = IsLibraryTitles(section) || IsOnlineTitles(section)
+            ? entries.Where(e => e.Rank == SearchRank.Whole).MaxBy(e => e.Interest)
             : null;
         return entries.OrderBy(e => best is not null && e.Rank == SearchRank.Whole && e != best ? SearchRank.Start : e.Rank)
             .ThenByDescending(e => e.Library).ThenByDescending(e => e.Interest).ThenBy(e => e.Order).ToList();
     }
 
-    // Movies, shows, people, genres, decades and tags, each under its heading. The section whose best choice answers the text
-    // best comes first, so "bob od" leads with Bob Odenkirk and "heat" with the film. Within a section the same rule
-    // orders the choices, then library membership, title popularity and provider order.
+    // Movies, shows, people, genres, decades and tags, each under its heading. The library's movies and shows come first, so
+    // what is found online never pushes them down. After them the section whose best choice answers the text best leads, so
+    // "bob od" has Bob Odenkirk above the online films. Within a section the same rule orders the choices, then library
+    // membership, title popularity and provider order.
     private void AddSections(List<PaletteRow> rows, string text)
     {
         var sections = new Dictionary<PaletteSection, List<Entry>>();
         void Add(PaletteSection section, Entry entry)
         {
-            if (_scope is { } scope && scope != section) return;
+            if (!InScope(section)) return;
             if (!sections.TryGetValue(section, out var list)) sections[section] = list = [];
             list.Add(entry);
         }
@@ -788,9 +794,9 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
         var ordered = sections
             .Select(pair => (Section: pair.Key, Entries: OrderedEntries(pair.Key, pair.Value)))
-            .OrderBy(group => group.Entries[0].Rank)
-            .ThenBy(group => group.Section is PaletteSection.Movies or PaletteSection.Shows ? PaletteSection.Movies : group.Section)
-            .ThenByDescending(group => group.Entries[0].Library)
+            .OrderByDescending(group => IsLibraryTitles(group.Section))
+            .ThenBy(group => group.Entries[0].Rank)
+            .ThenBy(group => IsOnlineTitles(group.Section) ? PaletteSection.OnlineMovies : group.Section)
             .ThenByDescending(group => group.Entries[0].Interest)
             .ThenBy(group => group.Section);
         foreach (var (section, entries) in ordered)
@@ -836,7 +842,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
                 Remembering(() => _actions.OpenOnlineTitle(c.TmdbId, c.Kind)), poster);
             poster.LookupMissing(_search, c.TmdbId, c.Kind, c.ShowEpisodes, ratings, _ratings?.Current ?? RatingVisibility.All,
                 (scores, count) => row.Detail = Describe(c.Year, scores.Concat(ratings).DistinctBy(r => r.Source).ToList(), false, count ?? c.ShowEpisodes));
-            add(SectionOf(c.Kind), new Entry(rank, false, order++, row, SearchRank.Interest(c.Popularity, c.VoteCount)));
+            add(c.Kind == TitleKind.Movie ? PaletteSection.OnlineMovies : PaletteSection.OnlineShows, new Entry(rank, false, order++, row, SearchRank.Interest(c.Popularity, c.VoteCount)));
         }
     }
 
@@ -917,6 +923,14 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
     private static PaletteSection SectionOf(TitleKind kind) => kind == TitleKind.Movie ? PaletteSection.Movies : PaletteSection.Shows;
 
+    private static bool IsLibraryTitles(PaletteSection section) => section is PaletteSection.Movies or PaletteSection.Shows;
+
+    private static bool IsOnlineTitles(PaletteSection section) => section is PaletteSection.OnlineMovies or PaletteSection.OnlineShows;
+
+    // "Search movies" keeps the online ones too.
+    private bool InScope(PaletteSection section) => _scope is not { } scope || scope == section || (scope, section) is
+        (PaletteSection.Movies, PaletteSection.OnlineMovies) or (PaletteSection.Shows, PaletteSection.OnlineShows);
+
     private static PaletteSection SectionOf(FacetKind kind) => kind switch
     {
         FacetKind.Genre => PaletteSection.Genres,
@@ -932,6 +946,8 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     {
         PaletteSection.Movies => MoviesHeader,
         PaletteSection.Shows => ShowsHeader,
+        PaletteSection.OnlineMovies => OnlineMoviesHeader,
+        PaletteSection.OnlineShows => OnlineShowsHeader,
         PaletteSection.People => PeopleHeader,
         PaletteSection.Genres => GenresHeader,
         PaletteSection.Decades => DecadesHeader,

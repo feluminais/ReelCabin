@@ -219,7 +219,7 @@ public class FilterAndBrowseTests
         clock.Advance(SearchPaletteViewModel.OnlineDelay);
         await Ui.WaitUntil(() => palette.Settled.IsCompleted);
 
-        Assert.Equal(["People", "Bob Odenkirk", "Bob O'Donnell", "Movies", "Bob Dylan: Odds and Ends"], palette.Rows.Select(r => r.Text));
+        Assert.Equal(["People", "Bob Odenkirk", "Bob O'Donnell", "Online movies", "Bob Dylan: Odds and Ends"], palette.Rows.Select(r => r.Text));
         Assert.Equal(["Actor · 2 in library", "Director"], palette.Rows.Skip(1).Take(2).Select(r => r.Detail));
 
         palette.Rows[1].OpenCommand.Execute(null);

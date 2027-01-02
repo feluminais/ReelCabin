@@ -1437,7 +1437,7 @@ public sealed class RemoteUiTests : IDisposable
         }
 
         await Ui.WaitUntil(() => Texts(palette).Length == 4);
-        Assert.Equal([SearchPaletteViewModel.MoviesHeader, "The Matrix", SearchPaletteViewModel.ShowsHeader, "Severance"], Texts(palette));
+        Assert.Equal([SearchPaletteViewModel.MoviesHeader, "The Matrix", SearchPaletteViewModel.OnlineShowsHeader, "Severance"], Texts(palette));
     }
 
     [AvaloniaFact]

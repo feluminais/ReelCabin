@@ -13,7 +13,8 @@
 - `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the
   description and rating of a show outside your library. Without a TMDB key it searches OMDb, or Wikidata when that is
   turned on. Type `>` for commands such as *Rescan library*. With nothing typed it lists your last 20 searches. A
-  search stays in the box for 5 minutes after you close it. Movies and shows are listed with their posters.
+  search stays in the box for 5 minutes after you close it. Movies and shows are listed with their posters, the ones in
+  your library first.
 - `Ctrl+F` also finds genres, actors, directors, decades ("90s"), movie series, studios, networks, countries and keywords
   among your titles and your saved ones, and picking one lists what has it. A person found online lists their movies and
   shows. Filters set on one of these pages stay on for the next one opened within 30 minutes of leaving it.
