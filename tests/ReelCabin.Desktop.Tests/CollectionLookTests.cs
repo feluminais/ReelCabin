@@ -299,6 +299,23 @@ public sealed class CollectionLookTests : IDisposable
         Assert.True(Tile(page, 1).HasPhoto);
     }
 
+    [AvaloniaFact]
+    public async Task ChooseDrawing_KeepsTheOneClicked_AsThePhoto()
+    {
+        Seed();
+        var page = await _world.Collections();
+        _world.OnChooseDrawing = async picker =>
+        {
+            Assert.Equal("Alien saga", picker.Name);
+            await picker.ChooseAsync(picker.Sets[0].Choices[0].Drawing);
+        };
+
+        await Tile(page, 1).MenuEntries().Entry("Customization").Submenu!().Choose("Choose drawing");
+        await page.RefreshAsync();
+
+        Assert.True(Tile(page, 1).HasPhoto);
+    }
+
     private async Task<CollectionsViewModel> Opened(int id)
     {
         var page = await _world.Collections();

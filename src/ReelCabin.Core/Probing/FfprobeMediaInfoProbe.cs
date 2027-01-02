@@ -209,7 +209,7 @@ public sealed class FfprobeMediaInfoProbe(Func<string?> ffprobePath) : IMediaInf
         ".mov" => "QuickTime (MOV)",
         ".wmv" => "WMV",
         ".webm" => "WebM",
-        ".ts" or ".m2ts" => "MPEG-TS",
+        ".ts" or ".m2ts" or ".mts" => "MPEG-TS",
         ".mpg" or ".mpeg" => "MPEG",
         ".flv" => "FLV",
         _ => string.IsNullOrWhiteSpace(ext) ? null : ext.TrimStart('.').ToUpperInvariant(),

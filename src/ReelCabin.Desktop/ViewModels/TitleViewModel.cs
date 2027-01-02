@@ -538,10 +538,11 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
 
     private Task RefreshOnlineAsync()
     {
-        // The library changing says nothing new about a TMDB title. Whether it is on the watchlist may have.
+        // The library changing says nothing new about a TMDB title. Whether it is on the watchlist, or rated, may have.
         if (_onlineLook == (_s.VisibleRatings, _s.LeadRating(), _s.PageFields(_kind)))
         {
             if (Graph is { } graph) FollowRatings(graph);
+            SyncMyRatings();
             return SyncWatchlistAsync();
         }
 
@@ -587,6 +588,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             _showMarked = false;
             _movieWatched = false;
             _anyProgress = false;
+            MyRating = null;
             ShowArchive(null);
             RaiseWatchedChanged();
             return;
@@ -600,6 +602,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         ShowRemoveMissing = CanEdit && d.CanRemoveMissing && d.Archive is null;
 
         Tag = d.Offline ? NotIdentified.Label(_pickedByHand ? null : _s.Hub.Current.IdentificationPause) : null;
+        _year = d.Year;
         YearText = YearOf(d.Year, d.EndYear);
         Facts.Fields = _s.PageFields(d.Kind);
         LengthText = Shown(TitleFields.Runtime) ? LengthOf(d.Kind, d.RuntimeMin) ?? EpisodeLengthOf(d.Kind, d.Facts) : null;
@@ -662,6 +665,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         ApplyPlay(d, data.NextFileId, rows);
         Select(seasons, data.NextFileId);
         UpdateGraph(d);
+        SyncMyRatings();
         SyncRows(files);
 
         // Last, because a reload it starts can finish at once, and what is shown after that would be the older data.
@@ -879,6 +883,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         OfflineMessage = null;
         OfflineAdvice = null;
         Header = new EditableItem(null, TargetKind.Title, 0, details.Name, false);
+        _year = details.Year;
         YearText = YearOf(details.Year, details.EndYear);
         LengthText = Shown(TitleFields.Runtime) ? LengthOf(details.Kind, details.RuntimeMin) ?? EpisodeLengthOf(details.Kind, details.Facts) : null;
         ShowRatings(details.Rating, details.RatingFrom, details.TmdbValue, details.ImdbRating, details.TmdbVotes, details.ImdbVotes);
@@ -892,6 +897,7 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         if (details.ImdbId is { } imdbId) ShowImdbId(imdbId);
         ShowPoster(details.PosterPath);
         ShowFreshness(_tmdbId, details.Kind, details.FetchedAt);
+        SyncMyRatings();
         ShowGraph(details);
     }
 
@@ -1595,33 +1601,17 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     // ---- Not a movie or show ----
 
     /// <summary>
-    /// Takes the title out of the library: every file is marked "not media" and is not identified again. The Folders
-    /// page lists such files and can add them back.
+    /// Takes the title out of the library, or the whole folder it is in: the files are not identified again. The Folders
+    /// page lists them and can add them back.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private async Task NotMediaAsync()
     {
         if (_files.Count == 0) return;
-        if (!await _s.ConfirmNotMedia(Header.Name)) return;
 
-        var fileIds = await AllFilesAsync();
-        if (fileIds.Count == 0) return;
-
-        try
-        {
-            await Task.Run(() =>
-            {
-                foreach (var fileId in fileIds) _s.Edits.MarkNotMedia(fileId);
-            });
-        }
-        catch (Exception e)
-        {
-            _s.Hub.Log(ActivityLevel.Error, $"Couldn't mark it as not a movie or show: {e.Message}");
-            Notice = $"Couldn't mark it as not a movie or show: {e.Message}";
-            return;
-        }
-
-        _nav.Back(); // the title has no files left
+        var outcome = await AsideActions.AskAsync(_s, Header.Name, await AllFilesAsync());
+        if (outcome == AsideOutcome.Failed) Notice = AsideActions.Problem;
+        if (outcome == AsideOutcome.Done) _nav.Back(); // the title has no files left
     }
 
     // ---- Remove from library ----

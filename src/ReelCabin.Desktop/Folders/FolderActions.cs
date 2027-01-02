@@ -25,7 +25,8 @@ public sealed record IgnoredLook(IgnoredPreview? Preview, string? Problem);
 /// </summary>
 public interface IFolderActions
 {
-    Task<FolderOutcome> AddAsync(string path);
+    /// <param name="contents">What the folder holds.</param>
+    Task<FolderOutcome> AddAsync(string path, FolderContents contents = FolderContents.Titles);
 
     Task<FolderOutcome> RemoveAsync(int folderId);
 
@@ -33,8 +34,8 @@ public interface IFolderActions
 
     Task<FolderOutcome> RepointAsync(int folderId, string newPath);
 
-    /// <summary>Takes back "not a movie or show" for one file and starts identification, which places it like a new file.</summary>
-    Task<FolderOutcome> RestoreFileAsync(int fileId);
+    /// <summary>Takes back "not a movie or show" for files and starts identification, which places them like new ones.</summary>
+    Task<FolderOutcome> RestoreFilesAsync(IReadOnlyCollection<int> fileIds);
 
     /// <summary>Looks at an ignored folder or file before the question whether to delete it.</summary>
     Task<IgnoredLook> LookAtIgnoredAsync(IgnoredEntry entry);
@@ -70,13 +71,14 @@ public sealed class FolderActions(
     private readonly HashSet<Task> _inFlight = [];
     private readonly Dictionary<int, ScanRun> _scans = [];
 
-    public Task<FolderOutcome> AddAsync(string path) => RunAsync("add the folder", () =>
+    public Task<FolderOutcome> AddAsync(string path, FolderContents contents = FolderContents.Titles) => RunAsync("add the folder", () =>
     {
         var normalized = FolderStore.Normalize(path);
         if (!Directory.Exists(normalized)) return Task.FromResult(FolderOutcome.Refused("Can't find that folder."));
         if (Conflict(normalized, folders.All(), ignoreId: null) is { } problem) return Task.FromResult(FolderOutcome.Refused(problem));
 
         var folder = folders.Add(normalized);
+        if (contents != FolderContents.Titles) library.SetFolderContents(folder.Id, "", contents); // before its first scan
         StartScan(folder); // first, so the page sees the folder waiting to scan, not empty
         library.NotifyChanged();
         return Task.FromResult(FolderOutcome.Done);
@@ -138,9 +140,9 @@ public sealed class FolderActions(
         return FolderOutcome.Done;
     });
 
-    public Task<FolderOutcome> RestoreFileAsync(int fileId) => RunAsync("add the file back", () =>
+    public Task<FolderOutcome> RestoreFilesAsync(IReadOnlyCollection<int> fileIds) => RunAsync("add it back", () =>
     {
-        library.RestoreNotMedia(fileId);
+        library.AddBack(fileIds);
         Track(host.IdentifyPendingAsync());
         return Task.FromResult(FolderOutcome.Done);
     });

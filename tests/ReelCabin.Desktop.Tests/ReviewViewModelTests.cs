@@ -183,8 +183,8 @@ public class ReviewViewModelTests
 
         await page.Groups[0].Rows[0].NotMediaCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Holiday.mkv"], _t.NotMediaAsked);
-        Assert.Equal(["notmedia:1"], _library.Edits);
+        Assert.Equal(["Holiday.mkv"], _t.AsideAsked.Select(a => a.Name));
+        Assert.Equal(["aside:1:ignored"], _library.Edits);
         Assert.Equal([2], page.Groups.SelectMany(g => g.Rows).Select(r => r.FileId));
     }
 
@@ -192,7 +192,7 @@ public class ReviewViewModelTests
     public async Task NotAMovieOrShow_WhenDeclined_ChangesNothing()
     {
         _library.Review.Add(MovieFile(1, "Holiday.mkv", "Holiday", null));
-        _t.ConfirmNotMedia = false;
+        _t.AsideAnswer = _ => null;
         var page = await Loaded();
 
         await page.Groups[0].Rows[0].NotMediaCommand.ExecuteAsync(null);
@@ -784,5 +784,48 @@ public class ReviewViewModelTests
 
         Assert.Equal("Keep (2001).mkv", Assert.Single(page.Groups.Single().Rows).Path);
         Assert.Equal(1, stack.Library.NeedsReviewCount());
+    }
+
+    // ---- Many files at once ----
+
+    private static ReviewItem LooseFile(int id, string folder, string name) =>
+        MovieFile(id, $@"{folder}\{name}", name, null) with { Directory = $@"D:\Videos\{folder}" };
+
+    [AvaloniaFact]
+    public async Task FilesOfOneFolder_AreUnderItsName_AndAllLeaveWithOneClick()
+    {
+        for (var i = 1; i <= 5; i++) _library.Review.Add(LooseFile(i, "Clips", $"clip {i}.mp4"));
+        _library.Review.Add(LooseFile(9, "Movies", "Zebra.mkv"));
+        _library.Around.Add(new FolderAround(1, "Clips", @"D:\Videos\Clips", 5, []));
+        var page = await Loaded();
+
+        var group = Assert.Single(page.Items.OfType<ReviewGroup>());
+        Assert.Equal(("Clips", "5 files"), (group.Header, group.CountText));
+        await group.NotMediaCommand.ExecuteAsync(null);
+
+        Assert.Equal("Clips", Assert.Single(_t.AsideAsked).Chosen.Name); // the folder, so what is added later stays out too
+        Assert.Equal(["folder:1:Clips:Ignored"], _library.Edits);
+    }
+
+    [AvaloniaFact]
+    public async Task TickedFiles_LeaveTogether()
+    {
+        for (var i = 1; i <= 4; i++) _library.Review.Add(LooseFile(i, "Clips", $"clip {i}.mp4"));
+        var page = await Loaded();
+        var rows = page.Items.OfType<ReviewRowViewModel>().ToList();
+        var group = Assert.Single(page.Items.OfType<ReviewGroup>());
+
+        page.Selection.Toggle(rows[0]);
+        Assert.Null(group.Ticked); // some of them
+        page.Selection.SelectRange(rows[2]);
+        Assert.Equal(3, page.Selection.Count);
+        page.Selection.SelectAll();
+        Assert.True(group.Ticked);
+        page.Selection.Toggle(rows[3]);
+
+        await page.Selection.Actions.Choose("Not movies or shows");
+        Assert.Contains("aside:1,2,3:ignored", _library.Edits);
+        await Ui.WaitUntil(() => page.Items.OfType<ReviewRowViewModel>().Count() == 1);
+        Assert.Equal(0, page.Selection.Count);
     }
 }

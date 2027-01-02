@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -33,6 +34,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public const string MoviesPage = "Movies";
     public const string ShowsPage = "Shows";
     public const string WatchlistPage = "Watchlist";
+    public const string MyRatingsPage = "MyRatings";
+    public const string OtherMediaPage = "OtherMedia";
     public const string CollectionsPage = "Collections";
     public const string ArchivePage = "Archive";
     public const string ReviewPage = "Review";
@@ -61,6 +64,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly Dictionary<string, PageViewModel> _pages;
     private readonly CardMenu _cards;
     private readonly TimeProvider _time;
+    private readonly NavItem _myRatings = new(MyRatingsPage, "My ratings");
+    private readonly NavItem _otherMedia = new(OtherMediaPage, "Other media");
+    private readonly OtherMediaViewModel? _others;
+    private readonly IReadOnlyList<NavItem> _sidebar;
     private (BrowseFilters Filters, DateTimeOffset LeftAt)? _keptFilters;
     private int _refreshQueued;
 
@@ -101,11 +108,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             hub,
             posters,
             _actions,
-            addFolder: () =>
-            {
-                Navigate(FoldersPage);
-                folders?.AddFolderCommand.Execute(null); // the picker opens at once
-            },
+            addFolder: AddFolder,
             addKey: () =>
             {
                 if (guide is null) Navigate(SettingsPage);
@@ -124,7 +127,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             library,
             posters,
             new PaletteActions(OpenTitleFromSearch, OpenOnlineTitle, () => Navigate(SettingsPage), RescanAsync, ShowHiddenItems,
-                OpenBrowse),
+                OpenBrowse, FindOthers),
             hub,
             _time,
             () => IsSearchOpen = false,
@@ -141,6 +144,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
             [SettingsPage] = settings,
         };
         var sidebar = new List<NavItem> { new(HomePage, "Home"), new(MoviesPage, "Movies"), new(ShowsPage, "Shows") };
+        if (_capabilities.ManagesFolders && titles.OtherMedia is { } otherMedia)
+        {
+            _pages[OtherMediaPage] = _others = new OtherMediaViewModel(
+                titles, otherMedia, AddFolder, () => _cards.Players, () => Navigate(SettingsPage));
+            sidebar.Add(_otherMedia);
+            otherMedia.Changed += () => Dispatcher.UIThread.Post(() =>
+            {
+                if (otherMedia.IsOn != NavItems.Contains(_otherMedia)) Refresh(); // the addon came or went
+            });
+        }
+
         if (titles.Collections is { } collections)
         {
             _pages[CollectionsPage] = new CollectionsViewModel(
@@ -158,6 +172,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             _pages[WatchlistPage] = new WatchlistViewModel(watchlist, hub, posters, OpenTitle, OpenOnlineTitle, titles.Ratings, _cards);
             sidebar.Add(new NavItem(WatchlistPage, "Saved"));
+        }
+
+        if (_capabilities.CanEditLibrary)
+        {
+            _pages[MyRatingsPage] = new MyRatingsViewModel(titles, _cards, OpenTitle, OpenOnlineTitle);
+            sidebar.Add(_myRatings);
         }
 
         if (_capabilities.ManagesFolders && folders is not null)
@@ -180,10 +200,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         sidebar.Add(new NavItem(SettingsPage, "Settings"));
-        NavItems = sidebar;
+        _sidebar = sidebar;
+        OfferAddonPages();
         if (guide is not null)
         {
-            var targets = _pages.Keys.ToDictionary(key => key, key => (Action)(() => Navigate(key)));
+            var targets = _pages.Keys.Where(key => key is not (MyRatingsPage or OtherMediaPage)).ToDictionary(key => key, key => (Action)(() => Navigate(key)));
             targets[GuideTopics.SearchTarget] = OpenSearch;
             guide.Connect(targets);
         }
@@ -225,8 +246,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The Ctrl+F palette. It empties each time it opens.</summary>
     public SearchPaletteViewModel Search { get; }
 
-    /// <summary>Sidebar entries below Search, in order.</summary>
-    public IReadOnlyList<NavItem> NavItems { get; }
+    /// <summary>Sidebar entries below Search, in order. "My ratings" and "Other media" are among them while their addons are on.</summary>
+    public ObservableCollection<NavItem> NavItems { get; } = [];
 
     /// <summary>
     /// The entry at the bottom of the sidebar that opens the review page. It shows only while <see cref="HasReview"/>,
@@ -269,7 +290,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (!_pages.TryGetValue(page, out var target)) return;
 
         Leave(target);
-        (target as CollectionsViewModel)?.CloseCollection(); // the sidebar opens the page, not what was open inside it
+        // The sidebar opens the page, not what was open inside it.
+        (target as CollectionsViewModel)?.CloseCollection();
+        (target as OtherMediaViewModel)?.CloseGroup();
         CurrentPage = target;
         MarkSidebar(target);
         Arrive(target);
@@ -479,9 +502,29 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     partial void OnIsSearchOpenChanged(bool value)
     {
-        if (value) Search.Open();
-        else Search.Leave();
+        if (value)
+        {
+            Search.Open();
+            if (_titles.HasOtherMedia) _ = _others?.RefreshAsync(); // what the search finds of it
+        }
+        else
+        {
+            Search.Leave();
+        }
     }
+
+    // Opens the Folders page with the folder picker over it.
+    private void AddFolder()
+    {
+        Navigate(FoldersPage);
+        (_pages.GetValueOrDefault(FoldersPage) as FoldersViewModel)?.AddFolderCommand.Execute(null);
+    }
+
+    private IReadOnlyList<OtherMediaHit> FindOthers(string text) => _others?.Find(text, id =>
+    {
+        Navigate(OtherMediaPage);
+        _others.OpenGroup(id);
+    }) ?? [];
 
     // The page on screen is closed when it leaves the screen. One that never got there is closed here.
     partial void OnCurrentPageChanged(ObservableObject oldValue, ObservableObject newValue)
@@ -536,9 +579,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
         });
     }
 
+    // The page goes with the addon that keeps the ratings. Someone who was on it is taken Home.
+    private void OfferAddonPages()
+    {
+        var shown = _sidebar.Where(item => item == _myRatings ? _titles.Ratings?.Mine is not null : item != _otherMedia || _titles.HasOtherMedia).ToList();
+        if (shown.SequenceEqual(NavItems)) return;
+
+        CollectionSync.Sync(NavItems, shown);
+        if (_sidebar.Any(item => item.IsSelected && !shown.Contains(item))) Navigate(HomePage);
+    }
+
     // Starts the loads and returns at once: every query runs on the thread pool (see BackgroundQuery).
     private void Refresh()
     {
+        OfferAddonPages();
         if (_capabilities.ManagesFolders) _ = _reviewCount.RunAsync(_library.NeedsReviewCount, count => ReviewCount = count);
         _ = _cards.RefreshCollectionsAsync();
         _ = _cards.RefreshPlayersAsync();

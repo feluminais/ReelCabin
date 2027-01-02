@@ -134,14 +134,14 @@ public sealed class ExtrasTests : IDisposable
     {
         await Scan(Film, Trailer);
 
-        _library.RestoreNotMedia(Row(Trailer).Id);
+        _library.AddBack([Row(Trailer).Id]);
         await Scan();
 
         Assert.Equal("pending", Row(Trailer).Status);
         Assert.Empty(Ignored);
 
         // Marked by hand after that, it is a marked file and no extra.
-        _library.MarkNotMedia(Row(Trailer).Id);
+        _library.SetAside([Row(Trailer).Id], other: false);
         Assert.False(Assert.Single(Ignored).IsExtra);
     }
 
@@ -161,7 +161,7 @@ public sealed class ExtrasTests : IDisposable
     public async Task AFileMarkedByHand_StaysOneThatWasMarked()
     {
         await Scan(Trailer);
-        _library.MarkNotMedia(Row(Trailer).Id);
+        _library.SetAside([Row(Trailer).Id], other: false);
 
         await Scan(Film);
 

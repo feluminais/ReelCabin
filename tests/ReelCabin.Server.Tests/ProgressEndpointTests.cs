@@ -413,7 +413,7 @@ public sealed class ProgressEndpointTests
         var hidden = await world.Fixture.AddFileAsync(open, "Alien (1979).mkv", hiddenTitle);
         world.Fixture.Owner.SetHidden(TargetKind.Title, hiddenTitle, hidden: true);
         var notMedia = await world.Fixture.AddFileAsync(open, "Trailer (2001).mkv", world.Fixture.Movie("Trailer", 104));
-        world.Fixture.Owner.MarkNotMedia(notMedia);
+        world.Fixture.Owner.SetAside([notMedia], other: false);
 
         foreach (var id in new[] { world.ForbiddenFile, hidden, notMedia, 99999 })
         {

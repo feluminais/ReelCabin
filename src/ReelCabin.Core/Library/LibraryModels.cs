@@ -164,7 +164,16 @@ public sealed record ContinueItem(
     double? ImdbRating = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EpisodeCount = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int TmdbVotes = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0)
+{
+    /// <summary>The title's id at the source. A viewer isn't told it.</summary>
+    [JsonIgnore]
+    public int? TmdbId { get; init; }
+
+    /// <summary>The title's year. A viewer isn't told it.</summary>
+    [JsonIgnore]
+    public int? Year { get; init; }
+}
 
 /// <summary>A show of the library with its next episode to come out, for Home's Upcoming row.</summary>
 /// <param name="EpisodeLabel">"S02E05", or "S02E05-E06" when several come out that day.</param>
@@ -298,7 +307,11 @@ public sealed record ReviewItem(
     IReadOnlyList<ReviewCandidate> Candidates,
     string? ShowFolder = null,
     int? ReviewTitleId = null,
-    string? KnownShow = null);
+    string? KnownShow = null)
+{
+    /// <summary>The whole path of the folder on disk the file is in.</summary>
+    public string Directory { get; init; } = "";
+}
 
 public sealed record EpisodeNumber(int Season, int Number);
 
@@ -337,7 +350,8 @@ public sealed record FolderMatchProposal(
 /// <param name="IgnoredFolders">Top-level folders with no video below them ("Ignored: no video"), as relative paths.</param>
 /// <param name="ShowCount">Shows the folder's files belong to. A show spread over several folders counts in each.</param>
 /// <param name="MovieCount">Movies the folder's files belong to.</param>
-/// <param name="NotMedia">The folder's files marked "not a movie or show" and its extras, by path.</param>
+/// <param name="NotMedia">Its files that were set aside one by one, by path. Those a marked folder holds are not listed.</param>
+/// <param name="Marked">The folders in it that were marked as something else than movies and shows, itself included.</param>
 public sealed record FolderRow(
     int Id,
     string Path,
@@ -348,13 +362,20 @@ public sealed record FolderRow(
     IReadOnlyList<string> IgnoredFolders,
     int ShowCount = 0,
     int MovieCount = 0,
-    IReadOnlyList<NotMediaFile>? NotMedia = null);
+    IReadOnlyList<NotMediaFile>? NotMedia = null,
+    IReadOnlyList<MarkedFolder>? Marked = null)
+{
+    /// <summary>What the library folder as a whole holds.</summary>
+    public FolderContents Contents => Marked?.FirstOrDefault(m => m.RelPath.Length == 0)?.Contents ?? FolderContents.Titles;
+}
 
 /// <summary>
-/// A file the user marked "not a movie or show", or an extra a scan set aside. <see cref="ILibrary.RestoreNotMedia"/> puts it
-/// back in the library.
+/// A file marked "not a movie or show", or one a scan set aside. <see cref="IOwnerLibrary.AddBack"/> puts it back in
+/// the library.
 /// </summary>
-public sealed record NotMediaFile(int FileId, string RelPath, bool IsExtra = false);
+/// <param name="IsFromCamera">A scan set it aside by its name, which only a camera or phone gives.</param>
+/// <param name="IsOther">The Other media page lists it.</param>
+public sealed record NotMediaFile(int FileId, string RelPath, bool IsExtra = false, bool IsFromCamera = false, bool IsOther = false);
 
 /// <param name="MayDeletePermanently">
 /// The file is not on a fixed local disk (network or removable drive), where Windows may delete for good instead of

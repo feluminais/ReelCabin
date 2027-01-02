@@ -15,11 +15,13 @@ public enum GuidePage
     Collections,
     Archive,
     Watchlist,
+    OtherMedia,
     Search,
     Matching,
     FixMatch,
     Ratings,
     EpisodeRatings,
+    MyRatings,
     Players,
     Share,
     SharingSafety,
@@ -178,6 +180,7 @@ public static class GuideTopics
                 [
                     "In Folders, click Add folder (the folder icon at the top right).",
                     "Pick a folder with movies or shows. Subfolders are included.",
+                    "With an addon for other videos, choose what the folder holds: Movies and shows or Other media.",
                     "Wait for the scan in the status bar to finish.",
                 ], Numbered: true),
                 new("A folder's buttons", [], Table: new(
@@ -190,7 +193,7 @@ public static class GuideTopics
                     [8, 18, 8])),
                 new("Ignored",
                 [
-                    "Under a folder: lists its folders with no video, its files marked Not a movie or show, and its trailers and extras.",
+                    "Under a folder: lists its folders with no video, its files marked Not a movie or show, its camera videos, and its trailers and extras.",
                     "Move (the folder with an arrow): asks for another folder and moves the item there.",
                     "Delete (the bin): asks, then sends the item to the Recycle Bin.",
                     "Add back (on a file): identifies it again. An extra then stays in the library.",
@@ -299,9 +302,9 @@ public static class GuideTopics
                     "On Movies or Shows, drag a title onto a collection's name in the strip that appears. Selected titles go together.",
                     "In the Custom sort, drag a poster to a new place.",
                 ]),
-                new("Folder colour and photo",
+                new("Folder colour and picture",
                 [
-                    "Right-click a collection and open Customization. Choose photo takes a picture file. Choose poster from collection appears when a title in the collection has a poster.",
+                    "Right-click a collection and open Customization. Choose photo takes a picture file, and Choose drawing one of the app's own pictures. Choose poster from collection appears when a title in the collection has a poster.",
                     "Folder colour: choose the colour of this collection's tile. Choose Use default to go back to the colour under Settings > Title cards > Collection tiles.",
                 ]),
                 new("Notes",
@@ -357,6 +360,34 @@ public static class GuideTopics
                 ]),
             ],
             new("Open Saved", MainWindowViewModel.WatchlistPage)),
+
+        new(GuidePage.OtherMedia, "Your library", "Other media",
+            "Home videos, clips and other videos that are no movies or shows. Needs an addon for them.",
+            [
+                new("Add videos",
+                [
+                    "A folder of videos: in Folders, click Add folder, pick it and choose Other media.",
+                    "A folder already in the library: in Folders, choose Other media in the list beside it. Videos you add to the folder later go there too.",
+                    "Single videos, or a folder inside a library folder: choose Not a movie or show. See Fix a match.",
+                    "Videos with a name only a camera or phone gives, such as IMG_0412.MOV or GOPR0042.MP4, go there by themselves.",
+                ]),
+                new("Groups",
+                [
+                    "Videos of one folder start as a group.",
+                    "New group (the folder icon at the top right): makes an empty group.",
+                    "Add to group, Remove from group (right-click a video, or select several): moves videos between groups. The files stay where they are.",
+                    "Delete group (right-click a group): the videos stay in Other media.",
+                ]),
+                new("Videos",
+                [
+                    "Click a video to play it, or to resume it where you stopped.",
+                    "Search videos: finds videos by their name or their group's.",
+                    "Rename (right-click a video): changes the name in the app. Leave it empty to go back to the file's name.",
+                    "Change picture (right-click a video or a group): choose a moment of the video, one of the app's pictures or a photo.",
+                    "Move to Movies and shows (right-click a video or a group): identifies the videos as movies or shows.",
+                ]),
+            ],
+            new("Open Folders", MainWindowViewModel.FoldersPage)),
 
         new(GuidePage.Search, "Your library", "Search",
             $"{Shortcuts.Search.KeysText} searches your library and online.",
@@ -442,8 +473,11 @@ public static class GuideTopics
                 ]),
                 new("Not a movie or show",
                 [
-                    "For a sample, a clip or another stray file: choose Not a movie or show in More actions (⋯), or on its row in Needs review.",
-                    "The file stays out of the library. To identify it again, choose Add back on its row under Ignored in Folders.",
+                    "For a sample, a clip or another stray file: choose Not a movie or show in More actions (⋯), in a poster's menu, or on its row in Needs review.",
+                    "For a whole folder: choose the folder in the dialog that opens. Videos you add to it later stay out too.",
+                    "For many files in Needs review: choose Not movies or shows beside their folder's name, or tick the files and choose it in the bar at the bottom.",
+                    "The files stay out of the library. To identify them again, choose Add back on their row under Ignored in Folders, or change the type of a folder there to Movies and shows.",
+                    "With an addon for other videos, the dialog also offers Other media, a page to play them from.",
                 ]),
                 new("Trailers and extras",
                 [
@@ -513,6 +547,25 @@ public static class GuideTopics
                     "Settings > Edited ratings lists every score you entered. Reset to puts back the provider's score; Check providers asks IMDb and TMDB again.",
                 ]),
             ]),
+
+        new(GuidePage.MyRatings, "Ratings", "My ratings",
+            "Your own ratings from 1 to 100. Needs an addon for them.",
+            [
+                new("Rate",
+                [
+                    "On a title's page: click the stars, or type a number beside them.",
+                    "On a poster: right-click it and choose Rate.",
+                    "An episode: click the star in its row, or choose Rate in its menu. Rate episodes (Settings > Ratings) turns both off.",
+                ]),
+                new("Find rated titles",
+                [
+                    "My ratings (in the sidebar): lists every title and episode you rated, also ones no longer in the library.",
+                    "My rating (in Filters): shows the titles you rated, rated at least a number, or didn't rate.",
+                    "My rating (in the sort menu): puts your highest ratings first.",
+                    "My rating (Settings > Title cards): shows your rating on posters.",
+                ]),
+            ],
+            new("Open Addons", MainWindowViewModel.AddonsPage)),
 
         new(GuidePage.Players, "Watching", "Players and progress",
             null,

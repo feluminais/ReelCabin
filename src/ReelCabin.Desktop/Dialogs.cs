@@ -274,12 +274,23 @@ public sealed class Dialogs
         return await new NameDialog(prompt).ShowDialog<string?>(owner);
     }
 
+    /// <summary>"Rate": the stars and the number in a popup, which closes by itself.</summary>
+    public void Rate(MyRatingViewModel rating)
+    {
+        if (ShownOwner() is { Content: Control page } owner) RatePopup.Show(owner, page, rating);
+    }
+
     /// <summary>Shows "Change poster". Finishes when it has closed.</summary>
     public async Task ChoosePosterAsync(PosterPickerViewModel picker)
     {
         if (ShownOwner() is not { } owner) return;
 
-        var dialog = new PosterDialog(picker);
+        await ShowInFrontAsync(new PosterDialog(picker), owner);
+    }
+
+    // A file picker the dialog asks for opens over it.
+    private async Task ShowInFrontAsync(Window dialog, Window owner)
+    {
         _front = dialog;
         try
         {
@@ -297,16 +308,7 @@ public sealed class Dialogs
         if (ShownOwner() is not { } owner) return;
 
         var screen = owner.Screens.ScreenFromWindow(owner);
-        var dialog = new PosterViewerDialog(poster, screen is null ? owner.ClientSize : screen.WorkingArea.Size.ToSize(screen.Scaling));
-        _front = dialog;
-        try
-        {
-            await dialog.ShowDialog(owner);
-        }
-        finally
-        {
-            _front = null;
-        }
+        await ShowInFrontAsync(new PosterViewerDialog(poster, screen is null ? owner.ClientSize : screen.WorkingArea.Size.ToSize(screen.Scaling)), owner);
     }
 
     /// <summary>Where the user chose to save a picture, or null when they cancelled.</summary>
@@ -331,6 +333,20 @@ public sealed class Dialogs
     {
         if (ShownOwner() is { } owner) await new CollectionPosterDialog(picker).ShowDialog(owner);
     }
+
+    /// <summary>Shows "Choose drawing", or "Change picture". Finishes when it has closed.</summary>
+    public async Task ChooseDrawingAsync(DrawingPickerViewModel picker)
+    {
+        if (ShownOwner() is { } owner) await ShowInFrontAsync(new DrawingDialog(picker), owner);
+    }
+
+    /// <summary>Asks what a folder holds that is being added. Null when cancelled.</summary>
+    public async Task<FolderContents?> AskFolderKindAsync(string path) =>
+        ShownOwner() is { } owner ? await new FolderKindDialog(path).ShowDialog<FolderContents?>(owner) : null;
+
+    /// <summary>Asks which videos are no movies or shows and where to put them. Null when cancelled.</summary>
+    public async Task<SetAsideAnswer?> AskSetAsideAsync(SetAsideViewModel question) =>
+        ShownOwner() is { } owner ? await new SetAsideDialog { DataContext = question }.ShowDialog<SetAsideAnswer?>(owner) : null;
 
     /// <summary>Shows "Folder colour". True when the user pressed Save.</summary>
     public async Task<bool> EditCollectionLookAsync(CollectionLookViewModel look) =>
@@ -360,22 +376,36 @@ public sealed class Dialogs
     /// <exception cref="InvalidDataException">The file is no picture.</exception>
     public async Task<byte[]?> PickImageAsync(string title = "Choose a poster")
     {
-        if ((_front ?? ShownOwner()) is not { StorageProvider: { } storage } owner) return null;
-
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = title,
-            AllowMultiple = false,
-            FileTypeFilter = [Pictures],
-        });
-        if (files.Count == 0) return null;
-        if (files[0].TryGetLocalPath() is not { } path) throw new InvalidDataException("Pick a picture saved on this PC.");
+        if ((_front ?? ShownOwner()) is not { } owner || await PickPictureFileAsync(owner, title) is not { } path) return null;
 
         using var photo = await Task.Run(() => PosterImport.Load(path));
         var editor = new PhotoEditorViewModel(photo);
         if (!await new PhotoEditorDialog(editor).ShowDialog<bool>(owner)) return null;
 
         return await Task.Run(editor.ToPng);
+    }
+
+    /// <summary>The path of a picture on this PC. Null when none was picked.</summary>
+    /// <exception cref="InvalidDataException">The file is no picture.</exception>
+    public async Task<string?> PickPictureAsync()
+    {
+        if ((_front ?? ShownOwner()) is not { } owner || await PickPictureFileAsync(owner, "Choose a picture") is not { } path) return null;
+
+        await Task.Run(() => PosterImport.Load(path).Dispose());
+        return path;
+    }
+
+    private static async Task<string?> PickPictureFileAsync(Window owner, string title)
+    {
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter = [Pictures],
+        });
+        if (files.Count == 0) return null;
+
+        return files[0].TryGetLocalPath() ?? throw new InvalidDataException("Pick a picture saved on this PC.");
     }
 
     /// <summary>Says something. Finishes when the user has closed it.</summary>

@@ -7,6 +7,7 @@ public static class MediaFileRules
     private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".mkv", ".mp4", ".avi", ".m4v", ".mov", ".wmv", ".ts", ".m2ts", ".mpg", ".mpeg", ".webm", ".flv", ".ogm", ".divx",
+        ".mts", ".3gp", ".3g2",
     };
 
     // Files a torrent client is still writing.

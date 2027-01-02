@@ -24,12 +24,23 @@ CREATE TABLE files (
     status      TEXT    NOT NULL DEFAULT 'pending'
                 CHECK (status IN ('pending', 'matched', 'review', 'offline', 'not_media')),
     tags        TEXT,   -- what the file's own tags say, as JSON (Probing.FileTags). Null until ffprobe read it
-    -- 1: a scan set the file aside as a trailer or another extra, with status not_media. 0: it did, and the file was added
-    -- back, so no scan does it again. NULL: neither.
+    -- What set the file aside, with status not_media. 1: a scan, as a trailer or another extra. 2: the mark on its folder
+    -- (folder_contents). 3: a scan, by a name only a camera or phone gives. 0: it was set aside and added back, so no scan
+    -- does it again. NULL: none of these.
     extra       INTEGER,
+    other       INTEGER NOT NULL DEFAULT 0, -- 1 on a file set aside: it is listed on the Other media page
     UNIQUE (folder_id, rel_path)
 );
 CREATE INDEX ix_files_status ON files(status);
+
+-- What is in a folder of the library, where it is not movies and shows. It goes for the folders inside too, and the mark
+-- nearest to a file counts. 'titles' takes a folder out of a marked one.
+CREATE TABLE folder_contents (
+    folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+    rel_path  TEXT    NOT NULL COLLATE NOCASE, -- below the library folder. Empty is the library folder itself
+    contents  TEXT    NOT NULL CHECK (contents IN ('titles', 'other', 'ignored')),
+    PRIMARY KEY (folder_id, rel_path)
+);
 
 -- Every title the app keeps: in the library (it has a file row), archived, saved, or in a collection. A title nothing
 -- keeps is deleted (TitleStore.DeleteUnkept).

@@ -85,6 +85,23 @@ public class AutoCollectionUiTests
         Assert.False(filter.HasFilter);
         filter.Text = "air";
         Assert.True(filter.HasFilter);
+        Assert.True(filter.CanSaveNow);
+    }
+
+    [AvaloniaFact]
+    public async Task AFilterByMyRating_IsSavedOnlyWithoutIt()
+    {
+        Seed();
+        var filter = (await _world.Grid()).Filter;
+        filter.OfferMyRating(true);
+        filter.Text = "air";
+        filter.SelectedMyRating = filter.MyRatings.Single(c => c.Value is 80);
+        Assert.False(filter.CanSaveNow);
+        Assert.Equal("Set My rating to Any first.", filter.SaveProblem);
+
+        filter.SelectedMyRating = filter.MyRatings[0];
+        Assert.True(filter.CanSaveNow);
+        Assert.Null(filter.SaveProblem);
     }
 
     [AvaloniaFact]

@@ -42,6 +42,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     private readonly TitleOrderStore _titleOrder;
     private readonly CustomPosters? _posters;
     private readonly ArchiveStore _archive;
+    private readonly AsideStore _aside;
     private readonly ConcurrentDictionary<int, ScanInfo> _scans;
     private readonly Shared _shared;
     private readonly CurrentLibraryBase _current;
@@ -77,6 +78,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         _overrides = new OverrideStore(db);
         _scans = new ConcurrentDictionary<int, ScanInfo>();
         _archive = new ArchiveStore(db, timeProvider);
+        _aside = new AsideStore(db, _matches, timeProvider ?? TimeProvider.System);
         _shared = new Shared(
             shareSnapshots ? new SharedLibraryBase(db, timeProvider ?? TimeProvider.System) : null, archiveDeleted ?? (() => true));
         _viewer = Viewer.Owner;
@@ -102,6 +104,7 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         _titleOrder = source._titleOrder;
         _posters = source._posters;
         _archive = source._archive;
+        _aside = source._aside;
         _scans = source._scans;
         _shared = source._shared;
         _viewer = viewer;
@@ -279,14 +282,6 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     private static IEnumerable<int> MarkedMovieFile(LibrarySnapshot snapshot, int titleId, IEnumerable<FileEntry> files) =>
         snapshot.WatchedMovies.Contains(titleId) ? files.Take(1).Select(f => f.Id) : [];
 
-    public void MarkNotMedia(int fileId)
-    {
-        RequireFile(fileId);
-        _matches.SetNotMedia(fileId);
-        _titles.DeleteUnkeptProvisional();
-        RaiseChanged();
-    }
-
     public IReadOnlyList<int> LeaveUnmatched(int fileId, IReadOnlyCollection<int>? include = null, bool separate = false)
     {
         var file = RequireFile(fileId);
@@ -294,12 +289,6 @@ public sealed partial class LocalLibrary : IOwnerLibrary
         var left = _matches.KeepReviewTitle(fileId, include, separate && file.Parsed.Kind == MediaKind.Episode ? name : null);
         if (left.Count > 0) RaiseChanged();
         return left;
-    }
-
-    public void RestoreNotMedia(int fileId)
-    {
-        RequireFile(fileId);
-        if (_files.RestoreNotMedia(fileId)) RaiseChanged();
     }
 
     public IReadOnlyList<int> FileIdsOf(int titleId) =>
@@ -869,20 +858,27 @@ public sealed partial class LocalLibrary : IOwnerLibrary
             : Preview(0, $"{found.Count} titles", files);
     }
 
+    public DeletePreview PreviewDeleteFiles(IReadOnlyCollection<int> fileIds, string name)
+    {
+        var folders = _folders.All().ToDictionary(f => f.Id, f => f.Path);
+        return Preview(0, name, [.. Reachable(fileIds).Select(_files.Get).OfType<MediaFileRow>().Where(f => !f.Missing)
+            .Select(f => ToDelete(folders, f.Id, f.FolderId, f.RelPath, f.Size)).OfType<DeleteFile>()]);
+    }
+
     private List<DeleteFile> FilesToDelete(LibrarySnapshot snapshot, int titleId)
     {
         var folders = snapshot.Folders.ToDictionary(f => f.Id, f => f.Path);
-        var files = new List<DeleteFile>();
-        foreach (var file in snapshot.FilesByTitle[titleId].Where(f => !f.Missing).OrderBy(f => f.RelPath, StringComparer.OrdinalIgnoreCase))
-        {
-            if (InsideLibrary(folders, file.FolderId, file.RelPath) is not { } path) continue;
+        return [.. snapshot.FilesByTitle[titleId].Where(f => !f.Missing).OrderBy(f => f.RelPath, StringComparer.OrdinalIgnoreCase)
+            .Select(f => ToDelete(folders, f.Id, f.FolderId, f.RelPath, f.Size)).OfType<DeleteFile>()];
+    }
 
-            var info = new FileInfo(path);
-            var (size, lastWriteUtc) = info.Exists ? (info.Length, (DateTime?)info.LastWriteTimeUtc) : (file.Size, null);
-            files.Add(new DeleteFile(file.Id, path, size, _driveTypeOf(path) != DriveType.Fixed, lastWriteUtc));
-        }
+    private DeleteFile? ToDelete(Dictionary<int, string> folders, int id, int folderId, string relPath, long knownSize)
+    {
+        if (InsideLibrary(folders, folderId, relPath) is not { } path) return null;
 
-        return files;
+        var info = new FileInfo(path);
+        var (size, lastWriteUtc) = info.Exists ? (info.Length, (DateTime?)info.LastWriteTimeUtc) : (knownSize, null);
+        return new DeleteFile(id, path, size, _driveTypeOf(path) != DriveType.Fixed, lastWriteUtc);
     }
 
     /// <summary>

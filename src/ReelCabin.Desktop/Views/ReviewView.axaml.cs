@@ -1,6 +1,8 @@
 using System.Collections.Specialized;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using ReelCabin.Desktop.Controls;
 using ReelCabin.Desktop.ViewModels;
@@ -10,11 +12,36 @@ namespace ReelCabin.Desktop.Views;
 public partial class ReviewView : UserControl
 {
     private ReviewViewModel? _vm;
+    private bool _shift; // held for the click that is on its way
 
     public ReviewView()
     {
         InitializeComponent();
         _ = new ScrollMemory(this, Scroller);
+        AddHandler(PointerReleasedEvent, (_, e) => _shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift), RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, (_, e) => _shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift), RoutingStrategies.Tunnel);
+        AddHandler(Button.ClickEvent, OnTick);
+    }
+
+    // A box shows what the page says is ticked. Shift ticks every file from the last one on.
+    private void OnTick(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is null || e.Source is not CheckBox box || !box.Classes.Contains("tick")) return;
+
+        switch (box.DataContext)
+        {
+            case ReviewRowViewModel row:
+                if (_shift) _vm.Selection.SelectRange(row);
+                else _vm.Selection.Toggle(row);
+                box.SetCurrentValue(ToggleButton.IsCheckedProperty, row.IsSelected); // the click turned the box by itself
+                break;
+            case ReviewGroup group:
+                group.Tick();
+                break;
+            default:
+                _vm.TickAll();
+                break;
+        }
     }
 
     protected override void OnDataContextChanged(EventArgs e)

@@ -20,6 +20,9 @@ public partial class SelectionBar : UserControl
     {
         ["Add to collection"] = "IconAddToCollection",
         [CollectionsViewModel.RemoveEntry] = "IconRemoveFromCollection",
+        [OtherMediaActions.AddToGroup] = "IconMoveToFolder",
+        [OtherMediaActions.RemoveFromGroup] = "IconRemoveFromGroup",
+        [OtherMediaActions.MoveBack] = "IconMovies",
         ["Mark watched"] = "IconEyeOpen",
         ["Mark episode watched"] = "IconEyeOpen",
         ["Mark episodes watched"] = "IconEyeOpen",
@@ -27,6 +30,7 @@ public partial class SelectionBar : UserControl
         [ProgressReset.Reset] = "IconResetProgress",
         ["Hide"] = "IconHide",
         ["Show"] = "IconShow",
+        [AsideActions.Many] = "IconNotMedia",
         [ArchiveActions.Move] = "IconArchive",
         [ArchiveActions.Return] = "IconUnarchive",
         [ArchiveActions.Remove] = "IconRemoveFromArchive",
@@ -37,6 +41,7 @@ public partial class SelectionBar : UserControl
 
     private readonly List<Button> _buttons = [];
     private CardSelection? _selection;
+    private bool _inWords;
 
     public SelectionBar()
     {
@@ -66,8 +71,11 @@ public partial class SelectionBar : UserControl
     {
         // The menu's separators group its lines. The bar's buttons need none.
         var actions = (_selection?.Actions ?? []).Where(a => !a.IsSeparator).ToList();
-        var kept = _buttons.ToDictionary(Header, StringComparer.Ordinal);
-        foreach (var gone in _buttons.Where(b => actions.All(a => a.Header != Header(b))))
+        // Icons only when each action has one, so a bar is all icons or all words.
+        var inWords = actions.Exists(a => !Icons.ContainsKey(a.Header));
+        var kept = _buttons.Where(b => inWords == _inWords && actions.Exists(a => a.Header == Header(b))).ToDictionary(Header, StringComparer.Ordinal);
+        _inWords = inWords;
+        foreach (var gone in _buttons.Except(kept.Values))
             Bar.Children.Remove(gone);
 
         _buttons.Clear();
@@ -87,13 +95,12 @@ public partial class SelectionBar : UserControl
 
     private static string Header(Button button) => AutomationProperties.GetName(button) ?? "";
 
-    // An action with no icon yet keeps its words, so a new one is never a blank button.
     private Button Make(MenuEntry entry)
     {
         var header = entry.Header;
         var button = new Button { Margin = new(0, 0, 8, 4), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(button, header);
-        if (Icons.TryGetValue(header, out var key) && this.TryFindResource(key, out var icon) && icon is Geometry geometry)
+        if (!_inWords && this.TryFindResource(Icons[header], out var icon) && icon is Geometry geometry)
         {
             var path = new Path { Data = geometry };
             path.Classes.Add("icon");

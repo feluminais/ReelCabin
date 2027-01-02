@@ -501,7 +501,7 @@ public sealed partial class EpisodeItem : EditableItem
     public IReadOnlyList<MenuEntry> FileMenu() => FileId is { } id ? _page.FileMenu(id, Name, Missing) : [];
 
     /// <summary>The row's menu has something in it.</summary>
-    public bool HasMenu => CanEdit || FileId is not null;
+    public bool HasMenu => CanEdit || CanRate || FileId is not null;
 
     /// <summary>Rename, on a PC that may edit.</summary>
     public IReadOnlyList<MenuEntry> EditMenu() => !CanEdit ? [] :

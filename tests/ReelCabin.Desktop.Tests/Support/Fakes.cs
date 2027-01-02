@@ -126,7 +126,7 @@ internal sealed class FakePlayback : IPlaybackService
 /// <summary>Folder actions for a shell whose test adds or removes no folder: the pages only need something to call.</summary>
 internal sealed class IdleFolderActions : IFolderActions
 {
-    public Task<FolderOutcome> AddAsync(string path) => Task.FromResult(FolderOutcome.Done);
+    public Task<FolderOutcome> AddAsync(string path, FolderContents contents = FolderContents.Titles) => Task.FromResult(FolderOutcome.Done);
 
     public Task<FolderOutcome> RemoveAsync(int folderId) => Task.FromResult(FolderOutcome.Done);
 
@@ -134,7 +134,7 @@ internal sealed class IdleFolderActions : IFolderActions
 
     public Task<FolderOutcome> RepointAsync(int folderId, string newPath) => Task.FromResult(FolderOutcome.Done);
 
-    public Task<FolderOutcome> RestoreFileAsync(int fileId) => Task.FromResult(FolderOutcome.Done);
+    public Task<FolderOutcome> RestoreFilesAsync(IReadOnlyCollection<int> fileIds) => Task.FromResult(FolderOutcome.Done);
 
     public Task<IgnoredLook> LookAtIgnoredAsync(IgnoredEntry entry) => Task.FromResult(new IgnoredLook(null, "Nothing is there."));
 
@@ -384,9 +384,10 @@ internal sealed class Titles
 
     public Func<DeletePreview, Task<bool>> ConfirmDelete { get; set; } = _ => Task.FromResult(true);
 
-    public List<string> NotMediaAsked { get; } = [];
+    /// <summary>Every "Not a movie or show" question, and what each is answered. By default the dialog is confirmed as it opens.</summary>
+    public List<SetAsideViewModel> AsideAsked { get; } = [];
 
-    public bool ConfirmNotMedia { get; set; } = true;
+    public Func<SetAsideViewModel, SetAsideAnswer?> AsideAnswer { get; set; } = question => question.Answer();
 
     /// <summary>Every question asked before a change that can't be taken back, and what each is answered.</summary>
     public List<ConfirmPrompt> Confirmations { get; } = [];
@@ -398,8 +399,14 @@ internal sealed class Titles
     /// <summary>The dialogs the page asks through. Every question but "Fix match" goes unanswered unless a test sets some.</summary>
     public CardDialogs Dialogs
     {
-        get => field ??= CardDialogs.None with { ChooseMatch = AnswerMatch };
-        set => field = value.ChooseMatch == CardDialogs.None.ChooseMatch ? value with { ChooseMatch = AnswerMatch } : value;
+        get => field ??= CardDialogs.None with { ChooseMatch = AnswerMatch, SetAside = AnswerAside };
+        set => field = (value.ChooseMatch == CardDialogs.None.ChooseMatch ? value with { ChooseMatch = AnswerMatch } : value) with { SetAside = AnswerAside };
+    }
+
+    private Task<SetAsideAnswer?> AnswerAside(SetAsideViewModel question)
+    {
+        AsideAsked.Add(question);
+        return Task.FromResult(AsideAnswer(question));
     }
 
     /// <summary>Every time the "Fix match" window was asked for.</summary>
@@ -452,7 +459,6 @@ internal sealed class Titles
 
     public TitleServices Services() => new(
         Library, Search, Hub, Posters, Launcher, () => Player, preview => ConfirmDelete(preview),
-        name => { NotMediaAsked.Add(name); return Task.FromResult(ConfirmNotMedia); },
         () => { Identified++; return OnIdentify?.Invoke() ?? Task.CompletedTask; })
     {
         Time = Clock,

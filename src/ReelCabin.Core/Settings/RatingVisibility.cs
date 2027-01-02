@@ -74,6 +74,9 @@ public sealed record RatingVisibility
     [System.Text.Json.Serialization.JsonIgnore]
     public bool PagesShowVoteCounts => PageVoteCounts ?? ShowVoteCounts;
 
+    /// <summary>The rating given on this PC, in the corner of a card's poster.</summary>
+    public bool MyRating { get; init; } = true;
+
     /// <summary>The Home row and its full list.</summary>
     public bool ContinueWatching { get; init; } = true;
 
@@ -114,18 +117,20 @@ public sealed record RatingVisibility
     public bool Allows(RatingSource? source, RatingPlace place = RatingPlace.Elsewhere)
     {
         var imdb = source == RatingSource.Imdb;
-        return place switch
-        {
-            RatingPlace.Elsewhere => imdb ? Imdb : Tmdb,
-            RatingPlace.ContinueWatching => ContinueWatching && OnCards(imdb),
-            RatingPlace.RecentlyAdded => RecentlyAdded && OnCards(imdb),
-            RatingPlace.Movies => Movies && OnCards(imdb),
-            RatingPlace.Shows => Shows && OnCards(imdb),
-            _ => OnCards(imdb),
-        };
+        return place == RatingPlace.Elsewhere ? imdb ? Imdb : Tmdb : IsOn(place) && (imdb ? CardsShowImdb : CardsShowTmdb);
     }
 
-    private bool OnCards(bool imdb) => imdb ? CardsShowImdb : CardsShowTmdb;
+    /// <summary>The rating given on this PC shows on the cards of <paramref name="place"/>.</summary>
+    public bool AllowsMine(RatingPlace place) => MyRating && IsOn(place);
+
+    private bool IsOn(RatingPlace place) => place switch
+    {
+        RatingPlace.ContinueWatching => ContinueWatching,
+        RatingPlace.RecentlyAdded => RecentlyAdded,
+        RatingPlace.Movies => Movies,
+        RatingPlace.Shows => Shows,
+        _ => true,
+    };
 
     private RatingSource? PageIcon(RatingSource? source) =>
         source == RatingSource.Tmdb && PagesShowTmdbIcon || source == RatingSource.Imdb && PagesShowImdbIcon ? source : null;

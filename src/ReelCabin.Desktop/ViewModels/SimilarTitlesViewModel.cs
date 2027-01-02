@@ -46,7 +46,7 @@ public sealed partial class SimilarTitlesViewModel : ObservableObject, ICardPage
     private PosterCardViewModel CardOf(TitleCard title)
     {
         var card = PosterCardViewModel.For(title, _s.Posters, c => _nav.OpenTitle?.Invoke(c.TitleId))
-            .Limit(_s.VisibleRatings, RatingPlace.Cards);
+            .Limit(_s.Ratings, RatingPlace.Cards);
         if (_nav.Cards is { } menu) card.Menu = () => menu.ForCard(card, this);
         return card;
     }

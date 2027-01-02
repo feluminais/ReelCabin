@@ -97,12 +97,6 @@ public interface IOwnerLibrary : ICollectionLibrary
     IReadOnlyList<string> FilePaths(IReadOnlyCollection<int> fileIds);
 
     /// <summary>
-    /// The file is not a movie or show: it leaves the lists and is not identified again, until
-    /// <see cref="RestoreNotMedia"/>. <see cref="Folders"/> lists the files marked so.
-    /// </summary>
-    void MarkNotMedia(int fileId);
-
-    /// <summary>
     /// Leaves a file that needs review without a match: it leaves the review list and stays in the library under its
     /// known show or file name, until a match is picked for it or <see cref="ForgetMatch"/> sends it back to identification.
     /// Only explicitly included files still in review on the same show go along. Returns the files left so.
@@ -112,8 +106,40 @@ public interface IOwnerLibrary : ICollectionLibrary
     /// <summary>Attach a file to a show without assigning episodes or creating a folder rule.</summary>
     Task KeepUnderShowAsync(int fileId, int tmdbId, CancellationToken ct);
 
-    /// <summary>Takes back <see cref="MarkNotMedia"/>: the file waits for identification like a new one.</summary>
-    void RestoreNotMedia(int fileId);
+    /// <summary>
+    /// The files are no movies or shows: they leave the lists and are not identified again, until <see cref="AddBack"/>.
+    /// <see cref="ILibrary.Folders"/> lists them.
+    /// </summary>
+    /// <param name="other">They are listed on the Other media page too.</param>
+    AsideChange SetAside(IReadOnlyCollection<int> fileIds, bool other);
+
+    /// <summary>Takes back <see cref="SetAside"/>, and what a scan set aside: the files wait for identification like new ones.</summary>
+    AsideChange AddBack(IReadOnlyCollection<int> fileIds);
+
+    /// <summary>
+    /// Says what is in a folder and those inside it, for the files there and those to come. Files matched by hand stay in the
+    /// library. Movies and shows, which is what every folder holds at first, takes an earlier mark back.
+    /// </summary>
+    /// <param name="relPath">The folder below the library folder. Empty for the library folder itself.</param>
+    AsideChange SetFolderContents(int folderId, string relPath, FolderContents contents);
+
+    /// <summary>Takes back what one of the calls above changed. Matched files get their match back. Others that were in the library wait for identification.</summary>
+    void Undo(AsideChange change);
+
+    /// <summary>
+    /// The folders that hold all of these files, from the nearest up to the library folder, and what marking each would do.
+    /// None for files of different library folders.
+    /// </summary>
+    IReadOnlyList<FolderAround> FoldersAround(IReadOnlyCollection<int> fileIds);
+
+    /// <summary>The videos of the Other media page that are on disk, by path.</summary>
+    IReadOnlyList<OwnVideo> OtherVideos();
+
+    /// <summary>Marks videos of the Other media page watched, or not.</summary>
+    void SetOthersWatched(IReadOnlyCollection<int> fileIds, bool watched);
+
+    /// <summary>Keeps how long a video is, in seconds, once something read it.</summary>
+    void SetLength(int fileId, double seconds);
 
     /// <summary>
     /// Forgets the missing files of a title, an episode or one file: their rows go, with the place each was left at and
@@ -206,6 +232,10 @@ public interface IOwnerLibrary : ICollectionLibrary
 
     /// <summary>The files of several titles in one preview, for one confirmation.</summary>
     DeletePreview PreviewDelete(IReadOnlyCollection<int> titleIds);
+
+    /// <summary>Files that are on no title, such as the other videos.</summary>
+    /// <param name="name">What they are called in the question.</param>
+    DeletePreview PreviewDeleteFiles(IReadOnlyCollection<int> fileIds, string name);
 
     /// <summary>
     /// Sends the previewed files to the Recycle Bin. A title left with no file is archived or forgotten, as

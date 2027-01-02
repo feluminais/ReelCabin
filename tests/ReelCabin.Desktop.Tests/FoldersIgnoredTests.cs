@@ -71,7 +71,7 @@ public sealed class FoldersIgnoredTests : IDisposable
     private async Task Mark(FoldersViewModel page, string relPath)
     {
         var file = _stack.Services.GetRequiredService<FileStore>().ByFolder(page.Folders[0].Id).Single(f => f.RelPath == relPath);
-        _stack.Services.GetRequiredService<IOwnerLibrary>().MarkNotMedia(file.Id);
+        _stack.Services.GetRequiredService<IOwnerLibrary>().SetAside([file.Id], other: false);
         await Settle(page);
     }
 

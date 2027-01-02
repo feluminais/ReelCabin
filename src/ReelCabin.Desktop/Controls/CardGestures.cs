@@ -26,7 +26,7 @@ public sealed class CardGestures
     private readonly DispatcherTimer _hold;
     private ICardPage? _page;
     private CardSelection? _selection;
-    private (Button Button, PosterCardViewModel Card)? _pressed;
+    private (Button Button, ISelectableItem Card)? _pressed;
     private Point _pressedAt;
     private KeyModifiers _modifiers;
     private bool _held; // the press became a selection, so the click that ends it opens nothing
@@ -134,10 +134,10 @@ public sealed class CardGestures
         if (held || selection.Click(card.Card, _modifiers)) e.Handled = true;
     }
 
-    // The button of a title card under a press or a click, and the card it stands for.
-    private static (Button Button, PosterCardViewModel Card)? CardOf(object? source) =>
+    // The button of a card under a press or a click, and the card it stands for.
+    private static (Button Button, ISelectableItem Card)? CardOf(object? source) =>
         (source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is { } button && button.Classes.Contains("card")
-        && button.FindAncestorOfType<PosterHost>()?.DataContext is PosterCardViewModel card
+        && button.FindAncestorOfType<PosterHost>()?.DataContext is ISelectableItem card
             ? (button, card)
             : null;
 

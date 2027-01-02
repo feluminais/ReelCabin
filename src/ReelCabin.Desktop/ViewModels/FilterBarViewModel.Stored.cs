@@ -26,6 +26,12 @@ public sealed partial class FilterBarViewModel
     /// <summary>A filter is on, or a title is typed.</summary>
     public bool HasFilter => !Full.IsEmpty;
 
+    /// <summary>There is something to keep, and all of it can be: a collection knows nothing of the ratings given on this PC.</summary>
+    public bool CanSaveNow => HasFilter && MinimumOfMine is null;
+
+    /// <summary>What to do before the filter can be saved. Null for nothing.</summary>
+    public string? SaveProblem => MinimumOfMine is null ? null : "Set My rating to Any first.";
+
     [RelayCommand]
     private void Save() => SaveAsCollection?.Invoke();
 

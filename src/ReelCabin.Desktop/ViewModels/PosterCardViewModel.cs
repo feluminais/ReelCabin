@@ -15,7 +15,7 @@ namespace ReelCabin.Desktop.ViewModels;
 /// (<see cref="CancelPoster"/>).
 /// </summary>
 [SuppressMessage("Design", "CA1001", Justification = "ResolveAsync disposes the cancellation source it is given.")]
-public sealed partial class PosterCardViewModel : PosterItemViewModel
+public sealed partial class PosterCardViewModel : PosterItemViewModel, ISelectableItem
 {
     private readonly PosterLoader _loader;
     private readonly Action<PosterCardViewModel> _open;
@@ -61,11 +61,12 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 
     public string? Subtitle { get; }
 
-    /// <summary>The episode label drawn on the poster of a Continue watching or Upcoming show card ("S01E04"). Null for movies and other cards.</summary>
+    /// <summary>The episode label drawn on the poster of a card that stands for an episode ("S01E04"). Null for movies and other cards.</summary>
     public string? EpisodeBadge => Source switch
     {
         ContinueItem item => item.EpisodeLabel,
         UpcomingEpisode coming => coming.EpisodeLabel,
+        ReelCabin.Addons.Rating { Key: { Season: { } season, Episode: { } number } } => MyRatingViewModel.CodeOf(season, number),
         _ => null,
     };
 
@@ -248,6 +249,11 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
         _request = null;
     }
 
+    /// <summary>Nothing on the card would look different.</summary>
+    internal bool ShowsSameAs(PosterCardViewModel other) =>
+        Source.Equals(other.Source) && Subtitle == other.Subtitle && Ratings.SequenceEqual(other.Ratings)
+        && MyRating == other.MyRating && MyRatingBadge == other.MyRatingBadge;
+
     /// <summary>Takes over a poster already found for the same picture, so a rebuilt card doesn't flash the placeholder.</summary>
     internal void Inherit(PosterCardViewModel previous)
     {
@@ -300,7 +306,7 @@ internal static class PosterCards
             var card = create(record);
             if (previous.TryGetValue(card.Key, out var old))
             {
-                if (old.Source.Equals(card.Source) && old.Subtitle == card.Subtitle && old.Ratings.SequenceEqual(card.Ratings)) card = old;
+                if (old.ShowsSameAs(card)) card = old;
                 else card.Inherit(old);
             }
 

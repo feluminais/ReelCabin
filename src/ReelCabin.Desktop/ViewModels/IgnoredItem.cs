@@ -38,15 +38,37 @@ public sealed partial class IgnoredItem : DiskPlace
         Entry = entry;
         Path = System.IO.Path.Combine(folderPath, entry.RelPath);
         Name = System.IO.Path.GetFileName(entry.RelPath);
+        Files = entry.FileId is { } file ? [file] : [];
         Explain(null);
     }
+
+    private IgnoredItem(IgnoredEntry entry, string folderPath, IReadOnlyList<int> files)
+    {
+        Entry = entry;
+        Path = folderPath;
+        Name = Plural.Of(files.Count, "camera video");
+        Files = files;
+    }
+
+    /// <summary>One line for all videos of a library folder that a camera or a phone named.</summary>
+    internal static IgnoredItem Camera(int folderId, string folderPath, IReadOnlyList<int> files) => new(CameraEntry(folderId), folderPath, files);
+
+    internal static IgnoredEntry CameraEntry(int folderId) => new(folderId, "");
 
     public IgnoredEntry Entry { get; }
 
     public string Name { get; }
 
-    /// <summary>A marked file or an extra, which can be added back. A folder is back once it holds a video.</summary>
-    public bool IsFile => Entry.FileId is not null;
+    /// <summary>The files it stands for. None for a folder with no video.</summary>
+    public IReadOnlyList<int> Files { get; }
+
+    /// <summary>Marked files and extras can be added back. A folder is back once it holds a video.</summary>
+    public bool CanAddBack => Files.Count > 0;
+
+    public bool IsFolder => Files.Count == 0;
+
+    /// <summary>It is one thing on the disk, to move or delete.</summary>
+    public bool IsOne => Entry.RelPath.Length > 0;
 
     /// <summary>
     /// Why it is ignored, where the list's heading says something else, and where in the library folder it is, or what

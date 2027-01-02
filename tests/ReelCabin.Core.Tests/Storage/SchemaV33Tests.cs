@@ -17,12 +17,16 @@ public sealed class SchemaV33Tests : IDisposable
     }
 
     /// <summary>Takes the tables of a new library back to what version 32 had.</summary>
-    internal static void DowngradeToV32(SqliteConnection connection) => connection.Execute(
-        """
-        DROP TABLE collection_matches;
-        ALTER TABLE collections DROP COLUMN filter;
-        PRAGMA user_version = 32;
-        """);
+    internal static void DowngradeToV32(SqliteConnection connection)
+    {
+        SchemaV34Tests.DowngradeToV33(connection);
+        connection.Execute(
+            """
+            DROP TABLE collection_matches;
+            ALTER TABLE collections DROP COLUMN filter;
+            PRAGMA user_version = 32;
+            """);
+    }
 
     [Fact]
     public void SchemaV33_Upgrade_KeepsTheCollections_WithAutoAddOff()
@@ -46,7 +50,7 @@ public sealed class SchemaV33Tests : IDisposable
         Assert.Null(collection.Filter);
         Assert.Equal((5, 2), (Assert.Single(store.Members()).TitleId, Assert.Single(store.Members()).Position));
         Assert.Empty(store.Matches());
-        using (var connection = new LibraryDatabase(DbPath).Open()) Assert.Equal(33, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        using (var connection = new LibraryDatabase(DbPath).Open()) Assert.Equal(34, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(SchemaV4Tests.ShapeOf(Path.Combine(_dir, "fresh.db")), SchemaV4Tests.ShapeOf(DbPath));
     }
 }

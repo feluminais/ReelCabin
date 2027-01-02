@@ -404,7 +404,7 @@ public sealed class SharedLibraryBaseTests : IDisposable
                 gone = all;
                 break;
             case Hide.NotMedia:
-                _owner.MarkNotMedia(files[(1, 1)]);
+                _owner.SetAside([files[(1, 1)]], other: false);
                 gone = [files[(1, 1)]];
                 break;
             default:

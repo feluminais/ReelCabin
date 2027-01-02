@@ -198,8 +198,17 @@ A package is a zip named `.rcmod` with `manifest.json` at its root:
 ```
 
 The entry assembly has one public class that implements `IAddon` from `ReelCabin.Addons.Contracts`. The other
-interfaces it implements are its hooks. `IQualityAddon` is the only hook so far. An addon can't add routes to the
-server: the server signs the caller in, checks access and applies its limits, then calls the hook with a file path.
+interfaces it implements are its hooks:
+
+| Hook | What the app asks it |
+| --- | --- |
+| `IQualityAddon` | A film's stream at a lower quality. |
+| `IRatingsAddon` | The ratings given on this PC, to keep and to list. |
+| `IOtherMediaAddon` | Names, groups and pictures of videos that are no movies or shows. |
+
+An addon can't add routes to the server: the server signs the caller in, checks access and applies its limits, then
+calls the hook with a file path. It can't add pages either. The app has the page for each hook, and shows it while a module
+with that hook runs.
 
 - Each module has its own `AssemblyLoadContext`. The contracts assembly always comes from the app, and any other DLL
   from the package first.

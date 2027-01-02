@@ -585,6 +585,8 @@
                                         </Grid>
                                         <ToggleSwitch x:Name="VoteCountsSwitch" IsChecked="{Binding ShowVoteCounts}" OnContent="Show vote counts"
                                                       OffContent="Show vote counts" AutomationProperties.Name="Show vote counts on cards" />
+                                        <ToggleSwitch x:Name="CardMyRatingSwitch" IsChecked="{Binding CardMyRating}" OnContent="My rating"
+                                                      OffContent="My rating" AutomationProperties.Name="My rating on cards" IsVisible="{Binding CanRate}" />
                                     </StackPanel>
                                     <StackPanel Spacing="8">
                                         <SelectableTextBlock IsTabStop="False" Classes="subLabel" Text="{Binding RatingPlacesTitle}" />
@@ -624,6 +626,10 @@
                                                 CornerRadius="8" Background="{DynamicResource PosterPlaceholderBrush}"
                                                 BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1">
                                             <Grid ColumnDefinitions="25*,50*,25*">
+                                                <Border x:Name="PreviewMyRating" Classes="badge" Grid.ColumnSpan="3" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                        IsVisible="{Binding PreviewsMyRating}">
+                                                    <TextBlock Text="★ 90" Foreground="White" FontWeight="SemiBold" FontSize="{DynamicResource CaptionFontSize}" />
+                                                </Border>
                                                 <Viewbox x:Name="PreviewMark" Grid.Column="1" Stretch="Uniform"
                                                          HorizontalAlignment="Stretch" VerticalAlignment="Center" Opacity="0.45">
                                                     <Canvas Width="160" Height="136">
@@ -722,6 +728,8 @@
                                               IsVisible="{Binding ShowRatingOrder}" />
                                 <ToggleSwitch x:Name="PageVoteCountsSwitch" IsChecked="{Binding PageVoteCounts}" OnContent="Show vote counts"
                                               OffContent="Show vote counts" AutomationProperties.Name="Show vote counts" />
+                                <ToggleSwitch x:Name="RateEpisodesSwitch" IsChecked="{Binding RateEpisodes}" OnContent="Rate episodes"
+                                              OffContent="Rate episodes" AutomationProperties.Name="Rate episodes" IsVisible="{Binding CanRate}" />
                                 <ToggleSwitch x:Name="ColoredIconsSwitch" IsChecked="{Binding ColoredIconsOn}" OnContent="Colour icons"
                                               OffContent="Colour icons" AutomationProperties.Name="Colour icons"
                                               IsVisible="{Binding ShowColoredIconsSwitch}" />

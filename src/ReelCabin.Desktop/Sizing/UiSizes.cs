@@ -67,6 +67,14 @@ public sealed record UiSizes(
 
     public double TitlePosterHeight => TitlePosterWidth * 1.5;
 
+    /// <summary>A tile for videos that are no movies or shows: wide like the videos, in sixteenths so its height is whole.</summary>
+    public double WideTileWidth => Math.Round(PosterWidth * 1.45 / 16) * 16;
+
+    public double WideTileHeight => WideTileWidth / 16 * 9;
+
+    /// <summary>The picture, then the name and the line under it, and the space before the next row.</summary>
+    public double WideTileCellHeight => Math.Ceiling(WideTileHeight + 64 * TextScale);
+
     /// <summary>The first layout in which two ratings fit a card, and whether their vote counts fit with them.</summary>
     public (RatingLayout Layout, bool Votes) CardRatings
     {
@@ -152,6 +160,10 @@ public sealed record UiSizes(
         resources["PosterDecodeWidth"] = DecodeWidth(PosterWidth, renderScaling);
         resources["PosterGap"] = PosterGap;
         resources["PosterCellHeight"] = PosterCellHeight;
+        resources["WideTileWidth"] = WideTileWidth;
+        resources["WideTileHeight"] = WideTileHeight;
+        resources["WideTileDecodeWidth"] = DecodeWidth(WideTileWidth, renderScaling);
+        resources["WideTileCellHeight"] = WideTileCellHeight;
         resources["ContinueShelfHeight"] = ContinueShelfHeight;
         resources["RecentShelfHeight"] = RecentShelfHeight;
         resources["CardRatingLayout"] = CardRatings.Layout;
@@ -172,6 +184,7 @@ public sealed record UiSizes(
         resources["EpisodeFrameHeight"] = 72 * EpisodeRowScale;
         resources["EpisodeFactsWidth"] = 160 * EpisodeRowScale;
         resources["EpisodePlayWidth"] = 80 * EpisodeRowScale;
+        resources["EpisodeRateWidth"] = 64 * EpisodeRowScale;
         resources["UiScale"] = TextScale;
         var icon = Math.Round(20 * TextScale);
         resources["IconSize"] = icon;

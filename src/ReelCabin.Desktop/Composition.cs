@@ -402,6 +402,10 @@ public static class Composition
 
         services.AddSingleton(sp => new AddonManager(
             paths.Addons, sp.GetRequiredService<SettingsStore>(), AppVersion.Running, sp.GetRequiredService<ActivityHub>()));
+        services.AddSingleton(sp => new PersonalRatings(
+            sp.GetRequiredService<AddonManager>(), sp.GetRequiredService<ActivityHub>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(sp => new OtherMediaService(
+            sp.GetRequiredService<AddonManager>(), sp.GetRequiredService<IOwnerLibrary>(), sp.GetRequiredService<ActivityHub>()));
         AddSharing(services, paths);
 
         services.AddSingleton(FolderRecheck.Default);
@@ -458,7 +462,8 @@ public static class Composition
                 () => dialogs.PickFolderAsync("Choose folder"),
                 prompt => dialogs.ConfirmAsync(prompt.Question, prompt.Yes, danger: true, detail: prompt.Detail),
                 pickTarget: startIn => dialogs.PickFolderAsync("Move to", startIn),
-                copy: dialogs.CopyAsync);
+                copy: dialogs.CopyAsync,
+                titles: sp.GetRequiredService<TitleServices>); // later: they need the shell, which needs this page
         });
         services.AddSingleton(sp =>
         {
@@ -577,13 +582,15 @@ public static class Composition
                 capabilities.Connection is null ? sp.GetRequiredService<TmdbClient>().VerifyKeyAsync : null,
                 capabilities.Connection is null ? sp.GetRequiredService<OmdbClient>().VerifyKeyAsync : null,
                 sp.GetRequiredService<TimeProvider>(),
-                sp.GetRequiredService<UndoNoticeViewModel>());
+                sp.GetRequiredService<UndoNoticeViewModel>(),
+                sp.GetService<PersonalRatings>());
         });
         services.AddSingleton(sp => new UndoNoticeViewModel(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<GuideViewModel>();
         services.AddSingleton(sp =>
         {
-            var switches = new RatingSwitches(sp.GetRequiredService<SettingsStore>());
+            var switches = new RatingSwitches(
+                sp.GetRequiredService<SettingsStore>(), sp.GetService<PersonalRatings>()); // only this PC's own library has them
             var hub = sp.GetRequiredService<ActivityHub>();
             if (sp.GetService<ImdbDataUpdater>() is { } pack)
             {
@@ -631,9 +638,6 @@ public static class Composition
                 sp.GetRequiredService<PlaybackLauncher>(),
                 () => detector.Resolve(settings.Load())?.Name,
                 dialogs.ConfirmDeleteAsync,
-                name => dialogs.ConfirmAsync(
-                    $"Mark \"{name}\" as not a movie or show?", "Mark",
-                    detail: "It leaves the library until you add it back on the Folders page."),
                 sp.GetRequiredService<ShellParts>().IdentifyPending)
             {
                 Notice = sp.GetRequiredService<UndoNoticeViewModel>(),
@@ -658,6 +662,9 @@ public static class Composition
                 PageFields = kind => settings.Load().TitlePage.Shown(kind),
                 OpenSite = new SiteOpener(settings, dialogs.AskAsync, dialogs.OpenUrl, sp.GetRequiredService<ActivityHub>()).OpenAsync,
                 TakeFrame = sp.GetService<EpisodeFrames>() is { } frames ? frames.GetAsync : null, // only this PC's own library has one
+                TakeFrameAt = sp.GetService<EpisodeFrames>() is { } moments ? moments.GetAtAsync : null,
+                ReadLength = VideoLength.ReadAsync,
+                OtherMedia = sp.GetService<OtherMediaService>(),
                 Owner = sp.GetService<IOwnerLibrary>(), // only this PC's own library takes edits
                 Collections = sp.GetService<ICollectionLibrary>(),
                 FillSeasons = sp.GetService<SeasonsBackfill>() is { } seasons // only this PC's own library has one
@@ -687,9 +694,14 @@ public static class Composition
                     EditTitleTracks = dialogs.EditTitleTracksAsync,
                     ShowMediaInfo = dialogs.ShowMediaInfoAsync,
                     ChooseCollectionPoster = dialogs.ChooseCollectionPosterAsync,
+                    ChooseDrawing = dialogs.ChooseDrawingAsync,
+                    SetAside = dialogs.AskSetAsideAsync,
+                    AskFolderKind = dialogs.AskFolderKindAsync,
+                    PickPicture = dialogs.PickPictureAsync,
                     EditCollectionLook = dialogs.EditCollectionLookAsync,
                     ViewPoster = dialogs.ViewPosterAsync,
                     PickSavePicture = dialogs.PickSavePictureAsync,
+                    Rate = dialogs.Rate,
                 },
             };
         });

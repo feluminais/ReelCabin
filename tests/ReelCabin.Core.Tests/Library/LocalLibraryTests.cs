@@ -1364,7 +1364,7 @@ public sealed class LocalLibraryTests : IDisposable
         _matches.SetProvisional(bonus.Id, provisional);
         Assert.Equal(2, _library.Titles(TitleKind.Movie, TitleSort.Name, false).Count);
 
-        _library.MarkNotMedia(bonus.Id);
+        _library.SetAside([bonus.Id], other: false);
 
         Assert.Equal(["Real Film"], _library.Titles(TitleKind.Movie, TitleSort.Name, false).Select(c => c.Name));
         Assert.Equal("not_media", Row(@"Extras\bonus.mkv").Status);
@@ -1380,7 +1380,7 @@ public sealed class LocalLibraryTests : IDisposable
         await Linked(@"Lost\Lost.S01E01.mkv", show, (1, 1));
         var extra = await Linked(@"Lost\Lost.S01E02.mkv", show, (1, 2));
 
-        _library.MarkNotMedia(extra);
+        _library.SetAside([extra], other: false);
 
         Assert.Equal(["Lost"], _library.Titles(TitleKind.Show, TitleSort.Name, false).Select(c => c.Name));
         Assert.Equal(1, Scalar<int>("SELECT COUNT(*) FROM file_titles WHERE title_id = @show", new { show }));
@@ -2131,7 +2131,7 @@ public sealed class LocalLibraryTests : IDisposable
         _library.SetWatched(e1, false);
         await _library.FixMatchAsync(mystery.Id, 777, TitleKind.Show, Ct);
         _library.ForgetMatch(_library.TitleOfFile(mystery.Id)!.Value);
-        _library.MarkNotMedia(junk.Id);
+        _library.SetAside([junk.Id], other: false);
         _ = _library.PreviewDelete(show);
         _library.NotifyChanged();
 
@@ -2164,7 +2164,7 @@ public sealed class LocalLibraryTests : IDisposable
         _library.SetHidden(TargetKind.Title, movie, true);
         _library.SetWatched(file, true);
         await _library.FixMatchAsync(file, 950, TitleKind.Movie, Ct);
-        _library.MarkNotMedia(file);
+        _library.SetAside([file], other: false);
 
         Assert.Equal(start + 5, _changed);
     }

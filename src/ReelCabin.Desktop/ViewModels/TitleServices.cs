@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Addons;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Players;
@@ -15,7 +16,6 @@ public sealed record UnmatchedChoice(bool All, bool Remember);
 /// <summary>What a title page and a card's menu need from the rest of the app. Every dialog and every call into the shell is a seam, so a test needs no window.</summary>
 /// <param name="PlayerName">The player the Play button names, or null when none is installed or chosen. Slow and it logs: a page asks once.</param>
 /// <param name="ConfirmDelete">Shows the files that would go to the Recycle Bin. True when the viewer confirmed.</param>
-/// <param name="ConfirmNotMedia">Asks whether to mark a title (named) as not a movie or show. True when the viewer confirmed.</param>
 /// <param name="IdentifyPending">Starts identification of what is pending (after a fix). Returns at once. The task ends with the queue.</param>
 public sealed record TitleServices(
     ILibrary Library,
@@ -25,7 +25,6 @@ public sealed record TitleServices(
     PlaybackLauncher Launcher,
     Func<string?> PlayerName,
     Func<DeletePreview, Task<bool>> ConfirmDelete,
-    Func<string, Task<bool>> ConfirmNotMedia,
     Func<Task> IdentifyPending)
 {
     public Func<ReviewItem, int, Task<UnmatchedChoice?>> ConfirmUnmatched { get; init; } = (_, _) => Task.FromResult<UnmatchedChoice?>(null);
@@ -79,10 +78,34 @@ public sealed record TitleServices(
     /// <summary>Tiles or rows on the Continue watching and Recently added pages.</summary>
     public ListLooks Looks { get; init; } = new();
 
+    /// <summary>The videos that are no movies or shows, as their addon keeps them. Null for a viewer.</summary>
+    public OtherMediaService? OtherMedia { get; init; }
+
+    /// <summary>There is an Other media page to put videos on: its addon is on.</summary>
+    public bool HasOtherMedia => OtherMedia?.IsOn == true;
+
     /// <summary>The colour and blur of the collections' tiles.</summary>
     public CollectionLooks CollectionLooks { get; init; } = new();
 
     public RatingVisibility VisibleRatings => Ratings?.Current ?? RatingVisibility.All;
+
+    /// <summary>"Rate" with the rating the title has now. Empty while titles can't be rated, and for a title no source knows.</summary>
+    internal IEnumerable<MenuEntry> RateEntry(RatingTarget? target, string header = "Rate")
+    {
+        if (target is null || Ratings?.Mine is not { } mine) return [];
+
+        return
+        [
+            new MenuEntry(header, () =>
+            {
+                Dialogs.Rate(new MyRatingViewModel(mine, target, Notice));
+                return Task.CompletedTask;
+            })
+            {
+                Badge = mine.Of(target.Key) is { } rating ? MyRatingViewModel.Format(rating) : null,
+            },
+        ];
+    }
 
     public EpisodeRatingStore? EpisodeRatings { get; init; }
 
@@ -106,6 +129,12 @@ public sealed record TitleServices(
 
     /// <summary>Takes an episode's picture from its video file (the path), see <see cref="EpisodeFrames.GetAsync"/>. Null takes none.</summary>
     public Func<string, CancellationToken, Task<string?>>? TakeFrame { get; init; }
+
+    /// <summary>The same for a moment of a video: its path, the moment and the video's length in seconds.</summary>
+    public Func<string, double, double, CancellationToken, Task<string?>>? TakeFrameAt { get; init; }
+
+    /// <summary>Reads a video's length in seconds from its file (the path). Null when it can't.</summary>
+    public Func<string, CancellationToken, Task<double?>> ReadLength { get; init; } = (_, _) => Task.FromResult<double?>(null);
 
     /// <summary>The picture of an episode whose file is on this PC, taken from the file. Null when there is none to have.</summary>
     public async Task<string?> FrameOfFileAsync(int fileId, CancellationToken ct)

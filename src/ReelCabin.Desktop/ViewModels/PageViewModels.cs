@@ -340,18 +340,17 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     {
         if (_library.Folders().Count == 0) return new HomeData(true, [], [], []);
 
-        var visible = _ratings?.Current ?? RatingVisibility.All;
         var playing = PosterCards.Build(_library.ContinueWatching(RowLimit, continueKind), known,
             item => WithMenu(PosterCardViewModel.For(item, _posters, card => _actions.PlayFile(card.FileId!.Value),
                     card => _actions.OpenTitle(card.TitleId))
-                .Limit(visible, RatingPlace.ContinueWatching)));
+                .Limit(_ratings, RatingPlace.ContinueWatching)));
         var added = PosterCards.Build(_library.RecentlyAdded(RowLimit, recentKind), known,
             card => WithMenu(PosterCardViewModel.Recent(card, _posters, _actions, c => PosterCards.Dismiss(_library, _hub, c.TitleId),
                     waiting: _hub.Current.IdentificationPause)
-                .Limit(visible, RatingPlace.RecentlyAdded)));
+                .Limit(_ratings, RatingPlace.RecentlyAdded)));
         var coming = PosterCards.Build(_library.Upcoming(today, RowLimit), known,
             item => WithMenu(PosterCardViewModel.For(item, today, _posters, card => _actions.OpenTitle(card.TitleId))
-                .Limit(visible, RatingPlace.Cards)));
+                .Limit(_ratings, RatingPlace.Cards)));
         return new HomeData(false, playing, added, coming);
     }
 

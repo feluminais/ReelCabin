@@ -108,7 +108,7 @@ public sealed class ArchiveViewModel : CardPageViewModel
     private PosterCardViewModel Card(ArchivedTitle title)
     {
         var card = PosterCardViewModel.For(title, _posters, c => _openTitle(c.TitleId))
-            .Limit(_ratings?.Current ?? RatingVisibility.All, RatingPlace.Cards);
+            .Limit(_ratings, RatingPlace.Cards);
         // Inside a selection of several, the menu acts on all of them.
         card.Menu = () => Selection.Count > 1 && Selection.Contains(card)
             ? _menu.ForSelection(Selection.Selected(), this)

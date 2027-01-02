@@ -2,6 +2,7 @@ using System.Globalization;
 using Dapper;
 using ReelCabin.Core.Parsing;
 using ReelCabin.Core.Probing;
+using ReelCabin.Core.Scanning;
 
 namespace ReelCabin.Core.Storage;
 
@@ -19,7 +20,17 @@ public sealed record MediaFileRow(
     string Status,
     double? DurationS,
     FileTags? Tags = null,
-    bool IsExtra = false);
+    bool IsExtra = false)
+{
+    /// <summary>The mark on its folder keeps it out of the library.</summary>
+    public bool IsInMarkedFolder { get; init; }
+
+    /// <summary>A scan kept it out of the library by its name.</summary>
+    public bool IsFromCamera { get; init; }
+
+    /// <summary>The Other media page lists it.</summary>
+    public bool IsOther { get; init; }
+}
 
 /// <summary>
 /// Read access to the files table. The scanner owns the writes. Besides it, rows go only when files leave the library
@@ -29,7 +40,7 @@ public sealed class FileStore(LibraryDatabase db)
 {
     private const string Select =
         "SELECT id, folder_id AS FolderId, rel_path AS RelPath, size, first_seen AS FirstSeen, missing, " +
-        "parsed_json AS ParsedJson, status, duration_s AS DurationS, tags, extra FROM files";
+        "parsed_json AS ParsedJson, status, duration_s AS DurationS, tags, extra, other FROM files";
 
     public MediaFileRow? Get(int id)
     {
@@ -141,7 +152,7 @@ public sealed class FileStore(LibraryDatabase db)
             .Select(r => r.ToRow()).ToList();
     }
 
-    /// <summary>Stores the probed length. The identification service is the only caller.</summary>
+    /// <summary>Stores how long the video is, which takes reading it.</summary>
     public void SetDuration(int id, double seconds)
     {
         using var connection = db.Open();
@@ -181,10 +192,11 @@ public sealed class FileStore(LibraryDatabase db)
     }
 
     /// <summary>
-    /// The files marked "not a movie or show" and the extras the scans set aside, by folder and path. An extra that is gone
+    /// The files marked "not a movie or show" and those the scans set aside, by folder and path. One of those that is gone
     /// from the disk is left out: nobody marked it, so nobody has to clear it up.
     /// </summary>
-    public IReadOnlyList<MediaFileRow> NotMedia() => ByStatus("not_media").Where(f => !(f.IsExtra && f.Missing))
+    public IReadOnlyList<MediaFileRow> NotMedia() => ByStatus("not_media")
+        .Where(f => !(f.Missing && (f.IsExtra || f.IsInMarkedFolder || f.IsFromCamera)))
         .OrderBy(f => f.FolderId).ThenBy(f => f.RelPath, StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>Every file linked to the title, missing ones and those in a folder that is switched off included.</summary>
@@ -195,18 +207,6 @@ public sealed class FileStore(LibraryDatabase db)
                 "SELECT f.id, f.folder_id FROM files f JOIN file_titles ft ON ft.file_id = f.id WHERE ft.title_id = @titleId ORDER BY f.id",
                 new { titleId })
             .Select(r => ((int)r.Id, (int)r.FolderId)).ToList();
-    }
-
-    /// <summary>
-    /// Sends a file marked "not a movie or show", or set aside as an extra, back to identification. No scan sets such an
-    /// extra aside again. False when it is neither.
-    /// </summary>
-    public bool RestoreNotMedia(int id)
-    {
-        using var connection = db.Open();
-        return connection.Execute(
-            "UPDATE files SET status = 'pending', extra = CASE WHEN extra = 1 THEN 0 ELSE extra END WHERE id = @id AND status = 'not_media'",
-            new { id }) == 1;
     }
 
     /// <summary>The file's absolute path on disk.</summary>
@@ -240,9 +240,17 @@ public sealed class FileStore(LibraryDatabase db)
         public double? DurationS { get; set; }
         public string? Tags { get; set; }
         public long? Extra { get; set; }
+        public long Other { get; set; }
 
         public MediaFileRow ToRow() => new(
             (int)Id, (int)FolderId, RelPath, Size, ParseTime(FirstSeen), Missing != 0,
-            Storage.ParsedJson.Deserialize(ParsedJson), Status, DurationS, FileTagsJson.Deserialize(Tags), Status == "not_media" && Extra == 1);
+            Storage.ParsedJson.Deserialize(ParsedJson), Status, DurationS, FileTagsJson.Deserialize(Tags), IsAsideBy(AsideBy.Extra))
+        {
+            IsInMarkedFolder = IsAsideBy(AsideBy.Folder),
+            IsFromCamera = IsAsideBy(AsideBy.Camera),
+            IsOther = Status == "not_media" && Other != 0,
+        };
+
+        private bool IsAsideBy(long what) => Status == "not_media" && Extra == what;
     }
 }

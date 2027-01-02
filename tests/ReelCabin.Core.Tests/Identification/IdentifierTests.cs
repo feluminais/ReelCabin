@@ -666,6 +666,24 @@ public class IdentifierTests : IDisposable
         Assert.Equal(949, result.Title!.TmdbId);
     }
 
+    // "Wedding 01" to "Wedding 03" read as episodes. The second row is a short episode, the third a name that says the season.
+    [Theory]
+    [InlineData(40, null, IdentificationStatus.NeedsReview)]
+    [InlineData(22 * 60, null, IdentificationStatus.Matched)]
+    [InlineData(40, 1, IdentificationStatus.Matched)]
+    public async Task ANumberedClipOfSeconds_IsNoEpisode(int seconds, int? season, IdentificationStatus status)
+    {
+        _tmdb.OnSearch("Wedding", null, TitleKind.Show, Show(5, "Wedding", 2012))
+            .OnTitle(ShowTitle(5, "Wedding", 2012, 1)).OnSeason(5, Season(1, "One", "Two", "Three"));
+
+        var result = await new Identifier(_tmdb).IdentifyAsync(
+            Episode("Wedding") with { Season = season }, Path.Combine(_dir, "Wedding 01.mp4"), seconds, null, Ct, new EpisodeContext { DurationS = seconds });
+
+        Assert.Equal(status, result.Status);
+        Assert.Equal(5, Assert.Single(result.Candidates).TmdbId);
+        if (status == IdentificationStatus.NeedsReview) Assert.Null(result.Title); // nothing ties it to the show
+    }
+
     // A request is worth sending only while what it finds could still be accepted, or while nothing is found at all.
     [Theory]
     [InlineData(true, 7)]

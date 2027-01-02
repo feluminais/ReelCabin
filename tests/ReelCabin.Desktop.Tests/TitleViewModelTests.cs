@@ -1202,16 +1202,16 @@ public class TitleViewModelTests
         AddShow();
         var page = await Loaded(2);
 
-        _t.ConfirmNotMedia = false;
+        _t.AsideAnswer = _ => null;
         await page.NotMediaCommand.ExecuteAsync(null);
         Assert.Empty(_library.Edits);
         Assert.Equal(0, _t.WentBack);
 
-        _t.ConfirmNotMedia = true;
+        _t.AsideAnswer = question => question.Answer();
         await page.NotMediaCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Dark", "Dark"], _t.NotMediaAsked);
-        Assert.Equal(["notmedia:24", "notmedia:25", "notmedia:26"], _library.Edits);
+        Assert.Equal([("Dark", 3), ("Dark", 3)], _t.AsideAsked.Select(a => (a.Name, a.Chosen.Count)));
+        Assert.Equal(["aside:24,25,26:ignored"], _library.Edits);
         Assert.Equal(1, _t.WentBack);
     }
 
@@ -2148,7 +2148,7 @@ public class TitleViewModelTests
 
         await page.NotMediaCommand.ExecuteAsync(null);
 
-        Assert.Equal(["notmedia:24", "notmedia:25", "notmedia:26", "notmedia:30"], _library.Edits);
+        Assert.Equal(["aside:24,25,26,30:ignored"], _library.Edits);
     }
 
     [AvaloniaFact]

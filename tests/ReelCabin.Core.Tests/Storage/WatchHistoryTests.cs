@@ -312,7 +312,7 @@ public sealed class WatchHistoryTests : IDisposable
         var file = AddFile("Dark.S01E01.mkv", _show, (_e1, null));
         _store.SetWatched(Owner, file, true);
 
-        _matches.SetNotMedia(file);
+        _db.SetNotMedia(file);
 
         Assert.Empty(EpisodeMarks());
     }

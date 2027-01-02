@@ -1,6 +1,7 @@
 using Dapper;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Scanning;
 using ReelCabin.Core.Storage;
 
 namespace ReelCabin.Core.Library;
@@ -396,6 +397,7 @@ public sealed partial class LocalLibrary
                         (int)c.TmdbId, c.Kind == "show" ? TitleKind.Show : TitleKind.Movie, c.Name, (int?)c.Year)).ToList());
         }
 
+        var folders = snapshot.Folders.ToDictionary(f => f.Id, f => f.Path);
         return _files.ByStatus("review")
             .Where(f => visible.ContainsKey(f.Id))
             .OrderBy(f => f.RelPath, StringComparer.OrdinalIgnoreCase)
@@ -403,7 +405,10 @@ public sealed partial class LocalLibrary
                 f.Id, Path.GetFileName(f.RelPath), f.RelPath, f.Parsed.Title, f.Parsed.Year, f.Parsed.Kind, f.Parsed.Season,
                 f.Parsed.Episodes, f.Missing, candidates.GetValueOrDefault(f.Id) ?? [], f.Parsed.ShowFolder, visible[f.Id].TitleId,
                 visible[f.Id].TitleId is { } id && snapshot.Titles.GetValueOrDefault(id) is { Kind: TitleKind.Show, TmdbId: not null } show
-                    ? show.Name : null))
+                    ? show.Name : null)
+            {
+                Directory = Path.GetDirectoryName(Path.Combine(folders[f.FolderId], f.RelPath)) ?? "",
+            })
             .ToList();
     }
 
@@ -411,7 +416,11 @@ public sealed partial class LocalLibrary
     {
         var snapshot = Snapshot();
         var counts = snapshot.FileCountByFolder;
-        var notMedia = _files.NotMedia().ToLookup(f => f.FolderId, f => new NotMediaFile(f.Id, f.RelPath, f.IsExtra));
+        var aside = _files.NotMedia();
+        var notMedia = aside.Where(f => !f.IsInMarkedFolder)
+            .ToLookup(f => f.FolderId, f => new NotMediaFile(f.Id, f.RelPath, f.IsExtra, f.IsFromCamera, f.IsOther));
+        var inMarked = aside.Where(f => f.IsInMarkedFolder).ToLookup(f => f.FolderId, f => f.RelPath);
+        var marks = _aside.Marks().ToLookup(m => m.FolderId);
         return snapshot.Folders.Select(folder =>
         {
             var scan = _scans.GetValueOrDefault(folder.Id);
@@ -419,8 +428,16 @@ public sealed partial class LocalLibrary
             return new FolderRow(
                 folder.Id, folder.Path, folder.Enabled, snapshot.IsHidden(TargetKind.Folder, folder.Id),
                 (scan?.Unavailable ?? false) || !Directory.Exists(folder.Path), counts.GetValueOrDefault(folder.Id),
-                scan?.IgnoredFolders ?? [], shows, movies, notMedia[folder.Id].ToList());
+                scan?.IgnoredFolders ?? [], shows, movies, notMedia[folder.Id].ToList(), Marked(marks[folder.Id].ToList(), inMarked[folder.Id]));
         }).ToList();
+    }
+
+    // A file counts for the mark nearest to it, as it does for a scan.
+    private static List<MarkedFolder> Marked(List<FolderMark> marks, IEnumerable<string> files)
+    {
+        var counts = files.CountBy(path => FolderMarks.For(marks, path)?.RelPath ?? "", StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(StringComparer.OrdinalIgnoreCase);
+        return marks.ConvertAll(m => new MarkedFolder(m.RelPath, m.Contents, counts.GetValueOrDefault(m.RelPath)));
     }
 
     // ---- Next episode ----
@@ -560,7 +577,11 @@ public sealed partial class LocalLibrary
             title.Id, file.Id, title.Kind, snapshot.TitleName(title), EpisodeLabel(episodes), episodeName, snapshot.PosterPath(title),
             point.IsNext ? 0 : file.Progress?.PositionS ?? 0, file.Progress?.DurationS ?? 0, point.IsNext, file.Missing,
             point.LastPlayed, StateOf(snapshot, title, file.Missing ? null : file, file.InProgress, unread), title.Rating, title.RatingFrom,
-            title.TmdbRating, title.ImdbRating, title.Facts?.EpisodeCount, title.TmdbVotes, title.ImdbVotes);
+            title.TmdbRating, title.ImdbRating, title.Facts?.EpisodeCount, title.TmdbVotes, title.ImdbVotes)
+        {
+            TmdbId = title.TmdbId,
+            Year = title.Year,
+        };
     }
 
     private static string EpisodeName(LibrarySnapshot snapshot, EpisodeRef episode) =>

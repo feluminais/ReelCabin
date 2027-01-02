@@ -21,6 +21,14 @@
             <Setter Property="Stroke" Value="{DynamicResource OnAccentBrush}" />
         </Style>
 
+        <!-- What a folder holds. -->
+        <Style Selector="ComboBox.folderType">
+            <Setter Property="AutomationProperties.Name" Value="Folder type" />
+            <Setter Property="ToolTip.Tip" Value="Folder type" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
         <!-- A path: pointed at, it takes the accent and shows the copy mark, whose room is kept. -->
         <Style Selector="Button.path">
             <Setter Property="Background" Value="Transparent" />
@@ -120,6 +128,8 @@
                                                 </DockPanel>
                                             </Button>
                                             <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" />
+                                            <ComboBox Classes="folderType" DataContext="{Binding Type}" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}"
+                                                      IsVisible="{Binding $parent[StackPanel].((vm:FolderItem)DataContext).ShowsType}" />
                                             <ProgressBar Height="3" MinHeight="0" HorizontalAlignment="Stretch"
                                                          Margin="0,4,0,0" Minimum="0" Maximum="100"
                                                          Value="{Binding ScanPercent}"
@@ -127,6 +137,37 @@
                                                          IsVisible="{Binding IsScanning}" />
                                         </StackPanel>
                                     </DockPanel>
+
+                                    <!-- The folders in it that hold something else. -->
+                                    <ItemsControl Classes="ignoredList" ItemsSource="{Binding Marked}" IsVisible="{Binding HasMarked}" MaxHeight="324" Margin="30,0,0,0">
+                                        <ItemsControl.Template>
+                                            <ControlTemplate>
+                                                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                                </ScrollViewer>
+                                            </ControlTemplate>
+                                        </ItemsControl.Template>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:MarkedItem">
+                                                <DockPanel MinHeight="36" Margin="0,0,14,0">
+                                                    <ComboBox DockPanel.Dock="Right" Classes="folderType" Margin="12,0,0,0" DataContext="{Binding Type}"
+                                                              ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" />
+                                                    <Path DockPanel.Dock="Left" Classes="icon" Data="{StaticResource IconFolder}" Margin="0,0,10,0" />
+                                                    <StackPanel VerticalAlignment="Center" Margin="0,4">
+                                                        <Button Classes="path" ToolTip.Tip="{Binding PathTip}" AutomationProperties.Name="{Binding Name}"
+                                                                Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).CopyPathCommand}"
+                                                                CommandParameter="{Binding}">
+                                                            <DockPanel>
+                                                                <Path DockPanel.Dock="Right" Classes="icon" Classes.copied="{Binding IsCopied}" />
+                                                                <TextBlock Classes="copyable" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            </DockPanel>
+                                                        </Button>
+                                                        <TextBlock Classes="muted" Text="{Binding CountText}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
 
                                     <!-- What the folder has that is not in the library, under one heading that folds it away. -->
                                     <StackPanel Margin="30,0,0,0" Spacing="4" IsVisible="{Binding HasIgnored}">
@@ -161,23 +202,23 @@
                                                     <DockPanel MinHeight="36" Margin="0,0,14,0">
                                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="12,0,0,0"
                                                                     IsEnabled="{Binding !IsBusy}">
-                                                            <Button Classes="small plain" Content="Add back" IsVisible="{Binding IsFile}" VerticalAlignment="Center"
+                                                            <Button Classes="small plain" Content="Add back" IsVisible="{Binding CanAddBack}" VerticalAlignment="Center"
                                                                     Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).AddBackCommand}"
                                                                     CommandParameter="{Binding}" />
-                                                            <Button Classes="icon" ToolTip.Tip="Move" AutomationProperties.Name="Move"
+                                                            <Button Classes="icon" ToolTip.Tip="Move" AutomationProperties.Name="Move" IsVisible="{Binding IsOne}"
                                                                     Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).MoveIgnoredCommand}"
                                                                     CommandParameter="{Binding}">
                                                                 <Path Classes="icon" Data="{StaticResource IconMoveToFolder}" />
                                                             </Button>
-                                                            <Button Classes="icon" ToolTip.Tip="Delete" AutomationProperties.Name="Delete"
+                                                            <Button Classes="icon" ToolTip.Tip="Delete" AutomationProperties.Name="Delete" IsVisible="{Binding IsOne}"
                                                                     Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).DeleteIgnoredCommand}"
                                                                     CommandParameter="{Binding}">
                                                                 <Path Classes="icon" Data="{StaticResource IconDelete}" />
                                                             </Button>
                                                         </StackPanel>
                                                         <Panel DockPanel.Dock="Left" Margin="0,0,10,0">
-                                                            <Path Classes="icon" Data="{StaticResource IconFolder}" IsVisible="{Binding !IsFile}" />
-                                                            <Path Classes="icon" Data="{StaticResource IconFile}" IsVisible="{Binding IsFile}" />
+                                                            <Path Classes="icon" Data="{StaticResource IconFolder}" IsVisible="{Binding IsFolder}" />
+                                                            <Path Classes="icon" Data="{StaticResource IconFile}" IsVisible="{Binding !IsFolder}" />
                                                         </Panel>
                                                         <StackPanel VerticalAlignment="Center" Margin="0,4">
                                                             <Button Classes="path" ToolTip.Tip="{Binding PathTip}" AutomationProperties.Name="{Binding Name}"

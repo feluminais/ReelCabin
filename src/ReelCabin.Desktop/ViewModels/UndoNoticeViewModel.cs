@@ -12,8 +12,12 @@ public sealed partial class UndoNoticeViewModel : ObservableObject
     /// <summary>How long a message stays once the pointer is off it.</summary>
     private static readonly TimeSpan Shown = TimeSpan.FromSeconds(6);
 
+    /// <summary>The same for an edit of many things, where a mistake takes longer to notice.</summary>
+    private static readonly TimeSpan ShownLonger = TimeSpan.FromSeconds(20);
+
     private readonly TimeProvider _time;
     private Func<Task>? _undo;
+    private bool _isLarge;
     // Counts each start and stop of the time, so a wait that was overtaken closes nothing.
     private int _wait;
 
@@ -27,9 +31,11 @@ public sealed partial class UndoNoticeViewModel : ObservableObject
     public bool IsOpen => Text is not null;
 
     /// <summary>Shows the message in place of any other, with an Undo that runs <paramref name="undo"/>.</summary>
-    public void Show(string text, Func<Task> undo)
+    /// <param name="isLarge">Many things changed at once, so it stays longer.</param>
+    public void Show(string text, Func<Task> undo, bool isLarge = false)
     {
         Text = text;
+        _isLarge = isLarge;
         _undo = undo;
         Release();
     }
@@ -54,7 +60,7 @@ public sealed partial class UndoNoticeViewModel : ObservableObject
 
     private async Task CloseLaterAsync(int wait)
     {
-        await Task.Delay(Shown, _time);
+        await Task.Delay(_isLarge ? ShownLonger : Shown, _time);
         if (wait == _wait) Close();
     }
 

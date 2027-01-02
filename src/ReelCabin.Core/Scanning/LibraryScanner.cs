@@ -22,7 +22,8 @@ namespace ReelCabin.Core.Scanning;
 /// A subfolder that can't be read is left out of the scan: its rows stay as they are, and one warning names it.
 /// </para>
 /// <para>
-/// Trailers and other extras get a row too, set aside from the library (<see cref="ExtraFiles"/>).
+/// Trailers and other extras, and videos of another kind than movies and shows, get a row too, set aside from the library
+/// (<see cref="ExtraFiles"/>, <see cref="OwnVideos"/>).
 /// </para>
 /// </summary>
 public sealed class LibraryScanner(LibraryDatabase db, ActivityHub hub, TimeProvider? timeProvider = null)
@@ -323,6 +324,7 @@ public sealed class LibraryScanner(LibraryDatabase db, ActivityHub hub, TimeProv
         foreach (var move in ruleMoves)
             MatchStore.MoveRule(connection, transaction, move.FromFolderId, move.FromShowFolder, move.ToFolderId, move.ToShowFolder, move.ParsedTitle);
 
+        var recognised = OwnVideos.SetAside(connection, transaction, folder.Id, now);
         var extras = ExtraFiles.SetAside(connection, transaction, folder.Id, videos.ConvertAll(v => v.RelPath), now);
         transaction.Commit();
         if (extras > 0)
@@ -330,6 +332,15 @@ public sealed class LibraryScanner(LibraryDatabase db, ActivityHub hub, TimeProv
             hub.Log(ActivityLevel.Info,
                 extras == 1 ? "1 extra found" : string.Create(CultureInfo.InvariantCulture, $"{extras} extras found"),
                 "Listed on the title page and under Ignored in Folders.");
+        }
+
+        if (recognised > 0)
+        {
+            hub.Log(ActivityLevel.Info,
+                recognised == 1
+                    ? "1 camera video kept out of Movies and Shows"
+                    : string.Create(CultureInfo.InvariantCulture, $"{recognised} camera videos kept out of Movies and Shows"),
+                "Listed in Folders, where each can be added back.");
         }
 
         if (relinked > 0)

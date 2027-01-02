@@ -1092,7 +1092,7 @@ public sealed class IdentificationServiceTests : IDisposable
         await Run();
         Assert.Equal("auto", LinkSource(Row(@"Lost\Season 1\Lost.S01E01.mkv").Id));
         Assert.Equal("rule", LinkSource(Row(@"Mystery\Season 1\Mystery.S01E01.mkv").Id));
-        _matches.SetNotMedia(Row("Heat (1995).mkv").Id);
+        _db.SetNotMedia(Row("Heat (1995).mkv").Id);
         // Without its rule, a requeued Mystery file would be searched for and end in review.
         using (var conn = _db.Open()) conn.Execute("DELETE FROM meta; DELETE FROM match_rules;");
         ClearProviderCalls();
@@ -1282,7 +1282,7 @@ public sealed class IdentificationServiceTests : IDisposable
         await Scan();
         var id = Row("Heat (1995).mkv").Id;
         using var service = new IdentificationService(
-            _db, new HookedProvider(_tmdb, () => _matches.SetNotMedia(id)), _probe, _connectivity, _settings, _hub, _clock);
+            _db, new HookedProvider(_tmdb, () => _db.SetNotMedia(id)), _probe, _connectivity, _settings, _hub, _clock);
 
         await service.RunPendingAsync(Ct);
 
@@ -1301,7 +1301,7 @@ public sealed class IdentificationServiceTests : IDisposable
             _db,
             new HookedProvider(_tmdb, () =>
             {
-                _matches.SetNotMedia(lost); // the user, while the pass asks TMDB about Heat
+                _db.SetNotMedia(lost); // the user, while the pass asks TMDB about Heat
                 throw new MetadataUnavailableException(UnavailableReason.Offline, "TMDB is unreachable.");
             }),
             _probe, _connectivity, _settings, _hub, _clock);
@@ -1319,7 +1319,7 @@ public sealed class IdentificationServiceTests : IDisposable
         await Scan();
         var id = Row("Heat (1995).mkv").Id;
         var title = _titles.UpsertProvisional("Heat", TitleKind.Movie, 1995);
-        _matches.SetNotMedia(id);
+        _db.SetNotMedia(id);
 
         Assert.False(_matches.SetMatch(id, title, [], 0.9, "auto"));
         Assert.False(_matches.SetProvisional(id, title));

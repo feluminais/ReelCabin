@@ -170,7 +170,10 @@ public sealed partial class AddonsViewModel : PageViewModel
     [RelayCommand]
     private Task RemoveAsync(AddonItem? item) => item is null ? Task.CompletedTask : ActAsync(async () =>
     {
-        if (await _confirm(new ConfirmPrompt($"Remove \"{item.Name}\"?", "The file and the addon's settings are deleted.", "Remove"), true))
+        var lost = _addons.KeepsData(item.Id)
+            ? "The file and the addon's settings are deleted, but its data stays."
+            : "The file and the addon's settings are deleted.";
+        if (await _confirm(new ConfirmPrompt($"Remove \"{item.Name}\"?", lost, "Remove"), true))
             await _addons.RemoveAsync(item.Id, CancellationToken.None);
     });
 

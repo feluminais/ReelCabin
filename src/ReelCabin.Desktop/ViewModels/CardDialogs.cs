@@ -1,3 +1,4 @@
+using ReelCabin.Core.Library;
 using ReelCabin.Desktop.Views;
 
 namespace ReelCabin.Desktop.ViewModels;
@@ -38,6 +39,18 @@ public sealed record CardDialogs(
     /// <summary>"Choose poster from collection". The task ends when it has closed.</summary>
     public Func<CollectionPosterPickerViewModel, Task> ChooseCollectionPoster { get; init; } = _ => Task.CompletedTask;
 
+    /// <summary>Shows "Choose drawing". Finishes when it has closed.</summary>
+    public Func<DrawingPickerViewModel, Task> ChooseDrawing { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>"Not a movie or show": which videos and where to, or null when cancelled.</summary>
+    public Func<SetAsideViewModel, Task<SetAsideAnswer?>> SetAside { get; init; } = _ => Task.FromResult<SetAsideAnswer?>(null);
+
+    /// <summary>What a folder holds that is being added, by its path. Null when cancelled.</summary>
+    public Func<string, Task<FolderContents?>> AskFolderKind { get; init; } = _ => Task.FromResult<FolderContents?>(null);
+
+    /// <summary>The path of a picture on this PC, or null when none was picked. Throws <see cref="InvalidDataException"/> for a file that is no picture.</summary>
+    public Func<Task<string?>> PickPicture { get; init; } = () => Task.FromResult<string?>(null);
+
     /// <summary>"Folder colour" for a collection. True when the viewer saved it.</summary>
     public Func<CollectionLookViewModel, Task<bool>> EditCollectionLook { get; init; } = _ => Task.FromResult(false);
 
@@ -46,6 +59,9 @@ public sealed record CardDialogs(
 
     /// <summary>Where to save a picture, given the file name to suggest. Null when cancelled.</summary>
     public Func<string, Task<string?>> PickSavePicture { get; init; } = _ => Task.FromResult<string?>(null);
+
+    /// <summary>"Rate": the stars and the number in a popup where the pointer is.</summary>
+    public Action<MyRatingViewModel> Rate { get; init; } = _ => { };
 
     /// <summary>No window to ask in: every question goes unanswered.</summary>
     public static CardDialogs None { get; } = new(

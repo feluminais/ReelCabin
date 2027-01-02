@@ -142,7 +142,11 @@ public sealed partial class CardMenu
                 new MenuEntry("Change poster", () => ChangePosterAsync(card, page)),
             ]
             : [];
-        if (CanEdit && HasFile(card)) edits.Add(new MenuEntry("Fix match", () => FixMatchAsync(card, page)));
+        if (CanEdit && HasFile(card))
+        {
+            edits.Add(new MenuEntry("Fix match", () => FixMatchAsync(card, page)));
+            edits.Add(new MenuEntry(AsideActions.One, () => SetAsideAsync(cards, page)));
+        }
 
         var remove = new List<MenuEntry>();
         if (CanEdit) remove.AddRange(HideEntries(cards, page));
@@ -154,6 +158,7 @@ public sealed partial class CardMenu
         return MenuEntry.Grouped(
             play,
             [.. WatchedEntries(cards, page, one: true), .. ResetEntries(cards, page)],
+            RateEntries(card),
             CollectionEntries(cards, page),
             edits,
             file,
@@ -172,6 +177,7 @@ public sealed partial class CardMenu
         return MenuEntry.Grouped(
             [.. WatchedEntries(cards, page, one: false), .. ResetEntries(cards, page)],
             CollectionEntries(cards, page),
+            cards.Any(HasFile) ? [new MenuEntry(AsideActions.Many, () => SetAsideAsync(cards, page))] : [],
             [.. HideEntries(cards, page), .. DeleteEntries(cards, page)]);
     }
 
@@ -196,11 +202,12 @@ public sealed partial class CardMenu
             var customization = new List<MenuEntry>
             {
                 new("Choose photo", () => ChooseCollectionPhotoAsync(tile.Id, [tile], page)),
+                new("Choose drawing", () => ChooseCollectionDrawingAsync(tile, page)),
             };
             if (titles?.Any(t => t.PosterPath is not null) == true)
                 customization.Add(new("Choose poster from collection", () => ChooseCollectionPosterAsync(tile, titles, page)));
             if (tile.HasPhoto)
-                customization.Add(new("Remove photo", () => EditAsync(
+                customization.Add(new("Remove picture", () => EditAsync(
                     "remove the collection's photo", library => library.SetCollectionImage(tile.Id, null), [tile], page)));
             customization.Add(new("Folder colour", () => EditCollectionLookAsync(tile, page)));
             entries.Add(new("Customization") { Submenu = () => customization });
@@ -238,6 +245,14 @@ public sealed partial class CardMenu
             saved = await BackgroundWrite.RunAsync(_s.Hub, "change the collection's photo", () => _s.Edits.SetCollectionImage(tile.Id, picture))));
         if (saved) await page.AfterEditAsync([tile]);
     }
+    private async Task ChooseCollectionDrawingAsync(CollectionTileViewModel tile, ICardPage page)
+    {
+        var saved = false;
+        await Dialogs.ChooseDrawing(new DrawingPickerViewModel(tile.Name, wide: false, async drawing =>
+            saved = await BackgroundWrite.RunAsync(
+                _s.Hub, "change the collection's picture", () => _s.Edits.SetCollectionImage(tile.Id, drawing.ToPoster()))));
+        if (saved) await page.AfterEditAsync([tile]);
+    }
 
     private async Task EditCollectionLookAsync(CollectionTileViewModel tile, ICardPage page)
     {
@@ -268,6 +283,10 @@ public sealed partial class CardMenu
 
         await EditCollectionAsync("delete the collection", library => library.DeleteCollection(id, revision), items, page);
     }
+
+    /// <summary>"Rate". A card that stands for an episode says it rates the show.</summary>
+    public IEnumerable<MenuEntry> RateEntries(PosterCardViewModel card) =>
+        _s.RateEntry(card.Rated, card.Source is ContinueItem { Kind: TitleKind.Show } or UpcomingEpisode ? "Rate show" : "Rate");
 
     private IEnumerable<MenuEntry> WatchedEntries(IReadOnlyList<PosterCardViewModel> cards, ICardPage page, bool one)
     {
@@ -631,6 +650,18 @@ public sealed partial class CardMenu
         if (await _s.ChangePosterAsync(card.TitleId, card.Name)) await page.AfterEditAsync([card]);
     }
 
+    // Every file of the titles, and with a folder chosen whatever else is in it.
+    private async Task SetAsideAsync(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
+    {
+        IReadOnlyList<int> files = [];
+        if (!await BackgroundWrite.RunAsync(_s.Hub, "load the titles' files",
+                () => files = [.. cards.Where(HasFile).SelectMany(c => _s.Edits.FileIdsOf(c.TitleId)).Distinct()])) return;
+
+        var outcome = await AsideActions.AskAsync(_s, cards.Count == 1 ? cards[0].Name : Plural.Of(cards.Count, "title"), files);
+        if (outcome == AsideOutcome.Failed) await Dialogs.Message(AsideActions.Problem);
+        if (outcome == AsideOutcome.Done) await CatchUpAsync(cards, page);
+    }
+
     private async Task FixMatchAsync(PosterCardViewModel card, ICardPage page)
     {
         if (MatchProblems.Of(_s.Hub.Current) is { } unreachable)
@@ -757,5 +788,5 @@ public sealed partial class CardMenu
 
     internal static string Named(IReadOnlyList<PosterCardViewModel> cards) => cards.Count == 1 ? Shorten(cards[0].Name) : $"{cards.Count} titles";
 
-    private static string Shorten(string name) => name.Length <= MaxMenuName ? name : name[..(MaxMenuName - 1)].TrimEnd() + "…";
+    internal static string Shorten(string name) => name.Length <= MaxMenuName ? name : name[..(MaxMenuName - 1)].TrimEnd() + "…";
 }

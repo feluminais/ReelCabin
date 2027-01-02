@@ -178,7 +178,7 @@ public sealed class LibraryScannerMovedFilesTests : IDisposable
         await Scan();
         var id = Row(_folder, @"Movies\Heat.1995.mkv").Id;
         AddProgress(id);
-        _matches.SetNotMedia(id);
+        _db.SetNotMedia(id);
 
         File.Move(_lib.PathOf(@"Movies\Heat.1995.mkv"), Path.Combine(_other.Folder("Films"), "Heat.mkv"));
         var result = await ScanSecond();
