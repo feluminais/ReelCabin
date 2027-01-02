@@ -2,6 +2,7 @@ package io.github.feluminais.reelcabin.library
 
 import io.github.feluminais.reelcabin.TestViewModels
 import io.github.feluminais.reelcabin.net.fixtureList
+import io.github.feluminais.reelcabin.net.notFound
 import io.github.feluminais.reelcabin.player.PendingProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,6 +16,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -65,6 +67,37 @@ class HomeViewModelTest {
         val state = viewModels.add(HomeViewModel(away.library)).state.first { !it.loading }
         assertTrue(state.failed)
         assertFalse(state.isEmpty)
+    }
+
+    @Test
+    fun Upcoming_IsAskedForFromThePhonesDay_AndFollowsIt() = runTest(main) {
+        val test = TestLibrary(this).also(libraries::add)
+        test.routes.on("continue") { json("[]") }.on("recent") { json("[]") }.on("upcoming") { json(fixtureList("UpcomingEpisode")) }
+        var today = LocalDate.of(2026, 12, 8)
+        val home = viewModels.add(HomeViewModel(test.library, today = { today }))
+
+        val state = home.state.first { !it.loading }
+
+        assertEquals("2026-12-08", test.routes.last("upcoming").requestUrl?.queryParameter("from"))
+        assertEquals(listOf("S02E01-E03" to 1), state.upcoming.map { it.episode to it.inDays })
+        assertFalse(state.isEmpty)
+
+        today = today.plusDays(1)
+        home.onShown()
+        home.onShown()
+        assertEquals(0, home.state.first { it.upcoming.single().inDays == 0 }.upcoming.single().inDays)
+    }
+
+    @Test
+    fun AnOlderServer_LeavesUpcomingOut_AndTheRestOfHomeWorks() = runTest(main) {
+        val test = TestLibrary(this).also(libraries::add)
+        test.routes.on("continue") { json("[]") }.on("recent") { json(fixtureList("TitleCard")) }.on("upcoming") { notFound() }
+
+        val state = viewModels.add(HomeViewModel(test.library)).state.first { !it.loading }
+
+        assertEquals(emptyList(), state.upcoming)
+        assertEquals(listOf("Heat"), state.recent.map { it.name })
+        assertFalse(state.failed)
     }
 
     // The player closed and its progress reached the server: Continue watching shows the film without waiting for the

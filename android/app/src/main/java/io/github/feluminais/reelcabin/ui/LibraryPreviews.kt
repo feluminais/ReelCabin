@@ -84,6 +84,36 @@ internal fun HomeLargeTextPreview() {
     )
 }
 
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+internal fun HomeUpcomingPreview() {
+    Home(
+        HomeState(
+            recent = previewCards,
+            upcoming = listOf(
+                previewUpcoming(3, "The Wire", inDays = 0, episode = "S04E01-E13"),
+                previewUpcoming(5, "Severance", inDays = 1),
+                previewUpcoming(7, "Slow Horses", inDays = 6),
+            ),
+            loading = false,
+        ),
+    )
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, fontScale = 1.3f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun HomeUpcomingLargeTextPreview() {
+    Home(
+        HomeState(
+            upcoming = listOf(
+                previewUpcoming(9, PREVIEW_LONG_NAME, inDays = 14, episode = "S10E21-E22"),
+                previewUpcoming(5, "Severance", inDays = 6),
+            ),
+            loading = false,
+        ),
+    )
+}
+
 @Composable
 private fun Movies(state: GridState) {
     ReelCabinTheme {

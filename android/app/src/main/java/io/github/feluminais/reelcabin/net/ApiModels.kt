@@ -602,6 +602,14 @@ public data class ContinueItem(
     public val imdbRating: Double? = null,
 )
 
+/** The next episode of [show] to come out. [airDate] is a calendar day, and [episodeLabel] a range when several come out on it. */
+@Serializable
+public data class UpcomingEpisode(
+    public val show: TitleCard,
+    public val episodeLabel: String,
+    public val airDate: String,
+)
+
 @Serializable
 public data class EpisodeRow(
     public val episodeId: Int,

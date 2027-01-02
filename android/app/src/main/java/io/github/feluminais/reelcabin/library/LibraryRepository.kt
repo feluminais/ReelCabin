@@ -30,6 +30,7 @@ import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetails
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
+import io.github.feluminais.reelcabin.net.UpcomingEpisode
 import io.github.feluminais.reelcabin.net.WatchedRequest
 import io.github.feluminais.reelcabin.net.WatchlistEntry
 import io.github.feluminais.reelcabin.net.apiCall
@@ -49,6 +50,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLEncoder
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 import io.github.feluminais.reelcabin.net.SearchResults as ServerSearchResults
@@ -164,6 +166,8 @@ public class LibraryRepository(
 
     public suspend fun cachedRecent(): List<TitleCard>? = cache.recent.read()?.items
 
+    public suspend fun cachedUpcoming(): List<UpcomingEpisode>? = cache.upcoming.read()?.items
+
     public suspend fun cachedTitles(kind: MediaKind): List<TitleCard>? = cache.titles(kind).read()?.items
 
     public suspend fun cachedCollections(): List<CollectionView>? = cache.collections.read()?.items
@@ -178,6 +182,12 @@ public class LibraryRepository(
 
     public suspend fun recent(): Outcome<List<TitleCard>> =
         list(cache.recent, "recent?limit=$ROW_LIMIT")
+
+    /** The next episode of each show that has one out on [from] or in the two weeks after. None when the server is too old to tell. */
+    public suspend fun upcoming(from: LocalDate): Outcome<List<UpcomingEpisode>> {
+        val outcome = list(cache.upcoming, "upcoming?limit=$ROW_LIMIT&from=$from")
+        return if (outcome.isNotFound()) Outcome.Ok(emptyList()) else outcome
+    }
 
     /** In the server's order, by name. */
     public suspend fun titles(kind: MediaKind): Outcome<List<TitleCard>> =

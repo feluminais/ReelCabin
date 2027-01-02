@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import coil3.ImageLoader
 import io.github.feluminais.reelcabin.library.SavedState
+import io.github.feluminais.reelcabin.library.UpcomingShow
 import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.net.ContinueItem
 import io.github.feluminais.reelcabin.net.EpisodeRow
@@ -14,6 +15,7 @@ import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
 import io.github.feluminais.reelcabin.net.WatchlistEntry
+import java.time.LocalDate
 
 // Sample library for the @Preview functions. No poster paths: a preview draws the plain tile, so it never waits on an
 // image, and its screenshot stays the same from run to run.
@@ -85,6 +87,9 @@ internal fun previewContinue(id: Int, name: String, episode: String?, positionS:
     missing = false,
     lastPlayed = "2026-12-02T18:30:00Z",
 )
+
+internal fun previewUpcoming(id: Int, name: String, inDays: Int, episode: String = "S02E05"): UpcomingShow =
+    UpcomingShow(previewCard(id, name, 2022, TitleKind.Show), episode, LocalDate.of(2026, 12, 2).plusDays(inDays.toLong()), inDays)
 
 internal fun previewEpisode(
     season: Int,

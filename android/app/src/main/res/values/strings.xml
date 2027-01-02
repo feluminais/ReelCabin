@@ -102,6 +102,9 @@
     <!-- Library: pages -->
     <string name="library_continue">Continue watching</string>
     <string name="library_recent">Recently added</string>
+    <string name="library_upcoming">Upcoming</string>
+    <string name="library_today">Today</string>
+    <string name="library_tomorrow">Tomorrow</string>
     <string name="library_nothing_shared">Nothing is shared with you yet.</string>
     <string name="library_no_movies">No movies yet.</string>
     <string name="library_no_shows">No shows yet.</string>
