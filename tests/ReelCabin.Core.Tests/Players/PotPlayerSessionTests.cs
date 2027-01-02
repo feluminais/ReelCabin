@@ -157,7 +157,7 @@ public class PotPlayerSessionTests
         await _events.WaitFor<PlaybackEvent.Position>();
 
         _window.Set(PotApi.Playing, timeMs: 0, totalMs: 90_000, next);
-        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Loaded>().Count == 2, Waiting.Timeout);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Playing>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(
             [new PlaybackEvent.FileChanged(next), new PlaybackEvent.Loaded(TimeSpan.FromSeconds(90)), new PlaybackEvent.Playing()],
