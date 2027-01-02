@@ -240,7 +240,7 @@ public class KodiSessionTests
 
         _kodi.Play(next, timeMs: 0, totalMs: 60_000);
         _kodi.Notify(KodiRpc.OnPlay, "{}");
-        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Loaded>().Count == 2, Waiting.Timeout);
+        await Wait.UntilAsync(() => _events.OfType<PlaybackEvent.Playing>().Count == 2, Waiting.Timeout);
 
         Assert.Equal(
             [new PlaybackEvent.FileChanged(next), new PlaybackEvent.Loaded(TimeSpan.FromSeconds(60)), new PlaybackEvent.Playing()],

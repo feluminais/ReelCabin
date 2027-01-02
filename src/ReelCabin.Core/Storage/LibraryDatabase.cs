@@ -77,6 +77,9 @@ public sealed class LibraryDatabase
     private readonly WriteCount _writes;
     private readonly object _initLock = new();
     private bool _initialized;
+    private readonly Lock _openGate = new();
+    private int _openConnections;
+    private TaskCompletionSource? _closed; // not null once CloseAsync was called
 
     // Where ApplySchema is, for Describe. Written under _initLock.
     private volatile Step _step;
@@ -131,6 +134,20 @@ public sealed class LibraryDatabase
     }
 
     /// <summary>
+    /// Refuses new connections from here on, and ends when the last open one is closed. For tests, which delete the file
+    /// next: the app lets its process end instead, whatever still reads.
+    /// </summary>
+    internal Task CloseAsync()
+    {
+        lock (_openGate)
+        {
+            _closed ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (_openConnections == 0) _closed.TrySetResult();
+            return _closed.Task;
+        }
+    }
+
+    /// <summary>
     /// Sorts an exception from <see cref="Open"/> by what the person at this PC can do about it, and names the backup
     /// to go back to: the newest one for a damaged file, the one made before the upgrade for an upgrade that failed,
     /// and the one this version's format was saved under for a file from a newer version.
@@ -173,10 +190,15 @@ public sealed class LibraryDatabase
 
     private SqliteConnection OpenConnection(bool counted = true)
     {
+        CountOpening();
         var connection = new SqliteConnection(_connectionString);
         try
         {
             connection.Open();
+            connection.StateChange += (_, e) =>
+            {
+                if (e.CurrentState == ConnectionState.Closed) CountClosed();
+            };
             // WAL is stored in the file, but setting it is cheap and keeps a copied or reset file honest.
             // NORMAL syncs the disk at checkpoints, where the default syncs on every commit (milliseconds per saved
             // position). In WAL mode a power cut can then lose the last commits and cannot damage the file.
@@ -187,8 +209,27 @@ public sealed class LibraryDatabase
         }
         catch
         {
+            if (connection.State == ConnectionState.Closed) CountClosed(); // it never opened, so no change will say so
             connection.Dispose();
             throw;
+        }
+    }
+
+    // Before the connection opens, so CloseAsync never misses one that is on its way.
+    private void CountOpening()
+    {
+        lock (_openGate)
+        {
+            ObjectDisposedException.ThrowIf(_closed is not null, this);
+            _openConnections++;
+        }
+    }
+
+    private void CountClosed()
+    {
+        lock (_openGate)
+        {
+            if (--_openConnections == 0) _closed?.TrySetResult();
         }
     }
 

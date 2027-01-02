@@ -62,6 +62,38 @@ public sealed class LibraryDatabaseTests : IDisposable
     }
 
     [Fact]
+    public void CloseAsync_RefusesNewConnections_AndEndsWhenTheLastOneCloses()
+    {
+        var db = new LibraryDatabase(DbPath);
+        var first = db.Open();
+        var last = db.OpenUncounted();
+
+        var closed = db.CloseAsync();
+
+        Assert.Throws<ObjectDisposedException>(() => db.Open());
+        first.Dispose();
+        Assert.False(closed.IsCompleted);
+        last.Dispose();
+        Assert.True(closed.IsCompleted);
+        SqliteConnection.ClearAllPools();
+        File.Delete(DbPath); // Windows refuses this while a connection holds the file
+    }
+
+    [Theory]
+    [InlineData(true)] // the connection opens, and its first command fails
+    [InlineData(false)] // a folder has the file's name, so the connection never opens
+    public void CloseAsync_DoesNotWaitForAnOpenThatFailed(bool damaged)
+    {
+        if (damaged) File.WriteAllText(DbPath, new string('x', 4096));
+        else Directory.CreateDirectory(DbPath);
+        var db = new LibraryDatabase(DbPath);
+
+        Assert.Throws<SqliteException>(() => db.Open());
+
+        Assert.True(db.CloseAsync().IsCompleted);
+    }
+
+    [Fact]
     public void Open_SyncsTheDiskAtCheckpoints_NotOnEveryCommit()
     {
         var db = new LibraryDatabase(DbPath);
