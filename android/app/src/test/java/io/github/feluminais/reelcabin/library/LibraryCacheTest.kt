@@ -18,6 +18,7 @@ import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -39,6 +40,7 @@ class LibraryCacheTest {
         val routes = Routes()
             .on("continue") { ok(fixtureList("ContinueItem")) }
             .on("recent") { ok(fixtureList("TitleCard")) }
+            .on("upcoming") { ok(fixtureList("UpcomingEpisode")) }
             .on("titles") { ok(fixtureList("TitleCard")) }
             .on("titles/7") { ok(fixture("TitleDetailsView")) }
             .on("collections") { ok(fixtureList("CollectionView")) }
@@ -48,6 +50,7 @@ class LibraryCacheTest {
         val online = repository(server, LibraryCache(cacheDir))
         val expectedContinue = (online.continueWatching() as Outcome.Ok).value
         val expectedRecent = (online.recent() as Outcome.Ok).value
+        val expectedUpcoming = (online.upcoming(DAY) as Outcome.Ok).value
         val expectedMovies = (online.titles(MediaKind.Movie) as Outcome.Ok).value
         val expectedShows = (online.titles(MediaKind.Show) as Outcome.Ok).value
         val expectedTitle = (online.title(7) as Outcome.Ok).value
@@ -59,6 +62,7 @@ class LibraryCacheTest {
 
         assertEquals(Outcome.Ok(expectedContinue), offline.continueWatching())
         assertEquals(Outcome.Ok(expectedRecent), offline.recent())
+        assertEquals(Outcome.Ok(expectedUpcoming), offline.upcoming(DAY))
         assertEquals(Outcome.Ok(expectedMovies), offline.titles(MediaKind.Movie))
         assertEquals(Outcome.Ok(expectedShows), offline.titles(MediaKind.Show))
         assertEquals(Outcome.Ok(expectedTitle), offline.title(7))
@@ -200,5 +204,6 @@ class LibraryCacheTest {
 
     private companion object {
         const val TAG = "W/\"5f2c\""
+        val DAY: LocalDate = LocalDate.of(2026, 12, 8)
     }
 }

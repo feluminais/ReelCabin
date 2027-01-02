@@ -8,6 +8,7 @@ import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.net.ContinueItem
 import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetailsView
+import io.github.feluminais.reelcabin.net.UpcomingEpisode
 import io.github.feluminais.reelcabin.net.WatchlistEntry
 import io.github.feluminais.reelcabin.net.sha256
 import kotlinx.coroutines.CoroutineDispatcher
@@ -51,6 +52,7 @@ public class LibraryCache(
 
     public val continueWatching: KeptList<ContinueItem> = KeptList("continue", serializer())
     public val recent: KeptList<TitleCard> = KeptList("recent", serializer())
+    public val upcoming: KeptList<UpcomingEpisode> = KeptList("upcoming", serializer())
     public val collections: KeptList<CollectionView> = KeptList("collections", serializer())
     public val saved: KeptList<WatchlistEntry> = KeptList("saved", serializer())
     private val titles = MediaKind.entries.associateWith {
@@ -157,7 +159,7 @@ public class LibraryCache(
     public suspend fun clear() {
         withContext(io) {
             synchronized(gate) {
-                (listOf(continueWatching, recent, collections, saved) + titles.values).forEach { it.forget() }
+                (listOf(continueWatching, recent, upcoming, collections, saved) + titles.values).forEach { it.forget() }
                 titleDetails.clear()
                 dir?.takeIf(File::exists)?.deleteRecursively()
             }

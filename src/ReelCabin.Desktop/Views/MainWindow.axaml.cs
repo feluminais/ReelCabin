@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         AddHandler(PointerPressedEvent, OnHistoryButton, RoutingStrategies.Tunnel);
+        Activated += (_, _) => _vm?.CheckDay();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

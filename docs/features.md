@@ -3,13 +3,16 @@
 ## Browse and search
 
 - Home shows what you started, the next episode of what you finished, and what was added recently. `Q` and `E`
-  page through Continue watching, `A` and `D` through Recently added.
+  page through Continue watching, `A` and `D` through Recently added, `Z` and `C` through Upcoming.
+- **Upcoming** on Home lists the shows in the library that have an episode coming out today or in the next 14 days. Each
+  card shows the next episode and its day, or a range such as `S02E01-E03` when several come out together. Specials,
+  hidden episodes and episodes you have a file of are left out. With nothing coming out, there is no row.
 - A title you stopped less than 3 minutes in, or less than 5% into a video under an hour, stays off Continue watching. It
   still resumes from its own page.
 - With two versions of a show, such as 1080p and 4K, the next episode is the version you were watching when that version has
   it.
-- The window opens sized to show five titles in each Home row at your UI and tile sizes, or fewer on a small screen. Once
-  you resize or maximise it, it opens the way you left it.
+- The window opens sized to show five titles in each Home row and the first two rows whole, at your UI and tile sizes, or
+  fewer titles on a small screen. Once you resize or maximise it, it opens the way you left it.
 - `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the
   description and rating of a show outside your library. Without a TMDB key it searches OMDb, or Wikidata when that is
   turned on. Type `>` for commands such as *Rescan library*. With nothing typed it lists your last 20 searches. A
@@ -155,8 +158,10 @@ them. A description from Wikipedia links to its article.
 - A show lists every season TMDB has, including the ones you have no files of. Those are fetched in the background after
   a scan, or as soon as you open the show. A season TMDB has announced without episodes is left out until it lists some.
 - A movie or a finished show is fetched once. With a TMDB key it is fetched again in the background after five months,
-  because TMDB's terms allow a copy to be kept for six. An ongoing show is also checked when you open it, at most once a
-  day.
+  because TMDB's terms allow a copy to be kept for six.
+- An ongoing show is checked when you open it, at most once a day. With a TMDB key each ongoing show in your library is
+  also checked in the background about once a week, a few shows a day, so new seasons and air dates turn up by
+  themselves.
 - Titles you only looked at through search are kept for one day.
 - Opening a show from search that is already in your library fetches it again first, so you can confirm it was not renewed.
 

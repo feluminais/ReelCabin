@@ -22,6 +22,7 @@ import coil3.ImageLoader
 import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.downloads.DownloadBadge
 import io.github.feluminais.reelcabin.library.HomeState
+import io.github.feluminais.reelcabin.library.UpcomingShow
 import io.github.feluminais.reelcabin.net.ContinueItem
 import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.ui.library.CardAction
@@ -39,9 +40,13 @@ import io.github.feluminais.reelcabin.ui.library.WatchingStatus
 import io.github.feluminais.reelcabin.ui.library.actionsFor
 import io.github.feluminais.reelcabin.ui.library.yearsText
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
+import java.time.DayOfWeek
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 
 /**
- * Home: Continue watching, Recently added and the collections, each a row of posters.
+ * Home: Continue watching, Recently added, Upcoming, the saved titles and the collections, each a row of posters.
  */
 @Composable
 public fun HomeScreen(
@@ -69,7 +74,7 @@ public fun HomeScreen(
         when {
             state.failed -> PageMessage(stringResource(R.string.library_load_failed), page, onRetry)
             state.isEmpty -> PageMessage(stringResource(R.string.library_nothing_shared), page)
-            state.loading && state.continueWatching.isEmpty() && state.recent.isEmpty() -> PageLoading(page)
+            state.loading && !state.hasTitles -> PageLoading(page)
             else -> HomeRows(state, images, onOpen, padding, downloadBadges, menu, collections, saved = saved)
         }
     }
@@ -108,9 +113,7 @@ private fun HomeRows(
                 }
             }
         }
-        if (state.continueWatching.isNotEmpty() && state.recent.isNotEmpty()) {
-            rule(KEY_RULE)
-        }
+        rule(KEY_RULE, between = state.continueWatching.isNotEmpty() && state.recent.isNotEmpty())
         if (state.recent.isNotEmpty()) {
             item(key = KEY_RECENT, contentType = TYPE_SECTION) {
                 Section(stringResource(R.string.library_recent)) {
@@ -126,19 +129,47 @@ private fun HomeRows(
                 }
             }
         }
+        if (state.upcoming.isNotEmpty()) {
+            rule(KEY_UPCOMING_RULE, between = state.continueWatching.isNotEmpty() || state.recent.isNotEmpty())
+            item(key = KEY_UPCOMING, contentType = TYPE_SECTION) { UpcomingSection(state.upcoming, images, onOpen, downloadBadges, menu) }
+        }
         if (saved != null) {
-            if (state.continueWatching.isNotEmpty() || state.recent.isNotEmpty()) rule(KEY_SAVED_RULE)
+            rule(KEY_SAVED_RULE, between = state.hasTitles)
             item(key = KEY_SAVED, contentType = TYPE_SECTION) { SavedSection(saved, images, onOpen, downloadBadges, menu) }
         }
         if (collections != null) {
-            if (saved != null || state.continueWatching.isNotEmpty() || state.recent.isNotEmpty()) rule(KEY_COLLECTIONS_RULE)
+            rule(KEY_COLLECTIONS_RULE, between = saved != null || state.hasTitles)
             item(key = KEY_COLLECTIONS, contentType = TYPE_SECTION) { CollectionsSection(collections, images) }
         }
     }
 }
 
-private fun LazyListScope.rule(key: String) {
+/** A hairline when it is [between] two sections. */
+private fun LazyListScope.rule(key: String, between: Boolean) {
+    if (!between) return
     item(key = key, contentType = TYPE_RULE) { ReelCabinRule(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+}
+
+@Composable
+private fun UpcomingSection(
+    shows: List<UpcomingShow>,
+    images: ImageLoader,
+    onOpen: (titleId: Int) -> Unit,
+    downloadBadges: Map<Int, DownloadBadge>,
+    menu: CardMenu?,
+    modifier: Modifier = Modifier,
+) {
+    Section(stringResource(R.string.library_upcoming), modifier) {
+        items(shows, key = { it.show.titleId }, contentType = { TYPE_CARD }) { item ->
+            UpcomingCard(
+                item,
+                images,
+                onClick = { onOpen(item.show.titleId) },
+                downloadBadge = downloadBadges[item.show.titleId] ?: DownloadBadge.None,
+                actions = menu?.actionsFor(CardTitle(item.show.titleId, item.show.name, item.show.state)).orEmpty(),
+            )
+        }
+    }
 }
 
 @Composable
@@ -246,6 +277,38 @@ internal fun RowCard(
     )
 }
 
+@Composable
+private fun UpcomingCard(
+    item: UpcomingShow,
+    images: ImageLoader,
+    onClick: () -> Unit,
+    downloadBadge: DownloadBadge,
+    actions: List<CardAction>,
+    modifier: Modifier = Modifier,
+) {
+    PosterCard(
+        name = item.show.name,
+        detail = "${airDayText(item)}\n${item.episode}",
+        posterPath = item.show.posterPath,
+        images = images,
+        onClick = onClick,
+        modifier = modifier.width(CARD_WIDTH),
+        downloadBadge = downloadBadge,
+        actions = actions,
+        detailLines = 2,
+    )
+}
+
+/** Keep in step with AirDay.cs. From a week on the weekday would be today's again. */
+@Composable
+private fun airDayText(item: UpcomingShow): String = when {
+    item.inDays == 0 -> stringResource(R.string.library_today)
+    item.inDays == 1 -> stringResource(R.string.library_tomorrow)
+    item.inDays < DayOfWeek.entries.size -> item.day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+    else -> item.day.format(AIR_DATE)
+}
+
+private val AIR_DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 private val CARD_WIDTH = 120.dp
 
 // As many as the other rows have at most (LibraryRepository).
@@ -253,6 +316,8 @@ private const val ROW = 20
 private const val KEY_CONTINUE = "continue"
 private const val KEY_RECENT = "recent"
 private const val KEY_RULE = "rule"
+private const val KEY_UPCOMING = "upcoming"
+private const val KEY_UPCOMING_RULE = "upcoming-rule"
 private const val KEY_SAVED = "saved"
 private const val KEY_SAVED_RULE = "saved-rule"
 private const val KEY_COLLECTIONS = "collections"

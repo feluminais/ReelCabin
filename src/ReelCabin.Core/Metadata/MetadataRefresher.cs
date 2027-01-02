@@ -94,7 +94,7 @@ public sealed class MetadataRefresher(
         {
             if (await fetch(cache, ct).ConfigureAwait(false) is not { } result) return new RefreshOutcome(RefreshState.NotDue);
 
-            StoreInLibrary(tmdbId, kind, result);
+            if (titles.ByTmdb(tmdbId, kind) is not null) StoreInLibrary(titles, result);
             lock (_gate) _lastUpdated[(tmdbId, kind)] = now;
             hub.Resolve(FailureKey(tmdbId, kind));
             return new RefreshOutcome(RefreshState.Updated, null, result.Details);
@@ -120,12 +120,12 @@ public sealed class MetadataRefresher(
         }
     }
 
-    // Copies what was fetched into the library's own rows, as the fetch did into the cache: every regular season, so
-    // the episodes with no file are listed too, and the specials only when the library holds them.
-    private void StoreInLibrary(int tmdbId, TitleKind kind, CacheRefresh result)
+    /// <summary>
+    /// Copies what was fetched for a kept title into the library's own rows, as the fetch did into the cache: every regular
+    /// season, so the episodes with no file are listed too, and the specials only when the library holds them.
+    /// </summary>
+    internal static void StoreInLibrary(TitleStore titles, CacheRefresh result)
     {
-        if (titles.ByTmdb(tmdbId, kind) is null) return;
-
         var titleId = titles.Upsert(result.Details);
         var held = titles.StoredSeasons(titleId);
         foreach (var season in result.Seasons.Where(s => s.Season > 0 || held.Contains(s.Season))) titles.UpsertEpisodes(titleId, season);

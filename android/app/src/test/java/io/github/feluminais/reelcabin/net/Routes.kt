@@ -9,7 +9,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Answers a MockWebServer by path, so a test doesn't depend on the order of requests to different routes. Each path
- * gives its answers in turn and repeats the last. A path with none is 404. [requests] are every request, in order.
+ * gives its answers in turn and repeats the last. A path with none is not found, as on the real server. [requests] are
+ * every request, in order.
  */
 internal class Routes : Dispatcher() {
     private val answers = mutableMapOf<String, ArrayDeque<() -> MockResponse>>()
@@ -33,7 +34,7 @@ internal class Routes : Dispatcher() {
     override fun dispatch(request: RecordedRequest): MockResponse {
         requests += request
         val answer = synchronized(answers) {
-            val queue = answers[request.requestUrl?.encodedPath] ?: return MockResponse().setResponseCode(NOT_FOUND)
+            val queue = answers[request.requestUrl?.encodedPath] ?: return notFound()
             if (queue.size > 1) queue.removeFirst() else queue.first()
         }
         return answer()
@@ -41,7 +42,6 @@ internal class Routes : Dispatcher() {
 
     private companion object {
         const val API = "/api/v1/"
-        const val NOT_FOUND = 404
     }
 }
 

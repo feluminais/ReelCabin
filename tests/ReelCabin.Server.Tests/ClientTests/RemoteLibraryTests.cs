@@ -259,6 +259,33 @@ public sealed class RemoteLibraryTests
     }
 
     [Fact]
+    public async Task Upcoming_RoundTrips()
+    {
+        await using var world = await World.StartAsync();
+        var show = world.Fixture.Show("Weekly", 201, episodes: 1);
+        world.Fixture.Titles.UpsertEpisodes(show, new SeasonDetails(2,
+            [.. Enumerable.Range(1, 2).Select(n => new EpisodeDetails(2, n, "New", 45, new DateOnly(2027, 1, 3)))]));
+        await world.Fixture.AddFileAsync(world.Fixture.Folders.All().Single(), "Weekly.S01E01.mkv", show, (1, 1));
+
+        var item = Assert.Single(world.Library.Upcoming(new DateOnly(2027, 1, 2), 20));
+
+        Assert.Equal((show, "S02E01-E02", new DateOnly(2027, 1, 3)), (item.Show.TitleId, item.EpisodeLabel, item.AirDate));
+        Assert.Empty(world.Library.Upcoming(new DateOnly(2027, 1, 4), 20));
+    }
+
+    [Fact]
+    public async Task Upcoming_OfAnOlderServer_IsEmpty()
+    {
+        await using var fixture = new ServerFixture();
+        await using var api = await FakeApi.StartAsync(fixture.NewCertificate(),
+            context => Results.Json(new ApiErrorBody(ApiErrorCode.NotFound), ApiJson.Options, statusCode: 404).ExecuteAsync(context));
+        using var client = ClientOf(api, fixture);
+        using var library = new RemoteLibrary(client, new ConnectionMonitor(client));
+
+        Assert.Empty(library.Upcoming(new DateOnly(2027, 1, 2), 20));
+    }
+
+    [Fact]
     public async Task Title_RoundTrips_AllFields()
     {
         await using var world = await World.StartAsync();

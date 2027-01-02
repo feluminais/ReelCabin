@@ -24,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
 import kotlin.test.assertEquals
 
 // UnconfinedTestDispatcher is still marked experimental.
@@ -72,6 +73,17 @@ class HomeScreenTest {
     }
 
     @Test
+    fun Upcoming_SaysTheDayAndTheEpisode_AndOpensTheShow() {
+        test.routes.on("continue") { json("[]") }.on("recent") { json("[]") }.on("upcoming") { json(fixtureList("UpcomingEpisode")) }
+        show(today = LocalDate.of(2026, 12, 8))
+
+        compose.waitForText(text(R.string.library_upcoming))
+        compose.onNodeWithText("${text(R.string.library_tomorrow)}\nS02E01-E03").assertExists()
+        compose.onNodeWithText("Heat").performClick()
+        assertEquals(listOf(7), opened)
+    }
+
+    @Test
     fun NothingShared_SaysSo_WithoutRetry() {
         test.routes.on("continue") { json("[]") }.on("recent") { json("[]") }
         show()
@@ -108,8 +120,8 @@ class HomeScreenTest {
         assertEquals(1, searches)
     }
 
-    private fun show() {
-        val home = store.make { HomeViewModel(test.library) }
+    private fun show(today: LocalDate = LocalDate.of(2026, 12, 2)) {
+        val home = store.make { HomeViewModel(test.library, today = { today }) }
         compose.setContent {
             val state by home.state.collectAsStateWithLifecycle()
             ReelCabinTheme {

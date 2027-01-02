@@ -10,7 +10,7 @@ using ReelCabin.Core.Settings;
 namespace ReelCabin.Desktop.ViewModels;
 
 /// <summary>
-/// One poster card: a title in a grid or row, a Continue watching entry, or a picture to choose. The poster is found
+/// One poster card: a title in a grid or row, a Continue watching or Upcoming entry, or a picture to choose. The poster is found
 /// only when the card is shown (<see cref="RequestPoster"/>) and the request is dropped when the card goes away
 /// (<see cref="CancelPoster"/>).
 /// </summary>
@@ -61,8 +61,13 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
 
     public string? Subtitle { get; }
 
-    /// <summary>The episode label drawn on the poster of a Continue watching show card ("S01E04"). Null for movies and other cards.</summary>
-    public string? EpisodeBadge => Source is ContinueItem item ? item.EpisodeLabel : null;
+    /// <summary>The episode label drawn on the poster of a Continue watching or Upcoming show card ("S01E04"). Null for movies and other cards.</summary>
+    public string? EpisodeBadge => Source switch
+    {
+        ContinueItem item => item.EpisodeLabel,
+        UpcomingEpisode coming => coming.EpisodeLabel,
+        _ => null,
+    };
 
     public bool HasEpisodeBadge => !string.IsNullOrEmpty(EpisodeBadge);
 
@@ -87,6 +92,9 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
                 : subtitle;
         }
     }
+
+    /// <summary>What a screen reader says for the card. In Upcoming it is also the episode and the day, which the row is there for.</summary>
+    public string SpokenName => Source is UpcomingEpisode ? $"{Name}, {EpisodeBadge}, {Subtitle}" : Name;
 
     /// <summary>A second muted line in list rows ("Added 3 Mar 2026").</summary>
     public string? Detail { get; }
@@ -184,6 +192,17 @@ public sealed partial class PosterCardViewModel : PosterItemViewModel
             Kind = item.Kind,
             Ratings = RatingProjection.Of(item.Rating, item.RatingFrom, item.TmdbRating, item.ImdbRating, item.TmdbVotes, item.ImdbVotes),
             State = item.State ?? new CardState(!item.Missing, !item.IsNext, false, false, !item.Missing, false),
+        };
+
+    /// <summary>A card of Home's Upcoming row: the show, the episode on its poster and the day under it. Nothing is there to play yet, so it opens the show's page.</summary>
+    /// <param name="today">The day the card is shown on.</param>
+    public static PosterCardViewModel For(UpcomingEpisode item, DateOnly today, PosterLoader loader, Action<PosterCardViewModel> open) =>
+        new(item, $"u{item.Show.TitleId}", item.Show.TitleId, null, item.Show.Name, AirDay.Text(item.AirDate, today), null,
+            item.Show.PosterPath, 0, item.Show.Missing, loader, open)
+        {
+            Kind = item.Show.Kind,
+            Ratings = RatingsOf(item.Show),
+            State = StateOf(item.Show),
         };
 
     /// <summary>

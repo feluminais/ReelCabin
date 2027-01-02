@@ -181,6 +181,26 @@ public sealed class MetadataCacheStore(LibraryDatabase db, TimeProvider? timePro
             .ToList();
     }
 
+    /// <summary>
+    /// The library's shows (with a file, not archived) that had not ended when they were last read, and when that was,
+    /// oldest first.
+    /// </summary>
+    public IReadOnlyList<(int Key, DateTimeOffset FetchedAt)> RunningShows()
+    {
+        using var connection = db.Open();
+        return connection.Query<(long Key, string FetchedAt)>(
+                """
+                SELECT c.tmdb_id, c.fetched_at
+                FROM title_cache c JOIN titles t ON t.tmdb_id = c.tmdb_id AND t.kind = c.kind
+                WHERE c.scope = 'library' AND c.kind = 'show' AND t.archived_at IS NULL
+                  AND EXISTS (SELECT 1 FROM file_titles f WHERE f.title_id = t.id)
+                  AND json_valid(c.json) AND COALESCE(json_extract(c.json, '$.ongoing'), 1)
+                ORDER BY c.fetched_at
+                """)
+            .Select(r => ((int)r.Key, ParseTime(r.FetchedAt)))
+            .ToList();
+    }
+
     /// <summary>How many titles and seasons the library scope holds, and how many of them were fetched since.</summary>
     public (int All, int Recent) CountFetchedSince(DateTimeOffset since)
     {

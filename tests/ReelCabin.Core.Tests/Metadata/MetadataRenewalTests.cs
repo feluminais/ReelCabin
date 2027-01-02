@@ -4,17 +4,19 @@ using ReelCabin.Core.Settings;
 using ReelCabin.Core.Storage;
 using ReelCabin.Core.Tests.Support;
 using ReelCabin.Tests;
+using Dapper;
 using Microsoft.Data.Sqlite;
 
 namespace ReelCabin.Core.Tests.Metadata;
 
-/// <summary>TMDB lets an app keep what it answered for six months.</summary>
+/// <summary>TMDB lets an app keep what it answered for six months. A show that still runs changes sooner than that.</summary>
 public sealed class MetadataRenewalTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "reelcabin-renewal-" + Guid.NewGuid().ToString("N"));
     private readonly SteppedClock _clock = new();
     private readonly FakeMetadataProvider _tmdb = new();
     private readonly FakeRatingLookup _imdb = new();
+    private readonly LibraryDatabase _db;
     private readonly TitleStore _titles;
     private readonly MetadataCacheStore _store;
     private readonly MetadataRenewal _renewal;
@@ -23,9 +25,9 @@ public sealed class MetadataRenewalTests : IDisposable
     public MetadataRenewalTests()
     {
         Directory.CreateDirectory(_dir);
-        var db = new LibraryDatabase(Path.Combine(_dir, "library.db"));
-        _titles = new TitleStore(db, _clock);
-        _store = new MetadataCacheStore(db, _clock);
+        _db = new LibraryDatabase(Path.Combine(_dir, "library.db"));
+        _titles = new TitleStore(_db, _clock);
+        _store = new MetadataCacheStore(_db, _clock);
         var cache = new MetadataCache(_tmdb, _store, (id, kind) => _titles.ByTmdb(id, kind) is not null, () => RatingSource.Tmdb, _imdb, _clock, () => true);
         _renewal = new MetadataRenewal(cache, _store, _titles, () => _tmdbKey, new ActivityHub(_clock), _clock);
     }
@@ -219,5 +221,175 @@ public sealed class MetadataRenewalTests : IDisposable
 
         await stop.CancelAsync();
         await keeping.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+    }
+
+    // ---- the weekly check of the shows that still run ----
+
+    private static TitleDetails Show(int id, bool ongoing = true, params int[] seasons) =>
+        new(id, TitleKind.Show, "Show", 2019, null, null, 8, null, 45, seasons, Ongoing: ongoing, ImdbId: $"tt{id}", From: TitleSource.Tmdb);
+
+    private static SeasonDetails Season(int number, string episode, int airsInDays = -30, double? imdb = null) =>
+        new(number, [new EpisodeDetails(number, 1, episode, 45, new DateOnly(2026, 12, 2).AddDays(airsInDays)) { ImdbRating = imdb }]) { From = TitleSource.Tmdb };
+
+    // A show the library has a file of, read with its seasons this long ago.
+    private int InLibrary(TitleDetails show, int days, params SeasonDetails[] seasons)
+    {
+        var id = _titles.Upsert(show);
+        using (var connection = _db.Open())
+        {
+            connection.Execute(
+                """
+                INSERT OR IGNORE INTO folders(id, path, added_at) VALUES (1, 'X:\Shows', '2026-01-01');
+                INSERT INTO files(id, folder_id, rel_path, size, mtime, first_seen, parsed_json) VALUES (@id, 1, @id || '.mkv', 1, 1, '2026-01-01', '{}');
+                INSERT INTO file_titles(file_id, title_id, confidence, source) VALUES (@id, @id, 1, 'auto');
+                """,
+                new { id });
+        }
+
+        _store.PutTitle(CacheScope.Library, show with { ImdbRating = 8.1, ImdbVotes = 10 }, DaysAgo(days), DaysAgo(days));
+        _tmdb.OnTitle(show);
+        foreach (var season in seasons)
+        {
+            _titles.UpsertEpisodes(id, season);
+            _store.PutSeason(CacheScope.Library, show.TmdbId, season, DaysAgo(days), DaysAgo(days));
+            _tmdb.OnSeason(show.TmdbId, season);
+        }
+
+        return id;
+    }
+
+    [Fact]
+    public async Task AShowThatRuns_IsCheckedOnceItsCopyIsAWeekOld()
+    {
+        var id = InLibrary(Show(1, seasons: [1, 2]), days: 8, Season(1, "One"), Season(2, "Two"));
+        InLibrary(Show(2, seasons: [1]), days: 6, Season(1, "Read since"));
+        InLibrary(Show(3, ongoing: false, 1), days: 100, Season(1, "Finished"));
+        _tmdb.OnTitle(Show(1, seasons: [1, 2, 3])).OnSeason(1, Season(2, "Two, renamed")).OnSeason(1, Season(3, "Three", airsInDays: 5));
+
+        Assert.Equal(1, await _renewal.RunAsync(Ct));
+        Assert.Equal(0, await _renewal.RunAsync(Ct));
+
+        Assert.Equal([(1, TitleKind.Show)], _tmdb.TitleFetches);
+        Assert.Equal([(1, 2), (1, 3)], _tmdb.SeasonFetches);
+        Assert.Equal("Two, renamed", _titles.GetSeason(id, 2)!.Episodes[0].Name);
+        Assert.Equal(new DateOnly(2026, 12, 7), _titles.GetSeason(id, 3)!.Episodes[0].AirDate);
+    }
+
+    [Fact]
+    public async Task AShowTheLibraryHasNoFileOf_IsNotChecked()
+    {
+        _titles.Upsert(Show(1, seasons: [1]));
+        _store.PutTitle(CacheScope.Library, Show(1, seasons: [1]), DaysAgo(30), null);
+        InLibrary(Show(2, seasons: [1]), days: 30, Season(1, "One"));
+        using (var connection = _db.Open()) connection.Execute("UPDATE titles SET archived_at = '2026-12-01' WHERE tmdb_id = 2");
+
+        Assert.Equal(0, await _renewal.RunAsync(Ct));
+        Assert.Empty(_tmdb.TitleFetches);
+    }
+
+    [Fact]
+    public async Task ACheck_KeepsTheImdbRatings_WithoutAskingForThem()
+    {
+        InLibrary(Show(1, seasons: [1]), days: 8, Season(1, "One", imdb: 9.0));
+        _tmdb.OnSeason(1, Season(1, "One"));
+
+        await _renewal.RunAsync(Ct);
+
+        Assert.Equal(8.1, _store.GetTitle(CacheScope.Library, 1, TitleKind.Show)!.Details.ImdbRating);
+        Assert.Equal(9.0, _store.GetSeason(CacheScope.Library, 1, 1)!.Details.Episodes[0].ImdbRating);
+        Assert.Empty(_imdb.TitleAttempts);
+        Assert.Empty(_imdb.SeasonAttempts);
+    }
+
+    [Fact]
+    public async Task ACheck_KeepsWhatASecondSourceGave_WhenThatOneCannotAnswerNow()
+    {
+        var awards = new TitleExtras { Awards = "Won 2 Emmys." };
+        InLibrary(Show(1, seasons: [1]) with { Extras = awards, From = TitleSource.Tmdb | TitleSource.Omdb }, days: 8, Season(1, "One"));
+        _tmdb.OnTitle(Show(1, seasons: [1, 2]) with { Extras = new TitleExtras(), Unfilled = new MetadataProblem(UnavailableReason.KeyRejected, ApiService.Omdb) })
+            .OnSeason(1, Season(2, "Two"));
+
+        Assert.Equal(1, await _renewal.RunAsync(Ct));
+
+        var stored = _store.GetTitle(CacheScope.Library, 1, TitleKind.Show)!.Details;
+        Assert.Equal(("Won 2 Emmys.", 2), (stored.Extras!.Awards, stored.SeasonNumbers.Count));
+    }
+
+    // A library imported in one evening is a week old in one evening too.
+    [Fact]
+    public async Task TheChecks_AreSpreadOverDays()
+    {
+        for (var id = 1; id <= 60; id++) InLibrary(Show(id, seasons: [1]), days: 8, Season(1, "One"));
+
+        Assert.Equal(15, await _renewal.RunAsync(Ct));
+        Assert.Equal(0, await _renewal.RunAsync(Ct)); // started again the same day
+
+        _clock.Advance(TimeSpan.FromDays(1) + TimeSpan.FromSeconds(1));
+        Assert.Equal(15, await _renewal.RunAsync(Ct));
+        Assert.Equal(30, _tmdb.TitleFetches.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task TheChecks_LeaveTheDaysShareOfOldCopiesAsItWas()
+    {
+        for (var id = 1; id <= 30; id++) InLibrary(Show(id, seasons: [1]), days: 8, Season(1, "One"));
+        for (var id = 101; id <= 160; id++) Stored(id, days: 200);
+
+        await _renewal.RunAsync(Ct);
+
+        Assert.Equal(MetadataRenewal.LeastChecksPerDay, _tmdb.TitleFetches.Count(f => f.Kind == TitleKind.Show));
+        Assert.Equal(MetadataRenewal.LeastPerDay, _tmdb.TitleFetches.Count(f => f.Kind == TitleKind.Movie));
+    }
+
+    [Fact]
+    public async Task AShowThatFails_WaitsAWeek_AndTheOthersAreChecked()
+    {
+        InLibrary(Show(1, seasons: [1]), days: 9, Season(1, "One"));
+        InLibrary(Show(2, seasons: [1]), days: 8, Season(1, "One"));
+        _tmdb.FailingTitles[1] = new MetadataUnavailableException(UnavailableReason.ServerError);
+
+        Assert.Equal(1, await _renewal.RunAsync(Ct));
+        _tmdb.FailingTitles.Clear();
+        _tmdb.TitleFetches.Clear();
+        Assert.Equal(0, await _renewal.RunAsync(Ct));
+        Assert.Empty(_tmdb.TitleFetches);
+
+        _clock.Advance(MetadataRenewal.CheckAfter);
+        await _renewal.RunAsync(Ct);
+        Assert.Contains((1, TitleKind.Show), _tmdb.TitleFetches);
+    }
+
+    // The source is asked about nothing else until its limit frees up.
+    [Fact]
+    public async Task ARequestLimit_DuringTheChecks_EndsTheWholeRun()
+    {
+        InLibrary(Show(1, seasons: [1]), days: 8, Season(1, "One"));
+        Stored(2, days: 200);
+        _tmdb.FailingTitles[1] = new MetadataUnavailableException(UnavailableReason.RateLimited, retryAt: _clock.GetUtcNow().AddMinutes(20));
+
+        Assert.Equal(0, await _renewal.RunAsync(Ct));
+
+        Assert.Empty(_tmdb.TitleFetches);
+    }
+
+    [Fact]
+    public async Task WithoutATmdbKey_NoShowIsChecked()
+    {
+        _tmdbKey = false;
+        InLibrary(Show(1, seasons: [1]), days: 8, Season(1, "One"));
+
+        Assert.Equal(0, await _renewal.RunAsync(Ct));
+        Assert.Empty(_tmdb.TitleFetches);
+    }
+
+    // TMDB lists a season as soon as it is announced, often while the one before it is on the air.
+    [Fact]
+    public async Task WhileTheNewestSeasonHasNotStarted_TheOneBeforeIsReadToo()
+    {
+        InLibrary(Show(1, seasons: [1, 2, 3]), days: 8, Season(1, "One"), Season(2, "Two"), Season(3, "Three", airsInDays: 90));
+
+        await _renewal.RunAsync(Ct);
+
+        Assert.Equal([(1, 2), (1, 3)], _tmdb.SeasonFetches);
     }
 }

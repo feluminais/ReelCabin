@@ -61,6 +61,13 @@ internal static class Library
             return Results.NoContent();
         });
 
+        // The viewer says which day it is: theirs can be another one than here.
+        api.MapGet("upcoming", (HttpContext context) =>
+            DateOnly.TryParseExact(context.Request.Query["from"].ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
+            && from <= DateOnly.MaxValue.AddDays(-UpcomingEpisode.Days)
+                ? Limited(context, int.MaxValue, limit => ApiResults.Reread(ViewerLibrary(context, shared).Upcoming(from, limit)))
+                : ApiResults.Error(ApiErrorCode.BadRequest));
+
         // includeHidden is not read: hidden titles never leave this PC, owner or not.
         api.MapGet("titles", (HttpContext context) =>
         {

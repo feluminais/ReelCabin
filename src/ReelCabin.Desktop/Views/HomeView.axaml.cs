@@ -11,6 +11,7 @@ public partial class HomeView : UserControl
 {
     private readonly RowPager _continuePager;
     private readonly RowPager _recentPager;
+    private readonly RowPager _upcomingPager;
     private bool _pulseContinue;
     private bool _pulseRecent;
 
@@ -19,11 +20,14 @@ public partial class HomeView : UserControl
         InitializeComponent();
         _continuePager = new RowPager(ContinueRow, ContinueItems, ContinuePrevious, ContinueNext, ContinueEdges, ContinueEdgePrevious, ContinueEdgeNext);
         _recentPager = new RowPager(RecentRow, RecentItems, RecentPrevious, RecentNext, RecentEdges, RecentEdgePrevious, RecentEdgeNext);
+        _upcomingPager = new RowPager(
+            UpcomingRow, UpcomingItems, UpcomingPrevious, UpcomingNext, UpcomingEdges, UpcomingEdgePrevious, UpcomingEdgeNext);
         ContinueTypes.SelectionChanged += (_, _) => _pulseContinue = true;
         RecentTypes.SelectionChanged += (_, _) => _pulseRecent = true;
         _ = new ScrollMemory(this, Page);
         _ = new ScrollMemory(this, ContinueRow, isRow: true);
         _ = new ScrollMemory(this, RecentRow, isRow: true);
+        _ = new ScrollMemory(this, UpcomingRow, isRow: true);
         _ = new CardGestures(this, Locate);
         AttachedToVisualTree += (_, _) => WatchHome(DataContext as HomeViewModel);
         DetachedFromVisualTree += (_, _) => WatchHome(null);
@@ -33,7 +37,10 @@ public partial class HomeView : UserControl
         };
     }
 
-    /// <summary>Pages a row: Q and E for Continue watching, A and D for Recently added. False for any other key.</summary>
+    /// <summary>
+    /// Pages a row: Q and E for Continue watching, A and D for Recently added, Z and C for Upcoming while it shows. False
+    /// for any other key.
+    /// </summary>
     public bool PageRow(Key key)
     {
         switch (key)
@@ -43,6 +50,9 @@ public partial class HomeView : UserControl
                 return true;
             case Key.A or Key.D:
                 _recentPager.Page(back: key == Key.A);
+                return true;
+            case Key.Z or Key.C when UpcomingRow.IsEffectivelyVisible:
+                _upcomingPager.Page(back: key == Key.Z);
                 return true;
             default:
                 return false;

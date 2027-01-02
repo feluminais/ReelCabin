@@ -212,7 +212,8 @@ public static class GuideTopics
                 [
                     "Continue watching: titles you stopped at least 3 minutes in, or 5% into a video under an hour, and the next episode of a show after you finish one.",
                     "Recently added: titles most recently added to the library.",
-                    $"{Shortcuts.ContinueBack.KeysText} and {Shortcuts.ContinueNext.KeysText} page through Continue watching, {Shortcuts.RecentBack.KeysText} and {Shortcuts.RecentNext.KeysText} through Recently added.",
+                    "Upcoming (when a show in the library has a new episode soon): the next episode of each show, up to 14 days ahead.",
+                    $"{Shortcuts.ContinueBack.KeysText} and {Shortcuts.ContinueNext.KeysText} page through Continue watching, {Shortcuts.RecentBack.KeysText} and {Shortcuts.RecentNext.KeysText} through Recently added, {Shortcuts.UpcomingBack.KeysText} and {Shortcuts.UpcomingNext.KeysText} through Upcoming.",
                     "List, Tiles (icons beside the heading of a full Continue watching or Recently added list): show the list as rows or as posters. Each list keeps its choice.",
                     "Reset episode progress, Reset show progress (right-click a show's Continue watching card): the episode or the whole show becomes unwatched.",
                     "Remove from Continue watching (right-click a Continue watching card): takes the title off the list until you play it again.",

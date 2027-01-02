@@ -97,6 +97,7 @@ class ApiModelsTest {
         Record("TitleDetailsView", TitleDetailsView.serializer()),
         Record("TitleFacts", TitleFacts.serializer()),
         Record("TitleWatchedRequest", TitleWatchedRequest.serializer()),
+        Record("UpcomingEpisode", UpcomingEpisode.serializer()),
         Record("WatchedRequest", WatchedRequest.serializer()),
     ).associateBy { it.name }
 

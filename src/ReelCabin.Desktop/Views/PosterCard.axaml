@@ -35,7 +35,7 @@
     <!-- Top-aligned: cards in a row stretch to the tallest one, and a card without a subtitle would otherwise sit centred in that height.
          Two hit areas: the poster runs OpenCommand (plays on a Continue watching or Recently added card) and the text opens the title page. -->
     <StackPanel Spacing="6" VerticalAlignment="Top" Classes.dimmed="{Binding IsDimmed}" Classes.selected="{Binding IsSelected}">
-        <Button Classes="card" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Name}">
+        <Button Classes="card" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding SpokenName}">
             <Panel Width="{DynamicResource PosterWidth}" Height="{DynamicResource PosterHeight}">
                 <!-- The poster and progress bar are clipped to the rounded corners. The hover ring is a separate border on top,
                      so the image's square corners never poke over its inside edge. -->

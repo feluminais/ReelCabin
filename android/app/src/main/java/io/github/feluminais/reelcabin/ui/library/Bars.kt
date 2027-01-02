@@ -118,8 +118,9 @@ internal fun PosterCard(
     downloadBadge: DownloadBadge = DownloadBadge.None,
     actions: List<CardAction> = emptyList(),
     picked: Boolean? = null,
+    detailLines: Int = 1,
 ) {
-    PictureCard(name, detail, onClick, modifier, actions, picked) {
+    PictureCard(name, detail, onClick, modifier, actions, picked, detailLines) {
         PosterImage(posterPath, images, Modifier.fillMaxWidth())
         if (picked == true) {
             PickedMark(
@@ -164,6 +165,7 @@ internal fun PictureCard(
     modifier: Modifier = Modifier,
     actions: List<CardAction> = emptyList(),
     picked: Boolean? = null,
+    detailLines: Int = 1,
     picture: @Composable BoxScope.() -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -192,7 +194,7 @@ internal fun PictureCard(
         if (detail != null) {
             Text(
                 detail,
-                maxLines = 1,
+                maxLines = detailLines,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

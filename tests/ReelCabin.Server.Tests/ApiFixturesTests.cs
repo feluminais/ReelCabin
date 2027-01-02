@@ -31,7 +31,7 @@ public sealed class ApiFixturesTests
     [
         typeof(ApiErrorBody), typeof(ProgressEntry), typeof(ContinueItem), typeof(TitleCard), typeof(TitleDetailsView),
         typeof(SearchResults), typeof(TitleDetails), typeof(SeasonDetails), typeof(PersonCredits), typeof(PersonDetails),
-        typeof(CollectionView), typeof(WatchlistEntry),
+        typeof(CollectionView), typeof(WatchlistEntry), typeof(UpcomingEpisode),
     ];
 
     // Android's tests want a class for every file in the folder, so what only the desktop app reads is one folder further in.
@@ -137,6 +137,7 @@ public sealed class ApiFixturesTests
         new Progress(12, 600.25, 6120.5, false, When),
 
         // The library and search replies
+        new UpcomingEpisode(Card1, "S02E01-E03", new DateOnly(2026, 12, 9)),
         new ContinueItem(7, 12, TitleKind.Show, "The Wire", "S01E02", "The Detail", "/wire.jpg", 600.25, 3480, true, false, When, Card, 9.3, RatingSource.Imdb, 8.6, 9.3),
         Card1,
         new WatchlistEntry(949, TitleKind.Movie, "Heat", 1995, 1996, "/heat.jpg", 8.3, When, 7, Facts, RatingSource.Imdb, 7.9, 8.3, 7000, 700_000, "A thief and a detective."),

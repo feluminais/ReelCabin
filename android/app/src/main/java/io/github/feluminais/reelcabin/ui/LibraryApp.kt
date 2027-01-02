@@ -62,7 +62,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
@@ -110,6 +112,7 @@ import io.github.feluminais.reelcabin.library.TitleEvent
 import io.github.feluminais.reelcabin.library.TitleFileViewModel
 import io.github.feluminais.reelcabin.library.TitleKey
 import io.github.feluminais.reelcabin.library.TitleViewModel
+import io.github.feluminais.reelcabin.library.untilTomorrow
 import io.github.feluminais.reelcabin.net.CollectionView
 import io.github.feluminais.reelcabin.party.PartyBarViewModel
 import io.github.feluminais.reelcabin.party.PartyChatViewModel
@@ -137,6 +140,7 @@ import io.github.feluminais.reelcabin.ui.theme.ReelCabinIcons
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 import io.github.feluminais.reelcabin.ui.title.MediaInfoSheet
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -818,6 +822,21 @@ private fun NavHostController.homeCollections(list: List<CollectionView>, edits:
     onOpenAll = { navigate(CollectionsRoute) },
 )
 
+/** Calls [onNewDay] when midnight passes with the page on screen: Upcoming is another day's then. */
+@Composable
+private fun NewDayEffect(onNewDay: () -> Unit) {
+    val newDay by rememberUpdatedState(onNewDay)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(untilTomorrow())
+                newDay()
+            }
+        }
+    }
+}
+
 private fun NavGraphBuilder.tabs(
     navController: NavHostController,
     session: LibrarySession,
@@ -836,6 +855,7 @@ private fun NavGraphBuilder.tabs(
         val collections by shared.collections.state.collectAsStateWithLifecycle()
         // Back from the player or another tab: Continue watching reads where the film stopped.
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { home.onShown() }
+        NewDayEffect(home::onShown)
         HomeScreen(
             state,
             session.images,
