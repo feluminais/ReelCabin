@@ -38,6 +38,7 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
     private readonly CancellationTokenSource _closing = new();
     private readonly Lock _gate = new();
     private List<Installed> _installed = [];
+    private Task _stopping = Task.CompletedTask; // the modules that broke and have yet to end
     private bool _disposed;
 
     /// <summary>Raised off the lock, on any thread, when <see cref="All"/> changed.</summary>
@@ -265,6 +266,11 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
             List<Installed> all;
             lock (_gate) all = _installed;
             await Task.WhenAll(all.Select(StopAsync)).ConfigureAwait(false);
+
+            // Read only now: one that broke a moment ago is in it, and no other can join.
+            Task stopping;
+            lock (_gate) stopping = _stopping;
+            await stopping.ConfigureAwait(false);
         }
         finally
         {
@@ -361,7 +367,7 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
         Trace.TraceWarning($"The module {one.Id} failed: {e}");
         Fail(one, AddonProblem.Crashed);
         // It takes this run's parts before it returns, so one started right after is not stopped in its place.
-        _ = StopAsync(one);
+        lock (_gate) _stopping = Task.WhenAll(_stopping, StopAsync(one));
     }
 
     private void Fail(Installed one, AddonProblem problem)

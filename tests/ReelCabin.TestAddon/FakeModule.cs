@@ -38,6 +38,7 @@ public sealed class FakeModule : IQualityAddon
     public async ValueTask DisposeAsync()
     {
         if (_behaviour == "throw-dispose") throw new InvalidOperationException("The test module does not stop.");
+        if (_behaviour == "slow-stop") await Task.Delay(300);
         if (_host is { } host) await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(host.TempFolder)!, "stopped.txt"), "");
     }
 
