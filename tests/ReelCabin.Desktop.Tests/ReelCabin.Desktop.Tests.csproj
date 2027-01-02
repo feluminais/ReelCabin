@@ -19,7 +19,7 @@
     <Compile Include="..\ReelCabin.Core.Tests\Players\BuiltIn\FakeMpv.cs" Link="Support\FakeMpv.cs" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Headless.XUnit" Version="12.2.2" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
