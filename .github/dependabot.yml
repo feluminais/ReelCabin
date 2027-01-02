@@ -13,6 +13,9 @@ updates:
       - dependency-name: xunit.v3
         update-types:
           - version-update:semver-major
+      # 3.4+ needs xunit.v3 4.x.
+      - dependency-name: FsCheck.Xunit.v3
+        versions: ['>= 3.4.0']
       # 18.1+ needs MTP v2, which xunit.v3 3.x does not load.
       - dependency-name: Microsoft.Testing.Extensions.CodeCoverage
         update-types:
