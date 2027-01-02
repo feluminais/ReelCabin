@@ -159,6 +159,17 @@ public sealed class PhotoEditorTests : IDisposable
         dialog.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
         Assert.True(editor.Placement.Y < 1 - (1 / 6.0));
 
+        // The wheel zooms freely. The arrows on the slider go on from there by one mark.
+        editor.Zoom = 1.37;
+        var slider = dialog.FindControl<Slider>("ZoomSlider")!;
+        Ui.Flush();
+        Assert.Equal(1.37, editor.Zoom);
+        slider.Focus(NavigationMethod.Tab);
+        dialog.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+        Assert.Equal(1.5, editor.Zoom, 6);
+        dialog.KeyPressQwerty(PhysicalKey.Home, RawInputModifiers.None);
+        Assert.Equal(1, editor.Zoom);
+
         var white = editor.Swatches.Single(s => s.Name == "White");
         var swatch = dialog.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext == white);
         swatch.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));

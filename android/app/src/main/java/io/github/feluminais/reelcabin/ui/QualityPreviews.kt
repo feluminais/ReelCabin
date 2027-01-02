@@ -4,19 +4,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import io.github.feluminais.reelcabin.library.AppTheme
 import io.github.feluminais.reelcabin.net.ConnectionSpeed
 import io.github.feluminais.reelcabin.net.QualityOffer
 import io.github.feluminais.reelcabin.net.QualityOption
 import io.github.feluminais.reelcabin.player.Chapter
 import io.github.feluminais.reelcabin.player.ConnectionStats
 import io.github.feluminais.reelcabin.player.EpisodeChoice
+import io.github.feluminais.reelcabin.player.PlaybackTuningActions
 import io.github.feluminais.reelcabin.player.PlayerScreenState
 import io.github.feluminais.reelcabin.player.PlayerState
 import io.github.feluminais.reelcabin.player.QualityActions
 import io.github.feluminais.reelcabin.player.QualityMenu
 import io.github.feluminais.reelcabin.player.QualityPick
 import io.github.feluminais.reelcabin.player.QualityProblem
+import io.github.feluminais.reelcabin.player.Track
+import io.github.feluminais.reelcabin.player.TrackKind
 import io.github.feluminais.reelcabin.ui.player.QualitySheetContent
+import io.github.feluminais.reelcabin.ui.player.TrackPickerContent
 import io.github.feluminais.reelcabin.ui.theme.PlayerTheme
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
 
@@ -122,4 +127,36 @@ internal fun PlayerCreditsLargeTextPreview() {
 @Composable
 internal fun PlayerCreditsLandscapePreview() {
     Player(episode, atTheCredits)
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 680)
+@Composable
+internal fun TracksSheetPreview() {
+    TracksSheetOf(AppTheme.PurpleHaze)
+}
+
+@Preview(showBackground = true, widthDp = 330, heightDp = 700, fontScale = 1.3f)
+@Composable
+internal fun TracksSheetLargeTextPreview() {
+    TracksSheetOf(AppTheme.Dark)
+}
+
+@Composable
+private fun TracksSheetOf(theme: AppTheme) {
+    ReelCabinTheme(theme = theme) {
+        PlayerTheme {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                TrackPickerContent(
+                    tracks = listOf(
+                        Track(1, TrackKind.Audio, "en", "Surround 5.1", "eac3", selected = true),
+                        Track(1, TrackKind.Subtitle, "en", null, "subrip", selected = true),
+                    ),
+                    screen = PlayerScreenState(subtitleScale = 1.25, volumeBoost = 150),
+                    onAudioPick = {},
+                    onSubtitlePick = {},
+                    tuning = object : PlaybackTuningActions {},
+                )
+            }
+        }
+    }
 }

@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:ReelCabin.Desktop.Controls"
         xmlns:vm="using:ReelCabin.Desktop.ViewModels"
         x:Class="ReelCabin.Desktop.Views.PhotoEditorDialog"
         x:DataType="vm:PhotoEditorViewModel"
@@ -21,6 +22,7 @@
             <StackPanel Grid.Column="2" Spacing="8">
                 <TextBlock Text="Zoom" FontWeight="SemiBold" />
                 <Slider x:Name="ZoomSlider" Minimum="{Binding MinZoom}" Maximum="{Binding MaxZoom}" Value="{Binding Zoom}"
+                        TickFrequency="0.1" SmallChange="0.1" LargeChange="0.5" controls:SliderMarks.Usual="1"
                         AutomationProperties.Name="Zoom" />
 
                 <TextBlock Text="Background" FontWeight="SemiBold" Margin="0,12,0,0" />

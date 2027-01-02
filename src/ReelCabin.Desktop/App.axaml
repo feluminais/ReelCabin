@@ -12,6 +12,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="/Styles/ScrollBars.axaml" />
+                <ResourceInclude Source="/Styles/Sliders.axaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Type: one UI face, one display face for page titles. Segoe UI Variable is on Windows 11. Segoe UI covers 10. -->

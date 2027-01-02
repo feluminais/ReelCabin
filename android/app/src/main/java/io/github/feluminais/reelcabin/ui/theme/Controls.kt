@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
@@ -20,10 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -38,8 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -51,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.feluminais.reelcabin.library.AppTheme
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -208,6 +216,60 @@ internal fun ReelCabinSwitch(
     )
 }
 
+/**
+ * A mark for each [step] of [range], with the one it is on longer and lit, and the one for [usual] a little brighter.
+ * A value between two steps lights the nearest mark. Kept in step with SliderMarks.cs.
+ */
+@OptIn(ExperimentalMaterial3Api::class) // Slider's thumb and track are still marked experimental in Material 3 1.4.
+@Composable
+internal fun ReelCabinSlider(
+    value: Int,
+    onValueChange: (Int) -> Unit,
+    range: IntRange,
+    step: Int,
+    usual: Int,
+    modifier: Modifier = Modifier,
+) {
+    val steps = (range.last - range.first) / step
+    Slider(
+        value = value.toFloat(),
+        onValueChange = {
+            val picked = it.roundToInt()
+            if (picked != value) onValueChange(picked)
+        },
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        steps = steps - 1,
+        modifier = modifier,
+        thumb = { Spacer(Modifier.size(CURRENT_MARK, MARK_HEIGHTS.first())) },
+        track = {
+            SliderMarks(
+                steps = steps,
+                current = ((value - range.first) / step.toFloat()).roundToInt(),
+                usual = (usual - range.first) / step,
+            )
+        },
+    )
+}
+
+@Composable
+private fun SliderMarks(steps: Int, current: Int, usual: Int) {
+    val colors = MaterialTheme.colorScheme
+    Canvas(Modifier.fillMaxWidth().height(MARK_HEIGHTS.first())) {
+        for (mark in 0..steps) {
+            val color = when (mark) {
+                current -> colors.secondary
+                usual -> colors.onSurfaceVariant
+                else -> colors.outline
+            }
+            val width = if (mark == current) CURRENT_MARK else PLAIN_MARK
+            val height = MARK_HEIGHTS[abs(mark - current).coerceAtMost(MARK_HEIGHTS.lastIndex)]
+            val size = Size(width.toPx(), height.toPx())
+            val middle = Offset(this.size.width * mark / steps, center.y)
+            drawRoundRect(color, middle - size.center, size, CornerRadius(1.dp.toPx()))
+        }
+    }
+}
+
 /** Boxed choice tab: PanelBrush with 1 dp border at rest, AccentBrush filled when selected. */
 @Composable
 internal fun ReelCabinModeChip(
@@ -301,5 +363,10 @@ private fun DrawScope.drawBands(swatch: ThemeSwatch, left: Float, top: Float, wi
 
 internal val WellShape: RoundedCornerShape = RoundedCornerShape(10.dp)
 private val BAND_WEIGHTS = floatArrayOf(0.34f, 0.22f, 0.24f, 0.20f)
+private val CURRENT_MARK = 3.dp
+private val PLAIN_MARK = 2.dp
+
+// The lit mark, the ones beside it, the next ones, and the rest.
+private val MARK_HEIGHTS = listOf(20.dp, 14.dp, 10.dp, 8.dp)
 private const val DISABLED_BG_ALPHA = 0.45f
 private const val DISABLED_FG_ALPHA = 0.6f

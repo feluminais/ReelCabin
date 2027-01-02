@@ -20,13 +20,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.feluminais.reelcabin.R
 import io.github.feluminais.reelcabin.player.DEFAULT_SUBTITLE_POS
@@ -37,6 +39,7 @@ import io.github.feluminais.reelcabin.player.PlayerScreenState
 import io.github.feluminais.reelcabin.player.Track
 import io.github.feluminais.reelcabin.player.TrackKind
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
+import io.github.feluminais.reelcabin.ui.theme.ReelCabinSlider
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTextLink
 import java.util.Locale
 import kotlin.math.abs
@@ -55,45 +58,56 @@ internal fun TrackPicker(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    PlayerBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
+        TrackPickerContent(tracks, screen, onAudioPick, onSubtitlePick, tuning)
+    }
+}
+
+@Composable
+internal fun TrackPickerContent(
+    tracks: List<Track>,
+    screen: PlayerScreenState,
+    onAudioPick: (Int) -> Unit,
+    onSubtitlePick: (Int?) -> Unit,
+    tuning: PlaybackTuningActions,
+) {
     val audio = tracks.filter { it.kind == TrackKind.Audio }
     val subtitles = tracks.filter { it.kind == TrackKind.Subtitle }
-    PlayerBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
-        LazyColumn(
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp),
-        ) {
-            item(key = KEY_TITLE) {
-                Text(
-                    stringResource(R.string.player_tracks),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-            }
-            if (audio.isNotEmpty()) {
-                heading(R.string.player_audio, KEY_AUDIO)
-                items(audio, key = { "audio-${it.id}" }) { TrackRow(labelOf(it), it.selected, onPick = { onAudioPick(it.id) }) }
-            }
-            item(key = KEY_AUDIO_TUNING) {
-                AudioTuningSection(screen, tuning)
-            }
-            item(key = KEY_DIVIDER) {
-                ReelCabinRule(Modifier.padding(vertical = 8.dp))
-            }
-            heading(R.string.player_subtitles, KEY_SUBTITLES)
-            item(key = KEY_OFF) {
-                TrackRow(
-                    stringResource(R.string.player_subtitles_off),
-                    subtitles.none(Track::selected),
-                    onPick = { onSubtitlePick(null) },
-                )
-            }
-            items(subtitles, key = { "subtitle-${it.id}" }) { TrackRow(labelOf(it), it.selected, onPick = { onSubtitlePick(it.id) }) }
-            item(key = KEY_SUB_TUNING) {
-                SubtitleTuningSection(screen, tuning)
-                Spacer(Modifier.height(16.dp))
-            }
+    LazyColumn(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp),
+    ) {
+        item(key = KEY_TITLE) {
+            Text(
+                stringResource(R.string.player_tracks),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        if (audio.isNotEmpty()) {
+            heading(R.string.player_audio, KEY_AUDIO)
+            items(audio, key = { "audio-${it.id}" }) { TrackRow(labelOf(it), it.selected, onPick = { onAudioPick(it.id) }) }
+        }
+        item(key = KEY_AUDIO_TUNING) {
+            AudioTuningSection(screen, tuning)
+        }
+        item(key = KEY_DIVIDER) {
+            ReelCabinRule(Modifier.padding(vertical = 8.dp))
+        }
+        heading(R.string.player_subtitles, KEY_SUBTITLES)
+        item(key = KEY_OFF) {
+            TrackRow(
+                stringResource(R.string.player_subtitles_off),
+                subtitles.none(Track::selected),
+                onPick = { onSubtitlePick(null) },
+            )
+        }
+        items(subtitles, key = { "subtitle-${it.id}" }) { TrackRow(labelOf(it), it.selected, onPick = { onSubtitlePick(it.id) }) }
+        item(key = KEY_SUB_TUNING) {
+            SubtitleTuningSection(screen, tuning)
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -106,8 +120,11 @@ private fun AudioTuningSection(screen: PlayerScreenState, tuning: PlaybackTuning
             seconds = screen.audioDelayS,
             onChange = tuning::onAudioDelayChange,
         )
-        VolumeBoostRow(
+        PercentRow(
+            label = stringResource(R.string.player_volume_boost),
             percent = screen.volumeBoost,
+            usual = NORMAL_VOLUME,
+            range = NORMAL_VOLUME..MAX_VOLUME,
             onChange = tuning::onVolumeBoostChange,
         )
     }
@@ -121,20 +138,18 @@ private fun SubtitleTuningSection(screen: PlayerScreenState, tuning: PlaybackTun
             seconds = screen.subtitleDelayS,
             onChange = tuning::onSubtitleDelayChange,
         )
-        ScaleRow(
+        PercentRow(
             label = stringResource(R.string.player_subtitle_size),
-            value = screen.subtitleScale,
-            defaultValue = 1.0,
-            range = MIN_SUB_SCALE..MAX_SUB_SCALE,
-            display = stringResource(R.string.player_boost_percent, (screen.subtitleScale * PERCENT).roundToInt()),
-            onChange = tuning::onSubtitleScaleChange,
+            percent = (screen.subtitleScale * PERCENT).roundToInt(),
+            usual = PERCENT,
+            range = MIN_SUB_SIZE..MAX_SUB_SIZE,
+            onChange = { tuning.onSubtitleScaleChange(it / PERCENT.toDouble()) },
         )
-        IntSliderRow(
+        PercentRow(
             label = stringResource(R.string.player_subtitle_position),
-            value = screen.subtitlePos,
-            defaultValue = DEFAULT_SUBTITLE_POS,
+            percent = screen.subtitlePos,
+            usual = DEFAULT_SUBTITLE_POS,
             range = 0..DEFAULT_SUBTITLE_POS,
-            display = stringResource(R.string.player_boost_percent, screen.subtitlePos),
             onChange = tuning::onSubtitlePosChange,
         )
     }
@@ -166,64 +181,30 @@ private fun DelayStepperRow(label: String, seconds: Double, onChange: (Double) -
     }
 }
 
+/** A percentage on a row of marks, with a way back to [usual]. */
 @Composable
-private fun VolumeBoostRow(percent: Int, onChange: (Int) -> Unit) {
-    IntSliderRow(
-        label = stringResource(R.string.player_volume_boost),
-        value = percent,
-        defaultValue = NORMAL_VOLUME,
-        range = NORMAL_VOLUME..MAX_VOLUME,
-        display = stringResource(R.string.player_boost_percent, percent),
-        onChange = onChange,
-    )
-}
-
-@Composable
-private fun ScaleRow(
-    label: String,
-    value: Double,
-    defaultValue: Double,
-    range: ClosedFloatingPointRange<Float>,
-    display: String,
-    onChange: (Double) -> Unit,
-) {
+private fun PercentRow(label: String, percent: Int, usual: Int, range: IntRange, onChange: (Int) -> Unit) {
+    val shown = stringResource(R.string.player_boost_percent, percent)
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // As tall as Reset, which would otherwise push the slider down from under the finger when it appears.
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            if (abs(value - defaultValue) >= SCALE_EPSILON) {
-                ReelCabinTextLink(onClick = { onChange(defaultValue) }) { Text(stringResource(R.string.player_reset)) }
+            if (percent != usual) {
+                ReelCabinTextLink(onClick = { onChange(usual) }) { Text(stringResource(R.string.player_reset)) }
             }
-            Text(display, style = MaterialTheme.typography.labelLarge)
+            Text(shown, style = MaterialTheme.typography.labelLarge)
         }
-        Slider(
-            value = value.toFloat().coerceIn(range.start, range.endInclusive),
-            onValueChange = { onChange(it.toDouble()) },
-            valueRange = range,
-        )
-    }
-}
-
-@Composable
-private fun IntSliderRow(
-    label: String,
-    value: Int,
-    defaultValue: Int,
-    range: IntRange,
-    display: String,
-    onChange: (Int) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            if (value != defaultValue) {
-                ReelCabinTextLink(onClick = { onChange(defaultValue) }) { Text(stringResource(R.string.player_reset)) }
-            }
-            Text(display, style = MaterialTheme.typography.labelLarge)
-        }
-        Slider(
-            value = value.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat()),
-            onValueChange = { onChange(it.roundToInt()) },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
+        ReelCabinSlider(
+            value = percent,
+            onValueChange = onChange,
+            range = range,
+            step = PERCENT_STEP,
+            usual = usual,
+            modifier = Modifier.semantics {
+                contentDescription = label
+                // Without it a screen reader says the nearest mark, as "135.0".
+                stateDescription = shown
+            },
         )
     }
 }
@@ -275,7 +256,7 @@ private const val KEY_OFF = "off"
 private const val KEY_SUB_TUNING = "sub-tuning"
 private const val DELAY_STEP_S = 0.1
 private const val DELAY_EPSILON = 0.01
-private const val SCALE_EPSILON = 0.02
-private const val MIN_SUB_SCALE = 0.5f
-private const val MAX_SUB_SCALE = 2.0f
+private const val MIN_SUB_SIZE = 50
+private const val MAX_SUB_SIZE = 200
 private const val PERCENT = 100
+private const val PERCENT_STEP = 5
