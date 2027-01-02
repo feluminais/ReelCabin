@@ -65,7 +65,7 @@ public sealed partial class CardMenu
 
     private bool CanEdit => _s.Owner is not null;
 
-    private bool CanCollect => _s.Collections is not null;
+    internal bool CanCollect => _s.Collections is not null;
 
     private CardDialogs Dialogs => _s.Dialogs;
 
@@ -407,12 +407,7 @@ public sealed partial class CardMenu
     /// <summary>Asks for a name and makes a collection holding the cards' titles. No cards makes an empty one.</summary>
     public async Task NewCollectionAsync(IReadOnlyList<PosterCardViewModel> cards, ICardPage page)
     {
-        var name = await Dialogs.AskName(new NamePrompt("New collection", "", "Create")
-        {
-            MaxLength = MaxCollectionName,
-            Check = text => IsNameUsed(text, null) ? NameUsed : null,
-        });
-        if (string.IsNullOrWhiteSpace(name)) return;
+        if (await AskCollectionNameAsync() is not { } name) return;
 
         var created = 0;
         var made = await EditCollectionAsync("create the collection", library =>
@@ -427,6 +422,49 @@ public sealed partial class CardMenu
             var revision = RevisionOf(created);
             return EditCollectionAsync("delete the collection", library => library.DeleteCollection(created, revision), cards, page);
         });
+    }
+
+    /// <summary>
+    /// Asks for a name, filled in from the filter, and makes a collection that holds what matches it, now and later.
+    /// </summary>
+    /// <param name="matches">How many titles match now.</param>
+    public async Task NewAutoCollectionAsync(TitleFilter filter, int matches)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+
+        var suggested = string.Join(", ", FilterBarViewModel.Describe(filter with { Kind = null }, quoted: false));
+        if (suggested.Length > MaxCollectionName) suggested = suggested[..MaxCollectionName].TrimEnd();
+        if (await AskCollectionNameAsync(suggested, "New matches are added automatically.") is not { } name) return;
+
+        var created = 0;
+        if (!await TryEditCollectionAsync(
+                "create the collection", library => created = library.CreateCollection(name, [], filter), () => Task.CompletedTask)) return;
+
+        await RefreshCollectionsAsync();
+        Notice.Show(matches > 0 ? $"{Plural.Of(matches, "title")} added to {Shorten(name)}" : $"{Shorten(name)} created", async () =>
+        {
+            var revision = RevisionOf(created);
+            await TryEditCollectionAsync("delete the collection", library => library.DeleteCollection(created, revision), () => Task.CompletedTask);
+            await RefreshCollectionsAsync();
+        });
+    }
+
+    /// <summary>Sets what the collection adds by itself. When that fails, the page reloads through <paramref name="reload"/>.</summary>
+    public async Task SetCollectionFilterAsync(int collectionId, TitleFilter filter, Func<Task> reload)
+    {
+        if (await TryEditCollectionAsync("change Auto-add", library => library.SetCollectionFilter(collectionId, filter), reload))
+            await RefreshCollectionsAsync();
+    }
+
+    private async Task<string?> AskCollectionNameAsync(string suggested = "", string? hint = null)
+    {
+        var name = await Dialogs.AskName(new NamePrompt("New collection", suggested, "Create")
+        {
+            Hint = hint,
+            MaxLength = MaxCollectionName,
+            Check = text => IsNameUsed(text, null) ? NameUsed : null,
+        });
+        return string.IsNullOrWhiteSpace(name) ? null : name;
     }
 
     private bool IsNameUsed(string name, int? except) =>
@@ -664,8 +702,9 @@ public sealed partial class CardMenu
 
     /// <summary>
     /// Runs an edit of a collection on the thread pool. When another device of this account changed or deleted the
-    /// collection meanwhile, nothing is saved: the page loads what is there now, through <paramref name="reload"/>, and
-    /// a message says so. The answer is then false, as after any other failure, which is logged.
+    /// collection meanwhile, or the shared library is too old for the edit, nothing is saved: the page loads what is
+    /// there now, through <paramref name="reload"/>, and a message says so. The answer is then false, as after any other
+    /// failure, which is logged.
     /// </summary>
     private async Task<bool> TryEditCollectionAsync(string what, Action<ICollectionLibrary> edit, Func<Task> reload)
     {
@@ -678,7 +717,7 @@ public sealed partial class CardMenu
             {
                 edit(library);
             }
-            catch (CollectionChangedException e)
+            catch (Exception e) when (e is CollectionChangedException or NotSupportedException)
             {
                 conflict = e.Message;
             }

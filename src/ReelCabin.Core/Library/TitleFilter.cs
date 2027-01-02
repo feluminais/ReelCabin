@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using ReelCabin.Core.Identification;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Core.Library;
 
@@ -15,9 +18,14 @@ public sealed record FilterSubject(
 {
     public bool WatchlistOnly { get; init; }
 
+    public int ImdbVotes { get; init; }
+
+    public int TmdbVotes { get; init; }
+
     public static FilterSubject Of(TitleCard card) =>
         new(card.Name, card.Kind, card.Year, card.Rating, card.Facts, !card.Missing, card.Watched,
-            !card.Watched && card.State is { } state && (state.AnyWatched || state.Resumes));
+            !card.Watched && card.State is { } state && (state.AnyWatched || state.Resumes))
+        { ImdbVotes = card.ImdbVotes, TmdbVotes = card.TmdbVotes };
 
     public static FilterSubject Of(WatchlistEntry entry) =>
         new(entry.Name, entry.Kind, entry.Year, entry.Rating, entry.Facts, entry.LibraryTitleId is not null, SeenKnown: false)
@@ -27,10 +35,29 @@ public sealed record FilterSubject(
         new(candidate.Name, candidate.Kind, candidate.Year, candidate.Rating, null, Downloaded: false, SeenKnown: false);
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<RuntimeBand>))]
 public enum RuntimeBand { UpTo30, UpTo60, UpTo90, UpTo120, Over120 }
 
 /// <summary>How far a title has been watched. Each title is in exactly one.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<WatchState>))]
 public enum WatchState { Unwatched, Started, Watched }
+
+/// <summary>How many people rated a title, both ends included. Null is no limit.</summary>
+/// <param name="Source">Whose count is asked about.</param>
+public sealed record VoteRange(int? Min, int? Max, RatingSource Source)
+{
+    /// <summary>
+    /// A title without a count from the source is judged by the other source's: TMDB's lists carry no IMDb counts, so a
+    /// missing one taken for zero would hide most online titles. A title with no count at all is out of every range.
+    /// </summary>
+    public bool Holds(int imdbVotes, int tmdbVotes)
+    {
+        var votes = Source == RatingSource.Imdb
+            ? imdbVotes > 0 ? imdbVotes : tmdbVotes
+            : tmdbVotes > 0 ? tmdbVotes : imdbVotes;
+        return votes > 0 && !(votes < Min) && !(votes > Max);
+    }
+}
 
 /// <summary>
 /// The filters of a poster grid. A null field filters nothing, and all the others must match. A title whose year,
@@ -42,7 +69,7 @@ public enum WatchState { Unwatched, Started, Watched }
 /// <param name="YearTo">The last included year.</param>
 public sealed record TitleFilter(
     string? Text = null,
-    TitleKind? Kind = null,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<TitleKind>))] TitleKind? Kind = null,
     string? Genre = null,
     string? Actor = null,
     string? Director = null,
@@ -55,8 +82,50 @@ public sealed record TitleFilter(
     int? YearFrom = null,
     int? YearTo = null)
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
     /// <summary>Tags the title has to have, every one of them.</summary>
-    public IReadOnlyList<TitleTag> Tags { get; init; } = [];
+    public IReadOnlyList<TitleTag> Tags { get; init => field = value ?? []; } = [];
+
+    /// <summary>How many votes the title has to have.</summary>
+    public VoteRange? Votes { get; init; }
+
+    /// <summary>Every title matches.</summary>
+    [JsonIgnore]
+    public bool IsEmpty => this with { Text = string.IsNullOrWhiteSpace(Text) ? null : Text, Tags = [] } == new TitleFilter() && Tags.Count == 0;
+
+    /// <summary>Every value is one a title can be asked about. One that was sent or stored may hold anything.</summary>
+    [JsonIgnore]
+    public bool IsValid =>
+        (Kind is not { } kind || Enum.IsDefined(kind)) && (Runtime is not { } runtime || Enum.IsDefined(runtime))
+        && (Seen is not { } seen || Enum.IsDefined(seen)) && (Votes is not { } votes || Enum.IsDefined(votes.Source))
+        && Tags.All(tag => tag is { Value: not null } && (tag.Field == TitleFields.Genres || TitleTags.Fields.Contains(tag.Field)));
+
+    /// <summary>The filter as text: only what is set, with names for the enums. Two filters that ask the same have the same text.</summary>
+    public string ToJson()
+    {
+        var text = JsonSerializer.SerializeToNode(this with { Text = string.IsNullOrWhiteSpace(Text) ? null : Text.Trim() }, Json)!.AsObject();
+        if (Tags.Count == 0) text.Remove("tags");
+        if (!DownloadedOnly) text.Remove("downloadedOnly");
+        return text.ToJsonString(Json);
+    }
+
+    /// <summary>Reads <see cref="ToJson"/>. Null when the text is no filter this version knows.</summary>
+    public static TitleFilter? FromJson(string? json)
+    {
+        try
+        {
+            return json is not null && JsonSerializer.Deserialize<TitleFilter>(json, Json) is { IsValid: true } filter ? filter : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     public bool Matches(FilterSubject subject)
     {
@@ -76,6 +145,7 @@ public sealed record TitleFilter(
         if (Language is not null && !string.Equals(subject.Facts?.Language, Language, StringComparison.OrdinalIgnoreCase)) return false;
         if (Runtime is { } band && !InBand(subject.Facts?.RuntimeMin, band)) return false;
         if (!Tags.All(tag => TitleTags.Has(subject.Facts, tag))) return false;
+        if (Votes is { } votes && !votes.Holds(subject.ImdbVotes, subject.TmdbVotes)) return false;
 
         if (string.IsNullOrWhiteSpace(Text)) return true;
         if (subject.Name.Contains(Text.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
@@ -86,7 +156,7 @@ public sealed record TitleFilter(
 
     /// <summary>
     /// What a title has to match to match both filters. Null when the two cannot be one filter: they name different
-    /// people, decades, languages or lengths.
+    /// people, decades, languages, lengths or votes.
     /// </summary>
     public TitleFilter? And(TitleFilter other)
     {
@@ -95,7 +165,8 @@ public sealed record TitleFilter(
         static bool Clash<T>(T? one, T? two) => one is not null && two is not null && !Equals(one, two);
 
         if (Clash(Kind, other.Kind) || Clash(Actor, other.Actor) || Clash(Director, other.Director) || Clash(Decade, other.Decade)
-            || Clash(Runtime, other.Runtime) || Clash(Language, other.Language) || Clash(Seen, other.Seen) || Clash(Text, other.Text))
+            || Clash(Runtime, other.Runtime) || Clash(Language, other.Language) || Clash(Seen, other.Seen) || Clash(Text, other.Text)
+            || Clash(Votes, other.Votes))
         {
             return null;
         }
@@ -110,6 +181,7 @@ public sealed record TitleFilter(
             YearTo is { } to && other.YearTo is { } earlier ? Math.Min(to, earlier) : YearTo ?? other.YearTo)
         {
             Tags = tags.Distinct().ToList() is { Count: > 0 } all ? all : [],
+            Votes = Votes ?? other.Votes,
         };
     }
 
@@ -117,6 +189,7 @@ public sealed record TitleFilter(
     public TitleFilter WithoutFacts() => this with { Genre = null, Actor = null, Director = null, Runtime = null, Language = null, Tags = [] };
 
     /// <summary>The filter asks about something a search result does not say.</summary>
+    [JsonIgnore]
     public bool NeedsFacts =>
         Genre is not null || Actor is not null || Director is not null || Runtime is not null || Language is not null || Tags.Count > 0;
 

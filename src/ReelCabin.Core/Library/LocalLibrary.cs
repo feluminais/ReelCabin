@@ -390,11 +390,17 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
     // ---- Collections ----
 
-    public int CreateCollection(string name, IReadOnlyCollection<int> titleIds)
+    public int CreateCollection(string name, IReadOnlyCollection<int> titleIds, TitleFilter? filter = null)
     {
-        var id = _collections.Create(name, titleIds);
+        var id = _collections.Create(name, titleIds, filter);
         NotifyProgressChanged();
         return id;
+    }
+
+    public void SetCollectionFilter(int collectionId, TitleFilter? filter)
+    {
+        _collections.SetFilter(collectionId, filter);
+        NotifyProgressChanged();
     }
 
     public void RenameCollection(int collectionId, string name, int? revision = null)
@@ -436,13 +442,13 @@ public sealed partial class LocalLibrary : IOwnerLibrary
 
     public void AddToCollection(int collectionId, IReadOnlyCollection<int> titleIds, int? revision = null)
     {
-        _collections.Add(collectionId, titleIds, revision);
+        _collections.Add(collectionId, titleIds, revision, MatchesOf(collectionId));
         NotifyProgressChanged();
     }
 
     public void RemoveFromCollection(int collectionId, IReadOnlyCollection<int> titleIds, int? revision = null)
     {
-        _collections.Remove(collectionId, titleIds, revision);
+        _collections.Remove(collectionId, titleIds, revision, MatchesOf(collectionId));
         NotifyProgressChanged();
     }
 

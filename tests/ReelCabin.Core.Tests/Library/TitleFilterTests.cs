@@ -4,6 +4,7 @@ using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Metadata.Tmdb;
+using ReelCabin.Core.Settings;
 using ReelCabin.Core.Tests.Support;
 
 namespace ReelCabin.Core.Tests.Library;
@@ -265,5 +266,71 @@ public sealed class TitleFilterTests
         Assert.Equal("Small", Assert.Single(found.Titles).Name);
         Assert.Equal(["Big", "Small"], credits.Acting.Select(c => c.Name));
         Assert.Equal("Directed", Assert.Single(credits.Directing).Name);
+    }
+
+    // ---- Votes ----
+
+    [Theory]
+    [InlineData(100, null, RatingSource.Imdb, 150, 20, true)]
+    [InlineData(100, null, RatingSource.Tmdb, 150, 20, false)]
+    [InlineData(null, 100, RatingSource.Imdb, 150, 20, false)]
+    [InlineData(100, 200, RatingSource.Imdb, 0, 150, true)] // no count from the source: the other one's
+    [InlineData(100, 200, RatingSource.Tmdb, 150, 0, true)]
+    [InlineData(null, 100, RatingSource.Imdb, 0, 0, false)] // no count at all
+    public void Votes_AreTheSources_OrTheOthersWhereItHasNone(int? min, int? max, RatingSource source, int imdb, int tmdb, bool expected) =>
+        Assert.Equal(expected, new TitleFilter { Votes = new VoteRange(min, max, source) }.Matches(Heat with { ImdbVotes = imdb, TmdbVotes = tmdb }));
+
+    // ---- As it is stored ----
+
+    [Fact]
+    public void Json_KeepsEveryField_AndNamesTheEnums()
+    {
+        var filter = new TitleFilter(
+            "heat", TitleKind.Show, "Crime", "Al Pacino", "Michael Mann", 1990, 7.5, RuntimeBand.Over120, "en", true, WatchState.Started, 1991, 1999)
+        {
+            Tags = [new TitleTag(TitleFields.Keywords, "heist")],
+            Votes = new VoteRange(100, 200, RatingSource.Imdb),
+        };
+
+        var json = filter.ToJson();
+        var read = TitleFilter.FromJson(json)!;
+
+        Assert.Equal(json, read.ToJson());
+        Assert.Equal(filter with { Tags = [] }, read with { Tags = [] });
+        Assert.Equal(filter.Tags, read.Tags);
+        foreach (var name in (string[])["\"Show\"", "\"Over120\"", "\"Started\"", "\"Keywords\"", "\"Imdb\""]) Assert.Contains(name, json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Json_LeavesOutWhatFiltersNothing()
+    {
+        Assert.Equal("""{"genre":"Crime"}""", new TitleFilter(Text: "  ", Genre: "Crime").ToJson());
+        Assert.Equal("{}", new TitleFilter().ToJson());
+        Assert.Empty(TitleFilter.FromJson("""{"genre":"Crime","tags":null}""")!.Tags);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("null")]
+    [InlineData("not json")]
+    [InlineData("""{"runtime":"UpTo45"}""")]
+    [InlineData("""{"seen":7}""")]
+    [InlineData("""{"tags":[{"field":"None","value":"heist"}]}""")]
+    [InlineData("""{"tags":[{"field":"Keywords","value":null}]}""")]
+    [InlineData("""{"tags":[null]}""")]
+    public void Json_ThatCannotBeRead_IsNoFilter(string? json) => Assert.Null(TitleFilter.FromJson(json));
+
+    [Fact]
+    public void IsEmpty_WithNothingToMatch()
+    {
+        Assert.True(new TitleFilter().IsEmpty);
+        Assert.True(new TitleFilter(Text: "  ").IsEmpty);
+        TitleFilter[] filters =
+        [
+            new(Text: "a"), new(Kind: TitleKind.Movie), new(Genre: "a"), new(Actor: "a"), new(Director: "a"), new(Decade: 1990), new(MinRating: 1),
+            new(Runtime: RuntimeBand.UpTo30), new(Language: "en"), new(DownloadedOnly: true), new(Seen: WatchState.Unwatched), new(YearFrom: 1),
+            new(YearTo: 1), new() { Tags = [new TitleTag(TitleFields.Keywords, "a")] }, new() { Votes = new VoteRange(1, null, RatingSource.Tmdb) },
+        ];
+        Assert.DoesNotContain(filters, filter => filter.IsEmpty);
     }
 }

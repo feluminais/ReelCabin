@@ -36,6 +36,8 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
+                <views:FilterBar x:Name="AutoAdd" DataContext="{Binding AutoAdd}" Margin="0,0,12,0" VerticalAlignment="Center"
+                                 IsVisible="{Binding $parent[views:CollectionsView].((vm:CollectionsViewModel)DataContext).ShowCollectionActions}" />
                 <Button Classes="icon" Command="{Binding NewCollectionCommand}" IsVisible="{Binding !IsOpen}"
                         ToolTip.Tip="New collection" AutomationProperties.Name="New collection">
                     <Path Classes="icon" Data="{StaticResource IconAdd}" />
@@ -69,6 +71,8 @@
             </Grid>
         </DockPanel>
 
+        <TextBlock x:Name="AutoAddLine" DockPanel.Dock="Top" Classes="muted" Text="{Binding AutoAddLine}" TextWrapping="Wrap"
+                   Margin="0,-12,0,12" IsVisible="{Binding ShowAutoAddLine}" />
         <TextBlock DockPanel.Dock="Top" Classes="muted" Text="Click a title to add it to the collection, or to take it out."
                    Margin="0,-12,0,12" IsVisible="{Binding IsAdding}" />
 

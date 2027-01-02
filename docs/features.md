@@ -88,10 +88,17 @@ Inside a collection, **Add titles** lists your library and your saved titles: ty
 or click it again to take it out. Saved titles you don't have yet are listed under **Saved**, and move up
 once their files are in your library.
 
+**Auto-add**, inside a collection, opens the filters **Movies** and **Shows** have. Library titles that match are in the
+collection, and leave it when they no longer match. The line under the collection's name lists the filters that are on. To
+start from a filtered page, choose **Save as collection** in **Filters** on **Movies** or **Shows**. Titles you add yourself
+stay whether they match or not, and a match you take out stays out until you add it again. **Clear** in **Auto-add** turns
+it off and leaves only the titles you added.
+
 Drag a title inside a collection to put it where you want it, and drag a collection on the **Collections** page the same
 way. **Sort** switches between **Custom**, the order you made, and **Name**; sorting by name keeps the custom order for
-when you switch back. Titles you never moved go newest first, and a title you add goes to the end. On **Movies** and
-**Shows**, dragging a title, or a selection, shows your collections in a strip at the bottom: drop it on one to add it.
+when you switch back. Titles you never moved go newest first. A title you add goes to the end, before the matches of
+**Auto-add** you haven't moved. On **Movies** and **Shows**, dragging a title, or a selection, shows your collections in a
+strip at the bottom: drop it on one to add it.
 
 **Movies** and **Shows** have a **Custom** sort too. It starts in the order the titles were added, newest first, and
 dragging a title there moves it. A title added later goes to the top.

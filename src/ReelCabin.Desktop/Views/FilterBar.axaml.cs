@@ -14,7 +14,7 @@ public partial class FilterBar : UserControl
     }
 
     // Closing the panel during the click would take the button away before its command runs.
-    private void OnFindOnlineClick(object? sender, RoutedEventArgs e) => Dispatcher.UIThread.Post(() => FiltersButton.Flyout?.Hide());
+    private void OnLeavingClick(object? sender, RoutedEventArgs e) => Dispatcher.UIThread.Post(() => FiltersButton.Flyout?.Hide());
 
     // Escape in the filter clears what was typed. With nothing typed it is left for the layers outside.
     private void OnFilterKeyDown(object? sender, KeyEventArgs e)

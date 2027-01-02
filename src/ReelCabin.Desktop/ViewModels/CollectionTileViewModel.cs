@@ -17,6 +17,7 @@ public sealed partial class CollectionTileViewModel : PosterItemViewModel
     {
         Id = source.Id;
         Count = source.Count;
+        IsAuto = source.IsAuto;
         Photo = photo;
         Previews = previews;
         _open = open;
@@ -26,7 +27,10 @@ public sealed partial class CollectionTileViewModel : PosterItemViewModel
 
     public int Count { get; }
 
-    public string CountText => Plural.Of(Count, "title");
+    /// <summary>It adds titles by itself.</summary>
+    public bool IsAuto { get; }
+
+    public string CountText => Plural.Of(Count, "title") + (IsAuto ? " · Auto" : "");
 
     /// <summary>The photo chosen for the tile, which it shows in place of the previews. Null when there is none.</summary>
     public PosterCardViewModel? Photo { get; }
@@ -60,7 +64,8 @@ public sealed partial class CollectionTileViewModel : PosterItemViewModel
             .Concat(saved.Where(e => e.PosterPath is not null).Select(e => PosterCardViewModel.For(e, loader, _ => { }, _ => { })))
             .Take(PreviewCount).ToList();
         var source = new TileSource(
-            collection.Id, collection.Name, collection.Titles.Count + saved.Count, collection.PosterPath ?? string.Join('|', shown.Select(c => c.PosterPath)));
+            collection.Id, collection.Name, collection.Titles.Count + saved.Count, collection.PosterPath ?? string.Join('|', shown.Select(c => c.PosterPath)),
+            collection.Filter is not null);
         if (previous is not null && previous.Source.Equals(source)) return previous;
 
         foreach (var card in photo is null ? shown : [photo])
@@ -93,5 +98,5 @@ public sealed partial class CollectionTileViewModel : PosterItemViewModel
 
     protected override void OnOpen() => _open(this);
 
-    private sealed record TileSource(int Id, string Name, int Count, string Posters);
+    private sealed record TileSource(int Id, string Name, int Count, string Posters, bool IsAuto);
 }

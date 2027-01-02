@@ -53,7 +53,7 @@ public sealed class SchemaV30Tests : IDisposable
         SqliteConnection.ClearAllPools();
 
         var upgraded = new LibraryDatabase(DbPath);
-        using (var connection = upgraded.Open()) Assert.Equal(32, connection.ExecuteScalar<int>("PRAGMA user_version"));
+        using (var connection = upgraded.Open()) Assert.Equal(33, connection.ExecuteScalar<int>("PRAGMA user_version"));
         Assert.Equal(
             [
                 new SavedTitle(20, TitleKind.Show, new DateTime(2026, 4, 2, 0, 0, 0, DateTimeKind.Utc)),

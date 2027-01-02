@@ -12,6 +12,9 @@ namespace ReelCabin.Core.Storage;
 public sealed record CollectionRow(int Id, string Name, int Position = 0, string? PosterPath = null, int Revision = 1)
 {
     public CollectionLook Look { get; init; } = new();
+
+    /// <summary>What matches it is in the collection too. Null when only what was added by hand is.</summary>
+    public TitleFilter? Filter { get; init; }
 }
 
 /// <summary>
@@ -27,6 +30,11 @@ public sealed class CollectionChangedException() : Exception("The change was not
 public sealed record CollectionMember(
     int CollectionId, int TitleId, int Position = 0, int? Key = null, TitleKind Kind = TitleKind.Movie, bool InLibrary = false);
 
+/// <summary>What was done by hand to a title that a collection's filter matches, or did once.</summary>
+/// <param name="Position">Its place among the members' places. Null when it was never moved.</param>
+/// <param name="LeftOut">It was taken out, and stays out while it matches.</param>
+public sealed record CollectionMatch(int CollectionId, int TitleId, int? Position, bool LeftOut);
+
 /// <summary>
 /// Collections: named groups of titles that exist only in the database. A title can be in several, and a collection
 /// can be empty. A collection holds library titles, saved titles and archived ones, all by their <c>titles</c> row. A
@@ -38,7 +46,12 @@ public sealed record CollectionMember(
 /// edit can name the revision it was made on, and is refused with <see cref="CollectionChangedException"/> when it would
 /// undo or misread a later change: a new name or a change of titles when the collection was renamed since, and a
 /// delete when its name or titles changed since. Adding and taking out titles never clash with each other: both end
-/// with what was asked for. The order, the picture, the look and edits that name no revision are not checked, the last one stays.
+/// with what was asked for. The order, the picture, the look, the filter and edits that name no revision are not
+/// checked, the last one stays.
+/// </para>
+/// <para>
+/// A collection can keep a filter (Auto-add). The titles that match are not stored here: <see cref="LocalLibrary"/> works
+/// them out, and passes what it found to the edits. Only what was done to a match by hand is (<see cref="Matches"/>).
 /// </para>
 /// </summary>
 /// <param name="db">The library's database.</param>
@@ -55,10 +68,11 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
     {
         using var connection = db.Open();
         return connection.Query<Row>(
-                "SELECT id, name, position, poster_path AS PosterPath, color, blur, revision FROM collections WHERE user_id = @userId ORDER BY id", new { userId })
+                "SELECT id, name, position, poster_path AS PosterPath, color, blur, revision, filter FROM collections WHERE user_id = @userId ORDER BY id", new { userId })
             .Select(r => new CollectionRow((int)r.Id, r.Name, (int)r.Position, r.PosterPath, (int)r.Revision)
             {
                 Look = new CollectionLook { Color = r.Color, Blur = (int?)r.Blur },
+                Filter = TitleFilter.FromJson(r.Filter),
             })
             .ToList();
     }
@@ -79,9 +93,19 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
             .ToList();
     }
 
+    public IReadOnlyList<CollectionMatch> Matches()
+    {
+        using var connection = db.Open();
+        return connection.Query<MatchRow>(
+                $"SELECT collection_id AS CollectionId, title_id AS TitleId, position, left_out AS LeftOut FROM collection_matches WHERE {Own}", new { userId })
+            .Select(r => new CollectionMatch((int)r.CollectionId, (int)r.TitleId, (int?)r.Position, r.LeftOut))
+            .ToList();
+    }
+
     /// <summary>Makes a collection holding the titles. None makes an empty one. Returns its id.</summary>
+    /// <param name="filter">What matches it is in the collection too.</param>
     /// <exception cref="ArgumentException">The name is blank.</exception>
-    public int Create(string name, IReadOnlyCollection<int> titleIds)
+    public int Create(string name, IReadOnlyCollection<int> titleIds, TitleFilter? filter = null)
     {
         var text = Clean(name);
         using var connection = db.Open();
@@ -92,11 +116,11 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
 
         var id = connection.ExecuteScalar<int>(
             """
-            INSERT INTO collections(user_id, name, position)
-            SELECT @userId, @text, 1 + COALESCE(MAX(position), 0) FROM collections WHERE user_id = @userId
+            INSERT INTO collections(user_id, name, filter, position)
+            SELECT @userId, @text, @filter, 1 + COALESCE(MAX(position), 0) FROM collections WHERE user_id = @userId
             RETURNING id
             """,
-            new { userId, text }, transaction);
+            new { userId, text, filter = JsonOf(filter) }, transaction);
         Put(connection, transaction, id, titleIds);
         transaction.Commit();
         return id;
@@ -163,23 +187,51 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
             throw Unknown(id);
     }
 
+    /// <summary>
+    /// Sets what the collection adds by itself. Null, or a filter that asks for nothing, turns that off. The titles added
+    /// by hand stay, and so does what was done by hand to the matches: a title taken out is out of the next filter's too.
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no such collection.</exception>
+    public void SetFilter(int id, TitleFilter? filter)
+    {
+        using var connection = db.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        Require(connection, transaction, id);
+        if (connection.Execute(
+                "UPDATE collections SET filter = @filter WHERE id = @id AND filter IS NOT @filter", new { id, filter = JsonOf(filter) }, transaction) > 0)
+            Bump(connection, transaction, id);
+        transaction.Commit();
+    }
+
     /// <summary>Adds the titles to the collection. They stay in the other collections they are in.</summary>
+    /// <param name="matching">
+    /// The titles its filter matches. One of them that was taken out goes back to its place, and one that is in already
+    /// stays as it is: neither becomes a title added by hand.
+    /// </param>
     /// <exception cref="ArgumentException">There is no such collection.</exception>
     /// <exception cref="CollectionChangedException">It was renamed after <paramref name="revision"/>.</exception>
-    public void Add(int id, IReadOnlyCollection<int> titleIds, int? revision = null)
+    public void Add(int id, IReadOnlyCollection<int> titleIds, int? revision = null, IReadOnlySet<int>? matching = null)
     {
         using var connection = db.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
         Require(connection, transaction, id);
         RequireSameName(connection, transaction, id, revision);
-        if (Put(connection, transaction, id, titleIds) > 0) Bump(connection, transaction, id);
+        var added = Put(connection, transaction, id, titleIds.Where(titleId => matching?.Contains(titleId) != true).ToList());
+        foreach (var titleId in titleIds.Where(titleId => matching?.Contains(titleId) == true))
+        {
+            added += connection.Execute(
+                "UPDATE collection_matches SET left_out = 0 WHERE collection_id = @id AND title_id = @titleId AND left_out = 1", new { id, titleId }, transaction);
+        }
+
+        if (added > 0) Bump(connection, transaction, id);
         transaction.Commit();
     }
 
     /// <summary>Takes the titles out of the collection.</summary>
+    /// <param name="matching">The titles its filter matches. They are marked left out, or the filter would put them back.</param>
     /// <exception cref="ArgumentException">There is no such collection.</exception>
     /// <exception cref="CollectionChangedException">It was renamed after <paramref name="revision"/>.</exception>
-    public void Remove(int id, IReadOnlyCollection<int> titleIds, int? revision = null)
+    public void Remove(int id, IReadOnlyCollection<int> titleIds, int? revision = null, IReadOnlySet<int>? matching = null)
     {
         using var connection = db.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -188,8 +240,18 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         var removed = 0;
         foreach (var titleId in titleIds)
         {
+            var place = connection.ExecuteScalar<int?>(
+                "DELETE FROM collection_titles WHERE collection_id = @id AND title_id = @titleId RETURNING position", new { id, titleId }, transaction);
+            if (place is not null) removed++;
+            if (matching?.Contains(titleId) != true) continue;
+
             removed += connection.Execute(
-                "DELETE FROM collection_titles WHERE collection_id = @id AND title_id = @titleId", new { id, titleId }, transaction);
+                """
+                INSERT INTO collection_matches(collection_id, title_id, position, left_out)
+                SELECT @id, id, @place, 1 FROM titles WHERE id = @titleId
+                ON CONFLICT DO UPDATE SET left_out = 1, position = COALESCE(excluded.position, position) WHERE left_out = 0
+                """,
+                new { id, titleId, place }, transaction);
         }
 
         if (removed > 0) Bump(connection, transaction, id);
@@ -207,6 +269,7 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         var added = connection.Execute(
             $"INSERT OR IGNORE INTO collection_titles(collection_id, title_id, position) SELECT @id, id, {NextPlace} FROM titles WHERE {ByKey}",
             new { id, kind = TitleStore.KindText(kind), tmdbId }, transaction);
+        ForgetMatches(connection, transaction, id);
         if (added > 0) Bump(connection, transaction, id);
         transaction.Commit();
     }
@@ -239,7 +302,7 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         transaction.Commit();
     }
 
-    /// <summary>Puts the collection's titles in this order. A title that is not named keeps its place.</summary>
+    /// <summary>Puts the collection's titles, added by hand or matching, in this order. A title that is not named keeps its place.</summary>
     /// <exception cref="ArgumentException">There is no such collection.</exception>
     public void ReorderTitles(int id, IReadOnlyList<int> titleIds)
     {
@@ -248,9 +311,17 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         Require(connection, transaction, id);
         for (var i = 0; i < titleIds.Count; i++)
         {
+            var title = new { id, titleId = titleIds[i], place = i + 1 };
+            if (connection.Execute(
+                    "UPDATE collection_titles SET position = @place WHERE collection_id = @id AND title_id = @titleId", title, transaction) > 0) continue;
+
             connection.Execute(
-                "UPDATE collection_titles SET position = @place WHERE collection_id = @id AND title_id = @titleId",
-                new { id, titleId = titleIds[i], place = i + 1 }, transaction);
+                """
+                INSERT INTO collection_matches(collection_id, title_id, position)
+                SELECT c.id, t.id, @place FROM collections c JOIN titles t ON t.id = @titleId WHERE c.id = @id AND c.filter IS NOT NULL
+                ON CONFLICT DO UPDATE SET position = excluded.position
+                """,
+                title, transaction);
         }
 
         transaction.Commit();
@@ -276,7 +347,7 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
     /// <summary>
     /// A title's files moved to another title (a fixed match, or a file named only after itself being identified).
     /// When none is left on it, the other title takes its place in each collection, and leaves the ones the other title
-    /// is in already.
+    /// is in already. Taken out of a filter's matches, it stays out as the other title.
     /// </summary>
     internal static void Follow(SqliteConnection connection, SqliteTransaction transaction, int fromTitleId, int toTitleId) =>
         connection.Execute(
@@ -285,6 +356,9 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
             WHERE title_id = @fromTitleId
               AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = @fromTitleId);
             DELETE FROM collection_titles
+            WHERE title_id = @fromTitleId
+              AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = @fromTitleId);
+            UPDATE OR IGNORE collection_matches SET title_id = @toTitleId
             WHERE title_id = @fromTitleId
               AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = @fromTitleId);
             """,
@@ -297,7 +371,18 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
     private const string ByKey = "kind = @kind AND tmdb_id = @tmdbId";
 
     // The place after the last one in the collection @id.
-    private const string NextPlace = "(SELECT 1 + COALESCE(MAX(position), 0) FROM collection_titles WHERE collection_id = @id)";
+    private const string NextPlace =
+        """
+        (SELECT 1 + COALESCE(MAX(position), 0) FROM (
+            SELECT position FROM collection_titles WHERE collection_id = @id UNION ALL SELECT position FROM collection_matches WHERE collection_id = @id))
+        """;
+
+    private static string? JsonOf(TitleFilter? filter) => filter is { IsEmpty: false } ? filter.ToJson() : null;
+
+    // A title added by hand has its place in collection_titles, and nothing else to remember.
+    private static void ForgetMatches(SqliteConnection connection, SqliteTransaction transaction, int id) => connection.Execute(
+        "DELETE FROM collection_matches WHERE collection_id = @id AND title_id IN (SELECT title_id FROM collection_titles WHERE collection_id = @id)",
+        new { id }, transaction);
 
     /// <returns>How many titles were not in the collection yet.</returns>
     private static int Put(SqliteConnection connection, SqliteTransaction transaction, int id, IReadOnlyCollection<int> titleIds)
@@ -310,6 +395,7 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
                 new { id, titleId }, transaction);
         }
 
+        ForgetMatches(connection, transaction, id);
         return added;
     }
 
@@ -350,6 +436,15 @@ public sealed class CollectionStore(LibraryDatabase db, int userId = LibraryData
         public string? Color { get; set; }
         public long? Blur { get; set; }
         public long Revision { get; set; }
+        public string? Filter { get; set; }
+    }
+
+    private sealed class MatchRow
+    {
+        public long CollectionId { get; set; }
+        public long TitleId { get; set; }
+        public long? Position { get; set; }
+        public bool LeftOut { get; set; }
     }
 
     private sealed class MemberRow

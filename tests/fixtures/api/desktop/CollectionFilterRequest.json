@@ -1,0 +1,28 @@
+{
+  "filter": {
+    "text": "heat",
+    "kind": "Movie",
+    "genre": "Crime",
+    "actor": "Al Pacino",
+    "director": "Michael Mann",
+    "decade": 1990,
+    "minRating": 7,
+    "runtime": "Over120",
+    "language": "en",
+    "downloadedOnly": true,
+    "seen": "Started",
+    "yearFrom": 1991,
+    "yearTo": 1999,
+    "tags": [
+      {
+        "field": "Keywords",
+        "value": "heist"
+      }
+    ],
+    "votes": {
+      "min": 100,
+      "max": 200000,
+      "source": "Imdb"
+    }
+  }
+}
