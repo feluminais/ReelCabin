@@ -25,6 +25,9 @@ internal sealed class FakeLibrary : IOwnerLibrary
 
     public List<ContinueItem> Continue { get; } = [];
 
+    /// <summary>What <see cref="Upcoming"/> answers with, from the day it is asked from.</summary>
+    public List<UpcomingEpisode> Coming { get; } = [];
+
     /// <summary>The titles of both kinds. <see cref="Titles"/> filters and sorts them the way the real library does.</summary>
     public List<TitleCard> TitleCards { get; } = [];
 
@@ -52,6 +55,9 @@ internal sealed class FakeLibrary : IOwnerLibrary
 
     public static ContinueItem Resume(int titleId, string name, string? episode = null, string? poster = null, double position = 600, double duration = 6000) =>
         new(titleId, titleId * 10, TitleKind.Movie, name, episode, null, poster, position, duration, false, false, new DateTime(2026, 2, 1).AddMinutes(titleId));
+
+    public static UpcomingEpisode Airs(int titleId, string name, DateOnly day, string episode = "S02E05", string? poster = null) =>
+        new(Card(titleId, name, TitleKind.Show, 2020, poster), episode, day);
 
     public static ReviewItem ReviewFile(int fileId, string name) =>
         new(fileId, name, name, name, null, MediaKind.Movie, null, [], false, []);
@@ -102,6 +108,12 @@ internal sealed class FakeLibrary : IOwnerLibrary
         OnQuery?.Invoke(nameof(RecentlyAdded));
         lock (Limits) Limits.Add((nameof(RecentlyAdded), limit));
         return Recent.Where(c => kind is null || c.Kind == kind).OrderByDescending(c => c.DateAdded).Take(limit).ToList();
+    }
+
+    public IReadOnlyList<UpcomingEpisode> Upcoming(DateOnly from, int limit)
+    {
+        OnQuery?.Invoke(nameof(Upcoming));
+        return Coming.Where(u => u.AirDate >= from && u.AirDate <= from.AddDays(UpcomingEpisode.Days)).OrderBy(u => u.AirDate).Take(limit).ToList();
     }
 
     public IReadOnlyList<TitleCard> Titles(TitleKind kind, TitleSort sort, bool includeHidden)

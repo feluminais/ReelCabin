@@ -653,6 +653,7 @@ public sealed class SearchServiceTests : IDisposable
         public void RestoreRecent(int titleId) => throw new NotSupportedException();
         public void ResetTitles(IReadOnlyCollection<int> titleIds) => throw new NotSupportedException();
         public IReadOnlyList<TitleCard> RecentlyAdded(int limit, TitleKind? kind = null) => throw new NotSupportedException();
+        public IReadOnlyList<UpcomingEpisode> Upcoming(DateOnly from, int limit) => throw new NotSupportedException();
         public IReadOnlyList<TitleCard> Titles(TitleKind kind, TitleSort sort, bool includeHidden) => _cards.Where(c => c.Kind == kind).ToList();
 
         public TitleDetailsView? Title(int titleId) => throw new NotSupportedException();

@@ -162,6 +162,15 @@ public sealed record ContinueItem(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int TmdbVotes = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ImdbVotes = 0);
 
+/// <summary>A show of the library with its next episode to come out, for Home's Upcoming row.</summary>
+/// <param name="EpisodeLabel">"S02E05", or "S02E05-E06" when several come out that day.</param>
+/// <param name="AirDate">A calendar day, as the source gives it, with no time and no time zone.</param>
+public sealed record UpcomingEpisode(TitleCard Show, string EpisodeLabel, DateOnly AirDate)
+{
+    /// <summary>How many days ahead the row looks.</summary>
+    public const int Days = 14;
+}
+
 /// <param name="PickedByHand">A file is on this title because of a "Fix match" pick, which <see cref="ILibrary.ForgetMatch"/> takes back.</param>
 /// <param name="ShowMarkedWatched">The show is marked watched as a whole. The episodes say what each of them is.</param>
 /// <param name="CanRemoveMissing">Every file is missing from a folder the last scan could read, so <see cref="ILibrary.RemoveMissing"/> applies.</param>

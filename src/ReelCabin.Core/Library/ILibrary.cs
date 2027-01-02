@@ -51,6 +51,14 @@ public interface ILibrary
     /// <summary>Takes back <see cref="DismissRecent"/> for this viewer.</summary>
     void RestoreRecent(int titleId);
 
+    /// <summary>
+    /// The library's shows with an episode out on <paramref name="from"/> or in the <see cref="UpcomingEpisode.Days"/>
+    /// days after it, soonest first, each with its next one only. Specials are left out, and so are episodes that are
+    /// hidden or have a file already.
+    /// </summary>
+    /// <param name="from">Today where the row is shown: the day changes there at its own midnight.</param>
+    IReadOnlyList<UpcomingEpisode> Upcoming(DateOnly from, int limit);
+
     IReadOnlyList<TitleCard> Titles(TitleKind kind, TitleSort sort, bool includeHidden);
 
     /// <summary>

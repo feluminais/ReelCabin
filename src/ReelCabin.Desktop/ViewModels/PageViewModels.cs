@@ -115,7 +115,7 @@ public sealed record PageActions(Action<int> OpenTitle, Action<int> PlayFile, Ac
 public sealed record HomeShelfType(string Label, TitleKind? Kind);
 
 /// <summary>
-/// Home: the "Continue watching" and "Recently added" rows, the first-run prompts when there is no folder ("Add a
+/// Home: the "Continue watching", "Recently added" and "Upcoming" rows, the first-run prompts when there is no folder ("Add a
 /// folder", and "Add TMDB key" while there is no key), or why the library can't be opened. Nothing shows until the first load, which runs once the database is open.
 /// </summary>
 public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPage
@@ -134,11 +134,14 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     private readonly ActivityHub _hub;
     private readonly CardMenu? _menu;
     private readonly RatingSwitches? _ratings;
+    private readonly TimeProvider _time;
+    private readonly ITimer _midnight;
     private IReadOnlyDictionary<string, PosterCardViewModel> _known = new Dictionary<string, PosterCardViewModel>();
+    private DateOnly _shownDay;
 
     public HomeViewModel(
         ILibrary library, ActivityHub hub, PosterLoader posters, PageActions actions, Action addFolder, Action addKey,
-        AppCapabilities? capabilities = null, CardMenu? menu = null, RatingSwitches? ratings = null)
+        AppCapabilities? capabilities = null, CardMenu? menu = null, RatingSwitches? ratings = null, TimeProvider? time = null)
         : base("Home")
     {
         _library = library;
@@ -149,6 +152,8 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
         _addKey = addKey;
         _menu = menu;
         _ratings = ratings;
+        _time = time ?? TimeProvider.System;
+        _midnight = _time.CreateTimer(_ => Dispatcher.UIThread.Post(() => _ = CheckDayAsync()), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _query = new BackgroundQuery(hub, "Home", NoteLoadFailed, capabilities);
         SyncStatus(hub.Current);
         _ = new StatusFeed(hub, SyncStatus);
@@ -160,7 +165,7 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     {
         var from = items.Count > 0 ? items[0] : null;
         var place = from is PosterCardViewModel card
-            ? Math.Max(ContinueWatching.ToList().IndexOf(card), RecentlyAdded.ToList().IndexOf(card))
+            ? new[] { ContinueWatching, RecentlyAdded, Upcoming }.Max(row => row.ToList().IndexOf(card))
             : 0;
         await RefreshAsync();
         FocusRequested?.Invoke(from?.Key, place);
@@ -233,6 +238,13 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
     [NotifyPropertyChangedFor(nameof(NothingAdded), nameof(ShowNothingAdded), nameof(ShowBusy), nameof(ReserveRecentSpace))]
     public partial IReadOnlyList<PosterCardViewModel> RecentlyAdded { get; private set; } = [];
 
+    /// <summary>The shows with an episode out today or in the next two weeks. The row is there only while it has one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpcoming))]
+    public partial IReadOnlyList<PosterCardViewModel> Upcoming { get; private set; } = [];
+
+    public bool HasUpcoming => Upcoming.Count > 0;
+
     /// <summary>"Scanning folders…" or "Identifying 3 files…" while the library is filling. Null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowNothingAdded), nameof(ShowBusy))]
@@ -280,25 +292,53 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
         if (IsLoaded) _ = RefreshAsync();
     }
 
+    // The clock of this PC, also for a library on another one: "Today" is the day the person in front of it has.
+    private DateOnly Today => DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+
+    /// <summary>
+    /// Reloads when the day is no longer the one the Upcoming row was made for. A timer calls it at midnight, and the
+    /// window when it is used again, since a timer stands still while the PC sleeps.
+    /// </summary>
+    public Task CheckDayAsync()
+    {
+        if (!IsLoaded) return Task.CompletedTask;
+        if (Today != _shownDay) return RefreshAsync();
+
+        WaitForMidnight();
+        return Task.CompletedTask;
+    }
+
+    private void WaitForMidnight()
+    {
+        var midnight = _shownDay.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var wait = new DateTimeOffset(midnight, _time.LocalTimeZone.GetUtcOffset(midnight)) - _time.GetUtcNow();
+        _midnight.Change(wait > TimeSpan.Zero ? wait : TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+    }
+
     public override Task RefreshAsync()
     {
         var known = _known;
         var continueKind = ContinueType.Kind;
         var recentKind = RecentType.Kind;
-        return _query.RunAsync(() => Load(known, continueKind, recentKind), data =>
+        var today = Today;
+        return _query.RunAsync(() => Load(known, continueKind, recentKind, today), data =>
         {
             HasNoFolders = data.NoFolders;
             if (!PosterCards.SameCards(ContinueWatching, data.ContinueWatching)) ContinueWatching = data.ContinueWatching;
             if (!PosterCards.SameCards(RecentlyAdded, data.RecentlyAdded)) RecentlyAdded = data.RecentlyAdded;
-            _known = PosterCards.Index(data.ContinueWatching.Concat(data.RecentlyAdded));
+            if (!PosterCards.SameCards(Upcoming, data.Upcoming)) Upcoming = data.Upcoming;
+            _known = PosterCards.Index(data.ContinueWatching.Concat(data.RecentlyAdded).Concat(data.Upcoming));
+            _shownDay = today;
+            WaitForMidnight();
             IsLoaded = true;
         });
     }
 
     // Thread pool. Folders() checks each folder's path, which can take seconds on a sleeping or network drive.
-    private HomeData Load(IReadOnlyDictionary<string, PosterCardViewModel> known, TitleKind? continueKind, TitleKind? recentKind)
+    private HomeData Load(
+        IReadOnlyDictionary<string, PosterCardViewModel> known, TitleKind? continueKind, TitleKind? recentKind, DateOnly today)
     {
-        if (_library.Folders().Count == 0) return new HomeData(true, [], []);
+        if (_library.Folders().Count == 0) return new HomeData(true, [], [], []);
 
         var visible = _ratings?.Current ?? RatingVisibility.All;
         var playing = PosterCards.Build(_library.ContinueWatching(RowLimit, continueKind), known,
@@ -309,7 +349,10 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
             card => WithMenu(PosterCardViewModel.Recent(card, _posters, _actions, c => PosterCards.Dismiss(_library, _hub, c.TitleId),
                     waiting: _hub.Current.IdentificationPause)
                 .Limit(visible, RatingPlace.RecentlyAdded)));
-        return new HomeData(false, playing, added);
+        var coming = PosterCards.Build(_library.Upcoming(today, RowLimit), known,
+            item => WithMenu(PosterCardViewModel.For(item, today, _posters, card => _actions.OpenTitle(card.TitleId))
+                .Limit(visible, RatingPlace.Cards)));
+        return new HomeData(false, playing, added, coming);
     }
 
     private PosterCardViewModel WithMenu(PosterCardViewModel card)
@@ -318,5 +361,7 @@ public sealed partial class HomeViewModel : PageViewModel, IServerPage, ICardPag
         return card;
     }
 
-    private sealed record HomeData(bool NoFolders, IReadOnlyList<PosterCardViewModel> ContinueWatching, IReadOnlyList<PosterCardViewModel> RecentlyAdded);
+    private sealed record HomeData(
+        bool NoFolders, IReadOnlyList<PosterCardViewModel> ContinueWatching, IReadOnlyList<PosterCardViewModel> RecentlyAdded,
+        IReadOnlyList<PosterCardViewModel> Upcoming);
 }

@@ -4,8 +4,8 @@ namespace ReelCabin.Core.Settings;
 
 /// <summary>
 /// Where a rating shows. <see cref="Elsewhere"/> is everything that is not a card: a title's page, search, the episode
-/// graph. <see cref="Cards"/> is cards with no place switch of their own: collections, Saved, a person's page, "More
-/// like this", online results.
+/// graph. <see cref="Cards"/> is cards with no place switch of their own: Upcoming, collections, Saved, a person's page,
+/// "More like this", online results.
 /// </summary>
 public enum RatingPlace
 {

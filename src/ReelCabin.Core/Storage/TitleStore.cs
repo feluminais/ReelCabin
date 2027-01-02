@@ -327,6 +327,26 @@ public sealed class TitleStore(LibraryDatabase db, TimeProvider? timeProvider = 
             .ToList();
     }
 
+    /// <summary>
+    /// The regular episodes (season above 0) of every title that come out from the first day to the last, both
+    /// included, by day, season and number.
+    /// </summary>
+    public IReadOnlyList<(int TitleId, int Id, int Season, int Number, DateOnly Day)> EpisodesBetween(DateOnly first, DateOnly last)
+    {
+        using var connection = db.Open();
+        return connection.Query<(long TitleId, long Id, long Season, long Number, string AirDate)>(
+                "SELECT title_id, id, season, number, air_date FROM episodes " +
+                "WHERE season > 0 AND air_date BETWEEN @first AND @last ORDER BY air_date, season, number",
+                new
+                {
+                    first = first.ToString(DateFormat, CultureInfo.InvariantCulture),
+                    last = last.ToString(DateFormat, CultureInfo.InvariantCulture),
+                })
+            .Select(r => ((int)r.TitleId, (int)r.Id, (int)r.Season, (int)r.Number,
+                DateOnly.ParseExact(r.AirDate, DateFormat, CultureInfo.InvariantCulture)))
+            .ToList();
+    }
+
     /// <summary>The stored season numbers of a title, ascending.</summary>
     public IReadOnlyList<int> StoredSeasons(int titleId)
     {

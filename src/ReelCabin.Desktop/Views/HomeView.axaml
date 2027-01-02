@@ -198,6 +198,43 @@
                         </Panel>
                     </Panel>
                 </StackPanel>
+
+                <!-- Last, because it comes and goes: the two rows above keep their place. -->
+                <StackPanel x:Name="UpcomingShelf" Spacing="12" IsVisible="{Binding HasUpcoming}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <Button x:Name="UpcomingPrevious" Classes="icon" ToolTip.Tip="Previous (Z)" AutomationProperties.Name="Previous">
+                                <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
+                            </Button>
+                            <Button x:Name="UpcomingNext" Classes="icon" ToolTip.Tip="Next (C)" AutomationProperties.Name="Next">
+                                <Path Classes="icon" Data="{StaticResource IconChevronRight}" />
+                            </Button>
+                        </StackPanel>
+                        <TextBlock Classes="pageTitle" Text="Upcoming" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Panel x:Name="UpcomingEdges" Background="Transparent">
+                        <ScrollViewer x:Name="UpcomingRow" Classes="row" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="UpcomingItems" ItemsSource="{Binding Upcoming}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource PosterGap}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <!-- As tall as the posters, so the strips line up with them. -->
+                        <Panel Height="{DynamicResource PosterHeight}" VerticalAlignment="Top">
+                            <Button x:Name="UpcomingEdgePrevious" Classes="rowEdge previous" HorizontalAlignment="Left"
+                                    AutomationProperties.Name="Previous">
+                                <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
+                            </Button>
+                            <Button x:Name="UpcomingEdgeNext" Classes="rowEdge next" HorizontalAlignment="Right"
+                                    AutomationProperties.Name="Next">
+                                <Path Classes="icon" Data="{StaticResource IconChevronRight}" />
+                            </Button>
+                        </Panel>
+                    </Panel>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </Panel>

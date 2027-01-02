@@ -113,7 +113,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             },
             _capabilities,
             _cards,
-            titles.Ratings);
+            titles.Ratings,
+            _time);
         _reviewCount = new BackgroundQuery(hub, "the review count");
         StatusBar = statusBar;
         Activity = activity;
@@ -444,6 +445,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>This PC has library folders to scan. The status bar offers it then.</summary>
     public bool CanRescan => _rescanAll is not null;
+
+    /// <summary>The window is used again, maybe on another day than it was last: see <see cref="HomeViewModel.CheckDayAsync"/>.</summary>
+    public void CheckDay() => _ = _home.CheckDayAsync();
 
     // The status bar's button and the palette's "Rescan library": one call on the thread pool. The scans report
     // through the status bar.

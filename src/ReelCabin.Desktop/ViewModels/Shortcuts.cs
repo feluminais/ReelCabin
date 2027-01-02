@@ -51,6 +51,10 @@ public static class Shortcuts
 
     public static Shortcut RecentNext { get; } = new("Recently added: next titles", "D");
 
+    public static Shortcut UpcomingBack { get; } = new("Upcoming: previous titles", "Z");
+
+    public static Shortcut UpcomingNext { get; } = new("Upcoming: next titles", "C");
+
     // PosterHost
     public static Shortcut Menu { get; } = new("Open the menu", "Menu", "Shift+F10");
 
@@ -89,7 +93,7 @@ public static class Shortcuts
             new("One frame back or forward, while paused", ",", "."),
             new("Close the panel, leave full screen, then close the player", "Esc"),
         ]),
-        new("Home", [ContinueBack, ContinueNext, RecentBack, RecentNext]),
+        new("Home", [ContinueBack, ContinueNext, RecentBack, RecentNext, UpcomingBack, UpcomingNext]),
         new("Posters", [Menu]),
         new("Movies, Shows, lists and collections",
         [

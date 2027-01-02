@@ -3,13 +3,16 @@
 ## Browse and search
 
 - Home shows what you started, the next episode of what you finished, and what was added recently. `Q` and `E`
-  page through Continue watching, `A` and `D` through Recently added.
+  page through Continue watching, `A` and `D` through Recently added, `Z` and `C` through Upcoming.
+- **Upcoming** on Home lists the shows in the library that have an episode coming out today or in the next 14 days. Each
+  card shows the next episode and its day, or a range such as `S02E01-E03` when several come out together. Specials,
+  hidden episodes and episodes you have a file of are left out. With nothing coming out, there is no row.
 - A title you stopped less than 3 minutes in, or less than 5% into a video under an hour, stays off Continue watching. It
   still resumes from its own page.
 - With two versions of a show, such as 1080p and 4K, the next episode is the version you were watching when that version has
   it.
-- The window opens sized to show five titles in each Home row at your UI and tile sizes, or fewer on a small screen. Once
-  you resize or maximise it, it opens the way you left it.
+- The window opens sized to show five titles in each Home row and the first two rows whole, at your UI and tile sizes, or
+  fewer titles on a small screen. Once you resize or maximise it, it opens the way you left it.
 - `Ctrl+F` opens one search box over your library (instant, works offline) and over TMDB, so you can read the
   description and rating of a show outside your library. Without a TMDB key it searches OMDb, or Wikidata when that is
   turned on. Type `>` for commands such as *Rescan library*. With nothing typed it lists your last 20 searches. A

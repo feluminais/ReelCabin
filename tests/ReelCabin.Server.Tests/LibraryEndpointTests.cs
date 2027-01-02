@@ -77,7 +77,8 @@ public sealed class LibraryEndpointTests
     }
 
     /// <summary>The lists a viewer reads again after each change.</summary>
-    public static TheoryData<string> Reread => new("titles?kind=movie", "recent", "continue", "collections", "saved", "titles/1", "titles/1/similar");
+    public static TheoryData<string> Reread => new(
+        "titles?kind=movie", "recent", "upcoming?from=2027-01-02", "continue", "collections", "saved", "titles/1", "titles/1/similar");
 
     // A library of 25,000 titles is 7 MB of text, and 2.5 MB compressed.
     [Theory]
@@ -292,6 +293,46 @@ public sealed class LibraryEndpointTests
 
         Assert.Equal(["Heat"], viewer.Select(t => t.Name));
         Assert.Equal(2, owner.Count);
+    }
+
+    [Fact]
+    public async Task Upcoming_FollowsViewerFolders_FromTheDayTheViewerNames()
+    {
+        await using var world = await World.CreateAsync();
+        await AddShowAsync(world, world.Open, "Open show", 401, new DateOnly(2027, 1, 3));
+        await AddShowAsync(world, world.Closed, "Closed show", 402, new DateOnly(2027, 1, 2));
+
+        var viewer = await world.GetAsync<List<UpcomingEpisode>>("/api/v1/upcoming?from=2027-01-02&limit=10");
+        var owner = await world.GetAsync<List<UpcomingEpisode>>("/api/v1/upcoming?from=2027-01-02", world.OwnerToken);
+        var later = await world.GetAsync<List<UpcomingEpisode>>("/api/v1/upcoming?from=2027-01-04", world.OwnerToken);
+
+        var item = Assert.Single(viewer);
+        Assert.Equal(("Open show", "S02E01", new DateOnly(2027, 1, 3)), (item.Show.Name, item.EpisodeLabel, item.AirDate));
+        Assert.Equal(["Closed show", "Open show"], owner.Select(u => u.Show.Name));
+        Assert.Empty(later);
+    }
+
+    // A file of the first season, and the second one starting on the day.
+    private static async Task AddShowAsync(World world, LibraryFolder folder, string name, int tmdbId, DateOnly day)
+    {
+        var show = world.Fixture.Show(name, tmdbId, episodes: 1);
+        world.Fixture.Titles.UpsertEpisodes(show, new SeasonDetails(2, [new EpisodeDetails(2, 1, "New", 45, day)]));
+        await world.Fixture.AddFileAsync(folder, $"{name}.S01E01.mkv", show, (1, 1));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?from=tomorrow")]
+    [InlineData("?from=02.01.2027")]
+    [InlineData("?from=9999-12-31")]
+    [InlineData("?from=2027-01-02&limit=0")]
+    public async Task Upcoming_BadQuery_IsBadRequest(string query)
+    {
+        await using var world = await World.CreateAsync();
+
+        var (status, _) = await world.SendAsync("GET", "/api/v1/upcoming" + query);
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
     }
 
     [Fact]

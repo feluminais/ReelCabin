@@ -85,6 +85,19 @@ public sealed class RemoteLibrary : ICollectionLibrary, IDisposable
         return [.. items.Where(item => kindOf(item) == wanted).Take(limit)];
     }
 
+    public IReadOnlyList<UpcomingEpisode> Upcoming(DateOnly from, int limit)
+    {
+        try
+        {
+            return _client.GetList<UpcomingEpisode>(string.Create(CultureInfo.InvariantCulture, $"{Limited("upcoming", limit)}&from={from:yyyy-MM-dd}"));
+        }
+        catch (ApiException e) when (e.Code == ApiErrorCode.NotFound)
+        {
+            // A server from before the row.
+            return [];
+        }
+    }
+
     // includeHidden is not sent: hidden titles never leave the owner's PC.
     public IReadOnlyList<TitleCard> Titles(TitleKind kind, TitleSort sort, bool includeHidden) =>
         _client.GetList<TitleCard>($"titles?kind={kind}&sort={sort}");

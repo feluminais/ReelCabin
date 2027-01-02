@@ -61,6 +61,31 @@ public sealed partial class LocalLibrary
             .Take(limit).ToList();
     }
 
+    public IReadOnlyList<UpcomingEpisode> Upcoming(DateOnly from, int limit)
+    {
+        if (limit <= 0) return [];
+
+        var snapshot = Snapshot();
+        var next = new Dictionary<int, (DateOnly Day, List<(int Season, int Number)> Episodes)>();
+        foreach (var episode in _titles.EpisodesBetween(from, from.AddDays(UpcomingEpisode.Days)))
+        {
+            if (!snapshot.Titles.TryGetValue(episode.TitleId, out var title) || !snapshot.IsListed(title)) continue;
+            if (IsEpisodeHidden(snapshot, episode.TitleId, episode.Id, episode.Season)) continue;
+            if (snapshot.FilesByTitle[episode.TitleId].Any(f => f.Episodes.Any(e => e.EpisodeId == episode.Id))) continue;
+
+            // They come by day, so the first day a show turns up with is its next one.
+            if (!next.TryGetValue(episode.TitleId, out var first))
+                next[episode.TitleId] = (episode.Day, [(episode.Season, episode.Number)]);
+            else if (first.Day == episode.Day)
+                first.Episodes.Add((episode.Season, episode.Number));
+        }
+
+        return Cards(snapshot, includeHidden: false, listed: title => next.ContainsKey(title.Id))
+            .Select(card => new UpcomingEpisode(card, NumbersLabel(next[card.TitleId].Episodes), next[card.TitleId].Day))
+            .OrderBy(u => u.AirDate).ThenBy(u => SortKey(u.Show.Name), StringComparer.Ordinal)
+            .Take(limit).ToList();
+    }
+
     public void DismissContinue(int titleId)
     {
         if (ContinueWatching(int.MaxValue).FirstOrDefault(i => i.TitleId == titleId) is not { } item) return;
@@ -558,10 +583,12 @@ public sealed partial class LocalLibrary
 
     // The show's regular episodes that have aired and are not hidden.
     private static List<(int Id, int Season)> VisibleAired(LibrarySnapshot snapshot, int titleId) =>
-        snapshot.AiredEpisodes.GetValueOrDefault(titleId)?
-            .Where(e => !snapshot.IsHidden(TargetKind.Episode, e.Id)
-                        && !(LibraryIds.TrySeason(titleId, e.Season) is { } season && snapshot.IsHidden(TargetKind.Season, season)))
-            .ToList() ?? [];
+        snapshot.AiredEpisodes.GetValueOrDefault(titleId)?.Where(e => !IsEpisodeHidden(snapshot, titleId, e.Id, e.Season)).ToList() ?? [];
+
+    // Hidden itself, or by its season.
+    private static bool IsEpisodeHidden(LibrarySnapshot snapshot, int titleId, int episodeId, int season) =>
+        snapshot.IsHidden(TargetKind.Episode, episodeId)
+        || (LibraryIds.TrySeason(titleId, season) is { } seasonId && snapshot.IsHidden(TargetKind.Season, seasonId));
 
     /// <summary>Sorts "The Sopranos" under S, like the search does.</summary>
     private static string SortKey(string name) => TitleNormalizer.Normalize(name);
