@@ -121,12 +121,13 @@ internal static class MenuViews
         {
             if (!subItem.IsSubMenuOpen) subItem.IsSelected = false;
         };
+        // An entry with a command marks its click as handled, and the menu doesn't close by itself from inside the split row.
         subItem.AddHandler(MenuItem.ClickEvent, (_, _) =>
         {
             subItem.IsSubMenuOpen = false;
             subItem.IsSelected = false;
             grid.FindAncestorOfType<MenuBase>()?.Close();
-        }, RoutingStrategies.Bubble);
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
 
         primaryButton.PointerEntered += (_, _) =>
         {
