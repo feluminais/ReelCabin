@@ -127,16 +127,17 @@ public sealed partial class FolderItem : DiskPlace
         }
     }
 
-    /// <summary>"3 shows, 12 movies, 40 other videos": what the folder holds, or how many files while none has a title yet.</summary>
+    /// <summary>"3 shows, 12 movies, 40 other videos, 2 need review": what the folder holds, or how many files while none has a title yet.</summary>
     private string Count(FolderRow row)
     {
-        var parts = new List<string>(3);
+        var parts = new List<string>(4);
         if (row.ShowCount > 0) parts.Add(Plural.Of(row.ShowCount, "show"));
         if (row.MovieCount > 0) parts.Add(Plural.Of(row.MovieCount, "movie"));
         if (parts.Count == 0 && row.FileCount > 0) parts.Add(Plural.Of(row.FileCount, "file"));
         var marked = row.Marked ?? [];
         var others = marked.Where(m => m.Contents == FolderContents.Other).Sum(m => m.FileCount) + (row.NotMedia ?? []).Count(f => f.IsOther);
         if (HasOtherMedia && others > 0) parts.Add(parts.Count == 0 ? Plural.Of(others, "video") : Plural.Of(others, "other video"));
+        if (row.WaitingCount > 0) parts.Add(MainWindowViewModel.ReviewLabel(row.WaitingCount));
         if (parts.Count > 0) return string.Join(", ", parts);
 
         return marked.Sum(m => m.FileCount) is > 0 and var ignored ? $"{Plural.Of(ignored, "video")} ignored" : "No videos found";

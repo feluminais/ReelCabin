@@ -53,9 +53,8 @@ public sealed partial class LocalLibrary
         var snapshot = Snapshot();
         return Cards(snapshot, includeHidden: false, kind)
             .Where(c => c.Kind != TitleKind.Show || snapshot.Titles[c.TitleId].TmdbId is not null)
-            // A file that needs review is listed there, and one left without a match was seen there. One still waiting to
-            // be looked up stays.
-            .Where(c => !c.Offline || snapshot.FilesByTitle[c.TitleId].Any(f => f.Status != "review" && !f.PickedByHand))
+            // A file left without a match was seen in Needs review. One still waiting to be looked up stays.
+            .Where(c => !c.Offline || snapshot.FilesByTitle[c.TitleId].Any(f => !f.PickedByHand))
             // Removed by the user. It returns when a file of the title is added later.
             .Where(c => !snapshot.RecentDismissed.TryGetValue(c.TitleId, out var dismissedAt) || c.DateAdded > dismissedAt)
             .OrderByDescending(c => c.DateAdded).ThenBy(c => SortKey(c.Name), StringComparer.Ordinal)
@@ -360,21 +359,19 @@ public sealed partial class LocalLibrary
     // ---- Needs review and folders ----
 
     /// <summary>
-    /// One COUNT query: a file is left out when it is missing from disk, when it or its folder is hidden, when its
+    /// One COUNT query: a file that waits (<see cref="FileStore.Waits"/>) is left out when it is missing from disk, when its
     /// folder is disabled (the same rules as the snapshot), or when it lies in a folder the viewer may not reach.
     /// </summary>
     public int NeedsReviewCount()
     {
         using var connection = _db.Open();
         return connection.ExecuteScalar<int>(
-            """
+            $"""
             SELECT COUNT(*) FROM files f
-            WHERE f.status = 'review'
+            WHERE {FileStore.Waits}
               AND f.missing = 0
               AND (@all OR f.folder_id IN @allowed)
               AND NOT EXISTS (SELECT 1 FROM folders d WHERE d.id = f.folder_id AND d.enabled = 0)
-              AND NOT EXISTS (SELECT 1 FROM file_overrides o WHERE o.file_id = f.id AND o.hidden = 1)
-              AND NOT EXISTS (SELECT 1 FROM folder_overrides o WHERE o.folder_id = f.folder_id AND o.hidden = 1)
             """,
             new { all = _viewer.AllowedFolderIds is null, allowed = _viewer.AllowedFolderIds ?? new HashSet<int>() });
     }
@@ -382,7 +379,7 @@ public sealed partial class LocalLibrary
     public IReadOnlyList<ReviewItem> NeedsReview()
     {
         var snapshot = Snapshot();
-        var visible = snapshot.Files.Where(f => f.Status == "review" && !f.Hidden && !f.Missing).ToDictionary(f => f.Id);
+        var visible = snapshot.Waiting.Where(f => !f.Missing).ToDictionary(f => f.Id);
         if (visible.Count == 0) return [];
 
         Dictionary<int, List<ReviewCandidate>> candidates;
@@ -404,7 +401,7 @@ public sealed partial class LocalLibrary
             .Select(f => new ReviewItem(
                 f.Id, Path.GetFileName(f.RelPath), f.RelPath, f.Parsed.Title, f.Parsed.Year, f.Parsed.Kind, f.Parsed.Season,
                 f.Parsed.Episodes, f.Missing, candidates.GetValueOrDefault(f.Id) ?? [], f.Parsed.ShowFolder, visible[f.Id].TitleId,
-                visible[f.Id].TitleId is { } id && snapshot.Titles.GetValueOrDefault(id) is { Kind: TitleKind.Show, TmdbId: not null } show
+                visible[f.Id].TitleId is { } id && snapshot.Library.Titles.GetValueOrDefault(id) is { Kind: TitleKind.Show, TmdbId: not null } show
                     ? show.Name : null)
             {
                 Directory = Path.GetDirectoryName(Path.Combine(folders[f.FolderId], f.RelPath)) ?? "",
@@ -415,7 +412,6 @@ public sealed partial class LocalLibrary
     public IReadOnlyList<FolderRow> Folders()
     {
         var snapshot = Snapshot();
-        var counts = snapshot.FileCountByFolder;
         var aside = _files.NotMedia();
         var notMedia = aside.Where(f => !f.IsInMarkedFolder)
             .ToLookup(f => f.FolderId, f => new NotMediaFile(f.Id, f.RelPath, f.IsExtra, f.IsFromCamera, f.IsOther));
@@ -424,11 +420,14 @@ public sealed partial class LocalLibrary
         return snapshot.Folders.Select(folder =>
         {
             var scan = _scans.GetValueOrDefault(folder.Id);
-            var (shows, movies) = snapshot.TitleCountByFolder.GetValueOrDefault(folder.Id);
+            var counts = snapshot.CountsByFolder.GetValueOrDefault(folder.Id);
             return new FolderRow(
                 folder.Id, folder.Path, folder.Enabled, snapshot.IsHidden(TargetKind.Folder, folder.Id),
-                (scan?.Unavailable ?? false) || !Directory.Exists(folder.Path), counts.GetValueOrDefault(folder.Id),
-                scan?.IgnoredFolders ?? [], shows, movies, notMedia[folder.Id].ToList(), Marked(marks[folder.Id].ToList(), inMarked[folder.Id]));
+                (scan?.Unavailable ?? false) || !Directory.Exists(folder.Path), counts.Files,
+                scan?.IgnoredFolders ?? [], counts.Shows, counts.Movies, notMedia[folder.Id].ToList(), Marked(marks[folder.Id].ToList(), inMarked[folder.Id]))
+            {
+                WaitingCount = counts.Waiting,
+            };
         }).ToList();
     }
 

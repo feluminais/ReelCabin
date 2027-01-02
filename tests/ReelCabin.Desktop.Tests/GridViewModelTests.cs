@@ -184,6 +184,15 @@ public class GridViewModelTests
         Assert.Equal("No shows yet", shows.EmptyTitle);
     }
 
+    [AvaloniaFact]
+    public async Task Grid_Empty_WhileItsFilesNeedReview_PointsThere()
+    {
+        _library.Review.Add(new ReviewItem(1, "Dune.mkv", "Dune.mkv", "Dune", null, Core.Parsing.MediaKind.Movie, null, [], false, []));
+
+        Assert.Equal("Choose a match in Needs review.", (await Loaded()).EmptyHint);
+        Assert.Equal("Add a folder that has shows.", (await Loaded(TitleKind.Show)).EmptyHint);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)] // a scan is running
     [InlineData(true)] // a folder waits its turn to scan

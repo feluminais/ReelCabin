@@ -38,6 +38,17 @@ public sealed record MediaFileRow(
 /// </summary>
 public sealed class FileStore(LibraryDatabase db)
 {
+    /// <summary>
+    /// The file <c>f</c> waits in Needs review, so nothing else lists it. Needs review leaves a hidden one out, so that one
+    /// doesn't wait: it stays among the hidden items, where it can be shown again.
+    /// </summary>
+    internal const string Waits =
+        """
+        (f.status = 'review'
+          AND NOT EXISTS (SELECT 1 FROM file_overrides hf WHERE hf.file_id = f.id AND hf.hidden = 1)
+          AND NOT EXISTS (SELECT 1 FROM folder_overrides hd WHERE hd.folder_id = f.folder_id AND hd.hidden = 1))
+        """;
+
     private const string Select =
         "SELECT id, folder_id AS FolderId, rel_path AS RelPath, size, first_seen AS FirstSeen, missing, " +
         "parsed_json AS ParsedJson, status, duration_s AS DurationS, tags, extra, other FROM files";

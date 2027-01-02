@@ -365,6 +365,9 @@ public sealed record FolderRow(
     IReadOnlyList<NotMediaFile>? NotMedia = null,
     IReadOnlyList<MarkedFolder>? Marked = null)
 {
+    /// <summary>How many of its files wait in Needs review. They are in none of the counts above.</summary>
+    public int WaitingCount { get; init; }
+
     /// <summary>What the library folder as a whole holds.</summary>
     public FolderContents Contents => Marked?.FirstOrDefault(m => m.RelPath.Length == 0)?.Contents ?? FolderContents.Titles;
 }

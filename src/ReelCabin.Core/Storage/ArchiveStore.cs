@@ -57,8 +57,8 @@ internal sealed class ArchiveStore(LibraryDatabase db, TimeProvider? timeProvide
             $"""
             SELECT COUNT(*) FROM titles
             WHERE archived_at IS NULL
-              AND id IN (SELECT title_id FROM file_titles WHERE file_id IN {Listed})
-              AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = titles.id AND file_id NOT IN {Listed})
+              AND id IN (SELECT ft.title_id FROM {TitleStore.ReviewedFiles} WHERE f.id IN {Listed})
+              AND NOT EXISTS (SELECT 1 FROM {TitleStore.ReviewedFiles} WHERE ft.title_id = titles.id AND f.id NOT IN {Listed})
               {(archive ? "" : $"AND {TitleStore.Unlisted}")}
             """,
             new { ids = Json(fileIds) });
@@ -98,8 +98,7 @@ internal sealed class ArchiveStore(LibraryDatabase db, TimeProvider? timeProvide
         return connection.Execute(
             $"""
             UPDATE titles SET archived_at = NULL
-            WHERE id IN {Listed} AND archived_at IS NOT NULL
-              AND EXISTS (SELECT 1 FROM file_titles WHERE title_id = titles.id)
+            WHERE id IN {Listed} AND archived_at IS NOT NULL AND {TitleStore.HasFile}
             """,
             new { ids = Json(titleIds) });
     }
@@ -118,8 +117,7 @@ internal sealed class ArchiveStore(LibraryDatabase db, TimeProvider? timeProvide
         var left = connection.Query<int>(
             $"""
             UPDATE titles SET archived_at = NULL
-            WHERE id IN {Listed} AND archived_at IS NOT NULL
-              AND NOT EXISTS (SELECT 1 FROM file_titles WHERE title_id = titles.id)
+            WHERE id IN {Listed} AND archived_at IS NOT NULL AND NOT {TitleStore.HasFile}
             RETURNING id
             """,
             new { ids = Json(titleIds) }, transaction).ToList();
@@ -137,7 +135,7 @@ internal sealed class ArchiveStore(LibraryDatabase db, TimeProvider? timeProvide
             SELECT COUNT(*) FROM titles
             WHERE id IN {Listed} AND archived_at IS NOT NULL AND {TitleStore.Unlisted}
               AND NOT EXISTS (
-                SELECT 1 FROM file_titles WHERE title_id = titles.id AND file_id NOT IN (SELECT value FROM json_each(@gone)))
+                SELECT 1 FROM {TitleStore.ReviewedFiles} WHERE ft.title_id = titles.id AND f.id NOT IN (SELECT value FROM json_each(@gone)))
             """,
             new { ids = Json(titleIds), gone = Json(goneFileIds) }));
     }
@@ -213,20 +211,23 @@ internal sealed class ArchiveStore(LibraryDatabase db, TimeProvider? timeProvide
         if (fileIds.Count == 0) return Departure.None;
 
         var ids = Json(fileIds);
-        var emptied = connection.Query<(long Id, long Hidden)>(
+        // Files that wait in Needs review don't hold their title in the library, and one that had no others was never in it.
+        var emptied = connection.Query<(long Id, long WasListed, long Hidden)>(
             $"""
-            SELECT ft.title_id, MIN(COALESCE(o.hidden, 0) OR COALESCE(d.hidden, 0))
+            SELECT ft.title_id, MAX(NOT {FileStore.Waits}),
+                   COALESCE(MIN(CASE WHEN NOT {FileStore.Waits} THEN COALESCE(o.hidden, 0) OR COALESCE(d.hidden, 0) END), 0)
             FROM file_titles ft JOIN files f ON f.id = ft.file_id
             LEFT JOIN file_overrides o ON o.file_id = f.id
             LEFT JOIN folder_overrides d ON d.folder_id = f.folder_id
             WHERE ft.title_id IN (SELECT title_id FROM file_titles WHERE file_id IN {Listed})
             GROUP BY ft.title_id
-            HAVING MIN(ft.file_id IN {Listed}) = 1
+            HAVING MIN(ft.file_id IN {Listed} OR {FileStore.Waits}) = 1
             """,
             new { ids }, transaction).ToList();
         var removed = connection.Execute($"DELETE FROM files WHERE id IN {Listed}", new { ids }, transaction);
-        var titles = emptied.Select(t => (int)t.Id).ToList();
-        if (!archive) return new Departure(removed, [], DeleteUnplaced(connection, transaction, titles));
+        var posters = DeleteUnused(connection, transaction, [.. emptied.Where(t => t.WasListed == 0).Select(t => (int)t.Id)]);
+        var titles = emptied.Where(t => t.WasListed != 0).Select(t => (int)t.Id).ToList();
+        if (!archive) return new Departure(removed, [], [.. posters, .. DeleteUnplaced(connection, transaction, titles)]);
 
         var archived = connection.Query<int>(
             $"UPDATE titles SET archived_at = @now WHERE id IN {Listed} AND archived_at IS NULL RETURNING id",
@@ -238,7 +239,7 @@ internal sealed class ArchiveStore(LibraryDatabase db, TimeProvider? timeProvide
             ON CONFLICT(title_id) DO UPDATE SET hidden = 1
             """,
             new { ids = Json(emptied.Where(t => t.Hidden != 0).Select(t => (int)t.Id)) }, transaction);
-        return new Departure(removed, Named(connection, transaction, archived), []);
+        return new Departure(removed, Named(connection, transaction, archived), posters);
     }
 
     /// <summary>
@@ -249,14 +250,22 @@ internal sealed class ArchiveStore(LibraryDatabase db, TimeProvider? timeProvide
     /// <returns>The posters chosen for them.</returns>
     private static List<string> DeleteUnplaced(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<int> titleIds)
     {
-        var ids = Json(titleIds);
-        const string leaving = $"SELECT id FROM titles WHERE id IN {Listed} AND archived_at IS NULL AND {TitleStore.Unplaced}";
+        const string leaving =
+            $"SELECT id FROM titles WHERE id IN {Listed} AND archived_at IS NULL AND NOT {TitleStore.HasFile} AND {TitleStore.Unlisted}";
         connection.Execute(
             $"""
             DELETE FROM title_watched WHERE title_id IN ({leaving});
             DELETE FROM episode_watched WHERE episode_id IN (SELECT id FROM episodes WHERE title_id IN ({leaving}));
             """,
-            new { ids }, transaction);
+            new { ids = Json(titleIds) }, transaction);
+        return DeleteUnused(connection, transaction, titleIds);
+    }
+
+    /// <summary>Deletes those of the titles that nothing keeps.</summary>
+    /// <returns>The posters chosen for them.</returns>
+    private static List<string> DeleteUnused(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<int> titleIds)
+    {
+        var ids = Json(titleIds);
         const string unused = $"titles.id IN {Listed} AND archived_at IS NULL AND {TitleStore.Unused}";
         var posters = connection.Query<string>(
             $"SELECT o.poster_path FROM titles JOIN title_overrides o ON o.title_id = titles.id WHERE {unused} AND o.poster_path IS NOT NULL",

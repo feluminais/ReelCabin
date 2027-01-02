@@ -567,7 +567,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (value > 0) ReviewItem.Label = ReviewLabel(value);
     }
 
-    private static string ReviewLabel(int count) => count == 1 ? "1 needs review" : $"{count} need review";
+    internal static string ReviewLabel(int count) => count == 1 ? "1 needs review" : $"{count} need review";
 
     private void OnLibraryChanged()
     {

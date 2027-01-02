@@ -111,6 +111,28 @@ public sealed class CollectionTests : IDisposable
     // ---- Collections ----
 
     [Fact]
+    public async Task TitleWhoseFilesNeedReview_IsInItsCollectionAgain_OnceReviewed()
+    {
+        var lost = await Show("Lost", 4607, 1);
+        await Linked("Birthday.mkv", _titles.UpsertProvisional("Birthday", TitleKind.Movie, null));
+        var birthday = _library.TitleOfFile(File("Birthday.mkv"))!.Value;
+        _library.CreateCollection("Evenings", [lost, birthday]);
+        using (var connection = _db.Open()) connection.Execute("UPDATE files SET status = 'review'");
+        _library.NotifyChanged();
+
+        // The show is a title without files for now. The other one is only the name of a file.
+        var card = Assert.Single(Assert.Single(Collections()).Titles);
+        Assert.Equal(("Lost", false), (card.Name, card.State!.OnDisk));
+        Assert.Null(_titles.LibraryId(4607, TitleKind.Show));
+
+        _library.LeaveUnmatched(File("Birthday.mkv"));
+        _library.LeaveUnmatched(File(@"Lost\Lost.S01E01.mkv"));
+
+        Assert.Equal(["Birthday", "Lost"], Assert.Single(Collections()).Titles.Select(c => c.Name).Order());
+        Assert.Equal(lost, _titles.LibraryId(4607, TitleKind.Show));
+    }
+
+    [Fact]
     public async Task Create_HoldsMoviesAndShows_InTheOrderGiven()
     {
         var alien = await Movie("Alien", 1);

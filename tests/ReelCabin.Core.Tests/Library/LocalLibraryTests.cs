@@ -1427,6 +1427,73 @@ public sealed class LocalLibraryTests : IDisposable
     }
 
     [Fact]
+    public async Task FileThatNeedsReview_IsInNoList_UntilItIsReviewed()
+    {
+        await Linked(@"Heat (1995).mkv", MovieTitle("Heat", 949, 1995));
+        _lib.File(@"Birthday.mkv", 4096);
+        await Scan();
+        var file = Row(@"Birthday.mkv").Id;
+        var title = _titles.UpsertProvisional("Birthday", TitleKind.Movie, null);
+        _matches.SetProvisional(file, title); // before it is looked up it has a card
+        Played(file, 300, 2700, false, 10);
+        _library.NotifyChanged();
+        Assert.Equal(["Birthday", "Heat"], MovieNames());
+
+        _matches.SetReview(file, [], title);
+        _library.NotifyChanged();
+
+        Assert.Equal(["Heat"], MovieNames());
+        Assert.Null(_library.Title(title));
+        Assert.Empty(_library.SearchLocal("Birthday", 10));
+        Assert.Empty(_library.ContinueWatching(10));
+        var folder = Assert.Single(_library.Folders());
+        Assert.Equal((1, 1, 1), (folder.FileCount, folder.MovieCount, folder.WaitingCount));
+
+        _library.LeaveUnmatched(file);
+
+        Assert.Equal(["Birthday", "Heat"], MovieNames());
+        Assert.Equal(300, Assert.Single(_library.ContinueWatching(10)).PositionS);
+        Assert.Equal(0, Assert.Single(_library.Folders()).WaitingCount);
+
+        string[] MovieNames() => [.. _library.Titles(TitleKind.Movie, TitleSort.Name, true).Select(c => c.Name)];
+    }
+
+    [Fact]
+    public async Task EpisodeThatNeedsReview_IsNotOnItsShowsPage_ButNeedsReviewNamesTheShow()
+    {
+        var show = ShowTitle("Lost", 4607, 2);
+        _lib.File(@"Lost\Lost pilot cut.mkv", 4096);
+        await Scan();
+        var waiting = Row(@"Lost\Lost pilot cut.mkv").Id;
+        _matches.SetReview(waiting, [], show);
+        _library.NotifyChanged();
+
+        Assert.Null(_library.Title(show));
+        Assert.Equal("Lost", Assert.Single(_library.NeedsReview()).KnownShow);
+
+        await Linked(@"Lost\Lost.S01E01.mkv", show, (1, 1));
+
+        Assert.Empty(_library.Title(show)!.Files);
+        Assert.Single(_library.PreviewDelete(show).Files);
+    }
+
+    // Needs review doesn't ask about a hidden file, so it has to stay where it can be shown again.
+    [Fact]
+    public async Task HiddenFileThatNeedsReview_StaysAmongTheHiddenTitles()
+    {
+        _lib.File(@"Birthday.mkv", 4096);
+        await Scan();
+        var file = Row(@"Birthday.mkv").Id;
+        _matches.SetReview(file, [], _titles.UpsertProvisional("Birthday", TitleKind.Movie, null));
+
+        _library.SetHidden(TargetKind.File, file, true);
+
+        Assert.Empty(_library.NeedsReview());
+        Assert.Empty(_library.Titles(TitleKind.Movie, TitleSort.Name, false));
+        Assert.True(Assert.Single(_library.Titles(TitleKind.Movie, TitleSort.Name, true)).Hidden);
+    }
+
+    [Fact]
     public async Task MissingFile_ShowsMissing_KeepsProgress()
     {
         var show = ShowTitle("Lost", 4607, 2);

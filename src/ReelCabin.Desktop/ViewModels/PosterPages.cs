@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using ReelCabin.Core.Activity;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
+using ReelCabin.Core.Parsing;
 using ReelCabin.Core.Settings;
 
 namespace ReelCabin.Desktop.ViewModels;
@@ -396,12 +397,16 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
     // Something is there, so an empty grid means the filter matched none of it.
     private bool HasContent => _all.Count > 0;
 
+    // The page is empty while files that look like what it lists wait for a match.
+    private bool _isReviewNeeded;
+
     public string EmptyTitle => HasContent ? "Nothing matches"
         : BusyTitle ?? (_kind == TitleKind.Movie ? "No movies yet" : "No shows yet");
 
     public string EmptyHint => HasContent ? ""
         : BusyTitle is not null ? LibraryBusy.Line
         : !_capabilities.ManagesFolders ? ""
+        : _isReviewNeeded ? "Choose a match in Needs review."
         : _kind == TitleKind.Movie ? "Add a folder that has movies." : "Add a folder that has shows.";
 
     public bool HasEmptyHint => EmptyHint.Length > 0;
@@ -427,8 +432,9 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         var sort = SelectedSort;
         var includeHidden = ShowHidden;
         var known = _known;
-        return _query.RunAsync(() => Load(sort, includeHidden, known), titles =>
+        return _query.RunAsync(() => Load(sort, includeHidden, known), loaded =>
         {
+            (var titles, _isReviewNeeded) = loaded;
             _known = PosterCards.Index(titles);
             Filter.Offer(FilterOptions.From(titles.Select(c => c.Subject!)));
             OfferVotes(titles);
@@ -452,11 +458,13 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
     }
 
     // Thread pool.
-    private List<PosterCardViewModel> Load(
+    private (List<PosterCardViewModel> Cards, bool IsReviewNeeded) Load(
         SortOption sort, bool includeHidden, IReadOnlyDictionary<string, PosterCardViewModel> known)
     {
         var cards = PosterCards.Build(_library.Titles(_kind, sort.Sort, includeHidden), known, Card);
-        return sort.ByMyRating ? cards.OrderByDescending(c => c.MyRating ?? 0).ToList() : cards;
+        if (cards.Count == 0) return (cards, _library.NeedsReview().Any(r => r.Kind == MediaKind.Episode == (_kind == TitleKind.Show)));
+
+        return (sort.ByMyRating ? cards.OrderByDescending(c => c.MyRating ?? 0).ToList() : cards, false);
     }
 
     private PosterCardViewModel Card(TitleCard title)

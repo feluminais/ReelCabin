@@ -338,8 +338,8 @@ public sealed partial class LocalLibrary : IOwnerLibrary
     {
         var snapshot = Snapshot();
         var folders = snapshot.Folders.ToDictionary(f => f.Id, f => f.Path);
-        var gone = snapshot.Files
-            .Where(f => f.Status == "review" && !f.Missing && !f.Hidden
+        var gone = snapshot.Waiting
+            .Where(f => !f.Missing
                         && folders.TryGetValue(f.FolderId, out var folder)
                         && FilePresence.IsGone(folder, f.RelPath))
             .Select(f => f.Id)

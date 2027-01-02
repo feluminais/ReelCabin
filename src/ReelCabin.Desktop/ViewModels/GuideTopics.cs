@@ -466,7 +466,7 @@ public static class GuideTopics
                 ], Numbered: true),
                 new("Leave unmatched",
                 [
-                    "In Needs review, Leave unmatched keeps a file under Other files on its show. Choose Keep separate to remove it from the show. Files without a known title stay in Movies or Shows under their file name.",
+                    "In Needs review, Leave unmatched puts a file under Other files on its show. Choose Keep separate to remove it from the show. Files without a known title go to Movies or Shows under their file name.",
                     "Choose Keep under this show on a suggestion or in Fix match to skip episode matching. To assign an episode later, right-click the file and choose Set episode.",
                     "In the Leave unmatched dialog, tick Don't ask again for this show to give the show's other files the same answer for a while.",
                     "The file isn't identified again. To match it later, use Fix match on its page or card.",
@@ -495,6 +495,7 @@ public static class GuideTopics
                 ]),
                 new("Notes",
                 [
+                    "Until you review a file, only Needs review lists it. People you share with don't see it.",
                     "Fix match on a show's page or card applies to the other episodes of its show folders, including ones added later.",
                     "In the Fix match window, the search also takes a year after the title (Heat 1995). Press the Up or Down arrow key to select a title, then Enter to use it.",
                     "Match automatically, in the Fix match window: drops your pick and identifies the files again.",
