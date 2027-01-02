@@ -47,6 +47,9 @@ public sealed class MetadataCacheTests : IDisposable
         (episodes.Length == 0 ? [(1, 6.0), (2, 6.5)] : episodes)
         .Select(e => new EpisodeDetails(number, e.Episode, $"E{e.Episode}", 50, null, null, e.Rating, e.Rating is null ? 0 : 10)).ToList());
 
+    private static SeasonDetails Aired(SeasonDetails season) =>
+        season with { Episodes = [.. season.Episodes.Select(e => e with { AirDate = new DateOnly(2020, 1, 1) })] };
+
     private void InLibrary(int id) => _library.Add(id);
 
     // ---- freshness ------------------------------------------------------------------------------
@@ -620,7 +623,7 @@ public sealed class MetadataCacheTests : IDisposable
     public async Task Refresh_Partial_RefetchesTheTitleAndTheNewestCachedSeasonOnly()
     {
         InLibrary(1);
-        _tmdb.OnTitle(Show(1, ongoing: true)).OnSeason(1, Season(1)).OnSeason(1, Season(2));
+        _tmdb.OnTitle(Show(1, ongoing: true)).OnSeason(1, Season(1)).OnSeason(1, Aired(Season(2)));
         await _cache.GetTitleAsync(1, TitleKind.Show, Ct);
         await _cache.GetSeasonAsync(1, 1, Ct);
         await _cache.GetSeasonAsync(1, 2, Ct);
@@ -703,7 +706,7 @@ public sealed class MetadataCacheTests : IDisposable
     public async Task TheDailyCheck_RefetchesTheTitleAndTheNewestCachedSeason_WhenDue()
     {
         InLibrary(1);
-        _tmdb.OnTitle(Show(1, ongoing: true)).OnSeason(1, Season(1)).OnSeason(1, Season(2));
+        _tmdb.OnTitle(Show(1, ongoing: true)).OnSeason(1, Season(1)).OnSeason(1, Aired(Season(2)));
         await _cache.GetTitleAsync(1, TitleKind.Show, Ct);
         await _cache.GetSeasonAsync(1, 1, Ct);
         await _cache.GetSeasonAsync(1, 2, Ct);

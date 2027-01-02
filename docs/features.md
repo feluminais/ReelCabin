@@ -155,8 +155,10 @@ them. A description from Wikipedia links to its article.
 - A show lists every season TMDB has, including the ones you have no files of. Those are fetched in the background after
   a scan, or as soon as you open the show. A season TMDB has announced without episodes is left out until it lists some.
 - A movie or a finished show is fetched once. With a TMDB key it is fetched again in the background after five months,
-  because TMDB's terms allow a copy to be kept for six. An ongoing show is also checked when you open it, at most once a
-  day.
+  because TMDB's terms allow a copy to be kept for six.
+- An ongoing show is checked when you open it, at most once a day. With a TMDB key each ongoing show in your library is
+  also checked in the background about once a week, a few shows a day, so new seasons and air dates turn up by
+  themselves.
 - Titles you only looked at through search are kept for one day.
 - Opening a show from search that is already in your library fetches it again first, so you can confirm it was not renewed.
 

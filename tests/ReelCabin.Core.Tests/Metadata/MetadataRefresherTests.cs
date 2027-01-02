@@ -60,7 +60,7 @@ public sealed class MetadataRefresherTests : IDisposable
         new(id, TitleKind.Show, name, 2010, ongoing ? null : 2020, "A show.", 8.0, "/s.jpg", 45, seasons, Ongoing: ongoing, ImdbId: $"tt{id}");
 
     private static SeasonDetails Season(int season, params string[] names) =>
-        new(season, names.Select((n, i) => new EpisodeDetails(season, i + 1, n, 45, null)).ToList());
+        new(season, names.Select((n, i) => new EpisodeDetails(season, i + 1, n, 45, new DateOnly(2020, 1, 1))).ToList());
 
     private DateTime Now => _clock.GetUtcNow().UtcDateTime;
 

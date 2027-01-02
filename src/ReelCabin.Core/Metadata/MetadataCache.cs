@@ -430,24 +430,30 @@ public sealed class MetadataCache(
 
     /// <summary>
     /// Fetches the title again whatever the cache says, which also re-reads whether a show is still running. A full
-    /// refresh also fetches every cached season. Otherwise only the newest cached one. A library show also gets every
-    /// regular season the cache does not hold yet. Everything is fetched before anything is written, so a failure leaves
-    /// the cache, and the updated time, as it was.
+    /// refresh also fetches every cached season. Otherwise only the newest cached one, and the one before it while the
+    /// newest has not started. A library show also gets every regular season the cache does not hold yet. Everything is
+    /// fetched before anything is written, so a failure leaves the cache, and the updated time, as it was.
     /// </summary>
+    /// <param name="keepRatings">
+    /// For a refresh nobody asked for: the IMDb ratings that are stored are kept and not looked up, and so is what a
+    /// second source gave when it cannot answer now.
+    /// </param>
     /// <exception cref="MetadataUnavailableException">The source could not answer.</exception>
-    public async Task<CacheRefresh> RefreshAsync(int tmdbId, TitleKind kind, bool full, CancellationToken ct)
+    public async Task<CacheRefresh> RefreshAsync(int tmdbId, TitleKind kind, bool full, CancellationToken ct, bool keepRatings = false)
     {
         var scope = ScopeOf(tmdbId, kind);
-        var (title, titleImdbAt) = await PrepareTitleAsync(tmdbId, kind, store.GetTitle(scope, tmdbId, kind), ct).ConfigureAwait(false);
+        var stored = store.GetTitle(scope, tmdbId, kind);
+        var (title, titleImdbAt) = await PrepareTitleAsync(tmdbId, kind, stored, ct, keepRatings).ConfigureAwait(false);
+        if (keepRatings && title.Unfilled is not null && stored is not null) title = TitleMerge.Fill(title, stored.Details);
 
         var seasons = new List<(SeasonDetails Details, DateTimeOffset? ImdbAt)>();
         if (kind == TitleKind.Show)
         {
             var cached = store.CachedSeasonNumbers(scope, tmdbId);
-            IEnumerable<int> numbers = full ? cached : cached.Count == 0 ? [] : [cached[^1]];
+            var numbers = full ? cached : cached.TakeLast(cached.Count > 1 && !HasStarted(scope, tmdbId, cached[^1]) ? 2 : 1);
             foreach (var number in numbers)
             {
-                var (details, imdbAt, _) = await PrepareSeasonAsync(tmdbId, number, title, store.GetSeason(scope, tmdbId, number), ct)
+                var (details, imdbAt, _) = await PrepareSeasonAsync(tmdbId, number, title, store.GetSeason(scope, tmdbId, number), ct, keepRatings)
                     .ConfigureAwait(false);
                 seasons.Add((details, imdbAt));
             }
@@ -478,6 +484,13 @@ public sealed class MetadataCache(
         return new CacheRefresh(
             RatingProjection.Apply(title with { FetchedAt = now }, chosen),
             seasons.Select(s => RatingProjection.Apply(s.Details, chosen)).ToList());
+    }
+
+    // A season is listed as soon as it is announced, often while the one before it still airs.
+    private bool HasStarted(CacheScope scope, int showTmdbId, int season)
+    {
+        var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+        return store.GetSeason(scope, showTmdbId, season)?.Details.Episodes.Any(e => e.AirDate <= today) == true;
     }
 
     /// <summary>The daily check: null when the title is not cached or is not due, otherwise a partial refresh.</summary>
