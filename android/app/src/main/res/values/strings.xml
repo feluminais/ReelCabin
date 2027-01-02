@@ -248,6 +248,7 @@
     <string name="title_years">%1$d–%2$d</string>
     <string name="title_files">Files</string>
     <string name="title_people">Cast and crew</string>
+    <string name="title_similar">More like this</string>
     <string name="title_play">Play</string>
     <string name="title_stopped_at">Stopped at %1$s</string>
     <string name="title_file_missing">File missing</string>

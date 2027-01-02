@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasText
@@ -29,6 +30,7 @@ import io.github.feluminais.reelcabin.net.ApiJson
 import io.github.feluminais.reelcabin.net.NextReply
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.fixture
+import io.github.feluminais.reelcabin.net.fixtureList
 import io.github.feluminais.reelcabin.net.notFound
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinTheme
 import io.github.feluminais.reelcabin.ui.title.FileRow
@@ -44,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // UnconfinedTestDispatcher is still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -55,6 +58,7 @@ class TitleScreenTest {
     private val test = TestLibrary(TestScope(UnconfinedTestDispatcher()))
     private val store = ViewModelStore()
     private val played = mutableListOf<Int>()
+    private val opened = mutableListOf<Int>()
     private var backs = 0
     private var ratings = 0
 
@@ -189,6 +193,33 @@ class TitleScreenTest {
     }
 
     @Test
+    fun MoreLikeThis_IsUnderTheEpisodes_AndOpensATitle() {
+        test.routes.on(TITLE) { json(twoSeasons()) }.on(NEXT) { json(NextReply(21)) }
+            .on("$TITLE/similar") { json(fixtureList("TitleCard")) }
+        show()
+        compose.waitForText(text(R.string.title_play_episode, "S02E01"))
+
+        page().performScrollToNode(hasText(text(R.string.title_similar)))
+        val episode = compose.onNodeWithText("All Due Respect").fetchSemanticsNode().positionInRoot.y
+        assertTrue(compose.onNodeWithText(text(R.string.title_similar)).fetchSemanticsNode().positionInRoot.y > episode)
+        page().performScrollToNode(hasAnyDescendant(hasText("Heat")))
+        compose.onNodeWithText("Heat").performClick()
+
+        assertEquals(1, opened.size)
+    }
+
+    @Test
+    fun WithNothingSimilar_ThePageEndsAtTheEpisodes() {
+        test.routes.on(TITLE) { json(twoSeasons()) }.on(NEXT) { json(NextReply(21)) }.on("$TITLE/similar") { json("[]") }
+        show()
+        compose.waitForText(text(R.string.title_play_episode, "S02E01"))
+
+        page().performScrollToNode(hasText("All Due Respect"))
+        compose.waitFor { test.routes.count("$TITLE/similar") == 1 }
+        compose.onNodeWithText(text(R.string.title_similar)).assertDoesNotExist()
+    }
+
+    @Test
     fun Back_LeavesThePage() {
         test.routes.on(TITLE) { notFound() }
         show()
@@ -218,6 +249,7 @@ class TitleScreenTest {
                     onPlay = { played += it },
                     onOpenRatings = { ratings++ },
                     files = files,
+                    onOpen = { opened += it },
                 )
             }
         }

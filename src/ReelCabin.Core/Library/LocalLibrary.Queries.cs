@@ -284,6 +284,21 @@ public sealed partial class LocalLibrary
     private static bool CanRemove(List<FileEntry> files, HashSet<int> unread) =>
         files.Count > 0 && files.All(f => f.Missing && !unread.Contains(f.FolderId));
 
+    public IReadOnlyList<TitleCard> SimilarTo(int titleId, int limit)
+    {
+        if (limit <= 0) return [];
+
+        var snapshot = Snapshot();
+        if (!snapshot.Titles.TryGetValue(titleId, out var title)) return [];
+
+        var listed = snapshot.Titles.Values.Where(t => snapshot.IsListed(t) && !snapshot.IsTitleHidden(t.Id));
+        var similar = SimilarTitles.To(title, listed, limit);
+        // A card costs more than a comparison, so only the titles found get one.
+        var found = similar.ToHashSet();
+        var cards = Cards(snapshot, includeHidden: false, listed: t => found.Contains(t.Id)).ToDictionary(c => c.TitleId);
+        return [.. similar.Select(id => cards[id])];
+    }
+
     // ---- Needs review and folders ----
 
     /// <summary>

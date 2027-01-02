@@ -63,6 +63,12 @@ public interface ILibrary
     /// <summary>The title page, or null when the title has no file in the library.</summary>
     TitleDetailsView? Title(int titleId);
 
+    /// <summary>
+    /// The titles of the library most like this one, by the people, genres, keywords and studios they share. The other
+    /// movies of its series go first. Empty when nothing is close enough, and for a title that is not in the library.
+    /// </summary>
+    IReadOnlyList<TitleCard> SimilarTo(int titleId, int limit);
+
     IReadOnlyList<ReviewItem> NeedsReview();
 
     /// <summary>How many items <see cref="NeedsReview"/> would list, without building them (the sidebar badge).</summary>

@@ -104,6 +104,20 @@ internal fun TitleLargeTextPreview() {
     Title(TitleState(previewShow(), season = 1, nextFileId = 102, loading = false))
 }
 
+/** Tall enough for what is under the episodes. */
+@Preview(showBackground = true, widthDp = 390, heightDp = 1020)
+@Composable
+internal fun TitleSimilarPreview() {
+    val similar = listOf(previewCard(9, PREVIEW_LONG_NAME, 2007)) + previewCards.takeLast(3)
+    Title(TitleState(previewShow(), season = 1, nextFileId = 102, loading = false, similar = similar))
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 1060, fontScale = 1.3f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun TitleSimilarLargeTextPreview() {
+    Title(TitleState(previewShow(), season = 1, nextFileId = 102, loading = false, similar = previewCards.takeLast(3)))
+}
+
 @Composable
 private fun Downloads(titles: List<DownloadedTitle>) {
     ReelCabinTheme {

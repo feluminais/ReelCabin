@@ -330,6 +330,8 @@ public sealed record ConfirmPrompt(string Question, string Detail, string Yes);
 /// <param name="Replace">Shows another library title in place of this page (a fixed match moved the file to it).</param>
 /// <param name="OpenRatingSources">Opens Settings at what sets up a rating source: a key, or the IMDb pack.</param>
 /// <param name="OpenBrowse">Opens the page of a genre or person.</param>
+/// <param name="OpenTitle">Opens another library title, which Back returns from.</param>
+/// <param name="Cards">The menu of the poster cards on the page. Null gives them none.</param>
 public sealed record TitleNavigation(
     Action Back, Action OpenSettings, Action<int> Replace, Action? OpenRatingGuide = null, Action<GridRatings>? OpenRatingSources = null,
-    Action<BrowseTarget>? OpenBrowse = null);
+    Action<BrowseTarget>? OpenBrowse = null, Action<int>? OpenTitle = null, CardMenu? Cards = null);

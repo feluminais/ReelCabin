@@ -317,6 +317,19 @@ public sealed class AddonManagerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Closing_WaitsForAFailedModuleToStop()
+    {
+        var manager = await StartedAsync();
+        await AddAsync(manager, Pack("slow-stop"));
+        await using var stream = await manager.Quality!.OpenAsync(new QualityRequest("film.mkv", "720p", 0, null), Ct);
+        await Assert.ThrowsAsync<AddonException>(() => stream.PartAsync(0, Ct));
+
+        await manager.DisposeAsync();
+
+        Assert.True(File.Exists(Path.Combine(Addons, "temp", "stopped.txt")));
+    }
+
+    [Fact]
     public async Task ACopyThatThrowsWhenAskedForItsState_CountsAsFailed()
     {
         var manager = await StartedAsync();

@@ -77,7 +77,7 @@ public sealed class LibraryEndpointTests
     }
 
     /// <summary>The lists a viewer reads again after each change.</summary>
-    public static TheoryData<string> Reread => new("titles?kind=movie", "recent", "continue", "collections", "saved", "titles/1");
+    public static TheoryData<string> Reread => new("titles?kind=movie", "recent", "continue", "collections", "saved", "titles/1", "titles/1/similar");
 
     // A library of 25,000 titles is 7 MB of text, and 2.5 MB compressed.
     [Theory]
@@ -232,12 +232,36 @@ public sealed class LibraryEndpointTests
         var unknown = await world.SendAsync("GET", "/api/v1/titles/99999");
         var forbiddenNext = await world.SendAsync("GET", $"/api/v1/titles/{world.Ronin}/next");
         var unknownNext = await world.SendAsync("GET", "/api/v1/titles/99999/next");
+        var forbiddenSimilar = await world.SendAsync("GET", $"/api/v1/titles/{world.Ronin}/similar");
+        var unknownSimilar = await world.SendAsync("GET", "/api/v1/titles/99999/similar");
 
         Assert.Equal(HttpStatusCode.NotFound, forbidden.Status);
         Assert.Equal(unknown, forbidden);
         Assert.Equal(HttpStatusCode.NotFound, forbiddenNext.Status);
         Assert.Equal(unknownNext, forbiddenNext);
+        Assert.Equal(HttpStatusCode.NotFound, forbiddenSimilar.Status);
+        Assert.Equal(unknownSimilar, forbiddenSimilar);
         Assert.Equal(ApiErrorCode.NotFound, JsonSerializer.Deserialize<ApiErrorBody>(forbidden.Body, ApiJson.Options)!.Code);
+    }
+
+    [Fact]
+    public async Task Similar_NamesOnlyTitlesTheViewerCanReach()
+    {
+        await using var world = await World.CreateAsync();
+        var mann = new TitleFacts([], [], [new PersonRef(1, "Michael Mann")]);
+        var heat = world.Fixture.Movie("Heat", 101, mann);
+        var ali = world.Fixture.Movie("Ali", 102, mann);
+        var thief = world.Fixture.Movie("Thief", 103, mann);
+        world.Fixture.Movie(ForbiddenName, ForbiddenTmdbId, mann);
+        await world.Fixture.AddFileAsync(world.Open, "Ali (2001).mkv", ali);
+        await world.Fixture.AddFileAsync(world.Open, "Thief (1981).mkv", thief);
+
+        var route = $"/api/v1/titles/{heat}/similar";
+
+        Assert.Equal(["Ali", "Thief"], (await world.GetAsync<List<TitleCard>>(route)).Select(t => t.Name));
+        Assert.Equal([ForbiddenName, "Ali", "Thief"], (await world.GetAsync<List<TitleCard>>(route, world.OwnerToken)).Select(t => t.Name));
+        Assert.Equal(["Ali"], (await world.GetAsync<List<TitleCard>>(route + "?limit=1")).Select(t => t.Name));
+        Assert.Equal(HttpStatusCode.BadRequest, (await world.SendAsync("GET", route + "?limit=0")).Status);
     }
 
     [Fact]

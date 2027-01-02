@@ -656,6 +656,7 @@ public sealed class SearchServiceTests : IDisposable
         public IReadOnlyList<TitleCard> Titles(TitleKind kind, TitleSort sort, bool includeHidden) => _cards.Where(c => c.Kind == kind).ToList();
 
         public TitleDetailsView? Title(int titleId) => throw new NotSupportedException();
+        public IReadOnlyList<TitleCard> SimilarTo(int titleId, int limit) => throw new NotSupportedException();
         public IReadOnlyList<ReviewItem> NeedsReview() => throw new NotSupportedException();
         public int NeedsReviewCount() => throw new NotSupportedException();
         public IReadOnlyList<FolderRow> Folders() => throw new NotSupportedException();

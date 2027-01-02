@@ -632,6 +632,50 @@ public sealed class LocalLibraryTests : IDisposable
         Assert.Single(_library.SearchLocal("hide", 10));
     }
 
+    // ---- More like this ----
+
+    private async Task<int> MannMovie(string name, int tmdbId)
+    {
+        var id = _titles.Upsert(new TitleDetails(
+            tmdbId, TitleKind.Movie, name, 1995, null, null, 7.0, $"/{tmdbId}.jpg", 100, [],
+            Facts: new TitleFacts(["Crime"], [], [new PersonRef(1, "Michael Mann")])));
+        await Linked($"{name}.mkv", id);
+        return id;
+    }
+
+    [Fact]
+    public async Task SimilarTo_ListsOnlyWhatTheLibraryLists()
+    {
+        var heat = await MannMovie("Heat", 1);
+        var ali = await MannMovie("Ali", 2);
+        var hidden = await MannMovie("Thief", 3);
+        var archived = await MannMovie("Collateral", 4);
+        await Linked("Up.mkv", MovieTitle("Up", 5));
+        _library.SetHidden(TargetKind.Title, hidden, true);
+        _library.MoveToArchive([archived]);
+        _library.Rename(TargetKind.Title, ali, "Ali (2001)");
+
+        var card = Assert.Single(_library.SimilarTo(heat, 20));
+
+        Assert.Equal((ali, "Ali (2001)", "/2.jpg"), (card.TitleId, card.Name, card.PosterPath));
+        // The page of a title in the Archive opens too, and the library has titles like it.
+        Assert.Equal([heat, ali], _library.SimilarTo(archived, 20).Select(c => c.TitleId).Order());
+        Assert.Empty(_library.SimilarTo(9999, 20));
+    }
+
+    [Fact]
+    public async Task SimilarTo_KeepsTheirOrder_AndTheLimit()
+    {
+        var heat = await MannMovie("Heat", 1);
+        var second = await MannMovie("Ali", 2);
+        var first = await MannMovie("Thief", 3);
+        Sql("UPDATE titles SET year = 1981 WHERE id = @second", new { second });
+
+        Assert.Equal([first, second], _library.SimilarTo(heat, 20).Select(c => c.TitleId));
+        Assert.Equal([first], _library.SimilarTo(heat, 1).Select(c => c.TitleId));
+        Assert.Empty(_library.SimilarTo(heat, 0));
+    }
+
     [Fact]
     public async Task HideFolder_HidesItsTitles()
     {

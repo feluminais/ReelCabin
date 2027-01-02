@@ -258,6 +258,7 @@ public static class GuideTopics
                     "Genres, names, studios, networks, countries and keywords: click one to list its titles.",
                     "Movies, Shows (Settings > Title page): choose what each kind of page lists, such as writers, producers, keywords or a link to the trailer.",
                     "Show all (above the cast): lists the whole cast. A show's cast starts with the actors in the most episodes.",
+                    "More like this (at the bottom, when the library has similar titles): picked by shared people, genres and keywords. The rest of a movie series comes first.",
                     "View full size, Save poster (right-click the poster): shows it large, or saves the picture to your PC.",
                     "Point at an actor's name to see their photo.",
                     "Change picture (right-click an actor's name): uses a picture from this PC for that person on every title. Only this PC shows it. Reset picture removes it.",

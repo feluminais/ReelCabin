@@ -40,6 +40,7 @@ public sealed class AccessTableTests
         { "GET", "/api/v1/titles" },
         { "GET", "/api/v1/titles/{f}" },
         { "GET", "/api/v1/titles/{f}/next" },
+        { "GET", "/api/v1/titles/{f}/similar" },
         { "GET", "/api/v1/collections" },
         { "POST", "/api/v1/collections" },
         { "PUT", "/api/v1/collections/order" },

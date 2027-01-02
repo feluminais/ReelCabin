@@ -144,6 +144,16 @@ internal sealed class FakeLibrary : IOwnerLibrary
         return Details.GetValueOrDefault(titleId);
     }
 
+    /// <summary>The ids of the titles like a title, best first. <see cref="SimilarTo"/> finds their <see cref="TitleCards"/>.</summary>
+    public Dictionary<int, int[]> Similar { get; } = [];
+
+    public IReadOnlyList<TitleCard> SimilarTo(int titleId, int limit)
+    {
+        OnQuery?.Invoke(nameof(SimilarTo));
+        lock (Limits) Limits.Add((nameof(SimilarTo), limit));
+        return Similar.GetValueOrDefault(titleId, []).SelectMany(id => TitleCards.Where(c => c.TitleId == id && !c.Hidden)).Take(limit).ToList();
+    }
+
     public static TitleDetailsView Movie(int id, string name, double position = 0, bool watched = false, bool missing = false, int fileId = 0) =>
         new(id, TitleKind.Movie, name, 100 + id, 1999, null, "About " + name, 7.4, "/p.jpg", false, false, missing, [],
             [new FileView(fileId == 0 ? id * 10 : fileId, name + ".mkv", name + ".mkv", false, watched, position, 6000, missing)],

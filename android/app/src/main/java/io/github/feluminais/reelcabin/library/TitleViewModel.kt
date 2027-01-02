@@ -9,6 +9,7 @@ import io.github.feluminais.reelcabin.core.Outcome
 import io.github.feluminais.reelcabin.net.CastMember
 import io.github.feluminais.reelcabin.net.EpisodeRow
 import io.github.feluminais.reelcabin.net.SeasonView
+import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.player.PendingProgress
 import io.github.feluminais.reelcabin.player.ProgressOutbox
@@ -28,6 +29,7 @@ import kotlin.math.floor
 /**
  * [season] is the number of the season listed. [nextFileId]: the file the server says to play next, if any. [gone]:
  * the title is no longer shared. [failed]: nothing could be read yet. [people] made it: its directors, then its cast.
+ * [similar]: library titles like it.
  */
 public data class TitleState(
     val title: TitleDetailsView? = null,
@@ -37,6 +39,7 @@ public data class TitleState(
     val failed: Boolean = false,
     val gone: Boolean = false,
     val people: List<TitlePerson> = emptyList(),
+    val similar: List<TitleCard> = emptyList(),
 ) {
     val episodes: List<EpisodeRow>
         get() = title?.seasons?.firstOrNull { it.number == season }?.episodes.orEmpty()
@@ -171,7 +174,9 @@ public class TitleViewModel(
                         next,
                         loading = false,
                         people = peopleOf(title, cast),
+                        similar = _state.value.similar,
                     )
+                    launch { askSimilar() }
                     askCast(title)
                 }
             }
@@ -184,6 +189,12 @@ public class TitleViewModel(
         val found = (library.titleWithCast(tmdbId, title.kind) as? Outcome.Ok)?.value?.cast ?: return
         cast = found
         _state.update { it.copy(people = peopleOf(title, found)) }
+    }
+
+    // Asked with every load, since a title can be added, watched or unshared meanwhile. With no answer the row stays.
+    private suspend fun askSimilar() {
+        val found = (library.similar(titleId) as? Outcome.Ok)?.value ?: return
+        _state.update { it.copy(similar = found) }
     }
 
     private fun show() {

@@ -285,6 +285,39 @@ public sealed class RemoteLibraryTests
     }
 
     [Fact]
+    public async Task SimilarTo_MatchesTheServer_AndIsEmptyForATitleThatIsGone()
+    {
+        await using var world = await World.StartAsync();
+        var docter = new TitleFacts([], [], [new PersonRef(1, "Pete Docter")]);
+        world.Fixture.Movie("Up", 102, docter);
+        var soul = world.Fixture.Movie("Soul", 103, docter);
+        var insideOut = world.Fixture.Movie("Inside Out", 104, docter);
+        await world.Fixture.AddFileAsync(world.Fixture.Folders.All().Single(), "Soul (2020).mkv", soul);
+        await world.Fixture.AddFileAsync(world.Fixture.Folders.All().Single(), "Inside Out (2015).mkv", insideOut);
+
+        var similar = world.Library.SimilarTo(world.Up, 20);
+
+        Assert.Equal([soul, insideOut], similar.Select(c => c.TitleId));
+        Assert.Equal(Json(world.Fixture.Owner.ForViewer(world.SamViewer).SimilarTo(world.Up, 20)), Json(similar));
+        Assert.Equal([soul], world.Library.SimilarTo(world.Up, 1).Select(c => c.TitleId));
+        Assert.Empty(world.Library.SimilarTo(9999, 20));
+    }
+
+    // Servers up to 0.9 have no such route, and answer as they do for any other.
+    [Fact]
+    public async Task SimilarTo_AServerWithoutIt_IsEmpty()
+    {
+        await using var fixture = new ServerFixture();
+        await using var api = await FakeApi.StartAsync(
+            fixture.NewCertificate(), context => Results.Json(ApiErrorBody.For(ApiErrorCode.NotFound), ApiJson.Options, statusCode: 404).ExecuteAsync(context));
+        using var client = ClientOf(api, fixture);
+        using var library = new RemoteLibrary(client, new ConnectionMonitor(client));
+
+        Assert.Empty(library.SimilarTo(1, 20));
+        Assert.Equal(["/api/v1/titles/1/similar?limit=20"], api.Urls);
+    }
+
+    [Fact]
     public async Task SetTitleWatched_ReachesTheServer()
     {
         await using var world = await World.StartAsync();

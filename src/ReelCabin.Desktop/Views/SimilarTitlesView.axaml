@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:views="using:ReelCabin.Desktop.Views"
+             x:Class="ReelCabin.Desktop.Views.SimilarTitlesView"
+             x:DataType="vm:SimilarTitlesViewModel"
+             ClipToBounds="False">
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="vm:PosterCardViewModel">
+            <views:PosterCard />
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <StackPanel Spacing="12">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button x:Name="Previous" Classes="icon" ToolTip.Tip="Previous" AutomationProperties.Name="Previous">
+                    <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
+                </Button>
+                <Button x:Name="Next" Classes="icon" ToolTip.Tip="Next" AutomationProperties.Name="Next">
+                    <Path Classes="icon" Data="{StaticResource IconChevronRight}" />
+                </Button>
+            </StackPanel>
+            <TextBlock Classes="rowTitle" Text="More like this" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <Panel x:Name="Edges" Background="Transparent">
+            <ScrollViewer x:Name="Row" Classes="row" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="Items" ItemsSource="{Binding Cards}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource PosterGap}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </ScrollViewer>
+            <!-- As tall as the posters, so the strips line up with them. -->
+            <Panel Height="{DynamicResource PosterHeight}" VerticalAlignment="Top">
+                <Button x:Name="EdgePrevious" Classes="rowEdge previous" HorizontalAlignment="Left" AutomationProperties.Name="Previous">
+                    <Path Classes="icon" Data="{StaticResource IconChevronLeft}" />
+                </Button>
+                <Button x:Name="EdgeNext" Classes="rowEdge next" HorizontalAlignment="Right" AutomationProperties.Name="Next">
+                    <Path Classes="icon" Data="{StaticResource IconChevronRight}" />
+                </Button>
+            </Panel>
+        </Panel>
+    </StackPanel>
+</UserControl>
