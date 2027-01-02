@@ -314,7 +314,7 @@ public class SearchPaletteViewModelTests
         await Ui.WaitUntil(() => rig.Palette.Rows.Any(r => r.Text == "The Matrix"));
 
         Assert.Equal(["mat"], rig.Search.Queries);
-        Assert.Equal(["Movies", "The Matrix", "Heat"], rig.Texts); // "mat" starts a word of The Matrix, not of Heat
+        Assert.Equal(["Movies", "Heat", "Online movies", "The Matrix"], rig.Texts); // the library leads, though "mat" fits The Matrix better
     }
 
     [AvaloniaFact]
@@ -336,6 +336,51 @@ public class SearchPaletteViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task LibraryTitles_StayFirst_WhenBetterMatchesArriveFromOnline()
+    {
+        var rig = WithLibrary(FakeLibrary.Card(1, "MobLand", TitleKind.Show, year: 2025));
+        rig.Search.Candidates.AddRange([
+            Matrix with { TmdbId = 1, Name = "The Mob" },
+            Matrix with { TmdbId = 2, Name = "Married to the Mob" },
+            Severance with { TmdbId = 3, Name = "The Mob" },
+        ]);
+
+        await rig.TypeAsync("mob");
+        Assert.Equal(["Shows", "MobLand"], rig.Texts);
+        await rig.PauseAsync();
+
+        Assert.Equal(["Shows", "MobLand", "Online movies", "The Mob", "Married to the Mob", "Online shows", "The Mob"], rig.Texts);
+        Assert.Equal("MobLand", rig.Palette.Selected?.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task LibraryTitles_ComeBeforeAPersonWhoseNameFitsBetter()
+    {
+        var rig = new Rig(enableBrowse: true);
+        rig.Library.LocalSearch = _ => [FakeLibrary.Card(1, "The Good Heater")];
+        rig.Search.People = [new PersonCandidate(5, "Heat", "Acting")];
+
+        await rig.TypeAsync("heat");
+        await rig.PauseAsync();
+
+        Assert.Equal(["Movies", "The Good Heater", "People", "Heat"], rig.Texts);
+    }
+
+    [AvaloniaFact]
+    public async Task SearchMovies_ListsTheLibrarysAndTheOnlineOnes()
+    {
+        var rig = WithLibrary(FakeLibrary.Card(1, "Heat"), FakeLibrary.Card(2, "Dark", TitleKind.Show));
+        rig.Search.Candidates.AddRange([Matrix, Severance]);
+        rig.Palette.Query = ">mov";
+        rig.Palette.Rows.Single(r => r.Text == "Search movies").OpenCommand.Execute(null);
+
+        await rig.TypeAsync("he");
+        await rig.PauseAsync();
+
+        Assert.Equal(["Movies", "Heat", "Online movies", "The Matrix"], rig.Texts);
+    }
+
+    [AvaloniaFact]
     public async Task Sections_SplitMoviesAndShows_AndTagWhatTheLibraryHas()
     {
         var rig = WithLibrary(FakeLibrary.Card(1, "Heat", year: 1995), FakeLibrary.Card(2, "Dark", TitleKind.Show, year: 2017));
@@ -345,14 +390,15 @@ public class SearchPaletteViewModelTests
         await rig.PauseAsync();
 
         var rows = rig.Palette.Rows;
-        Assert.Equal(["Movies", "Heat", "The Matrix", "Shows", "Dark", "Severance"], rig.Texts);
+        Assert.Equal(["Movies", "Heat", "Shows", "Dark", "Online movies", "The Matrix", "Online shows", "Severance"], rig.Texts);
         Assert.True(rows[0].IsHeader);
         Assert.False(rows[0].IsSelectable);
         Assert.Equal("Library · 1995", rows[1].Detail);
-        Assert.Equal("1999 · ★ 8.2", rows[2].Detail);
-        Assert.True(rows[3].IsHeader);
-        Assert.Equal("Library · 2017", rows[4].Detail);
-        Assert.Equal("2022 · ★ 8.4", rows[5].Detail);
+        Assert.True(rows[2].IsHeader);
+        Assert.Equal("Library · 2017", rows[3].Detail);
+        Assert.True(rows[4].IsHeader);
+        Assert.Equal("1999 · ★ 8.2", rows[5].Detail);
+        Assert.Equal("2022 · ★ 8.4", rows[7].Detail);
         Assert.All(rows.Where(r => !r.IsHeader), r => Assert.True(r.IsSelectable));
     }
 
@@ -477,7 +523,7 @@ public class SearchPaletteViewModelTests
         ]);
         await rig.TypeAsync("mentalist");
         await rig.PauseAsync();
-        Assert.Equal("Shows", rig.Texts.First());
+        Assert.Equal("Online shows", rig.Texts.First());
         Assert.Contains("151 episodes", rig.Palette.Selected?.Detail);
         rig.Palette.OpenSelectedCommand.Execute(null);
         Assert.Contains("online:95396:Show", rig.Calls);
@@ -544,13 +590,14 @@ public class SearchPaletteViewModelTests
     [AvaloniaFact]
     public async Task TheSectionThatAnswersBest_ComesFirst()
     {
-        var rig = WithLibrary(FakeLibrary.Card(1, "Dark", TitleKind.Show));
-        rig.Search.Candidates.Add(Matrix with { Name = "Dark City" });
+        var rig = WithLibrary(FakeLibrary.Card(1, "Dark", TitleKind.Show), FakeLibrary.Card(2, "Dark City"));
+        rig.Search.Candidates.AddRange([Matrix with { Name = "Dark Waters" }, Severance with { Name = "Dark" }]);
 
         await rig.TypeAsync("dark");
         await rig.PauseAsync();
 
-        Assert.Equal(["Shows", "Dark", "Movies", "Dark City"], rig.Texts); // the whole name beats its start
+        // The whole name beats its start, among the library's sections and among the online ones.
+        Assert.Equal(["Shows", "Dark", "Movies", "Dark City", "Online shows", "Dark", "Online movies", "Dark Waters"], rig.Texts);
     }
 
     [AvaloniaFact]
@@ -568,7 +615,7 @@ public class SearchPaletteViewModelTests
         await rig.TypeAsync("mad max");
         await rig.PauseAsync();
 
-        Assert.Equal(["Movies", "Mad Max", "Mad Max: Fury Road", "Furiosa: A Mad Max Saga", "Mad Max Exposed", "Show 2 more"], rig.Texts);
+        Assert.Equal(["Online movies", "Mad Max", "Mad Max: Fury Road", "Furiosa: A Mad Max Saga", "Mad Max Exposed", "Show 2 more"], rig.Texts);
         rig.Palette.OpenSelectedCommand.Execute(null);
         Assert.Contains("online:3:Movie", rig.Calls);
     }
@@ -581,7 +628,7 @@ public class SearchPaletteViewModelTests
         await rig.TypeAsync("matrix");
         await rig.PauseAsync();
 
-        Assert.Equal(["Movies", "Matrix 1", "Matrix 2", "Matrix 3", "Matrix 4", "Show 3 more"], rig.Texts);
+        Assert.Equal(["Online movies", "Matrix 1", "Matrix 2", "Matrix 3", "Matrix 4", "Show 3 more"], rig.Texts);
 
         rig.Palette.MoveUpCommand.Execute(null); // round to the last row
         rig.Palette.OpenSelectedCommand.Execute(null);
@@ -623,7 +670,7 @@ public class SearchPaletteViewModelTests
         await rig.TypeAsync("matrix");
         await rig.PauseAsync();
 
-        Assert.Equal(["Movies", "The Matrix"], rig.Texts);
+        Assert.Equal(["Online movies", "The Matrix"], rig.Texts);
     }
 
     [AvaloniaFact]
@@ -830,23 +877,23 @@ public class SearchPaletteViewModelTests
         rig.Search.Candidates.Add(Matrix);
         await rig.TypeAsync("he");
         await rig.PauseAsync();
-        // Movies, Heat, The Matrix, Shows, Dark
+        // Movies, Heat, Shows, Dark, Online movies, The Matrix
         Assert.Equal(1, rig.Palette.SelectedIndex); // the first choice, not the header
-
-        rig.Palette.MoveDownCommand.Execute(null);
-        Assert.Equal("The Matrix", rig.Palette.Selected?.Text);
 
         rig.Palette.MoveDownCommand.Execute(null); // across the section, skipping the "Shows" header
         Assert.Equal("Dark", rig.Palette.Selected?.Text);
+
+        rig.Palette.MoveDownCommand.Execute(null);
+        Assert.Equal("The Matrix", rig.Palette.Selected?.Text);
 
         rig.Palette.MoveDownCommand.Execute(null); // past the end, back to the top
         Assert.Equal("Heat", rig.Palette.Selected?.Text);
 
         rig.Palette.MoveUpCommand.Execute(null); // and round again
-        Assert.Equal("Dark", rig.Palette.Selected?.Text);
+        Assert.Equal("The Matrix", rig.Palette.Selected?.Text);
 
         rig.Palette.MoveUpCommand.Execute(null);
-        Assert.Equal("The Matrix", rig.Palette.Selected?.Text);
+        Assert.Equal("Dark", rig.Palette.Selected?.Text);
         Assert.Single(rig.Palette.Rows, r => r.IsSelected);
     }
 
@@ -873,7 +920,6 @@ public class SearchPaletteViewModelTests
     public async Task OnlineArriving_DefaultSelectionStaysAtTheTop_AboveTheLocalPerson()
     {
         var rig = WithWatchlistActor();
-        rig.Library.LocalSearch = _ => [FakeLibrary.Card(2, "The Zone of Interest")];
         rig.Search.Candidates.AddRange(Enumerable.Range(1, 5).Select(i => Matrix with { TmdbId = i, Name = $"One {i}" }));
         rig.Search.Candidates.Add(Severance with { Name = "One Piece" });
         var view = new SearchPalette { DataContext = rig.Palette };
@@ -972,7 +1018,7 @@ public class SearchPaletteViewModelTests
         await rig.PauseAsync();
 
         Assert.Equal("Dark", rig.Palette.Selected?.Text);
-        Assert.Equal(["Movies", "Heat", "Dark", "The Matrix"], rig.Texts);
+        Assert.Equal(["Movies", "Heat", "Dark", "Online movies", "The Matrix"], rig.Texts);
     }
 
     [AvaloniaFact]
@@ -996,13 +1042,13 @@ public class SearchPaletteViewModelTests
         await rig.TypeAsync("hea");
         Assert.True(heldToken.IsCancellationRequested);
         await rig.PauseAsync();
-        Assert.Equal(["Movies", "Heat", "The Matrix"], rig.Texts);
+        Assert.Equal(["Movies", "Heat", "Online movies", "The Matrix"], rig.Texts);
 
         // The cancelled search answers late. Its answer must not replace the newer one.
         held.SetResult(new SearchResults([], [new OnlineResult(Severance, null)], OnlineState.Ok));
         await Ui.WaitUntil(() => first.IsCompleted);
 
-        Assert.Equal(["Movies", "Heat", "The Matrix"], rig.Texts);
+        Assert.Equal(["Movies", "Heat", "Online movies", "The Matrix"], rig.Texts);
     }
 
     [AvaloniaFact]

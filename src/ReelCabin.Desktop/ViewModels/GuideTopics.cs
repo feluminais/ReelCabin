@@ -354,7 +354,8 @@ public static class GuideTopics
                 new(null,
                 [
                     "Library titles show at once, offline too.",
-                    "Results come in sections: Movies, Shows, People, Genres, Decades, Movie series, Studios and networks, Countries and Keywords. The section that matches best comes first.",
+                    "Movies and Shows: titles in your library, always listed first.",
+                    "Other sections: Online movies, Online shows, People, Genres, Decades, Movie series, Studios and networks, Countries and Keywords. The one that matches best comes first.",
                     "Show N more (under a section): lists the rest of the section.",
                     "Results tagged Library, and those under Archive, open the title's own page. Other titles open their online page.",
                     "Click a person, genre, movie series, studio, network, country, keyword or decade such as \"90s\" to list its titles.",
@@ -365,7 +366,7 @@ public static class GuideTopics
                     "Secondary character (on an actor's page): a smaller part. A part whose size isn't known shows under neither filter.",
                     "Filters set on a person's, genre's or decade's page stay on for the next such page you open within 30 minutes of leaving it.",
                     "Type > (the greater-than sign) at the start to list commands, such as Rescan library. Words after it narrow the list.",
-                    $"Search movies, Search shows, Search people (commands): keep the results to one section until you press {Shortcuts.ClearSearch.KeysText}, or {Shortcuts.RemoveFilter.KeysText} in an empty box.",
+                    $"Search movies, Search shows, Search people (commands): list only movies, shows or people until you press {Shortcuts.ClearSearch.KeysText}, or {Shortcuts.RemoveFilter.KeysText} in an empty box.",
                     "An empty box lists your last 20 searches.",
                     "A search stays in the box for 5 minutes after you close it.",
                 ]),

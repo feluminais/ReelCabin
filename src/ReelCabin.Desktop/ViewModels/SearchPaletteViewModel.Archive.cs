@@ -35,14 +35,14 @@ public sealed partial class SearchPaletteViewModel
     {
         var shown = new HashSet<int>();
         var titles = new List<PaletteRow>();
-        foreach (var card in _archiveHits.Where(c => InScope(c.Kind)))
+        foreach (var card in _archiveHits.Where(c => InScope(SectionOf(c.Kind))))
         {
             if (!shown.Add(card.TitleId)) continue;
             titles.Add(ArchiveItem(card.TitleId, card.Name, card.Year, card.PosterPath, RatingProjection.Of(card.Rating, card.RatingFrom,
                 card.TmdbRating, card.ImdbRating, card.TmdbVotes, card.ImdbVotes), card.Facts?.EpisodeCount));
         }
 
-        foreach (var c in _onlineHits.Select(h => h.Candidate).Where(c => InScope(c.Kind)))
+        foreach (var c in _onlineHits.Select(h => h.Candidate).Where(c => InScope(SectionOf(c.Kind))))
         {
             if (!_archivedOnline.TryGetValue((c.TmdbId, c.Kind), out var id) || !shown.Add(id)) continue;
             titles.Add(ArchiveItem(id, c.Name, c.Year, c.PosterPath,
@@ -56,8 +56,6 @@ public sealed partial class SearchPaletteViewModel
         rows.AddRange(titles.Take(whole ? titles.Count : SectionSize));
         if (!whole) rows.Add(MoreRow(PaletteSection.Archive, titles.Count - SectionSize));
     }
-
-    private bool InScope(TitleKind kind) => _scope is not { } scope || scope == SectionOf(kind);
 
     private PaletteRow ArchiveItem(int titleId, string name, int? year, string? posterPath, IReadOnlyList<RatingPick> ratings, int? episodes) =>
         Item($"title:{titleId}", name, Describe(year, ratings, false, episodes), Remembering(() => _actions.OpenTitle(titleId)),
