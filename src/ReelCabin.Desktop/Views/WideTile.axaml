@@ -1,0 +1,64 @@
+<views:PosterHost xmlns="https://github.com/avaloniaui"
+                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+                  xmlns:views="using:ReelCabin.Desktop.Views"
+                  xmlns:controls="using:ReelCabin.Desktop.Controls"
+                  x:Class="ReelCabin.Desktop.Views.WideTile"
+                  x:DataType="vm:WideTileViewModel"
+                  Width="{DynamicResource WideTileWidth}">
+    <views:PosterHost.DataTemplates>
+        <DataTemplate DataType="vm:TilePicture">
+            <Panel>
+                <controls:PosterImage LocalPath="{Binding Path}" Title="{Binding Title}" DecodeWidth="{DynamicResource WideTileDecodeWidth}"
+                                      IsVisible="{Binding !IsDrawing}" />
+                <controls:DrawingImage Drawing="{Binding Drawing}" IsVisible="{Binding IsDrawing}" />
+            </Panel>
+        </DataTemplate>
+    </views:PosterHost.DataTemplates>
+    <StackPanel Spacing="6" VerticalAlignment="Top" Classes.selected="{Binding IsSelected}">
+        <Button Classes="card" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Name}">
+            <Panel Width="{DynamicResource WideTileWidth}" Height="{DynamicResource WideTileHeight}">
+                <Border CornerRadius="8" ClipToBounds="True">
+                    <Panel>
+                        <ContentControl Content="{Binding Whole}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                        IsVisible="{Binding !IsMosaic}" />
+                        <!-- Three of a group's videos: a large one and two beside it. -->
+                        <Grid ColumnDefinitions="2*,2,*" RowDefinitions="*,2,*" IsVisible="{Binding IsMosaic}">
+                            <ContentControl Grid.RowSpan="3" Content="{Binding Large}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                            <ContentControl Grid.Column="2" Content="{Binding Second}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                            <ContentControl Grid.Column="2" Grid.Row="2" Content="{Binding Third}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                        </Grid>
+                        <Border Classes="badge" Classes.aboveBar="{Binding HasProgress}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                IsHitTestVisible="False" IsVisible="{Binding HasBadge}">
+                            <TextBlock Text="{Binding Badge}" Foreground="White" FontWeight="SemiBold" FontSize="{DynamicResource CaptionFontSize}" />
+                        </Border>
+                        <ProgressBar VerticalAlignment="Bottom" Height="4" MinWidth="0" MinHeight="0" Minimum="0" Maximum="1"
+                                     Value="{Binding Progress}" IsVisible="{Binding HasProgress}" />
+                    </Panel>
+                </Border>
+                <Border Classes="tint" CornerRadius="8" IsHitTestVisible="False" />
+                <Border Classes="frame" CornerRadius="8" IsHitTestVisible="False" />
+                <!-- Only on a video. Styles set IsVisible on both, so the condition is on the panel around them. -->
+                <Panel IsHitTestVisible="False" IsVisible="{Binding Plays}">
+                    <Border Classes="playOverlay" Width="52" Height="52" CornerRadius="26" Background="#99404040"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Path Data="{StaticResource IconPlay}" Fill="White" Stretch="Uniform" Width="18" Height="18" Margin="4,0,0,0" />
+                    </Border>
+                    <Border Classes="pick" Margin="8">
+                        <Path Data="M3.5,9.5 L7.5,13 L14,5.5" />
+                    </Border>
+                </Panel>
+            </Panel>
+        </Button>
+        <Button Classes="card cardText" HorizontalAlignment="Stretch" Command="{Binding OpenCommand}" IsTabStop="False">
+            <StackPanel Spacing="4">
+                <controls:Marquee Tip="{Binding Name}">
+                    <TextBlock Classes="cardTitle" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                </controls:Marquee>
+                <controls:Marquee Tip="{Binding Subtitle}">
+                    <TextBlock Classes="muted" Text="{Binding Subtitle}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis" />
+                </controls:Marquee>
+            </StackPanel>
+        </Button>
+    </StackPanel>
+</views:PosterHost>

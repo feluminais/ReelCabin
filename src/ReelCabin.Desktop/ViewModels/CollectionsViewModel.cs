@@ -72,7 +72,7 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
             foreach (var collection in _collections) collection.Tile.Wear(collection.Tile.Look, _looks.App);
         });
         _query = new BackgroundQuery(hub, "the collections", NoteLoadFailed, capabilities);
-        Selection = new CardSelection(
+        Selection = new CardSelection<PosterCardViewModel>(
             () => Items.Concat(Saved).OfType<PosterCardViewModel>(), enabled: true, SelectionEntries);
         AutoAdd.Changed += StorePick;
         Selection.PropertyChanged += (_, e) =>
@@ -87,7 +87,9 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
     /// <summary>Inside a collection, its watchlist titles. While adding, the watchlist titles to pick from.</summary>
     public BulkObservableCollection<PosterItemViewModel> Saved { get; } = new();
 
-    public CardSelection Selection { get; }
+    public CardSelection<PosterCardViewModel> Selection { get; }
+
+    CardSelection ISelectionPage.Selection => Selection;
 
     /// <summary>The name of the open collection. Null on the list of collections.</summary>
     [ObservableProperty]
@@ -423,14 +425,14 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
     private PosterCardViewModel TitleCardOf(TitleCard title, string? note)
     {
         var card = PosterCardViewModel.For(title, _posters, Click, waiting: _hub.Current.IdentificationPause, note: note)
-            .Limit(_ratings?.Current ?? RatingVisibility.All, RatingPlace.Cards);
+            .Limit(_ratings, RatingPlace.Cards);
         card.Menu = () => MenuOf(card);
         return card;
     }
 
     private PosterCardViewModel WantedCardOf(WatchlistEntry entry)
     {
-        var card = PosterCardViewModel.For(entry, _posters, Click, _ => { }).Limit(_ratings?.Current ?? RatingVisibility.All, RatingPlace.Cards);
+        var card = PosterCardViewModel.For(entry, _posters, Click, _ => { }).Limit(_ratings, RatingPlace.Cards);
         card.Menu = () => MenuOf(card);
         return card;
     }
@@ -460,7 +462,8 @@ public sealed partial class CollectionsViewModel : PageViewModel, ICardPage, ISe
 
         IReadOnlyList<PosterCardViewModel> cards = [card];
         var entries = card.Source is WatchlistEntry
-            ? [new MenuEntry("Open", () => { Click(card); return Task.CompletedTask; }), MenuEntry.Separator, .. _menu.CollectionEntries(cards, this)]
+            ? MenuEntry.Grouped(
+                [new MenuEntry("Open", () => { Click(card); return Task.CompletedTask; })], _menu.RateEntries(card), _menu.CollectionEntries(cards, this)).ToList()
             : _menu.ForCard(card, this).ToList();
         return WithRemove(entries, cards);
     }

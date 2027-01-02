@@ -38,6 +38,12 @@ The page of the movie or show it is stored with lists it under **Extras**. In a 
 one whose file name its own name starts with. Under **Ignored** on the Folders page, **Add back** identifies an extra like
 any other file, and later scans leave it in the library. A file matched by hand is never taken for an extra.
 
+Camera videos are not identified either. A video counts as one when its name is the one a camera or a phone gives
+(`IMG_0412.MOV`, `GOPR0042.MP4`, `PXL_20260704_101500123.mp4`) and nothing was added to it. A name that a release could have
+too is left to identification, and so is any video in a season folder or in a folder whose name has a year in brackets or an
+ID. Status says how many were found. They are on the **Other media** page when there is an [addon](features.md#addons) for it,
+else under **Ignored** on the Folders page, with the same **Add back**.
+
 New files get a title from their name while offline and are identified when the connection returns.
 
 ## When files move or change
@@ -83,6 +89,11 @@ of new copies that replaced missing files.
   on the title, and its **Match automatically** looks the files up again. The title stays out of Recently added.
 - **Not a movie or show** is listed per folder on the Folders page, where **Add back** sends the file back to
   identification.
+- **Not a movie or show** can also be said of a whole folder, in the dialog it opens. Every video in the folder then stays out
+  of Movies and Shows, and so does one added later. Files matched by hand stay in. The dialog names the matched titles that
+  would leave the library. The folder is listed on the Folders page, where choosing **Movies and shows** takes it back.
+- In Needs review, files are listed under their folder. **Not movies or shows** beside the folder covers all of them, and tick
+  boxes pick several files at once.
 - **Remove from library**, on a card or a title page, takes missing files out. The title moves to the Archive when none is
   left, or is deleted with its watch history when the Archive setting is off. The question says which. It is
   offered only while the folder itself can be read. For an unplugged or moved folder use **Locate…** on the Folders

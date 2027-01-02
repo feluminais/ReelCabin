@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:controls="using:ReelCabin.Desktop.Controls"
+             x:Class="ReelCabin.Desktop.Views.MyRatingEditor"
+             x:DataType="vm:MyRatingViewModel"
+             ClipToBounds="False">
+    <UserControl.Styles>
+        <Style Selector="controls|RatingStrip">
+            <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Outline" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+        <Style Selector="controls|RatingStrip:focus-visible">
+            <Setter Property="RingBrush" Value="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <WrapPanel ItemSpacing="12" LineSpacing="6">
+        <controls:RatingStrip x:Name="Strip" Value="{Binding Value}" VerticalAlignment="Center" AutomationProperties.Name="My rating" />
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <TextBox x:Name="Number" Width="44" MinWidth="44" MaxLength="3" TextAlignment="Right" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                     AutomationProperties.Name="My rating out of 100" />
+            <TextBlock Classes="muted" Text="/ 100" VerticalAlignment="Center" />
+        </StackPanel>
+        <Button x:Name="ClearButton" Classes="textLink" Content="Clear" Command="{Binding ClearCommand}" IsVisible="{Binding IsRated}"
+                VerticalAlignment="Center" AutomationProperties.Name="Clear my rating" />
+    </WrapPanel>
+</UserControl>

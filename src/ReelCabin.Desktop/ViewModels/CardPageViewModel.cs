@@ -17,7 +17,7 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
         : base(title)
     {
         _back = back;
-        Selection = new CardSelection(() => Items!.OfType<PosterCardViewModel>(), canSelect, SelectionEntries);
+        Selection = new CardSelection<PosterCardViewModel>(() => Items!.OfType<PosterCardViewModel>(), canSelect, SelectionEntries);
     }
 
     /// <summary>What the selection bar offers for the selected cards.</summary>
@@ -59,7 +59,9 @@ public abstract partial class CardPageViewModel : PageViewModel, ICardPage, ISel
 
     public virtual string? ContextLabel => null;
 
-    public CardSelection Selection { get; }
+    public CardSelection<PosterCardViewModel> Selection { get; }
+
+    CardSelection ISelectionPage.Selection => Selection;
 
     /// <summary>The filter bar, or null.</summary>
     public virtual FilterBarViewModel? Filter => null;

@@ -422,10 +422,62 @@ internal sealed class FakeLibrary : IOwnerLibrary
     private static IEnumerable<int> FilesOf(TitleDetailsView title) => title.Files.Select(f => f.FileId)
         .Concat(title.Seasons.SelectMany(s => s.Episodes).Where(e => e.FileId is not null).Select(e => e.FileId!.Value));
 
-    public void MarkNotMedia(int fileId)
+    /// <summary>What <see cref="FoldersAround"/> answers, whatever files it is asked about.</summary>
+    public List<FolderAround> Around { get; } = [];
+
+    /// <summary>What <see cref="OtherVideos"/> answers.</summary>
+    public List<OwnVideo> Others { get; } = [];
+
+    public IReadOnlyList<FolderAround> FoldersAround(IReadOnlyCollection<int> fileIds) => Around.ToList();
+
+    public IReadOnlyList<OwnVideo> OtherVideos()
     {
-        lock (Edits) Edits.Add($"notmedia:{fileId}");
-        lock (Review) Review.RemoveAll(r => r.FileId == fileId);
+        OnQuery?.Invoke(nameof(OtherVideos));
+        lock (Others) return Others.ToList();
+    }
+
+    public void SetOthersWatched(IReadOnlyCollection<int> fileIds, bool watched)
+    {
+        lock (Others)
+        {
+            for (var i = 0; i < Others.Count; i++)
+                if (fileIds.Contains(Others[i].FileId)) Others[i] = Others[i] with { Watched = watched };
+        }
+
+        Log($"otherswatched:{Ids(fileIds)}:{watched}");
+        RaiseChanged();
+    }
+
+    public void SetLength(int fileId, double seconds) => Log($"length:{fileId}:{seconds}");
+
+    public AsideChange SetAside(IReadOnlyCollection<int> fileIds, bool other)
+    {
+        lock (Review) Review.RemoveAll(r => fileIds.Contains(r.FileId));
+        return Changing($"aside:{Ids(fileIds)}:{(other ? "other" : "ignored")}", fileIds.Count);
+    }
+
+    public AsideChange AddBack(IReadOnlyCollection<int> fileIds)
+    {
+        for (var i = 0; i < FolderRows.Count; i++)
+            FolderRows[i] = FolderRows[i] with { NotMedia = FolderRows[i].NotMedia?.Where(f => !fileIds.Contains(f.FileId)).ToList() };
+        lock (Others) Others.RemoveAll(v => fileIds.Contains(v.FileId));
+        return Changing($"addback:{Ids(fileIds)}", fileIds.Count);
+    }
+
+    public AsideChange SetFolderContents(int folderId, string relPath, FolderContents contents) =>
+        Changing($"folder:{folderId}:{relPath}:{contents}", Around.FirstOrDefault(f => f.RelPath == relPath)?.FileCount ?? 1);
+
+    public void Undo(AsideChange change)
+    {
+        Log($"undo:{change.Count}");
+        RaiseChanged();
+    }
+
+    private AsideChange Changing(string edit, int count)
+    {
+        Log(edit);
+        RaiseChanged();
+        return new AsideChange([.. Enumerable.Range(1, count).Select(id => new AsideChange.FileBefore(id, false, null, false))]);
     }
 
     public IReadOnlyList<int> LeaveUnmatched(int fileId, IReadOnlyCollection<int>? include = null, bool separate = false)
@@ -441,13 +493,6 @@ internal sealed class FakeLibrary : IOwnerLibrary
 
     public IReadOnlyList<int> FileIdsOf(int titleId) =>
         (Details.GetValueOrDefault(titleId) is { } title ? FilesOf(title) : []).Concat(UnlistedFiles.GetValueOrDefault(titleId) ?? []).ToList();
-
-    public void RestoreNotMedia(int fileId)
-    {
-        lock (Edits) Edits.Add($"restore:{fileId}");
-        for (var i = 0; i < FolderRows.Count; i++)
-            FolderRows[i] = FolderRows[i] with { NotMedia = FolderRows[i].NotMedia?.Where(f => f.FileId != fileId).ToList() };
-    }
 
     /// <summary>How many files <see cref="RemoveMissing"/> says it removed. A title it removed from leaves the fake.</summary>
     public int RemoveMissingResult { get; set; } = 1;
@@ -538,6 +583,12 @@ internal sealed class FakeLibrary : IOwnerLibrary
     {
         Log($"preview:{Ids(titleIds)}");
         return Preview ?? new DeletePreview(0, "", []);
+    }
+
+    public DeletePreview PreviewDeleteFiles(IReadOnlyCollection<int> fileIds, string name)
+    {
+        Log($"previewfiles:{Ids(fileIds)}");
+        return Preview ?? new DeletePreview(0, name, []);
     }
 
     public Task<DeleteResult> DeleteFromDiskAsync(DeletePreview preview)

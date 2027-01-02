@@ -100,7 +100,7 @@ public partial class MainWindowViewModelTests : IDisposable
         var page = Assert.IsType<ReviewViewModel>(vm.CurrentPage);
         await Ui.WaitUntil(() => page.IsLoaded && page.Groups.Count > 0, Within);
 
-        _library.MarkNotMedia(1);
+        _library.SetAside([1], other: false);
         _library.RaiseChanged();
         Flush();
 

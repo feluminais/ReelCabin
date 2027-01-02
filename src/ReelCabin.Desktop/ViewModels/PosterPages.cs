@@ -45,7 +45,7 @@ public sealed partial class ListViewModel : PageViewModel, IServerPage, ICardPag
         _looks = looks ?? new ListLooks();
         Look = _looks.For(kind);
         _query = new BackgroundQuery(hub, Title, NoteLoadFailed, capabilities);
-        Selection = new CardSelection(
+        Selection = new CardSelection<PosterCardViewModel>(
             () => Items, (capabilities ?? AppCapabilities.Local).CanEditLibrary, cards => _menu?.ForSelection(cards, this) ?? []);
     }
 
@@ -68,7 +68,9 @@ public sealed partial class ListViewModel : PageViewModel, IServerPage, ICardPag
 
     partial void OnLookChanged(ListLook value) => _looks.Save(_kind, value);
 
-    public CardSelection Selection { get; }
+    public CardSelection<PosterCardViewModel> Selection { get; }
+
+    CardSelection ISelectionPage.Selection => Selection;
 
     public event Action<string?, int>? FocusRequested;
 
@@ -139,16 +141,16 @@ public sealed partial class ListViewModel : PageViewModel, IServerPage, ICardPag
     // Thread pool. int.MaxValue asks for everything.
     private IReadOnlyList<PosterCardViewModel> Load(IReadOnlyDictionary<string, PosterCardViewModel> known)
     {
-        var visible = _ratings?.Current ?? RatingVisibility.All;
+
         return _kind == ListKind.ContinueWatching
             ? PosterCards.Build(_library.ContinueWatching(int.MaxValue), known,
                 item => WithMenu(PosterCardViewModel.For(item, _posters, card => _actions.PlayFile(card.FileId!.Value),
                         card => _actions.OpenTitle(card.TitleId))
-                    .Limit(visible, RatingPlace.ContinueWatching)))
+                    .Limit(_ratings, RatingPlace.ContinueWatching)))
             : PosterCards.Build(_library.RecentlyAdded(int.MaxValue), known,
                 card => WithMenu(PosterCardViewModel.Recent(card, _posters, _actions, c => PosterCards.Dismiss(_library, _hub, c.TitleId),
                         withDate: true, waiting: _hub.Current.IdentificationPause)
-                    .Limit(visible, RatingPlace.RecentlyAdded)));
+                    .Limit(_ratings, RatingPlace.RecentlyAdded)));
     }
 
     // Inside a selection of several, the menu acts on all of them.
@@ -184,7 +186,13 @@ public sealed record DropTarget(int? Id, string Name, bool Removes = false, bool
 }
 
 /// <summary>A sort the grid offers.</summary>
-public sealed record SortOption(TitleSort Sort, string Label);
+public sealed record SortOption(TitleSort Sort, string Label)
+{
+    /// <summary>The ratings given on this PC, highest first. Titles without one follow, and equal ones go by <see cref="Sort"/>.</summary>
+    public static SortOption MyRating { get; } = new(TitleSort.Name, "My rating") { ByMyRating = true };
+
+    public bool ByMyRating { get; private init; }
+}
 
 /// <summary>
 /// The Movies or Shows page: a poster grid of every title of its kind, with a sort, a text filter and the Filters panel,
@@ -231,6 +239,7 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         _capabilities = capabilities ?? AppCapabilities.Local;
         _menu = menu;
         _ratings = ratings;
+        SortOptions = Offered();
         Filter = new FilterBarViewModel(showSeen: true, showHiddenSwitch: CanShowHidden, minimumVotes: null)
         {
             FindOnline = actions.Browse is { } browse
@@ -246,14 +255,16 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
             OnPropertyChanged(nameof(ShowHidden));
             _ = RefreshAsync();
         };
-        Selection = new CardSelection(
+        Selection = new CardSelection<PosterCardViewModel>(
             () => Items.OfType<PosterCardViewModel>(), _capabilities.CanEditLibrary, cards => _menu?.ForSelection(cards, this) ?? []);
         _query = new BackgroundQuery(hub, Title, NoteLoadFailed, _capabilities);
         BusyTitle = LibraryBusy.Title(hub.Current);
         _ = new StatusFeed(hub, status => BusyTitle = LibraryBusy.Title(status));
     }
 
-    public IReadOnlyList<SortOption> SortOptions => _capabilities.CanEditLibrary ? OwnerSorts : Sorts;
+    /// <summary>"My rating" is among them while titles can be rated.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<SortOption> SortOptions { get; private set; }
 
     /// <summary>Dragging a title moves it: in the custom sort of this PC's own library, once the titles are loaded.</summary>
     public bool CanReorder => IsLoaded && _owner is not null && SelectedSort.Sort == TitleSort.Custom;
@@ -317,10 +328,41 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
     /// <summary>Hidden titles never leave the owner's PC, so a viewer has nothing to switch on.</summary>
     public bool CanShowHidden => _capabilities.CanEditLibrary;
 
-    public CardSelection Selection { get; }
+    public CardSelection<PosterCardViewModel> Selection { get; }
 
-    [ObservableProperty]
-    public partial SortOption SelectedSort { get; set; } = Sorts[0];
+    CardSelection ISelectionPage.Selection => Selection;
+
+    public SortOption SelectedSort
+    {
+        get;
+        set
+        {
+            if (value is null || value == field) return; // the box reports null while its list is replaced
+
+            field = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CanReorder));
+            _ = RefreshAsync();
+        }
+    } = Sorts[0];
+
+    private SortOption[] Offered()
+    {
+        var sorts = _capabilities.CanEditLibrary ? OwnerSorts : Sorts;
+        return _ratings?.Mine is null ? sorts : [.. Sorts, SortOption.MyRating, .. sorts.Skip(Sorts.Length)];
+    }
+
+    // The sort and the filter come and go with the addon that keeps the ratings.
+    private void OfferMyRating()
+    {
+        Filter.OfferMyRating(_ratings?.Mine is not null);
+        var sorts = Offered();
+        if (sorts.SequenceEqual(SortOptions)) return;
+
+        SortOptions = sorts;
+        if (sorts.Contains(SelectedSort)) OnPropertyChanged(nameof(SelectedSort)); // the box lost it with its list
+        else SelectedSort = Sorts[0];
+    }
 
     /// <summary>The filter box and the Filters panel.</summary>
     public FilterBarViewModel Filter { get; }
@@ -381,7 +423,8 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
 
     public override Task RefreshAsync()
     {
-        var sort = SelectedSort.Sort;
+        OfferMyRating();
+        var sort = SelectedSort;
         var includeHidden = ShowHidden;
         var known = _known;
         return _query.RunAsync(() => Load(sort, includeHidden, known), titles =>
@@ -408,21 +451,18 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
         FocusRequested?.Invoke(from?.Key, place);
     }
 
-    partial void OnSelectedSortChanged(SortOption value)
-    {
-        OnPropertyChanged(nameof(CanReorder));
-        _ = RefreshAsync();
-    }
-
     // Thread pool.
     private List<PosterCardViewModel> Load(
-        TitleSort sort, bool includeHidden, IReadOnlyDictionary<string, PosterCardViewModel> known) =>
-        PosterCards.Build(_library.Titles(_kind, sort, includeHidden), known, Card);
+        SortOption sort, bool includeHidden, IReadOnlyDictionary<string, PosterCardViewModel> known)
+    {
+        var cards = PosterCards.Build(_library.Titles(_kind, sort.Sort, includeHidden), known, Card);
+        return sort.ByMyRating ? cards.OrderByDescending(c => c.MyRating ?? 0).ToList() : cards;
+    }
 
     private PosterCardViewModel Card(TitleCard title)
     {
         var card = PosterCardViewModel.For(title, _posters, c => _actions.OpenTitle(c.TitleId), waiting: _hub.Current.IdentificationPause)
-            .Limit(_ratings?.Current ?? RatingVisibility.All, _kind == TitleKind.Movie ? RatingPlace.Movies : RatingPlace.Shows);
+            .Limit(_ratings, _kind == TitleKind.Movie ? RatingPlace.Movies : RatingPlace.Shows);
         if (_menu is { } menu)
         {
             // Inside a selection of several, the menu acts on all of them.
@@ -451,7 +491,7 @@ public sealed partial class TitleGridViewModel : PageViewModel, IServerPage, ICa
     private void ApplyFilter()
     {
         var filter = Filter.Full;
-        var items = _all.Where(c => filter.Matches(c.Subject!)).ToList();
+        var items = _all.Where(c => filter.Matches(c.Subject!) && Filter.MineMatches(c)).ToList();
         if (!PosterCards.SameCards(Items, items))
         {
             CollectionUpdate.Apply(Items, items);

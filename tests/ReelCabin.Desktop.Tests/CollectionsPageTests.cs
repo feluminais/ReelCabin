@@ -309,7 +309,7 @@ public class CollectionsPageTests
         var menu = page.Items[0].MenuEntries();
 
         Assert.Equal(["Open", "-", "Rename", "Customization", "-", "Delete collection"], menu.Headers());
-        Assert.Equal(["Choose photo", "Choose poster from collection", "Folder colour"], menu.Entry("Customization").Submenu!().Headers());
+        Assert.Equal(["Choose photo", "Choose drawing", "Choose poster from collection", "Folder colour"], menu.Entry("Customization").Submenu!().Headers());
         await menu.Choose("Open");
         Assert.True(page.IsOpen);
     }
@@ -329,9 +329,9 @@ public class CollectionsPageTests
         Assert.True(tile.HasPhoto);
         Assert.Empty(tile.Previews);
         var customization = tile.MenuEntries().Entry("Customization").Submenu!();
-        Assert.Equal(["Choose photo", "Choose poster from collection", "Remove photo", "Folder colour"], customization.Headers());
+        Assert.Equal(["Choose photo", "Choose drawing", "Choose poster from collection", "Remove picture", "Folder colour"], customization.Headers());
 
-        await customization.Choose("Remove photo");
+        await customization.Choose("Remove picture");
 
         Assert.Contains("collectionimage:1:none", _world.Library.Edits);
         Assert.False(((CollectionTileViewModel)page.Items[0]).HasPhoto);
@@ -416,7 +416,7 @@ public class CollectionsPageTests
         page.Selection.Toggle(page.Card("Prometheus"));
 
         Assert.Equal(
-            ["Mark watched", "-", "Add to collection", CollectionsViewModel.RemoveEntry, "-", "Hide", "Move to Archive", "Delete from disk"],
+            ["Mark watched", "-", "Add to collection", CollectionsViewModel.RemoveEntry, "-", "Not movies or shows", "-", "Hide", "Move to Archive", "Delete from disk"],
             page.Selection.Actions.Headers());
     }
 

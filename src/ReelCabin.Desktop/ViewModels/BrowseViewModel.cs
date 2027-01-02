@@ -466,7 +466,7 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     private PosterCardViewModel LibraryCard(TitleCard title, string? note)
     {
         var card = PosterCardViewModel.For(title, _s.Posters, c => _openTitle(c.TitleId), waiting: _s.Hub.Current.IdentificationPause, note: note)
-            .Limit(_s.VisibleRatings, RatingPlace.Cards);
+            .Limit(_s.Ratings, RatingPlace.Cards);
         if (_menu is { } menu) card.Menu = () => menu.ForCard(card, this);
         return card;
     }
@@ -474,32 +474,31 @@ public sealed partial class BrowseViewModel : CardPageViewModel
     private PosterCardViewModel SavedCard(WatchlistEntry entry, string? note)
     {
         var card = PosterCardViewModel.For(entry, _s.Posters, _ => _openOnline(entry.TmdbId, entry.Kind), _ => { }, listed: !IsActorPage, note: note)
-            .Limit(_s.VisibleRatings, RatingPlace.Cards);
+            .Limit(_s.Ratings, RatingPlace.Cards);
         card.PrepareSearchResult(_s.Search, _s.VisibleRatings, _s.ShowSeriesEpisodeCounts);
-        card.Menu = () =>
-        [
-            OpenEntry(entry.TmdbId, entry.Kind),
-            MenuEntry.Separator,
-            new MenuEntry(WatchlistViewModel.RemoveEntry,
-                () => _s.Watchlist is { } watchlist ? WatchlistViewModel.RemoveAsync(watchlist, _s.Hub, _s.Notice, [card]) : Task.CompletedTask),
-        ];
+        card.Menu = () => MenuEntry.Grouped(
+            [OpenEntry(entry.TmdbId, entry.Kind)],
+            _s.RateEntry(card.Rated),
+            [
+                new MenuEntry(WatchlistViewModel.RemoveEntry,
+                    () => _s.Watchlist is { } watchlist ? WatchlistViewModel.RemoveAsync(watchlist, _s.Hub, _s.Notice, [card]) : Task.CompletedTask),
+            ]);
         return card;
     }
 
     private PosterCardViewModel OnlineCard(SearchCandidate candidate, string? note)
     {
         var card = PosterCardViewModel.For(candidate, _s.Posters, _ => _openOnline(candidate.TmdbId, candidate.Kind), note)
-            .Limit(_s.VisibleRatings, RatingPlace.Cards);
+            .Limit(_s.Ratings, RatingPlace.Cards);
         card.PrepareSearchResult(_s.Search, _s.VisibleRatings, _s.ShowSeriesEpisodeCounts);
-        card.Menu = () => _s.Watchlist is null
-            ? [OpenEntry(candidate.TmdbId, candidate.Kind)]
-            :
+        card.Menu = () => MenuEntry.Grouped(
+            [OpenEntry(candidate.TmdbId, candidate.Kind)],
+            _s.RateEntry(card.Rated),
+            _s.Watchlist is null ? [] :
             [
-                OpenEntry(candidate.TmdbId, candidate.Kind),
-                MenuEntry.Separator,
                 new MenuEntry(AddEntry,
                     () => ChangeWatchlistAsync(list => list.AddAsync(candidate.TmdbId, candidate.Kind, CancellationToken.None))),
-            ];
+            ]);
         return card;
     }
 

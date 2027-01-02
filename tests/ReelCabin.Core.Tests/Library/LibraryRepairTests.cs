@@ -433,14 +433,14 @@ public sealed class LibraryRepairTests : IDisposable
         var movie = Movie("Heat", 949);
         var file = await Scanned(@"Extras\bonus.mkv");
         _matches.SetMatch(file, movie, [], 1, "auto");
-        _library.MarkNotMedia(file);
+        _library.SetAside([file], other: false);
 
         var folder = _library.Folders().Single(f => f.Id == _folder.Id);
         Assert.Equal([new NotMediaFile(file, @"Extras\bonus.mkv")], folder.NotMedia);
         Assert.Empty(_library.Folders().Single(f => f.Id == _second.Id).NotMedia!);
 
         var before = _changed;
-        _library.RestoreNotMedia(file);
+        _library.AddBack([file]);
 
         Assert.Equal("pending", _files.Get(file)!.Status);
         Assert.Empty(_library.Folders().Single(f => f.Id == _folder.Id).NotMedia!);
@@ -449,13 +449,13 @@ public sealed class LibraryRepairTests : IDisposable
     }
 
     [Fact]
-    public async Task RestoreNotMedia_LeavesAFileThatIsNotMarkedAlone()
+    public async Task AddBack_LeavesAFileThatIsNotMarkedAlone()
     {
         var movie = Movie("Heat", 949);
         var file = await Scanned(@"heat.mkv");
         _matches.SetMatch(file, movie, [], 1, "auto");
 
-        _library.RestoreNotMedia(file);
+        _library.AddBack([file]);
 
         Assert.Equal("matched", _files.Get(file)!.Status);
     }
@@ -589,7 +589,7 @@ public sealed class LibraryRepairTests : IDisposable
         var notMedia = await Scanned(@"Lost\Lost.S01E02.junk.mkv");
         foreach (var file in new[] { a, b, gone, notMedia }) _matches.SetMatch(file, show, Episodes(show, 1), 1, "auto");
         _matches.SetMatch(loose, show, [], 1, "auto");
-        _library.MarkNotMedia(notMedia);
+        _library.SetAside([notMedia], other: false);
         _lib.Delete(@"Lost\Lost.S01E01.old.mkv");
         await Scan();
 

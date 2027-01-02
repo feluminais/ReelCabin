@@ -102,7 +102,7 @@ public sealed partial class SettingsViewModel
     // ---- Title cards live preview (Movie / Show switch) ----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPreviewMovie), nameof(IsPreviewShow), nameof(PreviewCardTitle), nameof(PreviewCardSubtitle), nameof(PreviewCardRatings), nameof(HasPreviewRatings))]
+    [NotifyPropertyChangedFor(nameof(IsPreviewMovie), nameof(IsPreviewShow), nameof(PreviewCardTitle), nameof(PreviewCardSubtitle), nameof(PreviewCardRatings), nameof(HasPreviewRatings), nameof(PreviewsMyRating))]
     public partial bool PreviewAsShow { get; set; }
 
     public bool IsPreviewMovie => !PreviewAsShow;
@@ -142,6 +142,8 @@ public sealed partial class SettingsViewModel
     }
 
     public bool HasPreviewRatings => PreviewCardRatings.Count > 0;
+
+    public bool PreviewsMyRating => CanRate && CardMyRating && (PreviewAsShow ? ShowsRatings : MovieRatings);
 
     // ---- Setup disclosures ----
 
@@ -261,7 +263,7 @@ public sealed partial class SettingsViewModel
                 () => true,
                 IsPlaybackModified),
             new(SettingsSectionId.TitleCards, "Title cards",
-                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview ratings on cards imdb tmdb ratings imdb icon tmdb icon vote counts show ratings in continue watching recently added movies shows collection tiles folder colour color",
+                "title cards poster tile size scroll long text auto marquee episode counts series movie show preview ratings on cards imdb tmdb ratings imdb icon tmdb icon vote counts my rating show ratings in continue watching recently added movies shows collection tiles folder colour color",
                 () => true,
                 IsTitleCardsModified),
             new(SettingsSectionId.TitlePage, "Title page",
@@ -270,7 +272,7 @@ public sealed partial class SettingsViewModel
                 () => true,
                 () => TitlePage.IsModified),
             new(SettingsSectionId.Ratings, "Ratings",
-                "ratings rating sources imdb tmdb title page search episode graph order show tmdb first imdb icon tmdb icon colour color icons colored vote counts",
+                "ratings rating sources imdb tmdb title page search episode graph order show tmdb first imdb icon tmdb icon colour color icons colored vote counts my ratings rate episodes",
                 () => true,
                 IsRatingsModified),
             new(SettingsSectionId.AntiSpoiler, "Anti-spoiler",
@@ -330,12 +332,14 @@ public sealed partial class SettingsViewModel
             or nameof(ShowsEditedRatings) or nameof(ShowsShortcuts) or nameof(ShowsKeys) or nameof(ShowsOtherPlayersDetails)
             or nameof(OtherPlayersSummary) or nameof(VisibleOutlineItems)
             or nameof(PreviewAsShow) or nameof(IsPreviewMovie) or nameof(IsPreviewShow)
-            or nameof(PreviewCardTitle) or nameof(PreviewCardSubtitle) or nameof(PreviewCardRatings) or nameof(HasPreviewRatings))
+            or nameof(PreviewCardTitle) or nameof(PreviewCardSubtitle) or nameof(PreviewCardRatings) or nameof(HasPreviewRatings) or nameof(PreviewsMyRating))
             return;
 
         if (e.PropertyName == nameof(FollowOtherPlayers)) OnPropertyChanged(nameof(OtherPlayersSummary));
         if (e.PropertyName is nameof(ShowSeriesEpisodeCounts))
             OnPropertyChanged(nameof(PreviewCardSubtitle));
+        if (e.PropertyName is nameof(CanRate) or nameof(CardMyRating) or nameof(MovieRatings) or nameof(ShowsRatings))
+            OnPropertyChanged(nameof(PreviewsMyRating));
         if (e.PropertyName is nameof(TmdbRatingsFirst) or nameof(CardTmdbOn) or nameof(CardImdbOn)
             or nameof(TmdbIconOn) or nameof(ImdbIconOn) or nameof(ColoredIconsOn) or nameof(ShowVoteCounts)
             or nameof(MovieRatings) or nameof(ShowsRatings))
@@ -359,6 +363,7 @@ public sealed partial class SettingsViewModel
         || TmdbIconOn != Defaults.Ratings.TmdbIcon
         || ImdbIconOn != Defaults.Ratings.ImdbIcon
         || ShowVoteCounts != Defaults.Ratings.ShowVoteCounts
+        || (CanRate && CardMyRating != Defaults.Ratings.MyRating)
         || ContinueWatchingRatings != Defaults.Ratings.ContinueWatching
         || RecentlyAddedRatings != Defaults.Ratings.RecentlyAdded
         || MovieRatings != Defaults.Ratings.Movies
@@ -372,7 +377,8 @@ public sealed partial class SettingsViewModel
             || ColoredIconsOn != Defaults.Ratings.ColoredIcons
             || PageTmdbIconOn != Defaults.Ratings.PagesShowTmdbIcon
             || PageImdbIconOn != Defaults.Ratings.PagesShowImdbIcon
-            || PageVoteCounts != Defaults.Ratings.PagesShowVoteCounts)
+            || PageVoteCounts != Defaults.Ratings.PagesShowVoteCounts
+            || (CanRate && RateEpisodes != Defaults.RateEpisodes))
             return true;
 
         if (!ShowRatingSource)

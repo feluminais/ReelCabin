@@ -190,6 +190,9 @@ public sealed record AppSettings
     /// <summary>Show a picture of each episode in a show's episode list.</summary>
     public bool ShowEpisodeFrames { get; init; } = true;
 
+    /// <summary>Episodes can be rated in a show's episode list, while titles can be rated at all.</summary>
+    public bool RateEpisodes { get; init; } = true;
+
     /// <summary>Show the total episode count on series poster tiles when it is known.</summary>
     public bool ShowSeriesEpisodeCounts { get; init; }
 

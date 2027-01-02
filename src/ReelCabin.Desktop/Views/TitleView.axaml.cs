@@ -96,7 +96,7 @@ public partial class TitleView : UserControl
         FlyoutBase.ShowAttachedFlyout(more);
     }
 
-    // Most used first: playing and watched state, an episode's ratings, the edits to its name and match, the file, then
+    // Most used first: playing and watched state, rating it, the scores of its sources, the edits to its name and match, the file, then
     // what hides or removes the row.
     private IReadOnlyList<MenuEntry> EntriesOf(object? row) => row switch
     {
@@ -107,6 +107,7 @@ public partial class TitleView : UserControl
 
     private IReadOnlyList<MenuEntry> EntriesOf(EpisodeItem item) => MenuEntry.Grouped(
         item.PlaybackMenu(),
+        item.RateMenu(),
         item.Code is not null ? _page?.Graph?.RatingMenu(item.SeasonNumber, item.Number) ?? [] : [], // an episode's row, not a part's
         [.. item.EditMenu(), .. item.MatchMenu()],
         item.FileMenu(),

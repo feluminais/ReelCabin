@@ -117,7 +117,7 @@ public class ArchiveViewModelTests
         var page = await Page(Archived(1, "Dune", onDisk: true));
 
         Assert.Equal(
-            ["Open", "Play", "-", "Mark watched", "-", "Add to collection", "-", "Rename", "Change poster", "Fix match", "-",
+            ["Open", "Play", "-", "Mark watched", "-", "Add to collection", "-", "Rename", "Change poster", "Fix match", "Not a movie or show", "-",
              "Media info", "Open in File Explorer", "-", "Hide", "Back to library", "Delete from disk"],
             Card(page, "Dune").MenuEntries().Headers());
     }

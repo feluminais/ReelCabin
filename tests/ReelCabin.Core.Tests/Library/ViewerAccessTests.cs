@@ -227,7 +227,7 @@ public sealed class ViewerAccessTests : IDisposable
     {
         var movie = Movie("Heat");
         var file = await FileIn(_folderA, _rootA, "Heat (1995).mkv", movie);
-        _matches.SetNotMedia(file);
+        _db.SetNotMedia(file);
 
         Assert.Null(_access.File(_sam, file));
         Assert.Null(_access.File(Viewer.Owner, file));

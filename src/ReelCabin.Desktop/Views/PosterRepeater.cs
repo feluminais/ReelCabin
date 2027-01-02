@@ -19,12 +19,13 @@ internal sealed class PosterRepeater
     private readonly ItemsRepeater _tiles;
     private readonly ScrollViewer _scroller;
 
-    public PosterRepeater(Control view, ItemsRepeater tiles, ScrollViewer scroller)
+    /// <param name="wide">The tiles are as wide as a video (<see cref="WideTile"/>).</param>
+    public PosterRepeater(Control view, ItemsRepeater tiles, ScrollViewer scroller, bool wide = false)
     {
         _tiles = tiles;
         _scroller = scroller;
 
-        FollowPosterSize(tiles, view);
+        FollowPosterSize(tiles, view, wide);
 
         // The repeater keeps the cards it scrolled past in a pool, still in the tree, and may keep an early view
         // realized: they are told.
@@ -38,13 +39,13 @@ internal sealed class PosterRepeater
     /// Binds the cells to the poster size, which changes with the Display settings and the window's width. The gap is the
     /// layout's, so it comes between tiles only and a row holds as many as one on Home.
     /// </summary>
-    private static void FollowPosterSize(ItemsRepeater tiles, Control view)
+    private static void FollowPosterSize(ItemsRepeater tiles, Control view, bool wide)
     {
         if (tiles.Layout is not UniformGridLayout layout) return;
 
-        layout.Bind(UniformGridLayout.MinItemWidthProperty, view.GetResourceObservable("PosterWidth"));
+        layout.Bind(UniformGridLayout.MinItemWidthProperty, view.GetResourceObservable(wide ? "WideTileWidth" : "PosterWidth"));
         layout.Bind(UniformGridLayout.MinColumnSpacingProperty, view.GetResourceObservable("PosterGap"));
-        layout.Bind(UniformGridLayout.MinItemHeightProperty, view.GetResourceObservable("PosterCellHeight"));
+        layout.Bind(UniformGridLayout.MinItemHeightProperty, view.GetResourceObservable(wide ? "WideTileCellHeight" : "PosterCellHeight"));
     }
 
     /// <summary>

@@ -39,8 +39,8 @@ public sealed class RatingLabel : StackPanel
     private const double EditMarkSize = 12;
     private static readonly FontFeatureCollection TabularDigits = FontFeatureCollection.Parse("tnum");
 
-    // An outlined five-pointed star in a 24 by 24 box.
-    private static readonly Geometry Star = Geometry.Parse(
+    /// <summary>A five-pointed star in a 24 by 24 box.</summary>
+    public static readonly Geometry Star = Geometry.Parse(
         "M12,2.5 L14.9,8.4 L21.4,9.3 L16.7,13.9 L17.8,20.4 L12,17.3 L6.2,20.4 L7.3,13.9 L2.6,9.3 L9.1,8.4 Z");
 
     private Avalonia.Controls.Shapes.Path? _star;

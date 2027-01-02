@@ -10,30 +10,31 @@ public interface ISelectionPage
     CardSelection Selection { get; }
 }
 
-/// <summary>
-/// The selection of a page of title cards, for acting on several at once. It starts with Ctrl+click, Shift+click,
-/// click-and-hold or Ctrl+A. From then on a click toggles a card. It ends with Escape, Cancel or when its last card is
-/// taken out. Only cards the page shows are ever selected, so nothing out of sight is acted on. Any grid of cards can
-/// use it: it needs the cards in the order shown, and what to offer for them.
-/// </summary>
-public sealed partial class CardSelection : ObservableObject
+/// <summary>A card or a row a <see cref="CardSelection"/> can hold.</summary>
+public interface ISelectableItem
 {
-    private readonly Func<IEnumerable<PosterCardViewModel>> _shown;
-    private readonly Func<IReadOnlyList<PosterCardViewModel>, IReadOnlyList<MenuEntry>> _actions;
+    /// <summary>Identifies it across refreshes.</summary>
+    string Key { get; }
+
+    bool IsSelected { get; set; }
+}
+
+/// <summary>
+/// The selection of a page of cards or rows, for acting on several at once. It starts with Ctrl+click, Shift+click,
+/// click-and-hold or Ctrl+A. From then on a click toggles a card. It ends with Escape, Cancel or when its last card is
+/// taken out. Only cards the page shows are ever selected, so nothing out of sight is acted on. Any page can use it
+/// (<see cref="CardSelection{T}"/>): it needs the cards in the order shown, and what to offer for them.
+/// </summary>
+public abstract partial class CardSelection : ObservableObject
+{
     private readonly HashSet<string> _keys = new(StringComparer.Ordinal);
     private string? _anchor; // where a Shift+click range starts
 
-    /// <param name="shown">The cards the page shows now, in order.</param>
-    /// <param name="enabled">False where there is nothing to do with several titles (a viewer).</param>
-    /// <param name="actions">What the selection bar offers for the selected cards.</param>
-    public CardSelection(
-        Func<IEnumerable<PosterCardViewModel>> shown, bool enabled,
-        Func<IReadOnlyList<PosterCardViewModel>, IReadOnlyList<MenuEntry>> actions)
-    {
-        _shown = shown;
-        _actions = actions;
-        IsEnabled = enabled;
-    }
+    private protected CardSelection(bool enabled) => IsEnabled = enabled;
+
+    private protected abstract IEnumerable<ISelectableItem> Shown { get; }
+
+    private protected abstract IReadOnlyList<MenuEntry> Offer();
 
     /// <summary>A page switches it off while a click on a card means something else.</summary>
     public bool IsEnabled { get; set; }
@@ -53,12 +54,9 @@ public sealed partial class CardSelection : ObservableObject
     /// <summary>Raised when the selection ends, with the key of the card it was last about, so the focus can go back to it.</summary>
     public event Action<string?>? Ended;
 
-    public bool Contains(PosterCardViewModel card) => _keys.Contains(card.Key);
+    public bool Contains(ISelectableItem card) => _keys.Contains(card.Key);
 
-    /// <summary>The selected cards in the order the page shows them.</summary>
-    public IReadOnlyList<PosterCardViewModel> Selected() => _shown().Where(Contains).ToList();
-
-    public void Toggle(PosterCardViewModel card)
+    public void Toggle(ISelectableItem card)
     {
         if (!IsEnabled) return;
 
@@ -69,11 +67,11 @@ public sealed partial class CardSelection : ObservableObject
     }
 
     /// <summary>Adds every card from the last one picked to this one.</summary>
-    public void SelectRange(PosterCardViewModel card)
+    public void SelectRange(ISelectableItem card)
     {
         if (!IsEnabled) return;
 
-        var shown = _shown().ToList();
+        var shown = Shown.ToList();
         var to = shown.IndexOf(card);
         var from = shown.FindIndex(c => c.Key == _anchor);
         if (to < 0) return;
@@ -96,10 +94,26 @@ public sealed partial class CardSelection : ObservableObject
     {
         if (!IsEnabled) return;
 
-        foreach (var card in _shown())
+        foreach (var card in Shown)
         {
             _keys.Add(card.Key);
             card.IsSelected = true;
+        }
+
+        Update();
+    }
+
+    /// <summary>Puts all of these in, or takes them out when all are in already.</summary>
+    public void ToggleAll(IReadOnlyCollection<ISelectableItem> cards)
+    {
+        if (!IsEnabled || cards.Count == 0) return;
+
+        var select = !cards.All(Contains);
+        foreach (var card in cards)
+        {
+            if (select) _keys.Add(card.Key);
+            else _keys.Remove(card.Key);
+            card.IsSelected = select;
         }
 
         Update();
@@ -111,7 +125,7 @@ public sealed partial class CardSelection : ObservableObject
         if (_keys.Count == 0) return;
 
         _keys.Clear();
-        foreach (var card in _shown()) card.IsSelected = false;
+        foreach (var card in Shown) card.IsSelected = false;
         Update();
     }
 
@@ -122,7 +136,7 @@ public sealed partial class CardSelection : ObservableObject
     public void Sync()
     {
         var present = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var card in _shown())
+        foreach (var card in Shown)
         {
             card.IsSelected = _keys.Contains(card.Key);
             if (card.IsSelected) present.Add(card.Key);
@@ -133,7 +147,7 @@ public sealed partial class CardSelection : ObservableObject
     }
 
     /// <summary>A click or a key press on a card. True when it was about the selection, so it must not open the card.</summary>
-    public bool Click(PosterCardViewModel card, KeyModifiers modifiers)
+    public bool Click(ISelectableItem card, KeyModifiers modifiers)
     {
         if (!IsEnabled) return false;
 
@@ -155,7 +169,7 @@ public sealed partial class CardSelection : ObservableObject
             return true;
         }
 
-        if (key != Key.A || modifiers != KeyModifiers.Control || !_shown().Any()) return false;
+        if (key != Key.A || modifiers != KeyModifiers.Control || !Shown.Any()) return false;
 
         SelectAll();
         return true;
@@ -168,7 +182,7 @@ public sealed partial class CardSelection : ObservableObject
         if (_keys.Count > 0)
         {
             CountText = $"{_keys.Count} selected";
-            Actions = _actions(Selected());
+            Actions = Offer();
             IsActive = true;
             return;
         }
@@ -181,4 +195,19 @@ public sealed partial class CardSelection : ObservableObject
         _anchor = null;
         Ended?.Invoke(anchor);
     }
+}
+
+/// <inheritdoc />
+/// <param name="shown">The cards the page shows now, in order.</param>
+/// <param name="enabled">False where there is nothing to do with several (a viewer).</param>
+/// <param name="actions">What the selection bar offers for the selected cards.</param>
+public sealed class CardSelection<T>(Func<IEnumerable<T>> shown, bool enabled, Func<IReadOnlyList<T>, IReadOnlyList<MenuEntry>> actions)
+    : CardSelection(enabled) where T : class, ISelectableItem
+{
+    private protected override IEnumerable<ISelectableItem> Shown => shown();
+
+    /// <summary>The selected cards in the order the page shows them.</summary>
+    public IReadOnlyList<T> Selected() => [.. shown().Where(Contains)];
+
+    private protected override IReadOnlyList<MenuEntry> Offer() => actions(Selected());
 }

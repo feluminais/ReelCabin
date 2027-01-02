@@ -28,7 +28,8 @@ public sealed record AddonInfo(
 /// one of its hooks is <see cref="AddonState.Failed"/>, and the app goes on without it.
 /// </summary>
 /// <remarks>
-/// The folder holds the packages, <c>unpacked</c> with one folder for each version in use, and <c>temp</c>.
+/// The folder holds the packages, <c>unpacked</c> with one folder for each version in use, <c>temp</c>, and <c>data</c> with
+/// what the modules keep, which outlives them.
 /// </remarks>
 public sealed class AddonManager(string folder, SettingsStore settings, string appVersion, ActivityHub hub) : IAsyncDisposable
 {
@@ -57,17 +58,20 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
     }
 
     /// <summary>The running quality module, or null. Asked for at each use: it can go at any moment.</summary>
-    public IQualityAddon? Quality
-    {
-        get
-        {
-            lock (_gate) return _installed.Find(one => one.State == AddonState.On && one.Quality is not null)?.Quality;
-        }
-    }
+    public IQualityAddon? Quality => Running<IQualityAddon>();
+
+    /// <summary>The running ratings module, or null. Another object after each start.</summary>
+    public IRatingsAddon? Ratings => Running<IRatingsAddon>();
+
+    /// <summary>The running module for other videos, or null.</summary>
+    public IOtherMediaAddon? OtherMedia => Running<IOtherMediaAddon>();
 
     internal TimeSpan StartLimit { get; init; } = TimeSpan.FromSeconds(30);
 
     private string Unpacked => Path.Combine(folder, "unpacked");
+
+    /// <summary>The module has kept something that stays when it is removed.</summary>
+    public bool KeepsData(string id) => Directory.Exists(DataOf(id)) && Directory.EnumerateFileSystemEntries(DataOf(id)).Any();
 
     /// <summary>Finds the packages and starts those that are allowed and on. Never throws for a module's sake.</summary>
     public async Task StartAsync(CancellationToken ct)
@@ -214,7 +218,7 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
         }
     }
 
-    /// <summary>Stops a module and deletes its package, its files and its settings.</summary>
+    /// <summary>Stops a module and deletes its package, its files and its settings. What it keeps in its data folder stays.</summary>
     public async Task RemoveAsync(string id, CancellationToken ct)
     {
         await _changing.WaitAsync(ct).ConfigureAwait(false);
@@ -353,12 +357,17 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
         var addon = (IAddon)Activator.CreateInstance(type)!;
         lock (_gate) one.Addon = addon;
 
-        await addon.StartAsync(new Host(one.Id, home, temp, settings), ct).ConfigureAwait(false);
-        if (addon is IQualityAddon quality)
-        {
-            var guarded = new GuardedQuality(quality, e => OnBroke(one, e));
-            lock (_gate) one.Quality = guarded;
-        }
+        await addon.StartAsync(new Host(one.Id, home, temp, DataOf(one.Id), settings), ct).ConfigureAwait(false);
+        List<AddonGuard> hooks = [];
+        if (addon is IQualityAddon quality) hooks.Add(new GuardedQuality(quality, e => OnBroke(one, e)));
+        if (addon is IRatingsAddon ratings) hooks.Add(new GuardedRatings(ratings, e => OnBroke(one, e)));
+        if (addon is IOtherMediaAddon otherMedia) hooks.Add(new GuardedOtherMedia(otherMedia, e => OnBroke(one, e)));
+        lock (_gate) one.Hooks = hooks;
+    }
+
+    private T? Running<T>() where T : class
+    {
+        lock (_gate) return _installed.Where(one => one.State == AddonState.On).SelectMany(one => one.Hooks).OfType<T>().FirstOrDefault();
     }
 
     // On whichever thread called the module. The state changes at once, and the module is stopped behind it.
@@ -391,8 +400,8 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
         lock (_gate)
         {
             (addon, context) = (one.Addon, one.Context);
-            one.Quality?.Close();
-            (one.Addon, one.Context, one.Quality) = (null, null, null);
+            foreach (var hook in one.Hooks) hook.Close();
+            (one.Addon, one.Context, one.Hooks) = (null, null, []);
         }
 
         try
@@ -452,6 +461,8 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
         return saved with { Addons = addons };
     });
 
+    private string DataOf(string id) => Path.Combine(folder, "data", id);
+
     private string MarkerOf(Installed one) => Path.Combine(folder, one.Id + ".starting");
 
     private Installed? Get(string id)
@@ -493,17 +504,20 @@ public sealed class AddonManager(string folder, SettingsStore settings, string a
 
         public AssemblyLoadContext? Context { get; set; }
 
-        public GuardedQuality? Quality { get; set; }
+        // What the app may call of it, each behind its guard.
+        public IReadOnlyList<AddonGuard> Hooks { get; set; } = [];
 
         public AddonInfo ToInfo() => new(
             Id, Name, package?.Manifest.Version ?? "", package?.Manifest.Description, (package?.SizeBytes ?? 0) + UnpackedBytes, State, Problem, Allowed);
     }
 
-    private sealed class Host(string id, string home, string temp, SettingsStore settings) : IAddonHost
+    private sealed class Host(string id, string home, string temp, string data, SettingsStore settings) : IAddonHost
     {
         public string Folder => home;
 
         public string TempFolder => temp;
+
+        public string DataFolder => data;
 
         public string? Option(string name) => settings.Load().Addons?.GetValueOrDefault(id)?.Options?.GetValueOrDefault(name);
 

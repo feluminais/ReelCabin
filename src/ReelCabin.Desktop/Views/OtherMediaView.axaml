@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+             xmlns:views="using:ReelCabin.Desktop.Views"
+             xmlns:controls="using:ReelCabin.Desktop.Controls"
+             x:Class="ReelCabin.Desktop.Views.OtherMediaView"
+             x:DataType="vm:OtherMediaViewModel"
+             Classes.selecting="{Binding Selection.IsActive}">
+    <UserControl.Resources>
+        <DataTemplate x:Key="Tile" x:DataType="vm:WideTileViewModel">
+            <views:WideTile />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <Button x:Name="BackButton" DockPanel.Dock="Top" Classes="textLink backLink" Command="{Binding CloseGroupCommand}"
+                IsVisible="{Binding IsOpen}" HorizontalAlignment="Left" Margin="-6,-6,0,6">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+                <Path Classes="icon" Data="{StaticResource IconChevronLeft}" Margin="-5,0,0,0" />
+                <TextBlock Text="Back" VerticalAlignment="Center" />
+            </StackPanel>
+        </Button>
+
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" ItemSpacing="12" LineSpacing="4" IsVisible="{Binding ShowTools}">
+                <Border Classes="findField">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Viewbox Classes="icon" IsHitTestVisible="False">
+                            <Path Classes="icon findIcon" Data="{StaticResource IconSearch}" />
+                        </Viewbox>
+                        <TextBox x:Name="FindBox" Classes="bare" Width="180" PlaceholderText="Search videos" Text="{Binding SearchText}"
+                                 KeyDown="OnFindKeyDown" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <ComboBox Classes="sort" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:VideoSortOption">
+                            <TextBlock Text="{Binding Label}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button x:Name="NewGroupButton" Classes="icon" Command="{Binding NewGroupCommand}" IsVisible="{Binding !IsOpen}"
+                        ToolTip.Tip="New group" AutomationProperties.Name="New group">
+                    <Path Classes="icon" Data="{StaticResource IconAddFolder}" />
+                </Button>
+                <Button x:Name="MoreButton" Classes="icon" IsVisible="{Binding IsOpen}" ToolTip.Tip="More actions" AutomationProperties.Name="More actions">
+                    <Path Classes="iconFill" Data="{StaticResource IconMoreDots}" />
+                </Button>
+            </WrapPanel>
+            <controls:Marquee IsScrolling="False" Tip="{Binding GroupName}">
+                <TextBlock Classes="pageTitle" Text="{Binding Heading}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </controls:Marquee>
+        </DockPanel>
+
+        <views:SelectionBar DockPanel.Dock="Bottom" DataContext="{Binding Selection}" />
+
+        <Panel>
+            <StackPanel IsVisible="{Binding ShowEmpty}" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Classes="emptyTitle" Text="No videos yet" HorizontalAlignment="Center" />
+                <TextBlock Classes="muted" Text="Add a folder with home videos or clips." HorizontalAlignment="Center" />
+                <Button x:Name="AddFolderButton" Classes="accent" Content="Add folder" Command="{Binding AddFolderCommand}" HorizontalAlignment="Center" Margin="0,10,0,0" />
+            </StackPanel>
+            <TextBlock Classes="muted" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+
+            <ScrollViewer x:Name="Scroller" Classes="page" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Classes="rowTitle" Text="Groups" Margin="0,0,0,12" IsVisible="{Binding HasBoth}" />
+                    <ItemsRepeater x:Name="GroupTiles" ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource Tile}" IsVisible="{Binding HasGroups}">
+                        <ItemsRepeater.Layout>
+                            <controls:PosterGridLayout MinItemWidth="256" MinItemHeight="208" ItemsStretch="None" />
+                        </ItemsRepeater.Layout>
+                    </ItemsRepeater>
+                    <Border Classes="rule" Margin="0,4,0,20" IsVisible="{Binding HasBoth}" />
+                    <TextBlock Classes="rowTitle" Text="Videos" Margin="0,0,0,12" IsVisible="{Binding HasBoth}" />
+                    <ItemsRepeater x:Name="VideoTiles" ItemsSource="{Binding Videos}" ItemTemplate="{StaticResource Tile}" IsVisible="{Binding HasVideos}">
+                        <ItemsRepeater.Layout>
+                            <controls:PosterGridLayout MinItemWidth="256" MinItemHeight="208" ItemsStretch="None" />
+                        </ItemsRepeater.Layout>
+                    </ItemsRepeater>
+                </StackPanel>
+            </ScrollViewer>
+        </Panel>
+    </DockPanel>
+</UserControl>

@@ -11,6 +11,7 @@ public sealed class WatchlistViewModel : CardPageViewModel
     public const string RemoveEntry = "Remove from Saved";
 
     private static readonly string[] Sorts = ["Date added", "Name", "Year", "Rating"];
+    private static readonly string[] SortsWithMine = [.. Sorts, "My rating"];
 
     private readonly IWatchlist _watchlist;
     private readonly ActivityHub _hub;
@@ -23,6 +24,7 @@ public sealed class WatchlistViewModel : CardPageViewModel
     private readonly FilterBarViewModel _filter = new(showType: true, showDownloaded: true);
     private IReadOnlyList<PosterCardViewModel> _all = [];
     private IReadOnlyDictionary<string, PosterCardViewModel> _known = new Dictionary<string, PosterCardViewModel>();
+    private string[] _sorts = Sorts;
     private int _sort;
 
     public WatchlistViewModel(
@@ -43,9 +45,9 @@ public sealed class WatchlistViewModel : CardPageViewModel
 
     public override FilterBarViewModel Filter => _filter;
 
-    public override IReadOnlyList<string> SortLabels => Sorts;
+    public override IReadOnlyList<string> SortLabels => _sorts;
 
-    /// <summary>Index into <see cref="CardPageViewModel.SortLabels"/>: newest first, name, year, rating.</summary>
+    /// <summary>Index into <see cref="CardPageViewModel.SortLabels"/>: newest first, name, year, rating, and the one given on this PC.</summary>
     public override int SortIndex
     {
         get => _sort;
@@ -69,8 +71,23 @@ public sealed class WatchlistViewModel : CardPageViewModel
 
     protected override Task LoadFirstAsync() => IsLoaded ? Task.CompletedTask : RefreshAsync();
 
+    // The sort and the filter come and go with the addon that keeps the ratings.
+    private void OfferMyRating()
+    {
+        var offer = _ratings?.Mine is not null;
+        _filter.OfferMyRating(offer);
+        var sorts = offer ? SortsWithMine : Sorts;
+        if (ReferenceEquals(sorts, _sorts)) return;
+
+        _sorts = sorts;
+        OnPropertyChanged(nameof(SortLabels));
+        if (_sort >= sorts.Length) _sort = 0;
+        OnPropertyChanged(nameof(SortIndex)); // the box lost it with its list
+    }
+
     public override Task RefreshAsync()
     {
+        OfferMyRating();
         var sort = _sort;
         var known = _known;
         return _query.RunAsync(() => Load(sort, known), data =>
@@ -107,13 +124,14 @@ public sealed class WatchlistViewModel : CardPageViewModel
             _ => entries,
         };
         var cards = PosterCards.Build(sorted, known, Card);
+        if (sort == Sorts.Length) cards = cards.OrderByDescending(c => c.MyRating ?? 0).ToList();
         return (cards, FilterOptions.From(sorted.Select(FilterSubject.Of)));
     }
 
     private PosterCardViewModel Card(WatchlistEntry entry)
     {
         var card = PosterCardViewModel.For(entry, _posters, _ => Open(entry), removed => _ = RemoveAsync([removed]))
-            .Limit(_ratings?.Current ?? RatingVisibility.All, RatingPlace.Cards);
+            .Limit(_ratings, RatingPlace.Cards);
         // Inside a selection of several, the menu acts on all of them.
         card.Menu = () => Selection.Count > 1 && Selection.Contains(card)
             ? SelectionEntries(Selection.Selected())
@@ -125,6 +143,7 @@ public sealed class WatchlistViewModel : CardPageViewModel
                         return Task.CompletedTask;
                     }),
                 ],
+                _menu?.RateEntries(card) ?? [],
                 _menu?.CollectionEntries([card], this) ?? [],
                 [new MenuEntry(RemoveEntry, () => RemoveAsync([card]))]);
         return card;
@@ -161,6 +180,6 @@ public sealed class WatchlistViewModel : CardPageViewModel
     private void ApplyFilter()
     {
         var filter = _filter.Current;
-        Show(_all.Where(c => filter.Matches(c.Subject!)).ToList());
+        Show(_all.Where(c => filter.Matches(c.Subject!) && _filter.MineMatches(c)).ToList());
     }
 }

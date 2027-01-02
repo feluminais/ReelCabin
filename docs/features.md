@@ -104,8 +104,8 @@ strip at the bottom: drop it on one to add it.
 dragging a title there moves it. A title added later goes to the top.
 
 **Settings > Title cards > Collection tiles** sets the default folder colour. To change one folder, right-click it and
-open **Customization > Folder colour**. In the same submenu, **Choose photo** opens an image file, and **Choose poster
-from collection** copies a poster from a title in the collection.
+open **Customization > Folder colour**. In the same submenu, **Choose photo** opens an image file, **Choose drawing** lists
+pictures that come with the app, and **Choose poster from collection** copies a poster from a title in the collection.
 
 Collections live in ReelCabin's database, so no file is moved or renamed, and deleting a collection keeps its titles.
 Each person watching your shared library has collections of their own, on their PCs and phones, and sees nobody else's.
@@ -199,9 +199,9 @@ three errors in a row and goes on later.
 - Trailers, featurettes, deleted scenes and other extras stay out of Movies and Shows. On the PC with the library, the page
   of their movie or show lists them under **Extras**, and playing one saves no progress.
 - Each folder on the **Folders** page lists under **Ignored** what it has that is not in the library: folders with no
-  video, files marked **Not a movie or show**, and extras. Each can be moved to another folder or deleted there. A delete
-  goes to the Recycle Bin or is refused. A move never overwrites, and a move to another drive removes the original once
-  the copy is complete.
+  video, files marked **Not a movie or show**, videos with a name only a camera gives, and extras. Each can be moved to
+  another folder or deleted there. A delete goes to the Recycle Bin or is refused. A move never overwrites, and a move
+  to another drive removes the original once the copy is complete.
 - **Delete from disk** is a separate, explicit action, for one title or a selection. It names the files, asks first and
   sends them to the Recycle Bin when Windows allows it (network, removable or oversized files may be deleted permanently).
   The question also says whether the title moves to the Archive or is deleted with its watch history.
@@ -218,3 +218,8 @@ three errors in a row and goes on later.
 - **Addons** in the sidebar adds features from `.rcmod` files. An addon gets full access to the PC, so ReelCabin asks before
   it runs one for the first time. Each can be disabled or removed, and one that fails is turned off while the app goes on.
 - A PC that joined someone's library has no Addons page: addons run where the files are.
+- An addon that keeps ratings adds **My ratings**: rate movies, shows and episodes from 1 to 100, see the rating on posters,
+  and filter and sort by it. The page lists everything you rated, in the library or not.
+- An addon for other videos adds **Other media**, a page for home videos and clips. They are grouped by folder at first. Rename
+  them, move them between groups and give a video or a group a picture. The files on the disk stay as they are.
+- Your ratings and **Other media** stay on this PC. People you share the library with see neither.

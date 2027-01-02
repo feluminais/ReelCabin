@@ -18,13 +18,15 @@ namespace ReelCabin.Desktop.ViewModels;
 /// <param name="Rescan">Rescans every enabled folder. The task never throws.</param>
 /// <param name="ShowHidden">Shows the grid with "Show hidden" on.</param>
 /// <param name="Browse">Opens the results page of a genre, person or decade. Null leaves those out of the palette.</param>
+/// <param name="FindOthers">The groups and videos of the Other media page that a text finds.</param>
 public sealed record PaletteActions(
     Action<int> OpenTitle,
     Action<int, TitleKind> OpenOnlineTitle,
     Action OpenSettings,
     Func<Task> Rescan,
     Action ShowHidden,
-    Action<BrowseTarget>? Browse = null);
+    Action<BrowseTarget>? Browse = null,
+    Func<string, IReadOnlyList<OtherMediaHit>>? FindOthers = null);
 
 public enum PaletteRowKind { Header, Note, Item }
 
@@ -62,7 +64,7 @@ public sealed partial class PaletteFilterChip(
 /// The palette's sections, in the order they come when they answer the text equally well. <see cref="Movies"/> and
 /// <see cref="Shows"/> hold the library's titles and always come first.
 /// </summary>
-public enum PaletteSection { Movies, Shows, OnlineMovies, OnlineShows, People, Genres, Decades, Collections, Studios, Countries, Keywords, Archive }
+public enum PaletteSection { Movies, Shows, OtherMedia, OnlineMovies, OnlineShows, People, Genres, Decades, Collections, Studios, Countries, Keywords, Archive }
 
 /// <summary>
 /// One line of the palette: a group header ("Library"), a note that cannot be chosen ("Offline"), or a choice.
@@ -126,6 +128,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 {
     public const string MoviesHeader = "Movies";
     public const string ShowsHeader = "Shows";
+    public const string OtherMediaHeader = "Other media";
     public const string OnlineMoviesHeader = "Online movies";
     public const string OnlineShowsHeader = "Online shows";
     public const string PeopleHeader = "People";
@@ -775,6 +778,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
 
         AddTitles(text, Add);
         AddPeople(text, Add);
+        AddOthers(text, Add);
         if (_actions.Browse is { } browse)
         {
             var order = 0;
@@ -876,6 +880,16 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
         }
     }
 
+    private void AddOthers(string text, Action<PaletteSection, Entry> add)
+    {
+        var order = 0;
+        foreach (var hit in _actions.FindOthers?.Invoke(text) ?? [])
+        {
+            add(PaletteSection.OtherMedia, new Entry(SearchRank.Title(text, hit.Name), true, order++, Item(
+                $"other:{hit.Key}", hit.Name, hit.Detail, Remembering(hit.Open))));
+        }
+    }
+
     private static string NameKey(string name) => "name:" + TitleNormalizer.Normalize(name);
 
     private static string? RoleOf(List<Facet> facets) =>
@@ -946,6 +960,7 @@ public sealed partial class SearchPaletteViewModel : ObservableObject
     {
         PaletteSection.Movies => MoviesHeader,
         PaletteSection.Shows => ShowsHeader,
+        PaletteSection.OtherMedia => OtherMediaHeader,
         PaletteSection.OnlineMovies => OnlineMoviesHeader,
         PaletteSection.OnlineShows => OnlineShowsHeader,
         PaletteSection.People => PeopleHeader,

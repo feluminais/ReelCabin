@@ -47,7 +47,7 @@ public sealed class SchemaV32Tests : IDisposable
 
         using (var connection = new LibraryDatabase(DbPath).Open())
         {
-            Assert.Equal(33, connection.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(34, connection.ExecuteScalar<int>("PRAGMA user_version"));
             Assert.Equal(60, connection.ExecuteScalar<double>("SELECT position_s FROM progress WHERE file_id = 7"));
             // A file marked by hand before the upgrade is not taken for one a scan set aside.
             Assert.Equal(1, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM files WHERE status = 'not_media' AND extra IS NULL"));

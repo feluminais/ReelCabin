@@ -16,6 +16,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\app.ico" />
     <AvaloniaResource Include="Assets\app-haze.ico" />
+    <AvaloniaResource Include="Assets\Drawings\*.webp" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.4" />

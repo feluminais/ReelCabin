@@ -31,7 +31,7 @@ public class WatchlistViewModelTests
 
     private TitleServices Services() => new(
         _library, _search, _hub, Posters.None(), new PlaybackLauncher(new FakePlayback(), _hub, _ => Task.FromResult<bool?>(false)),
-        () => null, _ => Task.FromResult(false), _ => Task.FromResult(false), () => Task.CompletedTask)
+        () => null, _ => Task.FromResult(false), () => Task.CompletedTask)
     {
         Watchlist = _watchlist,
     };

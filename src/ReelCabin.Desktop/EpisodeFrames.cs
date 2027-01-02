@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -42,14 +43,19 @@ public sealed class EpisodeFrames(string dir, Func<string, double, CancellationT
     /// The picture's file, taking it from the video first when there is none yet. Null when the video can't give one, or
     /// isn't on a connected drive. Runs off the caller's thread.
     /// </summary>
-    public Task<string?> GetAsync(string video, CancellationToken ct) => Task.Run(() => FindOrTakeAsync(video, ct), ct);
+    public Task<string?> GetAsync(string video, CancellationToken ct) => Task.Run(() => FindOrTakeAsync(video, "", Places, ct), ct);
 
-    private async Task<string?> FindOrTakeAsync(string video, CancellationToken ct)
+    /// <summary>The same for one moment of the video. Null also when the picture there is black.</summary>
+    /// <param name="length">The video's length in seconds.</param>
+    public Task<string?> GetAtAsync(string video, double seconds, double length, CancellationToken ct) => Task.Run(
+        () => FindOrTakeAsync(video, string.Create(CultureInfo.InvariantCulture, $"-{seconds:0.0}"), [Math.Clamp(seconds / Math.Max(length, 0.1), 0, 1)], ct), ct);
+
+    private async Task<string?> FindOrTakeAsync(string video, string moment, IReadOnlyList<double> places, CancellationToken ct)
     {
         var name = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(video.ToUpperInvariant())))[..32];
-        var picture = Path.Combine(dir, name + ".jpg");
+        var picture = Path.Combine(dir, $"{name}{moment}.jpg");
         if (IsKept(picture)) return picture;
-        if (_without.ContainsKey(video)) return null;
+        if (_without.ContainsKey(video + moment)) return null;
 
         if (pause is not null) await pause.WaitAsync(ct).ConfigureAwait(false);
         await _one.WaitAsync(ct).ConfigureAwait(false);
@@ -58,7 +64,7 @@ public sealed class EpisodeFrames(string dir, Func<string, double, CancellationT
             if (File.Exists(picture)) return picture;
             if (!IsOnDisk(video)) return null;
 
-            foreach (var place in Places)
+            foreach (var place in places)
             {
                 if (await _grab(video, place, ct).ConfigureAwait(false) is not { } bytes) break;
                 if (IsBlack(bytes)) continue;
@@ -71,7 +77,7 @@ public sealed class EpisodeFrames(string dir, Func<string, double, CancellationT
                 return picture;
             }
 
-            _without[video] = true;
+            _without[video + moment] = true;
             return null;
         }
         finally

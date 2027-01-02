@@ -354,9 +354,21 @@ public sealed class Identifier(IMetadataProvider provider)
             return Review(confidence, candidates.Count > 0 ? candidates : [ToCandidate(title)]) with { Title = title };
         }
 
+        if (source == "auto" && IsClip(parsed, match, context.DurationS)) return Review(confidence, candidates);
+
         return new IdentificationResult(
             IdentificationStatus.Matched, title, match.Episodes, confidence, candidates, source, Part: match.Part);
     }
+
+    /// <summary>
+    /// Numbered files of a folder ("Wedding 01", "Wedding 02") read as episodes, and a show by that name may exist. One
+    /// that runs for less than a quarter of its episode is no episode of it.
+    /// </summary>
+    private static bool IsClip(ParsedMedia parsed, EpisodeMatch match, double? durationS) =>
+        parsed.Season is null && durationS is > 0 && match.Episodes.Count > 0 && match.Episodes.All(e => e.RuntimeMin > 0)
+        && durationS.Value / 60 < match.Episodes.Sum(e => e.RuntimeMin ?? 0) * ClipShare;
+
+    private const double ClipShare = 0.25;
 
     /// <summary>
     /// The file's episodes in the show, with the other seasons as a fallback (see

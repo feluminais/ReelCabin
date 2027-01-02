@@ -253,7 +253,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
             ];
             return picked.Count(value => value is not null) + filter.Tags.Count + (ShowHidden ? 1 : 0)
                 + (ShowPartFilters && (MainOnly || SecondaryOnly) ? 1 : 0)
-                + (HasVoteRange ? 1 : 0)
+                + (HasVoteRange ? 1 : 0) + (MinimumOfMine is not null ? 1 : 0)
                 + (IsAutoAdd && !string.IsNullOrWhiteSpace(Text) ? 1 : 0);
         }
     }
@@ -358,6 +358,7 @@ public sealed partial class FilterBarViewModel : ObservableObject
         if (IsAutoAdd) Text = "";
         if (ShowPartFilters) MainOnly = SecondaryOnly = false;
         if (ShowVoteFilter) MinimumVotesText = MaximumVotesText = null;
+        SelectedMyRating = MyRatingChoices[0];
         Picks = FilterPicks.None;
     }
 
@@ -403,6 +404,8 @@ public sealed partial class FilterBarViewModel : ObservableObject
         OnPropertyChanged(nameof(HasActive));
         OnPropertyChanged(nameof(ButtonText));
         OnPropertyChanged(nameof(HasFilter));
+        OnPropertyChanged(nameof(CanSaveNow));
+        OnPropertyChanged(nameof(SaveProblem));
     }
 
     private static IReadOnlyList<FilterChoice> Keeping(IReadOnlyList<FilterChoice> options, FilterChoice? picked) =>

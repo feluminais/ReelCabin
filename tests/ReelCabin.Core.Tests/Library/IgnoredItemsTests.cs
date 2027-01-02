@@ -84,7 +84,7 @@ public sealed class IgnoredItemsTests : IDisposable
         Text(@"GTA IV\data\one.dat", "123");
         await ScanAsync();
         var bonus = _files.ByFolder(_folder.Id).Single(f => f.RelPath == @"Extras\bonus.mkv");
-        _library.MarkNotMedia(bonus.Id);
+        _library.SetAside([bonus.Id], other: false);
         return (new IgnoredEntry(_folder.Id, "GTA IV"), new IgnoredEntry(_folder.Id, bonus.RelPath, bonus.Id));
     }
 
@@ -180,7 +180,7 @@ public sealed class IgnoredItemsTests : IDisposable
 
         Assert.Contains("no longer on the ignored list", Problem(() => _library.PreviewIgnored(new IgnoredEntry(_folder.Id, film.RelPath, film.Id))));
         Assert.Contains("no longer on the ignored list", Problem(() => _library.PreviewIgnored(new IgnoredEntry(_folder.Id, "Extras"))));
-        _library.RestoreNotMedia(bonus.FileId!.Value);
+        _library.AddBack([bonus.FileId!.Value]);
         Assert.Contains("no longer on the ignored list", Problem(() => _library.PreviewIgnored(bonus)));
     }
 

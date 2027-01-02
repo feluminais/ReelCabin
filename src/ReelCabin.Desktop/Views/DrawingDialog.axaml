@@ -1,0 +1,95 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ReelCabin.Desktop.ViewModels"
+        xmlns:controls="using:ReelCabin.Desktop.Controls"
+        x:Class="ReelCabin.Desktop.Views.DrawingDialog"
+        x:DataType="vm:DrawingPickerViewModel"
+        Title="{Binding Title}"
+        Width="820" Height="680" MinWidth="320" MinHeight="400"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <Window.Styles>
+        <Style Selector="Panel.drawing">
+            <Setter Property="Width" Value="112" />
+            <Setter Property="Height" Value="168" />
+        </Style>
+        <Style Selector="Panel.drawing.wide">
+            <Setter Property="Width" Value="176" />
+            <Setter Property="Height" Value="99" />
+        </Style>
+    </Window.Styles>
+    <DockPanel Margin="24,4,12,24">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Name}" FontSize="{DynamicResource DialogTitleFontSize}" FontWeight="SemiBold"
+                   TextTrimming="CharacterEllipsis" Margin="0,0,12,12" />
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,12,0">
+            <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" MinWidth="88" HorizontalContentAlignment="Center" IsCancel="True"
+                    Command="{Binding CloseCommand}" />
+            <WrapPanel ItemSpacing="16" VerticalAlignment="Center">
+                <Button x:Name="PhotoButton" Classes="textLink" Content="Choose a photo" Command="{Binding ChoosePhotoCommand}" IsVisible="{Binding CanPickPhoto}" />
+                <Button x:Name="DefaultButton" Classes="textLink" Content="Use default picture" Command="{Binding ChooseDefaultCommand}" IsVisible="{Binding CanUseDefault}" />
+            </WrapPanel>
+        </DockPanel>
+        <TextBlock x:Name="MessageText" DockPanel.Dock="Bottom" Foreground="{DynamicResource ErrorTextBrush}" Text="{Binding Message}"
+                   IsVisible="{Binding HasMessage}" TextWrapping="Wrap" Margin="0,8,12,0" />
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,12,0">
+                <StackPanel Spacing="8" Margin="0,0,0,20" IsVisible="{Binding HasFound}">
+                    <TextBlock Text="{Binding FoundTitle}" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+                    <ItemsControl x:Name="FoundPictures" ItemsSource="{Binding Found}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemSpacing="12" LineSpacing="12" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PicturePlace">
+                                <Button Classes="card" Command="{Binding Picker.ChooseFoundCommand}" CommandParameter="{Binding}" IsEnabled="{Binding IsFound}"
+                                        AutomationProperties.Name="Picture from the video">
+                                    <Panel Classes="drawing wide">
+                                        <Border CornerRadius="8" ClipToBounds="True">
+                                            <controls:PosterImage LocalPath="{Binding Path}" DecodeWidth="352" />
+                                        </Border>
+                                        <Border Classes="frame" CornerRadius="8" IsHitTestVisible="False" />
+                                    </Panel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <ItemsControl x:Name="Sets" ItemsSource="{Binding Sets}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="20" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DrawingSet">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+                                <ItemsControl ItemsSource="{Binding Choices}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel ItemSpacing="12" LineSpacing="12" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DrawingChoice">
+                                            <Button Classes="card" Command="{Binding Picker.ChooseCommand}" CommandParameter="{Binding Drawing}"
+                                                    ToolTip.Tip="{Binding Drawing.Name}" AutomationProperties.Name="{Binding Drawing.Name}">
+                                                <Panel Classes="drawing" Classes.wide="{Binding Picker.IsWide}">
+                                                    <Border CornerRadius="8" ClipToBounds="True">
+                                                        <controls:DrawingImage Drawing="{Binding Drawing}" />
+                                                    </Border>
+                                                    <Border Classes="frame" CornerRadius="8" IsHitTestVisible="False" />
+                                                </Panel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

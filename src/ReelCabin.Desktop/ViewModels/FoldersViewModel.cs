@@ -16,16 +16,24 @@ public sealed partial class FolderItem : DiskPlace
     /// <summary>A longer list of ignored items starts folded.</summary>
     private const int OpenIgnored = 6;
 
+    private readonly Action<FolderKindChoice, FolderContents>? _setType;
     private string _idleSummary = "";
     private bool? _ignoredOpen;
 
     /// <param name="scanFailed">The folder's last scan threw (the status bar says so too).</param>
     /// <param name="scan">Where the folder's scan is. Null when none runs or waits.</param>
-    public FolderItem(FolderRow row, bool scanFailed = false, FolderScan? scan = null)
+    /// <param name="setType">Says what a folder in it, or it itself, holds. Null where that can't be changed.</param>
+    /// <param name="hasOtherMedia">There is an Other media page for videos that are no movies or shows.</param>
+    public FolderItem(FolderRow row, bool scanFailed = false, FolderScan? scan = null,
+        Action<FolderKindChoice, FolderContents>? setType = null, bool hasOtherMedia = false)
     {
         Id = row.Id;
         Name = "";
         Ignored = [];
+        Marked = [];
+        _setType = setType;
+        HasOtherMedia = hasOtherMedia;
+        Type = setType is null ? null : new FolderKindChoice(row.Id, "", setType);
         Fill(row, scanFailed);
         SetScan(scan);
     }
@@ -34,8 +42,9 @@ public sealed partial class FolderItem : DiskPlace
     /// Takes what the library says now. The row stays the same object, so the list keeps its controls and the
     /// button the viewer has focused is still there after the reload.
     /// </summary>
-    internal void Refresh(FolderRow row, bool scanFailed, FolderScan? scan)
+    internal void Refresh(FolderRow row, bool scanFailed, FolderScan? scan, bool hasOtherMedia = false)
     {
+        HasOtherMedia = hasOtherMedia;
         Fill(row, scanFailed);
         SetScan(scan);
         foreach (var name in Changeable) OnPropertyChanged(name);
@@ -45,6 +54,7 @@ public sealed partial class FolderItem : DiskPlace
     [
         nameof(Path), nameof(PathTip), nameof(ShortPath), nameof(Name), nameof(IsEnabled), nameof(IsUnavailable), nameof(ToggleLabel),
         nameof(Ignored), nameof(HasIgnored), nameof(IgnoredTitle), nameof(IgnoredReason), nameof(IsIgnoredOpen),
+        nameof(Marked), nameof(HasMarked), nameof(ShowsType),
     ];
 
     private void Fill(FolderRow row, bool scanFailed)
@@ -53,13 +63,29 @@ public sealed partial class FolderItem : DiskPlace
         IsEnabled = row.Enabled;
         IsUnavailable = row.Unavailable;
         Name = NameOf(row.Path);
+        FillMarked(row);
         FillIgnored(row);
         _idleSummary = row.Unavailable
             ? "Unavailable. Reconnect the drive, or locate the folder."
             : scanFailed ? "Scan failed. Press Rescan library to try again."
             : !row.Enabled ? "Disabled"
-            : row.FileCount == 0 ? "No videos found"
-            : CountTitles(row) ?? (row.FileCount == 1 ? "1 file" : $"{row.FileCount} files");
+            : Count(row);
+    }
+
+    private void FillMarked(FolderRow row)
+    {
+        Type?.Show(row.Contents, HasOtherMedia);
+        ShowsType = Type is not null && (HasOtherMedia || row.Contents != FolderContents.Titles);
+        if (_setType is null) return;
+
+        var marks = (row.Marked ?? []).Where(m => m.RelPath.Length > 0).ToList();
+        if (!Marked.Select(m => (m.Folder, m.Path)).SequenceEqual(marks.Select(m => (m, System.IO.Path.Combine(row.Path, m.RelPath)))))
+        {
+            var types = Marked.ToDictionary(m => m.Type.RelPath, m => m.Type, StringComparer.OrdinalIgnoreCase);
+            Marked = marks.ConvertAll(m => new MarkedItem(m, row.Path, types.GetValueOrDefault(m.RelPath) ?? new FolderKindChoice(row.Id, m.RelPath, _setType)));
+        }
+
+        foreach (var item in Marked) item.Type.Show(item.Folder.Contents, HasOtherMedia);
     }
 
     // Marked files first: someone put them there, and there are few of them. What is listed already keeps its row, and an
@@ -67,36 +93,69 @@ public sealed partial class FolderItem : DiskPlace
     private void FillIgnored(FolderRow row)
     {
         var shown = Ignored.Where(i => i.Path == System.IO.Path.Combine(row.Path, i.Entry.RelPath)).ToDictionary(i => i.Entry);
-        var items = (row.NotMedia ?? []).Select(f => new IgnoredEntry(row.Id, f.RelPath, f.FileId))
-            .Concat(row.IgnoredFolders.Select(name => new IgnoredEntry(row.Id, name)))
+        // What is on the Other media page is not ignored.
+        var aside = (row.NotMedia ?? []).Where(f => !(HasOtherMedia && f.IsOther)).ToList();
+        // A camera's folder can hold thousands, which one line stands for.
+        var camera = aside.Where(f => f.IsFromCamera).Select(f => f.FileId).ToList();
+        if (camera.Count > 1) aside.RemoveAll(f => f.IsFromCamera);
+        else camera.Clear();
+        var marked = Marked.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var items = aside.Select(f => new IgnoredEntry(row.Id, f.RelPath, f.FileId))
+            .Concat(row.IgnoredFolders.Where(name => !marked.Contains(name)).Select(name => new IgnoredEntry(row.Id, name)))
             .Select(entry => shown.GetValueOrDefault(entry) ?? new IgnoredItem(entry, row.Path))
             .ToList();
+        if (camera.Count > 0)
+        {
+            var line = shown.GetValueOrDefault(IgnoredItem.CameraEntry(row.Id));
+            items.Insert(0, line is not null && line.Files.SequenceEqual(camera) ? line : IgnoredItem.Camera(row.Id, row.Path, camera));
+        }
+
         if (!Ignored.SequenceEqual(items)) Ignored = items;
 
         // The heading says why for the folders if there are any, else for the marked files, else for the extras.
         var extras = (row.NotMedia ?? []).Where(f => f.IsExtra).Select(f => f.FileId).ToHashSet();
-        var hasFolders = row.IgnoredFolders.Count > 0;
+        var hasFolders = items.Exists(i => i.IsFolder);
         var onlyExtras = !hasFolders && extras.Count == Ignored.Count;
         IgnoredReason = hasFolders ? "no video" : onlyExtras ? "trailers and extras" : "not a movie or show";
         foreach (var item in Ignored)
         {
-            item.Explain(item.Entry.FileId is not { } file ? null
+            item.Explain(item.IsFolder ? null
+                : item.Entry.FileId is not { } file ? hasFolders ? "Not a movie or show" : null
                 : extras.Contains(file) ? onlyExtras ? null : "Extra"
                 : hasFolders ? "Not a movie or show"
                 : null);
         }
     }
 
-    /// <summary>"3 shows, 12 movies": what the folder holds, not how many files. Null while none of its files has a title yet.</summary>
-    private static string? CountTitles(FolderRow row)
+    /// <summary>"3 shows, 12 movies, 40 other videos": what the folder holds, or how many files while none has a title yet.</summary>
+    private string Count(FolderRow row)
     {
-        var parts = new List<string>(2);
-        if (row.ShowCount > 0) parts.Add(row.ShowCount == 1 ? "1 show" : $"{row.ShowCount} shows");
-        if (row.MovieCount > 0) parts.Add(row.MovieCount == 1 ? "1 movie" : $"{row.MovieCount} movies");
-        return parts.Count == 0 ? null : string.Join(", ", parts);
+        var parts = new List<string>(3);
+        if (row.ShowCount > 0) parts.Add(Plural.Of(row.ShowCount, "show"));
+        if (row.MovieCount > 0) parts.Add(Plural.Of(row.MovieCount, "movie"));
+        if (parts.Count == 0 && row.FileCount > 0) parts.Add(Plural.Of(row.FileCount, "file"));
+        var marked = row.Marked ?? [];
+        var others = marked.Where(m => m.Contents == FolderContents.Other).Sum(m => m.FileCount) + (row.NotMedia ?? []).Count(f => f.IsOther);
+        if (HasOtherMedia && others > 0) parts.Add(parts.Count == 0 ? Plural.Of(others, "video") : Plural.Of(others, "other video"));
+        if (parts.Count > 0) return string.Join(", ", parts);
+
+        return marked.Sum(m => m.FileCount) is > 0 and var ignored ? $"{Plural.Of(ignored, "video")} ignored" : "No videos found";
     }
 
     public int Id { get; }
+
+    internal bool HasOtherMedia { get; private set; }
+
+    /// <summary>What the folder holds, to change. Null where that can't be changed.</summary>
+    public FolderKindChoice? Type { get; }
+
+    /// <summary>There is a choice: an Other media page, or a mark to take back.</summary>
+    public bool ShowsType { get; private set; }
+
+    /// <summary>The folders in it that were marked as something else than movies and shows.</summary>
+    public IReadOnlyList<MarkedItem> Marked { get; private set; }
+
+    public bool HasMarked => Marked.Count > 0;
 
     public string ShortPath => Shorten(Path);
 
@@ -197,11 +256,13 @@ public sealed partial class FoldersViewModel : PageViewModel
     private readonly Func<ConfirmPrompt, Task<bool>> _confirm;
     private readonly Func<string?, Task<string?>> _pickTarget;
     private readonly Func<string, Task> _copy;
+    private readonly Func<TitleServices>? _titles;
     private readonly BackgroundQuery _query;
     private DiskPlace? _copied;
 
     /// <param name="pickTarget">Asks where to move something, starting in the given folder. Null uses <paramref name="pickFolder"/>.</param>
     /// <param name="copy">Puts a path on the clipboard.</param>
+    /// <param name="titles">Where folders are marked as other than movies and shows, asked for once the page is used. Null offers no such thing.</param>
     public FoldersViewModel(
         ILibrary library,
         IFolderActions actions,
@@ -209,7 +270,8 @@ public sealed partial class FoldersViewModel : PageViewModel
         Func<Task<string?>> pickFolder,
         Func<ConfirmPrompt, Task<bool>> confirm,
         Func<string?, Task<string?>>? pickTarget = null,
-        Func<string, Task>? copy = null)
+        Func<string, Task>? copy = null,
+        Func<TitleServices>? titles = null)
         : base("Folders")
     {
         _library = library;
@@ -219,6 +281,7 @@ public sealed partial class FoldersViewModel : PageViewModel
         _confirm = confirm;
         _pickTarget = pickTarget ?? (_ => pickFolder());
         _copy = copy ?? (_ => Task.CompletedTask);
+        _titles = titles;
         _query = new BackgroundQuery(hub, "the folders");
         _ = new StatusFeed(hub, ApplyScans);
     }
@@ -253,6 +316,7 @@ public sealed partial class FoldersViewModel : PageViewModel
     {
         // Folders that are busy now may have their result recorded before the rows are read, or after.
         var busy = _hub.Current;
+        var hasOtherMedia = _titles?.Invoke().HasOtherMedia == true;
         return _query.RunAsync(_library.Folders, rows =>
         {
             var status = _hub.Current;
@@ -261,9 +325,9 @@ public sealed partial class FoldersViewModel : PageViewModel
             {
                 var failed = status.FailedScanIds.Contains(row.Id);
                 var scan = status.ScanOf(row.Id) ?? HeldScan(row.Id, busy, shown);
-                if (!shown.TryGetValue(row.Id, out var item)) return new FolderItem(row, failed, scan);
+                if (!shown.TryGetValue(row.Id, out var item)) return new FolderItem(row, failed, scan, _titles is null ? null : SetType, hasOtherMedia);
 
-                item.Refresh(row, failed, scan);
+                item.Refresh(row, failed, scan, hasOtherMedia);
                 return item;
             }).ToList();
             CollectionSync.Sync(Folders, items);
@@ -292,9 +356,23 @@ public sealed partial class FoldersViewModel : PageViewModel
     [RelayCommand]
     private Task AddFolderAsync() => ActAsync(async () =>
     {
-        var path = await _pickFolder();
-        return path is null ? FolderOutcome.Done : await _actions.AddAsync(path);
+        if (await _pickFolder() is not { } path) return FolderOutcome.Done;
+        if (_titles?.Invoke() is not { HasOtherMedia: true } titles) return await _actions.AddAsync(path);
+
+        return await titles.Dialogs.AskFolderKind(path) is { } contents ? await _actions.AddAsync(path, contents) : FolderOutcome.Done;
     });
+
+    private void SetType(FolderKindChoice type, FolderContents contents) => _ = SetTypeAsync(type, contents);
+
+    private async Task SetTypeAsync(FolderKindChoice type, FolderContents contents)
+    {
+        await ActAsync(async () =>
+        {
+            await AsideActions.SetFolderAsync(_titles!(), type.FolderId, type.RelPath, contents);
+            return FolderOutcome.Done;
+        });
+        type.Reset();
+    }
 
     [RelayCommand]
     private Task RemoveAsync(FolderItem? item) => item is null ? Task.CompletedTask : ActAsync(async () =>
@@ -332,7 +410,7 @@ public sealed partial class FoldersViewModel : PageViewModel
 
     [RelayCommand]
     private Task AddBackAsync(IgnoredItem? item) =>
-        item?.Entry.FileId is not { } fileId ? Task.CompletedTask : ActAsync(() => _actions.RestoreFileAsync(fileId));
+        item is not { CanAddBack: true } ? Task.CompletedTask : ActAsync(() => _actions.RestoreFilesAsync(item.Files));
 
     [RelayCommand]
     private Task DeleteIgnoredAsync(IgnoredItem? item) => item is null ? Task.CompletedTask : ActAsync(async () =>

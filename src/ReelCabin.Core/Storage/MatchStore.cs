@@ -535,18 +535,9 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
     }
 
     /// <summary>
-    /// The user says the file is not a movie or show: its title, episode and candidate links go and the status
-    /// becomes "not_media", which identification never touches. A user match is replaced too.
+    /// The file is not a movie or show: its title, episode and candidate links go and the status becomes "not_media", which
+    /// identification never touches. A match made by hand goes too.
     /// </summary>
-    public void SetNotMedia(int fileId)
-    {
-        using var connection = db.Open();
-        using var transaction = BeginWrite(connection);
-        SetNotMedia(connection, transaction, fileId, Now());
-        transaction.Commit();
-    }
-
-    /// <summary><see cref="SetNotMedia(int)"/> inside the caller's transaction.</summary>
     internal static void SetNotMedia(SqliteConnection connection, SqliteTransaction transaction, int fileId, string now)
     {
         var previous = TitlesOf(connection, transaction, fileId);
@@ -554,6 +545,16 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         SetStatus(connection, transaction, fileId, "not_media");
         WatchHistory.FollowFile(connection, transaction, fileId, now);
         LeaveArchive(connection, transaction, previous, null);
+    }
+
+    /// <summary>Gives the file a match it had before. Nothing happens when the title or one of the episodes is gone.</summary>
+    internal void MatchAgain(SqliteConnection connection, SqliteTransaction transaction, int fileId, CurrentMatch match)
+    {
+        if (connection.ExecuteScalar<int>("SELECT COUNT(*) FROM titles WHERE id = @TitleId", new { match.TitleId }, transaction) == 0
+            || connection.ExecuteScalar<int>("SELECT COUNT(*) FROM episodes WHERE id IN @EpisodeIds", new { match.EpisodeIds }, transaction)
+                != match.EpisodeIds.Count) return;
+
+        WriteMatch(connection, transaction, fileId, match.TitleId, match.EpisodeIds, match.Part, match.Confidence, match.Source);
     }
 
     public bool HasUserMatch(int fileId)
@@ -722,7 +723,7 @@ public sealed class MatchStore(LibraryDatabase db, TimeProvider? timeProvider = 
         return MatchOf(connection, transaction, fileId);
     }
 
-    private static CurrentMatch? MatchOf(SqliteConnection connection, SqliteTransaction transaction, int fileId)
+    internal static CurrentMatch? MatchOf(SqliteConnection connection, SqliteTransaction transaction, int fileId)
     {
         var link = connection.QuerySingleOrDefault<(long TitleId, string Source, double Confidence)?>(
             "SELECT title_id, source, confidence FROM file_titles WHERE file_id = @fileId ORDER BY title_id LIMIT 1",

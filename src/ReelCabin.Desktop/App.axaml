@@ -21,12 +21,14 @@
             <StreamGeometry x:Key="AppMarkRoof">M26,54 L80,12 L134,54</StreamGeometry>
             <!-- Button icons, drawn as strokes on a 20 by 20 canvas (Path.icon). -->
             <StreamGeometry x:Key="IconMovies">M3.5 8 H16.5 V14.8 Q16.5 16 15.3 16 H4.7 Q3.5 16 3.5 14.8 Z M3.5 8 L2.8 5 L15.5 2.3 L16.2 5.3 Z M6.8 4.15 L9 6.83 M11 3.26 L13.2 5.94 M7 12 H13</StreamGeometry>
+            <StreamGeometry x:Key="IconOtherMedia">M4.2 6 H11.8 Q12.8 6 12.8 7 V13 Q12.8 14 11.8 14 H4.2 Q3.2 14 3.2 13 V7 Q3.2 6 4.2 6 Z M12.8 9 L16.8 6.8 V13.2 L12.8 11</StreamGeometry>
             <StreamGeometry x:Key="IconSeries">M4.5 7.3 H13.5 Q14.5 7.3 14.5 8.3 V15.5 Q14.5 16.5 13.5 16.5 H4.5 Q3.5 16.5 3.5 15.5 V8.3 Q3.5 7.3 4.5 7.3 Z M7.2 9.7 L11 11.9 L7.2 14.1 Z M6.7 3.8 H16.8 Q17.8 3.8 17.8 4.8 V13.5</StreamGeometry>
             <StreamGeometry x:Key="IconAddons">M4.5 7 H7.6 A2 2 0 1 1 10.9 7 H13.5 Q14 7 14 7.5 V9.6 A2 2 0 1 1 14 12.9 V16 Q14 16.5 13.5 16.5 H4.5 Q4 16.5 4 16 V7.5 Q4 7 4.5 7 Z</StreamGeometry>
             <StreamGeometry x:Key="IconAdd">M10 4.5 V15.5 M4.5 10 H15.5</StreamGeometry>
             <StreamGeometry x:Key="IconAddFolder">M3.5 5.5 Q3.5 5 4 5 H8 L9.8 7 H16 Q16.5 7 16.5 7.5 V14.5 Q16.5 15 16 15 H4 Q3.5 15 3.5 14.5 Z M10 9 V13 M8 11 H12</StreamGeometry>
             <StreamGeometry x:Key="IconFolder">M3.5 5.5 Q3.5 5 4 5 H8 L9.8 7 H16 Q16.5 7 16.5 7.5 V14.5 Q16.5 15 16 15 H4 Q3.5 15 3.5 14.5 Z</StreamGeometry>
             <StreamGeometry x:Key="IconMoveToFolder">M3.5 5.5 Q3.5 5 4 5 H8 L9.8 7 H16 Q16.5 7 16.5 7.5 V14.5 Q16.5 15 16 15 H4 Q3.5 15 3.5 14.5 Z M7.3 11 H12.7 M10.7 9 L12.7 11 L10.7 13</StreamGeometry>
+            <StreamGeometry x:Key="IconRemoveFromGroup">M3.5 5.5 Q3.5 5 4 5 H8 L9.8 7 H16 Q16.5 7 16.5 7.5 V14.5 Q16.5 15 16 15 H4 Q3.5 15 3.5 14.5 Z M8 11 H12</StreamGeometry>
             <StreamGeometry x:Key="IconFile">M6 3.5 H11.5 L15 7 V15.8 Q15 16.5 14.3 16.5 H5.7 Q5 16.5 5 15.8 V4.2 Q5 3.5 5.7 3.5 Z M11.5 3.5 V7 H15</StreamGeometry>
             <StreamGeometry x:Key="IconCopy">M7.5 7.5 H15.5 V16 H7.5 Z M12.5 7.5 V4 H4.5 V12.5 H7.5</StreamGeometry>
             <StreamGeometry x:Key="IconLocate">M10 5.2 A4.8 4.8 0 1 0 10 14.8 A4.8 4.8 0 1 0 10 5.2 Z M10 2.8 V7 M10 13 V17.2 M2.8 10 H7 M13 10 H17.2</StreamGeometry>
@@ -48,6 +50,7 @@
             <!-- Hide and Show a title: a poster card, so they never look like the watched eyes beside them in the selection bar. -->
             <StreamGeometry x:Key="IconShow">M6.5 3 H13.5 Q15 3 15 4.5 V15.5 Q15 17 13.5 17 H6.5 Q5 17 5 15.5 V4.5 Q5 3 6.5 3 Z M10 13.5 V7 M7.6 9.4 L10 7 L12.4 9.4</StreamGeometry>
             <StreamGeometry x:Key="IconHide">M6.5 3 H13.5 Q15 3 15 4.5 V15.5 Q15 17 13.5 17 H6.5 Q5 17 5 15.5 V4.5 Q5 3 6.5 3 Z M3.5 3.5 L16.5 16.5</StreamGeometry>
+            <StreamGeometry x:Key="IconNotMedia">M3.5 8 H16.5 V14.8 Q16.5 16 15.3 16 H4.7 Q3.5 16 3.5 14.8 Z M3.5 8 L2.8 5 L15.5 2.3 L16.2 5.3 Z M8.3 10.3 L11.7 13.7 M11.7 10.3 L8.3 13.7</StreamGeometry>
             <StreamGeometry x:Key="IconNoSpoilers">M2.5 10 Q10 2.5 17.5 10 Q10 17.5 2.5 10 Z M10 7.75 A2.25 2.25 0 1 0 10 12.25 A2.25 2.25 0 1 0 10 7.75 Z M4 4 L16 16</StreamGeometry>
             <StreamGeometry x:Key="IconRemoveFromLibrary">M4 4 H16 V16 H4 Z M7.5 7.5 L12.5 12.5 M12.5 7.5 L7.5 12.5</StreamGeometry>
             <StreamGeometry x:Key="IconTiles">M4 4 H9 V9 H4 Z M11 4 H16 V9 H11 Z M4 11 H9 V16 H4 Z M11 11 H16 V16 H11 Z</StreamGeometry>
@@ -209,6 +212,10 @@
             <x:Double x:Key="PosterGap">16</x:Double>
             <Thickness x:Key="PosterCardMargin">0,0,0,12</Thickness>
             <x:Double x:Key="PosterCellHeight">350</x:Double>
+            <x:Double x:Key="WideTileWidth">256</x:Double>
+            <x:Double x:Key="WideTileHeight">144</x:Double>
+            <x:Int32 x:Key="WideTileDecodeWidth">384</x:Int32>
+            <x:Double x:Key="WideTileCellHeight">208</x:Double>
             <x:Double x:Key="ContinueShelfHeight">316</x:Double>
             <x:Double x:Key="RecentShelfHeight">338</x:Double>
             <controls:RatingLayout x:Key="CardRatingLayout">Line</controls:RatingLayout>
@@ -228,6 +235,7 @@
             <x:Double x:Key="EpisodeFrameHeight">72</x:Double>
             <x:Double x:Key="EpisodeFactsWidth">160</x:Double>
             <x:Double x:Key="EpisodePlayWidth">80</x:Double>
+            <x:Double x:Key="EpisodeRateWidth">64</x:Double>
             <x:Double x:Key="SidebarWidth">220</x:Double>
             <x:Double x:Key="NavItemHeight">36</x:Double>
             <x:Double x:Key="ReadingWidth">640</x:Double>
@@ -932,6 +940,35 @@
         <!-- The sort choice looks like Button.tool: icon and order with no box and no arrow. The template keeps a fixed
              column for the hidden arrow. The negative right padding lets the label run into it. The icon lets clicks
              through, so a click on it opens the list. -->
+        <!-- A few words on the corner of a picture. -->
+        <Style Selector="Border.badge">
+            <Setter Property="Background" Value="#BF0D0F14" />
+            <Setter Property="BorderBrush" Value="#38FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="Margin" Value="8" />
+        </Style>
+        <Style Selector="Border.badge.aboveBar">
+            <Setter Property="Margin" Value="8,0,8,10" />
+        </Style>
+
+        <!-- A box to find something on a page: an icon and bare text over a line. -->
+        <Style Selector="Border.findField">
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.findField:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+        </Style>
+        <Style Selector="Border.findField:focus-within">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Border.findField:pointerover Path.findIcon, Border.findField:focus-within Path.findIcon">
+            <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+
         <Style Selector="ComboBox.sort">
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="MinHeight" Value="32" />

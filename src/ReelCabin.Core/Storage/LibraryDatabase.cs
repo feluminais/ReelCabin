@@ -48,7 +48,7 @@ public sealed class LibraryNewerException(long found, int supported)
 /// </summary>
 public sealed class LibraryDatabase
 {
-    private const int CurrentVersion = 33;
+    private const int CurrentVersion = 34;
 
     // The first release whose library is kept was 0.3, at version 19. Older files come from the 0.1 and 0.2 test
     // releases (versions 4 and 7) and from builds between them and 0.3 that were never released. They are set aside
@@ -278,6 +278,7 @@ public sealed class LibraryDatabase
             if (version < 31) MigrateToV31(connection);
             if (version < 32) MigrateToV32(connection);
             if (version < 33) MigrateToV33(connection);
+            if (version < 34) MigrateToV34(connection);
         }
 
         Execute(connection, $"PRAGMA user_version = {CurrentVersion}");
@@ -675,6 +676,18 @@ public sealed class LibraryDatabase
             PRIMARY KEY (collection_id, title_id)
         );
         CREATE INDEX ix_collection_matches_title ON collection_matches(title_id);
+        """);
+
+    // To v34: what is in a folder, and which set-aside files are on the Other media page. Same text as Schema.sql.
+    private static void MigrateToV34(SqliteConnection connection) => Execute(connection,
+        """
+        ALTER TABLE files ADD COLUMN other INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE folder_contents (
+            folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+            rel_path  TEXT    NOT NULL COLLATE NOCASE,
+            contents  TEXT    NOT NULL CHECK (contents IN ('titles', 'other', 'ignored')),
+            PRIMARY KEY (folder_id, rel_path)
+        );
         """);
 
     private static long ReadVersion(SqliteConnection connection)

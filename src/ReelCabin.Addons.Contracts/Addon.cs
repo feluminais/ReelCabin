@@ -9,7 +9,8 @@ public static class AddonApi
 
 /// <summary>
 /// A module's way in: the one public class of its entry assembly that implements this, with a constructor without
-/// parameters. What else it implements (<see cref="IQualityAddon"/>) is what it adds to the app.
+/// parameters. What else it implements (<see cref="IQualityAddon"/>, <see cref="IRatingsAddon"/>, <see cref="IOtherMediaAddon"/>) is what it adds to the
+/// app.
 /// </summary>
 /// <remarks>
 /// Members are called on background threads, several at once after <see cref="StartAsync"/> returned. A problem the
@@ -34,6 +35,12 @@ public interface IAddonHost
 
     /// <summary>For temporary files. The app empties it before each start, and it may not exist yet.</summary>
     string TempFolder { get; }
+
+    /// <summary>
+    /// For what the module keeps between starts. It stays when the module is removed, so adding it again brings everything
+    /// back. It may not exist yet.
+    /// </summary>
+    string DataFolder { get; }
 
     /// <summary>A value from <c>addons.{id}.options</c> in settings.json, or null.</summary>
     string? Option(string name);

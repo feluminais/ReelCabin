@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ReelCabin.Core.Activity;
+using ReelCabin.Core.Addons;
 using ReelCabin.Core.Library;
 using ReelCabin.Core.Metadata;
 using ReelCabin.Core.Metadata.Omdb;
@@ -71,9 +72,15 @@ public sealed partial class SettingsViewModel : PageViewModel
         Func<string, CancellationToken, Task<KeyCheckResult>>? verifyTmdbKey = null,
         Func<string, CancellationToken, Task<KeyCheckResult>>? verifyOmdbKey = null,
         TimeProvider? timeProvider = null,
-        UndoNoticeViewModel? notice = null)
+        UndoNoticeViewModel? notice = null,
+        PersonalRatings? mine = null)
         : base("Settings")
     {
+        if (mine is not null)
+        {
+            CanRate = mine.IsOn;
+            mine.Changed += () => Dispatcher.UIThread.Post(() => CanRate = mine.IsOn);
+        }
         _notice = notice ?? new UndoNoticeViewModel(timeProvider);
         _time = timeProvider ?? TimeProvider.System;
         ImdbData = imdbData;
@@ -523,6 +530,22 @@ public sealed partial class SettingsViewModel : PageViewModel
     public partial bool ShowVoteCounts { get; set; }
 
     partial void OnShowVoteCountsChanged(bool value) => SaveRatings(r => r with { ShowVoteCounts = value }, v => ShowVoteCounts = v, value);
+    /// <summary>Titles can be rated on this PC: the switches about those ratings show.</summary>
+    [ObservableProperty]
+    public partial bool CanRate { get; private set; }
+
+    /// <summary>The rating given on this PC, on cards.</summary>
+    [ObservableProperty]
+    public partial bool CardMyRating { get; set; }
+
+    partial void OnCardMyRatingChanged(bool value) => SaveRatings(r => r with { MyRating = value }, v => CardMyRating = v, value);
+
+    /// <summary>Episodes can be rated too.</summary>
+    [ObservableProperty]
+    public partial bool RateEpisodes { get; set; }
+
+    partial void OnRateEpisodesChanged(bool value) =>
+        SaveChoice(s => s with { RateEpisodes = value }, v => RateEpisodes = v, value, !value);
 
     private void SaveRatings(Func<RatingVisibility, RatingVisibility> change, Action<bool> show, bool value) =>
         SaveChoice(s => s with { Ratings = change(s.Ratings) }, show, value, !value);
@@ -1278,6 +1301,7 @@ public sealed partial class SettingsViewModel : PageViewModel
                 CollectionTiles = choices.CollectionTiles,
                 ShowCastEpisodeCount = choices.ShowCastEpisodeCount,
                 ShowEpisodeFrames = choices.ShowEpisodeFrames,
+                RateEpisodes = choices.RateEpisodes,
                 TitlePage = choices.TitlePage,
                 Saved = choices.Saved,
                 ArchiveDeleted = choices.ArchiveDeleted,
@@ -1340,6 +1364,8 @@ public sealed partial class SettingsViewModel : PageViewModel
             ImdbIconOn = saved.Ratings.ImdbIcon;
             ColoredIconsOn = saved.Ratings.ColoredIcons;
             ShowVoteCounts = saved.Ratings.ShowVoteCounts;
+            CardMyRating = saved.Ratings.MyRating;
+            RateEpisodes = saved.RateEpisodes;
             SelectedGrid = GridOptions.First(o => o.Value == saved.GridRatings);
             ShowPlayerChoices(saved.Player.Kept());
             ChatBubbles = saved.ChatBubbles;

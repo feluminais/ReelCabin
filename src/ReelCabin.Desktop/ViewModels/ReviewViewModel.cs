@@ -71,7 +71,7 @@ public sealed partial class ReviewCandidateViewModel : ObservableObject
 internal sealed record OnlineInfo(double? Rating, string? PosterPath, RatingSource? RatingFrom, double? TmdbRating, double? ImdbRating);
 
 /// <summary>One file waiting for a decision: where it is, what the name says and its best guesses.</summary>
-public sealed partial class ReviewRowViewModel : ObservableObject
+public sealed partial class ReviewRowViewModel : ObservableObject, ISelectableItem
 {
     public const int CandidateLimit = 3;
 
@@ -88,6 +88,12 @@ public sealed partial class ReviewRowViewModel : ObservableObject
     internal ReviewItem Item { get; }
 
     public int FileId => Item.FileId;
+
+    public string Key => Item.FileId.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Ticked, to settle several files at once.</summary>
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
 
     /// <summary>The path inside the library folder.</summary>
     public string Path => Item.RelPath;
@@ -156,17 +162,45 @@ public sealed partial class ReviewRowViewModel : ObservableObject
     }
 }
 
-/// <summary>The files of one show folder (one decision for all of them), or the files that sit on their own.</summary>
-public sealed class ReviewGroup : ObservableObject
+/// <summary>
+/// The files of one show folder (one decision for all of them), those of one folder on disk, or the files that sit on
+/// their own.
+/// </summary>
+public sealed partial class ReviewGroup : ObservableObject
 {
-    internal ReviewGroup(string? header)
+    private readonly ReviewViewModel _page;
+
+    internal ReviewGroup(string key, string? header, string? path, ReviewViewModel page)
     {
+        Key = key;
         Header = header;
+        Path = path;
+        _page = page;
         Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CountText));
     }
 
-    /// <summary>The show folder. Null for files that belong to no show folder.</summary>
+    internal string Key { get; }
+
+    /// <summary>The show folder, or the folder on disk. Null for files that are alone in theirs.</summary>
     public string? Header { get; }
+
+    /// <summary>The whole path of a folder on disk. Null for a show folder, which the rows tell.</summary>
+    public string? Path { get; }
+
+    /// <summary>All of its rows are ticked, none (false), or some (null).</summary>
+    [ObservableProperty]
+    public partial bool? Ticked { get; private set; } = false;
+
+    internal void CountTicks()
+    {
+        var ticked = Rows.Count(r => r.IsSelected);
+        Ticked = ticked == 0 ? false : ticked == Rows.Count ? true : null;
+    }
+
+    internal void Tick() => _page.Selection.ToggleAll([.. Rows]);
+
+    [RelayCommand]
+    private Task NotMediaAsync() => _page.NotMediaAsync(this);
 
     public bool HasHeader => Header is not null;
 
@@ -183,7 +217,7 @@ public sealed class ReviewGroup : ObservableObject
 /// Every library read goes through a <see cref="BackgroundQuery"/>.
 /// </summary>
 [SuppressMessage("Design", "CA1001", Justification = "A cancellation source with no timer or linked token holds nothing to release.")]
-public sealed partial class ReviewViewModel : PageViewModel
+public sealed partial class ReviewViewModel : PageViewModel, ISelectionPage
 {
     /// <summary>How many of the first rows get a rating and poster from TMDB.</summary>
     public const int EnrichRowLimit = 30;
@@ -194,7 +228,6 @@ public sealed partial class ReviewViewModel : PageViewModel
     private readonly Dictionary<(int TmdbId, TitleKind Kind), OnlineInfo> _online = [];
     private readonly HashSet<(int TmdbId, TitleKind Kind)> _unanswered = [];
     private readonly Dictionary<string, ReviewGroup> _groups = new(StringComparer.OrdinalIgnoreCase);
-    private ReviewGroup? _loose;
     private IReadOnlyDictionary<int, ReviewRowViewModel> _rows = new Dictionary<int, ReviewRowViewModel>();
     private CancellationTokenSource _lifetime = new();
     private bool _enriching;
@@ -208,6 +241,37 @@ public sealed partial class ReviewViewModel : PageViewModel
         Notice = notice ?? new UndoNoticeViewModel();
         _query = new BackgroundQuery(services.Hub, "Needs review");
         _details = new BackgroundQuery(services.Hub, "TMDB details");
+        Selection = new CardSelection<ReviewRowViewModel>(() => Items.OfType<ReviewRowViewModel>(), enabled: true, rows =>
+        [
+            new MenuEntry("Leave unmatched", () => LeaveUnmatchedAsync(rows)),
+            new MenuEntry(AsideActions.Many, () => NotMediaAsync(rows)),
+        ]);
+        Selection.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CardSelection.Count)) CountTicks();
+        };
+    }
+
+    /// <summary>The ticked files.</summary>
+    public CardSelection<ReviewRowViewModel> Selection { get; }
+
+    CardSelection ISelectionPage.Selection => Selection;
+
+    /// <summary>All files are ticked, none (false), or some (null).</summary>
+    [ObservableProperty]
+    public partial bool? Ticked { get; private set; } = false;
+
+    /// <summary>There are several files, so ticking them all saves something.</summary>
+    [ObservableProperty]
+    public partial bool CanTickAll { get; private set; }
+
+    internal void TickAll() => Selection.ToggleAll([.. _rows.Values]);
+
+    private void CountTicks()
+    {
+        foreach (var group in Groups) group.CountTicks();
+        Ticked = Selection.Count == 0 ? false : Selection.Count == _rows.Count ? true : null;
+        CanTickAll = _rows.Count > 1;
     }
 
     internal RatingVisibility VisibleRatings => _s.VisibleRatings;
@@ -254,7 +318,11 @@ public sealed partial class ReviewViewModel : PageViewModel
         ArriveAfter(IsLoaded, LoadAsync(checkDisk: true));
     }
 
-    public override void Closed() => _lifetime.Cancel();
+    public override void Closed()
+    {
+        _lifetime.Cancel();
+        Selection.Clear();
+    }
 
     public override Task RefreshAsync() => LoadAsync(checkDisk: false);
 
@@ -276,6 +344,8 @@ public sealed partial class ReviewViewModel : PageViewModel
         var rows = new Dictionary<int, ReviewRowViewModel>();
         var wanted = new Dictionary<ReviewGroup, List<ReviewRowViewModel>>();
         var order = new List<ReviewGroup>();
+        var inFolder = items.Where(i => i.ShowFolder is null).CountBy(i => i.Directory, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(StringComparer.OrdinalIgnoreCase);
         foreach (var item in items)
         {
             _rows.TryGetValue(item.FileId, out var old);
@@ -286,7 +356,7 @@ public sealed partial class ReviewViewModel : PageViewModel
             }
 
             rows[item.FileId] = row;
-            var group = GroupFor(item.ShowFolder);
+            var group = GroupFor(item, inFolder);
             if (!wanted.TryGetValue(group, out var list))
             {
                 wanted[group] = list = [];
@@ -300,14 +370,11 @@ public sealed partial class ReviewViewModel : PageViewModel
 
         // Everything below keeps the objects it can: a removal takes one row out of the collections, and the list
         // control only drops that one item instead of rebuilding.
-        order = order.Where(g => g.HasHeader).Concat(order.Where(g => !g.HasHeader)).ToList(); // files without a show folder last
-        foreach (var group in _groups.Values.Concat(_loose is null ? [] : [_loose]).ToList())
+        order = [.. order.Where(g => g.HasHeader), .. order.Where(g => !g.HasHeader)]; // files on their own last
+        foreach (var group in _groups.Values.Where(g => !wanted.ContainsKey(g)).ToList())
         {
-            if (wanted.ContainsKey(group)) continue;
-
             group.Rows.Clear();
-            if (group.HasHeader) _groups.Remove(group.Header!);
-            else _loose = null;
+            _groups.Remove(group.Key);
         }
 
         foreach (var (group, list) in wanted) CollectionSync.Sync(group.Rows, list);
@@ -321,14 +388,24 @@ public sealed partial class ReviewViewModel : PageViewModel
         }
 
         CollectionSync.Sync(Items, flat);
+        Selection.Sync();
         StartEnrichment();
     }
 
-    private ReviewGroup GroupFor(string? showFolder)
+    // Files of no show that share a folder are often of one kind, such as a trip's clips, so they get its heading.
+    private ReviewGroup GroupFor(ReviewItem item, Dictionary<string, int> inFolder)
     {
-        if (showFolder is null) return _loose ??= new ReviewGroup(null);
-        if (!_groups.TryGetValue(showFolder, out var group)) _groups[showFolder] = group = new ReviewGroup(showFolder);
-        return group;
+        if (item.ShowFolder is { } show) return Group($"show:{show}", show, null);
+
+        return item.Directory.Length > 0 && inFolder[item.Directory] > 1
+            ? Group($"folder:{item.Directory}", FolderItem.NameOf(item.Directory), item.Directory)
+            : Group("", null, null);
+
+        ReviewGroup Group(string key, string? header, string? path)
+        {
+            if (!_groups.TryGetValue(key, out var group)) _groups[key] = group = new ReviewGroup(key, header, path, this);
+            return group;
+        }
     }
 
     // ---- Search ----
@@ -526,26 +603,59 @@ public sealed partial class ReviewViewModel : PageViewModel
         await RefreshAsync();
     }
 
+    private async Task LeaveUnmatchedAsync(IReadOnlyList<ReviewRowViewModel> rows)
+    {
+        Hint = null;
+        if (_picking) return;
+
+        _picking = true;
+        List<int> files = [];
+        try
+        {
+            await Task.Run(() =>
+            {
+                foreach (var row in rows) files.AddRange(_s.Edits.LeaveUnmatched(row.FileId));
+            });
+        }
+        catch (Exception e)
+        {
+            _s.Hub.Log(ActivityLevel.Error, $"Couldn't leave the files unmatched: {e.Message}");
+            Hint = "Couldn't leave them unmatched.";
+        }
+        finally
+        {
+            _picking = false;
+        }
+
+        if (files.Count > 0) Notice.Show($"Kept {Plural.Of(files.Count, "file")} without a match.", () => UndoPickAsync(files));
+        await RefreshAsync();
+    }
+
     // ---- Not a movie or show ----
 
     internal async Task NotMediaAsync(ReviewRowViewModel row)
     {
-        Hint = null;
         row.Notice = null;
-        if (!await _s.ConfirmNotMedia(row.Item.FileName)) return;
+        if (!await NotMediaAsync(row.Item.FileName, [row.FileId])) row.Notice = AsideActions.Problem;
+    }
 
-        try
-        {
-            await Task.Run(() => _s.Edits.MarkNotMedia(row.FileId));
-        }
-        catch (Exception e)
-        {
-            _s.Hub.Log(ActivityLevel.Error, $"Couldn't mark it as not a movie or show: {e.Message}");
-            row.Notice = "Couldn't mark it as not a movie or show.";
-            return;
-        }
+    // The group's folder is the question, whose other videos may be on no list here.
+    internal Task NotMediaAsync(ReviewGroup group) =>
+        NotMediaAsync(Plural.Of(group.Rows.Count, "video"), [.. group.Rows.Select(r => r.FileId)], wholeFolder: true);
 
-        await RefreshAsync();
+    private async Task NotMediaAsync(IReadOnlyList<ReviewRowViewModel> rows)
+    {
+        if (!await NotMediaAsync(rows.Count == 1 ? rows[0].Item.FileName : Plural.Of(rows.Count, "video"), [.. rows.Select(r => r.FileId)]))
+            Hint = AsideActions.Problem;
+    }
+
+    // False when it failed.
+    private async Task<bool> NotMediaAsync(string name, int[] files, bool wholeFolder = false)
+    {
+        Hint = null;
+        var outcome = await AsideActions.AskAsync(_s, name, files, wholeFolder);
+        if (outcome == AsideOutcome.Done) await RefreshAsync();
+        return outcome != AsideOutcome.Failed;
     }
 
     // ---- Ratings and posters ----

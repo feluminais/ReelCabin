@@ -2,22 +2,10 @@ using ReelCabin.Addons;
 
 namespace ReelCabin.Core.Addons;
 
-/// <summary>
-/// The module as the app calls it. A problem the module names and a cancellation pass through. Anything else it throws
-/// goes to <paramref name="broke"/>, and the caller hears <see cref="AddonError.Unavailable"/>. After that, and after
-/// <see cref="Close"/>, the module is not called again.
-/// </summary>
-internal sealed class GuardedQuality(IQualityAddon inner, Action<Exception> broke) : IQualityAddon
+/// <summary>The quality module as the app calls it (see <see cref="AddonGuard"/>), with the playbacks and copies it hands out.</summary>
+internal sealed class GuardedQuality(IQualityAddon inner, Action<Exception> broke) : AddonGuard(broke), IQualityAddon
 {
-    private volatile bool _closed;
-
     public ReadOnlyMemory<byte> SpeedTestData => Guard(() => inner.SpeedTestData);
-
-    public void Close() => _closed = true;
-
-    public Task StartAsync(IAddonHost host, CancellationToken ct) => throw new NotSupportedException("The manager starts the module itself.");
-
-    public ValueTask DisposeAsync() => throw new NotSupportedException("The manager stops the module itself.");
 
     public Task<QualitySource?> InspectAsync(string path, CancellationToken ct) => GuardAsync(() => inner.InspectAsync(path, ct), ct);
 
@@ -26,49 +14,6 @@ internal sealed class GuardedQuality(IQualityAddon inner, Action<Exception> brok
 
     public async Task<ISmallerCopy> CopyAsync(string path, string choice, CancellationToken ct) =>
         new GuardedCopy(this, await GuardAsync(() => inner.CopyAsync(path, choice, ct), ct).ConfigureAwait(false));
-
-    private async Task<T> GuardAsync<T>(Func<Task<T>> call, CancellationToken ct)
-    {
-        if (_closed) throw new AddonException(AddonError.Unavailable);
-
-        try
-        {
-            return await call().ConfigureAwait(false);
-        }
-        catch (Exception e) when (IsUnexpected(e, ct))
-        {
-            throw Broken(e);
-        }
-    }
-
-    private T Guard<T>(Func<T> call)
-    {
-        if (_closed) throw new AddonException(AddonError.Unavailable);
-
-        try
-        {
-            return call();
-        }
-        catch (Exception e) when (IsUnexpected(e, CancellationToken.None))
-        {
-            throw Broken(e);
-        }
-    }
-
-    // A module that was closed under a call fails in ways that say nothing about it.
-    private bool IsUnexpected(Exception e, CancellationToken ct) =>
-        e is not AddonException && !(e is OperationCanceledException && (ct.IsCancellationRequested || _closed));
-
-    private AddonException Broken(Exception e)
-    {
-        if (!_closed)
-        {
-            _closed = true;
-            broke(e);
-        }
-
-        return new AddonException(AddonError.Unavailable, null, e);
-    }
 
     // Ending something is asked for once and goes to the module even when it broke: it may still hold a process or a file.
     private static async ValueTask EndAsync(IAsyncDisposable part)
@@ -98,7 +43,7 @@ internal sealed class GuardedQuality(IQualityAddon inner, Action<Exception> brok
 
         public void Rest()
         {
-            if (owner._closed) return;
+            if (owner.IsClosed) return;
 
             owner.Guard(() =>
             {

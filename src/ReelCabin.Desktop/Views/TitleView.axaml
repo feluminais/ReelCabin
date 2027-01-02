@@ -210,6 +210,24 @@
         <Style Selector="Button.frame:pointerover Border.playOverlay">
             <Setter Property="Opacity" Value="1" />
         </Style>
+        <Style Selector="Button.rate Path.rateStar">
+            <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="StrokeThickness" Value="1.3" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="Button.rate:pointerover Path.rateStar">
+            <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="Button.rate.rated Path.rateStar">
+            <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="Button.rate:not(.rated)">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Border.episodeRow:pointerover Button.rate, Button.rate:focus-visible">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
         <Style Selector="Border.episodeRow ProgressBar">
             <Setter Property="Background" Value="Transparent" />
         </Style>
@@ -451,6 +469,12 @@
                                     <Border Classes="tag" IsVisible="{Binding ShowHiddenTag}">
                                         <TextBlock Text="Hidden" FontSize="{DynamicResource SmallFontSize}" />
                                     </Border>
+                                </WrapPanel>
+
+                                <WrapPanel x:Name="MyRatingRow" ItemSpacing="12" LineSpacing="4" Margin="0,-4,0,0"
+                                           IsVisible="{Binding MyRating, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <TextBlock Classes="muted" Text="My rating" VerticalAlignment="Center" />
+                                    <views:MyRatingEditor DataContext="{Binding MyRating}" />
                                 </WrapPanel>
 
                                 <TextBlock TextWrapping="Wrap" Text="{Binding LengthText}" Classes="muted" Margin="0,-6,0,0" IsVisible="{Binding HasLengthText}" />
@@ -728,6 +752,17 @@
                                            PointerEntered="OnCutTextPointerEntered" />
                             </StackPanel>
                             <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,4,0">
+                                <!-- A star that shows under the pointer, or the rating once there is one, in a column of its own. -->
+                                <Panel MinWidth="{DynamicResource EpisodeRateWidth}" IsVisible="{Binding CanRate}">
+                                    <Button Classes="rowAction rate" Classes.rated="{Binding IsRated}" Command="{Binding RateCommand}" HorizontalAlignment="Right"
+                                            ToolTip.Tip="My rating" AutomationProperties.Name="{Binding RateName}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Path Classes="rateStar" Data="{x:Static controls:RatingLabel.Star}" Stretch="Uniform" Width="15" Height="15"
+                                                  VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding MyRating}" IsVisible="{Binding IsRated}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </Panel>
                                 <!-- Room for "Resume" on every row, so what is beside it keeps its column down the list. -->
                                 <Panel MinWidth="{DynamicResource EpisodePlayWidth}">
                                     <Button Classes="rowAction play" Command="{Binding PlayCommand}" IsVisible="{Binding CanPlay}"
