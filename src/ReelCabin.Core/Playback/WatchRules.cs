@@ -9,6 +9,9 @@ public static class WatchRules
     /// </summary>
     public static readonly TimeSpan SilentGrace = TimeSpan.FromSeconds(15);
 
+    /// <summary>How long a program that reports nothing is given to show its window.</summary>
+    public static readonly TimeSpan ProgramOpens = TimeSpan.FromSeconds(3);
+
     // Minimum wall-clock time a player must stay open before "Did you finish?" is plausible, even near the end.
     private static readonly TimeSpan MinWatchToAsk = TimeSpan.FromSeconds(15);
 

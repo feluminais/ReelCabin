@@ -97,6 +97,9 @@ public sealed class PlaybackServiceTests : IDisposable
         Assert.Contains(_hub.Recent, e => e.Message == "Player not found");
     }
 
+    // How long a wait that should end is given before the test fails.
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
     private List<FakePlayerSession> Sessions { get; } = [];
 
     private FakePlayerSession Session => Sessions[^1];
@@ -344,6 +347,62 @@ public sealed class PlaybackServiceTests : IDisposable
         Assert.Empty(Sessions);
         Assert.Null(_hub.Current.PlayerName);
     }
+
+    // ---- Waiting for the player to open ----
+
+    [Fact]
+    public async Task WaitUntilOpen_LastsUntilThePlayersFirstReport()
+    {
+        await _service.PlayAsync(AddFile("Movie (2020).mkv"), fromStart: false, CancellationToken.None);
+
+        var open = _service.WaitUntilOpenAsync(CancellationToken.None);
+        _clock.Advance(WatchRules.ProgramOpens * 2); // a slow start
+        Assert.False(open.IsCompleted);
+        Session.Raise(new PlaybackEvent.Loaded(TimeSpan.FromSeconds(Hour)));
+
+        await open.WaitAsync(Patience, TestContext.Current.CancellationToken);
+        Assert.True(_service.WaitUntilOpenAsync(CancellationToken.None).IsCompleted); // and stays open
+    }
+
+    [Theory]
+    [InlineData("closed")]
+    [InlineData("failed")]
+    [InlineData("stopped")]
+    [InlineData("replaced")]
+    public async Task WaitUntilOpen_EndsWithThePlayer(string how)
+    {
+        await _service.PlayAsync(AddFile("Movie (2020).mkv"), fromStart: false, CancellationToken.None);
+        var open = _service.WaitUntilOpenAsync(CancellationToken.None);
+        Assert.False(open.IsCompleted);
+
+        if (how == "closed") Session.Raise(new PlaybackEvent.Closed());
+        else if (how == "failed") Session.Raise(new PlaybackEvent.Failed("mpv closed right after starting"));
+        else if (how == "stopped") await _service.StopAsync(closePlayer: true, CancellationToken.None);
+        else await _service.PlayAsync(AddFile("Other (2021).mkv"), fromStart: false, CancellationToken.None);
+
+        await open.WaitAsync(Patience, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData("mpv", 15)]
+    [InlineData("custom", 3)] // it never reports, so there is less to wait for
+    public async Task WaitUntilOpen_GivesUpOnAPlayerThatSaysNothing(string player, int seconds)
+    {
+        _settings.Save(new AppSettings { DefaultPlayerId = player, CustomPlayerPath = @"C:\Tools\viewer.exe" });
+        await _service.PlayAsync(AddFile("Movie (2020).mkv"), fromStart: false, CancellationToken.None);
+
+        var open = _service.WaitUntilOpenAsync(CancellationToken.None);
+        _clock.Advance(TimeSpan.FromSeconds(seconds - 1));
+        Assert.False(open.IsCompleted);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        await open.WaitAsync(Patience, TestContext.Current.CancellationToken);
+        Assert.True(_service.WaitUntilOpenAsync(CancellationToken.None).IsCompleted); // counted from the start, not from the call
+    }
+
+    [Fact]
+    public void WaitUntilOpen_WithNothingPlaying_IsOverAtOnce() =>
+        Assert.True(_service.WaitUntilOpenAsync(CancellationToken.None).IsCompletedSuccessfully);
 
     [Fact]
     public async Task LaunchOnly_AsksFinished()

@@ -10,7 +10,8 @@ public sealed record TrackStart(string PlayerId, PlaybackTracks Tracks);
 /// <summary>
 /// Starts files in the player for every page and answers a launch-only player's "did you finish?" question. Starting
 /// runs on the thread pool (finding the player and the file can touch a slow drive), and a start while another one is
-/// still starting is ignored, so a double click opens one player.
+/// still starting is ignored, so a double click opens one player. A start lasts until the player is open, so the pressed
+/// button stays disabled until then. Meanwhile the same start again is ignored, and another file or player takes over.
 /// </summary>
 public sealed class PlaybackLauncher
 {
@@ -19,6 +20,9 @@ public sealed class PlaybackLauncher
     private readonly Func<string, Task<bool?>> _askFinished;
     private readonly Func<Task<TrackStart?>>? _chooseTracks;
     private int _starting;
+
+    // The start whose player is not open yet. Used on the UI thread only.
+    private Start? _opening;
 
     /// <param name="askFinished">Shows "Did you finish ...?" and answers yes or no. Null when the viewer closed it without answering.</param>
     public PlaybackLauncher(IPlaybackService playback, ActivityHub hub, Func<string, Task<bool?>> askFinished,
@@ -39,9 +43,11 @@ public sealed class PlaybackLauncher
     public Task PlayWithTracksAsync(int fileId) => PlayAsync(fileId, playerId: null, prompt: true, fromStart: false);
 
     /// <summary>Call on the UI thread. Opens the file to see what it is, keeping no progress (see <see cref="IPlaybackService.PreviewAsync"/>).</summary>
-    public Task PreviewAsync(int fileId) => StartAsync(() => Task.Run(() => _playback.PreviewAsync(fileId, CancellationToken.None)));
+    public Task PreviewAsync(int fileId) => StartAsync(new Start(fileId, null, FromStart: true, Preview: true),
+        () => Task.Run(() => _playback.PreviewAsync(fileId, CancellationToken.None)));
 
-    private Task PlayAsync(int fileId, string? playerId, bool prompt, bool fromStart) => StartAsync(async () =>
+    private Task PlayAsync(int fileId, string? playerId, bool prompt, bool fromStart) =>
+        StartAsync(new Start(fileId, playerId, fromStart, Preview: false), async () =>
     {
         TrackStart? choice = null;
         if (prompt)
@@ -55,13 +61,23 @@ public sealed class PlaybackLauncher
             choice?.PlayerId ?? playerId, choice?.Tracks));
     });
 
-    private async Task StartAsync(Func<Task> start)
+    private async Task StartAsync(Start what, Func<Task> start)
     {
-        if (Interlocked.CompareExchange(ref _starting, 1, 0) != 0) return;
+        if (what == _opening || Interlocked.CompareExchange(ref _starting, 1, 0) != 0) return;
 
         try
         {
-            await start();
+            try
+            {
+                await start();
+                _opening = what;
+            }
+            finally
+            {
+                Volatile.Write(ref _starting, 0);
+            }
+
+            await _playback.WaitUntilOpenAsync(CancellationToken.None);
         }
         catch (Exception e)
         {
@@ -69,7 +85,7 @@ public sealed class PlaybackLauncher
         }
         finally
         {
-            Volatile.Write(ref _starting, 0);
+            if (ReferenceEquals(_opening, what)) _opening = null; // another start may have taken over
         }
     }
 
@@ -88,4 +104,6 @@ public sealed class PlaybackLauncher
             }
         });
     }
+
+    private sealed record Start(int FileId, string? PlayerId, bool FromStart, bool Preview);
 }

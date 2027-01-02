@@ -57,6 +57,18 @@ internal sealed class FakePlayback : IPlaybackService
         return PlayGate ?? Task.CompletedTask;
     }
 
+    /// <summary>When set, WaitUntilOpenAsync waits for it: a test can keep a started player from showing.</summary>
+    public Task? OpenGate { get; set; }
+
+    /// <summary>How many starts have got as far as waiting for their player to open.</summary>
+    public int Waits { get; private set; }
+
+    public Task WaitUntilOpenAsync(CancellationToken ct)
+    {
+        Waits++;
+        return OpenGate ?? Task.CompletedTask;
+    }
+
     public void AnswerFinished(int fileId, bool finished)
     {
         lock (Answers) Answers.Add((fileId, finished));

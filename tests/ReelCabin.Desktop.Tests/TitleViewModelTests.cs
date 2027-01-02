@@ -560,6 +560,48 @@ public class TitleViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task PlayButton_StaysOff_UntilThePlayerIsOpen()
+    {
+        _library.Details[1] = FakeLibrary.Movie(1, "Klaus");
+        _library.Next[1] = 10;
+        var page = await Loaded(1);
+        var open = new TaskCompletionSource();
+        _t.Playback.OpenGate = open.Task;
+
+        var play = page.PlayCommand.ExecuteAsync(null); // the process is there at once, its window is not
+        await Ui.WaitUntil(() => _t.Playback.Waits == 1);
+        Ui.Flush();
+        Assert.False(page.PlayCommand.CanExecute(null));
+
+        open.SetResult();
+        await play;
+        Assert.True(page.PlayCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
+    public async Task Launcher_IgnoresTheSameStart_UntilThePlayerIsOpen_ButNotAnother()
+    {
+        var open = new TaskCompletionSource();
+        _t.Playback.OpenGate = open.Task;
+
+        var first = _t.Launcher.PlayAsync(10);
+        await Ui.WaitUntil(() => _t.Playback.Waits == 1);
+        await _t.Launcher.PlayAsync(10); // returns at once
+        var inVlc = _t.Launcher.PlayAsync(10, "vlc"); // another player after all
+        await Ui.WaitUntil(() => _t.Playback.Waits == 2);
+        var other = _t.Launcher.PlayAsync(11); // the wrong film was picked
+        await Ui.WaitUntil(() => _t.Playback.Waits == 3);
+        await _t.Launcher.PlayAsync(11);
+
+        open.SetResult();
+        await Task.WhenAll(first, inVlc, other);
+        await _t.Launcher.PlayAsync(11); // open, so it can start over
+
+        Assert.Equal([10, 10, 11, 11], _t.Playback.Played.Select(p => p.FileId));
+        Assert.Equal([null, "vlc", null, null], _t.Playback.Players);
+    }
+
+    [AvaloniaFact]
     public async Task Launcher_LogsAFailedStart_InsteadOfThrowing()
     {
         _t.Playback.PlayGate = Task.FromException(new IOException("disk gone"));
