@@ -537,7 +537,7 @@
                                     <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                         <SelectableTextBlock IsTabStop="False" Text="Tile size" VerticalAlignment="Center" />
                                         <Slider x:Name="TileSizeSlider" Width="140" Minimum="75" Maximum="135"
-                                                TickFrequency="5" IsSnapToTickEnabled="True"
+                                                TickFrequency="5" controls:SliderMarks.Usual="100"
                                                 Value="{Binding TileSizePercent}"
                                                 VerticalAlignment="Center" AutomationProperties.Name="Tile size" />
                                         <SelectableTextBlock IsTabStop="False" Text="{Binding TileSizeLabel}" MinWidth="36" VerticalAlignment="Center" />

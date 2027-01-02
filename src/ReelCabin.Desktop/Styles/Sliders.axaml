@@ -1,0 +1,66 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:ReelCabin.Desktop.Controls">
+    <!-- Sliders: a mark for each TickFrequency, with the one it is on longer and lit. The Fluent part names stay, so
+         Slider still owns the pointer and the keys. The parts themselves are invisible. -->
+    <ControlTheme x:Key="SliderGap" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="Transparent" />
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="SliderThumb" TargetType="Thumb">
+        <Setter Property="Width" Value="{x:Static controls:SliderMarks.CurrentWidth}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="Transparent" />
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type Slider}" TargetType="Slider">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="IsSnapToTickEnabled" Value="True" />
+        <!-- The keyboard frame goes outside the marks, as the stock one covers the first and the last. The frame is cut where
+             the slider is, so the slider must not clip itself, and the Panel keeps that cut in place under the margin. -->
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="FocusAdorner">
+            <FocusAdornerTemplate>
+                <Panel>
+                    <Border Margin="-6,0" BorderThickness="2" CornerRadius="{DynamicResource ControlCornerRadius}"
+                            BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                </Panel>
+            </FocusAdornerTemplate>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <controls:SliderMarks x:Name="Marks"
+                                          Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                                          Step="{TemplateBinding TickFrequency}" Value="{TemplateBinding Value}"
+                                          UsualValue="{TemplateBinding controls:SliderMarks.Usual}"
+                                          PlainBrush="{DynamicResource ButtonBorderBrush}"
+                                          UsualBrush="{DynamicResource MutedTextBrush}"
+                                          CurrentBrush="{DynamicResource LinkTextBrush}" />
+                    <Track Name="PART_Track" Orientation="Horizontal"
+                           Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                           Value="{TemplateBinding Value, Mode=TwoWay}">
+                        <Track.DecreaseButton>
+                            <RepeatButton Name="PART_DecreaseButton" Theme="{StaticResource SliderGap}" />
+                        </Track.DecreaseButton>
+                        <Track.IncreaseButton>
+                            <RepeatButton Name="PART_IncreaseButton" Theme="{StaticResource SliderGap}" />
+                        </Track.IncreaseButton>
+                        <Thumb Theme="{StaticResource SliderThumb}" />
+                    </Track>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ controls|SliderMarks#Marks">
+            <Setter Property="PlainBrush" Value="{DynamicResource ButtonBorderBrushPointerOver}" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>
