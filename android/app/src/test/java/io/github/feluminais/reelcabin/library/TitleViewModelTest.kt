@@ -8,6 +8,7 @@ import io.github.feluminais.reelcabin.net.SeasonView
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.net.TitleKind
 import io.github.feluminais.reelcabin.net.fixture
+import io.github.feluminais.reelcabin.net.fixtureList
 import io.github.feluminais.reelcabin.net.notFound
 import io.github.feluminais.reelcabin.player.ProgressOutbox
 import kotlinx.coroutines.Dispatchers
@@ -149,6 +150,22 @@ class TitleViewModelTest {
         eventually { test.routes.count("titles/7") == 2 }
         assertEquals(1, test.routes.count("online/tv/1438"))
         assertEquals("true", test.routes.last("online/tv/1438").requestUrl?.queryParameter("cast"))
+    }
+
+    @Test
+    fun Similar_IsAskedForWithEveryLoad_AndStaysWhenThereIsNoAnswer() = runTest(main) {
+        val test = TestLibrary(this).also(libraries::add)
+        test.routes.on("titles/7") { json(show(season(1, episode(1, 1, fileId = 11)))) }
+            .on("titles/7/next") { json(NextReply(null)) }
+            .on("titles/7/similar") { json(fixtureList("TitleCard")) }
+            .on("titles/7/similar") { MockResponse().setResponseCode(500) }
+        val vm = viewModels.add(TitleViewModel(test.library, 7))
+        assertEquals("Heat", vm.state.first { it.similar.isNotEmpty() }.similar.single().name)
+
+        vm.onRetry()
+
+        eventually { test.routes.count("titles/7/similar") == 2 }
+        assertEquals("Heat", vm.state.value.similar.single().name)
     }
 
     @Test

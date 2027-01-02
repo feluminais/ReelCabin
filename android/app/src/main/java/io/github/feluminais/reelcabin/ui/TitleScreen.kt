@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -32,15 +33,18 @@ import io.github.feluminais.reelcabin.downloads.DownloadState
 import io.github.feluminais.reelcabin.library.TitleState
 import io.github.feluminais.reelcabin.library.playTarget
 import io.github.feluminais.reelcabin.library.statusOf
+import io.github.feluminais.reelcabin.net.TitleCard
 import io.github.feluminais.reelcabin.net.TitleDetailsView
 import io.github.feluminais.reelcabin.ui.library.BackButton
 import io.github.feluminais.reelcabin.ui.library.CardAction
+import io.github.feluminais.reelcabin.ui.library.CardMenu
 import io.github.feluminais.reelcabin.ui.library.CardTitle
 import io.github.feluminais.reelcabin.ui.library.HeadingLink
 import io.github.feluminais.reelcabin.ui.library.MoreButton
 import io.github.feluminais.reelcabin.ui.library.PageLoading
 import io.github.feluminais.reelcabin.ui.library.PageMessage
 import io.github.feluminais.reelcabin.ui.library.PeopleRow
+import io.github.feluminais.reelcabin.ui.library.actionsFor
 import io.github.feluminais.reelcabin.ui.theme.ReelCabinRule
 import io.github.feluminais.reelcabin.ui.title.FileRow
 import io.github.feluminais.reelcabin.ui.title.Overview
@@ -52,11 +56,11 @@ import io.github.feluminais.reelcabin.ui.title.tracksLabel
 
 /**
  * One title: the poster and what it is at the top, Play or Resume for the file to watch next, then a show's seasons and
- * the episodes of the one picked, or a movie's files. [onPlay] plays a file, [onWatchTogether] starts a session,
- * [onOpenElsewhere] opens it in another player and [onDownload] downloads it, with Download season for a season. Null
- * leaves it out. [onOpenPerson] opens the page of someone in it. [downloads] are this phone's downloads by file id.
- * [onOpenRatings] opens the ratings of a show's episodes. [more] goes into the page's own menu, after what [files] adds
- * for the file Play starts.
+ * the episodes of the one picked, or a movie's files, then titles like it. [onPlay] plays a file, [onWatchTogether]
+ * starts a session, [onOpenElsewhere] opens it in another player and [onDownload] downloads it, with Download season for
+ * a season. Null leaves it out. [onOpenPerson] opens the page of someone in it. [downloads] are this phone's downloads by
+ * file id. [onOpenRatings] opens the ratings of a show's episodes. [more] goes into the page's own menu, after what
+ * [files] adds for the file Play starts. [onOpen], [downloadBadges] and [menu] are for the posters of the titles like it.
  */
 @Composable
 public fun TitleScreen(
@@ -82,6 +86,9 @@ public fun TitleScreen(
     more: List<CardAction> = emptyList(),
     onOpenRatings: (() -> Unit)? = null,
     files: FileActions? = null,
+    onOpen: (titleId: Int) -> Unit = {},
+    downloadBadges: Map<Int, DownloadBadge> = emptyMap(),
+    menu: CardMenu? = null,
 ) {
     val actions = RowActions(
         onWatchedChange,
@@ -136,6 +143,14 @@ public fun TitleScreen(
                         episodes(title, state, onSeasonPick, actions, downloads, online)
                     } else {
                         files(title, actions, downloads, online)
+                    }
+                    if (state.similar.isNotEmpty()) {
+                        item(key = KEY_SIMILAR_RULE, contentType = KEY_RULE) {
+                            ReelCabinRule(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        }
+                        item(key = KEY_SIMILAR, contentType = KEY_SIMILAR) {
+                            SimilarRow(state.similar, images, onOpen, downloadBadges, menu)
+                        }
                     }
                 }
             }
@@ -264,6 +279,28 @@ private fun LazyListScope.files(title: TitleDetailsView, actions: RowActions, do
     }
 }
 
+@Composable
+private fun SimilarRow(
+    titles: List<TitleCard>,
+    images: ImageLoader,
+    onOpen: (titleId: Int) -> Unit,
+    downloadBadges: Map<Int, DownloadBadge>,
+    menu: CardMenu?,
+    modifier: Modifier = Modifier,
+) {
+    Section(stringResource(R.string.title_similar), modifier) {
+        items(titles, key = { it.titleId }) { card ->
+            RowCard(
+                card,
+                images,
+                onClick = { onOpen(card.titleId) },
+                downloadBadge = downloadBadges[card.titleId] ?: DownloadBadge.None,
+                actions = menu?.actionsFor(CardTitle(card.titleId, card.name, card.state)).orEmpty(),
+            )
+        }
+    }
+}
+
 private fun progressOf(positionS: Double, durationS: Double): Float = if (durationS > 0) (positionS / durationS).toFloat() else 0f
 
 // Keys of the items that aren't rows. A row's key is its episode's or file's id, so the two can't meet.
@@ -275,6 +312,8 @@ private const val KEY_RATINGS = "ratings"
 private const val KEY_RULE = "rule"
 private const val KEY_SEASONS = "seasons"
 private const val KEY_FILES = "files"
+private const val KEY_SIMILAR = "similar"
+private const val KEY_SIMILAR_RULE = "similar-rule"
 private const val TYPE_ROW = "row"
 private const val BACK_SHADE = 0.6f
 

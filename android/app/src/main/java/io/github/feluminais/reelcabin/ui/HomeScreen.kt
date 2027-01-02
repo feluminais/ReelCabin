@@ -115,7 +115,7 @@ private fun HomeRows(
             item(key = KEY_RECENT, contentType = TYPE_SECTION) {
                 Section(stringResource(R.string.library_recent)) {
                     items(state.recent, key = { it.titleId }, contentType = { TYPE_CARD }) { card ->
-                        RecentCard(
+                        RowCard(
                             card,
                             images,
                             onClick = { onOpen(card.titleId) },
@@ -182,7 +182,7 @@ private fun CollectionsSection(collections: HomeCollections, images: ImageLoader
 
 /** A heading over one row of cards that scrolls sideways. With [onOpenAll] the heading leads to a page of them all. */
 @Composable
-private fun Section(
+internal fun Section(
     heading: String,
     modifier: Modifier = Modifier,
     onOpenAll: (() -> Unit)? = null,
@@ -224,8 +224,9 @@ private fun ContinueCard(
     )
 }
 
+/** A library title in a [Section]. */
 @Composable
-private fun RecentCard(
+internal fun RowCard(
     card: TitleCard,
     images: ImageLoader,
     onClick: () -> Unit,

@@ -653,6 +653,9 @@ private fun TitlePage(navController: NavHostController, session: LibrarySession,
         more = listOfNotNull(key?.let { saved?.removeAction(it) }),
         onOpenRatings = { navController.navigate(RatingsRoute(id, state.season ?: 0)) },
         files = FileActions(file::onInfoOpened, file::onTracksOpened, edited),
+        onOpen = { navController.navigate(TitleRoute(it)) },
+        downloadBadges = badges,
+        menu = shared.menu.value,
     )
 }
 

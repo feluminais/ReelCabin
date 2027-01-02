@@ -256,6 +256,12 @@ public class LibraryRepository(
     public suspend fun titleWithCast(tmdbId: Int, kind: TitleKind): Outcome<TitleDetails> =
         online("online/${if (kind == TitleKind.Show) "tv" else "movie"}/$tmdbId?cast=true") { api.get(it) }
 
+    /** The library titles most like one, best first. None when the server is too old to find them, or the title is gone. */
+    public suspend fun similar(titleId: Int): Outcome<List<TitleCard>> {
+        val outcome = online<List<TitleCard>>("titles/$titleId/similar?limit=$ROW_LIMIT") { api.get(it) }
+        return if (outcome.isNotFound()) Outcome.Ok(emptyList()) else outcome
+    }
+
     /** A season's episodes with their ratings. [tmdbId] is the show's, as the library has it. */
     public suspend fun seasonRatings(tmdbId: Int, season: Int): Outcome<SeasonDetails> =
         online("online/tv/$tmdbId/seasons/$season") { api.get(it) }

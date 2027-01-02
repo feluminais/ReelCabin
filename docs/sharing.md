@@ -117,6 +117,7 @@ code goes. The scanner comes from Google Play services. On a phone without them,
 - Home, Movies and Shows work as on a PC. Tap **Play** on a title's page to watch in the built-in player.
 - Search finds titles, people, genres and titles that aren't in the library. A person's page has their photo,
   biography and titles. Names under **Cast and crew** on a title's page open the same page.
+- **More like this**, at the bottom of a title's page, lists similar titles from the library. It needs a connection.
 - **Director**, **Year** and **Years** under the search box narrow a search. **Browse results** opens everything that
   matches on one page.
 - The filter button on Movies, Shows and a page of results narrows the posters by what the person watched, genre, actor,

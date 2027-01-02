@@ -87,6 +87,16 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun Similar_AsksForARow_AndAServerWithoutItHasNone() = runTest {
+        routes.on("titles/7/similar") { ok(fixtureList("TitleCard")) }.on("titles/8/similar") { notFound() }
+        val library = repository()
+
+        assertEquals("Heat", library.similar(7).value().single().name)
+        assertEquals("/api/v1/titles/7/similar?limit=20", routes.last("titles/7/similar").path)
+        assertEquals(Outcome.Ok(emptyList()), library.similar(8))
+    }
+
+    @Test
     fun Search_AsksTheLibrary_AndBlankAsksNothing() = runTest {
         routes.on("search/local") { ok(fixtureList("TitleCard")) }
         val library = repository()
