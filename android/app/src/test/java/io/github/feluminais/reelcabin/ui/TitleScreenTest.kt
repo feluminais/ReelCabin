@@ -196,8 +196,8 @@ class TitleScreenTest {
     fun MoreLikeThis_IsUnderTheEpisodes_AndOpensATitle() {
         test.routes.on(TITLE) { json(twoSeasons()) }.on(NEXT) { json(NextReply(21)) }
             .on("$TITLE/similar") { json(fixtureList("TitleCard")) }
-        show()
-        compose.waitForText(text(R.string.title_play_episode, "S02E01"))
+        val title = show()
+        compose.waitFor { title.state.value.similar.isNotEmpty() } // they come after the page
 
         page().performScrollToNode(hasText(text(R.string.title_similar)))
         val episode = compose.onNodeWithText("All Due Respect").fetchSemanticsNode().positionInRoot.y
@@ -233,7 +233,7 @@ class TitleScreenTest {
     private fun page(): SemanticsNodeInteraction =
         compose.onNode(hasScrollToKeyAction() and SemanticsMatcher.keyIsDefined(VerticalScrollAxisRange))
 
-    private fun show(files: FileActions? = null) {
+    private fun show(files: FileActions? = null): TitleViewModel {
         val title = store.make { TitleViewModel(test.library, TITLE_ID) }
         compose.setContent {
             val state by title.state.collectAsStateWithLifecycle()
@@ -253,6 +253,7 @@ class TitleScreenTest {
                 )
             }
         }
+        return title
     }
 
     // The desktop's sample show, with an unwatched second season after its one watched episode.
