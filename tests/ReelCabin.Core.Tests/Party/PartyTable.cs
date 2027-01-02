@@ -223,6 +223,8 @@ internal sealed class PartyPlace : IPartyService, IPlaybackService
 
     public Task PreviewAsync(int fileId, CancellationToken ct) => throw new NotSupportedException();
 
+    public Task WaitUntilOpenAsync(CancellationToken ct) => throw new NotSupportedException();
+
     public void AnswerFinished(int fileId, bool finished) => throw new NotSupportedException();
 
     public Task SavePositionAsync(CancellationToken ct) => Task.CompletedTask;

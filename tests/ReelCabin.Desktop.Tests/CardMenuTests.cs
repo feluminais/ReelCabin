@@ -485,6 +485,56 @@ public class CardMenuTests
         Assert.Equal(["vlc"], _world.Titles.Playback.Players);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)] // the flyout of an episode row's "⋯" button
+    public async Task PlayIn_ClosesTheMenu_WhenAPlayerIsPicked(bool inFlyout)
+    {
+        _world.Library.Next[1] = 42;
+        var (_, card) = await One(State());
+        _world.Titles.Players.AddRange([new("mpc-hc", "MPC-HC", true), new("vlc", "VLC", false)]);
+        await _world.Menu.RefreshPlayersAsync();
+
+        var controls = MenuViews.Items(card.MenuEntries());
+        var menu = new ContextMenu();
+        var flyout = new MenuFlyout();
+        if (inFlyout) flyout.ItemsSource = controls;
+        else menu.ItemsSource = controls;
+        var host = new Border { ContextMenu = menu, Width = 700, Height = 700 };
+        var window = new Window { Width = 700, Height = 700, Content = host };
+        window.Show();
+        try
+        {
+            if (inFlyout) flyout.ShowAt(host);
+            else menu.Open(host);
+            Ui.Flush();
+            var row = (Grid)((MenuItem)controls[1]).Header!;
+            var playIn = row.GetVisualDescendants().OfType<MenuItem>().Single();
+            window.MouseMove(Centre(playIn));
+            Ui.Flush();
+            Assert.True(playIn.IsSubMenuOpen);
+
+            var at = Centre((MenuItem)playIn.Items[0]!);
+            window.MouseMove(at);
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            Ui.Flush();
+
+            Assert.False(menu.IsOpen || flyout.IsOpen);
+            await Ui.WaitUntil(() => _world.Titles.Playback.Players.Count == 1);
+            Assert.Equal(["vlc"], _world.Titles.Playback.Players);
+        }
+        finally
+        {
+            menu.Close();
+            flyout.Hide();
+            window.Close();
+        }
+
+        Avalonia.Point Centre(Control control) => Avalonia.VisualExtensions.TranslatePoint(
+            control, new Avalonia.Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+    }
+
     [AvaloniaFact]
     public async Task Resume_SplitsWithResumeIn_AndOffersPlayFromStart()
     {

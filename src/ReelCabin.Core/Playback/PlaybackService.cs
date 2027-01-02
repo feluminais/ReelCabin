@@ -28,6 +28,14 @@ public interface IPlaybackService
     Task PreviewAsync(int fileId, CancellationToken ct);
 
     /// <summary>
+    /// Completes when the player started last has shown that it is up, by its first report, or has left. Starting one only
+    /// waits for its process, which is there a while before its window. A player that says nothing is waited for
+    /// <see cref="WatchRules.SilentGrace"/>, and a program that never reports <see cref="WatchRules.ProgramOpens"/>, both
+    /// from its start. Completes at once when nothing plays.
+    /// </summary>
+    Task WaitUntilOpenAsync(CancellationToken ct);
+
+    /// <summary>
     /// A launch-only player closed, or a player that reports progress closed without having reported anything, so
     /// nobody knows whether the viewer finished the file: the arguments are the file that was playing and its title.
     /// Raised on a background thread. Answer with <see cref="AnswerFinished"/>.
@@ -186,6 +194,26 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
 
     public Task PreviewAsync(int fileId, CancellationToken ct) =>
         PlayGatedAsync(fileId, fromStart: true, playerId: null, tracks: null, controlled: null, ct, preview: true);
+
+    public async Task WaitUntilOpenAsync(CancellationToken ct)
+    {
+        Playing? playing;
+        lock (_stateGate) playing = _current;
+        if (playing is null) return;
+
+        var limit = playing.Session.TracksProgress ? WatchRules.SilentGrace : WatchRules.ProgramOpens;
+        var left = limit - _time.GetElapsedTime(playing.StartStamp);
+        if (left <= TimeSpan.Zero) return;
+
+        try
+        {
+            await playing.OpenOrGone.WaitAsync(left, _time, ct).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // It says nothing. Whether it opened is for the viewer to see.
+        }
+    }
 
     public Task<IControllablePlayer?> PlayControlledAsync(int fileId, TimeSpan startAt, bool paused, CancellationToken ct) =>
         PlayGatedAsync(fileId, fromStart: false, playerId: null, tracks: null, new ControlledStart(startAt, paused), ct);
@@ -986,7 +1014,12 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
     private sealed class Playing(
         int? fileId, string title, string playerName, IPlayerSession session, string? locator = null, string? playerId = null, long startStamp = 0)
     {
+        private readonly TaskCompletionSource _openOrGone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public readonly Lock Gate = new();
+
+        /// <summary>Completes when <see cref="Heard"/> or <see cref="Final"/> is set.</summary>
+        public Task OpenOrGone => _openOrGone.Task;
 
         public string PlayerName => playerName;
 
@@ -1013,11 +1046,29 @@ public sealed class PlaybackService : IPlaybackService, IAsyncDisposable
         public bool EndedEarly;
         public bool CanSave;
         public bool Marked;
-        public bool Final;
+
+        public bool Final
+        {
+            get;
+            set
+            {
+                field = value;
+                if (value) _openOrGone.TrySetResult();
+            }
+        }
+
         public bool SaveFailureLogged;
 
         // The session reported something: the file loading, a position, a state.
-        public bool Heard;
+        public bool Heard
+        {
+            get;
+            set
+            {
+                field = value;
+                if (value) _openOrGone.TrySetResult();
+            }
+        }
 
         // The player plays, by its last report. Unpaused is kept through the end of a file, for the one after it.
         public bool Runs;

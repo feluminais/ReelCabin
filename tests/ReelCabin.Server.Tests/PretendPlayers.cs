@@ -26,6 +26,8 @@ internal sealed class PretendPlayback(Action<string> log, bool inside = false) :
 
     public Task PreviewAsync(int fileId, CancellationToken ct) => Task.CompletedTask;
 
+    public Task WaitUntilOpenAsync(CancellationToken ct) => Task.CompletedTask;
+
     public void AnswerFinished(int fileId, bool finished)
     {
     }
