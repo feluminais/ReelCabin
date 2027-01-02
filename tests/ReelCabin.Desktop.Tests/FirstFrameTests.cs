@@ -230,7 +230,7 @@ public sealed class FirstFrameTests : IDisposable
 
     // The window also moves the focus, and the switches above the rows select an item. Neither may scroll the page.
     [AvaloniaFact]
-    public void Home_BackFromATitle_InTheWindow_KeepsItsPlaceToo()
+    public async Task Home_BackFromATitle_InTheWindow_KeepsItsPlaceToo()
     {
         using var world = new GoldenWorld();
         for (var i = 1; i <= 20; i++)
@@ -243,7 +243,7 @@ public sealed class FirstFrameTests : IDisposable
         var window = new MainWindow { DataContext = shell, Width = 1100, Height = 480 };
         window.Show();
         world.Library.RaiseChanged(); // startup: the database is open and the pages can read it
-        Ui.Arrive(shell);
+        await Ui.WaitUntil(() => shell.CurrentPage is HomeViewModel { IsLoaded: true });
         Settle(window);
         Scroller(Home(), "Page").Offset = new Vector(0, 100);
         Scroller(Home(), "ContinueRow").Offset = new Vector(900, 0);
