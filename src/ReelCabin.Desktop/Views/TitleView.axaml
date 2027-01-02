@@ -821,6 +821,13 @@
                 </DataTemplate>
                 </ItemsControl.DataTemplates>
             </ItemsControl>
+
+            <!-- Beside the list and not a row of it: the list builds only the rows in view, and knows the height of each. -->
+            <StackPanel IsVisible="{Binding Similar.HasCards}" Margin="0,0,0,16">
+                <!-- A row of the list ends in a line already. -->
+                <Border Classes="rule" Margin="0,20,0,0" IsVisible="{Binding !Rows.Count}" />
+                <views:SimilarTitlesView x:Name="Similar" DataContext="{Binding Similar}" Margin="0,20,0,0" />
+            </StackPanel>
             </StackPanel>
         </Grid>
     </ScrollViewer>

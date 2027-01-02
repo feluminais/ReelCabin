@@ -197,6 +197,27 @@ public sealed class ViewerScopeTests : IDisposable
     };
 
     [Fact]
+    public async Task SimilarTo_NamesOnlyTitlesTheViewerCanReach()
+    {
+        var facts = new TitleFacts([], [], [new PersonRef(1, "Michael Mann")]);
+        int Film(string name) => _titles.Upsert(new TitleDetails(NextTmdbId(), TitleKind.Movie, name, 2020, null, null, 7.0, null, 100, [], Facts: facts));
+        var heat = Film("Heat");
+        var thief = Film("Thief");
+        var ali = Film("Ali");
+        var closed = Film("Collateral");
+        await FileIn(_folderA, _rootA, "Heat (1995).mkv", heat);
+        await FileIn(_folderA, _rootA, "Thief (1981).mkv", thief);
+        await FileIn(_folderB, _rootB, "Ali (2001).mkv", ali);
+        await FileIn(_folderA, _rootA, "Collateral (2004).mkv", closed);
+        _owner.SetHidden(TargetKind.Title, closed, hidden: true);
+
+        Assert.Equal([thief, ali], _owner.SimilarTo(heat, 20).Select(c => c.TitleId));
+        Assert.Equal([thief], As(_sam).SimilarTo(heat, 20).Select(c => c.TitleId));
+        Assert.Empty(As(_sam).SimilarTo(ali, 20));
+        Assert.Empty(As(_sam).SimilarTo(closed, 20));
+    }
+
+    [Fact]
     public async Task TitleAcrossFolders_ShowsReachableFilesOnly()
     {
         var show = Show("Split Show", 3);

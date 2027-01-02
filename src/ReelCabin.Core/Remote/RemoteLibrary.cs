@@ -101,6 +101,20 @@ public sealed class RemoteLibrary : ICollectionLibrary, IDisposable
         }
     }
 
+    public IReadOnlyList<TitleCard> SimilarTo(int titleId, int limit)
+    {
+        try
+        {
+            // Not kept like the lists of the pages: one for every title opened would push those out.
+            return _client.Get<List<TitleCard>>(Limited(Route("titles/{0}/similar", titleId), limit));
+        }
+        catch (ApiException e) when (e.Code == ApiErrorCode.NotFound)
+        {
+            // The title is gone, or the server is too old to say what is like it.
+            return [];
+        }
+    }
+
     // Hidden titles never leave the owner's PC, so includeHidden changes nothing.
     public IReadOnlyList<CollectionView> Collections(bool includeHidden)
     {

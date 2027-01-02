@@ -92,8 +92,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _time = timeProvider ?? TimeProvider.System;
         _rescanAll = rescanAll;
         Action? openRatingGuide = guide is null ? null : () => guide.OpenAt(GuidePage.EpisodeRatings);
-        _titleNavigation = new TitleNavigation(GoBack, () => Navigate(SettingsPage), ReplaceTitle, openRatingGuide, OpenRatingSources, OpenBrowse);
         _cards = new CardMenu(titles, () => Navigate(SettingsPage));
+        _titleNavigation = new TitleNavigation(
+            GoBack, () => Navigate(SettingsPage), ReplaceTitle, openRatingGuide, OpenRatingSources, OpenBrowse, OpenTitle, _cards);
         _actions = new PageActions(OpenTitle, PlayFile, OpenList, titleId => _ = _cards.PlayTitleAsync(titleId), OpenBrowse);
         _home = new HomeViewModel(
             library,

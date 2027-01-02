@@ -14,6 +14,9 @@ namespace ReelCabin.Server.Endpoints;
 /// </summary>
 internal static class Library
 {
+    // What the title page shows, for a request that names no limit.
+    private const int SimilarRow = 20;
+
     public static void Map(IEndpointRouteBuilder api, SharedLibrary shared)
     {
         api.MapGet("continue", (HttpContext context) =>
@@ -81,6 +84,14 @@ internal static class Library
             if (!shared.Access.CanReachTitle(viewer, id)) return ApiResults.Error(ApiErrorCode.NotFound);
 
             return ApiResults.Ok(new NextReply(shared.Owner.ForViewer(viewer).NextEpisodeFileId(id)));
+        });
+
+        api.MapGet("titles/{id:int}/similar", (HttpContext context, int id) =>
+        {
+            var viewer = DeviceAuth.Viewer(context).Viewer;
+            if (!shared.Access.CanReachTitle(viewer, id)) return ApiResults.Error(ApiErrorCode.NotFound);
+
+            return Limited(context, SimilarRow, limit => ApiResults.Reread(shared.Owner.ForViewer(viewer).SimilarTo(id, limit)));
         });
     }
 

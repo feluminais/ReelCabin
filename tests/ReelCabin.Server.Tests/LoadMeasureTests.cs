@@ -83,11 +83,12 @@ public sealed class LoadMeasureTests
                 await TimedAsync(fixture, v.Token, "titles (shows)", "titles?kind=Show", timings);
                 await TimedAsync(fixture, v.Token, "titles/{id}", $"titles/{seeded.ShowTitleId}", timings);
                 await TimedAsync(fixture, v.Token, "titles/{id}/next", $"titles/{seeded.ShowTitleId}/next", timings);
+                await TimedAsync(fixture, v.Token, "titles/{id}/similar", $"titles/{seeded.ShowTitleId}/similar", timings);
             }
         }, Ct)));
         Say();
         Say($"1. Home and a title page, {Viewers} viewers at once, {Rounds} rounds each (ms)");
-        foreach (var (name, bag) in timings.OrderBy(t => t.Key, StringComparer.Ordinal)) Say($"   {name,-18} {Describe(bag)}");
+        foreach (var (name, bag) in timings.OrderBy(t => t.Key, StringComparer.Ordinal)) Say($"   {name,-19} {Describe(bag)}");
 
         var titlesWorst = timings.Where(t => t.Key.StartsWith("titles (", StringComparison.Ordinal)).Max(t => Percentile(t.Value, 0.95));
         Say($"   titles p95, worse of the two kinds: {titlesWorst:F0} ms (bar {TitlesBarMs:F0} ms)");
@@ -97,6 +98,8 @@ public sealed class LoadMeasureTests
         var snapshot = Cost(() => _ = fixture.Access.CanReachTitle(asFirst, seeded.ShowTitleId), 100);
         Say();
         Say($"2. One LibrarySnapshot load (ViewerAccess.CanReachTitle), alone: {snapshot:F1} ms");
+        Assert.Equal(20, fixture.Owner.SimilarTo(seeded.ShowTitleId, 20).Count);
+        Say($"   More like this on the owner's PC (a load, 5,000 comparisons, 20 cards): {Cost(() => _ = fixture.Owner.SimilarTo(seeded.ShowTitleId, 20), 100):F1} ms");
 
         // ---- 3. A stream request, and a re-check of open streams ----
         var token = viewers[0].Token;
@@ -192,14 +195,14 @@ public sealed class LoadMeasureTests
         var n = 0;
         for (var i = 1; i <= MovieCount; i++, n++)
         {
-            var title = fixture.Titles.Upsert(new TitleDetails(FakeTmdbBase + n, TitleKind.Movie, MovieName(i), 2000, null, "About.", 7, null, 100, []));
+            var title = fixture.Titles.Upsert(new TitleDetails(FakeTmdbBase + n, TitleKind.Movie, MovieName(i), 2000, null, "About.", 7, null, 100, [], Facts: FactsOf(n)));
             Assert.True(fixture.Matches.SetMatch(ids[MovieFile(i)], title, [], 1.0, "auto"));
         }
 
         var showTitle = 0;
         for (var i = 1; i <= ShowCount; i++, n++)
         {
-            var title = fixture.Titles.Upsert(new TitleDetails(FakeTmdbBase + n, TitleKind.Show, ShowName(i), 2010, null, "About.", 7, null, 45, [1]));
+            var title = fixture.Titles.Upsert(new TitleDetails(FakeTmdbBase + n, TitleKind.Show, ShowName(i), 2010, null, "About.", 7, null, 45, [1], Facts: FactsOf(n)));
             fixture.Titles.UpsertEpisodes(title, new SeasonDetails(
                 1, Enumerable.Range(1, EpisodesPerShow).Select(e => new EpisodeDetails(1, e, $"Episode {e}", 45, null)).ToList()));
             var episodeIds = fixture.Titles.EpisodeIds(title, Enumerable.Range(1, EpisodesPerShow).Select(e => (1, e)));
@@ -215,6 +218,18 @@ public sealed class LoadMeasureTests
         await File.WriteAllBytesAsync(Path.Combine(folder.Path, MovieFile(1)), new byte[4096], Ct);
         return new Seeded([.. ids.Values], showTitle, ids[MovieFile(1)]);
     }
+
+    // As much as the sources give a well-known title, with names that many titles share.
+    private static TitleFacts FactsOf(int n) => new(
+        [.. Enumerable.Range(0, 3).Select(i => $"Genre {(n + (i * 5)) % 19}")],
+        [.. Enumerable.Range(0, TitleFacts.MaxCast).Select(i => Person(((n * 7) + (i * 131)) % 9_000))],
+        [Person(10_000 + (n % 1_500))])
+    {
+        Keywords = [.. Enumerable.Range(0, TitleFacts.MaxKeywords).Select(i => $"keyword {((n * 3) + (i * 37)) % 2_000}")],
+        Studios = [.. Enumerable.Range(0, TitleFacts.MaxStudios).Select(i => new StudioRef($"Studio {(n + (i * 11)) % 400}"))],
+    };
+
+    private static PersonRef Person(int id) => new(id, $"Person {id}");
 
     private static string MovieName(int i) => $"Seed Movie {i:D4} {Words(i)}";
 

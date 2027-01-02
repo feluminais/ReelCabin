@@ -78,10 +78,14 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
         {
             ShowEpisodes = services.ShowCastEpisodeCount(),
         };
+        Similar = new SimilarTitlesViewModel(titleId, services, navigation);
     }
 
     /// <summary>The genres, facts and cast under the description.</summary>
     public TitleFactsBlock Facts { get; }
+
+    /// <summary>The library titles like this one, at the foot of the page. Always empty for an online title.</summary>
+    public SimilarTitlesViewModel Similar { get; }
 
     /// <summary>
     /// What the list under the graph shows, flat so it virtualizes: the episodes of <see cref="ListedSeason"/>, then
@@ -233,17 +237,18 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
     private (int TmdbId, TitleKind Kind)? _castOf; // the title whose details are shown, also while they are read again
     private Task _cast = Task.CompletedTask;
     private Task _poster = Task.CompletedTask;
+    private Task _similar = Task.CompletedTask;
 
     /// <summary>
-    /// The page's load with the cast and the poster's file it asks for. A title seen before has both at hand, so its
-    /// page is drawn with them.
+    /// The page's load with the cast, the poster's file and the row of similar titles it asks for. A title seen before has
+    /// them at hand, so its page is drawn with them.
     /// </summary>
     internal async Task OpenAsync()
     {
         if (await OpensArchivedAsync()) return;
 
         await RefreshAsync();
-        await Task.WhenAll(_cast, _poster);
+        await Task.WhenAll(_cast, _poster, _similar);
     }
 
     // The whole cast and the other facts, once per title and set of fields shown: a title stored before they were kept
@@ -525,7 +530,11 @@ public sealed partial class TitleViewModel : PageViewModel, IServerPage
             var next = details is null ? null : _s.Library.NextEpisodeFileId(_titleId);
             return new Loaded(details, next, _player.Value, _players.Value); // the players are looked up once per page
         },
-        Apply);
+        loaded =>
+        {
+            Apply(loaded);
+            _similar = Similar.RefreshAsync(); // after the page, so a library that can't be read is reported once
+        });
 
     private Task RefreshOnlineAsync()
     {

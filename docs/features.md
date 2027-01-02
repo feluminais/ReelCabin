@@ -38,6 +38,9 @@
   studios or networks, and cast. **Settings > Title page** chooses what the page of a movie and of a show has. It can also
   list keywords, awards, box office, Rotten Tomatoes and Metacritic scores, the trailer and links to other sites.
   Clicking a name, studio, country or keyword lists its titles.
+- **More like this**, at the bottom of a title's page, lists up to 20 titles from the library that share its directors,
+  actors, genres or keywords. The rest of a movie series comes first. It works offline, and a title with nothing
+  similar doesn't have the row.
 - On a title's page, right-click the poster to see it large or save the picture to your PC.
 - A new poster can be another one from TMDB or a picture from your PC. The app keeps its own copy of the picture, and
   people watching your shared library see it too.
